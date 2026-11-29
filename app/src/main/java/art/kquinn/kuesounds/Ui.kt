@@ -2986,7 +2986,9 @@ object Ui {
                         if (left > 0 || toReview.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (left > 0) {
                                 ActionTile(KueSettings.Icons.EDIT, "Check by hand", n(left), true, Modifier.weight(1f)) { checking = true }
-                                ActionTile(KueSettings.Icons.WEB, "Fix with AI", "", false, Modifier.weight(1f)) { sorting = true }
+                                // How many the AI hasn't been asked about yet (Kevin, 29 November 2026: "needs number pending").
+                                val pending = remember(leftNow, AiSort.lastResult, AiSort.running, AiSort.done) { AiSort.notAsked(ReviewUi.items(leftNow)) }
+                                ActionTile(KueSettings.Icons.WEB, "Fix with AI: $pending not asked yet", if (pending > 0) n(pending) else "", false, Modifier.weight(1f)) { sorting = true }
                                 if (answersWaiting > 0) ActionTile(KueSettings.Icons.TICK, "The AI's answers", n(answersWaiting), false, Modifier.weight(1f)) { looking = true }
                                 ActionTile(KueSettings.Icons.VIEW_LIST, if (showList) "Hide the list" else "Show the list", "", showList, Modifier.weight(1f)) { showList = !showList }
                             }
