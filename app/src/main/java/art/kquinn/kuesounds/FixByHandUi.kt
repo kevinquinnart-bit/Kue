@@ -183,6 +183,8 @@ object FixByHandUi {
                 if (f.albumArtist.isNotBlank()) now[FieldKey.ALBUM_ARTIST] = f.albumArtist
                 if (f.year.isNotBlank()) now[FieldKey.YEAR] = f.year
                 if (f.genre.isNotBlank()) now[FieldKey.GENRE] = f.genre
+                // The composer, when the file doesn't name one yet.
+                if (f.composer.isNotBlank() && now[FieldKey.COMPOSER].isNullOrBlank()) now[FieldKey.COMPOSER] = f.composer
                 fixed = false
             }
             if (f.big.isNotBlank()) {
@@ -282,10 +284,12 @@ object FixByHandUi {
                     heardSaying = ""
                     scope.launch {
                         val got = withContext(Dispatchers.IO) { runCatching { SoundMatch.identifyAnywhere(first) { listening = it } } }
-                        listening = ""
                         val f = got.getOrNull()?.firstOrNull()
+                        // Classical: the composer, the work's name on a long file, the album's own cover (Classical).
+                        val look = f?.let { s -> withContext(Dispatchers.IO) { Classical.withAlbumCover(Classical.adjust(Covers.Lookup(s.title, s.artist, s.albums.firstOrNull().orEmpty(), s.artist, s.year.take(4), 0, 0, s.genre, s.cover.orEmpty(), s.cover.orEmpty(), s.from), first)) } }
+                        listening = ""
                         when {
-                            f != null -> heard = Covers.Lookup(f.title, f.artist, f.albums.firstOrNull().orEmpty(), f.artist, f.year.take(4), 0, 0, f.genre, f.cover.orEmpty(), f.cover.orEmpty(), f.from)
+                            look != null -> heard = look
                             got.isFailure -> heardSaying = "Listening didn't work: " + (got.exceptionOrNull()?.message ?: "no answer")
                             else -> heardSaying = "Shazam didn't know it at any of the four places it listened. Look it up below."
                         }

@@ -171,6 +171,8 @@ object Covers {
          * November 2026: old songs credited to a band's lead singer, as Luke Kelly for The Dubliners).
          */
         val credits: String = "",
+        /** Who wrote it, for "Written by": a classical find's composer (Classical.adjust). */
+        val composer: String = "",
     )
 
     fun parseItunesLookups(json: String?): List<Lookup> = runCatching {
