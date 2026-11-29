@@ -40,10 +40,17 @@ object Covers {
         return fs.any { f -> al.any { a -> same(f, a) } }
     }
 
+    /**
+     * An artist's name as sent to a search: the bracketed part left out, so "Patsy Watchorn (Dublin City Ramblers)" is
+     * looked for as "Patsy Watchorn" (Kevin, 29 November 2026: Galway to Graceland had no album or cover found, yet Apple
+     * and Deezer both have it on Hearts On Fire). Finds are still matched against the whole name ([same] drops brackets).
+     */
+    fun searchName(artist: String): String = Library.withoutBrackets(artist)
+
     /** An album's cover: Deezer first, then Apple. Null when neither has that album by that artist. Off the main thread. */
     fun album(artist: String, album: String): Hit? {
         for (name in names(artist, album)) {
-            val words = (if (artist == Library.UNKNOWN_ARTIST) "" else "$artist ") + Library.withoutBrackets(name)
+            val words = (if (artist == Library.UNKNOWN_ARTIST) "" else searchName(artist) + " ") + Library.withoutBrackets(name)
             val deezer = get("https://api.deezer.com/search/album".toHttpUrl().newBuilder().addQueryParameter("q", words).addQueryParameter("limit", "10").build())
             parseDeezerAlbums(deezer).firstOrNull { same(it.album, name) && sameArtist(it.artist, artist) }?.let { return it }
             val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", words).addQueryParameter("entity", "album").addQueryParameter("limit", "10").addQueryParameter("country", "gb").build())
@@ -76,10 +83,10 @@ object Covers {
     fun song(artist: String, title: String): Hit? {
         if (title.isBlank() || artist.isBlank() || artist == Library.UNKNOWN_ARTIST) return null
         val name = Library.withoutBrackets(title)
-        val deezer = get("https://api.deezer.com/search".toHttpUrl().newBuilder().addQueryParameter("q", "$artist $name").addQueryParameter("limit", "15").build())
+        val deezer = get("https://api.deezer.com/search".toHttpUrl().newBuilder().addQueryParameter("q", searchName(artist) + " " + name).addQueryParameter("limit", "15").build())
         val d = parseDeezerSongs(deezer).filter { same(it.first, name) && sameArtist(it.second.artist, artist) }.map { it.second }
         pick(d)?.let { return it }
-        val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", "$artist $name").addQueryParameter("entity", "song").addQueryParameter("limit", "15").addQueryParameter("country", "gb").build())
+        val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", searchName(artist) + " " + name).addQueryParameter("entity", "song").addQueryParameter("limit", "15").addQueryParameter("country", "gb").build())
         return pick(parseItunesSongs(apple).filter { same(it.first, name) && sameArtist(it.second.artist, artist) }.map { it.second })
     }
 
@@ -130,13 +137,13 @@ object Covers {
     fun genre(artist: String, title: String): String? {
         if (title.isBlank() || artist.isBlank() || artist == Library.UNKNOWN_ARTIST) return null
         val name = Library.withoutBrackets(title)
-        val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", "$artist $name").addQueryParameter("entity", "song").addQueryParameter("limit", "10").addQueryParameter("country", "gb").build())
+        val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", searchName(artist) + " " + name).addQueryParameter("entity", "song").addQueryParameter("limit", "10").addQueryParameter("country", "gb").build())
         runCatching {
             JsonParser.parseString(apple ?: "").asJsonObject.getAsJsonArray("results").map { it.asJsonObject }
                 .firstOrNull { same(it.get("trackName")?.asString.orEmpty(), name) && sameArtist(it.get("artistName")?.asString.orEmpty(), artist) }
                 ?.get("primaryGenreName")?.asString?.takeIf { it.isNotBlank() && it != "Music" }
         }.getOrNull()?.let { return it }
-        val deezer = get("https://api.deezer.com/search".toHttpUrl().newBuilder().addQueryParameter("q", "$artist $name").addQueryParameter("limit", "10").build())
+        val deezer = get("https://api.deezer.com/search".toHttpUrl().newBuilder().addQueryParameter("q", searchName(artist) + " " + name).addQueryParameter("limit", "10").build())
         val albumId = runCatching {
             JsonParser.parseString(deezer ?: "").asJsonObject.getAsJsonArray("data").map { it.asJsonObject }
                 .firstOrNull { same(it.get("title")?.asString.orEmpty(), name) && sameArtist(it.getAsJsonObject("artist")?.get("name")?.asString.orEmpty(), artist) }
@@ -320,10 +327,14 @@ object Covers {
 
     /** Songs (or albums) for [words] from Apple, Deezer and Discogs, one of each in turn, the same record only once. Off the main thread. */
     fun lookUp(words: String, songs: Boolean, song: String? = null): List<Lookup> {
-        val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", words)
+        // Apple and Deezer find nothing when the words hold a bracketed part (proved 29 November 2026:
+        // "Patsy Watchorn (Dublin City Ramblers) Galway to Graceland" gives 0 on both, "Patsy Watchorn Galway to
+        // Graceland" gives Hearts On Fire on both).
+        val plain = Library.withoutBrackets(words)
+        val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", plain)
             .addQueryParameter("entity", if (songs) "song" else "album").addQueryParameter("limit", "15").addQueryParameter("country", "gb").build())
             .let { parseItunesLookups(it) }
-        val deezer = get(("https://api.deezer.com/search" + if (songs) "" else "/album").toHttpUrl().newBuilder().addQueryParameter("q", words).addQueryParameter("limit", "15").build())
+        val deezer = get(("https://api.deezer.com/search" + if (songs) "" else "/album").toHttpUrl().newBuilder().addQueryParameter("q", plain).addQueryParameter("limit", "15").build())
             .let { parseDeezerLookups(it) }
         // Discogs in place of Wikipedia, whose pages were seldom the record (Kevin, 27 November 2026).
         val dg = runCatching { discogs(words, if (songs) song else null) }.getOrDefault(emptyList())

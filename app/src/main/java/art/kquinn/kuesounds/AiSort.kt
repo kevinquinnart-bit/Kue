@@ -99,15 +99,19 @@ object AiSort {
             val old = version < 3
             val o = if (whole.get("v") == null) whole else whole.getAsJsonObject("items")
             val settled = Scanner.data.tracks.filter { it.settled }.map { it.id }.toHashSet()
+            // Version 6 (29 November 2026): the artist is searched without its bracketed part ("Patsy Watchorn (Dublin
+            // City Ramblers)"); answers not written for songs by such a name are asked again.
+            val bracketed = Scanner.data.tracks.filter { t -> listOf(t.artist, t.albumArtist).any { Library.withoutBrackets(it) != it.trim() } }.map { it.id }.toHashSet()
             for ((k, v) in o.entrySet()) {
                 val a = v.asJsonObject
                 val sure = a.get("sure")?.asBoolean == true
                 val written = a.get("written")?.asBoolean ?: (sure && k.substringBefore('|') in settled)
                 if (old && !written) continue
                 if (version < 5 && !written && a.getAsJsonObject("look")?.let { lookFrom(it) }?.let { isCompilation(it) } == true) continue
+                if (version < 6 && !written && k.substringBefore('|') in bracketed) continue
                 answers[k] = Answer(a.getAsJsonObject("look")?.let { lookFrom(it) }, sure, written)
             }
-            if (version < 5) saveAnswers()
+            if (version < 6) saveAnswers()
             // Songs written by earlier runs, recorded so they can be ticked as reviewed.
             val wroteIds = answers.filter { it.value.written }.keys.map { it.substringBefore('|') }
             if (wroteIds.isNotEmpty() && !prefs().getBoolean("aiMarked", false)) {
@@ -134,7 +138,7 @@ object AiSort {
     private fun saveAnswers() {
         val o = JsonObject()
         for ((k, a) in answers) o.add(k, JsonObject().apply { a.look?.let { add("look", lookTo(it)) }; addProperty("sure", a.sure); addProperty("written", a.written) })
-        runCatching { file().writeText(JsonObject().apply { addProperty("v", 5); add("items", o) }.toString()) }
+        runCatching { file().writeText(JsonObject().apply { addProperty("v", 6); add("items", o) }.toString()) }
     }
 
     private fun lookTo(l: Covers.Lookup) = JsonObject().apply {
@@ -407,8 +411,9 @@ object AiSort {
      * Parton" is Kenny Rogers). A " - " in the words turned Wikipedia's search up empty (28 November 2026).
      */
     fun searchArtist(a: String): String =
-        a.split(Regex("\\s+-\\s+|\\s+&\\s+|\\s+and\\s+|\\s+with\\s+|\\s+feat\\.?\\s+|\\s+ft\\.?\\s+|\\s+featuring\\s+|,\\s*|\\s+x\\s+", RegexOption.IGNORE_CASE))
-            .first().trim().ifBlank { a.trim() }
+        // The bracketed part out first: "Patsy Watchorn (Dublin City Ramblers)" is searched as "Patsy Watchorn".
+        Library.withoutBrackets(a).split(Regex("\\s+-\\s+|\\s+&\\s+|\\s+and\\s+|\\s+with\\s+|\\s+feat\\.?\\s+|\\s+ft\\.?\\s+|\\s+featuring\\s+|,\\s*|\\s+x\\s+", RegexOption.IGNORE_CASE))
+            .first().trim().ifBlank { Library.withoutBrackets(a).trim() }
 
     /** The kind given to a compilation that is the only release of the song: treated as its original album. */
     const val ONLY = "only release"

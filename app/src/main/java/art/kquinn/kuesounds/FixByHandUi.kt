@@ -86,7 +86,7 @@ object FixByHandUi {
         if (finalCheck) ReviewUi.FinalCheck(songs.first(), songs.size, onChangeAgain = { finalCheck = false }) { finalCheck = false; onClose() }
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(horizontal = 18.dp)) {
-                KueSettings.PanelHeader("Fix it by hand", Ui.look, scrolled = scroll.value > 0, onClose = onClose)
+                KueSettings.PanelHeader("Edit", Ui.look, scrolled = scroll.value > 0, onClose = onClose)
                 Editor(songs, albumTitle, why, scroll, onSaved = { finalCheck = true }, onClose = onClose)
             }
         }

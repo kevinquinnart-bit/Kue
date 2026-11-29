@@ -103,4 +103,18 @@ class CoversTest {
         assertEquals(3, got.trackNo)
         assertTrue(got.big.startsWith("https://i.discogs.com/"))
     }
+
+    // Kevin, 29 November 2026: Galway to Graceland, artist "Patsy Watchorn (Dublin City Ramblers)" in the file, had no
+    // album or cover found. Apple and Deezer give 0 for the name with its bracket and Hearts On Fire without it; these
+    // are their real answers for "Patsy Watchorn Galway to Graceland", saved that day.
+    @Test fun searchesWithoutTheBracketAndStillMatchesTheWholeName() {
+        val file = "Patsy Watchorn (Dublin City Ramblers)"
+        assertEquals("Patsy Watchorn", Covers.searchName(file))
+        assertEquals("Patsy Watchorn", AiSort.searchArtist(file))
+        val apple = Covers.parseItunesSongs(text("apple-patsy-watchorn.json")).filter { Covers.same(it.first, "Galway to Graceland") && Covers.sameArtist(it.second.artist, file) }.map { it.second }
+        assertEquals("Hearts On Fire", apple.first().album)
+        val deezer = Covers.parseDeezerSongs(text("deezer-patsy-watchorn.json")).filter { Covers.same(it.first, "Galway to Graceland") && Covers.sameArtist(it.second.artist, file) }.map { it.second }
+        assertEquals("Hearts On Fire", deezer.first().album)
+        assertTrue(deezer.first().cover.startsWith("https://"))
+    }
 }

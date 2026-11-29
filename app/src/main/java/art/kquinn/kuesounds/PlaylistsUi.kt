@@ -379,7 +379,7 @@ object ListUi {
                 val on = t.id == Playing.currentId
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).background(if (on) K.Panel else Color.Transparent)
-                        .combinedClickable(onClick = { Playing.play(songs, i) }, onLongClick = { holding = i }).padding(horizontal = 12.dp, vertical = 6.dp),
+                        .combinedClickable(onClick = { Playing.play(songs, i); go?.invoke(Screen.NowPlaying) }, onLongClick = { holding = i }).padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Ui.Words((i + 1).toString(), 15, if (on) K.Accent else K.Soft, modifier = Modifier.width(36.dp))
@@ -402,7 +402,7 @@ object ListUi {
                     items(ideas.size, key = { "idea:" + ideas[it].id }) { n ->
                         val t = ideas[n]
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).clickable { Playing.play(listOf(t), 0) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).clickable { Playing.play(listOf(t), 0); go?.invoke(Screen.NowPlaying) }.padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(K.Raised), contentAlignment = Alignment.Center) {

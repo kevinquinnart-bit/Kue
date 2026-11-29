@@ -977,7 +977,7 @@ object Ui {
 
     @Composable
     private fun SongList(songs: List<Track>, go: (Screen) -> Unit, layout: Views.Layout = Views.Layout.LIST, chosen: Set<String>? = null, onChoose: (String) -> Unit = {}) {
-        // A tap plays; a hold or the ⋮ gives the song's every action (see SongBox).
+        // A tap plays and opens the full player (Kevin, 29 November 2026: "tap opens full player"); a hold or the ⋮ gives the song's every action (see SongBox).
         var held by remember { mutableStateOf<Track?>(null) }
         val playing = Playing.currentId
         val things = remember(songs, playing) {
@@ -986,7 +986,7 @@ object Ui {
                 // (Kevin, 25 November 2026: Singles is part of Songs now).
                 val single = t.id in Scanner.data.singleTitles
                 Item(t.id, t.title, listOf(t.artist, if (single) "single" else t.album).filter { it.isNotBlank() }.joinToString(" · "), Glyph.NOTE,
-                    { (if (single) Scanner.singleArtFor(t) else null) ?: Scanner.artForTrack(t) ?: Scanner.singleArtFor(t) }, highlight = t.id == playing, onHold = { held = t }) { Playing.play(songs, i) }
+                    { (if (single) Scanner.singleArtFor(t) else null) ?: Scanner.artForTrack(t) ?: Scanner.singleArtFor(t) }, highlight = t.id == playing, onHold = { held = t }) { Playing.play(songs, i); go(Screen.NowPlaying) }
             }
         }
         Shelf(things, layout, chosen, onChoose)
@@ -1092,7 +1092,7 @@ object Ui {
                     add(Tile("Song info and edit", KueSettings.Icons.INFO, main = true) { doing = "info" })
                     addAll(commonTiles(context, listOf(t), { doing = "add" }, onClose))
                     add(Tile(if (fav) "Take out of favourites" else "Favourite", glyph = if (fav) Glyph.HEART_FULL else Glyph.HEART, on = fav) { Sync.flipFavourite(t.id); onClose() })
-                    if (album != null && go != null) add(Tile("Album", KueSettings.Icons.DISC) { onClose(); go(Screen.AlbumPage(album.key)) })
+                    if (album != null && go != null) add(Tile("Album", SongIcons.ALBUM) { onClose(); go(Screen.AlbumPage(album.key)) })
                     if (hasArtist && go != null) add(Tile("Artist", KueSettings.Icons.PERSON) { onClose(); go(Screen.ArtistPage(artist)) })
                     // This song, then songs from your music that go with it.
                     add(Tile("Mix: this song, then ones like it", KueSettings.Icons.SHUFFLE) {
@@ -1510,7 +1510,7 @@ object Ui {
                 add(Tile("Shuffle", KueSettings.Icons.SHUFFLE) { Playing.play(al.tracks, 0, shuffled = true); onClose() })
                 addAll(commonTiles(context, al.tracks, { adding = true }, onClose))
                 add(Tile("Edit file", KueSettings.Icons.EDIT) { editing = true })
-                add(Tile("Cover", KueSettings.Icons.DISC) { picking = true })
+                add(Tile("Cover", KueSettings.Icons.PHOTO) { picking = true })
                 add(Tile("Name it by its sound", KueSettings.Icons.MIC) { matching = true })
                 if (Scanner.view.artists.any { it.name == al.artist }) add(Tile("Artist", KueSettings.Icons.PERSON) { onClose(); go(Screen.ArtistPage(al.artist)) })
                 if (Fixer.hasWork(al)) add(Tile("Fix the files", KueSettings.Icons.FIX) { Fixer.fix(context, listOf(al)); onClose() })
@@ -1745,7 +1745,7 @@ object Ui {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
             items(subs, key = { "f:" + it.id }) { f -> Row2(f.name, "", Glyph.FOLDER) { go(Screen.FolderPage(f.id, f.name)) } }
             itemsIndexed(songs, key = { _, t -> t.id }) { i, t ->
-                Row2(t.title, t.artist, Glyph.NOTE, highlight = t.id == Playing.currentId) { Playing.play(songs, i) }
+                Row2(t.title, t.artist, Glyph.NOTE, highlight = t.id == Playing.currentId) { Playing.play(songs, i); go(Screen.NowPlaying) }
             }
         }
     }
@@ -1772,7 +1772,7 @@ object Ui {
             if (r.songs.isNotEmpty()) item { Heading("Songs") }
             itemsIndexed(r.songs, key = { _, t -> "s:" + t.id }) { i, t ->
                 Row2(t.title, t.artist + " · " + t.album, Glyph.NOTE, highlight = t.id == Playing.currentId, onHold = { heldSong = t },
-                    picture = { Scanner.singleArtFor(t) ?: Scanner.artForTrack(t) }) { Playing.play(r.songs, i) }
+                    picture = { Scanner.singleArtFor(t) ?: Scanner.artForTrack(t) }) { Playing.play(r.songs, i); go(Screen.NowPlaying) }
             }
         }
     }
@@ -1841,6 +1841,7 @@ object Ui {
                     val sub = listOf(t.artist.takeIf { it != al.artist }.orEmpty(), len, onPhone).filter { it.isNotEmpty() }.joinToString(" · ")
                     Row2(t.title, sub, null, highlight = t.id == Playing.currentId, lead = if (t.trackNo > 0) t.trackNo.toString() else (i + 1).toString(), onHold = { held = t }) {
                         Playing.play(al.tracks, i)
+                        go(Screen.NowPlaying)
                     }
                 }
             }
@@ -2362,16 +2363,9 @@ object Ui {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(Glyph.DOWN, "Close", onClick = close)
                 Words(if (Playing.album.isNotEmpty()) "Playing from " + Playing.album else "", 14, K.Soft, modifier = Modifier.weight(1f).padding(horizontal = 12.dp), centre = true)
-                // Everything for the song playing (CloudPlayer's menu as the least): its album, artist, playlists,
-                // ringtone, info and the rest.
-                val song = Scanner.data.tracks.firstOrNull { it.id == Playing.currentId }
-                var menu by remember { mutableStateOf(false) }
-                // Song info straight from here; the menu's other choices are icons on the player (Kevin, 27 November 2026).
-                if (song != null) Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "Song info") { menu = true },
-                    contentAlignment = Alignment.Center,
-                ) { KueSettings.Icon(KueSettings.Icons.INFO, 22.dp, K.Soft, 2f) } else Spacer(Modifier.size(44.dp))
-                if (menu && song != null) SongBox(song, go, start = "info") { menu = false }
+                // The cross stops the music and closes the player, like swiping the mini player away (Kevin, 29 November
+                // 2026: "remove i and replace with cancel X"). Song info is in the row of icons under the song's name.
+                RoundButton(Glyph.CLOSE, "Stop and close") { Playing.stopAll(); close() }
             }
             // The cover as big as the space allows and never bigger, so it can't cover "Playing from" above it or the
             // song's name below (Kevin, 25 November 2026: the square ran over both on a shorter screen). A swipe left
@@ -2453,7 +2447,7 @@ object Ui {
                     SmallIcon(KueSettings.Icons.PLAYLIST, "Add to a playlist", false) { adding = true }
                     @Suppress("UNUSED_VARIABLE") val seenKaraokeButton = PlayPrefs.changes
                     val on = PlayPrefs.lyricsOnCover
-                    SmallIcon(KueSettings.Icons.MIC, "Karaoke", on) {
+                    SmallIcon(SongIcons.KARAOKE, "Karaoke", on) {
                         PlayPrefs.lyricsOnCover = !on
                         say(if (!on) "Karaoke on" else "Karaoke off")
                     }
@@ -2472,7 +2466,7 @@ object Ui {
                     SmallIcon(if (kept) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, if (kept) "Take off phone" else "Keep on phone", kept) {
                         if (kept) { Offline.remove(listOf(songHere)); say("Taken off the phone") } else { Offline.save(ctxP, listOf(songHere)); say("Keeping on the phone") }
                     }
-                    Scanner.albumOf(songHere)?.let { al -> SmallIcon(KueSettings.Icons.DISC, "Album", false) { close(); go(Screen.AlbumPage(al.key)) } }
+                    Scanner.albumOf(songHere)?.let { al -> SmallIcon(SongIcons.ALBUM, "Album", false) { close(); go(Screen.AlbumPage(al.key)) } }
                     if (Scanner.view.artists.any { it.name == songHere.artist }) Box(
                         Modifier.size(44.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "Artist") { close(); go(Screen.ArtistPage(songHere.artist)) },
                         contentAlignment = Alignment.Center,
@@ -2484,8 +2478,9 @@ object Ui {
                         },
                         contentAlignment = Alignment.Center,
                     ) { Sign(Glyph.SHUFFLE, 22.dp, K.Soft) }
+                    SmallIcon(KueSettings.Icons.INFO, "Song info and edit", false) { action = "info" }
                     SmallIcon(KueSettings.Icons.RING, "Ringtone", false) { action = "ring" }
-                    SmallIcon(KueSettings.Icons.BIN, "Delete", false) { action = "delete" }
+                    SmallIcon(KueSettings.Icons.BIN, "Delete file", false) { action = "delete" }
                 }
             }
             Column {
@@ -2760,7 +2755,23 @@ object Ui {
         LaunchedEffect(Unit) { lined.indexOfFirst { it.now }.takeIf { it > 1 }?.let { list.scrollToItem(it - 1) } }
         Dialog(onDismissRequest = onClose) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Words("Up next · " + lined.size, 19, bold = true)
+                // Icons at the top, not buttons at the foot (Kevin, 29 November 2026: "icons not button"): save as a
+                // playlist, clear (asked first), and the one close cross. Hold an icon to see its name.
+                val ctxU = LocalContext.current
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Words("Up next · " + lined.size, 19, bold = true, modifier = Modifier.weight(1f))
+                    if (lined.isNotEmpty()) {
+                        HeadIcon(KueSettings.Icons.PLAYLIST, "Save as a playlist", saving, ctxU) { saving = !saving }
+                        HeadIcon(SongIcons.CLEAR, "Clear Up next", false, ctxU) { sureClear = true }
+                    }
+                    RoundButton(Glyph.CLOSE, "Close", 40.dp, onClose)
+                }
+                if (sureClear) HoldBox("Clear Up next?", count(lined.size, "song"), { sureClear = false }) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button("Clear", icon = SongIcons.CLEAR, modifier = Modifier.weight(1f)) { Playing.clearQueue(); lined = Playing.queue(); sureClear = false }
+                        Button("Not now", main = false, modifier = Modifier.weight(1f)) { sureClear = false }
+                    }
+                }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), state = list) {
                     items(lined, key = { it.index.toString() + it.title }) { q ->
                         var dragged by remember(q.index) { mutableFloatStateOf(0f) }
@@ -2805,15 +2816,22 @@ object Ui {
                         }
                         Button("Cancel", main = false, modifier = Modifier.weight(1f)) { saving = false }
                     }
-                } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button("Save as playlist", main = false, icon = KueSettings.Icons.PLAYLIST, modifier = Modifier.weight(1f)) { saving = true }
-                    Button(if (sureClear) "Sure? Clear" else "Clear", main = false, icon = KueSettings.Icons.CROSS, modifier = Modifier.weight(1f)) {
-                        if (!sureClear) sureClear = true else { Playing.clearQueue(); lined = Playing.queue(); sureClear = false }
-                    }
                 }
-                Button("Close", main = false, icon = KueSettings.Icons.CROSS, modifier = Modifier.fillMaxWidth(), onClick = onClose)
             }
         }
+    }
+
+    /** A small square icon at the top of a panel; its name said when held. Yellow when it is on. */
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    @Composable
+    private fun HeadIcon(icon: String, label: String, on: Boolean, ctx: android.content.Context, onClick: () -> Unit) {
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Raised)
+                .border(1.dp, if (on) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                .combinedClickable(onClickLabel = label, onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = onClick)
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) { KueSettings.Icon(icon, 20.dp, if (on) K.Page else K.Ink, 2f) }
     }
 
     /** The sound settings for music or for podcasts, in a box over Now playing. */
@@ -2824,9 +2842,11 @@ object Ui {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Words("Sound profile: " + kind.label.lowercase(), 19, bold = true)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Words("Sound profile: " + kind.label.lowercase(), 19, bold = true, modifier = Modifier.weight(1f))
+                    RoundButton(Glyph.CLOSE, "Close", 40.dp, onClose)
+                }
                 SoundPanel(kind)
-                Button("Close", main = false, icon = KueSettings.Icons.CROSS, modifier = Modifier.fillMaxWidth(), onClick = onClose)
             }
         }
     }
@@ -3649,4 +3669,14 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             drawPath(p(4f, 21f, 4f, 19f, 8f, 15f, 16f, 15f, 20f, 19f, 20f, 21f), c, style = line)
         }
     }
+}
+
+/** Icons drawn for KueSounds only (the shared ones are in KueSettings.Icons). Checked at 24, 48 and 96 px first. */
+object SongIcons {
+    /** A record half out of its sleeve: go to the song's album. */
+    const val ALBUM = "M2.5 5h12v14h-12zM14.5 5.5a6.5 6.5 0 0 1 0 13M14.5 9a3 3 0 0 1 0 6"
+    /** A singer's hand microphone: karaoke, the words on the cover. */
+    const val KARAOKE = "M15 13a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM11.8 9.6L4.3 17.6a1.2 1.2 0 0 0 0 1.7l.4.4a1.2 1.2 0 0 0 1.7 0l8-7.5M12.1 5.5l6.4 6.4"
+    /** A list with a cross: clear it. */
+    const val CLEAR = "M4 6h12M4 11h12M4 16h6M14 14l6 6M20 14l-6 6"
 }

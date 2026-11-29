@@ -288,6 +288,15 @@ object Scanner {
             data = data.copy(coverTried = data.coverTried.filter { it in data.catalogueCovers }.toSet(), version = 11)
             save()
         }
+        // 29 November 2026 (Kevin: Galway to Graceland, by "Patsy Watchorn (Dublin City Ramblers)", had no album or cover
+        // found; the bracket in the artist's name made Apple and Deezer find nothing). Albums whose artist has a bracketed
+        // part, and had no cover found, are looked for again now the bracket is left out of the search.
+        if (data.version < 12) {
+            val again = data.tracks.filter { t -> Library.albumArtistOf(t).let { Library.withoutBrackets(it) != it.trim() } }.map { keyOf(it) }.toSet()
+            data = data.copy(coverTried = data.coverTried - (again - data.catalogueCovers), version = 12)
+            save()
+            note("covers: " + (data.coverTried.size) + " tried; albums by a name with brackets looked for again")
+        }
         read = data.tracks.count { it.tagged }
     }
 
@@ -625,7 +634,7 @@ object Scanner {
         synchronized(this) {
             runCatching { artFolder().deleteRecursively() }
             // At the newest layout, so none of the one-off updates for older libraries runs on the new one.
-            data = LibraryData(version = 11)
+            data = LibraryData(version = 12)
             save()
         }
         note("library started again by hand")
