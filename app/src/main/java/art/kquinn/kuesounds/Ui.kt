@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -2650,25 +2652,24 @@ object Ui {
      * A small square action: a drawn icon, a short word under it, and how many on its corner (Kevin, 29 November 2026:
      * icons, not big text buttons). [main] is the yellow one: the first thing to do.
      */
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @Composable
     private fun ActionTile(icon: String, label: String, badge: String, main: Boolean, modifier: Modifier, onClick: () -> Unit) {
+        // Icons only, no words under them (Kevin, 29 November 2026: "remove text, just leave icon"); the word is said
+        // when held and read out to screen readers.
+        val ctx = LocalContext.current
         Box(modifier) {
-            Column(
-                Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp)).background(if (main) K.Accent else K.Raised)
-                    .border(1.dp, if (main) K.Accent else K.Edge, RoundedCornerShape(12.dp)).clickable(onClickLabel = label, onClick = onClick).padding(horizontal = 2.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                KueSettings.Icon(icon, 22.dp, if (main) K.Page else K.Ink, 2f)
-                // Shrinks to fit rather than being cut (Kevin, 29 November 2026: "text truncated").
-                androidx.compose.foundation.text.BasicText(
-                    label, maxLines = 1, softWrap = false,
-                    style = androidx.compose.ui.text.TextStyle(color = if (main) K.Page else K.Soft, fontSize = 12.sp, fontFamily = K.Poppins),
-                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
-                )
-            }
+            Box(
+                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(if (main) K.Accent else K.Raised)
+                    .border(1.dp, if (main) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                    .combinedClickable(onClickLabel = label, onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = onClick)
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) { KueSettings.Icon(icon, 24.dp, if (main) K.Page else K.Ink, 2f) }
             if (badge.isNotEmpty()) Box(
-                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp).clip(RoundedCornerShape(9.dp)).background(K.Accent).padding(horizontal = 5.dp, vertical = 1.dp),
-            ) { androidx.compose.material3.Text(badge, color = K.Page, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
+                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-8).dp).clip(RoundedCornerShape(9.dp)).background(if (main) K.Page else K.Accent)
+                    .border(1.dp, K.Accent, RoundedCornerShape(9.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+            ) { androidx.compose.material3.Text(badge, color = if (main) K.Accent else K.Page, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
         }
     }
 
@@ -2984,12 +2985,12 @@ object Ui {
                         if (reviewing) ReviewUi.SongList("Changes to review", toReview, "All reviewed.", ticks = true) { reviewing = false }
                         if (left > 0 || toReview.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (left > 0) {
-                                ActionTile(KueSettings.Icons.EDIT, "By hand", "", true, Modifier.weight(1f)) { checking = true }
-                                ActionTile(KueSettings.Icons.WEB, "AI fix", "", false, Modifier.weight(1f)) { sorting = true }
-                                if (answersWaiting > 0) ActionTile(KueSettings.Icons.TICK, "Answers", n(answersWaiting), false, Modifier.weight(1f)) { looking = true }
-                                ActionTile(KueSettings.Icons.VIEW_LIST, "List", "", showList, Modifier.weight(1f)) { showList = !showList }
+                                ActionTile(KueSettings.Icons.EDIT, "Check by hand", n(left), true, Modifier.weight(1f)) { checking = true }
+                                ActionTile(KueSettings.Icons.WEB, "Fix with AI", "", false, Modifier.weight(1f)) { sorting = true }
+                                if (answersWaiting > 0) ActionTile(KueSettings.Icons.TICK, "The AI's answers", n(answersWaiting), false, Modifier.weight(1f)) { looking = true }
+                                ActionTile(KueSettings.Icons.VIEW_LIST, if (showList) "Hide the list" else "Show the list", "", showList, Modifier.weight(1f)) { showList = !showList }
                             }
-                            if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review", n(toReview.size), false, Modifier.weight(1f)) { reviewing = true }
+                            if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review the changes", n(toReview.size), false, Modifier.weight(1f)) { reviewing = true }
                         }
                         if (left > 0) when {
                             AiSort.running -> Words(AiSort.status, 14, K.Accent)
