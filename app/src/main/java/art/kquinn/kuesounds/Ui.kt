@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -992,7 +993,11 @@ object Ui {
         held?.let { t -> SongBox(t, go) { held = null } }
     }
 
-    /** A hold menu: the name of what was held, a line under it, its choices, then Cancel. Scrolls on a small phone. */
+    /**
+     * A hold menu: the name of what was held and a line under it, with the one close cross on the right, then its
+     * choices. Scrolls on a small phone. No Cancel button at the foot (Kevin, 29 November 2026: "condense"): the cross,
+     * a tap outside or a pull down closes it.
+     */
     @Composable
     private fun HoldBox(title: String, below: String, onClose: () -> Unit, choices: @Composable () -> Unit) {
         Dialog(onDismissRequest = onClose) {
@@ -1001,31 +1006,63 @@ object Ui {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 PullBar(onClose)
-                Words(title, 18, bold = true, lines = 2)
-                if (below.isNotEmpty()) Words(below, 14, K.Soft)
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Words(title, 18, bold = true, lines = 2)
+                        if (below.isNotEmpty()) Words(below, 14, K.Soft)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    RoundButton(Glyph.CLOSE, "Close", 40.dp, onClose)
+                }
                 choices()
-                Button("Cancel", main = false, icon = KueSettings.Icons.CROSS, modifier = Modifier.fillMaxWidth(), onClick = onClose)
+            }
+        }
+    }
+
+    /** One square on a hold menu: a drawn icon (or one of the app's own signs), its name said when held. */
+    private class Tile(val label: String, val icon: String? = null, val glyph: Glyph? = null, val main: Boolean = false, val on: Boolean = false, val onClick: () -> Unit)
+
+    /**
+     * A hold menu's choices as small icon squares, five to a row (Kevin, 29 November 2026: "condense", the same icon
+     * squares as Fix your music files). Hold one to see its name; screen readers read it.
+     */
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    @Composable
+    private fun Tiles(tiles: List<Tile>) {
+        val ctx = LocalContext.current
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (row in tiles.chunked(5)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (t in row) {
+                        val fill = if (t.main) K.Accent else if (t.on) K.Accent.copy(alpha = 0.18f) else K.Raised
+                        val ink = if (t.main) K.Page else if (t.on) K.Accent else K.Ink
+                        Box(
+                            Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(12.dp)).background(fill)
+                                .border(1.dp, if (t.main || t.on) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                                .combinedClickable(onClickLabel = t.label, onLongClick = { android.widget.Toast.makeText(ctx, t.label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = t.onClick)
+                                .semantics { contentDescription = t.label },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (t.icon != null) KueSettings.Icon(t.icon, 24.dp, ink, 2f)
+                            else if (t.glyph != null) Sign(t.glyph, 24.dp, ink)
+                        }
+                    }
+                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
 
     /** Play next, add to the queue, add to a playlist and save to (or take off) the phone: the same on songs, albums and artists. */
-    @Composable
-    private fun CommonChoices(songs: List<Track>, onAdd: () -> Unit, onClose: () -> Unit) {
-        val context = LocalContext.current
-        // Two to a row (Kevin, 27 November 2026: "condense").
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Play next", main = false, icon = KueSettings.Icons.PLAY_NEXT, modifier = Modifier.weight(1f)) { Playing.playNext(songs); upNextSaid(context, "Plays after this song. Up next is on the player."); onClose() }
-            Button("Add to Up next", main = false, icon = KueSettings.Icons.QUEUE, modifier = Modifier.weight(1f)) { Playing.addToQueue(songs); upNextSaid(context, "Added to the end of Up next, on the player."); onClose() }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Playlist", main = false, icon = KueSettings.Icons.PLAYLIST, modifier = Modifier.weight(1f), onClick = onAdd)
-            if (songs.isNotEmpty() && songs.all { it.id in Offline.saved }) {
-                Button("Take off phone", main = false, icon = KueSettings.Icons.BIN, modifier = Modifier.weight(1f)) { Offline.remove(songs); onClose() }
-            } else {
-                Button("Keep on phone", main = false, icon = KueSettings.Icons.PHONE, modifier = Modifier.weight(1f)) { Offline.save(context, songs); onClose() }
-            }
-        }
+    private fun commonTiles(context: android.content.Context, songs: List<Track>, onAdd: () -> Unit, onClose: () -> Unit): List<Tile> {
+        val kept = songs.isNotEmpty() && songs.all { it.id in Offline.saved }
+        return listOf(
+            Tile("Play next", KueSettings.Icons.PLAY_NEXT) { Playing.playNext(songs); upNextSaid(context, "Plays after this song. Up next is on the player."); onClose() },
+            Tile("Add to Up next", KueSettings.Icons.QUEUE) { Playing.addToQueue(songs); upNextSaid(context, "Added to the end of Up next, on the player."); onClose() },
+            Tile("Add to a playlist", KueSettings.Icons.PLAYLIST, onClick = onAdd),
+            if (kept) Tile("Take off phone", KueSettings.Icons.PHONE, on = true) { Offline.remove(songs); upNextSaid(context, "Taken off the phone."); onClose() }
+            else Tile("Keep on phone", KueSettings.Icons.PHONE) { Offline.save(context, songs); upNextSaid(context, "Being kept on the phone."); onClose() },
+        )
     }
 
     /**
@@ -1040,49 +1077,31 @@ object Ui {
             "edit" -> EditSong(t, onClose)
             "info" -> SongInfo(t, onClose)
             "match" -> MatchBox(listOf(t), onClose)
-            "delete" -> DeleteSong(t, onClose)
+            "delete" -> DeleteFiles(listOf(t), t.title, onClose)
             "ring" -> RingtoneBox(t, onClose)
             "cover" -> Scanner.albumOf(t)?.let { CoverPicker(it, onClose) } ?: onClose()
             else -> HoldBox(t.title, listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), onClose) {
-                // One place for everything about the song and its file: names, album, cover, match by sound (Kevin,
-                // 26 November 2026: too many options, duplicated and badly laid out).
-                Button("Song info and edit", icon = KueSettings.Icons.INFO, modifier = Modifier.fillMaxWidth()) { doing = "info" }
-                Button("Add to a playlist", main = false, icon = KueSettings.Icons.PLAYLIST, modifier = Modifier.fillMaxWidth()) { doing = "add" }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Both go into Up next, the list on the player (Kevin, 26 November 2026: "are they the same thing?").
-                    val ctxQ = LocalContext.current
-                    Button("Play next", main = false, icon = KueSettings.Icons.PLAY_NEXT, modifier = Modifier.weight(1f)) {
-                        Playing.playNext(listOf(t)); upNextSaid(ctxQ, "Plays after this song. Up next is on the player and the mini player."); onClose()
-                    }
-                    Button("Add to Up next", main = false, icon = KueSettings.Icons.QUEUE, modifier = Modifier.weight(1f)) {
-                        Playing.addToQueue(listOf(t)); upNextSaid(ctxQ, "Added to the end of Up next: on the player and the mini player."); onClose()
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val fav = Sync.isFavourite(t.id)
-                    Button("Favourite", main = false, glyph = if (fav) Glyph.HEART_FULL else Glyph.HEART, modifier = Modifier.weight(1f)) { Sync.flipFavourite(t.id); onClose() }
-                    val context = LocalContext.current
-                    if (t.id in Offline.saved) Button("Take off phone", main = false, icon = KueSettings.Icons.BIN, modifier = Modifier.weight(1f)) { Offline.remove(listOf(t)); onClose() }
-                    else Button("Keep on phone", main = false, icon = KueSettings.Icons.PHONE, modifier = Modifier.weight(1f)) { Offline.save(context, listOf(t)); onClose() }
-                }
-                if (go != null) {
-                    val album = Scanner.view.albums.firstOrNull { al -> al.tracks.any { it.id == t.id } }
-                    val artist = album?.artist ?: t.artist
-                    val hasArtist = Scanner.view.artists.any { it.name == artist }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (album != null) Button("Album", main = false, icon = KueSettings.Icons.DISC, modifier = Modifier.weight(1f)) { onClose(); go(Screen.AlbumPage(album.key)) }
-                        if (hasArtist) Button("Artist", main = false, glyph = Glyph.PERSON, modifier = Modifier.weight(1f)) { onClose(); go(Screen.ArtistPage(artist)) }
-                    }
-                }
-                // This song, then songs from your music that go with it.
-                Button("Mix: this song, then ones like it", main = false, glyph = Glyph.SHUFFLE, modifier = Modifier.fillMaxWidth()) {
-                    Playing.play(listOf(t) + Smart.suggest(listOf(t), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
-                    onClose()
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button("Ringtone", main = false, icon = KueSettings.Icons.RING, modifier = Modifier.weight(1f)) { doing = "ring" }
-                    Button("Delete", main = false, icon = KueSettings.Icons.BIN, modifier = Modifier.weight(1f)) { doing = "delete" }
-                }
+                // One row of icon squares, the same as on albums (Kevin, 29 November 2026: "condense"). Song info and
+                // edit is the yellow one: everything about the song and its file.
+                val context = LocalContext.current
+                val fav = Sync.isFavourite(t.id)
+                val album = if (go != null) Scanner.view.albums.firstOrNull { al -> al.tracks.any { it.id == t.id } } else null
+                val artist = album?.artist ?: t.artist
+                val hasArtist = go != null && Scanner.view.artists.any { it.name == artist }
+                Tiles(buildList {
+                    add(Tile("Song info and edit", KueSettings.Icons.INFO, main = true) { doing = "info" })
+                    addAll(commonTiles(context, listOf(t), { doing = "add" }, onClose))
+                    add(Tile(if (fav) "Take out of favourites" else "Favourite", glyph = if (fav) Glyph.HEART_FULL else Glyph.HEART, on = fav) { Sync.flipFavourite(t.id); onClose() })
+                    if (album != null && go != null) add(Tile("Album", KueSettings.Icons.DISC) { onClose(); go(Screen.AlbumPage(album.key)) })
+                    if (hasArtist && go != null) add(Tile("Artist", KueSettings.Icons.PERSON) { onClose(); go(Screen.ArtistPage(artist)) })
+                    // This song, then songs from your music that go with it.
+                    add(Tile("Mix: this song, then ones like it", KueSettings.Icons.SHUFFLE) {
+                        Playing.play(listOf(t) + Smart.suggest(listOf(t), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
+                        onClose()
+                    })
+                    add(Tile("Ringtone", KueSettings.Icons.RING) { doing = "ring" })
+                    add(Tile("Delete file", KueSettings.Icons.BIN) { doing = "delete" })
+                })
             }
         }
     }
@@ -1391,48 +1410,78 @@ object Ui {
             Words("It's copied into the phone's Ringtones folder and set as the ringtone for calls.", 14, K.Soft, lines = 3)
             if (busy) Working("Setting it…")
             if (said.isNotEmpty()) Words(said, 14, K.Accent, lines = 5)
-            if (!busy && said.isEmpty()) Button("Set it", icon = KueSettings.Icons.RING, modifier = Modifier.fillMaxWidth()) {
-                busy = true
-                scope.launch {
-                    said = withContext(Dispatchers.IO) { runCatching { Ringtone.set(context.applicationContext, t) }.getOrElse { "It didn't work: " + (it.message ?: "the song couldn't be fetched") } }
-                    busy = false
+            // One question, Yes / Not now (design.md); the foot Cancel is gone from hold boxes.
+            if (!busy && said.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button("Set it", icon = KueSettings.Icons.RING, modifier = Modifier.weight(1f)) {
+                    busy = true
+                    scope.launch {
+                        said = withContext(Dispatchers.IO) { runCatching { Ringtone.set(context.applicationContext, t) }.getOrElse { "It didn't work: " + (it.message ?: "the song couldn't be fetched") } }
+                        busy = false
+                    }
                 }
+                Button("Not now", main = false, modifier = Modifier.weight(1f), onClick = onClose)
             }
         }
     }
 
-    /** Deletes a song: its file goes to the Drive's bin (kept 30 days there), and it leaves KueSounds. Asked first. */
+    /**
+     * Deletes songs' files: one song, or every song on an album (Kevin, 29 November 2026: "put in Delete file" on the
+     * album menu). Asked first. Each file goes to the Drive's bin (kept 30 days there) and leaves KueSounds.
+     */
     @Composable
-    private fun DeleteSong(t: Track, onClose: () -> Unit) {
+    private fun DeleteFiles(songs: List<Track>, name: String, onClose: () -> Unit) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         var busy by remember { mutableStateOf(false) }
+        var done by remember { mutableIntStateOf(0) }
         var saying by remember { mutableStateOf("") }
-        HoldBox("Delete \"" + t.title + "\"?", t.artist, { if (!busy) onClose() }) {
-            Words("Its file goes to your Google Drive's bin. Google keeps it there for 30 days, so it can be put back from drive.google.com.", 14, K.Soft, lines = 4)
+        val many = songs.size > 1
+        HoldBox("Delete \"" + name + "\"?", if (many) count(songs.size, "song") + " · " + count(songs.size, "file") else songs.firstOrNull()?.artist.orEmpty(), { if (!busy) onClose() }) {
+            Words((if (many) "Their files go" else "Its file goes") + " to your Google Drive's bin. Google keeps " + (if (many) "them" else "it") + " there for 30 days, so " + (if (many) "they" else "it") + " can be put back from drive.google.com.", 14, K.Soft, lines = 4)
+            if (busy && many) Working("Deleting " + (done + 1).coerceAtMost(songs.size) + " of " + songs.size + "…")
             if (saying.isNotEmpty()) Words(saying, 14, K.Accent, lines = 3)
-            Button(if (busy) "Deleting…" else "Delete it", icon = KueSettings.Icons.BIN, modifier = Modifier.fillMaxWidth()) {
-                if (busy) return@Button
-                val go = {
-                    busy = true
-                    scope.launch {
-                        val said = withContext(Dispatchers.IO) {
-                            runCatching {
-                                Drive.trash(t.id, Google.editToken() ?: throw Drive.SignedOut())
-                                Offline.remove(listOf(t))
-                                Scanner.removeTracks(setOf(t.id))
-                                Scanner.note("deleted by hand (to the Drive's bin): " + t.fileName)
-                            }.exceptionOrNull()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(if (busy) "Deleting…" else "Delete", icon = KueSettings.Icons.BIN, modifier = Modifier.weight(1f)) {
+                    if (busy) return@Button
+                    val go = {
+                        busy = true
+                        done = 0
+                        scope.launch {
+                            val gone = mutableSetOf<String>()
+                            var failed: Throwable? = null
+                            withContext(Dispatchers.IO) {
+                                for (t in songs) {
+                                    val r = runCatching { Drive.trash(t.id, Google.editToken() ?: throw Drive.SignedOut()) }
+                                    if (r.isSuccess) {
+                                        gone += t.id
+                                        Scanner.note("deleted by hand (to the Drive's bin): " + t.fileName)
+                                    } else {
+                                        failed = r.exceptionOrNull()
+                                        if (failed is Drive.SignedOut) break
+                                    }
+                                    done++
+                                }
+                                val goneSongs = songs.filter { it.id in gone }
+                                if (goneSongs.isNotEmpty()) {
+                                    Offline.remove(goneSongs)
+                                    Scanner.removeTracks(gone)
+                                }
+                            }
+                            busy = false
+                            val f = failed
+                            if (f == null) {
+                                android.widget.Toast.makeText(context, (if (many) "Deleted " + songs.size + " files." else "Deleted.") + " They're in your Drive's bin for 30 days.", android.widget.Toast.LENGTH_SHORT).show()
+                                onClose()
+                            } else {
+                                val why = if (f is Drive.SignedOut) "Google needs the edit permission. Try again." else (f.message ?: "it didn't work")
+                                saying = (if (gone.isEmpty()) "Not deleted: " else "Deleted " + gone.size + " of " + songs.size + ". The rest weren't: ") + why
+                            }
                         }
-                        busy = false
-                        if (said == null) {
-                            android.widget.Toast.makeText(context, "Deleted. It's in your Drive's bin for 30 days.", android.widget.Toast.LENGTH_SHORT).show()
-                            onClose()
-                        } else saying = if (said is Drive.SignedOut) "Not deleted: Google needs the edit permission. Try again." else "Not deleted: " + (said.message ?: "it didn't work")
+                        Unit
                     }
-                    Unit
+                    if (Google.canEdit) go() else Fixer.askPermission { go() }
                 }
-                if (Google.canEdit) go() else Fixer.askPermission { go() }
+                Button("Not now", main = false, modifier = Modifier.weight(1f)) { if (!busy) onClose() }
             }
         }
     }
@@ -1451,22 +1500,22 @@ object Ui {
         if (adding) { ListUi.AddBox("the album", al.tracks.map { it.id }, onClose = onClose); return }
         var picking by remember { mutableStateOf(false) }
         if (picking) { CoverPicker(al, onClose); return }
+        var deleting by remember { mutableStateOf(false) }
+        if (deleting) { DeleteFiles(al.tracks, al.title, onClose); return }
         HoldBox(al.title, listOf(al.artist, count(al.tracks.size, "song")).joinToString(" · "), onClose) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button("Play", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(al.tracks, 0); onClose() }
-                Button("Shuffle", main = false, glyph = Glyph.SHUFFLE, modifier = Modifier.weight(1f)) { Playing.play(al.tracks, 0, shuffled = true); onClose() }
-            }
-            CommonChoices(al.tracks, { adding = true }, onClose)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button("Edit file", main = false, icon = KueSettings.Icons.EDIT, modifier = Modifier.weight(1f)) { editing = true }
-                Button("Cover", main = false, icon = KueSettings.Icons.DISC, modifier = Modifier.weight(1f)) { picking = true }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button("By sound", main = false, icon = KueSettings.Icons.MIC, modifier = Modifier.weight(1f)) { matching = true }
-                if (Scanner.view.artists.any { it.name == al.artist }) Button("Artist", main = false, glyph = Glyph.PERSON, modifier = Modifier.weight(1f)) { onClose(); go(Screen.ArtistPage(al.artist)) }
-                else Spacer(Modifier.weight(1f))
-            }
-            if (Fixer.hasWork(al)) Button("Fix the files", main = false, icon = KueSettings.Icons.FIX, modifier = Modifier.fillMaxWidth()) { Fixer.fix(context, listOf(al)); onClose() }
+            // Icon squares, five to a row, in place of the stack of big buttons (Kevin, 29 November 2026: "condense,
+            // put in Delete file"). Hold one to see its name.
+            Tiles(buildList {
+                add(Tile("Play", glyph = Glyph.PLAY, main = true) { Playing.play(al.tracks, 0); onClose() })
+                add(Tile("Shuffle", KueSettings.Icons.SHUFFLE) { Playing.play(al.tracks, 0, shuffled = true); onClose() })
+                addAll(commonTiles(context, al.tracks, { adding = true }, onClose))
+                add(Tile("Edit file", KueSettings.Icons.EDIT) { editing = true })
+                add(Tile("Cover", KueSettings.Icons.DISC) { picking = true })
+                add(Tile("Name it by its sound", KueSettings.Icons.MIC) { matching = true })
+                if (Scanner.view.artists.any { it.name == al.artist }) add(Tile("Artist", KueSettings.Icons.PERSON) { onClose(); go(Screen.ArtistPage(al.artist)) })
+                if (Fixer.hasWork(al)) add(Tile("Fix the files", KueSettings.Icons.FIX) { Fixer.fix(context, listOf(al)); onClose() })
+                add(Tile(if (al.tracks.size == 1) "Delete file" else "Delete the files", KueSettings.Icons.BIN) { deleting = true })
+            })
         }
     }
 
@@ -1477,11 +1526,11 @@ object Ui {
         var adding by remember { mutableStateOf(false) }
         if (adding) { ListUi.AddBox(a.name, all.map { it.id }, onClose = onClose); return }
         HoldBox(a.name, count(a.albums.size, "album") + " · " + count(a.songCount, "song"), onClose) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(all, 0); onClose() }
-                Button("Shuffle", main = false, glyph = Glyph.SHUFFLE, modifier = Modifier.weight(1f)) { Playing.play(all, 0, shuffled = true); onClose() }
-            }
-            CommonChoices(all, { adding = true }, onClose)
+            val context = LocalContext.current
+            Tiles(listOf(
+                Tile("Play all", glyph = Glyph.PLAY, main = true) { Playing.play(all, 0); onClose() },
+                Tile("Shuffle", KueSettings.Icons.SHUFFLE) { Playing.play(all, 0, shuffled = true); onClose() },
+            ) + commonTiles(context, all, { adding = true }, onClose))
         }
     }
 
