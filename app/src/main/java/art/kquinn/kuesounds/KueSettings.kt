@@ -32,6 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -371,6 +373,25 @@ object KueSettings {
         )
     }
 
+    /**
+     * Once a group or section has opened, the page moves up to show it: its name at the top and as much of what is in
+     * it as fits (Kevin, 29 November 2026: Help and about opened off the bottom of the screen, "when expanded push up
+     * to show"). Nothing moves when it already shows.
+     */
+    @Composable
+    fun scrollIntoViewWhenOpened(open: Boolean): Modifier {
+        val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        val height = androidx.compose.runtime.remember { mutableIntStateOf(0) }
+        val most = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.8f).dp.toPx() }
+        androidx.compose.runtime.LaunchedEffect(open) {
+            if (!open) return@LaunchedEffect
+            kotlinx.coroutines.delay(300) // after it has opened out
+            val h = height.intValue.toFloat()
+            if (h > 0f) bring.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, minOf(h, most)))
+        }
+        return Modifier.bringIntoViewRequester(bring).onSizeChanged { height.intValue = it.height }
+    }
+
     /** One of the eight groups: its icon, name and a line saying how it is set now. Tapping opens it in place. */
     @Composable
     fun Group(
@@ -383,7 +404,7 @@ object KueSettings {
         content: @Composable () -> Unit,
     ) {
         val turn by animateFloatAsState(if (open) 90f else 0f, tween(220), label = "chevron")
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(look.panel)) {
+        Column(Modifier.fillMaxWidth().then(scrollIntoViewWhenOpened(open)).clip(RoundedCornerShape(16.dp)).background(look.panel)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(role = Role.Button, onClickLabel = title, onClick = onToggle)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -416,7 +437,7 @@ object KueSettings {
     @Composable
     fun Section(title: String, open: Boolean, look: Look, onToggle: () -> Unit, note: String = "", content: @Composable () -> Unit) {
         val turn by animateFloatAsState(if (open) 90f else 0f, tween(220), label = "section")
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(look.raised)) {
+        Column(Modifier.fillMaxWidth().then(scrollIntoViewWhenOpened(open)).clip(RoundedCornerShape(12.dp)).background(look.raised)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClickLabel = title, onClick = onToggle).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,

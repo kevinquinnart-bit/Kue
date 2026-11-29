@@ -1557,10 +1557,12 @@ object Ui {
         }
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
-                KueSettings.PanelHeader("Sort with AI", look, onClose = onClose)
+                KueSettings.PanelHeader("Fix with AI", look, onClose = onClose)
                 Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Words("KueSounds looks each one up in Wikipedia, Discogs, Apple Music and Deezer, and AI picks the right one and puts the names right. The ones it is sure of are written into the files. The rest wait in Check one at a time, with its answer filled in.", 15)
+                    // Short, one action at a time (Kevin, 29 November 2026: "word salad", "why 2 buttons"). The how-it-works
+                    // words only while the key is being set up.
                     if (changing) {
+                        Words("AI looks up each song and puts its details right. The ones it is sure of are written into the files; you look over the rest.", 15)
                         Words("1. Get a free key", 17, bold = true)
                         Button("Get a free Google key", icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) { open("https://aistudio.google.com/apikey") }
                         Words("Sign in with your Google account, tap Create API key, then copy it. Free, no card needed.", 13, K.Soft)
@@ -1604,25 +1606,18 @@ object Ui {
                         } else {
                             val n = remember(items, AiSort.lastResult) { AiSort.notAsked(items) }
                             if (AiSort.lastResult.isNotEmpty()) Words(AiSort.lastResult, 15)
-                            // The answers left to look over, in one list to tick and save (Kevin, 28 November 2026).
+                            // One button: the answers to look over, tick and save. What it wrote is ticked as reviewed in
+                            // Fix your music files › Review the changes, so it has no second button here.
                             val waitingAnswers = remember(items, AiSort.lastResult) { AiSort.answersFor(items).count { it.second != null } }
-                            if (waitingAnswers > 0) {
+                            if (n > 0) Button("Fix the $n", icon = KueSettings.Icons.FIX, modifier = Modifier.fillMaxWidth()) { AiSort.queue(ctx, items) }
+                            else if (waitingAnswers > 0) {
                                 var looking by remember { mutableStateOf(false) }
                                 if (looking) ReviewUi.AiAnswers(items) { looking = false }
-                                Button("Look over the AI's $waitingAnswers answers", icon = KueSettings.Icons.TICK, modifier = Modifier.fillMaxWidth()) { looking = true }
+                                Button("Look over the $waitingAnswers", icon = KueSettings.Icons.TICK, modifier = Modifier.fillMaxWidth()) { looking = true }
                             }
-                            // What Sort with AI wrote into the files, to check (Kevin, 28 November 2026).
-                            val wrote = remember(AiSort.lastResult, AiSort.done) { AiSort.writtenSongs() }
-                            if (wrote.isNotEmpty()) {
-                                var seeing by remember { mutableStateOf(false) }
-                                if (seeing) ReviewUi.SongList("Written by AI", wrote, "None yet.") { seeing = false }
-                                Button("See the " + count(wrote.size, "song") + " it wrote", main = false, icon = KueSettings.Icons.CHEVRON, modifier = Modifier.fillMaxWidth()) { seeing = true }
-                            }
-                            if (n > 0) Button("Sort the $n", icon = KueSettings.Icons.FIX, modifier = Modifier.fillMaxWidth()) { AiSort.queue(ctx, items) }
-                            else Words("Every one has been sorted. The rest are in Check one at a time, with the AI's answer filled in.", 14, K.Soft)
                         }
                     }
-                    Words("The key stays on this phone. When the day's free allowance is used up it stops and says so; tap Sort again the next day and it carries on.", 13, K.Soft)
+                    if (changing) Words("The key stays on this phone. When the day's free allowance is used up it stops and says so; tap Fix again the next day and it carries on.", 13, K.Soft)
                 }
             }
         }
@@ -2933,7 +2928,7 @@ object Ui {
                                 if (looking) ReviewUi.AiAnswers(ReviewUi.items(leftNow)) { looking = false }
                                 Button("Look over the AI's $answersWaiting answers", main = false, icon = KueSettings.Icons.TICK, modifier = Modifier.fillMaxWidth()) { looking = true }
                             }
-                            Button("Sort them with AI", main = false, icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) { sorting = true }
+                            Button("Fix them with AI", main = false, icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) { sorting = true }
                             when {
                                 AiSort.running -> Words(AiSort.status, 14, K.Accent)
                                 AiSort.lastResult.isNotEmpty() -> Words(AiSort.lastResult, 14, K.Soft)
@@ -3105,7 +3100,7 @@ object Ui {
         KueSettings.Place("account", "Account", null, "Sign-in and password"),
         KueSettings.Place("account", "Account", "Spotify", "Spotify Client ID"),
         KueSettings.Place("account", "Account", "AcoustID", "AcoustID key"),
-        KueSettings.Place("account", "Account", "AI key", "AI key for Sort with AI (Google or OpenRouter)"),
+        KueSettings.Place("account", "Account", "AI key", "AI key for Fix with AI (Google or OpenRouter)"),
         KueSettings.Place("app", "KueSounds", "Fix your music files", "Match by name"),
         KueSettings.Place("app", "KueSounds", "Fix your music files", "Match by sound, like Shazam"),
         KueSettings.Place("app", "KueSounds", "Fix your music files", "Closest artist"),
@@ -3212,7 +3207,7 @@ object Ui {
                 }
                 KueSettings.Section("AI key", sectionOpen("account|AI key"), look, { flip("account|AI key") }) {
                     var key by remember { mutableStateOf(AiSort.key) }
-                    Words("A Google or OpenRouter key, for Sort with AI in Fix your music files. Free. Optional.", 13, K.Soft)
+                    Words("A Google or OpenRouter key, for Fix with AI in Fix your music files. Free. Optional.", 13, K.Soft)
                     EditField(key) { key = it.trim(); AiSort.key = key }
                     Words(
                         when {

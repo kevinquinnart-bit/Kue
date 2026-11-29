@@ -485,7 +485,7 @@ object AiSort {
         when {
             code == 400 && ("api key" in low || "api_key" in low) || code == 401 || code == 403 -> throw Stop("$who turned the key away: " + saidWhy(reply).ifBlank { "error $code" })
             code == 402 -> throw Stop("OpenRouter says the account needs credit for this. Free models need none: try again later.")
-            code == 429 && ("day" in low || "daily" in low || "perday" in low || "quota" in low) -> throw Stop("$who's free allowance for today is used up. Tap Sort again tomorrow: it carries on from here.")
+            code == 429 && ("day" in low || "daily" in low || "perday" in low || "quota" in low) -> throw Stop("$who's free allowance for today is used up. Tap Fix again tomorrow: it carries on from here.")
             code == 429 -> throw RuntimeException("busy")
             else -> throw RuntimeException("$who said $code " + saidWhy(reply))
         }
@@ -627,11 +627,11 @@ object AiSort {
         val gap = if (whose(key) == "Google") 6500L else 3500L
         try {
             while (true) {
-                if (stopWanted) { synchronized(waiting) { waiting.clear() }; stopped = "Stopped. Tap Sort again to carry on."; break }
-                if (!Net.unmetered(context)) { synchronized(waiting) { waiting.clear() }; stopped = "Stopped: not on Wi-Fi. Tap Sort again on Wi-Fi to carry on."; break }
+                if (stopWanted) { synchronized(waiting) { waiting.clear() }; stopped = "Stopped. Tap Fix again to carry on."; break }
+                if (!Net.unmetered(context)) { synchronized(waiting) { waiting.clear() }; stopped = "Stopped: not on Wi-Fi. Tap Fix again on Wi-Fi to carry on."; break }
                 val item = next() ?: break
                 val t = item.songs.first()
-                status = "Sorting " + (done + 1) + " of " + total + ": " + (item.album ?: t.title)
+                status = "Fixing " + (done + 1) + " of " + total + ": " + (item.album ?: t.title)
                 show(status)
                 // A mix of several songs: not asked about, left for Kevin to put right himself (28 November 2026).
                 if (item.songs.any { mixOfSongs(it.title + " " + Library.realName(it)) }) {
@@ -678,14 +678,10 @@ object AiSort {
             }
         } finally {
             lastResult = listOfNotNull(
-                if (written > 0 || toCheck > 0) "Sorted $done of $total: $written written into the files. $toCheck for you to look over" +
-                    listOfNotNull(
-                        if (notSure > 0) "$notSure the AI wasn't sure of" else null,
-                        if (notMatching > 0) "$notMatching with names unlike the file's" else null,
-                        if (noAnswer > 0) "$noAnswer with no answer" else null,
-                    ).joinToString(", ").let { if (it.isEmpty()) "." else ": $it." } else null,
+                // One short line (Kevin, 29 November 2026: "word salad"); the reasons go in the report below.
+                if (written > 0 || toCheck > 0) "Done $done of $total: $written written, $toCheck to look over." else null,
                 stopped.ifBlank { null },
-            ).joinToString(" ").ifBlank { "Nothing was sorted." }
+            ).joinToString(" ").ifBlank { "Nothing was fixed." }
             Scanner.note("AI sort: $written written, $toCheck to check ($notSure not sure, $notMatching unlike the file, $noAnswer no answer)" + if (stopped.isNotBlank()) " · $stopped" else "")
             status = ""
         }
