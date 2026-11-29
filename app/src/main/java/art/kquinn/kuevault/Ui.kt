@@ -148,13 +148,14 @@ internal fun Meter(fraction: Float, colour: Color, height: Int = 6) {
 }
 
 @Composable
-internal fun Title(text: String, onBack: (() -> Unit)? = null) {
+internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(K.Raised).border(1.dp, K.Edge, RoundedCornerShape(12.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { KueSettings.Icon(KueSettings.Icons.BACK, 22.dp, K.Ink, 2.2f) }
             Spacer(Modifier.width(12.dp))
         }
-        Words(text, 24, bold = true, lines = 1)
+        Words(text, 24, bold = true, lines = 1, modifier = Modifier.weight(1f))
+        end?.invoke()
     }
 }
 
@@ -710,11 +711,15 @@ object Ui {
         // One section open at a time, as in every Kue app (Kevin, 27 November 2026).
         val flip = { id: String -> sections = if (sectionOpen(id)) "" else "\n" + id }
         var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+        // Search all settings as an icon at the top right; the box shows once it is tapped (Kevin, 29 November 2026).
+        var searching by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        androidx.activity.compose.BackHandler(enabled = searching) { searching = false; query = "" }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Title("Settings", onBack)
+            Title("Settings", onBack) { KueSettings.SearchButton(searching, look) { searching = !searching; if (!searching) query = "" } }
             Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                KueSettings.Search(query, settingsPlaces, look, { query = it }) { p ->
+                if (searching) KueSettings.Search(query, settingsPlaces, look, { query = it }, focus = true) { p ->
                     query = ""
+                    searching = false
                     open = p.group
                     if (p.section != null && !sectionOpen(p.group + "|" + p.section)) flip(p.group + "|" + p.section)
                 }
