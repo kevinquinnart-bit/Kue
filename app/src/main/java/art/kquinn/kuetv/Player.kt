@@ -221,6 +221,9 @@ private const val LONG_STOP_MS = 12_000L
 // A live channel playing its picture with no sound for this long is left for the next version, or its own app.
 private const val NO_SOUND_MS = 10_000L
 
+/** A live picture with no new frame for this long, while playing and not loading, has frozen. */
+private const val FROZEN_MS = 8_000L
+
 /** This many short stops inside [STOPS_WINDOW_MS] also moves down. */
 private const val STOPS_TO_MOVE = 3
 private const val STOPS_WINDOW_MS = 90_000L
@@ -850,6 +853,37 @@ fun PlayerScreen(
             // A film's stream that is taking too long to start: the next one may be quicker.
             delay(if (versions.getOrNull(stream)?.url?.startsWith("magnet:") == true) SLOW_TORRENT_MS else SLOW_START_MS)
             if (!started[0] && stream < versions.size - 1) change(stream + 1, nextStream(versions, stream + 1))
+        }
+    }
+    // A live picture that has stopped without the player saying it is loading (Kevin, 29 November 2026: Sky Sports
+    // Premier League stuck on stream 2, picture still, no loading circle; stream 3 played. The TV's own log showed the
+    // picture decoder stopped at 18:18 and started again only when he changed stream at 18:24). The pictures actually
+    // put on screen are counted: none new for [FROZEN_MS] while it should be playing, and it moves down a version as a
+    // stop does, from the last to the channel's own app.
+    LaunchedEffect(index, stream, reload) {
+        if (!live) return@LaunchedEffect
+        var shown = -1
+        var since = System.currentTimeMillis()
+        while (true) {
+            delay(1_000)
+            val now = System.currentTimeMillis()
+            val counters = player.videoDecoderCounters
+            // Paused, loading (the stop watcher's job), not started, or no picture in this stream: no judging.
+            if (!player.playWhenReady || player.playbackState != Player.STATE_READY || !started[0] || player.videoFormat == null || counters == null) {
+                shown = -1; since = now; continue
+            }
+            counters.ensureUpdated()
+            val n = counters.renderedOutputBufferCount
+            if (n != shown) { shown = n; since = now; continue }
+            if (now - since < FROZEN_MS) continue
+            val versions = streamsAt(index)
+            Report.note("Player", items.getOrNull(index)?.name.orEmpty() + " (stream " + (stream + 1) + " of " + versions.size.coerceAtLeast(1) + ") picture froze: no new picture for " + FROZEN_MS / 1000 + " seconds, not loading")
+            if (stream < versions.size - 1) {
+                change(stream + 1, "Picture froze on " + versions[stream].label + ". Now on " + versions[stream + 1].label + ".")
+            } else if (!toOwnApp("This channel's picture keeps freezing here.")) {
+                change(0, "Picture froze. Trying the first version again.")
+            }
+            break
         }
     }
     // A live channel with a picture and no sound: no sound in the stream, or only silence for [NO_SOUND_MS]. It moves
