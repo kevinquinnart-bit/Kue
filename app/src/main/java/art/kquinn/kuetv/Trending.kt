@@ -346,12 +346,24 @@ object Launcher {
         return ok
     }
 
-    /** Amazon's Appstore, which shows its pages inside Amazon's home screen: left alone while it opens. */
+    /** Amazon's Appstore app. */
+    const val AMAZON_STORE = "com.amazon.venezia"
+
+    /**
+     * The device's app store, on its front page: on a Fire TV the Appstore's own Featured page (proved on Kevin's TV,
+     * 29 November 2026: the old amzn://apps/android?s= went to Amazon's home screen search instead, the "Find" page);
+     * elsewhere Google Play, or whatever store the device has.
+     */
     fun openAppstore(context: Context): Boolean {
         HomeGuard.pause()
-        val ok = runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("amzn://apps/android?s=")).setPackage(HomeGuard.APPSTORE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.isSuccess
+        val pm = context.packageManager
+        val tries = buildList {
+            if (TvAppsOnDevice.amazon()) add(Intent("com.amazon.venezia.ade.FEATURED_LAUNCH").setClassName(AMAZON_STORE, "com.amazon.venezia.ade.ADEHomeActivity"))
+            pm.getLeanbackLaunchIntentForPackage("com.android.vending")?.let { add(it) }
+            pm.getLaunchIntentForPackage("com.android.vending")?.let { add(it) }
+            add(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=")))
+        }
+        val ok = tries.any { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
         if (!ok) HomeGuard.pausedUntil = 0
         return ok
     }
@@ -593,7 +605,8 @@ object CatchUpApps {
         val at = TvAppList.all.indexOf(app)
         val pkg = TvAppsOnDevice.find(context).getOrNull(at)?.packageName
         if (pkg != null && TvAppsOnDevice.open(context, pkg)) return true
-        return TvAppsOnDevice.openStore(context, app.storeSearch)
+        HomeGuard.pause()
+        return TvAppsOnDevice.openStore(context, app)
     }
 }
 

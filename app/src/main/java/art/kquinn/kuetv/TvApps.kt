@@ -26,6 +26,13 @@ object TvAppList {
         val packages: List<String>,
         val storeSearch: String = title,
         val country: String = UK,
+        /**
+         * Its page in Amazon's Appstore (the ASIN on its amazon.co.uk page). On a Fire TV a search can't be opened by
+         * any app (the TV refuses: SHOW_SEARCH_RESULTS), so only this lands on the app's own download page.
+         */
+        val asin: String? = null,
+        /** Its package in Google Play, for its page there on other Android TVs and phones. */
+        val playId: String? = null,
     )
 
     const val UK = "UK"
@@ -79,9 +86,10 @@ object TvAppList {
         TvApp("S4C Clic", listOf("s4c clic"), listOf("s4c", "clic"), listOf("s4c")),
         TvApp("Freely", listOf("freely"), emptyList(), listOf("uk.co.freely")),
         TvApp("Pluto TV", listOf("pluto tv"), emptyList(), listOf("tv.pluto")),
-        TvApp("Sky News", listOf("sky news"), emptyList(), listOf("com.bskyb.skynews")),
-        TvApp("GB News", listOf("gb news"), emptyList(), listOf("gbnews")),
-        TvApp("Great! Player", listOf("great! player", "great player"), emptyList(), listOf("greatplayer")),
+        // Store pages found on amazon.co.uk and opened on Kevin's Fire TV, 29 November 2026 (each its own page).
+        TvApp("Sky News", listOf("sky news"), emptyList(), listOf("com.bskyb.skynews"), asin = "B00MQ8N84Y"),
+        TvApp("GB News", listOf("gb news"), emptyList(), listOf("gbnews"), asin = "B098PHDKV7"),
+        TvApp("Great! Player", listOf("great! player", "great player"), emptyList(), listOf("greatplayer", "com.great.tv"), asin = "B0CP4H29JN", playId = "com.great.tv.android"),
         // USA
         TvApp("Peacock", listOf("peacock"), emptyList(), listOf("peacock"), country = USA),
         TvApp("Paramount+", listOf("paramount+", "paramount plus"), emptyList(), listOf("com.cbs.ott", "com.cbs.app"), country = USA),
@@ -195,6 +203,24 @@ object TvAppsOnDevice {
         return runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
 
+    /** Whether this device's app store is Amazon's. */
+    fun amazon(): Boolean = Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
+
+    /**
+     * Opens the app store on [app]'s own page where it is known (Amazon's on a Fire TV, Google Play elsewhere),
+     * else on a search for it. Proved on Kevin's Fire TV, 29 November 2026: amzn://apps/android?asin= opens the
+     * Appstore's page for the app; a search only reaches Amazon's home screen search, with nothing typed in.
+     */
+    fun openStore(context: Context, app: TvAppList.TvApp): Boolean {
+        val pages = buildList {
+            if (amazon() && app.asin != null) add(Intent(Intent.ACTION_VIEW, Uri.parse("amzn://apps/android?asin=" + app.asin)).setPackage(Launcher.AMAZON_STORE))
+            if (app.playId != null) add(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + app.playId)))
+            if (!amazon() && app.asin != null) add(Intent(Intent.ACTION_VIEW, Uri.parse("amzn://apps/android?asin=" + app.asin)))
+        }
+        for (page in pages) if (runCatching { context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return true
+        return openStore(context, app.storeSearch)
+    }
+
     /** Opens the TV's app store on a search for [search]: Amazon's on a Fire TV, Google's elsewhere. */
     fun openStore(context: Context, search: String): Boolean {
         val amazonFirst = Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
@@ -219,7 +245,7 @@ object PlayerApps {
     /** Opens the store on [app]. The Home watcher stands aside, as the store opens through Amazon's home screen. */
     fun openStore(context: Context, app: TvAppList.TvApp): Boolean {
         HomeGuard.pause()
-        val ok = TvAppsOnDevice.openStore(context, app.storeSearch)
+        val ok = TvAppsOnDevice.openStore(context, app)
         if (!ok) HomeGuard.pausedUntil = 0
         Report.note("Player apps", "store opened on " + app.title + if (ok) "" else ": it wouldn't open")
         return ok

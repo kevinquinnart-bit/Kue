@@ -3189,8 +3189,8 @@ private fun MainScreen(
                                 FocusRow("All settings", { Launcher.openTvSettings(context) }, if (tvParts.isEmpty() && aerialName == null) first() else Modifier,
                                     look = Look.OTHER, below = "Everything else, in the device's own settings menu. Home or Back when done comes back to KueTV",
                                     drawn = KueSettings.Icons.GEAR)
-                                FocusRow("Get more apps", { if (!Launcher.openAppstore(context)) kueToast(context, "Amazon's Appstore wouldn't open.") },
-                                    look = Look.OTHER, below = "Amazon's Appstore. New apps land in the right row on Home by themselves")
+                                FocusRow("Get more apps", { if (!Launcher.openAppstore(context)) kueToast(context, "The app store wouldn't open.") },
+                                    look = Look.OTHER, below = "The app store. New apps land in the right row on Home by themselves", drawn = KueSettings.Icons.PLUS)
                                 // What KueTV keeps on the TV, and clearing what can go: a TV short of storage stutters in every app.
                             }
                             fold("Storage") {
@@ -4611,7 +4611,7 @@ private fun Pane.TvAppsPane() {
                     line = if (here != null) "Installed. OK opens it." else "Not installed (" + app.country + "). OK finds it in the app store.",
                     icon = here?.icon,
                     onClick = {
-                        val opened = if (here != null) TvAppsOnDevice.open(context, here.packageName) else TvAppsOnDevice.openStore(context, app.storeSearch)
+                        val opened = if (here != null) TvAppsOnDevice.open(context, here.packageName) else { HomeGuard.pause(); TvAppsOnDevice.openStore(context, app) }
                         if (!opened) kueToast(context, "Couldn't open the app or the app store.")
                     },
                 )
