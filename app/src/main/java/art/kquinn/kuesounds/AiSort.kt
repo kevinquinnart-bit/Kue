@@ -93,7 +93,8 @@ object AiSort {
             // written into the files (a sure answer for a song now settled), which are kept so they can be listed.
             // Version 3 (28 November 2026): song pages lead to their album, and the artist is searched without " - ".
             // Version 4 (29 November 2026): a compilation that is a song's only release is taken; compilation answers
-            // not written are asked again.
+            // not written are asked again. Version 5 (same day): again, now an album found as an ordinary release too is
+            // not a compilation.
             val version = whole.get("v")?.asInt ?: 1
             val old = version < 3
             val o = if (whole.get("v") == null) whole else whole.getAsJsonObject("items")
@@ -103,10 +104,10 @@ object AiSort {
                 val sure = a.get("sure")?.asBoolean == true
                 val written = a.get("written")?.asBoolean ?: (sure && k.substringBefore('|') in settled)
                 if (old && !written) continue
-                if (version < 4 && !written && a.getAsJsonObject("look")?.let { lookFrom(it) }?.let { isCompilation(it) } == true) continue
+                if (version < 5 && !written && a.getAsJsonObject("look")?.let { lookFrom(it) }?.let { isCompilation(it) } == true) continue
                 answers[k] = Answer(a.getAsJsonObject("look")?.let { lookFrom(it) }, sure, written)
             }
-            if (version < 4) saveAnswers()
+            if (version < 5) saveAnswers()
             // Songs written by earlier runs, recorded so they can be ticked as reviewed.
             val wroteIds = answers.filter { it.value.written }.keys.map { it.substringBefore('|') }
             if (wroteIds.isNotEmpty() && !prefs().getBoolean("aiMarked", false)) {
@@ -133,7 +134,7 @@ object AiSort {
     private fun saveAnswers() {
         val o = JsonObject()
         for ((k, a) in answers) o.add(k, JsonObject().apply { a.look?.let { add("look", lookTo(it)) }; addProperty("sure", a.sure); addProperty("written", a.written) })
-        runCatching { file().writeText(JsonObject().apply { addProperty("v", 4); add("items", o) }.toString()) }
+        runCatching { file().writeText(JsonObject().apply { addProperty("v", 5); add("items", o) }.toString()) }
     }
 
     private fun lookTo(l: Covers.Lookup) = JsonObject().apply {
@@ -472,7 +473,11 @@ object AiSort {
         // A compilation that is the only place the song was found is where it first came out, so it is the answer, with
         // its cover (Kevin, 29 November 2026: Driving Through the City is only on the Pogues' 2008 box set; it was refused).
         val only = item.album == null && onlyRelease(found, s.look, pickedFind, item.songs.first().title)
-        val picked = pickedFind ?: if (only) found.firstOrNull { isCompilation(it) && Covers.same(it.album, s.look.album) } else null
+        // The same album found as an ordinary release too (Kevin, 29 November 2026: The Buskers, 1974, is an LP album on
+        // Discogs, but was marked a compilation): an album, not a compilation.
+        val original = found.firstOrNull { !isCompilation(it) && it.kind != "single" && Covers.same(it.album, s.look.album) && (it.artist.isBlank() || Covers.sameArtist(it.artist, s.look.artist.ifBlank { s.look.albumArtist })) }
+        val picked = if (!only && original != null && (pickedFind == null || isCompilation(pickedFind))) original
+            else pickedFind ?: if (only) found.firstOrNull { isCompilation(it) && Covers.same(it.album, s.look.album) } else null
         val chosen = picked?.takeIf { only || !isCompilation(it) }
         val kind = when { only -> ONLY; picked != null && isCompilation(picked) -> "compilation"; else -> picked?.kind.orEmpty() }
         return if (chosen != null) Said(s.look.copy(small = chosen.small, big = chosen.big, from = "AI, from " + chosen.from, kind = kind, credits = chosen.credits), s.sure, s.links, s.pick)

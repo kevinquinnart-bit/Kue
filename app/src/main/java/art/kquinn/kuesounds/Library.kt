@@ -171,6 +171,76 @@ object Library {
         return byGenre.entries.sortedBy { sortName(it.key) }.map { it.key to it.value.toList() }
     }
 
+    /**
+     * The main family a genre belongs to (Kevin, 29 November 2026: "huge list of genres, needs to be condensed"):
+     * "Acid Rock" and "Alternative Rock" are Rock, "Acid House" is Dance and electronic, "Alternative Folk" is Folk. The
+     * last word decides first ("Folk Rock" is Rock, "Dance-Pop" is Pop), then the others. "Other" when none fits.
+     */
+    fun family(genre: String): String {
+        val g = genre.lowercase(java.util.Locale.ROOT).replace('/', ' ').replace(Regex("[^a-z0-9&' -]"), " ")
+        if (g.isBlank()) return ""
+        // Whole phrases first: they would be split wrongly word by word.
+        val phrases = listOf(
+            "hip hop" to HIPHOP, "hip-hop" to HIPHOP, "r&b" to SOUL, "rhythm and blues" to SOUL, "drum and bass" to DANCE, "drum & bass" to DANCE,
+            "easy listening" to EASY, "big band" to JAZZ, "singer-songwriter" to FOLK, "singer songwriter" to FOLK, "new wave" to ROCK,
+            "spoken word" to SPOKEN, "rock and roll" to ROCK, "rock 'n' roll" to ROCK, "rock & roll" to ROCK, "k-pop" to POP, "j-pop" to POP,
+        )
+        val words = g.split(Regex("[\\s-]+")).filter { it.isNotBlank() }
+        for (w in words.reversed()) familyOfWord(w)?.let { found ->
+            // A phrase in the whole name wins over its last word ("Rhythm and Blues" is Soul, not Jazz and blues).
+            return phrases.firstOrNull { g.trimEnd().endsWith(it.first) }?.second ?: found
+        }
+        return phrases.firstOrNull { it.first in g }?.second ?: OTHER
+    }
+
+    private fun familyOfWord(w: String): String? = when (w) {
+        "rock", "metal", "punk", "grunge", "indie", "alternative", "shoegaze", "emo", "psychedelic", "glam", "britpop", "rockabilly", "progressive", "prog", "hardcore", "garage" -> ROCK
+        "pop", "synthpop", "synth", "schlager", "europop", "bubblegum", "teen", "boyband", "adult", "contemporary" -> POP
+        "dance", "house", "techno", "trance", "edm", "electronic", "electronica", "electro", "disco", "dubstep", "ambient", "eurodance", "hi-nrg", "breakbeat", "jungle", "idm", "rave", "club", "acid", "nrg" -> DANCE
+        "folk", "celtic", "irish", "traditional", "trad", "acoustic", "sea", "shanty", "scottish" -> FOLK
+        "country", "americana", "bluegrass", "western", "honky", "tonk", "nashville" -> COUNTRY
+        "soul", "rnb", "funk", "gospel", "motown", "doowop", "wop" -> SOUL
+        "rap", "grime", "trap", "drill", "hop" -> HIPHOP
+        "reggae", "ska", "dub", "dancehall", "rocksteady", "reggaeton" -> REGGAE
+        "jazz", "blues", "swing", "bebop", "bossa", "nova", "fusion" -> JAZZ
+        "classical", "opera", "baroque", "orchestral", "orchestra", "symphony", "symphonic", "choral", "chamber", "romantic", "concerto" -> CLASSICAL
+        "easy", "lounge", "crooner", "vocal", "standards", "exotica", "instrumental" -> EASY
+        "soundtrack", "score", "musical", "musicals", "film", "show", "tunes", "theatre", "cast" -> SOUNDTRACK
+        "christmas", "holiday", "xmas" -> CHRISTMAS
+        "world", "latin", "salsa", "afrobeat", "afrobeats", "flamenco", "bollywood", "tango", "samba", "cumbia", "african", "mariachi" -> WORLD
+        "spoken", "comedy", "audiobook", "poetry", "speech" -> SPOKEN
+        "children's", "childrens", "kids", "nursery" -> KIDS
+        else -> null
+    }
+
+    const val ROCK = "Rock"
+    const val POP = "Pop"
+    const val DANCE = "Dance and electronic"
+    const val FOLK = "Folk and Irish"
+    const val COUNTRY = "Country"
+    const val SOUL = "Soul and R&B"
+    const val HIPHOP = "Hip hop and rap"
+    const val REGGAE = "Reggae"
+    const val JAZZ = "Jazz and blues"
+    const val CLASSICAL = "Classical"
+    const val EASY = "Easy listening"
+    const val SOUNDTRACK = "Soundtracks and musicals"
+    const val CHRISTMAS = "Christmas"
+    const val WORLD = "World and Latin"
+    const val SPOKEN = "Spoken and comedy"
+    const val KIDS = "Children's"
+    const val OTHER = "Other"
+    val FAMILIES = listOf(ROCK, POP, DANCE, FOLK, COUNTRY, SOUL, HIPHOP, REGGAE, JAZZ, CLASSICAL, EASY, SOUNDTRACK, CHRISTMAS, WORLD, SPOKEN, KIDS, OTHER)
+
+    /** The families of [albums]' songs, each with its albums, the biggest first; an album with songs in two is in both. */
+    fun families(albums: List<Album>, d: LibraryData): List<Pair<String, List<Album>>> {
+        val by = LinkedHashMap<String, MutableList<Album>>()
+        for (al in albums) {
+            al.tracks.map { family(genreOf(it, d)) }.filter { it.isNotEmpty() }.distinct().forEach { by.getOrPut(it) { mutableListOf() }.add(al) }
+        }
+        return by.entries.sortedWith(compareBy<Map.Entry<String, MutableList<Album>>>({ it.key == OTHER }, { -it.value.size })).map { it.key to it.value.toList() }
+    }
+
     /** Every writer named in the songs' files, each with their songs, A to Z. */
     fun composers(tracks: List<Track>): List<Pair<String, List<Track>>> =
         tracks.filter { !it.composer.isNullOrBlank() }.groupBy { it.composer!!.trim() }.entries

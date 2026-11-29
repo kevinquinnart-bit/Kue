@@ -863,36 +863,66 @@ object Ui {
         Shelf(things, layout)
     }
 
-    /** Kinds of music, each with how many albums and songs (Kevin, 25 November 2026). */
+    /**
+     * Kinds of music, condensed into their main families (Kevin, 29 November 2026: "huge list of genres, needs to be
+     * condensed"): Rock, Pop, Folk and Irish and so on, the biggest first. Each opens with its own genres as choices.
+     */
     @Composable
     private fun GenreList(albums: List<Album>, layout: Views.Layout, go: (Screen) -> Unit) {
         val data = Scanner.data
-        val kinds = remember(albums, data.facts) { Library.genres(albums, data) }
-        if (kinds.isEmpty()) {
+        val families = remember(albums, data.facts) { Library.families(albums, data) }
+        if (families.isEmpty()) {
             Note(if (Scanner.running) "Genres show here once they have been looked up." else "No genres known yet. They are added after Fix your music files, in Settings › KueSounds.")
             return
         }
-        val things = remember(kinds) {
-            kinds.map { (name, list) ->
-                val songs = list.sumOf { al -> al.tracks.count { Library.genreOf(it, data).equals(name, ignoreCase = true) } }
-                Item("g:" + name, name, count(list.size, "album") + " · " + count(songs, "song"), Glyph.DISC,
+        val things = remember(families) {
+            families.map { (name, list) ->
+                val songs = list.sumOf { al -> al.tracks.count { Library.family(Library.genreOf(it, data)) == name } }
+                val kinds = list.flatMap { al -> al.tracks.map { Library.genreOf(it, data) } }.filter { it.isNotBlank() && Library.family(it) == name }.distinctBy { it.lowercase() }.size
+                Item("g:" + name, name, count(list.size, "album") + " · " + count(songs, "song") + if (kinds > 1) " · " + count(kinds, "genre") else "", Glyph.DISC,
                     { list.firstNotNullOfOrNull { Scanner.artFor(it) } }) { go(Screen.GenrePage(name)) }
             }
         }
         Shelf(things, layout)
     }
 
-    /** One kind of music: its albums, and its songs to play or mix. */
+    /**
+     * One family of music (or one genre): its albums and songs to play or mix. A family shows its genres as a row of
+     * choices, All first, to narrow it down.
+     */
     @Composable
     private fun GenrePage(name: String, albums: List<Album>, back: () -> Unit, go: (Screen) -> Unit) {
         val data = Scanner.data
-        val list = remember(albums, data.facts, name) { Library.genres(albums, data).firstOrNull { it.first.equals(name, ignoreCase = true) }?.second.orEmpty() }
-        val songs = remember(list) { list.flatMap { al -> al.tracks.filter { Library.genreOf(it, data).equals(name, ignoreCase = true) } } }
+        val isFamily = name in Library.FAMILIES
+        var pick by remember(name) { mutableStateOf("") }
+        val inFamily = remember(albums, data.facts, name) {
+            if (isFamily) albums.filter { al -> al.tracks.any { Library.family(Library.genreOf(it, data)) == name } }
+            else Library.genres(albums, data).firstOrNull { it.first.equals(name, ignoreCase = true) }?.second.orEmpty()
+        }
+        val kinds = remember(inFamily) {
+            if (!isFamily) emptyList()
+            else inFamily.flatMap { al -> al.tracks.map { Library.genreOf(it, data) } }.filter { it.isNotBlank() && Library.family(it) == name }
+                .groupBy { it.lowercase() }.values.sortedByDescending { it.size }.map { it.first() }
+        }
+        val fits = { t: Track ->
+            val g = Library.genreOf(t, data)
+            when {
+                !isFamily -> g.equals(name, ignoreCase = true)
+                pick.isNotEmpty() -> g.equals(pick, ignoreCase = true)
+                else -> Library.family(g) == name
+            }
+        }
+        val list = remember(inFamily, pick) { inFamily.filter { al -> al.tracks.any(fits) } }
+        val songs = remember(list, pick) { list.flatMap { al -> al.tracks.filter(fits) } }
         AlbumGrid(list, go) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 RoundButton(Glyph.BACK, "Back", onClick = back)
-                Words(name, 24, bold = true, lines = 2)
+                Words(pick.ifEmpty { name }, 24, bold = true, lines = 2)
                 Words(count(list.size, "album") + " · " + count(songs.size, "song"), 15, K.Soft)
+                if (kinds.size > 1) androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { KueSettings.SubChip("All", pick.isEmpty(), look) { pick = "" } }
+                    items(kinds.size) { i -> KueSettings.SubChip(kinds[i], pick.equals(kinds[i], ignoreCase = true), look) { pick = kinds[i] } }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(songs, 0); go(Screen.NowPlaying) }
                     Button("Shuffle", main = false, glyph = Glyph.SHUFFLE, modifier = Modifier.weight(1f)) { Playing.play(songs, 0, shuffled = true); go(Screen.NowPlaying) }
@@ -2629,7 +2659,12 @@ object Ui {
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 KueSettings.Icon(icon, 22.dp, if (main) K.Page else K.Ink, 2f)
-                androidx.compose.material3.Text(label, color = if (main) K.Page else K.Soft, fontSize = 11.sp, maxLines = 1, softWrap = false)
+                // Shrinks to fit rather than being cut (Kevin, 29 November 2026: "text truncated").
+                androidx.compose.foundation.text.BasicText(
+                    label, maxLines = 1, softWrap = false,
+                    style = androidx.compose.ui.text.TextStyle(color = if (main) K.Page else K.Soft, fontSize = 12.sp, fontFamily = K.Poppins),
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                )
             }
             if (badge.isNotEmpty()) Box(
                 Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp).clip(RoundedCornerShape(9.dp)).background(K.Accent).padding(horizontal = 5.dp, vertical = 1.dp),
@@ -2949,10 +2984,10 @@ object Ui {
                         if (reviewing) ReviewUi.SongList("Changes to review", toReview, "All reviewed.", ticks = true) { reviewing = false }
                         if (left > 0 || toReview.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (left > 0) {
-                                ActionTile(KueSettings.Icons.FIX, "One by one", "", true, Modifier.weight(1f)) { checking = true }
-                                ActionTile(KueSettings.Icons.WEB, "Fix with AI", "", false, Modifier.weight(1f)) { sorting = true }
-                                if (answersWaiting > 0) ActionTile(KueSettings.Icons.TICK, "AI answers", n(answersWaiting), false, Modifier.weight(1f)) { looking = true }
-                                ActionTile(KueSettings.Icons.VIEW_LIST, if (showList) "Hide list" else "The list", "", showList, Modifier.weight(1f)) { showList = !showList }
+                                ActionTile(KueSettings.Icons.EDIT, "By hand", "", true, Modifier.weight(1f)) { checking = true }
+                                ActionTile(KueSettings.Icons.WEB, "AI fix", "", false, Modifier.weight(1f)) { sorting = true }
+                                if (answersWaiting > 0) ActionTile(KueSettings.Icons.TICK, "Answers", n(answersWaiting), false, Modifier.weight(1f)) { looking = true }
+                                ActionTile(KueSettings.Icons.VIEW_LIST, "List", "", showList, Modifier.weight(1f)) { showList = !showList }
                             }
                             if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review", n(toReview.size), false, Modifier.weight(1f)) { reviewing = true }
                         }
