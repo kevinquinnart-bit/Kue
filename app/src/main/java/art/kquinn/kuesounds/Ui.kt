@@ -2105,11 +2105,19 @@ object Ui {
         val data = Scanner.data
         val ctx = LocalContext.current
         if (Fixer.running) return
-        val toWrite = remember(data, view) { view.matched.filter { Fixer.hasWork(it, data) }.sumOf { Fixer.toDo(it, data).size } }
+        val waiting = remember(data, view) { view.matched.filter { Fixer.hasWork(it, data) }.flatMap { Fixer.toDo(it, data) } }
+        val toWrite = waiting.size
         val names = remember(data) { Fixer.namesToTidy(data).size }
         // Only what there is to do; "done" and the count are on the step itself (Kevin, 27 November 2026: out of line).
         when {
-            toWrite > 0 -> FixFiles(view.matched, "Write " + count(toWrite, "song") + " to the files", main = true)
+            toWrite > 0 -> {
+                // Which songs, not just how many (Kevin, 29 November 2026: "Write 1 song to the files", "what song?").
+                Words(
+                    waiting.take(3).joinToString("\n") { t -> t.title + " · " + t.artist } + if (toWrite > 3) "\nand " + String.format("%,d", toWrite - 3) + " more" else "",
+                    14, K.Soft, lines = 5,
+                )
+                FixFiles(view.matched, if (toWrite == 1) "Write it to the file" else "Write " + count(toWrite, "song") + " to the files", main = true)
+            }
             names > 0 -> {
                 Words(if (names == 1) "1 file name doesn't match its song." else String.format("%,d", names) + " file names don't match their songs.", 14)
                 Button("Name the files after their songs", icon = KueSettings.Icons.EDIT, modifier = Modifier.fillMaxWidth()) { Fixer.tidyNames(ctx) }
@@ -2291,13 +2299,15 @@ object Ui {
         // Pull down anywhere to close the player back to the mini player (Kevin, 26 November 2026).
         var pull by remember { mutableFloatStateOf(0f) }
         Box(
-            Modifier.fillMaxSize().graphicsLayer { translationY = pull.coerceAtLeast(0f) }.pointerInput(Unit) {
+            // The pull is read before the page moves, so the page following the finger doesn't cancel the pull out
+            // (Kevin, 29 November 2026: "pull down to minimise to bottom mini player" did nothing).
+            Modifier.fillMaxSize().pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragStart = { pull = 0f },
-                    onDragEnd = { if (pull > size.height * 0.18f) close() else pull = 0f },
+                    onDragEnd = { if (pull > size.height * 0.15f) close() else pull = 0f },
                     onDragCancel = { pull = 0f },
                 ) { change, dy -> change.consume(); pull = (pull + dy).coerceAtLeast(0f) }
-            },
+            }.graphicsLayer { translationY = pull.coerceAtLeast(0f) },
         ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2326,12 +2336,7 @@ object Ui {
                 val karaoke = PlayPrefs.lyricsOnCover && swipes
                 Box(
                     (if (karaoke) Modifier.fillMaxSize() else Modifier.size(side))
-                        .graphicsLayer { translationX = slide.value; alpha = 1f - (kotlin.math.abs(slide.value) / (size.width * 1.4f)).coerceIn(0f, 0.6f) }
-                        // A soft shadow and the thin Kue edge set the cover and the rolling words apart from the song's
-                        // name below (Kevin, 27 November 2026).
-                        .shadow(10.dp, RoundedCornerShape(20.dp), ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black)
-                        .border(1.dp, K.Edge, RoundedCornerShape(20.dp))
-                        .clip(RoundedCornerShape(20.dp)).background(K.Panel)
+                        // The swipe is read before the cover moves, so the cover following the finger doesn't cancel it.
                         .then(
                             if (!swipes) Modifier else Modifier.pointerInput(Unit) {
                                 val far = size.width * 0.22f
@@ -2347,7 +2352,13 @@ object Ui {
                                     scope.launch { slide.snapTo(slide.value + dx) }
                                 }
                             },
-                        ),
+                        )
+                        .graphicsLayer { translationX = slide.value; alpha = 1f - (kotlin.math.abs(slide.value) / (size.width * 1.4f)).coerceIn(0f, 0.6f) }
+                        // A soft shadow and the thin Kue edge set the cover and the rolling words apart from the song's
+                        // name below (Kevin, 27 November 2026).
+                        .shadow(10.dp, RoundedCornerShape(20.dp), ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black)
+                        .border(1.dp, K.Edge, RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(20.dp)).background(K.Panel),
                     contentAlignment = Alignment.Center,
                 ) {
                     val art = Playing.artwork
