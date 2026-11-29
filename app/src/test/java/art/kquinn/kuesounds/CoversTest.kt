@@ -117,4 +117,22 @@ class CoversTest {
         assertEquals("Hearts On Fire", deezer.first().album)
         assertTrue(deezer.first().cover.startsWith("https://"))
     }
+
+    // Kevin, 29 November 2026: Hot Asphalt by The Pogues, "No cover found anywhere". Apple and Deezer have nothing;
+    // Discogs has it on the 2008 box set. Discogs' real answers for artist "The Pogues", track "Hot Asphalt", saved that day.
+    @Test fun findsHotAsphaltOnTheBoxSetOnDiscogs() {
+        val picked = Covers.pickDiscogsReleases(Covers.parseDiscogsSearch(text("discogs-search-hot-asphalt.json")), "The Pogues")
+        // The bootleg (Bottom's Up, Unofficial Release) and the test pressing are left out; the 2008 box set comes before its 2013 reissue.
+        assertEquals(1569315L, picked.first().id)
+        assertTrue(picked.none { it.album.startsWith("Bottom") })
+        val box = Covers.parseDiscogsRelease(text("discogs-release-1569315.json"), "Hot Asphalt")!!
+        assertEquals("Hot Asphalt", box.title)
+        assertEquals("compilation", box.kind)
+        assertEquals("2008", box.year)
+        assertTrue(box.big.startsWith("https://"))
+        // Its only release, so it is taken; an album with the song would win over it.
+        assertEquals(box, Covers.chooseDiscogs(listOf(box)))
+        val album = box.copy(album = "An album", kind = "album")
+        assertEquals(album, Covers.chooseDiscogs(listOf(box, album)))
+    }
 }

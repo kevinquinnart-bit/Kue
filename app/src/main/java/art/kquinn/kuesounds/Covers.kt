@@ -270,7 +270,7 @@ object Covers {
      * that day, A Drop of Irish by The Fureys (1999) came back with its cover. The search gives the release; the release
      * gives its cover, year, styles and track list.
      */
-    data class DiscogsFind(val id: Long, val artist: String, val album: String, val year: String, val genre: String)
+    data class DiscogsFind(val id: Long, val artist: String, val album: String, val year: String, val genre: String, val formats: List<String> = emptyList())
 
     private fun discogsName(n: String) = n.replace(Regex("\\s*\\(\\d+\\)$"), "").replace(Regex("\\*$"), "").trim()
 
@@ -282,7 +282,8 @@ object Covers {
             val artist = discogsName(whole.substringBefore(" - ", ""))
             val album = whole.substringAfter(" - ", whole).trim()
             fun first(k: String) = o.getAsJsonArray(k)?.firstOrNull()?.asString.orEmpty()
-            DiscogsFind(o.get("id")?.asLong ?: return@mapNotNull null, artist, album, o.get("year")?.asString.orEmpty(), first("style").ifBlank { first("genre") })
+            DiscogsFind(o.get("id")?.asLong ?: return@mapNotNull null, artist, album, o.get("year")?.asString.orEmpty(), first("style").ifBlank { first("genre") },
+                o.getAsJsonArray("format")?.map { it.asString }.orEmpty())
         }
     }.getOrDefault(emptyList())
 
@@ -307,6 +308,41 @@ object Covers {
                 .let { d -> when { d.any { it.equals("Compilation", true) } -> "compilation"; d.any { it.equals("Single", true) } -> "single"; d.any { it.equals("Album", true) || it.equals("LP", true) } -> "album"; else -> "" } },
         )
     }.getOrNull()
+
+    /**
+     * The record a song came out on, from Discogs, with its cover (Kevin, 29 November 2026: Hot Asphalt by The Pogues had
+     * "No cover found anywhere" while Discogs has it on the 2008 box set; Apple and Deezer have nothing for it). Searched
+     * by artist and song name; bootlegs and test pressings are left out, and a reissue gives way to the first release. An album or single that has the song wins;
+     * a compilation or box set is taken only when every release Discogs gives for the song is one, as it is then the
+     * song's only release (Kevin's rule, 29 November 2026). At most 4 releases are opened. Off the main thread; Discogs
+     * allows 25 asks a minute without a key, so [pause] runs between asks.
+     */
+    fun discogsSong(artist: String, title: String, pause: () -> Unit = {}): Lookup? {
+        if (title.isBlank() || artist.isBlank() || artist == Library.UNKNOWN_ARTIST) return null
+        val name = Library.withoutBrackets(title)
+        val found = pickDiscogsReleases(parseDiscogsSearch(get("https://api.discogs.com/database/search".toHttpUrl().newBuilder()
+            .addQueryParameter("artist", searchName(artist)).addQueryParameter("track", name).addQueryParameter("type", "release").addQueryParameter("per_page", "15").build())), artist)
+        val opened = ArrayList<Lookup>()
+        for (f in found) {
+            pause()
+            parseDiscogsRelease(get(("https://api.discogs.com/releases/" + f.id).toHttpUrl()), name)?.takeIf { it.title.isNotBlank() && sameArtist(it.artist, artist) }?.let { opened += it }
+            if (opened.any { it.kind != "compilation" }) break
+        }
+        return chooseDiscogs(opened)
+    }
+
+    /** Which Discogs search finds to open, in order: the artist's own official releases, albums and singles first. */
+    fun pickDiscogsReleases(finds: List<DiscogsFind>, artist: String): List<DiscogsFind> {
+        // Bootlegs and test pressings out; of the same record, the first year it came out (a reissue later).
+        val own = finds.filter { sameArtist(it.artist, artist) && it.formats.none { f -> f.equals("Unofficial Release", true) || f.equals("Test Pressing", true) } }
+            .sortedBy { it.year.toIntOrNull() ?: 9999 }
+            .distinctBy { Library.sortName(it.album) }
+        val (comp, rest) = own.partition { it.formats.any { f -> f.equals("Compilation", true) } }
+        return (rest + comp).take(4)
+    }
+
+    /** An album or single that has the song; failing that, a compilation (the song's only release). */
+    fun chooseDiscogs(opened: List<Lookup>): Lookup? = opened.firstOrNull { it.kind != "compilation" } ?: opened.firstOrNull()
 
     /** A song's genre from Discogs' search (its style, else its genre), for the genre check. Off the main thread. */
     fun discogsGenre(artist: String, title: String): String? {

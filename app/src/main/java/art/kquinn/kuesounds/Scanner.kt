@@ -297,6 +297,13 @@ object Scanner {
             save()
             note("covers: " + (data.coverTried.size) + " tried; albums by a name with brackets looked for again")
         }
+        // 29 November 2026 (Kevin: Hot Asphalt, The Pogues, "No cover found anywhere"; Discogs has it). Every album with
+        // no cover found is looked for again, now Discogs is asked as well as Deezer and Apple.
+        if (data.version < 13) {
+            data = data.copy(coverTried = data.coverTried.filter { it in data.catalogueCovers }.toSet(), version = 13)
+            save()
+            note("covers: albums with no cover to be looked for again, Discogs as well")
+        }
         read = data.tracks.count { it.tagged }
     }
 
@@ -634,7 +641,7 @@ object Scanner {
         synchronized(this) {
             runCatching { artFolder().deleteRecursively() }
             // At the newest layout, so none of the one-off updates for older libraries runs on the new one.
-            data = LibraryData(version = 12)
+            data = LibraryData(version = 13)
             save()
         }
         note("library started again by hand")
@@ -802,7 +809,7 @@ object Scanner {
             al.key !in data.catalogueCovers && al.key !in data.coverTried && !onItsOwn(al) && al.tracks.all { it.checked }
         }
         if (albums.isEmpty()) return
-        note("covers: " + albums.size + " albums with no cover, asked of Deezer and Apple")
+        note("covers: " + albums.size + " albums with no cover, asked of Deezer, Apple and Discogs")
         var byAlbum = 0
         var bySong = 0
         albums.forEachIndexed { i, al ->
@@ -826,8 +833,14 @@ object Scanner {
             // Not known by its album's name: each song by its own name, when the album isn't one MusicBrainz knows.
             if (al.key !in data.releases) {
                 for (t in al.tracks) {
-                    val hit = runCatching { Covers.song(t.artist, t.title) }.getOrNull()
+                    // Deezer and Apple first; then Discogs, which has records they don't sell (Kevin, 29 November 2026:
+                    // The Pogues' Hot Asphalt, out only on the 2008 box set).
+                    var hit = runCatching { Covers.song(t.artist, t.title) }.getOrNull()
                     Thread.sleep(250)
+                    if (hit == null) hit = runCatching { Covers.discogsSong(t.artist, t.title) { Thread.sleep(2_500) } }.getOrNull()?.let { l ->
+                        Thread.sleep(2_500)
+                        Covers.Hit(l.album, l.albumArtist.ifBlank { l.artist }, l.big, l.from)
+                    }
                     if (hit == null) continue
                     val moved = t.copy(album = Library.withoutRemaster(hit.album), albumArtist = hit.artist, checked = true, ownLook = true, fixed = false)
                     val key = keyOf(moved)
