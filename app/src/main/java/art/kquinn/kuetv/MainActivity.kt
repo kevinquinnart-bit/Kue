@@ -264,10 +264,27 @@ class MainActivity : ComponentActivity() {
         if (intent.hasCategory(android.content.Intent.CATEGORY_HOME)) HomePresses.count++
     }
 
+    /** A held arrow's last move has not been drawn yet (see [dispatchKeyEvent]). */
+    private var moveOnItsWay = false
+    private val DPAD_MOVES = intArrayOf(
+        android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+        android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+    )
+
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (SpareKeys.keys.any { it.code == event.keyCode } && SpareKeys.action(this, event.keyCode) != "Nothing") {
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) SpareKeys.pressed(this, event.keyCode)
             return true
+        }
+        // TV: a held arrow moves at most once per picture drawn (Kevin, 29 November 2026: "scroll lagged, constantly
+        // overshoot and then overshoot back"). The remote sends a held arrow about 20 times a second; when a move took
+        // longer than that to draw, the rest queued up and the list kept going after the button was let go. A repeat
+        // that comes before the last move is on screen is dropped; a single press always counts.
+        if (isTv(this) && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount > 0 && event.keyCode in DPAD_MOVES) {
+            if (moveOnItsWay) return true
+            moveOnItsWay = true
+            val frames = android.view.Choreographer.getInstance()
+            frames.postFrameCallback { frames.postFrameCallback { moveOnItsWay = false } }
         }
         // TV: a quiet tick as the remote moves, a fuller one for OK, a lower one for Back (not over a programme).
         if (isTv(this)) {
@@ -2508,7 +2525,7 @@ private fun MainScreen(
                         StripWithTv { AboutStrip(onFilm?.name, about, onFilm?.poster.orEmpty(), onFilm?.let { f -> if (f.id.startsWith(Catalogue.PREFIX)) "movie" to f.id.removePrefix(Catalogue.PREFIX) else null }) }
                     }
                     val filmRowTop = rowToTop(state.filmGrid)
-                    LazyVerticalGrid(
+                    RowsToTop { LazyVerticalGrid(
                         columns = if (LocalPhone.current) GridCells.Adaptive(104.dp) else GridCells.Fixed(5),
                         state = state.filmGrid,
                         modifier = Modifier.fillMaxSize().focusRestorer(),
@@ -2533,7 +2550,7 @@ private fun MainScreen(
                                 progress = Positions.changes.let { Positions.progress(context, film.url) },
                             )
                         }
-                    }
+                    } }
                 }
             }
             }
@@ -4102,7 +4119,7 @@ private fun Pane.SeriesPane(
             StripWithTv { AboutStrip(sh?.name, sh?.about, sh?.poster.orEmpty(), sh?.let { if (it.id.startsWith(Catalogue.PREFIX)) "series" to it.id.removePrefix(Catalogue.PREFIX) else null }) }
         }
         val showRowTop = rowToTop(state.showGrid)
-        LazyVerticalGrid(
+        RowsToTop { LazyVerticalGrid(
             columns = if (LocalPhone.current) GridCells.Adaptive(104.dp) else GridCells.Fixed(5),
             state = state.showGrid,
             modifier = Modifier.fillMaxSize().focusRestorer(),
@@ -4128,7 +4145,7 @@ private fun Pane.SeriesPane(
                     lookup = "series",
                 )
             }
-        }
+        } }
     }
 }
 
@@ -7212,7 +7229,7 @@ private fun CatalogueGrid(catalogue: Catalogue, state: BrowseState, resume: Focu
             problem -> Note("This catalogue didn't answer. Check the internet, or see Settings › Health check.")
             items.isEmpty() && busy -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentInk) }
             items.isEmpty() -> Note("This catalogue is empty.")
-            else -> LazyVerticalGrid(
+            else -> RowsToTop { LazyVerticalGrid(
                 columns = if (phone) GridCells.Adaptive(104.dp) else GridCells.Fixed(5),
                 state = grid,
                 modifier = Modifier.fillMaxSize().focusRestorer(),
@@ -7236,7 +7253,7 @@ private fun CatalogueGrid(catalogue: Catalogue, state: BrowseState, resume: Focu
                         rating = ratingOf(item.about.rating),
                     )
                 }
-            }
+            } }
         }
     }
 }
@@ -8412,15 +8429,25 @@ private fun FilmPage(
 
 /**
  * TV: the row of posters the remote is on moves to the top of the list, so the names under the row above don't hang
- * along the top (Kevin, 25 November 2026). Gives back what each poster calls with its place in the list.
+ * along the top (Kevin, 25 November 2026). Done by [RowsToTop] around the grid, in the one scroll the remote's move
+ * makes. Before 29 November 2026 a second, animated scroll was started here after Compose's own one, on every move:
+ * the two pulled the list one way then the other, and holding the remote restarted it each time (Kevin: "constantly
+ * overshoot and then overshoot back the other way"). Kept so the posters' calls stay as they are.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
-private fun rowToTop(grid: androidx.compose.foundation.lazy.grid.LazyGridState, across: Int = 5): (Int) -> Unit {
-    val phone = LocalPhone.current
-    var row by remember(grid) { mutableIntStateOf(-1) }
-    LaunchedEffect(row) {
-        if (phone || row < 0) return@LaunchedEffect
-        runCatching { grid.animateScrollToItem(row * across) }
-    }
-    return { i -> row = i / across }
+private fun rowToTop(grid: androidx.compose.foundation.lazy.grid.LazyGridState, across: Int = 5): (Int) -> Unit = remember { { _: Int -> } }
+
+/** On the TV, the poster the remote moves onto is scrolled to the top of the grid, in one move. A phone scrolls as usual. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun RowsToTop(content: @Composable () -> Unit) {
+    if (LocalPhone.current) { content(); return }
+    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TopOfGrid, content = content)
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private object TopOfGrid : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    // The poster's top edge to the top of the grid; the grid stops by itself at its first and last rows.
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset
 }
