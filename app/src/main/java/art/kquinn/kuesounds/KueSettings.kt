@@ -246,8 +246,9 @@ object KueSettings {
         const val EDIT = "M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3"
         const val BIN = "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5.5M13.5 11v5.5"
         const val PHONE = "M7 3h10v18H7zM12 7v6.5M9.3 10.8L12 13.5l2.7-2.7M10.5 17.5h3"
-        // A spanner: the wand with sparkles was too busy to read when small (Kevin, 29 November 2026: "icon garbled").
-        const val FIX = "M14.5 4.5a4.5 4.5 0 0 0-4.3 5.9L4 16.6 7.4 20l6.2-6.2a4.5 4.5 0 0 0 5.9-4.3l-2.7 2.7-3-.7-.7-3z"
+        // A spanner, drawn even: an open jaw and a straight handle (Kevin, 29 November 2026: the wand was "garbled", the
+        // first spanner "distorted").
+        const val FIX = "M17.8 3.7L13.7 7.8L16.2 10.3L20.3 6.2A5.06 5.06 0 0 1 13.5 12.9L6.1 20.2A1.67 1.67 0 0 1 3.8 17.9L11.1 10.5A5.06 5.06 0 0 1 17.8 3.7z"
         const val OPEN = "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"
         const val DISC = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
         const val PLAY = "M8 5l11 7-11 7z"
