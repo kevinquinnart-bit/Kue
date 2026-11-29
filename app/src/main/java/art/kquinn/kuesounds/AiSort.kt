@@ -94,8 +94,8 @@ object AiSort {
             // Version 3 (28 November 2026): song pages lead to their album, and the artist is searched without " - ".
             // Version 4 (29 November 2026): a compilation that is a song's only release is taken; compilation answers
             // not written are asked again.
-            val v = whole.get("v")?.asInt ?: 1
-            val old = v < 3
+            val version = whole.get("v")?.asInt ?: 1
+            val old = version < 3
             val o = if (whole.get("v") == null) whole else whole.getAsJsonObject("items")
             val settled = Scanner.data.tracks.filter { it.settled }.map { it.id }.toHashSet()
             for ((k, v) in o.entrySet()) {
@@ -103,10 +103,10 @@ object AiSort {
                 val sure = a.get("sure")?.asBoolean == true
                 val written = a.get("written")?.asBoolean ?: (sure && k.substringBefore('|') in settled)
                 if (old && !written) continue
-                if (v < 4 && !written && a.getAsJsonObject("look")?.let { lookFrom(it) }?.let { isCompilation(it) } == true) continue
+                if (version < 4 && !written && a.getAsJsonObject("look")?.let { lookFrom(it) }?.let { isCompilation(it) } == true) continue
                 answers[k] = Answer(a.getAsJsonObject("look")?.let { lookFrom(it) }, sure, written)
             }
-            if (v < 4) saveAnswers()
+            if (version < 4) saveAnswers()
             // Songs written by earlier runs, recorded so they can be ticked as reviewed.
             val wroteIds = answers.filter { it.value.written }.keys.map { it.substringBefore('|') }
             if (wroteIds.isNotEmpty() && !prefs().getBoolean("aiMarked", false)) {
