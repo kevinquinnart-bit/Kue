@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,6 +75,7 @@ object ListUi {
         var naming by remember { mutableStateOf<String?>(null) }
         var note by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
+        var choosing by remember { mutableStateOf(false) }
         val bringIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
             busy = true
@@ -107,7 +111,7 @@ object ListUi {
             item(span = full) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Ui.Button("New playlist", modifier = Modifier.weight(1f)) { naming = "" }
-                    Ui.Button(if (busy) "Reading…" else "Bring one in", main = false, modifier = Modifier.weight(1f)) { bringIn.launch(arrayOf("*/*")) }
+                    Ui.Button(if (busy) "Reading…" else "Bring one in", main = false, modifier = Modifier.weight(1f)) { if (!busy) choosing = true }
                 }
             }
             // All my music, as one list to play or to keep on the phone whole (Kevin, 26 November 2026).
@@ -128,13 +132,6 @@ object ListUi {
                         }
                     }
                 }
-            }
-            item(span = full) {
-                Ui.Words(
-                    "Bring one in from another player's playlist file (M3U, PLS, XSPF, WPL, or CSV, as Spotify's exports are). " +
-                        "Each song is matched to the same song in your music.",
-                    14, K.Soft, lines = 4,
-                )
             }
             // Made for you: mixes KueSounds makes from your music by itself (Kevin, 26 November 2026: "auto create").
             item(span = full) {
@@ -209,11 +206,89 @@ object ListUi {
             }
             item(span = full) { Spacer(Modifier.height(20.dp)) }
         }
+        if (choosing) BringInBox(
+            onFile = { choosing = false; bringIn.launch(arrayOf("*/*")) },
+            onClose = { choosing = false },
+            onMade = { b -> choosing = false; leftOut[b.playlist.id] = b.missing; go(Screen.PlaylistPage(b.playlist.id)) },
+        )
         naming?.let { typed ->
             NameBox("New playlist", typed, onChange = { naming = it }, onCancel = { naming = null }) {
                 val p = Playlists.create(typed)
                 naming = null
                 go(Screen.PlaylistPage(p.id))
+            }
+        }
+    }
+
+    /**
+     * Bring a playlist in, three ways, as TuneMyMusic offers (Kevin, 29 November 2026): a file from another player, a
+     * list of songs pasted as text, or a playlist's link from Spotify, YouTube, YouTube Music, Deezer, Apple Music and
+     * other pages that list their songs. Each song is matched to the same song in your music.
+     */
+    @Composable
+    private fun BringInBox(onFile: () -> Unit, onClose: () -> Unit, onMade: (Playlists.Brought) -> Unit) {
+        val ctx = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var way by remember { mutableStateOf("") }
+        var typed by remember { mutableStateOf("") }
+        var working by remember { mutableStateOf(false) }
+        var said by remember { mutableStateOf("") }
+        val paste = {
+            typed = (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)
+                ?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
+        }
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
+                KueSettings.PanelHeader("Bring a playlist in", Ui.look, onClose = onClose)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Ui.Words("Each song is matched to the same song in your music.", 14, K.Soft)
+                    Ui.Button("A file from another player", main = way == "", icon = KueSettings.Icons.DOCUMENT, modifier = Modifier.fillMaxWidth()) { onFile() }
+                    Ui.Words("M3U, PLS, XSPF, WPL, or CSV (as Spotify and TuneMyMusic export them).", 12, K.Soft)
+                    Ui.Button("A link to a playlist", main = way == "link", icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) { way = "link"; typed = ""; said = "" }
+                    Ui.Button("A list of songs, pasted", main = way == "text", icon = KueSettings.Icons.LYRICS, modifier = Modifier.fillMaxWidth()) { way = "text"; typed = ""; said = "" }
+                    if (way.isNotEmpty()) {
+                        Ui.Words(
+                            if (way == "link") "Spotify, YouTube, YouTube Music, Deezer, Apple Music and other pages. In the app: Share, then Copy link."
+                            else "One song a line: Artist - Song, or Song by Artist. Copied from a list or a spreadsheet works too.",
+                            13, K.Soft,
+                        )
+                        Box(
+                            Modifier.fillMaxWidth().heightIn(min = if (way == "text") 160.dp else 52.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(14.dp),
+                        ) {
+                            if (typed.isEmpty()) Ui.Words(if (way == "link") "https://…" else "Artist - Song", 15, K.Soft)
+                            BasicTextField(
+                                value = typed, onValueChange = { typed = it }, singleLine = way == "link",
+                                textStyle = TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins),
+                                cursorBrush = SolidColor(K.Accent), modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Ui.Button("Paste", main = false, modifier = Modifier.weight(1f)) { paste() }
+                            Ui.Button(if (working) "Reading…" else "Bring it in", icon = KueSettings.Icons.TICK, modifier = Modifier.weight(1.4f)) {
+                                if (working || typed.isBlank()) return@Button
+                                working = true
+                                said = ""
+                                val what = typed
+                                val link = way == "link"
+                                scope.launch {
+                                    val made = withContext(Dispatchers.IO) {
+                                        if (link) {
+                                            val r = PlaylistLinks.fromLink(what)
+                                            if (r.songs.isEmpty()) null to r.why.ifEmpty { "No songs were found at that link." }
+                                            else Playlists.bringIn(r.name.ifBlank { "Brought in" }, r.songs, Scanner.data.tracks) to ""
+                                        } else {
+                                            val songs = PlaylistLinks.fromText(what)
+                                            if (songs.isEmpty()) null to "No songs were found in that list." else Playlists.bringIn("Pasted list", songs, Scanner.data.tracks) to ""
+                                        }
+                                    }
+                                    working = false
+                                    made.first?.let { onMade(it) } ?: run { said = made.second }
+                                }
+                            }
+                        }
+                        if (said.isNotEmpty()) Ui.Words(said, 14, K.Accent)
+                    }
+                }
             }
         }
     }

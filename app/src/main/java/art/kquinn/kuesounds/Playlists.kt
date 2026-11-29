@@ -255,11 +255,20 @@ object Playlists {
     /** Makes a playlist from another player's file. */
     fun bringIn(fileName: String, text: String, tracks: List<Track>): Brought? {
         val (named, wanted) = read(fileName, text)
+        return bringIn(named.ifBlank { fileName.substringBeforeLast('.') }, wanted, tracks)
+    }
+
+    /**
+     * Makes a playlist from [wanted] songs (a file, a pasted list or a link). A song written "Song - Artist" the other
+     * way round is matched too.
+     */
+    fun bringIn(name: String, wanted: List<Wanted>, tracks: List<Track>): Brought? {
         if (wanted.isEmpty()) return null
-        val found = match(wanted, tracks)
+        val first = match(wanted, tracks)
+        val swapped = match(wanted.map { if (it.title.isNotBlank() && it.artist.isNotBlank()) Wanted(it.artist, it.title, it.file) else it }, tracks)
+        val found = first.indices.map { first[it] ?: swapped[it].takeIf { _ -> wanted[it].artist.isNotBlank() } }
         val ids = found.filterNotNull().map { it.id }
-        val name = named.ifBlank { fileName.substringBeforeLast('.').ifBlank { "Brought in" } }
-        val p = create(name, ids)
+        val p = create(name.ifBlank { "Brought in" }, ids)
         val missing = wanted.indices.filter { found[it] == null }.map { wanted[it].words() }
         return Brought(p, ids.size, missing)
     }
