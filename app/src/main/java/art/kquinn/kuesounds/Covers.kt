@@ -297,14 +297,19 @@ object Covers {
         val images = o.getAsJsonArray("images")?.map { it.asJsonObject }.orEmpty()
         val img = images.firstOrNull { it.get("type")?.asString == "primary" } ?: images.firstOrNull() ?: return null
         val big = img.get("uri")?.asString.orEmpty().ifBlank { return null }
-        val artist = o.getAsJsonArray("artists")?.firstOrNull()?.asJsonObject?.get("name")?.asString?.let { discogsName(it) }.orEmpty()
+        val credited = o.getAsJsonArray("artists")?.firstOrNull()?.asJsonObject?.get("name")?.asString?.let { discogsName(it) }.orEmpty()
         val styles = o.getAsJsonArray("styles")?.map { it.asString }.orEmpty()
         val genres = o.getAsJsonArray("genres")?.map { it.asString }.orEmpty()
         val tracks = o.getAsJsonArray("tracklist")?.map { it.asJsonObject }.orEmpty().filter { it.get("type_")?.asString != "heading" }
         val at = if (song.isNullOrBlank()) -1 else tracks.indexOfFirst { same(Library.withoutBrackets(it.get("title")?.asString.orEmpty()), Library.withoutBrackets(song)) }
+        // A record of many artists (a film's soundtrack, credited to "Various"): the song's own artist is on its track
+        // (Kevin, 29 November 2026: Leftfield's Shallow Grave first came out on the Shallow Grave soundtrack, 1995).
+        val various = Catalogue.isVarious(credited)
+        val ownArtist = if (at >= 0) tracks[at].getAsJsonArray("artists")?.firstOrNull()?.asJsonObject?.get("name")?.asString?.let { discogsName(it) } else null
+        val artist = if (various) ownArtist ?: credited else credited
         Lookup(
             title = if (at >= 0) tracks[at].get("title")?.asString.orEmpty() else "", artist = artist,
-            album = o.get("title")?.asString.orEmpty(), albumArtist = artist,
+            album = o.get("title")?.asString.orEmpty(), albumArtist = if (various) "Various Artists" else credited,
             year = o.get("year")?.asInt?.takeIf { it > 0 }?.toString().orEmpty(), trackNo = if (at >= 0) at + 1 else 0, discNo = 0,
             genre = styles.firstOrNull() ?: genres.firstOrNull().orEmpty(),
             small = img.get("uri150")?.asString ?: big, big = big, from = "Discogs",
@@ -324,8 +329,13 @@ object Covers {
     fun discogsSong(artist: String, title: String, pause: () -> Unit = {}): Lookup? {
         if (title.isBlank() || artist.isBlank() || artist == Library.UNKNOWN_ARTIST) return null
         val name = Library.withoutBrackets(title)
-        val found = pickDiscogsReleases(parseDiscogsSearch(get("https://api.discogs.com/database/search".toHttpUrl().newBuilder()
-            .addQueryParameter("artist", searchName(artist)).addQueryParameter("track", name).addQueryParameter("type", "release").addQueryParameter("per_page", "15").build())), artist)
+        val byArtist = parseDiscogsSearch(get("https://api.discogs.com/database/search".toHttpUrl().newBuilder()
+            .addQueryParameter("artist", searchName(artist)).addQueryParameter("track", name).addQueryParameter("type", "release").addQueryParameter("per_page", "15").build()))
+        pause()
+        // Also by the words alone, which finds records of many artists (soundtracks) the artist search leaves out.
+        val byWords = parseDiscogsSearch(get("https://api.discogs.com/database/search".toHttpUrl().newBuilder()
+            .addQueryParameter("q", searchName(artist) + " " + name).addQueryParameter("type", "release").addQueryParameter("per_page", "15").build()))
+        val found = pickDiscogsReleases(byArtist + byWords, artist)
         val opened = ArrayList<Lookup>()
         for (f in found) {
             pause()
@@ -338,15 +348,20 @@ object Covers {
     /** Which Discogs search finds to open, in order: the artist's own official releases, albums and singles first. */
     fun pickDiscogsReleases(finds: List<DiscogsFind>, artist: String): List<DiscogsFind> {
         // Bootlegs and test pressings out; of the same record, the first year it came out (a reissue later).
-        val own = finds.filter { sameArtist(it.artist, artist) && it.formats.none { f -> f.equals("Unofficial Release", true) || f.equals("Test Pressing", true) } }
+        val own = finds.filter { (sameArtist(it.artist, artist) || Catalogue.isVarious(it.artist)) && it.formats.none { f -> f.equals("Unofficial Release", true) || f.equals("Test Pressing", true) } }
             .sortedBy { it.year.toIntOrNull() ?: 9999 }
             .distinctBy { Library.sortName(it.album) }
         val (comp, rest) = own.partition { it.formats.any { f -> f.equals("Compilation", true) } }
-        return (rest + comp).take(4)
+        // In order, each list oldest first: the artist's own albums and singles, the oldest record of many artists (a
+        // soundtrack; its song is checked once opened), then the artist's own collections.
+        val many = own.filter { Catalogue.isVarious(it.artist) }
+        return (rest.filter { it !in many } + many.take(1) + comp.filter { it !in many }).take(4)
     }
 
     /** An album or single that has the song; failing that, a compilation (the song's only release). */
-    fun chooseDiscogs(opened: List<Lookup>): Lookup? = opened.firstOrNull { it.kind != "compilation" } ?: opened.firstOrNull()
+    // Among collections, the first to come out: the soundtrack of 1995 before the greatest hits of 2005.
+    fun chooseDiscogs(opened: List<Lookup>): Lookup? = opened.firstOrNull { it.kind != "compilation" }
+        ?: opened.minByOrNull { it.year.toIntOrNull() ?: 9999 }
 
     /** A song's genre from Discogs' search (its style, else its genre), for the genre check. Off the main thread. */
     fun discogsGenre(artist: String, title: String): String? {

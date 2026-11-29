@@ -143,4 +143,21 @@ class CoversTest {
         val box = Covers.parseDiscogsRelease(text("discogs-release-1569315.json"), "Hot Asphalt")!!
         assertTrue(AiSort.onlyRelease(listOf(box), box, null, "Hot Asphalt"))
     }
+
+    // Kevin, 29 November 2026: Leftfield's Shallow Grave. Apple gives only "A Final Hit - The Best of Leftfield" (2005);
+    // it first came out on the film's soundtrack (1995), credited on Discogs to "Various". Discogs' real answers.
+    @Test fun findsShallowGraveOnTheSoundtrack() {
+        val finds = Covers.parseDiscogsSearch(text("discogs-search-leftfield-shallow-grave.json")) + Covers.parseDiscogsSearch(text("discogs-q-leftfield-shallow-grave.json"))
+        val picked = Covers.pickDiscogsReleases(finds, "Leftfield")
+        assertTrue(picked.any { it.id == 585750L || it.album.startsWith("Shallow Grave (Music From The Motion Picture)") })
+        assertTrue(picked.none { it.formats.any { f -> f == "Unofficial Release" } })
+        val soundtrack = Covers.parseDiscogsRelease(text("discogs-release-585750.json"), "Shallow Grave")!!
+        assertEquals("Leftfield", soundtrack.artist)
+        assertEquals("Various Artists", soundtrack.albumArtist)
+        assertEquals("1995", soundtrack.year)
+        val hits = Covers.parseDiscogsRelease(text("discogs-release-543499.json"), "Shallow Grave")!!
+        assertEquals("2005", hits.year)
+        // Both collections: the first to come out wins.
+        assertEquals(soundtrack, Covers.chooseDiscogs(listOf(hits, soundtrack)))
+    }
 }

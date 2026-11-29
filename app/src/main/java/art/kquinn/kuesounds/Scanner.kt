@@ -831,7 +831,7 @@ object Scanner {
         val albums = Library.albums(data.tracks).filter { al ->
             al.key !in data.catalogueCovers && al.key !in data.coverTried && !onItsOwn(al) && al.tracks.all { it.checked }
         }
-        if (albums.isEmpty()) return
+        if (albums.isEmpty()) { firstReleases(); return }
         note("covers: " + albums.size + " albums with no cover, asked of Deezer, Apple and Discogs")
         var byAlbum = 0
         var bySong = 0
@@ -860,9 +860,13 @@ object Scanner {
                     // The Pogues' Hot Asphalt, out only on the 2008 box set).
                     var hit = runCatching { Covers.song(t.artist, t.title) }.getOrNull()
                     Thread.sleep(250)
-                    if (hit == null) hit = runCatching { Covers.discogsSong(t.artist, t.title) { Thread.sleep(2_500) } }.getOrNull()?.let { l ->
+                    // Nothing, or only a greatest hits or collection: Discogs, which knows the first release (Kevin, 29
+                    // November 2026: Apple gave Shallow Grave as "A Final Hit - The Best of Leftfield", 2005; it first
+                    // came out on the film's soundtrack, 1995).
+                    if (hit == null || Catalogue.looksLikeHits(hit.album)) {
+                        val dg = runCatching { Covers.discogsSong(t.artist, t.title) { Thread.sleep(2_500) } }.getOrNull()
+                        if (dg != null) hit = Covers.Hit(dg.album, dg.albumArtist.ifBlank { dg.artist }, dg.big, dg.from)
                         Thread.sleep(2_500)
-                        Covers.Hit(l.album, l.albumArtist.ifBlank { l.artist }, l.big, l.from)
                     }
                     if (hit == null) continue
                     // A song Kevin settled by hand is never moved (Kevin, 27 November 2026).
@@ -884,6 +888,37 @@ object Scanner {
         }
         save()
         note("covers: " + byAlbum + " albums given a cover by name, " + bySong + " songs put on their album with its cover")
+        firstReleases()
+    }
+
+    /**
+     * Songs put on a greatest hits or collection by an earlier search of Deezer and Apple: Discogs is asked once for the
+     * record each first came out on, and the song moves there when it is another (Kevin, 29 November 2026: Shallow Grave
+     * on "A Final Hit - The Best of Leftfield", 2005, first out on the film's soundtrack, 1995).
+     */
+    private fun firstReleases() {
+        val todo = data.tracks.filter { t -> !t.settled && keyOf(t) in data.onlyReleases && Catalogue.looksLikeHits(t.album) && ("first:" + t.id) !in data.coverTried }
+        if (todo.isEmpty()) return
+        var moved = 0
+        for ((i, t) in todo.withIndex()) {
+            say("Finding where songs first came out", i + 1, todo.size)
+            val dg = runCatching { Covers.discogsSong(t.artist, t.title) { Thread.sleep(2_500) } }.getOrNull()
+            Thread.sleep(2_500)
+            data = data.copy(coverTried = data.coverTried + ("first:" + t.id))
+            if (dg == null || Covers.same(dg.album, t.album)) continue
+            val to = t.copy(album = Library.withoutRemaster(dg.album), albumArtist = dg.albumArtist.ifBlank { dg.artist }, checked = true, ownLook = true, fixed = false)
+            val key = keyOf(to)
+            if (key !in data.catalogueCovers) {
+                val path = Covers.download(dg.big)?.let { keepPicture(it, key + "\u0002" + dg.from) } ?: continue
+                data = data.copy(art = data.art + (key to path), catalogueCovers = data.catalogueCovers + key)
+            }
+            data = data.copy(tracks = data.tracks.map { if (it.id == t.id) to else it }, onlyReleases = data.onlyReleases + key)
+            note("first release from Discogs: " + t.artist + " / " + t.title + ": " + t.album + " → " + dg.album + " (" + dg.year + ")")
+            moved++
+            if (i % 10 == 9) save()
+        }
+        save()
+        note("first releases: " + todo.size + " songs on a collection asked of Discogs, " + moved + " moved to the record they first came out on")
     }
 
     /**
