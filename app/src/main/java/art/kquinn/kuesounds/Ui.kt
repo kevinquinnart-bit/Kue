@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -2615,6 +2616,27 @@ object Ui {
     }
 
     /** A small button under the song: a drawn icon and a word, yellow when it is on. */
+    /**
+     * A small square action: a drawn icon, a short word under it, and how many on its corner (Kevin, 29 November 2026:
+     * icons, not big text buttons). [main] is the yellow one: the first thing to do.
+     */
+    @Composable
+    private fun ActionTile(icon: String, label: String, badge: String, main: Boolean, modifier: Modifier, onClick: () -> Unit) {
+        Box(modifier) {
+            Column(
+                Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp)).background(if (main) K.Accent else K.Raised)
+                    .border(1.dp, if (main) K.Accent else K.Edge, RoundedCornerShape(12.dp)).clickable(onClickLabel = label, onClick = onClick).padding(horizontal = 2.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                KueSettings.Icon(icon, 22.dp, if (main) K.Page else K.Ink, 2f)
+                androidx.compose.material3.Text(label, color = if (main) K.Page else K.Soft, fontSize = 11.sp, maxLines = 1, softWrap = false)
+            }
+            if (badge.isNotEmpty()) Box(
+                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp).clip(RoundedCornerShape(9.dp)).background(K.Accent).padding(horizontal = 5.dp, vertical = 1.dp),
+            ) { androidx.compose.material3.Text(badge, color = K.Page, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
+        }
+    }
+
     @Composable
     private fun ToolChip(icon: String, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
         Column(
@@ -2895,7 +2917,7 @@ object Ui {
             ) {
                 when {
                     running || Fixer.running -> {
-                        Words("Working. Leave it to finish; it carries on with the screen off. Its bar is on the step below.", 15, K.Accent, bold = true)
+                        Words("Working. It carries on with the screen off.", 15, K.Accent, bold = true)
                     }
                     Scanner.waitingForWifi -> Words("Paused: carries on when the phone is on Wi-Fi.", 15, K.Accent, bold = true)
                     else -> {
@@ -2905,54 +2927,43 @@ object Ui {
                         val fixedSongs = remember(data) { data.tracks.count { (it.fixed && it.fixedFully) || it.settled } }
                         val left = leftNow.total
                         Words(
-                            "Finished" + (if (at > 0) " at " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) else "") +
-                                ". " + n(fixedSongs) + " fixed" + (if (left > 0) " · $left to check" else ""),
+                            "Finished" + (if (at > 0) " " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) else "") +
+                                " · " + n(fixedSongs) + " fixed" + (if (left > 0) " · " + n(left) + " to check" else ""),
                             16, bold = true,
                         )
                         if (retrying > 0) {
                             Words(count(retrying, "song") + " to try again.", 14, K.Accent)
                             Button("Try them again", main = false, modifier = Modifier.fillMaxWidth()) { Scanner.scan() }
                         }
-                        if (left > 0) {
-                            var checking by remember { mutableStateOf(false) }
-                            if (checking) ReviewUi.Review(ReviewUi.items(leftNow)) { checking = false }
-                            Button("Check the $left, one at a time", icon = KueSettings.Icons.FIX, modifier = Modifier.fillMaxWidth()) { checking = true }
-                            // Sort with AI, with the person's own free key (Kevin, 28 November 2026: "painfully slow ... a
-                            // one off search of a large batch like mine").
-                            var sorting by remember { mutableStateOf(false) }
-                            if (sorting) AiSortPanel(ReviewUi.items(leftNow)) { sorting = false }
-                            // The AI's answers, to tick and save together: here, beside Check, as well as in Sort with AI.
-                            val answersWaiting = remember(leftNow, AiSort.lastResult, AiSort.running) { AiSort.answersFor(ReviewUi.items(leftNow)).count { it.second != null } }
-                            if (answersWaiting > 0) {
-                                var looking by remember { mutableStateOf(false) }
-                                if (looking) ReviewUi.AiAnswers(ReviewUi.items(leftNow)) { looking = false }
-                                Button("Look over the AI's $answersWaiting answers", main = false, icon = KueSettings.Icons.TICK, modifier = Modifier.fillMaxWidth()) { looking = true }
+                        // What can be done, as one row of small icons with a word each, not a stack of big buttons
+                        // (Kevin, 29 November 2026: "confusing UI, needs optimisation"). A number on an icon says how many.
+                        val toReview = remember(data) { Scanner.toReview(data) }
+                        val answersWaiting = if (left > 0) remember(leftNow, AiSort.lastResult, AiSort.running) { AiSort.answersFor(ReviewUi.items(leftNow)).count { it.second != null } } else 0
+                        var checking by remember { mutableStateOf(false) }
+                        var sorting by remember { mutableStateOf(false) }
+                        var looking by remember { mutableStateOf(false) }
+                        var reviewing by remember { mutableStateOf(false) }
+                        if (checking) ReviewUi.Review(ReviewUi.items(leftNow)) { checking = false }
+                        if (sorting) AiSortPanel(ReviewUi.items(leftNow)) { sorting = false }
+                        if (looking) ReviewUi.AiAnswers(ReviewUi.items(leftNow)) { looking = false }
+                        if (reviewing) ReviewUi.SongList("Changes to review", toReview, "All reviewed.", ticks = true) { reviewing = false }
+                        if (left > 0 || toReview.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (left > 0) {
+                                ActionTile(KueSettings.Icons.FIX, "One by one", "", true, Modifier.weight(1f)) { checking = true }
+                                ActionTile(KueSettings.Icons.WEB, "Fix with AI", "", false, Modifier.weight(1f)) { sorting = true }
+                                if (answersWaiting > 0) ActionTile(KueSettings.Icons.TICK, "AI answers", n(answersWaiting), false, Modifier.weight(1f)) { looking = true }
+                                ActionTile(KueSettings.Icons.VIEW_LIST, if (showList) "Hide list" else "The list", "", showList, Modifier.weight(1f)) { showList = !showList }
                             }
-                            Button("Fix them with AI", main = false, icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) { sorting = true }
-                            when {
-                                AiSort.running -> Words(AiSort.status, 14, K.Accent)
-                                AiSort.lastResult.isNotEmpty() -> Words(AiSort.lastResult, 14, K.Soft)
-                            }
-                            // The list, opened from here, not a second "to check" box below (Kevin, 27 November 2026: duplication).
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { showList = !showList }.padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-                            ) {
-                                Words(if (showList) "Hide the list" else "Or pick one from the list", 14, K.Soft)
-                                Spacer(Modifier.width(8.dp))
-                                Box(Modifier.graphicsLayer { rotationZ = if (showList) 90f else 0f }) { KueSettings.Icon(KueSettings.Icons.CHEVRON, 14.dp, K.Soft, 2.2f) }
-                            }
-                        } else if (retrying == 0) {
+                            if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review", n(toReview.size), false, Modifier.weight(1f)) { reviewing = true }
+                        }
+                        if (left > 0) when {
+                            AiSort.running -> Words(AiSort.status, 14, K.Accent)
+                            AiSort.lastResult.isNotEmpty() -> Words(AiSort.lastResult, 13, K.Soft)
+                        }
+                        if (left == 0 && retrying == 0) {
                             // Said only when it is true: albums settled by hand without a picture are counted, not hidden.
                             val bare = remember(data, view) { view.albums.count { Scanner.artFor(it) == null && it.tracks.all { t -> t.settled } } }
                             Words(if (bare == 0) "Every song has its right name and cover." else "Every song has its right name. " + count(bare, "album") + " kept as they are, with no picture.", 14)
-                        }
-                        // KueSounds' and the AI's changes, to tick as reviewed one by one (Kevin, 28 November 2026).
-                        val toReview = remember(data) { Scanner.toReview(data) }
-                        if (toReview.isNotEmpty()) {
-                            var reviewing by remember { mutableStateOf(false) }
-                            if (reviewing) ReviewUi.SongList("Changes to review", toReview, "All reviewed.", ticks = true) { reviewing = false }
-                            Button("Review the changes: " + n(toReview.size) + " to tick", main = false, icon = KueSettings.Icons.BOX_TICK, modifier = Modifier.fillMaxWidth()) { reviewing = true }
                         }
                     }
                 }
