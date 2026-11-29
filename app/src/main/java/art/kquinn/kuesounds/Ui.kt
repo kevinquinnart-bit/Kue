@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -408,8 +409,12 @@ object Ui {
                 shownTab = tab
             }
         }
-        BackHandler(enabled = query.isNotBlank() || trail.isNotEmpty()) {
-            if (query.isNotBlank()) query = ""
+        // The search box shows once the search icon is tapped (Kevin, 29 November 2026: "move to search icon").
+        var searching by rememberSaveable { mutableStateOf(false) }
+        var fixing by remember { mutableStateOf(false) }
+        if (fixing) FixPopup(go) { fixing = false }
+        BackHandler(enabled = searching || query.isNotBlank() || trail.isNotEmpty()) {
+            if (searching || query.isNotBlank()) { query = ""; searching = false }
             else { stepping = true; tab = trail.removeAt(trail.lastIndex) }
         }
         Column(Modifier.fillMaxSize()) {
@@ -420,21 +425,28 @@ object Ui {
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Home") { tab = Tab.ALBUMS; query = "" },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Mark(36.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Brand(24)
+                        Mark(34.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Brand(22)
                     }
+                    // What is left to check: a spanner with how many, opening a pop-up of the ways to fix them.
+                    val view0 = Scanner.view
+                    val toCheck = remember(Scanner.data, view0, Scanner.running) { Scanner.left(view0, Scanner.data).total }
+                    if (toCheck > 0 && !Scanner.running && !Fixer.running) {
+                        TopIcon(KueSettings.Icons.FIX, toCheck.toString() + " to check", badge = if (toCheck > 99) "99+" else toCheck.toString(), tint = K.Accent) { fixing = true }
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    TopIcon(KueSettings.Icons.SEARCH, "Search songs, artists, albums", on = searching || query.isNotBlank()) {
+                        if (searching || query.isNotBlank()) { searching = false; query = "" } else searching = true
+                    }
+                    Spacer(Modifier.width(6.dp))
                     // Name that song, beside Settings (Kevin, 26 November 2026).
-                    Box(
-                        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable(onClickLabel = "Name that song") { go(Screen.NameSong) },
-                        contentAlignment = Alignment.Center,
-                    ) { KueSettings.Icon(SongIcons.WAVE, 22.dp, K.Ink, 2f) }
-                    Spacer(Modifier.width(8.dp))
-                    RoundButton(Glyph.GEAR, "Settings") { go(Screen.Settings) }
+                    TopIcon(SongIcons.WAVE, "Name that song") { go(Screen.NameSong) }
+                    Spacer(Modifier.width(6.dp))
+                    RoundButton(Glyph.GEAR, "Settings", 40.dp) { go(Screen.Settings) }
                 }
-                SearchBox(query) { query = it }
+                if (searching || query.isNotBlank()) SearchBox(query, focus = searching && query.isEmpty()) { query = it }
                 if (query.isBlank()) {
-                    var choosingView by remember { mutableStateOf(false) }
                     // The music part last shown, so Music opens where it was left.
                     var lastMusic by rememberSaveable { mutableStateOf(if (tab in musicViews) tab else Tab.ALBUMS) }
                     if (tab in musicViews) lastMusic = tab
@@ -451,18 +463,19 @@ object Ui {
                             val hidden = PlayPrefs.changes.let { PlayPrefs.hiddenParts }
                             items(musicViews.filter { it.name !in hidden || it == tab }) { t -> KueSettings.SubChip(t.label, t == tab, look) { tab = t } }
                         }
-                        // How this part is shown: a list with small pictures, or large covers (Kevin, 25 Nov 2026).
+                        // How this part is shown: a list with small pictures, or large covers (Kevin, 25 Nov 2026). One tap
+                        // switches straight over, no pop-up (Kevin, 29 November 2026: "icons instead of buttons").
                         if (tab in Views.defaults) {
                             Spacer(Modifier.width(8.dp))
+                            val ctxV = LocalContext.current
+                            val other = Views.Layout.entries.first { it != Views.layout(tab) }
                             Box(
-                                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(K.Panel).clickable(onClickLabel = "How it's shown") { choosingView = true },
+                                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(K.Panel).clickable(onClickLabel = "Show as " + other.label.lowercase()) {
+                                    Views.set(tab, other)
+                                    android.widget.Toast.makeText(ctxV, other.label, android.widget.Toast.LENGTH_SHORT).show()
+                                },
                                 contentAlignment = Alignment.Center,
                             ) { KueSettings.Icon(Views.layout(tab).icon, 18.dp, K.Ink, 2f) }
-                        }
-                    }
-                    if (choosingView) HoldBox("Show " + tab.label.lowercase() + " as", "", { choosingView = false }) {
-                        for (l in Views.Layout.entries) {
-                            Button(l.label, main = Views.layout(tab) == l, icon = l.icon, modifier = Modifier.fillMaxWidth()) { Views.set(tab, l); choosingView = false }
                         }
                     }
                 }
@@ -508,8 +521,60 @@ object Ui {
         Box(Modifier.fillMaxSize().padding(28.dp)) { Words(text, 17, K.Soft, lines = 4) }
     }
 
+    /** A square icon in the top bar; its name said when held; a number on its corner when given. */
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @Composable
-    private fun SearchBox(query: String, onChange: (String) -> Unit) {
+    private fun TopIcon(icon: String, label: String, on: Boolean = false, badge: String = "", tint: Color = K.Ink, onClick: () -> Unit) {
+        val ctx = LocalContext.current
+        Box(Modifier.size(40.dp)) {
+            Box(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Panel)
+                    .combinedClickable(onClickLabel = label, onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = onClick)
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) { KueSettings.Icon(icon, 20.dp, if (on) K.Page else tint, 2f) }
+            if (badge.isNotEmpty()) Box(
+                Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp).clip(RoundedCornerShape(9.dp)).background(K.Accent).padding(horizontal = 5.dp, vertical = 1.dp),
+            ) { androidx.compose.material3.Text(badge, color = K.Page, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+        }
+    }
+
+    /**
+     * The ways to fix what is left, as a pop-up from the spanner at the top (Kevin, 29 November 2026): check by hand,
+     * Fix with AI, the AI's answers, the changes to review, and the whole of Fix your music files in Settings.
+     */
+    @Composable
+    private fun FixPopup(go: (Screen) -> Unit, onClose: () -> Unit) {
+        val data = Scanner.data
+        val view = Scanner.view
+        val leftNow = remember(data, view) { Scanner.left(view, data) }
+        val items = remember(leftNow) { ReviewUi.items(leftNow) }
+        val toReview = remember(data) { Scanner.toReview(data) }
+        val answersWaiting = remember(leftNow, AiSort.lastResult, AiSort.running) { AiSort.answersFor(items).count { it.second != null } }
+        val pending = remember(leftNow, AiSort.lastResult, AiSort.running, AiSort.done) { AiSort.notAsked(items) }
+        var doing by remember { mutableStateOf("") }
+        when (doing) {
+            "check" -> { ReviewUi.Review(items) { doing = ""; onClose() }; return }
+            "ai" -> { AiSortPanel(items) { doing = ""; onClose() }; return }
+            "answers" -> { ReviewUi.AiAnswers(items) { doing = ""; onClose() }; return }
+            "review" -> { ReviewUi.ReviewChanges(toReview) { doing = ""; onClose() }; return }
+        }
+        val n = { x: Int -> String.format("%,d", x) }
+        HoldBox(n(leftNow.total) + " to check", if (AiSort.running) AiSort.status else "Hold an icon to see its name.", onClose) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ActionTile(KueSettings.Icons.EDIT, "Check by hand", n(leftNow.total), true, Modifier.weight(1f)) { doing = "check" }
+                ActionTile(KueSettings.Icons.WEB, "Fix with AI: $pending not asked yet", if (pending > 0) n(pending) else "", false, Modifier.weight(1f)) { doing = "ai" }
+                if (answersWaiting > 0) ActionTile(KueSettings.Icons.TICK, "The AI's answers", n(answersWaiting), false, Modifier.weight(1f)) { doing = "answers" }
+                if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review the changes", n(toReview.size), false, Modifier.weight(1f)) { doing = "review" }
+                ActionTile(KueSettings.Icons.GEAR, "Fix your music files, in Settings", "", false, Modifier.weight(1f)) { onClose(); settingsAt = "app|Fix your music files"; go(Screen.Settings) }
+            }
+        }
+    }
+
+    @Composable
+    private fun SearchBox(query: String, focus: Boolean = false, onChange: (String) -> Unit) {
+        val typing = remember { androidx.compose.ui.focus.FocusRequester() }
+        if (focus) LaunchedEffect(Unit) { runCatching { typing.requestFocus() } }
         Row(
             Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -525,7 +590,7 @@ object Ui {
                     textStyle = TextStyle(color = K.Ink, fontSize = 16.sp, fontFamily = K.Poppins),
                     cursorBrush = SolidColor(K.Accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(typing),
                 )
             }
             if (query.isNotEmpty()) {
@@ -591,35 +656,8 @@ object Ui {
                 KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f)
             }
         }
-        // Once looking up is done the line moves on to fixing (Kevin, 25 November 2026): what is left to fix, and
-        // songs stuck, opening Fix the files.
-        val view = Scanner.view
-        val data = Scanner.data
-        // The same count as Fix your music files (Kevin, 27 November 2026: it said 2 here and 56 there). Tapping it
-        // goes straight to checking them one at a time.
-        val left = remember(data, view, Scanner.running) { Scanner.left(view, data) }
-        val stuck = left.total
-        if (status.isEmpty() && Scanner.problem.isEmpty() && (view.leftToFix > 0 || stuck > 0)) {
-            Row(
-                // A soft edge round it (Kevin, 27 November 2026: "give subtle border").
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, K.Edge, RoundedCornerShape(12.dp)).clickable(onClickLabel = "Check them") {
-                    // To the whole of Fix your music files, every way to fix them (Kevin, 28 November 2026).
-                    settingsAt = "app|Fix your music files"; go(Screen.Settings)
-                }.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                KueSettings.Icon(KueSettings.Icons.FIX, 16.dp, K.Accent, 2f)
-                Spacer(Modifier.width(10.dp))
-                Words(
-                    listOfNotNull(
-                        if (view.leftToFix > 0) count(view.leftToFix, "album") + " ready to write to the files" else null,
-                        if (stuck > 0) "$stuck to check" else null,
-                    ).joinToString(" · ") + ". Tap to fix them.",
-                    14, K.Soft, modifier = Modifier.weight(1f),
-                )
-                KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f)
-            }
-        }
+        // What is left to check is the spanner at the top now, with its number (Kevin, 29 November 2026: "small icon
+        // with pop up", in place of the "N to check. Tap to fix them." line).
         if (Scanner.problem.isNotEmpty() && status.isEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Words(Scanner.problem, 14, K.Accent, lines = 2, modifier = Modifier.weight(1f))
@@ -743,13 +781,18 @@ object Ui {
         var choosing by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Words(howMany, 13, K.Soft, modifier = Modifier.weight(1f))
-            KueSettings.SubChip("Sort: " + sorts[Views.sortOf(tab).coerceIn(0, sorts.lastIndex)] + if (Views.reversedOf(tab)) ", reversed" else "", false, look) { choosing = true }
             if (selecting != null) KueSettings.SubChip(if (selecting) "Done" else "Select", selecting, look, onClick = onSelect)
+            // Sort as an icon (Kevin, 29 November 2026); what it is sorted by is said in the pop-up.
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(10.dp))
+                    .clickable(onClickLabel = "Sort: " + sorts[Views.sortOf(tab).coerceIn(0, sorts.lastIndex)]) { choosing = true },
+                contentAlignment = Alignment.Center,
+            ) { KueSettings.Icon(SongIcons.SORT_UP_DOWN, 20.dp, K.Ink, 2f) }
             Box(Modifier.size(38.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = "Shuffle all", onClick = onShuffle), contentAlignment = Alignment.Center) {
                 Sign(Glyph.SHUFFLE, 20.dp, K.Page)
             }
         }
-        if (choosing) HoldBox("Sort by", "", { choosing = false }) {
+        if (choosing) HoldBox("Sort by", sorts[Views.sortOf(tab).coerceIn(0, sorts.lastIndex)] + if (Views.reversedOf(tab)) ", reversed" else "", { choosing = false }) {
             sorts.forEachIndexed { i, name ->
                 Button(name, main = Views.sortOf(tab) == i, icon = KueSettings.Icons.SORT, modifier = Modifier.fillMaxWidth()) { Views.setSort(tab, i); choosing = false }
             }
@@ -3313,7 +3356,8 @@ object Ui {
         KueSettings.Place("privacy", "Privacy and storage", "Space on this phone", "Saved songs kept small"),
         KueSettings.Place("privacy", "Privacy and storage", "Space on this phone", "Room for saved songs"),
         KueSettings.Place("privacy", "Privacy and storage", "What leaves this phone", "What leaves this phone"),
-        KueSettings.Place("privacy", "Privacy and storage", null, "Permissions"),
+        KueSettings.Place("privacy", "Privacy and storage", null, "Device permissions"),
+        KueSettings.Place("app", "KueSounds", "Fix your music files", "Fix files by itself"),
         KueSettings.Place("kue", "Your Kue apps", null, "KueTV"),
         KueSettings.Place("kue", "Your Kue apps", null, "KueVault"),
         KueSettings.Place("help", "Help and about", "Version and updates", "Version"),
@@ -3420,6 +3464,8 @@ object Ui {
                     else -> ""
                 }
                 KueSettings.Section("Fix your music files", sectionOpen("app|Fix your music files"), look, { flip("app|Fix your music files") }, note = fixNote) {
+                    var auto by remember { mutableStateOf(PlayPrefs.autoFix) }
+                    KueSettings.Toggle("Fix files by itself", if (auto) "What KueSounds finds is written into your files as it goes." else "Nothing is written until you choose it: Check by hand, or tick the AI's answers.", auto, look) { auto = it; PlayPrefs.autoFix = it }
                     MusicSteps(view, go)
                 }
                 // The tools apart from the fixing steps (Kevin, 27 November 2026: "separate library tools").
@@ -3568,7 +3614,7 @@ object Ui {
                         look,
                     )
                 }
-                Button("Permissions", main = false, modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
+                Button("Device permissions", main = false, modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
             }
 
             // 7. Your Kue apps
@@ -3729,6 +3775,8 @@ object SongIcons {
     const val KARAOKE = "M15 13a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM11.8 9.6L4.3 17.6a1.2 1.2 0 0 0 0 1.7l.4.4a1.2 1.2 0 0 0 1.7 0l8-7.5M12.1 5.5l6.4 6.4"
     /** Sound bars, short to tall and back: Name that song (Kevin's picture, 29 November 2026). */
     const val WAVE = "M3 10.5v3M6 8v8M9 5.5v13M12 3.5v17M15 7v10M18 5v14M21 9.5v5"
+    /** Two arrows, down and up: sort. */
+    const val SORT_UP_DOWN = "M8 4v16M4.5 16.5L8 20l3.5-3.5M16 20V4M12.5 7.5L16 4l3.5 3.5"
     /** A list with a cross: clear it. */
     const val CLEAR = "M4 6h12M4 11h12M4 16h6M14 14l6 6M20 14l-6 6"
 }

@@ -63,6 +63,15 @@ object PlayPrefs {
         get() = flag("lyricsOnCover", false)
         set(v) = set("lyricsOnCover", v)
 
+    /**
+     * Fix files by itself (Kevin, 29 November 2026: "disable auto fix in settings"): on, what KueSounds finds is written
+     * into the files after each look for new music, and the AI's sure answers straight away. Off, nothing is written
+     * until he chooses it (Check by hand, the AI's answers).
+     */
+    var autoFix: Boolean
+        get() = flag("autoFix", true)
+        set(v) = set("autoFix", v)
+
     var rememberShuffle: Boolean
         get() = flag("rememberShuffle", false)
         set(v) = set("rememberShuffle", v)

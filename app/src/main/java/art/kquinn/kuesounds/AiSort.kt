@@ -688,7 +688,8 @@ object AiSort {
                     val mix = item.songs.any { mixOfSongs(it.title + " " + Library.realName(it)) }
                     synchronized(answers) { answers[keyOf(item)] = Answer(answer, s.sure == "high"); saveAnswers() }
                     val agreed = agrees(item, s.look) && !isCompilation(s.look) && !mix
-                    if (s.sure == "high" && agreed && Google.canEdit && write(context, item, answer, cover)) written++
+                    // Fix files by itself off (Settings): every answer waits in the AI's answers to be ticked.
+                    if (s.sure == "high" && agreed && PlayPrefs.autoFix && Google.canEdit && write(context, item, answer, cover)) written++
                     else {
                         toCheck++
                         if (s.sure != "high") notSure++ else notMatching++

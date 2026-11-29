@@ -401,7 +401,7 @@ object Scanner {
                         // 4: what was found is written to the files straight away (Kevin, 26 November 2026: "if found,
                         // applied and crossed off as done"), with the edit permission given once. Google keeps each old
                         // version for 30 days.
-                        if (Google.canEdit) {
+                        if (Google.canEdit && PlayPrefs.autoFix) {
                             stage = 7
                             Fixer.queueAll(Library.albums(data.tracks))
                             if (Fixer.hasWork) Fixer.run(app, { status = it }, inline = true)
