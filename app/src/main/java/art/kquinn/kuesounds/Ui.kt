@@ -3684,8 +3684,8 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
 
 /** Icons drawn for KueSounds only (the shared ones are in KueSettings.Icons). Checked at 24, 48 and 96 px first. */
 object SongIcons {
-    /** A record half out of its sleeve: go to the song's album. */
-    const val ALBUM = "M2.5 5h12v14h-12zM14.5 5.5a6.5 6.5 0 0 1 0 13M14.5 9a3 3 0 0 1 0 6"
+    /** An album: its sleeve with a music note on it and the record half out (Kevin's drawing, 29 November 2026). */
+    const val ALBUM = "M2.5 4.5h12v15h-12zM6.5 15.5V9l5-1v6.5M6.5 9l5-1M6.5 15.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0zM11.5 14.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0zM14.5 5a7 7 0 0 1 0 14M14.5 9.5a2.5 2.5 0 0 1 0 5"
     /** A singer's hand microphone: karaoke, the words on the cover. */
     const val KARAOKE = "M15 13a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM11.8 9.6L4.3 17.6a1.2 1.2 0 0 0 0 1.7l.4.4a1.2 1.2 0 0 0 1.7 0l8-7.5M12.1 5.5l6.4 6.4"
     /** A list with a cross: clear it. */
