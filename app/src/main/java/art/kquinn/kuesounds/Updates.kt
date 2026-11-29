@@ -315,8 +315,18 @@ class UpdateReceiver : android.content.BroadcastReceiver() {
             val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
             runCatching { context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         } else if (status != android.content.pm.PackageInstaller.STATUS_SUCCESS) {
-            // Tried again the next time KueSounds opens.
-            Scanner.note("update didn't go on: " + intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE))
+            val said = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+            // "Session was abandoned" is KueSounds itself clearing an update it had waiting, once the newer version is
+            // already on (Kevin's report, 29 November 2026: two to four of these at each opening after he put the new
+            // version on from the download link). Not a failure, so not written in the report.
+            if (status == android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED && "abandoned" in said.lowercase()) return
+            // Tried again the next time KueSounds opens. Said in plain words beside Android's own.
+            val plain = when {
+                "rejected" in said.lowercase() -> "Android's \"Update this app?\" question was closed without Update"
+                "verification" in said.lowercase() -> "the phone's own security check (Play Protect) stopped it"
+                else -> "it didn't go on"
+            }
+            Scanner.note("update didn't go on: " + plain + " (" + said + ")")
         }
     }
 }
