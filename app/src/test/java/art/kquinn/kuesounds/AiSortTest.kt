@@ -118,4 +118,25 @@ class AiSortTest {
         assertEquals("The Killers", AiSort.searchArtist("The Killers feat. Lou Reed"))
         assertEquals("Luke Kelly", AiSort.searchArtist("Luke Kelly"))
     }
+
+    /**
+     * A song only on a compilation (Kevin, 29 November 2026: Driving Through the City by The Pogues first came out on the
+     * 2008 box set Just Look Them Straight In The Eye And Say... Poguemahone!!, Box Set, Compilation on Discogs) is taken
+     * as its original album. Records made by hand in the shape KueSounds finds them.
+     */
+    @Test fun takesACompilationThatIsTheSongsOnlyRelease() {
+        fun rec(title: String, album: String, kind: String, from: String = "Discogs") =
+            Covers.Lookup(title, "The Pogues", album, "The Pogues", "2008", 0, 0, "Folk", "", "", from, kind = kind)
+        val box = rec("Driving Through the City", "Just Look Them Straight In The Eye And Say... Poguemahone!! - The Pogues Box Set", "compilation")
+        val look = box.copy(from = "AI")
+        assertTrue(AiSort.onlyRelease(listOf(box, rec("Dirty Old Town", "Rum Sodomy & the Lash", "studio album")), look, box, "Driving Through the City"))
+        // An original album with the song: the compilation is not taken.
+        assertTrue(!AiSort.onlyRelease(listOf(box, rec("Driving Through the City", "Hell's Ditch", "studio album")), look, box, "Driving Through the City"))
+        // Nothing found with the song: not taken on the AI's word alone.
+        assertTrue(!AiSort.onlyRelease(emptyList(), look, null, "Driving Through the City"))
+        // Marked as the only release, it is no longer a compilation, so it starts ticked and can be written.
+        val only = look.copy(kind = AiSort.ONLY)
+        assertTrue(!AiSort.isCompilation(only))
+        assertTrue(AiSort.isCompilation(look))
+    }
 }

@@ -92,7 +92,10 @@ object AiSort {
             // Answers from before Wikipedia and the compilation rules (28 November 2026) are asked again, except those
             // written into the files (a sure answer for a song now settled), which are kept so they can be listed.
             // Version 3 (28 November 2026): song pages lead to their album, and the artist is searched without " - ".
-            val old = (whole.get("v")?.asInt ?: 1) < 3
+            // Version 4 (29 November 2026): a compilation that is a song's only release is taken; compilation answers
+            // not written are asked again.
+            val v = whole.get("v")?.asInt ?: 1
+            val old = v < 3
             val o = if (whole.get("v") == null) whole else whole.getAsJsonObject("items")
             val settled = Scanner.data.tracks.filter { it.settled }.map { it.id }.toHashSet()
             for ((k, v) in o.entrySet()) {
@@ -100,9 +103,10 @@ object AiSort {
                 val sure = a.get("sure")?.asBoolean == true
                 val written = a.get("written")?.asBoolean ?: (sure && k.substringBefore('|') in settled)
                 if (old && !written) continue
+                if (v < 4 && !written && a.getAsJsonObject("look")?.let { lookFrom(it) }?.let { isCompilation(it) } == true) continue
                 answers[k] = Answer(a.getAsJsonObject("look")?.let { lookFrom(it) }, sure, written)
             }
-            if (old) saveAnswers()
+            if (v < 4) saveAnswers()
             // Songs written by earlier runs, recorded so they can be ticked as reviewed.
             val wroteIds = answers.filter { it.value.written }.keys.map { it.substringBefore('|') }
             if (wroteIds.isNotEmpty() && !prefs().getBoolean("aiMarked", false)) {
@@ -129,7 +133,7 @@ object AiSort {
     private fun saveAnswers() {
         val o = JsonObject()
         for ((k, a) in answers) o.add(k, JsonObject().apply { a.look?.let { add("look", lookTo(it)) }; addProperty("sure", a.sure); addProperty("written", a.written) })
-        runCatching { file().writeText(JsonObject().apply { addProperty("v", 3); add("items", o) }.toString()) }
+        runCatching { file().writeText(JsonObject().apply { addProperty("v", 4); add("items", o) }.toString()) }
     }
 
     private fun lookTo(l: Covers.Lookup) = JsonObject().apply {
@@ -211,7 +215,7 @@ object AiSort {
         append(facts)
         if (found != null) {
             appendLine()
-            if (found.any { isCompilation(it) }) appendLine("Records marked (compilation) are not the original album: don't pick one unless there is nothing else.")
+            if (found.any { isCompilation(it) }) appendLine("Records marked (compilation) are not the original album: don't pick one when an original album or single has the song. When only a compilation or box set has it, that is where the song first came out: pick it.")
             if (found.any { it.from == "Wikipedia" }) appendLine("Wikipedia records name the original release and its track list: prefer a Wikipedia record marked (studio album) or (album) that has the song.")
             appendLine(if (found.isEmpty()) "Nothing was found for it in Wikipedia, Apple Music, Deezer or Discogs: answer from what you know, with \"pick\" 0." else "Records found for it (choose by number in \"pick\", or 0 if none is it):")
             found.forEachIndexed { i, f ->
@@ -226,8 +230,8 @@ object AiSort {
         appendLine("Rules:")
         if (item.album == null) {
             appendLine("- title: the song's name as it is on the original album's track list. artist and albumArtist: the artist that release is credited to (a band's album: the band, even if the file names its lead singer: old files often credit the singer by mistake), spelt as they spell it, with accents (Sinéad, not Sinead).")
-            appendLine("- A Wikipedia song page names the album the song is from: that album is the answer, unless it is a compilation.")
-            appendLine("- album: the original album the song first came out on. Never a remix single or a re-release. Never a compilation: no greatest hits, best of, collection, anthology, very best, hits or various artists album, even if that is all that was found. If it was never on an original album, give the single: album is the single's name and track is 1. track and disc: its place on that album, 0 if not known.")
+            appendLine("- A Wikipedia song page names the album the song is from: that album is the answer.")
+            appendLine("- album: the original album the song first came out on. Never a remix single or a re-release. Not a compilation (greatest hits, best of, collection, anthology, very best, hits, box set or various artists album) when an original album or single has the song. If it was never on an original album, give the single: album is the single's name and track is 1. If it first came out on a compilation or box set (unreleased songs, rarities, outtakes: no original album or single has it), that compilation is the answer. track and disc: its place on that album, 0 if not known.")
             appendLine("- If the file is a mix, medley, megamix or mash-up of several songs, sure is \"low\".")
         } else {
             appendLine("- title: leave empty. album, albumArtist and artist: the album's real name and the artist's real name, spelt as they are, with accents.")
@@ -405,8 +409,26 @@ object AiSort {
         a.split(Regex("\\s+-\\s+|\\s+&\\s+|\\s+and\\s+|\\s+with\\s+|\\s+feat\\.?\\s+|\\s+ft\\.?\\s+|\\s+featuring\\s+|,\\s*|\\s+x\\s+", RegexOption.IGNORE_CASE))
             .first().trim().ifBlank { a.trim() }
 
-    /** A compilation by its kind (Discogs and Wikipedia say), its artist (Various) or its name (greatest hits and the like). */
-    fun isCompilation(l: Covers.Lookup): Boolean = l.kind == "compilation" || compilation(l.album) || l.albumArtist.equals("Various Artists", true)
+    /** The kind given to a compilation that is the only release of the song: treated as its original album. */
+    const val ONLY = "only release"
+
+    /**
+     * A compilation by its kind (Discogs and Wikipedia say), its artist (Various) or its name (greatest hits and the
+     * like). Not one that is the song's only release ([ONLY]).
+     */
+    fun isCompilation(l: Covers.Lookup): Boolean = l.kind != ONLY && (l.kind == "compilation" || compilation(l.album) || l.albumArtist.equals("Various Artists", true))
+
+    /**
+     * Whether the answer [look] is a compilation that is the only release of the song [title] in what was [found]: at
+     * least one compilation in the finds has the song, and no other record (album or single) does.
+     */
+    fun onlyRelease(found: List<Covers.Lookup>, look: Covers.Lookup, picked: Covers.Lookup?, title: String): Boolean {
+        if (!(picked?.let { isCompilation(it) } ?: isCompilation(look))) return false
+        val name = Library.withoutRemaster(Library.withoutBrackets(title))
+        // A Wikipedia album page is only kept when its track list has the song, so one with no song name counts too.
+        fun has(f: Covers.Lookup) = if (f.title.isBlank()) f.from == "Wikipedia" else Covers.same(Library.withoutRemaster(f.title), name)
+        return found.any { isCompilation(it) && has(it) } && found.none { !isCompilation(it) && has(it) }
+    }
 
     /** Whether an album's name is a compilation's: greatest hits, best of, collection and the like. */
     fun compilation(album: String): Boolean =
@@ -446,9 +468,13 @@ object AiSort {
         val o = jsonIn(text) ?: return null
         val s = said(o, item.album != null, "AI")
         // A find's cover only when it is the album the AI settled on (not a compilation's cover on the original album).
-        val picked = found.getOrNull(s.pick - 1)?.takeIf { Covers.same(it.album, s.look.album) }
-        val chosen = picked?.takeIf { !isCompilation(it) }
-        val kind = picked?.let { if (isCompilation(it)) "compilation" else it.kind }.orEmpty()
+        val pickedFind = found.getOrNull(s.pick - 1)?.takeIf { Covers.same(it.album, s.look.album) }
+        // A compilation that is the only place the song was found is where it first came out, so it is the answer, with
+        // its cover (Kevin, 29 November 2026: Driving Through the City is only on the Pogues' 2008 box set; it was refused).
+        val only = item.album == null && onlyRelease(found, s.look, pickedFind, item.songs.first().title)
+        val picked = pickedFind ?: if (only) found.firstOrNull { isCompilation(it) && Covers.same(it.album, s.look.album) } else null
+        val chosen = picked?.takeIf { only || !isCompilation(it) }
+        val kind = when { only -> ONLY; picked != null && isCompilation(picked) -> "compilation"; else -> picked?.kind.orEmpty() }
         return if (chosen != null) Said(s.look.copy(small = chosen.small, big = chosen.big, from = "AI, from " + chosen.from, kind = kind, credits = chosen.credits), s.sure, s.links, s.pick)
         else Said(s.look.copy(from = "AI", kind = kind), s.sure, s.links, s.pick)
     }
