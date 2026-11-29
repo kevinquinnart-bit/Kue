@@ -290,6 +290,10 @@ object Covers {
     /** A Discogs release as a find; [song] (when given) is looked for in its track list for the track number. */
     fun parseDiscogsRelease(json: String?, song: String? = null): Lookup? = runCatching {
         val o = JsonParser.parseString(json ?: return null).asJsonObject
+        // A bootleg is never the song's record (Kevin, 29 November 2026: Hot Asphalt's box set was refused because the
+        // bootleg "Bottom's Up", marked Unofficial Release on Discogs, has the song and isn't a compilation).
+        val described = o.getAsJsonArray("formats")?.flatMap { f -> f.asJsonObject.getAsJsonArray("descriptions")?.map { it.asString }.orEmpty() }.orEmpty()
+        if (described.any { it.equals("Unofficial Release", true) || it.equals("Test Pressing", true) }) return null
         val images = o.getAsJsonArray("images")?.map { it.asJsonObject }.orEmpty()
         val img = images.firstOrNull { it.get("type")?.asString == "primary" } ?: images.firstOrNull() ?: return null
         val big = img.get("uri")?.asString.orEmpty().ifBlank { return null }
@@ -356,7 +360,8 @@ object Covers {
     fun discogs(words: String, song: String? = null): List<Lookup> {
         val found = parseDiscogsSearch(get("https://api.discogs.com/database/search".toHttpUrl().newBuilder()
             .addQueryParameter("q", words).addQueryParameter("type", "release").addQueryParameter("per_page", "8").build()))
-        return found.distinctBy { Library.sortName(it.artist) + "|" + Library.sortName(it.album) }.take(3).mapNotNull { f ->
+        return found.filter { f -> f.formats.none { it.equals("Unofficial Release", true) || it.equals("Test Pressing", true) } }
+            .distinctBy { Library.sortName(it.artist) + "|" + Library.sortName(it.album) }.take(3).mapNotNull { f ->
             parseDiscogsRelease(get(("https://api.discogs.com/releases/" + f.id).toHttpUrl()), song)
         }
     }

@@ -109,9 +109,12 @@ object AiSort {
                 if (old && !written) continue
                 if (version < 5 && !written && a.getAsJsonObject("look")?.let { lookFrom(it) }?.let { isCompilation(it) } == true) continue
                 if (version < 6 && !written && k.substringBefore('|') in bracketed) continue
+                // Version 7 (29 November 2026): Discogs bootlegs are left out, so a box set that is the song's only
+                // official release is no longer refused (Hot Asphalt, The Pogues); compilation answers not written are asked again.
+                if (version < 7 && !written && a.getAsJsonObject("look")?.let { lookFrom(it) }?.let { isCompilation(it) } == true) continue
                 answers[k] = Answer(a.getAsJsonObject("look")?.let { lookFrom(it) }, sure, written)
             }
-            if (version < 6) saveAnswers()
+            if (version < 7) saveAnswers()
             // Songs written by earlier runs, recorded so they can be ticked as reviewed.
             val wroteIds = answers.filter { it.value.written }.keys.map { it.substringBefore('|') }
             if (wroteIds.isNotEmpty() && !prefs().getBoolean("aiMarked", false)) {
@@ -138,7 +141,7 @@ object AiSort {
     private fun saveAnswers() {
         val o = JsonObject()
         for ((k, a) in answers) o.add(k, JsonObject().apply { a.look?.let { add("look", lookTo(it)) }; addProperty("sure", a.sure); addProperty("written", a.written) })
-        runCatching { file().writeText(JsonObject().apply { addProperty("v", 6); add("items", o) }.toString()) }
+        runCatching { file().writeText(JsonObject().apply { addProperty("v", 7); add("items", o) }.toString()) }
     }
 
     private fun lookTo(l: Covers.Lookup) = JsonObject().apply {

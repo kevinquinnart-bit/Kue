@@ -135,4 +135,12 @@ class CoversTest {
         val album = box.copy(album = "An album", kind = "album")
         assertEquals(album, Covers.chooseDiscogs(listOf(box, album)))
     }
+
+    // The bootleg Bottom's Up (Promo, Unofficial Release) has Hot Asphalt too; it must never count as the song's record,
+    // or the box set is refused as "not the only release". Discogs' real answer, saved 29 November 2026.
+    @Test fun aBootlegIsNeverARecord() {
+        assertEquals(null, Covers.parseDiscogsRelease(text("discogs-release-8671096-bootleg.json"), "Hot Asphalt"))
+        val box = Covers.parseDiscogsRelease(text("discogs-release-1569315.json"), "Hot Asphalt")!!
+        assertTrue(AiSort.onlyRelease(listOf(box), box, null, "Hot Asphalt"))
+    }
 }
