@@ -428,7 +428,7 @@ object Ui {
                     Box(
                         Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable(onClickLabel = "Name that song") { go(Screen.NameSong) },
                         contentAlignment = Alignment.Center,
-                    ) { KueSettings.Icon(KueSettings.Icons.MIC, 22.dp, K.Ink, 2f) }
+                    ) { KueSettings.Icon(SongIcons.WAVE, 22.dp, K.Ink, 2f) }
                     Spacer(Modifier.width(8.dp))
                     RoundButton(Glyph.GEAR, "Settings") { go(Screen.Settings) }
                 }
@@ -3727,6 +3727,8 @@ object SongIcons {
     fun lineFor(icon: String, normal: Float): Float = if (icon == ALBUM) normal * 0.75f else normal
     /** A singer's hand microphone: karaoke, the words on the cover. */
     const val KARAOKE = "M15 13a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM11.8 9.6L4.3 17.6a1.2 1.2 0 0 0 0 1.7l.4.4a1.2 1.2 0 0 0 1.7 0l8-7.5M12.1 5.5l6.4 6.4"
+    /** Sound bars, short to tall and back: Name that song (Kevin's picture, 29 November 2026). */
+    const val WAVE = "M3 10.5v3M6 8v8M9 5.5v13M12 3.5v17M15 7v10M18 5v14M21 9.5v5"
     /** A list with a cross: clear it. */
     const val CLEAR = "M4 6h12M4 11h12M4 16h6M14 14l6 6M20 14l-6 6"
 }

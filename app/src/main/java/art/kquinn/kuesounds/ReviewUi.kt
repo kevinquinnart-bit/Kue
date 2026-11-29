@@ -487,6 +487,20 @@ object ReviewUi {
                 // 2026, picture: "Remove text buttons & put icons instead", drawn at the top right of these words).
                 val count = ticked.count { it.value }
                 val all = list.isNotEmpty() && count == list.size
+                // Nothing left to look over: say so, not an empty page (Kevin, 29 November 2026: "text to say all
+                // cleared or similar").
+                if (list.isEmpty()) {
+                    Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Box(Modifier.size(72.dp).clip(RoundedCornerShape(36.dp)).background(K.Accent), contentAlignment = Alignment.Center) {
+                            KueSettings.Icon(KueSettings.Icons.TICK, 40.dp, K.Page, 3f)
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Ui.Words("All cleared", 22, bold = true)
+                        Spacer(Modifier.height(6.dp))
+                        Ui.Words("Nothing from the AI is waiting for you to look over.", 15, K.Soft, lines = 2, centre = true)
+                    }
+                    return@Column
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Ui.Words("Untick any that are wrong, then save the rest. Tap one to change it by hand.", 14, K.Soft)
