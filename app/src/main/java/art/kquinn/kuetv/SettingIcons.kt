@@ -18,6 +18,7 @@ object SettingIcons {
         listOf("search") to KueSettings.Icons.SEARCH,
         listOf("watching") to KueSettings.Icons.PLAY,
         listOf("^this tv") to TvSettingIcons.TV,
+        listOf("sound to suit") to KueSettings.Icons.EQUALISER,
         listOf("vpn") to KueSettings.Icons.PRIVACY,
         listOf("notification") to KueSettings.Icons.NOTICES,
         listOf("look and feel") to KueSettings.Icons.LOOK,

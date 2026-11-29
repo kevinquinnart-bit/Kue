@@ -91,6 +91,9 @@ data class Stream(
     val subtitle: String? = null,
 )
 
+/** How an episode's name ends ("Show · S1 E2"), to tell it from a film. */
+private val EPISODE = Regex("""· S\d+ E\d+""")
+
 /** The last thing tried for a film when add-ons are in use: the copy the provider itself lists. */
 const val PROVIDER_COPY = "Your provider's copy"
 
@@ -150,6 +153,8 @@ data class Playable(
     val then: (suspend () -> Playable?)? = null,
     /** For catch-up: when it first went out, so the player can say what time it was on air at each moment. */
     val airedFromMs: Long? = null,
+    /** For a live channel or catch-up: the name of the list the channel is in ("UK | Sports"), for the sound to suit it. */
+    val kind: String = "",
 ) {
     /** What it is known by when its place is kept: its address, or, with no address of its own (add-on only), its name. */
     val key: String get() = url.ifEmpty { NO_ADDRESS + name }
@@ -337,6 +342,10 @@ fun PlayerScreen(
     var syncMs by remember { mutableIntStateOf(0) }
     // Volume boost, as last chosen; the picture's details as the stream gives them; a film's speed.
     var boost by remember { VolumeBoost.load(context); mutableIntStateOf(VolumeBoost.get(context)) }
+    // The sound to suit what's on: picked by itself (Settings › Sound and picture), or chosen in Options for this one.
+    var styleAuto by remember { mutableStateOf(SoundProfile.auto(context)) }
+    var styleChosen by remember { mutableStateOf<SoundStyle?>(null) }
+    var stylePicked by remember { mutableStateOf(SoundStyle.NORMAL) }
     var pictureNow by remember { mutableStateOf("not known yet") }
     var speed by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
     // Live: the list of channels over the picture (◀ opens it), and the row the remote is on in it.
@@ -1030,6 +1039,28 @@ fun PlayerScreen(
         moved = null
     }
 
+    // The sound to suit what's on: worked out again each minute, as a programme ends and the next begins.
+    LaunchedEffect(index) { styleChosen = null }
+    LaunchedEffect(index, guides[index], styleAuto, styleChosen) {
+        var said: SoundStyle? = null
+        while (true) {
+            val item = items.getOrNull(index)
+            val at = System.currentTimeMillis()
+            val now = if (live) guides[index].orEmpty().firstOrNull { it.startMs <= at && it.stopMs > at } else null
+            val title = now?.title ?: item?.name.orEmpty().substringAfter(" · ", "")
+            val film = !live && item != null && item.poster != null && !EPISODE.containsMatchIn(item.name)
+            stylePicked = if (item == null) SoundStyle.NORMAL else SoundProfile.pick(item.name, item.kind, title, now?.description.orEmpty(), film)
+            val use = styleChosen ?: if (styleAuto) stylePicked else SoundStyle.NORMAL
+            SoundProfile.current = use
+            if (use != said) {
+                said = use
+                Report.note("Sound", item?.name.orEmpty() + " (" + item?.kind.orEmpty().ifEmpty { "no list" } + "): " + use.label + if (styleChosen != null) ", chosen" else "")
+            }
+            delay(60_000)
+        }
+    }
+    DisposableEffect(Unit) { onDispose { SoundProfile.current = SoundStyle.NORMAL } }
+
     // What is on now and next on this channel, for the name box and the "From the start" button.
     val clockNow = System.currentTimeMillis()
     val listing = if (live) guides[index].orEmpty() else emptyList()
@@ -1135,6 +1166,7 @@ fun PlayerScreen(
         "Play with VLC, inside KueTV",
         "Picture details: " + pictureNow,
         "Volume boost: " + VolumeBoost.names[boost],
+        "Sound to suit: " + (styleChosen?.label ?: if (styleAuto) stylePicked.label + " (picked for you)" else "off"),
     ) + if (live) emptyList() else listOf("Speed: " + PlaySpeed.words(speed))
     val optionHints = listOf(
         if (phone) "Tap for the next sound" else "OK for the next sound",
@@ -1146,6 +1178,7 @@ fun PlayerScreen(
         "For a stream that won't play here",
         "What your provider is sending now",
         if (phone) "Tap for louder: 125%, 150%, 200%, then off" else "OK for louder: 125%, 150%, 200%, then off",
+        (if (phone) "Tap" else "OK") + " for Normal, Sport, Film, Documentary, Music, then picked for you",
     ) + if (live) emptyList() else listOf(if (phone) "Tap for 1.25×, 1.5×, 2×, 0.5×, 0.75×, then normal" else "OK for 1.25×, 1.5×, 2×, 0.5×, 0.75×, then normal")
     val nextSound: () -> Unit = {
         if (sounds.size > 1) {
@@ -1181,6 +1214,14 @@ fun PlayerScreen(
                 VolumeBoost.set(context, boost)
             }
             9 -> {
+                // Picked for you → each style in turn → picked for you again. Picking for you turns it on in Settings too.
+                val all = SoundStyle.values()
+                val chosen = styleChosen
+                if (chosen == null) styleChosen = all[0]
+                else if (chosen.ordinal + 1 < all.size) styleChosen = all[chosen.ordinal + 1]
+                else { styleChosen = null; if (!styleAuto) { SoundProfile.auto(context, true); styleAuto = true } }
+            }
+            10 -> {
                 speed = PlaySpeed.next(speed)
                 player.setPlaybackSpeed(speed)
             }

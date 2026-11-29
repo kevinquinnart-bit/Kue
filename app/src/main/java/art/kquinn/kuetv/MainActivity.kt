@@ -337,7 +337,7 @@ private fun App() {
         val base = loaded
         if (base == null) { built = null; return@LaunchedEffect }
         built = withContext(Dispatchers.Default) {
-            Combined.merge(base, others).withFree(free).also { it.groups; it.liveIndex }
+            Combined.merge(base, others).withFree(free).also { it.groups; it.liveIndex; ChannelLists.update(it) }
         }
     }
     val library = built
@@ -3044,6 +3044,11 @@ private fun MainScreen(
                                 )
                                 val night = engineNow >= 0 && Sound.night(context)
                                 FocusRow("Night mode: " + if (night) "on" else "off", { Sound.night(context, !night) }, look = Look.OTHER, below = "Loud bangs quieter, speech louder · from the next thing you play")
+                                val suit = engineNow >= 0 && SoundProfile.auto(context)
+                                FocusRow(
+                                    "Sound to suit what's on: " + if (suit) "on" else "off", { SoundProfile.auto(context, !suit) }, look = Look.OTHER,
+                                    below = "Sport, Film, Documentary or Music, picked from the channel's list · change it in Options while watching",
+                                )
                                 val boostNow = if (engineNow >= 0) VolumeBoost.get(context) else 0
                                 FocusRow(
                                     "Volume boost: " + VolumeBoost.names[boostNow], { VolumeBoost.set(context, (boostNow + 1) % VolumeBoost.names.size) }, look = Look.OTHER,
@@ -5368,6 +5373,7 @@ private fun livePlayable(group: ChannelGroup, account: Account?, serverAheadSec:
         fromStart = kept?.let { k -> Combined.accountFor(account, k.id) }?.let { a ->
             { programme -> catchupPlayable(group.name, a, kept.id, programme, serverAheadSec) }
         },
+        kind = ChannelLists.byChannel[first.id].orEmpty(),
     )
 }
 
@@ -5381,6 +5387,7 @@ internal fun catchupPlayable(channelName: String, account: Account, channelId: S
         // The provider's archive goes by its own times, before any move made to the guide in Settings.
         Provider.catchupUrl(account, channelId, GuideOffset.ms.let { off -> if (off == 0L) programme else programme.copy(startMs = programme.startMs - off, stopMs = programme.stopMs - off) }, serverAheadSec),
         airedFromMs = programme.startMs,
+        kind = ChannelLists.byChannel[channelId].orEmpty(),
         then = {
             val listing = NowNext.get(account, channelId)
             val next = listing.filter { it.startMs >= programme.stopMs - 60_000 && it.startMs > programme.startMs }.minByOrNull { it.startMs }
