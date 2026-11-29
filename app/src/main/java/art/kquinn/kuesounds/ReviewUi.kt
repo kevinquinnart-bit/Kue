@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
@@ -405,7 +407,40 @@ object ReviewUi {
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("The AI's answers", Ui.look, onClose = onClose)
-                Ui.Words("Untick any that are wrong, then save the rest. Tap one to change it by hand.", 14, K.Soft)
+                // Tick all and Save are two icons beside the words, not big buttons at the foot (Kevin, 29 November
+                // 2026, picture: "Remove text buttons & put icons instead", drawn at the top right of these words).
+                val count = ticked.count { it.value }
+                val all = list.isNotEmpty() && count == list.size
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Ui.Words("Untick any that are wrong, then save the rest. Tap one to change it by hand.", 14, K.Soft)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (all) K.Accent else K.Raised)
+                            .border(1.dp, if (all) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                            .clickable(onClickLabel = if (all) "Untick all" else "Tick all") { list.forEach { ticked[it.first.songs.first().id] = !all } },
+                        contentAlignment = Alignment.Center,
+                    ) { KueSettings.Icon(TICK_ALL, 24.dp, if (all) K.Page else K.Soft, 2f) }
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.size(44.dp)) {
+                        Box(
+                            Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(if (count > 0) K.Accent else K.Raised)
+                                .border(1.dp, if (count > 0) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                                .clickable(enabled = count > 0, onClickLabel = "Save the $count ticked") {
+                                    AiSort.saveTicked(context, list.filter { ticked[it.first.songs.first().id] == true })
+                                    onClose()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) { KueSettings.Icon(SAVE, 24.dp, if (count > 0) K.Page else K.Soft, 2f) }
+                        // How many will be saved, on the corner of the icon.
+                        if (count > 0) Box(
+                            Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(20.dp).clip(RoundedCornerShape(10.dp)).background(K.Page)
+                                .border(1.dp, K.Accent, RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) { androidx.compose.material3.Text(if (count > 99) "99" else "$count", color = K.Accent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
+                    }
+                }
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(list.size, key = { list[it].first.songs.first().id }) { n ->
                         val (item, l) = list[n]
@@ -434,19 +469,13 @@ object ReviewUi {
                         }
                     }
                 }
-                val count = ticked.count { it.value }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Ui.Button(if (count == 0) "None ticked" else "Save the $count ticked", icon = KueSettings.Icons.TICK, modifier = Modifier.weight(1.6f)) {
-                        if (count == 0) return@Button
-                        AiSort.saveTicked(context, list.filter { ticked[it.first.songs.first().id] == true })
-                        onClose()
-                    }
-                    Ui.Button(if (count == list.size) "Untick all" else "Tick all", main = false, modifier = Modifier.weight(1f)) {
-                        val all = count != list.size
-                        list.forEach { ticked[it.first.songs.first().id] = all }
-                    }
-                }
             }
         }
     }
+
+    /** Tick all: two boxes, the front one ticked. Drawn for Kue. */
+    private const val TICK_ALL = "M8 8h12v12H8zM4 16V4h12M11 14l2.5 2.5 4-5"
+
+    /** Save into the files: an arrow down into a tray. Drawn for Kue. */
+    private const val SAVE = "M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 15v5h15v-5"
 }
