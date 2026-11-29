@@ -1,0 +1,165 @@
+Blues
+Classic Rock
+Country
+Dance
+Disco
+Funk
+Grunge
+Hip-Hop
+Jazz
+Metal
+New Age
+Oldies
+Pop
+R&B
+Rap
+Reggae
+Rock
+Techno
+Industrial
+Alternative
+Ska
+Death Metal
+Pranks
+Soundtrack
+Euro-Techno
+Ambient
+Trip-Hop
+Vocal
+Jazz+Funk
+Fusion
+Trance
+Classical
+Instrumental
+Acid
+House
+Game
+Gospel
+Noise
+AlternRock
+Bass
+Soul
+Punk
+Meditative
+Instrumental Pop
+Instrumental Rock
+Ethnic
+Gothic
+Darkwave
+Techno-Industrial
+Electronic
+Pop-Folk
+Eurodance
+Southern Rock
+Comedy
+Gangsta
+Top 40
+Christian Rap
+Pop/Funk
+Jungle
+Native American
+Cabaret
+New Wave
+Psychadelic
+Rave
+Showtunes
+Trailer
+Lo-Fi
+Tribal
+Acid Punk
+Acid Jazz
+Polka
+Retro
+Musical
+Rock & Roll
+Hard Rock
+Folk
+Folk-Rock
+National Folk
+Swing
+Fast Fusion
+Bebob
+Latin
+Celtic
+Bluegrass
+Avantgarde
+Gothic Rock
+Progressive Rock
+Psychedelic Rock
+Symphonic Rock
+Slow Rock
+Big Band
+Chorus
+Easy Listening
+Acoustic
+Humour
+Speech
+Chanson
+Opera
+Chamber Music
+Sonata
+Symphony
+Satire
+Slow Jam
+Club
+Tango
+Samba
+Folklore
+Ballad
+Power Ballad
+Rhythmic Soul
+Freestyle
+Duet
+Punk Rock
+A capella
+Euro-House
+Dance Hall
+Goa
+Drum & Bass
+Club-House
+Hardcore
+Indie
+BritPop
+Beat
+Heavy Metal
+Black Metal
+Crossover
+Contemporary Christian
+Christian Rock
+Merengue
+Salsa
+Thrash Metal
+Anime
+JPop
+Synthpop
+Rap/Hip Hop
+Reggaeton
+R&B
+Christian
+Electro
+Films/Games
+Soul & Funk
+African Music
+Asian Music
+Brazilian Music
+Cumbia
+Indian Music
+Kids
+Latin Music
+Traditional Mexicano
+Singer/Songwriter
+Children's Music
+Holiday
+Christmas
+Worship
+K-Pop
+Irish Folk
+Country & Folk
+Dance-Pop
+Electronica
+Hip Hop/Rap
+Alternative & Punk
+Alternative Folk
+Acid House
+Acid Rock
+Alternative Dance

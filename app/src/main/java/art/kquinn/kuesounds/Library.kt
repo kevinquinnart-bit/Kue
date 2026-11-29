@@ -177,13 +177,15 @@ object Library {
      * last word decides first ("Folk Rock" is Rock, "Dance-Pop" is Pop), then the others. "Other" when none fits.
      */
     fun family(genre: String): String {
-        val g = genre.lowercase(java.util.Locale.ROOT).replace('/', ' ').replace(Regex("[^a-z0-9&' -]"), " ")
+        val g = genre.lowercase(java.util.Locale.ROOT).replace('/', ' ').replace(Regex("[^\\p{L}\\p{N}&' -]"), " ")
         if (g.isBlank()) return ""
         // Whole phrases first: they would be split wrongly word by word.
         val phrases = listOf(
             "hip hop" to HIPHOP, "hip-hop" to HIPHOP, "r&b" to SOUL, "rhythm and blues" to SOUL, "drum and bass" to DANCE, "drum & bass" to DANCE,
             "easy listening" to EASY, "big band" to JAZZ, "singer-songwriter" to FOLK, "singer songwriter" to FOLK, "new wave" to ROCK,
-            "spoken word" to SPOKEN, "rock and roll" to ROCK, "rock 'n' roll" to ROCK, "rock & roll" to ROCK, "k-pop" to POP, "j-pop" to POP,
+            "spoken word" to SPOKEN, "trip hop" to DANCE, "trip-hop" to DANCE, "new jack swing" to SOUL, "dirty south" to HIPHOP, "boom bap" to HIPHOP,
+            "field recording" to OTHER, "art song" to CLASSICAL, "drinking song" to FOLK, "protest song" to FOLK, "work song" to FOLK, "sea shanty" to FOLK,
+            "quiet storm" to SOUL, "space age" to EASY, "jam band" to ROCK, "slow jam" to SOUL, "new age" to EASY, "lo-fi" to DANCE, "a capella" to EASY, "a cappella" to EASY, "sound clip" to SPOKEN, "big beat" to DANCE, "broken beat" to DANCE, "balearic beat" to DANCE, "rock and roll" to ROCK, "rock 'n' roll" to ROCK, "rock & roll" to ROCK, "k-pop" to POP, "j-pop" to POP,
         )
         val words = g.split(Regex("[\\s-]+")).filter { it.isNotBlank() }
         for (w in words.reversed()) familyOfWord(w)?.let { found ->
@@ -194,22 +196,60 @@ object Library {
     }
 
     private fun familyOfWord(w: String): String? = when (w) {
-        "rock", "metal", "punk", "grunge", "indie", "alternative", "shoegaze", "emo", "psychedelic", "glam", "britpop", "rockabilly", "progressive", "prog", "hardcore", "garage" -> ROCK
-        "pop", "synthpop", "synth", "schlager", "europop", "bubblegum", "teen", "boyband", "adult", "contemporary" -> POP
-        "dance", "house", "techno", "trance", "edm", "electronic", "electronica", "electro", "disco", "dubstep", "ambient", "eurodance", "hi-nrg", "breakbeat", "jungle", "idm", "rave", "club", "acid", "nrg" -> DANCE
-        "folk", "celtic", "irish", "traditional", "trad", "acoustic", "sea", "shanty", "scottish" -> FOLK
-        "country", "americana", "bluegrass", "western", "honky", "tonk", "nashville" -> COUNTRY
-        "soul", "rnb", "funk", "gospel", "motown", "doowop", "wop" -> SOUL
-        "rap", "grime", "trap", "drill", "hop" -> HIPHOP
-        "reggae", "ska", "dub", "dancehall", "rocksteady", "reggaeton" -> REGGAE
-        "jazz", "blues", "swing", "bebop", "bossa", "nova", "fusion" -> JAZZ
-        "classical", "opera", "baroque", "orchestral", "orchestra", "symphony", "symphonic", "choral", "chamber", "romantic", "concerto" -> CLASSICAL
-        "easy", "lounge", "crooner", "vocal", "standards", "exotica", "instrumental" -> EASY
-        "soundtrack", "score", "musical", "musicals", "film", "show", "tunes", "theatre", "cast" -> SOUNDTRACK
-        "christmas", "holiday", "xmas" -> CHRISTMAS
-        "world", "latin", "salsa", "afrobeat", "afrobeats", "flamenco", "bollywood", "tango", "samba", "cumbia", "african", "mariachi" -> WORLD
-        "spoken", "comedy", "audiobook", "poetry", "speech" -> SPOKEN
-        "children's", "childrens", "kids", "nursery" -> KIDS
+        "rock", "metal", "punk", "grunge", "indie", "alternative", "shoegaze", "emo", "psychedelic", "glam", "britpop", "rockabilly", "progressive",
+        "prog", "hardcore", "garage", "aor", "krautrock", "deathrock", "djent", "grindcore", "goregrind", "deathcore", "metalcore", "mathcore",
+        "screamo", "thrash", "sludge", "stoner", "doom", "gothic", "goth", "grebo", "c86", "cowpunk", "crust", "jangle", "freakbeat", "noise",
+        "blackgaze", "doomgaze", "deathgrind", "cybergrind", "powerviolence", "emocore", "easycore", "nwobhm", "surf", "mod", "skiffle", "beat",
+        "jam", "alternrock", "psychadelic", "crossover" -> ROCK
+        "pop", "synthpop", "schlager", "europop", "bubblegum", "teen", "boyband", "adult", "contemporary", "cantopop", "mandopop", "electropop",
+        "hyperpop", "bitpop", "dansband", "dansktop", "chanson", "canzone", "ballad", "estrada", "enka", "kayokyoku", "kayōkyoku", "denpa",
+        "doskpop", "futurepop", "idol", "oldies", "retro", "jpop", "duet", "top", "dream" -> POP
+        "dance", "house", "techno", "trance", "edm", "electronic", "electronica", "electro", "disco", "dubstep", "ambient", "eurodance", "breakbeat",
+        "jungle", "idm", "rave", "club", "acid", "nrg", "chillout", "chillwave", "downtempo", "glitch", "chiptune", "synthwave", "vaporwave",
+        "darksynth", "darkwave", "coldwave", "wave", "ebm", "industrial", "gabber", "hardstyle", "jumpstyle", "hardbass", "psytrance", "goa",
+        "breakcore", "breaks", "bassline", "bass", "brostep", "drumstep", "footwork", "juke", "ghettotech", "electroclash", "riddim", "eurobeat",
+        "freestyle", "italo", "drone", "step", "gqom", "amapiano", "kwaito", "kuduro", "chillstep", "chillsynth", "dreamwave", "folktronica",
+        "funktronica", "indietronica", "complextro", "speedcore", "frenchcore", "dubstyle", "hardwave", "synth", "illbient", "trip", "lofi" -> DANCE
+        "folk", "celtic", "irish", "traditional", "trad", "acoustic", "sea", "shanty", "scottish", "fiddle", "fiddling", "hornpipe", "reel", "jig",
+        "polka", "waltz", "ceilidh", "cajun", "zydeco", "filk", "bardcore", "volksmusik", "skald", "joik", "yodel", "yodeling", "humppa", "csárdás",
+        "csardas", "folklore" -> FOLK
+        "country", "americana", "bluegrass", "western", "honky", "tonk", "nashville", "countrypolitan", "outlaw", "jamgrass", "newgrass", "sertanejo" -> COUNTRY
+        "soul", "rnb", "funk", "gospel", "motown", "doowop", "wop", "spiritual", "spirituals", "jubilee", "go-go", "quiet", "storm" -> SOUL
+        "rap", "grime", "trap", "drill", "hop", "crunk", "hyphy", "phonk", "plugg", "horrorcore", "bap", "jerk", "bounce", "chopped", "screwed",
+        "hiplife", "hipco", "gengetone", "genge", "cloud", "rage", "gangsta" -> HIPHOP
+        "reggae", "ska", "dub", "dancehall", "rocksteady", "reggaeton", "dembow", "lovers", "roots", "soca", "calypso", "mento", "bashment", "dubwise" -> REGGAE
+        "jazz", "blues", "swing", "bebop", "bop", "bossa", "nova", "fusion", "ragtime", "dixieland", "woogie", "boogaloo", "cakewalk", "stride",
+        "jazzstep", "bebob" -> JAZZ
+        "classical", "opera", "baroque", "orchestral", "orchestra", "symphony", "symphonic", "choral", "chamber", "romantic", "concerto", "chant",
+        "cantata", "ballet", "march", "fugue", "étude", "etude", "impromptu", "fantasia", "capriccio", "bagatelle", "minimalism", "serialism",
+        "impressionism", "expressionism", "renaissance", "medieval", "ars", "motet", "mass", "requiem", "sonata", "oratorio", "madrigal", "lieder",
+        "lied", "sacred", "church", "hymn", "hymns", "psalm", "choir", "operetta", "zarzuela", "polyphony", "avant-garde", "avant", "garde",
+        "acousmatic", "electroacoustic", "musique", "concrete", "concrète", "divertissement", "character", "nocturne", "prelude", "toccata", "suite",
+        "canzona", "kontakion", "avantgarde", "chorus", "symphonies" -> CLASSICAL
+        "easy", "lounge", "crooner", "vocal", "standards", "exotica", "instrumental", "barbershop", "cabaret", "cocktail", "beautiful", "muzak", "kabarett",
+        "meditative", "capella", "cappella" -> EASY
+        "soundtrack", "score", "musical", "musicals", "film", "show", "tunes", "theatre", "theater", "cast", "filmi", "game", "anime", "vgm",
+        "films", "games", "trailer", "showtunes" -> SOUNDTRACK
+        "christmas", "holiday", "xmas", "carol", "carols" -> CHRISTMAS
+        "world", "latin", "salsa", "afrobeat", "afrobeats", "flamenco", "bollywood", "tango", "samba", "cumbia", "african", "mariachi", "gamelan",
+        "forró", "forro", "bolero", "rumba", "frevo", "zouk", "mambo", "fado", "highlife", "chaabi", "huayno", "corrido", "bachata", "bhangra",
+        "bhajan", "ghazal", "qawwali", "dangdut", "keroncong", "klezmer", "kizomba", "afroswing", "afropiano", "axé", "axe", "baião", "baiao",
+        "choro", "ranchera", "norteño", "norteno", "banda", "grupera", "tejano", "merengue", "champeta", "vallenato", "joropo", "cueca", "chacarera",
+        "candombe", "habanera", "danzón", "danzon", "son", "guaracha", "guajira", "charanga", "descarga", "conga", "chutney", "compas", "kompa",
+        "biguine", "mbalax", "soukous", "benga", "chimurenga", "isicathamiya", "mbaqanga", "jùjú", "juju", "fuji", "apala", "griot", "gnawa", "raï",
+        "rai", "dabke", "arabesk", "laiko", "rebetiko", "éntekhno", "entekhno", "dimotiko", "chalga", "manele", "sevdah", "klapa", "kecak",
+        "kulintang", "kundiman", "gagaku", "kunqu", "guoyue", "carnatic", "hindustani", "khyal", "dhrupad", "kirtan", "raga", "punjabi", "desi",
+        "persian", "arabic", "turkish", "greek", "afro", "brazilian", "mexican", "cuban", "caribbean", "andean", "tropical", "maqam", "gaan", "geet",
+        "brega", "arrocha", "funaná", "coladeira", "morna", "semba", "kwela", "marrabenta", "taarab", "zouglou", "coupé-décalé", "makossa",
+        "bikutsi", "batucada", "carimbó", "lambada", "ciranda", "coco", "maracatu", "pagode", "bomba", "plena", "guarania", "chamamé", "chamame",
+        "chicha", "nueva", "trova", "copla", "cuplé", "jota", "sardana", "muiñeira", "tarantella", "pizzica", "stornello", "canción", "cancion",
+        "música", "musica", "pinoy", "opm", "k-indie", "trot", "pansori", "minyo", "min'yō", "luk", "thung", "mor", "lam", "molam", "jaipongan",
+        "campursari", "throat", "tuvan", "mugham", "shashmaqam", "dastgah", "radif", "ethnic", "tribal", "native", "asian", "indian", "mexicano",
+        "chinese", "japanese", "korean", "russian" -> WORLD
+        "christian", "worship", "praise", "ccm", "devotional", "religious", "islamic", "jewish", "cantorial", "nasheed", "catholic", "liturgical" -> RELIGIOUS
+        "spoken", "comedy", "audiobook", "poetry", "speech", "asmr", "interview", "drama", "documentary", "meditation", "sermon", "lecture",
+        "podcast", "stand-up", "sketch", "pranks", "humour", "humor", "satire", "audio" -> SPOKEN
+        "children's", "childrens", "kids", "nursery", "lullaby", "lullabies", "fairy" -> KIDS
         else -> null
     }
 
@@ -227,10 +267,11 @@ object Library {
     const val SOUNDTRACK = "Soundtracks and musicals"
     const val CHRISTMAS = "Christmas"
     const val WORLD = "World and Latin"
+    const val RELIGIOUS = "Christian and religious"
     const val SPOKEN = "Spoken and comedy"
     const val KIDS = "Children's"
     const val OTHER = "Other"
-    val FAMILIES = listOf(ROCK, POP, DANCE, FOLK, COUNTRY, SOUL, HIPHOP, REGGAE, JAZZ, CLASSICAL, EASY, SOUNDTRACK, CHRISTMAS, WORLD, SPOKEN, KIDS, OTHER)
+    val FAMILIES = listOf(ROCK, POP, DANCE, FOLK, COUNTRY, SOUL, HIPHOP, REGGAE, JAZZ, CLASSICAL, EASY, SOUNDTRACK, CHRISTMAS, WORLD, RELIGIOUS, SPOKEN, KIDS, OTHER)
 
     /** The families of [albums]' songs, each with its albums, the biggest first; an album with songs in two is in both. */
     fun families(albums: List<Album>, d: LibraryData): List<Pair<String, List<Album>>> {
