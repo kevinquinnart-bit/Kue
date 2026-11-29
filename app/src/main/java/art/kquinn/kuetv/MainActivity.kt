@@ -3175,7 +3175,7 @@ private fun MainScreen(
                                 val tvParts = remember(Resumes.count) { Launcher.tvSettings(context) }
                                 tvParts.forEachIndexed { i, p ->
                                     FocusRow(p.label, { if (!Launcher.open(context, p)) kueToast(context, "That part of the TV's settings wouldn't open.") },
-                                        look = Look.OTHER)
+                                        look = Look.OTHER, below = p.below)
                                 }
                                 // Fire TV's own tools, moved here from Home's Other apps row.
                                 val tools = remember(Resumes.count) { Launcher.tvTools(context) }
@@ -3184,7 +3184,7 @@ private fun MainScreen(
                                         look = Look.OTHER, below = if (t.name.lowercase().contains("quick")) "Also: hold the Home button" else null)
                                 }
                                 FocusRow("All Fire TV settings", { Launcher.openTvSettings(context) }, if (tvParts.isEmpty() && aerialName == null) first() else Modifier,
-                                    look = Look.OTHER, below = "Amazon's own settings menu. Home or Back when done comes back to KueTV")
+                                    look = Look.OTHER, below = "Account and profiles, display and audio, preferences, live TV, Alexa, accessibility and help. Amazon only lets its own menu open these. Home or Back when done comes back to KueTV")
                                 FocusRow("Get more apps", { if (!Launcher.openAppstore(context)) kueToast(context, "Amazon's Appstore wouldn't open.") },
                                     look = Look.OTHER, below = "Amazon's Appstore. New apps land in the right row on Home by themselves")
                                 // What KueTV keeps on the TV, and clearing what can go: a TV short of storage stutters in every app.

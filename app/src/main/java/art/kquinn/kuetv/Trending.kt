@@ -206,25 +206,54 @@ object DeviceApps {
  * TV's accessibility settings, which is done from a computer: Fire OS won't let anything replace Amazon's home screen.
  */
 object Launcher {
-    /** One part of the TV's own settings that opens on its own screen, so Back comes straight back to KueTV. */
-    class TvSetting(val label: String, val action: String)
+    /**
+     * One part of the TV's own settings that opens on its own screen, so Back comes straight back to KueTV. [screens]
+     * are the exact screens to try, first that opens wins; [below] says what is on it.
+     */
+    class TvSetting(val label: String, val action: String, val screens: List<String> = emptyList(), val below: String? = null)
 
+    /**
+     * Fire TV's settings pages that any app may open, each tried on Kevin's Fire TV (JVC, Fire OS 9) by adb on
+     * 29 November 2026, in the order of Fire TV's own Settings grid. Account and Profile, Display and Audio,
+     * Preferences, Live TV, Alexa, Accessibility, Help, Language and Date need Amazon's own permission
+     * (LAUNCHER_SETTINGS and the like: "requires ..." on the TV), so only Amazon's Settings menu opens them: they
+     * are under "All Fire TV settings". The old Android names for Display, Sound, Storage, Bluetooth, Date and
+     * Language pointed at screens that refuse or are stand-ins on this TV, so they are gone.
+     */
     private val parts = listOf(
-        TvSetting("Network", android.provider.Settings.ACTION_WIFI_SETTINGS),
-        TvSetting("Display", android.provider.Settings.ACTION_DISPLAY_SETTINGS),
-        TvSetting("Sound", android.provider.Settings.ACTION_SOUND_SETTINGS),
-        TvSetting("Apps", android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),
-        TvSetting("Storage", android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
-        TvSetting("Remotes and Bluetooth", android.provider.Settings.ACTION_BLUETOOTH_SETTINGS),
-        TvSetting("Accessibility", android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
-        TvSetting("Date and time", android.provider.Settings.ACTION_DATE_SETTINGS),
-        TvSetting("Language", android.provider.Settings.ACTION_LOCALE_SETTINGS),
-        TvSetting("About this TV", android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS),
-        TvSetting("Developer options", android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+        TvSetting("Network", android.provider.Settings.ACTION_WIFI_SETTINGS, listOf("com.amazon.tv.settings.v2/com.amazon.tv.settings.v2.tv.network.NetworkActivity"),
+            "Wi-Fi and the TV's connection"),
+        TvSetting("My Fire TV", "com.amazon.device.settings.action.DEVICE", listOf("com.amazon.tv.settings.v2/com.amazon.tv.settings.v2.tv.device.DeviceActivity"),
+            "About, software updates, restart, developer options"),
+        TvSetting("Applications", "com.amazon.device.settings.action.APPLICATIONS", listOf("com.amazon.tv.settings.v2/com.amazon.tv.settings.v2.tv.applications.ApplicationsActivity"),
+            "Installed apps, their storage and permissions"),
+        TvSetting("Remotes and Bluetooth devices", "com.amazon.device.settings.action.CONTROLLERS",
+            listOf("com.amazon.tv.settings.v2/com.amazon.tv.settings.v2.tv.controllers_bluetooth_devices.ControllersAndBluetoothActivity"),
+            "Remotes, headphones, game controllers"),
+        TvSetting("Equipment control", "com.amazon.tv.oobe.settings.ACTION.DEVICE_CONTROL",
+            listOf("com.amazon.tv.devicecontrolsettings/com.amazon.tv.devicecontrolsettings.screens.main_menu.OzOobeSettingsActivity"),
+            "The remote working your TV, soundbar and set-top box"),
+        TvSetting("Notifications", "com.amazon.device.settings.action.NOTIFICATION_SETTING",
+            listOf("com.amazon.tv.notificationcenter/com.amazon.tv.notificationcenter.settings.NotificationSettingsActivity"),
+            "Which apps may show notices"),
+        TvSetting("Screensaver", "com.amazon.device.settings.action.SCREENSAVERS",
+            listOf("com.amazon.ftv.screensaver/com.amazon.ftv.screensaver.app.settings.ScreensaverActivity"),
+            "Pictures and when the screensaver starts"),
     )
 
     /** The parts this TV really has: each must open a real settings screen, not Amazon's home screen or a stand-in. */
-    fun tvSettings(context: Context): List<TvSetting> = parts.filter { target(context, it.action) != null }
+    fun tvSettings(context: Context): List<TvSetting> = parts.filter { target(context, it) != null }
+
+    /** The screen a part opens on this TV: its own named screen if this TV has it, else what its name leads to. */
+    private fun target(context: Context, part: TvSetting): android.content.pm.ActivityInfo? {
+        val pm = context.packageManager
+        for (screen in part.screens) {
+            val c = android.content.ComponentName.unflattenFromString(screen) ?: continue
+            runCatching { pm.getActivityInfo(c, 0) }.getOrNull()?.let { if (it.exported && it.permission.isNullOrEmpty()) return it }
+        }
+        if (part.screens.isNotEmpty()) return null
+        return target(context, part.action)
+    }
 
     private fun target(context: Context, action: String): android.content.pm.ActivityInfo? {
         val a = runCatching { context.packageManager.resolveActivity(Intent(action), 0)?.activityInfo }.getOrNull() ?: return null
@@ -234,7 +263,7 @@ object Launcher {
 
     /** Opens one part of the TV's settings inside KueTV's own task, so Back returns to KueTV. */
     fun open(context: Context, setting: TvSetting): Boolean {
-        val a = target(context, setting.action) ?: return false
+        val a = target(context, setting) ?: return false
         val intent = Intent(setting.action).setClassName(a.packageName, a.name)
         if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return runCatching { context.startActivity(intent) }.isSuccess

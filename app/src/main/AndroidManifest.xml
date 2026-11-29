@@ -49,6 +49,11 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" android:host="android.media.tv" />
         </intent>
+        <!-- Fire TV's own settings pages that KueTV's Settings › This TV opens (Launcher.parts). -->
+        <package android:name="com.amazon.tv.settings.v2" />
+        <package android:name="com.amazon.tv.devicecontrolsettings" />
+        <package android:name="com.amazon.tv.notificationcenter" />
+        <package android:name="com.amazon.ftv.screensaver" />
     </queries>
 
     <!--
