@@ -1,0 +1,64 @@
+package art.kquinn.kuetv
+
+import androidx.compose.runtime.staticCompositionLocalOf
+
+/** True inside Settings, where every row gets a drawn icon of its own ([SettingIcons.forLabel]). */
+val LocalSettingIcons = staticCompositionLocalOf { false }
+
+/**
+ * A drawn icon for each row in Settings by what the row is (Kevin, 29 November 2026: "bespoke app icons for
+ * everything within settings"). Rows are known by the words in their name, so a row whose words change ("Subtitles:
+ * on") keeps its icon. Rows that list things of the viewer's own (an add-on, a provider) get a small dot.
+ */
+object SettingIcons {
+    private val byWords: List<Pair<List<String>, String>> = listOf(
+        listOf("‹", "back to settings") to KueSettings.Icons.BACK,
+        listOf("yes, restore") to KueSettings.Icons.TICK,
+        listOf("cancel", "close the search", "no, keep", "stop adding") to KueSettings.Icons.CROSS,
+        listOf("search") to KueSettings.Icons.SEARCH,
+        listOf("aerial") to TvSettingIcons.AERIAL,
+        listOf("subtitle") to TvSettingIcons.SUBTITLES,
+        listOf("text size", "reset text") to TvSettingIcons.TEXT,
+        listOf("colour", "glass look", "usual look") to TvSettingIcons.PALETTE,
+        listOf("night mode") to TvSettingIcons.SCREENSAVER,
+        listOf("pause and rewind") to TvSettingIcons.REWIND,
+        listOf("next episode") to KueSettings.Icons.PLAY_NEXT,
+        listOf("devices sync", "reload") to TvSettingIcons.SYNC,
+        listOf("back up", "backup", "restore", "google drive") to KueSettings.Icons.BACKUP,
+        listOf("version", "updates", "about") to TvSettingIcons.UPDATE,
+        listOf("report for claude") to KueSettings.Icons.DOCUMENT,
+        listOf("health check", "checks") to KueSettings.Icons.TICK,
+        listOf("permission") to KueSettings.Icons.LOCK,
+        listOf("what leaves") to KueSettings.Icons.PRIVACY,
+        listOf("storage", "clear space") to TvSettingIcons.STORAGE,
+        listOf("quick settings", "picture, sound") to KueSettings.Icons.EQUALISER,
+        listOf("to sleep") to KueSettings.Icons.SLEEP,
+        listOf("mirroring") to KueSettings.Icons.CAST,
+        listOf("guide") to KueSettings.Icons.VIEW_LIST,
+        listOf("tv's settings", "all settings") to KueSettings.Icons.GEAR,
+        listOf("apps", "player") to KueSettings.Icons.APP,
+        listOf("spare buttons", "remote") to TvSettingIcons.REMOTE,
+        listOf("small tv") to TvSettingIcons.TV,
+        listOf("outline") to KueSettings.Icons.BOX,
+        listOf("sound") to TvSettingIcons.SOUND,
+        listOf("screen") to TvSettingIcons.DISPLAY,
+        listOf("language") to KueSettings.Icons.WEB,
+        listOf("favourite") to KueSettings.Icons.STAR,
+        listOf("categories") to KueSettings.Icons.VIEW_LIST,
+        listOf("channel names", "provider's names") to KueSettings.Icons.EDIT,
+        listOf("stremio", "add-on") to KueSettings.Icons.FILM,
+        listOf("sign in") to KueSettings.Icons.ACCOUNT,
+        listOf("provider") to KueSettings.Icons.HUB,
+        listOf("add ") to KueSettings.Icons.PLUS,
+        listOf("channel", "live tv") to TvSettingIcons.TV,
+        listOf("movies", "series") to KueSettings.Icons.FILM,
+        listOf("history", "your things") to KueSettings.Icons.THINGS,
+    )
+
+    /** The icon for a settings row named [label]; a small dot when its words name nothing known. */
+    fun forLabel(label: String): String {
+        val l = label.lowercase().trim()
+        for ((words, icon) in byWords) if (words.any { w -> if (w == "‹") l.startsWith(w) else l.contains(w) }) return icon
+        return KueSettings.Icons.DOT
+    }
+}

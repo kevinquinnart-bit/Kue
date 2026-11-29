@@ -887,4 +887,12 @@ object TvSettingIcons {
     const val ACCESS = "M12 3.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 1 0 0-3.6zM5 9l7 1.5L19 9M12 10.5v4.5M12 15l-3 5.5M12 15l3 5.5"
     const val STORAGE = "M3.5 13.5l2.5-8h12l2.5 8v5h-17zM3.5 13.5h17M16.5 16h.1"
     const val CLOCK = "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 7.5V12l3 2"
+    const val AERIAL = "M12 4v17M8.5 21h7M5 6.5h14M6.5 10h11M8 13.5h8"
+    const val TV = "M3 6.5h18v12H3zM8 2.5l4 4 4-4M7.5 21h9"
+    const val SUBTITLES = "M3 5h18v14H3zM6.5 12.5h4M13 12.5h4.5M6.5 15.5h6.5M15.5 15.5h2"
+    const val PALETTE = "M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4C21 6.7 17 3 12 3zM7.5 11.5h.1M10 7.5h.1M14.5 7.5h.1M17 11h.1"
+    const val TEXT = "M4 6.5V4.5h11v2M9.5 4.5v15M7 19.5h5M14 12v-1.5h6.5v1.5M17.25 10.5v9M15.5 19.5h3.5"
+    const val REWIND = "M11.5 6.5L4.5 12l7 5.5zM20 6.5L13 12l7 5.5z"
+    const val SYNC = "M19.5 12A7.5 7.5 0 0 1 6.2 16.8M4.5 12A7.5 7.5 0 0 1 17.8 7.2M17.8 3.5v3.7h-3.7M6.2 20.5v-3.7h3.7"
+    const val UPDATE = "M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 15v5h15v-5"
 }

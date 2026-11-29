@@ -1137,7 +1137,8 @@ private fun FocusRow(
     var focused by remember { mutableStateOf(false) }
     // A tick, cross, star or box written at the start of the words is drawn, never a symbol from the phone's font (Kevin, 24 Nov 2026).
     val (markLines, markFilled, words) = KueSettings.Icons.lead(text)
-    val lines = drawn ?: markLines
+    // In Settings every row has a drawn icon of its own (Kevin, 29 November 2026), unless it shows a picture already.
+    val lines = drawn ?: markLines ?: if (LocalSettingIcons.current && icon == null && leading == null) SettingIcons.forLabel(words) else null
     val phoneRow = LocalPhone.current
     val button = if (phoneRow) look else Look.ROW
     Row(
@@ -1745,6 +1746,9 @@ private fun TopBar(section: Section, focus: FocusRequester, bar: BarReach, onPic
             }
         }
         LaunchedEffect(time) { Weather.refresh() }
+        // Where the TV is decides its aerial list (a TV moved to Ireland gets Saorview's numbers).
+        val barContext = LocalContext.current
+        LaunchedEffect(Weather.country) { if (Weather.country != null) withContext(Dispatchers.IO) { runCatching { AerialLists.repick(barContext) } } }
         Weather.now?.let {
             // KueTV's own weather picture, then the temperature.
             KueIcon(Weather.sky, Soft, Modifier.padding(start = 10.dp).size(18.dp))
@@ -2542,7 +2546,7 @@ private fun MainScreen(
             }
             Section.RECORDINGS -> RecordingsPane(state, resume, onPlay)
             Section.APPS -> TvAppsPane()
-            Section.SETTINGS -> {
+            Section.SETTINGS -> androidx.compose.runtime.CompositionLocalProvider(LocalSettingIcons provides true) {
                 // Settings is split into parts. The first page lists the parts; OK opens one; Back returns to the list.
                 val page = state.settingsPage
                 val pageFirst = remember { FocusRequester() }
@@ -3113,7 +3117,7 @@ private fun MainScreen(
                                     val aerialTick = Aerial.changes
                                     val plan = remember(aerialTick) { AerialLists.current }
                                     val choice = remember(aerialTick) { AerialLists.chosen(context) }
-                                    FocusRow("Aerial channel list: " + (plan?.label ?: "none for this TV") + if (choice.isEmpty()) " (picked by KueTV)" else "",
+                                    FocusRow("Aerial channel list: " + (plan?.label ?: "none for this TV") + if (choice.isEmpty()) " (" + AerialLists.why(context) + ")" else " (chosen by you)",
                                         {
                                             // OK goes round: picked by KueTV, then each list in turn.
                                             val ids = listOf("") + AerialLists.plans.map { it.id }

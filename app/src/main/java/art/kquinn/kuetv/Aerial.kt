@@ -254,10 +254,41 @@ object AerialLists {
         Aerial.bump()
     }
 
+    /**
+     * The country the aerial is in: where the TV is (its rough location, as for the weather), else the TV's own
+     * country setting. Where it is comes first (Kevin, 29 November 2026: the list must fit each TV): a TV set to
+     * the UK but plugged into an aerial in Ireland gets Ireland's list.
+     */
+    private fun country(context: Context): String =
+        Weather.country?.uppercase()?.takeIf { it.isNotBlank() }
+            ?: runCatching { context.resources.configuration.locales[0].country }.getOrDefault("").uppercase()
+
+    /** Picks again, once where the TV is becomes known or changes. Off the screen's thread. */
+    fun repick(context: Context) {
+        if (plans.isEmpty()) return
+        val now = pick(context, plans)
+        if (now?.id != current?.id) {
+            current = now
+            Report.note("Aerial", "channel list now " + (now?.label ?: "none for this TV") + " (" + why(context) + ")")
+            Aerial.bump()
+        }
+    }
+
+    /**
+     * Why this list, in a few words for Settings: the TV's own platform app is on it (Freely on a Freely TV), or the
+     * country. A TV without Freely in the UK gets Freeview; Ireland gets Saorview; a country with no list gets none.
+     */
+    fun why(context: Context): String {
+        val p = current ?: return "no list for " + country(context).ifBlank { "this country" } + " yet"
+        val pm = context.packageManager
+        return if (p.whenInstalled != null && runCatching { pm.getPackageInfo(p.whenInstalled, 0) }.isSuccess) "this TV has " + p.label.substringAfter("·").trim()
+        else "for a TV in " + (runCatching { java.util.Locale("", country(context)).displayCountry }.getOrNull()?.ifBlank { null } ?: country(context))
+    }
+
     /** The list for this TV: the one picked in Settings; otherwise the first for the TV's country whose app is on it. */
     private fun pick(context: Context, all: List<Plan>): Plan? {
         all.firstOrNull { it.id == chosen(context) }?.let { return it }
-        val country = runCatching { context.resources.configuration.locales[0].country }.getOrDefault("").uppercase()
+        val country = country(context)
         val pm = context.packageManager
         val installed: (String) -> Boolean = { pkg -> runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess }
         return pickFor(all, country, installed)
