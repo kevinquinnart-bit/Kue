@@ -2982,7 +2982,7 @@ object Ui {
                         if (checking) ReviewUi.Review(ReviewUi.items(leftNow)) { checking = false }
                         if (sorting) AiSortPanel(ReviewUi.items(leftNow)) { sorting = false }
                         if (looking) ReviewUi.AiAnswers(ReviewUi.items(leftNow)) { looking = false }
-                        if (reviewing) ReviewUi.SongList("Changes to review", toReview, "All reviewed.", ticks = true) { reviewing = false }
+                        if (reviewing) ReviewUi.ReviewChanges(toReview) { reviewing = false }
                         if (left > 0 || toReview.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (left > 0) {
                                 ActionTile(KueSettings.Icons.EDIT, "Check by hand", n(left), true, Modifier.weight(1f)) { checking = true }

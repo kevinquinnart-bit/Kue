@@ -397,6 +397,78 @@ object ReviewUi {
     }
 
     /**
+     * The changes KueSounds and the AI made, to tick as reviewed (Kevin, 29 November 2026, picture: "can't tick them",
+     * and two icons at the top). Before, a tick saved at once and the ticked song dropped out of the list, so the next
+     * song slid up under the finger with its box empty. Now the list stays as it opened, ticks are kept on this page,
+     * and the Save icon writes them all at once; Tick all ticks every one. A row opens Song info.
+     */
+    @Composable
+    fun ReviewChanges(songs: List<Track>, onClose: () -> Unit) {
+        val shown = remember { songs }
+        val ticked = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+        var open by remember { mutableStateOf<Track?>(null) }
+        open?.let { t -> Ui.SongInfo(t) { open = null } }
+        Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                KueSettings.PanelHeader("Changes to review", Ui.look, onClose = onClose)
+                if (shown.isEmpty()) Ui.Words("All reviewed.", 15, K.Soft)
+                else {
+                    val count = ticked.count { it.value }
+                    val all = count == shown.size
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Ui.Words("Tick the ones you have checked, then save. Tap one to see it.", 14, K.Soft) }
+                        Spacer(Modifier.width(8.dp))
+                        IconSquare(TICK_ALL, if (all) "Untick all" else "Tick all", on = all) { shown.forEach { t -> ticked[t.id] = !all } }
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.size(44.dp)) {
+                            IconSquare(SAVE, "Save the $count ticked", on = count > 0, enabled = count > 0) {
+                                Scanner.markReviewed(ticked.filterValues { it }.keys.toList(), true)
+                                onClose()
+                            }
+                            if (count > 0) Box(
+                                Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).clip(RoundedCornerShape(10.dp)).background(K.Page)
+                                    .border(1.dp, K.Accent, RoundedCornerShape(10.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+                            ) { androidx.compose.material3.Text(String.format("%,d", count), color = K.Accent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
+                        }
+                    }
+                }
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(shown.size, key = { shown[it].id }) { i ->
+                        val t = shown[i]
+                        val on = ticked[t.id] == true
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised)
+                                .border(1.dp, if (on) K.Accent else K.Raised, RoundedCornerShape(12.dp)).clickable { open = t }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Ui.Words((i + 1).toString() + ".", 14, K.Soft, modifier = Modifier.width(44.dp))
+                            Column(Modifier.weight(1f)) {
+                                Ui.Words(t.title, 15, bold = true)
+                                Ui.Words(t.artist + (if (t.album.isNotBlank()) " · " + t.album else ""), 13, K.Soft)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = if (on) "Untick" else "Tick") { ticked[t.id] = !on }, contentAlignment = Alignment.Center) {
+                                KueSettings.Icon(if (on) KueSettings.Icons.BOX_TICK else KueSettings.Icons.BOX, 26.dp, if (on) K.Accent else K.Soft, 2f)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** A square icon button, yellow when [on]. */
+    @Composable
+    private fun IconSquare(icon: String, label: String, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Raised)
+                .border(1.dp, if (on) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                .clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { KueSettings.Icon(icon, 24.dp, if (on) K.Page else K.Soft, 2f) }
+    }
+
+    /**
      * The AI's answers in one list, to look over and save together (Kevin, 28 November 2026: 135 sorted, only 10
      * written, the rest to save one at a time). Each shows the cover found, what it will be, and what the file says
      * now; a tick to keep it. Untick the wrong ones, Save the rest; a tap on one opens it to change by hand.

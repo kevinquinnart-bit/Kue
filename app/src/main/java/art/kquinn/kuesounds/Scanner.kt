@@ -1195,6 +1195,13 @@ object Scanner {
         save()
     }
 
+    /** Many songs ticked (or unticked) as reviewed at once, saved once. */
+    fun markReviewed(ids: Collection<String>, on: Boolean) = synchronized(this) {
+        if (ids.isEmpty()) return@synchronized
+        data = data.copy(reviewed = if (on) data.reviewed + ids else data.reviewed - ids.toSet())
+        save()
+    }
+
     /** Songs Sort with AI wrote into ([on]), or that Kevin then changed by hand (not). */
     fun markAiWritten(ids: Collection<String>, on: Boolean) = synchronized(this) {
         val now = if (on) data.aiWritten + ids else data.aiWritten - ids.toSet()
