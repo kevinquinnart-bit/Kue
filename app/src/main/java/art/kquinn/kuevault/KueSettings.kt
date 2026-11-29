@@ -32,7 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -374,24 +374,41 @@ object KueSettings {
         )
     }
 
+    /** Something that opens in place (a group or a section), so the page can move up to show it. */
+    class Opener {
+        val bring = androidx.compose.foundation.relocation.BringIntoViewRequester()
+        var coords: androidx.compose.ui.layout.LayoutCoordinates? = null
+    }
+
+    /** The group or section the current one sits in. */
+    val LocalOpener = androidx.compose.runtime.staticCompositionLocalOf<Opener?> { null }
+
     /**
-     * Once a group or section has opened, the page moves up to show it: its name at the top and as much of what is in
-     * it as fits (Kevin, 29 November 2026: Help and about opened off the bottom of the screen, "when expanded push up
-     * to show"). Nothing moves when it already shows.
+     * Once it has opened, the page moves up to show it. Inside a group it shows from its own name down to the foot of
+     * the group, so what comes after it shows too (Kevin, 29 November 2026: Version and updates opened with Report for
+     * Claude left off the bottom). At most 80% of the screen, so the name stays in sight. Nothing moves when it shows.
      */
     @Composable
-    fun scrollIntoViewWhenOpened(open: Boolean): Modifier {
-        val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-        val height = androidx.compose.runtime.remember { mutableIntStateOf(0) }
+    fun rememberOpener(open: Boolean): Opener {
+        val me = androidx.compose.runtime.remember { Opener() }
+        val parent = LocalOpener.current
         val most = with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.8f).dp.toPx() }
         androidx.compose.runtime.LaunchedEffect(open) {
             if (!open) return@LaunchedEffect
             kotlinx.coroutines.delay(300) // after it has opened out
-            val h = height.intValue.toFloat()
-            if (h > 0f) bring.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, minOf(h, most)))
+            val mine = me.coords?.takeIf { it.isAttached } ?: return@LaunchedEffect
+            val outer = parent?.coords?.takeIf { it.isAttached }
+            if (parent != null && outer != null) {
+                val top = outer.localPositionOf(mine, androidx.compose.ui.geometry.Offset.Zero).y
+                parent.bring.bringIntoView(androidx.compose.ui.geometry.Rect(0f, top, 1f, minOf(outer.size.height.toFloat(), top + most)))
+            } else {
+                me.bring.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, minOf(mine.size.height.toFloat(), most)))
+            }
         }
-        return Modifier.bringIntoViewRequester(bring).onSizeChanged { height.intValue = it.height }
+        return me
     }
+
+    private fun Modifier.opener(o: Opener): Modifier = bringIntoViewRequester(o.bring).onGloballyPositioned { o.coords = it }
 
     /** One of the eight groups: its icon, name and a line saying how it is set now. Tapping opens it in place. */
     @Composable
@@ -405,7 +422,8 @@ object KueSettings {
         content: @Composable () -> Unit,
     ) {
         val turn by animateFloatAsState(if (open) 90f else 0f, tween(220), label = "chevron")
-        Column(Modifier.fillMaxWidth().then(scrollIntoViewWhenOpened(open)).clip(RoundedCornerShape(16.dp)).background(look.panel)) {
+        val opener = rememberOpener(open)
+        Column(Modifier.fillMaxWidth().opener(opener).clip(RoundedCornerShape(16.dp)).background(look.panel)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(role = Role.Button, onClickLabel = title, onClick = onToggle)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -426,7 +444,7 @@ object KueSettings {
                 Column(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 18.dp, top = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) { content() }
+                ) { androidx.compose.runtime.CompositionLocalProvider(LocalOpener provides opener) { content() } }
             }
         }
     }
@@ -438,7 +456,8 @@ object KueSettings {
     @Composable
     fun Section(title: String, open: Boolean, look: Look, onToggle: () -> Unit, note: String = "", content: @Composable () -> Unit) {
         val turn by animateFloatAsState(if (open) 90f else 0f, tween(220), label = "section")
-        Column(Modifier.fillMaxWidth().then(scrollIntoViewWhenOpened(open)).clip(RoundedCornerShape(12.dp)).background(look.raised)) {
+        val opener = rememberOpener(open)
+        Column(Modifier.fillMaxWidth().opener(opener).clip(RoundedCornerShape(12.dp)).background(look.raised)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClickLabel = title, onClick = onToggle).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -452,7 +471,9 @@ object KueSettings {
                 Box(Modifier.rotate(turn)) { Icon(Icons.CHEVRON, 16.dp, look.soft(), 2.2f) }
             }
             AnimatedVisibility(open, enter = expandVertically(tween(220)) + fadeIn(tween(220)), exit = shrinkVertically(tween(180)) + fadeOut(tween(140))) {
-                Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+                Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalOpener provides opener) { content() }
+                }
             }
         }
     }
