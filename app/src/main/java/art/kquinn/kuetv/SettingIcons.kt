@@ -17,7 +17,7 @@ object SettingIcons {
         listOf("cancel", "close the search", "no, keep", "stop adding") to KueSettings.Icons.CROSS,
         listOf("search") to KueSettings.Icons.SEARCH,
         listOf("watching") to KueSettings.Icons.PLAY,
-        listOf("this tv") to TvSettingIcons.TV,
+        listOf("^this tv") to TvSettingIcons.TV,
         listOf("vpn") to KueSettings.Icons.PRIVACY,
         listOf("notification") to KueSettings.Icons.NOTICES,
         listOf("look and feel") to KueSettings.Icons.LOOK,
@@ -68,7 +68,8 @@ object SettingIcons {
     /** The icon for a settings row named [label]; a small dot when its words name nothing known. */
     fun forLabel(label: String): String {
         val l = label.lowercase().trim()
-        for ((words, icon) in byWords) if (words.any { w -> if (w == "‹") l.startsWith(w) else l.contains(w) }) return icon
+        // "^" marks words that must start the name ("This TV", not "…this TV has Freely").
+        for ((words, icon) in byWords) if (words.any { w -> if (w == "‹") l.startsWith(w) else if (w.startsWith("^")) l.startsWith(w.drop(1)) else l.contains(w) }) return icon
         return KueSettings.Icons.DOT
     }
 }
