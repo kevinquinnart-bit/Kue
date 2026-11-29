@@ -138,6 +138,12 @@ data class LibraryData(
     val kindTried: Set<String> = emptySet(),
     /** Songs Kevin has ticked as reviewed after KueSounds or the AI changed them (28 November 2026). */
     val reviewed: Set<String> = emptySet(),
+    /**
+     * Albums (by key) that finding covers put songs on because the catalogue or Discogs had the song only there: its only
+     * release, kept even when it is a box set or collection (Kevin, 29 November 2026: Someone to Love went onto Christy
+     * Moore's Box Set 1964-2004 at 19:49, then was made a single of its own with no cover at 19:57).
+     */
+    val onlyReleases: Set<String> = emptySet(),
     /** Songs Sort with AI wrote into (not by hand). */
     val aiWritten: Set<String> = emptySet(),
 )
@@ -494,7 +500,10 @@ object Library {
     fun albumKey(artist: String, album: String): String = matchName(artist) + "\u0001" + matchName(album)
 
     /** A name as albums are told apart: [sortName] with no punctuation, "&" as "and", one space between words. */
-    fun matchName(name: String): String = squash(sortName(name))
+    fun matchName(name: String): String = matchCache.getOrPut(name) { squash(sortName(name)) }
+
+    /** Worked out once per name, like [sortName]: sorting the library asked for it thousands of times each time. */
+    private val matchCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** [matchName] from a name already put through [sortName]: kept libraries' keys are brought up to date with it. */
     fun squash(sorted: String): String =
@@ -642,7 +651,7 @@ object Library {
             soundChecked = d.soundChecked ?: emptySet(), facts = d.facts ?: emptyMap(), soundMatched = d.soundMatched ?: emptySet(),
             artistPictures = d.artistPictures ?: emptyMap(), fixFailedAt = d.fixFailedAt ?: emptyMap(), artistSwept = d.artistSwept ?: emptySet(), coverTried = d.coverTried ?: emptySet(),
             kindFromWeb = d.kindFromWeb ?: emptySet(), kindWritten = d.kindWritten ?: emptySet(), kindTried = d.kindTried ?: emptySet(),
-            reviewed = d.reviewed ?: emptySet(), aiWritten = d.aiWritten ?: emptySet(),
+            reviewed = d.reviewed ?: emptySet(), aiWritten = d.aiWritten ?: emptySet(), onlyReleases = d.onlyReleases ?: emptySet(),
         )
     }
 

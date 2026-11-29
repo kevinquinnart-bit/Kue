@@ -76,6 +76,7 @@ object Scanner {
                     val d = current
                     val started = System.currentTimeMillis()
                     val albums = Library.albums(d.tracks)
+                    val tAlbums = System.currentTimeMillis()
                     val matched = albums.filter { Fixer.canFix(it, d) }
                     view = LibraryView(
                         albums = albums,
@@ -91,7 +92,8 @@ object Scanner {
                     // slow whilst finding / fixing files"). Now at most once every 3 seconds while it works; how long a
                     // sort takes goes in the report when it is slow.
                     val took = System.currentTimeMillis() - started
-                    if (took > 1_000 && started - slowNoted > 60_000) { slowNoted = started; note("sorting the library took " + took + " ms (" + d.tracks.size + " songs)") }
+                    // Where the time went, so the slow part can be found from the report.
+                    if (took > 1_000 && started - slowNoted > 60_000) { slowNoted = started; note("sorting the library took " + took + " ms (" + d.tracks.size + " songs; albums " + (tAlbums - started) + " ms, the rest " + (System.currentTimeMillis() - tAlbums) + " ms)") }
                     if (stage != 0) kotlinx.coroutines.delay(3_000)
                 }
             } finally {
@@ -312,6 +314,15 @@ object Scanner {
             data = data.copy(coverTried = data.coverTried.filter { it in data.catalogueCovers }.toSet(), version = 13)
             save()
             note("covers: albums with no cover to be looked for again, Discogs as well")
+        }
+        // 29 November 2026 (Kevin's report: 73 songs put on their album with its cover by finding covers at 19:45-19:50,
+        // then "65 songs off greatest hits or compilations ... each is now a single of its own" at 19:57, Someone to Love
+        // among them). Singles of their own with no cover are looked for again; what is found is now kept.
+        if (data.version < 14) {
+            val own = Library.albums(data.tracks).filter { it.key in data.ownSingles && it.key !in data.catalogueCovers }.map { it.key }.toSet()
+            data = data.copy(coverTried = data.coverTried - own, version = 14)
+            save()
+            note("covers: " + own.size + " singles of their own with no cover to be looked for again")
         }
         read = data.tracks.count { it.tagged }
     }
@@ -650,7 +661,7 @@ object Scanner {
         synchronized(this) {
             runCatching { artFolder().deleteRecursively() }
             // At the newest layout, so none of the one-off updates for older libraries runs on the new one.
-            data = LibraryData(version = 13)
+            data = LibraryData(version = 14)
             save()
         }
         note("library started again by hand")
@@ -854,13 +865,16 @@ object Scanner {
                         Covers.Hit(l.album, l.albumArtist.ifBlank { l.artist }, l.big, l.from)
                     }
                     if (hit == null) continue
+                    // A song Kevin settled by hand is never moved (Kevin, 27 November 2026).
+                    if (t.settled) continue
                     val moved = t.copy(album = Library.withoutRemaster(hit.album), albumArtist = hit.artist, checked = true, ownLook = true, fixed = false)
                     val key = keyOf(moved)
                     if (key !in data.catalogueCovers) {
                         val path = Covers.download(hit.cover)?.let { keepPicture(it, key + "\u0002" + hit.from) } ?: continue
                         data = data.copy(art = data.art + (key to path), catalogueCovers = data.catalogueCovers + key)
                     }
-                    data = data.copy(tracks = data.tracks.map { if (it.id == t.id) moved else it })
+                    // Kept there: the next scan must not make it a single of its own again.
+                    data = data.copy(tracks = data.tracks.map { if (it.id == t.id) moved else it }, onlyReleases = data.onlyReleases + key)
                     note("album and cover from " + hit.from + ": " + t.artist + " / " + t.title + " → " + hit.artist + " / " + hit.album)
                     bySong++
                 }
@@ -1029,7 +1043,8 @@ object Scanner {
      */
     private fun makeOwnSingles(loose: Set<String>) {
         val left = Library.albums(data.tracks).flatMap { al ->
-            al.tracks.filter { t -> t.ownLook && keyOf(t) !in data.releases && keyOf(t) !in data.ownSingles && fromCollection(t, al, loose) }
+            // Not a song finding covers put on its only release (a box set or collection that is all there is).
+            al.tracks.filter { t -> t.ownLook && keyOf(t) !in data.releases && keyOf(t) !in data.ownSingles && keyOf(t) !in data.onlyReleases && fromCollection(t, al, loose) }
         }
         if (left.isEmpty()) return
         val ids = left.map { it.id }.toSet()
