@@ -13,6 +13,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -208,9 +209,9 @@ object KueSettings {
     object Icons {
         const val ACCOUNT = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"
         const val APP = "M5 4h14v16H5zM9.5 9v6M9.5 12l4-3M11 12l3 3"
-        /** Look and feel: a picture in a wavy frame, from Kevin's drawing (24 November 2026). */
-        const val LOOK = "M3 3C5 5 9 2.3 12 2.3S19 5 21 3C19 5 21.7 9 21.7 12S19 19 21 21C19 19 15 21.7 12 21.7S5 19 3 21C5 19 2.3 15 2.3 12S5 5 3 3z" +
-            "M7.5 7.5h9v9h-9zM14.6 10a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 1 1 2.6 0M7.5 14.6c1.4-1.8 3-2 4.5-.6s3 1.3 4.5-.3"
+        /** Look and feel: an artist's palette with four dabs of paint (Kevin, 29 November 2026: better than the frame). */
+        const val LOOK = "M12 3a9 9 0 0 0 0 18c1.2 0 2-.8 2-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" +
+            "M7.5 12.5a1.2 1.2 0 1 0 0-.01M9.5 8a1.2 1.2 0 1 0 0-.01M14 7a1.2 1.2 0 1 0 0-.01M17 10.5a1.2 1.2 0 1 0 0-.01"
         const val NOTICES = "M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"
         const val BACKUP = "M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5M12 12v8M9 15l3-3 3 3"
         const val PRIVACY = "M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9.5 12l2 2 3.5-4"
@@ -424,9 +425,19 @@ object KueSettings {
     ) {
         val turn by animateFloatAsState(if (open) 90f else 0f, tween(220), label = "chevron")
         val opener = rememberOpener(open)
-        Column(Modifier.fillMaxWidth().opener(opener).clip(RoundedCornerShape(16.dp)).background(look.panel)) {
+        // An open group's header lights up with a soft fade from the raised shade down to the panel, and the group gets a
+        // thin edge, so a group stands apart from the sections inside it (Kevin, 29 November 2026: "gradient fill to
+        // differentiate the section header from sub section"). It fades in as the group opens.
+        val lit by animateFloatAsState(if (open) 1f else 0f, tween(260), label = "lit")
+        val groupShape = RoundedCornerShape(16.dp)
+        Column(
+            Modifier.fillMaxWidth().opener(opener).clip(groupShape).background(look.panel)
+                .border(1.dp, look.accent.copy(alpha = 0.35f * lit), groupShape),
+        ) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(role = Role.Button, onClickLabel = title, onClick = onToggle)
+                Modifier.fillMaxWidth().heightIn(min = 68.dp)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(look.raised.copy(alpha = lit), look.panel)))
+                    .clickable(role = Role.Button, onClickLabel = title, onClick = onToggle)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -525,7 +536,10 @@ object KueSettings {
      * lives, and tapping it opens its group and section.
      */
     @Composable
-    fun Search(query: String, all: List<Place>, look: Look, onQuery: (String) -> Unit, onPick: (Place) -> Unit) {
+    fun Search(query: String, all: List<Place>, look: Look, onQuery: (String) -> Unit, focus: Boolean = false, onPick: (Place) -> Unit) {
+        // Opened from the search icon: the typing goes straight into the box.
+        val typing = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        if (focus) androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { typing.requestFocus() } }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(look.panel).kueEdge(look).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -537,7 +551,7 @@ object KueSettings {
                 androidx.compose.foundation.text.BasicTextField(
                     value = query, onValueChange = onQuery, singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(color = look.ink, fontSize = 15.sp, fontFamily = look.font),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(look.accent), modifier = Modifier.fillMaxWidth(),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(look.accent), modifier = Modifier.fillMaxWidth().focusRequester(typing),
                 )
             }
             if (query.isNotEmpty()) Box(Modifier.clickable(role = Role.Button, onClickLabel = "Clear") { onQuery("") }.padding(6.dp)) { Icon(Icons.CROSS, 16.dp, look.soft(), 2.2f) }
@@ -555,6 +569,19 @@ object KueSettings {
                 }
             }
         }
+    }
+
+    /**
+     * Search all settings as an icon at the top right of Settings (Kevin, 29 November 2026: "reduce the size of the
+     * search box to icon"): yellow while the search box is showing.
+     */
+    @Composable
+    fun SearchButton(on: Boolean, look: Look, onClick: () -> Unit) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) look.accent else look.raised).kueEdge(look, RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClickLabel = "Search all settings", onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.SEARCH, 20.dp, if (on) look.onAccent else look.ink, 2.2f) }
     }
 
     /** A small heading inside a group. */

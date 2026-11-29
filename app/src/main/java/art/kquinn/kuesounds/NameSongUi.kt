@@ -74,7 +74,8 @@ object NameUi {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Ui.RoundButton(Glyph.BACK, "Back", onClick = back)
                     Spacer(Modifier.width(12.dp))
-                    Ui.Words("Name that song", 22, bold = true)
+                    Ui.Words("Name that song", 22, bold = true, modifier = Modifier.weight(1f))
+                    Ui.CloseAll()
                 }
             }
             if (Listen.listening) item {

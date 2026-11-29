@@ -287,6 +287,7 @@ object OnlineUi {
                 Ui.RoundButton(Glyph.BACK, "Back", onClick = back)
                 Spacer(Modifier.width(12.dp))
                 Ui.Words(title, 17, bold = true, lines = 2, modifier = Modifier.weight(1f))
+                Ui.CloseAll()
             }
             if (link == null) Ui.Words("That isn't a YouTube link.", 16, K.Soft)
             else {

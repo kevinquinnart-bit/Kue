@@ -248,7 +248,8 @@ object PodUi {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Ui.RoundButton(Glyph.BACK, "Back", onClick = back)
                 Spacer(Modifier.width(12.dp))
-                Ui.Words("Find a podcast", 22, bold = true)
+                Ui.Words("Find a podcast", 22, bold = true, modifier = Modifier.weight(1f))
+                Ui.CloseAll()
             }
             Row(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(horizontal = 16.dp),
@@ -325,7 +326,7 @@ object PodUi {
             }.let { if (oldestFirst) it.reversed() else it }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Ui.RoundButton(Glyph.BACK, "Back", onClick = back) }
+            item { Ui.TopBack(back) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Art(show?.art.orEmpty(), 120)
@@ -385,7 +386,7 @@ object PodUi {
         val played = remember(touched, Sync.entries) { Podcasts.isPlayed(e.id) }
         val list = Podcasts.episodes[e.feed].orEmpty()
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Ui.RoundButton(Glyph.BACK, "Back", onClick = back) }
+            item { Ui.TopBack(back) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Art(e.art.ifEmpty { show?.art.orEmpty() }, 110)

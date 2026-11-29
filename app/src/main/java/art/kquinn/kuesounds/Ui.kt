@@ -313,6 +313,13 @@ object Ui {
             else if (!SpotifyLink.playLink(shared)) Unit
         }
         BackHandler(enabled = stack.size > 1, onBack = back)
+        // Two or more pages in (an album from an artist from a search): a cross on the right goes straight back to the
+        // start, as well as the back arrow on the left going one page back (Kevin, 29 November 2026: "a cancel out of
+        // page more deep into the app rather than rely on the back arrow").
+        val closeAll: (() -> Unit)? = if (stack.size > 2) ({
+            for (i in 1 until stack.size) kept.removeState(keyAt(i, stack[i]))
+            stack = listOf(stack.first())
+        }) else null
         val wanted = watch
         LaunchedEffect(wanted) {
             if (wanted == null) return@LaunchedEffect
@@ -328,6 +335,7 @@ object Ui {
 
         Column(Modifier.fillMaxSize().imePadding()) {
             Box(Modifier.weight(1f)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalCloseAll provides closeAll) {
                 val top = stack.last()
                 kept.SaveableStateProvider(keyAt(stack.lastIndex, top)) {
                 when (val s = top) {
@@ -348,8 +356,29 @@ object Ui {
                     is Screen.YouTubePlayer -> OnlineUi.YouTubePlayer(s.url, back, s.tries, s.name)
                 }
                 }
+                }
             }
             if (stack.last() != Screen.NowPlaying && Playing.active) MiniPlayer { go(Screen.NowPlaying) }
+        }
+    }
+
+    /** Back to the start, when two or more pages in (see Main). Null on the first page down. */
+    val LocalCloseAll = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
+    /** The cross on the right of a page's top row that goes back to the start; nothing when only one page in. */
+    @Composable
+    internal fun CloseAll() {
+        val c = LocalCloseAll.current ?: return
+        RoundButton(Glyph.CLOSE, "Close, back to the start", onClick = c)
+    }
+
+    /** A page's top row with only the back arrow: back on the left, and the close cross on the right when deep in. */
+    @Composable
+    internal fun TopBack(back: () -> Unit) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            RoundButton(Glyph.BACK, "Back", onClick = back)
+            Spacer(Modifier.weight(1f))
+            CloseAll()
         }
     }
 
@@ -919,7 +948,7 @@ object Ui {
         val songs = remember(list, pick) { list.flatMap { al -> al.tracks.filter(fits) } }
         AlbumGrid(list, go) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                RoundButton(Glyph.BACK, "Back", onClick = back)
+                TopBack(back)
                 Words(pick.ifEmpty { name }, 24, bold = true, lines = 2)
                 Words(count(list.size, "album") + " · " + count(songs.size, "song"), 15, K.Soft)
                 if (kinds.size > 1) androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -963,6 +992,7 @@ object Ui {
                     RoundButton(Glyph.BACK, "Back", onClick = back)
                     Spacer(Modifier.width(14.dp))
                     Words(name, 20, bold = true, lines = 2, modifier = Modifier.weight(1f))
+                    CloseAll()
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(songs, 0); go(Screen.NowPlaying) }
@@ -1043,7 +1073,7 @@ object Ui {
                                 .semantics { contentDescription = t.label },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (t.icon != null) KueSettings.Icon(t.icon, 24.dp, ink, 2f)
+                            if (t.icon != null) KueSettings.Icon(t.icon, 24.dp, ink, SongIcons.lineFor(t.icon, 2f))
                             else if (t.glyph != null) Sign(t.glyph, 24.dp, ink)
                         }
                     }
@@ -1804,7 +1834,7 @@ object Ui {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
                 Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.fillMaxWidth()) { RoundButton(Glyph.BACK, "Back", onClick = back) }
+                    TopBack(back)
                     Spacer(Modifier.height(12.dp))
                     Cover(Scanner.artFor(al), Modifier.size(220.dp), corner = 18.dp, glyphSize = 72.dp)
                     Spacer(Modifier.height(14.dp))
@@ -2252,7 +2282,7 @@ object Ui {
         val all = remember(a) { a.albums.flatMap { it.tracks } }
         AlbumGrid(a.albums, go) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                RoundButton(Glyph.BACK, "Back", onClick = back)
+                TopBack(back)
                 // Their photo when one was found (Kevin, 25 November 2026), round, beside their name.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Cover(Scanner.artistPicture(a.name) ?: a.albums.firstNotNullOfOrNull { Scanner.artFor(it) }, Modifier.size(96.dp), glyphSize = 40.dp, glyph = Glyph.PERSON, round = true)
@@ -2278,6 +2308,7 @@ object Ui {
                 RoundButton(Glyph.BACK, "Back", onClick = back)
                 Spacer(Modifier.width(14.dp))
                 Words(s.name, 20, bold = true, modifier = Modifier.weight(1f))
+                CloseAll()
             }
             Box(Modifier.weight(1f)) { FolderList(s.id, data, go) }
         }
@@ -2710,7 +2741,7 @@ object Ui {
         Box(
             Modifier.size(44.dp).clip(CircleShape).background(if (on) K.Accent else K.Panel).clickable(onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { KueSettings.Icon(icon, 22.dp, if (on) K.Page else K.Soft, 2f) }
+        ) { KueSettings.Icon(icon, 22.dp, if (on) K.Page else K.Soft, SongIcons.lineFor(icon, 2f)) }
     }
 
     /** A small button under the song: a drawn icon and a word, yellow when it is on. */
@@ -3307,12 +3338,14 @@ object Ui {
         // One section open at a time: opening one closes the other (Kevin, 27 November 2026).
         val flip = { id: String -> sections = if (sectionOpen(id)) "" else "\n" + id }
         var query by rememberSaveable { mutableStateOf("") }
+        // The search box shows only once the search icon is tapped (Kevin, 29 November 2026).
+        var searching by rememberSaveable { mutableStateOf(false) }
         val scroll = androidx.compose.foundation.rememberScrollState()
         // The phone's Back goes back one step (Kevin, 27 November 2026): the search, then the last section opened, then
         // the open group, then out of Settings.
-        BackHandler(enabled = query.isNotBlank() || sections.isNotBlank() || open.isNotEmpty()) {
+        BackHandler(enabled = searching || query.isNotBlank() || sections.isNotBlank() || open.isNotEmpty()) {
             when {
-                query.isNotBlank() -> query = ""
+                searching || query.isNotBlank() -> { query = ""; searching = false }
                 sections.isNotBlank() -> sections = sections.split("\n").filter { it.isNotBlank() }.dropLast(1).joinToString("\n") { it }.let { if (it.isEmpty()) "" else "\n" + it }
                 else -> open = ""
             }
@@ -3321,10 +3354,14 @@ object Ui {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
                 RoundButton(Glyph.BACK, "Back", onClick = back)
                 Spacer(Modifier.width(14.dp))
-                Words("Settings", 22, bold = true)
+                Words("Settings", 22, bold = true, modifier = Modifier.weight(1f))
+                KueSettings.SearchButton(searching, look) { searching = !searching; if (!searching) query = "" }
+                Spacer(Modifier.width(8.dp))
+                CloseAll()
             }
-            KueSettings.Search(query, settingsPlaces, look, { query = it }) { p ->
+            if (searching) KueSettings.Search(query, settingsPlaces, look, { query = it }, focus = true) { p ->
                 query = ""
+                searching = false
                 open = p.group
                 if (p.section != null && !sectionOpen(p.group + "|" + p.section)) flip(p.group + "|" + p.section)
             }
@@ -3686,6 +3723,8 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
 object SongIcons {
     /** An album: its sleeve with a music note on it and the record half out (Kevin's drawing, 29 November 2026). */
     const val ALBUM = "M2.5 4.5h12v15h-12zM6.5 15.5V9l5-1v6.5M6.5 9l5-1M6.5 15.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0zM11.5 14.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0zM14.5 5a7 7 0 0 1 0 14M14.5 9.5a2.5 2.5 0 0 1 0 5"
+    /** The album icon has more lines in it, so they are drawn thinner (Kevin, 29 November 2026: "shave down lines"). */
+    fun lineFor(icon: String, normal: Float): Float = if (icon == ALBUM) normal * 0.75f else normal
     /** A singer's hand microphone: karaoke, the words on the cover. */
     const val KARAOKE = "M15 13a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM11.8 9.6L4.3 17.6a1.2 1.2 0 0 0 0 1.7l.4.4a1.2 1.2 0 0 0 1.7 0l8-7.5M12.1 5.5l6.4 6.4"
     /** A list with a cross: clear it. */

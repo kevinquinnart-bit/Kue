@@ -341,7 +341,7 @@ object ListUi {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
                 Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Ui.RoundButton(Glyph.BACK, "Back", onClick = back)
+                    Ui.TopBack(back)
                     Ui.Words(p.name, 24, bold = true, lines = 2, modifier = Modifier.clickable { renaming = p.name })
                     Ui.Words(songs.size.toString() + (if (songs.size == 1) " song" else " songs") + " · tap the name to rename · hold a song to move or remove it", 13, K.Soft, lines = 2)
                     if (songs.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
