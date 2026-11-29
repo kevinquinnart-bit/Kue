@@ -57,7 +57,11 @@ object ReviewUi {
 
     /** Everything not fixed, songs first, as one list. */
     fun items(left: Scanner.Left): List<Item> =
-        left.songs.map { (t, why) -> Item(listOf(t), null, why) } + left.albums.map { Item(it.tracks, it.title, "No cover found anywhere.") }
+        // An album of one song is that song (Kevin, 29 November 2026: Driving Through the City, a one-song album, was
+        // asked about as an album, so the rule for a song only on a box set never reached it). Each song once.
+        (left.songs.map { (t, why) -> Item(listOf(t), null, why) } +
+            left.albums.map { if (it.tracks.size == 1) Item(it.tracks, null, "No cover found anywhere.") else Item(it.tracks, it.title, "No cover found anywhere.") })
+            .distinctBy { it.songs.first().id }
 
     /**
      * The whole answer for one item, worked out from everything KueSounds can ask, or null when nothing knows it.
@@ -461,6 +465,8 @@ object ReviewUi {
                                 Ui.Words(if (item.album == null) l.title else l.album, 15, bold = true)
                                 Ui.Words(listOf(l.artist, if (item.album == null) l.album else "", l.year).filter { it.isNotBlank() }.joinToString(" · "), 13, K.Accent)
                                 Ui.Words("Now: " + (item.album ?: t.title) + " · " + t.artist, 12, K.Soft)
+                                // Why it starts unticked, so it can be seen (Kevin, 29 November 2026: "default unticked").
+                                AiSort.whyUnticked(item, l).takeIf { it.isNotEmpty() }?.let { Ui.Words(it, 12, K.Accent) }
                             }
                             Spacer(Modifier.width(6.dp))
                             Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = if (on) "Untick" else "Tick") { ticked[id] = !on }, contentAlignment = Alignment.Center) {

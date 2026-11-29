@@ -570,6 +570,18 @@ object AiSort {
         out
     }
 
+    /** Why an answer starts unticked, in a few words; empty when it starts ticked. */
+    fun whyUnticked(item: ReviewUi.Item, l: Covers.Lookup): String = when {
+        (if (item.album == null) l.title.isBlank() || l.artist.isBlank() else l.album.isBlank()) -> "Unticked: the AI gave no name"
+        item.songs.any { mixOfSongs(it.title + " " + Library.realName(it)) } -> "Unticked: a mix of several songs"
+        isCompilation(l) -> "Unticked: " + when {
+            l.kind == "compilation" -> "marked a compilation where it was found"
+            l.albumArtist.equals("Various Artists", true) -> "Various Artists"
+            else -> "a compilation by its name"
+        }
+        else -> ""
+    }
+
     /** Whether an answer is ticked to start with: it has names, and isn't a compilation or a mix of songs. */
     fun tickedAtFirst(item: ReviewUi.Item, l: Covers.Lookup?): Boolean =
         l != null && (if (item.album == null) l.title.isNotBlank() && l.artist.isNotBlank() else l.album.isNotBlank()) &&
