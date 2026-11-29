@@ -3158,24 +3158,27 @@ private fun MainScreen(
                                 if (showInputs) inputs.forEach { (id, label) ->
                                     FocusRow(label, { if (!TvInputsHere.open(context, id)) kueToast(context, "$label wouldn't open.") }, look = Look.OTHER, below = "Switch the TV to this input")
                                 }
-                                if (aerialName == null) FocusRow("The TV's programme guide", {
+                                // The TV's own guide only where this device has one to open (Fire TV's livetv:// link), so
+                                // other TVs and phones don't show a row that does nothing.
+                                val tvGuide = remember { runCatching { context.packageManager.resolveActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("livetv://showEpg")), 0) != null }.getOrDefault(false) }
+                                if (tvGuide && aerialName == null) FocusRow("The TV's programme guide", {
                                     HomeGuard.pause()
                                     val ok = runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("livetv://showEpg")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
                                     Report.note("TV tools", "programme guide: " + if (ok) "opened" else "refused")
                                     if (!ok) kueToast(context, "The TV's programme guide wouldn't open.")
-                                }, look = Look.OTHER, below = "Fire TV's own guide")
-                                if (aerialName != null) FocusRow("The TV's programme guide", {
+                                }, look = Look.OTHER, below = "The TV's own guide")
+                                if (tvGuide && aerialName != null) FocusRow("The TV's programme guide", {
                                     HomeGuard.pause()
                                     val ok = runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("livetv://showEpg")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
                                     if (!ok) kueToast(context, "The TV's programme guide wouldn't open.")
-                                }, look = Look.OTHER, below = "Freely's guide, aerial channels included")
+                                }, look = Look.OTHER, below = (if (Aerial.onLabel() == "On Freely") "Freely's guide" else "The TV's own guide") + ", aerial channels included")
                             }
                             fold("The TV's settings") {
                                 // The TV's own settings: each opens straight onto that screen, and Back comes back here.
                                 val tvParts = remember(Resumes.count) { Launcher.tvSettings(context) }
                                 tvParts.forEachIndexed { i, p ->
-                                    FocusRow(p.label, { if (!Launcher.open(context, p)) kueToast(context, "That part of the TV's settings wouldn't open.") },
-                                        look = Look.OTHER, below = p.below)
+                                    FocusRow(p.label, { if (!Launcher.open(context, p)) kueToast(context, "That part of the settings wouldn't open.") },
+                                        look = Look.OTHER, below = p.below, drawn = p.icon)
                                 }
                                 // Fire TV's own tools, moved here from Home's Other apps row.
                                 val tools = remember(Resumes.count) { Launcher.tvTools(context) }
@@ -3183,8 +3186,9 @@ private fun MainScreen(
                                     FocusRow(t.name, { if (!Launcher.openLeavingHome(context, t.packageName)) kueToast(context, t.name + " wouldn't open.") },
                                         look = Look.OTHER, below = if (t.name.lowercase().contains("quick")) "Also: hold the Home button" else null)
                                 }
-                                FocusRow("All Fire TV settings", { Launcher.openTvSettings(context) }, if (tvParts.isEmpty() && aerialName == null) first() else Modifier,
-                                    look = Look.OTHER, below = "Account and profiles, display and audio, preferences, live TV, Alexa, accessibility and help. Amazon only lets its own menu open these. Home or Back when done comes back to KueTV")
+                                FocusRow("All settings", { Launcher.openTvSettings(context) }, if (tvParts.isEmpty() && aerialName == null) first() else Modifier,
+                                    look = Look.OTHER, below = "Everything else, in the device's own settings menu. Home or Back when done comes back to KueTV",
+                                    drawn = KueSettings.Icons.GEAR)
                                 FocusRow("Get more apps", { if (!Launcher.openAppstore(context)) kueToast(context, "Amazon's Appstore wouldn't open.") },
                                     look = Look.OTHER, below = "Amazon's Appstore. New apps land in the right row on Home by themselves")
                                 // What KueTV keeps on the TV, and clearing what can go: a TV short of storage stutters in every app.
@@ -7995,7 +7999,7 @@ private fun AerialChannels(
         LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
             item(key = "guide") {
                 FocusRow("The TV's own aerial channels and guide", { if (!Aerial.open(context)) kueToast(context, "The TV's aerial channels wouldn't open.") },
-                    look = Look.OTHER, icon = Glyph.AERIAL, below = "Freely's own list, every channel the aerial picks up", onFocus = { onFocus(null) })
+                    look = Look.OTHER, icon = Glyph.AERIAL, below = (if (Aerial.onLabel() == "On Freely") "Freely's own list" else "The TV's own list") + ", every channel the aerial picks up", onFocus = { onFocus(null) })
             }
             items(rows, key = { it.number }) { c ->
                 val key = "aerial:" + c.number

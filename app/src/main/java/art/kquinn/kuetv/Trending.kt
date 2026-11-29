@@ -207,52 +207,85 @@ object DeviceApps {
  */
 object Launcher {
     /**
-     * One part of the TV's own settings that opens on its own screen, so Back comes straight back to KueTV. [screens]
-     * are the exact screens to try, first that opens wins; [below] says what is on it.
+     * One part of the device's own settings that opens on its own screen, so Back comes straight back to KueTV.
+     * [tries] are the ways to open it, first that this device really has wins: an action, and where a maker's
+     * screen is known, that exact screen. [icon] is one of KueTV's drawn pictures ([TvSettingIcons]).
      */
-    class TvSetting(val label: String, val action: String, val screens: List<String> = emptyList(), val below: String? = null)
+    class TvSetting(val label: String, val icon: String, val below: String, val tries: List<Pair<String, String?>>)
+
+    private fun way(action: String, screen: String? = null) = action to screen
 
     /**
-     * Fire TV's settings pages that any app may open, each tried on Kevin's Fire TV (JVC, Fire OS 9) by adb on
-     * 29 November 2026, in the order of Fire TV's own Settings grid. Account and Profile, Display and Audio,
-     * Preferences, Live TV, Alexa, Accessibility, Help, Language and Date need Amazon's own permission
-     * (LAUNCHER_SETTINGS and the like: "requires ..." on the TV), so only Amazon's Settings menu opens them: they
-     * are under "All Fire TV settings". The old Android names for Display, Sound, Storage, Bluetooth, Date and
-     * Language pointed at screens that refuse or are stand-ins on this TV, so they are gone.
+     * The settings any Android TV or phone has, by Android's own names, with the maker's own page first where one is
+     * known (Kevin, 29 November 2026: "work on any Android TV or phone, not just Fire TV... nothing hardbaked"). A
+     * part shows only when this device opens it for any app, so each device shows what it really has:
+     * on Kevin's Fire TV (tried by adb, 29 November 2026) Network, Device and software, Apps, Remotes and Bluetooth,
+     * TV and soundbar control, Notifications and Screensaver open; Display, Sound, Accessibility, Language and Date
+     * are refused to any app there, so they don't show and the TV's own settings menu has them.
      */
     private val parts = listOf(
-        TvSetting("Network", android.provider.Settings.ACTION_WIFI_SETTINGS, listOf("com.amazon.tv.settings.v2/com.amazon.tv.settings.v2.tv.network.NetworkActivity"),
-            "Wi-Fi and the TV's connection"),
-        TvSetting("My Fire TV", "com.amazon.device.settings.action.DEVICE", listOf("com.amazon.tv.settings.v2/com.amazon.tv.settings.v2.tv.device.DeviceActivity"),
-            "About, software updates, restart, developer options"),
-        TvSetting("Applications", "com.amazon.device.settings.action.APPLICATIONS", listOf("com.amazon.tv.settings.v2/com.amazon.tv.settings.v2.tv.applications.ApplicationsActivity"),
-            "Installed apps, their storage and permissions"),
-        TvSetting("Remotes and Bluetooth devices", "com.amazon.device.settings.action.CONTROLLERS",
-            listOf("com.amazon.tv.settings.v2/com.amazon.tv.settings.v2.tv.controllers_bluetooth_devices.ControllersAndBluetoothActivity"),
-            "Remotes, headphones, game controllers"),
-        TvSetting("Equipment control", "com.amazon.tv.oobe.settings.ACTION.DEVICE_CONTROL",
-            listOf("com.amazon.tv.devicecontrolsettings/com.amazon.tv.devicecontrolsettings.screens.main_menu.OzOobeSettingsActivity"),
-            "The remote working your TV, soundbar and set-top box"),
-        TvSetting("Notifications", "com.amazon.device.settings.action.NOTIFICATION_SETTING",
-            listOf("com.amazon.tv.notificationcenter/com.amazon.tv.notificationcenter.settings.NotificationSettingsActivity"),
-            "Which apps may show notices"),
-        TvSetting("Screensaver", "com.amazon.device.settings.action.SCREENSAVERS",
-            listOf("com.amazon.ftv.screensaver/com.amazon.ftv.screensaver.app.settings.ScreensaverActivity"),
-            "Pictures and when the screensaver starts"),
+        TvSetting("Network", TvSettingIcons.WIFI, "Wi-Fi and the connection",
+            listOf(way(android.provider.Settings.ACTION_WIFI_SETTINGS))),
+        TvSetting("Display", TvSettingIcons.DISPLAY, "Picture, resolution, screen size",
+            listOf(way(android.provider.Settings.ACTION_DISPLAY_SETTINGS))),
+        TvSetting("Sound", TvSettingIcons.SOUND, "Sound output, surround, volume",
+            listOf(way(android.provider.Settings.ACTION_SOUND_SETTINGS))),
+        TvSetting("Apps", KueSettings.Icons.APP, "Installed apps, their storage and permissions",
+            listOf(way(android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))),
+        TvSetting("Remotes and Bluetooth", TvSettingIcons.REMOTE, "Remotes, headphones, game controllers",
+            listOf(
+                way("com.amazon.device.settings.action.CONTROLLERS", "com.amazon.tv.settings.v2/com.amazon.tv.settings.v2.tv.controllers_bluetooth_devices.ControllersAndBluetoothActivity"),
+                way(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS),
+            )),
+        TvSetting("TV and soundbar control", TvSettingIcons.EQUIPMENT, "The remote working your TV, soundbar and set-top box",
+            listOf(way("com.amazon.tv.oobe.settings.ACTION.DEVICE_CONTROL", "com.amazon.tv.devicecontrolsettings/com.amazon.tv.devicecontrolsettings.screens.main_menu.OzOobeSettingsActivity"))),
+        TvSetting("Notifications", KueSettings.Icons.NOTICES, "Which apps may show notices",
+            listOf(
+                way("com.amazon.device.settings.action.NOTIFICATION_SETTING", "com.amazon.tv.notificationcenter/com.amazon.tv.notificationcenter.settings.NotificationSettingsActivity"),
+                way("android.settings.ALL_APPS_NOTIFICATION_SETTINGS"),
+            )),
+        TvSetting("Screensaver", TvSettingIcons.SCREENSAVER, "Pictures and when the screensaver starts",
+            listOf(
+                way("com.amazon.device.settings.action.SCREENSAVERS", "com.amazon.ftv.screensaver/com.amazon.ftv.screensaver.app.settings.ScreensaverActivity"),
+                way(android.provider.Settings.ACTION_DREAM_SETTINGS),
+            )),
+        TvSetting("Accessibility", TvSettingIcons.ACCESS, "Subtitles, screen reader, text size",
+            listOf(way(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))),
+        TvSetting("Language", KueSettings.Icons.WEB, "The device's language",
+            listOf(way(android.provider.Settings.ACTION_LOCALE_SETTINGS))),
+        TvSetting("Date and time", TvSettingIcons.CLOCK, "Time zone and clock",
+            listOf(way(android.provider.Settings.ACTION_DATE_SETTINGS))),
+        TvSetting("Storage", TvSettingIcons.STORAGE, "Space used and free",
+            listOf(way(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS))),
+        TvSetting("Device and software", KueSettings.Icons.INFO, "About, software updates, restart",
+            listOf(
+                way("com.amazon.device.settings.action.DEVICE", "com.amazon.tv.settings.v2/com.amazon.tv.settings.v2.tv.device.DeviceActivity"),
+                way(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS),
+            )),
+        TvSetting("Developer options", KueSettings.Icons.FIX, "For installing and testing apps",
+            listOf(way(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))),
     )
 
-    /** The parts this TV really has: each must open a real settings screen, not Amazon's home screen or a stand-in. */
-    fun tvSettings(context: Context): List<TvSetting> = parts.filter { target(context, it) != null }
+    /**
+     * The parts this device really has, each opening a real settings screen that any app may open: not the home
+     * screen, not a stand-in, not one that needs the maker's own permission. A screen two parts lead to shows once.
+     */
+    fun tvSettings(context: Context): List<TvSetting> {
+        val seen = HashSet<String>()
+        return parts.filter { part -> target(context, part)?.let { seen.add(it.second.packageName + "/" + it.second.name) } == true }
+    }
 
-    /** The screen a part opens on this TV: its own named screen if this TV has it, else what its name leads to. */
-    private fun target(context: Context, part: TvSetting): android.content.pm.ActivityInfo? {
+    /** The way a part opens on this device, and the screen it opens. */
+    private fun target(context: Context, part: TvSetting): Pair<String, android.content.pm.ActivityInfo>? {
         val pm = context.packageManager
-        for (screen in part.screens) {
-            val c = android.content.ComponentName.unflattenFromString(screen) ?: continue
-            runCatching { pm.getActivityInfo(c, 0) }.getOrNull()?.let { if (it.exported && it.permission.isNullOrEmpty()) return it }
+        for ((action, screen) in part.tries) {
+            val a = if (screen != null) {
+                val c = android.content.ComponentName.unflattenFromString(screen) ?: continue
+                runCatching { pm.getActivityInfo(c, 0) }.getOrNull()
+            } else target(context, action)
+            if (a != null && a.exported && a.permission.isNullOrEmpty()) return action to a
         }
-        if (part.screens.isNotEmpty()) return null
-        return target(context, part.action)
+        return null
     }
 
     private fun target(context: Context, action: String): android.content.pm.ActivityInfo? {
@@ -263,8 +296,8 @@ object Launcher {
 
     /** Opens one part of the TV's settings inside KueTV's own task, so Back returns to KueTV. */
     fun open(context: Context, setting: TvSetting): Boolean {
-        val a = target(context, setting) ?: return false
-        val intent = Intent(setting.action).setClassName(a.packageName, a.name)
+        val (action, a) = target(context, setting) ?: return false
+        val intent = Intent(action).setClassName(a.packageName, a.name)
         if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return runCatching { context.startActivity(intent) }.isSuccess
     }
@@ -824,4 +857,21 @@ object AppOrder {
         changes++
         return true
     }
+}
+
+
+/**
+ * KueTV's drawn pictures for the device's settings (Kevin, 29 November 2026: "put the correct icons in"), on the same
+ * 24-unit grid and line as the shared Kue icons. Each was drawn and looked at before use.
+ */
+object TvSettingIcons {
+    const val WIFI = "M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.6a5 5 0 0 1 6.8 0M12 19.2v.1"
+    const val REMOTE = "M9 2.5h6a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM12 6a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM10 14.5h.1M14 14.5h.1M10 17.5h.1M14 17.5h.1"
+    const val EQUIPMENT = "M3.5 3.5h17v10h-17zM2.5 17h19v3.5h-19zM6 18.8h.1M18 18.8h.1"
+    const val DISPLAY = "M3 4.5h18v12H3zM8.5 20.5h7M12 16.5v4"
+    const val SOUND = "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"
+    const val SCREENSAVER = "M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z"
+    const val ACCESS = "M12 3.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 1 0 0-3.6zM5 9l7 1.5L19 9M12 10.5v4.5M12 15l-3 5.5M12 15l3 5.5"
+    const val STORAGE = "M3.5 13.5l2.5-8h12l2.5 8v5h-17zM3.5 13.5h17M16.5 16h.1"
+    const val CLOCK = "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 7.5V12l3 2"
 }

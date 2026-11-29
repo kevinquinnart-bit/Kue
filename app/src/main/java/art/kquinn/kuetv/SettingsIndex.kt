@@ -104,7 +104,7 @@ internal object SettingsIndex {
         Entry("This TV", "Quick settings", "The TV's inputs"),
         Entry("This TV", "Quick settings", "The TV's programme guide"),
         Entry("This TV", "The TV's settings", "The TV's settings"),
-        Entry("This TV", "The TV's settings", "All Fire TV settings"),
+        Entry("This TV", "The TV's settings", "All settings"),
         Entry("This TV", "The TV's settings", "Get more apps"),
         Entry("This TV", "Storage", "Storage"),
         Entry("This TV", "Storage", "Clear space"),
