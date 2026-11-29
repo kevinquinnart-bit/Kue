@@ -1344,7 +1344,17 @@ object Ui {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(songs, key = { it.id }) { t ->
                         val best = found[t.id]?.firstOrNull()
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).padding(12.dp)) {
+                        // The album's cover beside each find (Kevin, 29 November 2026: "album artwork"): the one the
+                        // sound finder gave, else the cover the song has now, else the drawn disc.
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val pic = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(K.Raised)
+                        val own = remember(t.id) { Scanner.artForTrack(t) }
+                        when {
+                            !best?.cover.isNullOrBlank() -> coil3.compose.AsyncImage(model = best!!.cover, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = pic)
+                            own != null -> coil3.compose.AsyncImage(model = own, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = pic)
+                            else -> Box(pic, contentAlignment = Alignment.Center) { KueSettings.Icon(KueSettings.Icons.DISC, 28.dp, K.Soft, 2f) }
+                        }
+                        Column(Modifier.weight(1f)) {
                             Words(t.title + " · " + t.artist, 13, K.Soft, lines = 2)
                             when {
                                 best != null -> {
@@ -1363,6 +1373,7 @@ object Ui {
                                 t.id in found -> Words("Not in the sound database.", 13, K.Soft)
                                 else -> Words("Waiting", 13, K.Soft)
                             }
+                        }
                         }
                     }
                 }

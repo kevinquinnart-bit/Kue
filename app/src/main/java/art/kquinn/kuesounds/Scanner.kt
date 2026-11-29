@@ -65,6 +65,7 @@ object Scanner {
     private val viewDirty = java.util.concurrent.atomic.AtomicBoolean(false)
     private val viewBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private val viewScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Volatile private var slowNoted = 0L
 
     private fun refreshView() {
         viewDirty.set(true)
@@ -73,6 +74,7 @@ object Scanner {
             try {
                 while (viewDirty.getAndSet(false)) {
                     val d = current
+                    val started = System.currentTimeMillis()
                     val albums = Library.albums(d.tracks)
                     val matched = albums.filter { Fixer.canFix(it, d) }
                     view = LibraryView(
@@ -84,6 +86,13 @@ object Scanner {
                         leftToFix = matched.count { Fixer.hasWork(it, d) },
                         lookedUp = albums.count { al -> al.tracks.all { it.checked } },
                     )
+                    // While it works through the music the library changes every second or so, and each change sorted
+                    // all of it again and redrew every list on screen (Kevin, 29 November 2026: "app running extremely
+                    // slow whilst finding / fixing files"). Now at most once every 3 seconds while it works; how long a
+                    // sort takes goes in the report when it is slow.
+                    val took = System.currentTimeMillis() - started
+                    if (took > 1_000 && started - slowNoted > 60_000) { slowNoted = started; note("sorting the library took " + took + " ms (" + d.tracks.size + " songs)") }
+                    if (stage != 0) kotlinx.coroutines.delay(3_000)
                 }
             } finally {
                 viewBusy.set(false)
@@ -715,11 +724,14 @@ object Scanner {
         val e = r.exceptionOrNull()!!
         failsInARow++
         note("lookup failed (" + what + "): " + e.javaClass.simpleName + " " + e.message)
-        if (failsInARow >= 8) throw TooManyFailures(e.message ?: e.javaClass.simpleName)
-        status = "The music catalogue isn't answering. Trying again shortly"
-        // One failure: carry on after 10 seconds. Three or more in a row: the catalogue is down, so rest 5 minutes
-        // before the next, which keeps a long outage (about three quarters of an hour) from stopping the scan.
-        Thread.sleep(if (failsInARow >= 3) 300_000L else 10_000L)
+        // MusicBrainz answers "the web server is currently busy" (503) at busy times (proved 29 November 2026: 2 of 3
+        // asks refused in a row). It used to rest 5 minutes after the third refusal and give up after 8, so the scan
+        // sat on "isn't answering" for up to half an hour (Kevin: "app stalling here"). Now 10, 20, 40, then 60 seconds,
+        // and after 5 in a row the rest are left for next time and the other steps carry on.
+        if (failsInARow >= 5) throw TooManyFailures(e.message ?: e.javaClass.simpleName)
+        val wait = minOf(60_000L, 10_000L shl (failsInARow - 1))
+        status = "The music catalogue is busy. Trying again in " + wait / 1000 + " seconds"
+        Thread.sleep(wait)
         return r
     }
 
@@ -997,7 +1009,7 @@ object Scanner {
             if (rest.isNotEmpty()) note("looked for singles for " + rest.size + " songs: " + singles + " found")
         } catch (e: TooManyFailures) {
             note("lookups stopped: " + e.message)
-            problem = "Looking up stopped: " + (e.message ?: "no reason given") + ". It carries on next time KueSounds opens, or press Look for new music."
+            problem = "The music catalogue is busy, so the last few are looked up next time KueSounds opens."
             save()
         }
     }

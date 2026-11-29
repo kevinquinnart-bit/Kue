@@ -528,10 +528,7 @@ object FixByHandUi {
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch { onPicture(withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() }, "the file") }
         }
-        val q = android.net.Uri.encode(words)
-        // Discogs had most of the ones nothing else knew (Kevin, 27 November 2026). Share its page back to KueSounds,
-        // or copy its link and use Picture from a link, for the cover.
-        Line("Search Discogs", KueSettings.Icons.SEARCH) { open("https://www.discogs.com/search/?q=$q&type=all") }
+        // Search Discogs taken out (Kevin, 29 November 2026): the app asks Discogs itself now, and Search the web finds the rest.
         // With "album and year", so the answer at the top is the song's album and when it came out (Kevin, 27 November 2026).
         Line("Search the web", KueSettings.Icons.WEB) { open("https://www.google.com/search?q=" + android.net.Uri.encode("$words album and year")) }
         // Find pictures on the web and Look in Spotify taken out (Kevin, 27 November 2026).
