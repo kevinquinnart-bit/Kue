@@ -455,9 +455,9 @@ object Ui {
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Home") { landing = true; query = ""; searching = false; trail.clear() },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Mark(32.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Brand(22, Modifier.weight(1f), fit = true)
+                        Mark(36.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Brand(24, Modifier.weight(1f), fit = true)
                     }
                     // What is left to check: a spanner with how many, opening a pop-up of the ways to fix them.
                     val view0 = Scanner.view
@@ -466,9 +466,7 @@ object Ui {
                         TopIcon(KueSettings.Icons.FIX, toCheck.toString() + " music files to check", on = fixing, badge = if (toCheck > 99) "99+" else toCheck.toString(), tint = K.Accent) { fixing = !fixing }
                         Spacer(Modifier.width(6.dp))
                     }
-                    // Cast to a TV or speaker on the home Wi-Fi (Kevin, 30 November 2026).
-                    CastButton(40.dp)
-                    Spacer(Modifier.width(6.dp))
+                    // Cast is in Settings › Playback and on the player, not up here (Kevin, 30 November 2026: room for the bigger name).
                     TopIcon(KueSettings.Icons.SEARCH, "Search songs, artists, albums", on = searching || query.isNotBlank()) {
                         if (searching || query.isNotBlank()) { searching = false; query = "" } else searching = true
                     }
@@ -590,9 +588,7 @@ object Ui {
         ) {
             for (row in spots.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (sp in row) Column(
-                    Modifier.weight(1f).height(128.dp).clip(RoundedCornerShape(18.dp))
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(K.Raised, K.Panel)))
-                        .border(1.dp, K.Edge, RoundedCornerShape(18.dp))
+                    Modifier.weight(1f).height(128.dp).then(with(KueSettings) { Modifier.kueBox(look) })
                         .clickable(onClickLabel = sp.name, onClick = sp.go).padding(14.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -3552,6 +3548,7 @@ object Ui {
         KueSettings.Place("app", "KueSounds", "Library tools", "Find and write the genres"),
         KueSettings.Place("app", "KueSounds", "Library tools", "Find duplicate songs"),
         KueSettings.Place("app", "KueSounds", "Library tools", "Start the library again"),
+        KueSettings.Place("app", "KueSounds", "Playback", "Cast to a TV or speaker"),
         KueSettings.Place("app", "KueSounds", "Playback", "Play over mobile data"),
         KueSettings.Place("app", "KueSounds", "Playback", "Carry on long songs where you left off"),
         KueSettings.Place("app", "KueSounds", "Playback", "Karaoke"),
@@ -3713,6 +3710,15 @@ object Ui {
                 // How songs play (Kevin, 25 November 2026: CloudPlayer's settings as the least).
                 @Suppress("UNUSED_VARIABLE") val seenPrefs = PlayPrefs.changes
                 KueSettings.Section("Playback", sectionOpen("app|Playback"), look, { flip("app|Playback") }) {
+                    // Cast to a TV or speaker (Kevin, 30 November 2026: "the link to cast TV can go in settings").
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Words("Cast to a TV or speaker", 15, bold = true)
+                            Words("On the same Wi-Fi. Tap the cast button, then pick one. It's on the player too.", 13, K.Soft, lines = 3)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        CastButton(44.dp)
+                    }
                     KueSettings.Toggle("Play over mobile data", "Off: away from Wi-Fi only songs saved on the phone play, so no data is used.", PlayPrefs.mobileData, look) { PlayPrefs.mobileData = it }
                     KueSettings.Toggle("Carry on long songs where you left off", "Songs of " + PlayPrefs.keepPlaceMinutes + " minutes or more (mixes, live sets) start where they were left.", PlayPrefs.keepPlace, look) { PlayPrefs.keepPlace = it }
                     if (PlayPrefs.keepPlace) KueSettings.Choices("Long means", listOf("5 min", "10 min", "20 min", "30 min"), listOf(5, 10, 20, 30).indexOf(PlayPrefs.keepPlaceMinutes).coerceAtLeast(0), look) { PlayPrefs.keepPlaceMinutes = listOf(5, 10, 20, 30)[it] }
