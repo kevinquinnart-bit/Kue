@@ -192,4 +192,13 @@ class CoversTest {
         val finds = Covers.parseDiscogsSearch(text("discogs-search-pogues-junk.json")) + Covers.parseDiscogsSearch(text("discogs-q-pogues-junk.json"))
         assertTrue(Covers.pickDiscogsReleases(finds, "The Pogues").any { it.album.startsWith("Sid & Nancy") })
     }
+
+    // Kevin, 30 November 2026: The Dubliners' "40 Years" (2002) is a collection. Discogs' real answers: "Scorn Not His
+    // Simplicity" first came out on the album Revolution (1970); "The Last Thing On My Mind" only on 40 Years.
+    @Test fun aCollectionIsCheckedForTheFirstRecord() {
+        val scorn = Covers.pickDiscogsReleases(Covers.parseDiscogsSearch(text("discogs-search-dubliners-scorn.json")), "The Dubliners")
+        assertTrue(scorn.any { it.album == "Revolution" && it.year == "1970" })
+        val last = Covers.pickDiscogsReleases(Covers.parseDiscogsSearch(text("discogs-search-dubliners-lastthing.json")), "The Dubliners")
+        assertTrue(last.all { it.album.startsWith("40 Years") || it.album == "40 Jahre" })
+    }
 }

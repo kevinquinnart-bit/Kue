@@ -335,10 +335,13 @@ object Covers {
      * the Sid & Nancy soundtrack and "Junk Theme" on the B side of the Haunted single). Each name is searched; at most
      * five records are opened in all; the best by [chooseDiscogs].
      */
-    fun discogsSong(artist: String, titles: List<String>, pause: () -> Unit = {}): Lookup? {
-        if (artist.isBlank() || artist == Library.UNKNOWN_ARTIST) return null
+    fun discogsSong(artist: String, titles: List<String>, pause: () -> Unit = {}): Lookup? = chooseDiscogs(discogsRecords(artist, titles, pause))
+
+    /** Every record opened that holds the song, for [discogsSong]. */
+    fun discogsRecords(artist: String, titles: List<String>, pause: () -> Unit = {}): List<Lookup> {
+        if (artist.isBlank() || artist == Library.UNKNOWN_ARTIST) return emptyList()
         val names = titles.map { Library.withoutBrackets(it).trim() }.filter { it.isNotBlank() }.distinctBy { Library.sortName(it) }
-        if (names.isEmpty()) return null
+        if (names.isEmpty()) return emptyList()
         val toOpen = ArrayList<Pair<DiscogsFind, String>>()
         for (name in names) {
             val byArtist = parseDiscogsSearch(get("https://api.discogs.com/database/search".toHttpUrl().newBuilder()
@@ -359,7 +362,7 @@ object Covers {
                 parseDiscogsRelease(json, n)?.takeIf { it.title.isNotBlank() && sameArtist(it.artist, artist) }
             }?.let { opened += it }
         }
-        return chooseDiscogs(opened)
+        return opened
     }
 
     /**
@@ -371,10 +374,16 @@ object Covers {
     fun firstRelease(l: Lookup, fileTitle: String = ""): Lookup {
         // "(From the Soundtrack Album of Sid and Nancy)" and "(2006 Remastered Version)" come off the name.
         val clean = l.copy(title = Library.withoutFrom(Library.withoutRemaster(l.title)))
-        // No album from Shazam (Junk, The Pogues), a greatest hits, or a collection: where it first came out.
-        if (clean.title.isBlank() || !(l.album.isBlank() || Catalogue.looksLikeHits(l.album) || l.kind == "compilation")) return clean
-        val first = runCatching { discogsSong(l.artist, listOf(clean.title, fileTitle)) { Thread.sleep(1_200) } }.getOrNull() ?: return clean
-        return if (moveTo(first, l)) clean.copy(
+        if (clean.title.isBlank()) return clean
+        // Every find is checked, not only those named like a greatest hits (Kevin, 30 November 2026: The Dubliners' "40
+        // Years", 2002, is a collection; "Scorn Not His Simplicity" on it first came out on the album Revolution, 1970).
+        val records = runCatching { discogsRecords(l.artist, listOf(clean.title, fileTitle)) { Thread.sleep(1_200) } }.getOrDefault(emptyList())
+        val first = chooseDiscogs(records) ?: return clean
+        // Shazam's own record, as Discogs has it: an album or single there stays (no moving off the right album).
+        val own = records.firstOrNull { same(it.album, l.album) }
+        if (own != null && own.kind != "compilation") return clean.copy(year = clean.year.ifBlank { own.year }, kind = own.kind)
+        val ownKind = own?.kind ?: l.kind
+        return if (moveTo(first, l.copy(kind = ownKind))) clean.copy(
             title = first.title.ifBlank { clean.title },
             album = first.album, albumArtist = first.albumArtist.ifBlank { first.artist }, year = first.year.ifBlank { clean.year },
             trackNo = first.trackNo, small = first.small, big = first.big, kind = first.kind, from = l.from + ", first release from Discogs",

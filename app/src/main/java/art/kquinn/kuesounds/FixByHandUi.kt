@@ -286,7 +286,7 @@ object FixByHandUi {
                         val got = withContext(Dispatchers.IO) { runCatching { SoundMatch.identifyAnywhere(first) { listening = it } } }
                         val f = got.getOrNull()?.firstOrNull()
                         // Classical: the composer, the work's name on a long file, the album's own cover (Classical).
-                        val look = f?.let { s -> withContext(Dispatchers.IO) { Covers.firstRelease(Classical.withAlbumCover(Classical.adjust(Covers.Lookup(s.title, s.artist, s.albums.firstOrNull().orEmpty(), s.artist, s.year.take(4), 0, 0, s.genre, s.cover.orEmpty(), s.cover.orEmpty(), s.from), first)), first.title) } }
+                        val look = f?.let { s -> listening = "Finding where it first came out…"; withContext(Dispatchers.IO) { Covers.firstRelease(Classical.withAlbumCover(Classical.adjust(Covers.Lookup(s.title, s.artist, s.albums.firstOrNull().orEmpty(), s.artist, s.year.take(4), 0, 0, s.genre, s.cover.orEmpty(), s.cover.orEmpty(), s.from), first)), first.title) } }
                         listening = ""
                         when {
                             look != null -> heard = look
