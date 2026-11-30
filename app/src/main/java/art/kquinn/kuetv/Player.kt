@@ -596,6 +596,24 @@ fun PlayerScreen(
                         change(stream + 1, "Kept stopping on " + versions[stream].label + ". Now on " + versions[stream + 1].label + ".")
                     }
                 }
+                // A live channel the provider has closed: the picture holds its last frame with no loading circle and
+                // no error, so neither the stop watcher nor the frozen-picture watcher sees it (Kevin, 30 November 2026:
+                // ITV 2 moved FHD to HD at 13:59, then stood still on HD with nothing in the report). It moves down a
+                // version as a freeze does, and from the last to the channel's own app.
+                if (state == Player.STATE_ENDED && live && !handedOff[0]) {
+                    if (shifting) {
+                        // Playing from the pause-and-rewind copy, which has run out: start again at its newest end.
+                        reload += 1
+                    } else {
+                        Report.note("Player", item?.name.orEmpty() + " (stream " + (stream + 1) + " of " + versions.size.coerceAtLeast(1) + ") the provider ended the stream")
+                        if (stream < versions.size - 1) {
+                            change(stream + 1, "Picture stopped on " + versions[stream].label + ". Now on " + versions[stream + 1].label + ".")
+                        } else if (!toOwnApp("This channel keeps stopping here.")) {
+                            if (versions.size > 1) change(0, "Picture stopped. Trying the first version again.")
+                            else { note = "Reconnecting…"; retryTick += 1 }
+                        }
+                    }
+                }
                 if (state == Player.STATE_ENDED && !live && item != null) {
                     Positions.forget(context, item.key)
                     // A film or episode played to the end is watched (not catch-up or a recording, which have no picture).
