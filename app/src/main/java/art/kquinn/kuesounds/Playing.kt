@@ -365,7 +365,8 @@ object Playing {
     /** One chapter of a book, ready for the player: a file, or a stretch of one file with its chapters inside. */
     fun bookItem(b: Books.Book, i: Int): MediaItem {
         val p = b.parts[i]
-        val uri = if (p.src.startsWith("drive:")) Drive.mediaUrl(p.src.removePrefix("drive:")) else p.src
+        // The phone's copy when the book is downloaded, so it plays with no internet.
+        val uri = Books.localPart(b, i)?.let { Uri.fromFile(it).toString() } ?: if (p.src.startsWith("drive:")) Drive.mediaUrl(p.src.removePrefix("drive:")) else p.src
         val cover = Books.coverOf(b)
         val art = when (cover) { is File -> Uri.fromFile(cover); is String -> Uri.parse(cover); else -> null }
         val builder = MediaItem.Builder().setMediaId(Books.PREFIX + b.id + "|" + i).setUri(uri)

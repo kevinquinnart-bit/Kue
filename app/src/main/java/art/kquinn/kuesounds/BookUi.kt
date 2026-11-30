@@ -123,12 +123,9 @@ object BookUi {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (going.isEmpty()) Ui.Words("Nothing started yet. Pick a book from Library or Browse.", 15, K.Soft, lines = 3)
             for (b in going) BookRow(b, go, showPlay = true)
-            val markCount = Books.marks.values.sumOf { it.size }
+            val markCount = Books.books.sumOf { Books.marksOf(it.id).size }
             Front.LinkRow(MoreIcons.BOOKMARK, "My bookmarks", if (markCount == 0) "None yet" else String.format("%,d", markCount)) { showMarks = !showMarks }
-            if (showMarks) for ((id, list) in Books.marks) {
-                val b = Books.get(id) ?: continue
-                for (m in list) MarkRow(b, m, go)
-            }
+            if (showMarks) for (b in Books.books) for (m in Books.marksOf(b.id)) MarkRow(b, m, go)
             val done = Books.finishedBooks()
             Front.LinkRow(MoreIcons.HISTORY, "Finished", if (done.isEmpty()) "None yet" else String.format("%,d", done.size)) { showDone = !showDone }
             if (showDone) for (b in done) BookRow(b, go)
@@ -363,6 +360,27 @@ object BookUi {
                     }
                 }
             }
+            // Download to play with no internet; it comes to your other devices too (30 November 2026).
+            if (b.audio && b.parts.any { it.src.startsWith("drive:") || it.src.startsWith("http") }) item {
+                val pct = Books.downloading[b.id]
+                val have = Books.isDownloaded(b)
+                val wanted = Books.downloadWanted(b.id)
+                Front.LinkRow(
+                    MoreIcons.DOWNLOAD,
+                    when { pct != null -> "Downloading… $pct%"; have -> "On this phone"; wanted -> "Waiting for Wi-Fi"; else -> "Download to play with no internet" },
+                    when { pct != null -> "Pictures inside are left out; the sound is untouched"; have -> "Tap to take it off this phone"; wanted -> "Tap to cancel"; else -> "On your other devices too" },
+                    tint = if (have || pct != null) K.KueBlue else K.Accent,
+                ) {
+                    when {
+                        pct != null -> Unit
+                        have || wanted -> Books.wantDownload(b.id, false)
+                        else -> {
+                            Books.wantDownload(b.id, true)
+                            if (KeepUp.mayDownload(ctx)) scope.launch { runCatching { Books.download(b) } }
+                        }
+                    }
+                }
+            }
             if (b.audio && Playing.bookId == b.id) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     KueSettings.SubChip("Speed " + speedWords(Playing.speed), Playing.speed != 1f, look) { Playing.nextSpeed() }
@@ -392,7 +410,7 @@ object BookUi {
                     }
                 }
             }
-            val marks = Books.marks[b.id].orEmpty()
+            val marks = Books.marksOf(b.id)
             if (marks.isNotEmpty()) {
                 item { KueSettings.GroupLabel("Bookmarks", look) }
                 for (m in marks) item { MarkRow(b, m, go) }
@@ -551,7 +569,7 @@ object BookUi {
         var tools by remember { mutableStateOf("") }
         var web by remember { mutableStateOf<WebView?>(null) }
         val speaking = BookVoice.speaking && BookVoice.bookId == b.id
-        DisposableEffect(b.id) { onDispose { Books.keep(b.id, Books.place(b.id).copy(part = chapter, frac = frac, at = System.currentTimeMillis())) } }
+        DisposableEffect(b.id) { onDispose { Books.keep(b.id, Books.place(b.id).copy(part = chapter, frac = frac, at = System.currentTimeMillis()), now = true) } }
         val (_, bg, ink) = ReadLook.pages[theme]
         val css = "html,body{background:$bg !important;color:$ink !important;}body{font-size:$size% !important;line-height:1.65 !important;" +
             "font-family:" + (if (serif) "Georgia,'Noto Serif',serif" else "'Poppins',sans-serif") + " !important;padding:18px 20px 120px !important;margin:0 !important;" +
@@ -674,7 +692,7 @@ object BookUi {
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (i == chapter) K.Raised else K.Panel)
                             .clickable(onClickLabel = name) { BookVoice.stop(); chapter = i; frac = 0f; tools = "" }.padding(horizontal = 14.dp, vertical = 10.dp),
                     ) { Ui.Words(name, 14, if (i == chapter) K.KueBlue else K.Ink, bold = i == chapter, lines = 2) }
-                    val marks = Books.marks[b.id].orEmpty()
+                    val marks = Books.marksOf(b.id)
                     if (marks.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         KueSettings.GroupLabel("Bookmarks", look)

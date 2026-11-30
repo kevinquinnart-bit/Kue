@@ -48,10 +48,20 @@ object Offline {
     /** How much room the saved songs take, in bytes. */
     fun bytesUsed(): Long = folder.listFiles()?.sumOf { it.length() } ?: 0L
 
-    /** Saves these songs on the phone. */
-    fun save(context: Context, tracks: List<Track>) {
+    /**
+     * Saves these songs on the phone. Asked for by hand ([share]), they are also saved on your other devices (30 November
+     * 2026). Away from Wi-Fi with Downloads only on Wi-Fi chosen, they wait and are saved once on Wi-Fi.
+     */
+    fun save(context: Context, tracks: List<Track>, share: Boolean = true) {
+        if (share) for (t in tracks) runCatching { Sync.put("dl:" + t.id, "1") }
+        queue(tracks)
+        if (KeepUp.mayDownload(context)) runCatching { WorkService.start(context) }
+        else status = "Waiting for Wi-Fi: " + tracks.size + (if (tracks.size == 1) " song" else " songs") + " to save"
+    }
+
+    /** Puts songs in the line to be saved, without starting. */
+    fun queue(tracks: List<Track>) {
         synchronized(waiting) { tracks.filter { it.id !in saved }.forEach { waiting += it.id } }
-        WorkService.start(context)
     }
 
     /**
@@ -104,12 +114,13 @@ object Offline {
         val missing = wanted().filter { it.id !in saved }
         if (missing.isNotEmpty()) {
             Scanner.note("keeping on the phone: " + missing.size + " songs to save")
-            save(context, missing)
+            save(context, missing, share = false)
         }
     }
 
     /** Takes these songs off the phone. They still play from the Drive. */
-    fun remove(tracks: List<Track>) {
+    fun remove(tracks: List<Track>, share: Boolean = true) {
+        if (share) for (t in tracks) if (Sync.get("dl:" + t.id) != null) runCatching { Sync.put("dl:" + t.id, "") }
         synchronized(waiting) { tracks.forEach { waiting -= it.id } }
         for (t in tracks) { File(folder, fileName(t)).delete(); File(folder, t.id + ".m4a").delete() }
         saved = saved - tracks.map { it.id }.toSet()
@@ -151,7 +162,11 @@ object Offline {
                         // A smaller copy made on the phone; the download goes once it is made.
                         Shrink.toAac(part, target, if (PlayPrefs.saveSize == 1) 96_000 else 48_000)
                         part.delete()
-                    } else if (!part.renameTo(target)) throw java.io.IOException("the saved song couldn't be kept")
+                    } else {
+                        if (!part.renameTo(target)) throw java.io.IOException("the saved song couldn't be kept")
+                        // Full sound, less room: the pictures inside the file come out of the phone's copy (30 November 2026).
+                        Shrink.withoutPictures(target)
+                    }
                     saved = saved + t.id
                     done++
                 } catch (e: Exception) {
@@ -189,6 +204,42 @@ object Net {
  * phone, with Android's own encoder. A 4-minute song of 9 MB becomes about 3 MB small, or 1.5 MB smallest.
  */
 object Shrink {
+    /**
+     * Takes the pictures stored inside a song or episode out of the phone's copy (Kevin, 30 November 2026: "as small as
+     * possible but without affecting sound quality"). The sound itself isn't touched: for an MP3 the sound is compared
+     * before and after, and the old copy kept if anything differs. The cover still shows, from KueSounds' own covers.
+     * Returns the bytes saved.
+     */
+    fun withoutPictures(f: File): Long = synchronized(this) {
+        val ending = Library.ending(f.name)
+        if (ending !in setOf("mp3", "m4a", "m4b", "flac", "ogg", "opus")) return 0L
+        val before = f.length()
+        val copy = File(f.parentFile, f.nameWithoutExtension + ".nopic." + ending)
+        try {
+            f.copyTo(copy, overwrite = true)
+            val opts = org.jaudiotagger.tag.TagOptionSingleton.getInstance()
+            val shorten = opts.isId3v2PaddingWillShorten
+            opts.isAndroid = true
+            opts.isId3v2PaddingWillShorten = true
+            try {
+                val audio = org.jaudiotagger.audio.AudioFileIO.read(copy)
+                val tag = audio.tag ?: return 0L
+                if (tag.artworkList.isNullOrEmpty()) return 0L
+                tag.deleteArtworkField()
+                org.jaudiotagger.audio.AudioFileIO.write(audio)
+            } finally { opts.isId3v2PaddingWillShorten = shorten }
+            if (ending == "mp3" && !Tagger.soundKept(f.readBytes(), copy.readBytes())) return 0L
+            val saved = before - copy.length()
+            if (saved <= 0) return 0L
+            if (!copy.renameTo(f)) return 0L
+            return saved
+        } catch (e: Exception) {
+            return 0L
+        } finally {
+            copy.delete()
+        }
+    }
+
     /** Turns [from] into an AAC file [to] at [bitrate] bits a second. Waits until done; throws when it can't. */
     suspend fun toAac(from: File, to: File, bitrate: Int) {
         val thread = android.os.HandlerThread("shrink").apply { start() }

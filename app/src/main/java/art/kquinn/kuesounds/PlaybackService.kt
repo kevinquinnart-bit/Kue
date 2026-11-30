@@ -359,7 +359,7 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 val m = player.currentMediaItem?.mediaId.orEmpty()
-                if (!isPlaying && m.startsWith(Books.PREFIX) && player.playbackState != Player.STATE_ENDED) Books.keepListening(idOf(m), partOf(m), player.currentPosition)
+                if (!isPlaying && m.startsWith(Books.PREFIX) && player.playbackState != Player.STATE_ENDED) Books.keepListening(idOf(m), partOf(m), player.currentPosition, now = true)
             }
 
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {

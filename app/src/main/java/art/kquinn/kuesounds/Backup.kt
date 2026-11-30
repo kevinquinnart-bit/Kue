@@ -21,8 +21,9 @@ import java.util.zip.ZipOutputStream
 
 /**
  * A copy of KueSounds' settings and what it has worked out, kept in the music Drive as "KueSounds backup.zip":
- * the settings, the shows followed and where each episode got to, favourites, and the music's details as read
- * and looked up (hours of work on a big collection). Not the Google sign-in, the songs or the covers. Made by
+ * every setting, playlists, favourites, the shows followed and where each episode got to, books, bookmarks, mixes,
+ * the alarm, plays counted, songs' words, and the music's details as read and looked up (hours of work on a big
+ * collection). Not the Google sign-in, the songs, books or covers. Made by
  * itself once a day when the app is open, or when asked; brought back from Settings on a new phone or after a reset.
  */
 object Backup {
@@ -30,9 +31,17 @@ object Backup {
     private const val DAY_MS = 24 * 60 * 60_000L
 
     /** The files kept in the backup, by name in the app's own folder. */
-    private val FILES = listOf("library.json", "changes.json", "podcast-shows.json")
-    /** The settings kept in the backup. Not "google" (the sign-in) or "sync" (which Drive file is used). */
-    private val SETTINGS = listOf("podcasts", "podcast-positions", "notices")
+    private val FILES = listOf("library.json", "changes.json", "podcast-shows.json", "ai-answers.json", "books.json", "plays-log.txt")
+    /** Folders kept whole: every song's words, fetched once (Find by the words). */
+    private val FOLDERS = listOf("lyrics2")
+    /**
+     * Every setting (Kevin, 30 November 2026: "backup to include every setting including playlists etc."), but not the
+     * Google sign-in, which Drive file is used for syncing, the backup's own date, the crash report or update notes.
+     */
+    private val NOT_KEPT = setOf("google", "sync", "backup", "crashlog", "kue-update", "updates-reopen")
+    private fun settingGroups(): List<String> =
+        (File(app.applicationInfo.dataDir, "shared_prefs").listFiles()?.map { it.name.removeSuffix(".xml") }.orEmpty())
+            .filter { it !in NOT_KEPT && !it.startsWith("androidx.") && !it.startsWith("WorkManager") && !it.startsWith("com.google") }
 
     var busy by mutableStateOf("")
         private set
@@ -88,9 +97,16 @@ object Backup {
                 f.inputStream().use { it.copyTo(out) }
                 out.closeEntry()
             }
+            for (dir in FOLDERS) {
+                File(app.filesDir, dir).listFiles()?.forEach { f ->
+                    out.putNextEntry(ZipEntry(dir + "/" + f.name))
+                    f.inputStream().use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
             // Each setting with its kind, so it comes back the same.
             val settings = JsonObject()
-            for (group in SETTINGS) {
+            for (group in settingGroups()) {
                 val g = JsonObject()
                 for ((k, v) in app.getSharedPreferences(group, Context.MODE_PRIVATE).all) {
                     val one = JsonObject()
@@ -100,6 +116,7 @@ object Backup {
                         is Long -> { one.addProperty("t", "l"); one.addProperty("v", v) }
                         is Float -> { one.addProperty("t", "f"); one.addProperty("v", v) }
                         is String -> { one.addProperty("t", "s"); one.addProperty("v", v) }
+                        is Set<*> -> { one.addProperty("t", "ss"); one.add("v", com.google.gson.JsonArray().apply { v.forEach { add(it.toString()) } }) }
                         else -> continue
                     }
                     g.add(k, one)
@@ -131,6 +148,7 @@ object Backup {
                     when {
                         name == "settings.json" -> putSettings(input.readBytes().toString(Charsets.UTF_8))
                         name in FILES -> File(app.filesDir, name).outputStream().use { input.copyTo(it) }
+                        FOLDERS.any { name.startsWith("$it/") } && !name.contains("..") -> File(app.filesDir, name).apply { parentFile?.mkdirs() }.outputStream().use { input.copyTo(it) }
                     }
                 }
             }
@@ -147,7 +165,7 @@ object Backup {
     private fun putSettings(json: String) {
         val all = JsonParser.parseString(json).asJsonObject
         for (group in all.keySet()) {
-            if (group !in SETTINGS) continue
+            if (group in NOT_KEPT) continue
             val edit = app.getSharedPreferences(group, Context.MODE_PRIVATE).edit().clear()
             val g = all.getAsJsonObject(group)
             for (k in g.keySet()) {
@@ -159,6 +177,7 @@ object Backup {
                     "l" -> edit.putLong(k, v.asLong)
                     "f" -> edit.putFloat(k, v.asFloat)
                     "s" -> edit.putString(k, v.asString)
+                    "ss" -> edit.putStringSet(k, v.asJsonArray.map { it.asString }.toSet())
                 }
             }
             edit.commit()

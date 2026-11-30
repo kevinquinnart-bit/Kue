@@ -103,9 +103,7 @@ object Books {
 
     // ---- Where each book was left ----
 
-    fun place(id: String): Place {
-        if (!::app.isInitialized) return Place()
-        val v = placesPrefs().getString(id, null) ?: return Place()
+    private fun parsePlace(v: String): Place {
         val p = v.split('|')
         return Place(
             p.getOrNull(0)?.toIntOrNull() ?: 0, p.getOrNull(1)?.toLongOrNull() ?: 0, p.getOrNull(2)?.toFloatOrNull() ?: 0f,
@@ -113,16 +111,34 @@ object Books {
         )
     }
 
-    fun keep(id: String, p: Place) {
+    private fun placeWords(p: Place) = listOf(p.part, p.ms, p.frac, p.at, if (p.done) "1" else "0", p.speed).joinToString("|")
+
+    /** Where a book was left: here, or on another device when that was later (shared through your Drive). */
+    fun place(id: String): Place {
+        if (!::app.isInitialized) return Place()
+        val here = placesPrefs().getString(id, null)?.let { parsePlace(it) } ?: Place()
+        val there = Sync.get("book:pos:$id")?.let { parsePlace(it) }
+        return if (there != null && there.at > here.at) there else here
+    }
+
+    private val lastShared = HashMap<String, Long>()
+
+    /** Keeps a book's place here, and shares it with your other devices every couple of minutes, or at once when [now]. */
+    fun keep(id: String, p: Place, now: Boolean = false) {
         if (!::app.isInitialized) return
-        placesPrefs().edit().putString(id, listOf(p.part, p.ms, p.frac, p.at, if (p.done) "1" else "0", p.speed).joinToString("|")).apply()
+        placesPrefs().edit().putString(id, placeWords(p)).apply()
+        val t = System.currentTimeMillis()
+        if (now || p.done || t - (lastShared[id] ?: 0L) > 120_000) {
+            lastShared[id] = t
+            runCatching { Sync.put("book:pos:$id", placeWords(p)) }
+        }
         changes++
     }
 
     /** Keeps an audiobook's place: chapter [part], [ms] into it. */
-    fun keepListening(id: String, part: Int, ms: Long) {
+    fun keepListening(id: String, part: Int, ms: Long, now: Boolean = false) {
         val old = place(id)
-        keep(id, old.copy(part = part, ms = ms, at = System.currentTimeMillis(), done = false))
+        keep(id, old.copy(part = part, ms = ms, at = System.currentTimeMillis(), done = false), now)
     }
 
     fun finished(id: String) = keep(id, place(id).copy(done = true, at = System.currentTimeMillis()))
@@ -156,14 +172,24 @@ object Books {
     fun finishedBooks(): List<Book> = books.filter { place(it.id).done }.sortedByDescending { place(it.id).at }
 
     fun addMark(id: String, m: Mark) {
-        marks = marks + (id to (marks[id].orEmpty() + m).sortedWith(compareBy({ it.part }, { it.ms }, { it.frac })))
+        marks = marks + (id to (marksOf(id) + m).distinct().sortedWith(compareBy({ it.part }, { it.ms }, { it.frac })))
         save()
+        shareMarks(id)
     }
 
     fun removeMark(id: String, m: Mark) {
-        marks = marks + (id to marks[id].orEmpty().filter { it != m })
+        marks = marks + (id to marksOf(id).filter { it != m })
         save()
+        shareMarks(id)
     }
+
+    /** A book's bookmarks: the latest list, from here or another device. */
+    fun marksOf(id: String): List<Mark> {
+        val there = Sync.get("book:marks:$id")?.let { runCatching { gson.fromJson(it, Array<Mark>::class.java).toList() }.getOrNull() }
+        return there ?: marks[id].orEmpty()
+    }
+
+    private fun shareMarks(id: String) = runCatching { Sync.put("book:marks:$id", gson.toJson(marks[id].orEmpty())) }
 
     /** A cover to show: a picture on the phone or a web address; null when there is none. */
     fun coverOf(b: Book): Any? = when {
@@ -296,6 +322,67 @@ object Books {
 
     /** Sorts "Chapter 2" before "Chapter 10". */
     fun natural(s: String): String = s.lowercase().replace(Regex("\\d+")) { it.value.padStart(8, '0') }
+
+    // ---- Audiobooks on the phone, to play with no internet ----
+
+    private fun audioFolder(id: String) = File(folder, "audio/" + id.replace(Regex("[^A-Za-z0-9_-]"), "_"))
+
+    private fun remote(src: String) = src.startsWith("drive:") || src.startsWith("http")
+
+    /** The phone's copy of chapter [i]'s file, if downloaded. */
+    fun localPart(b: Book, i: Int): File? {
+        val p = b.parts.getOrNull(i) ?: return null
+        if (!remote(p.src)) return null
+        val stem = Integer.toHexString(p.src.hashCode())
+        return audioFolder(b.id).listFiles()?.firstOrNull { it.nameWithoutExtension == stem && !it.name.endsWith(".part") }
+    }
+
+    fun isDownloaded(b: Book): Boolean = b.parts.isNotEmpty() && b.parts.indices.all { localPart(b, it) != null || !remote(b.parts[it].src) }
+
+    /** Whether this book is wanted on the phone (asked for on any of your devices). */
+    fun downloadWanted(id: String): Boolean = Sync.get("book:dl:$id") == "1"
+
+    fun wantDownload(id: String, on: Boolean) {
+        runCatching { Sync.put("book:dl:$id", if (on) "1" else "") }
+        if (!on) { audioFolder(id).deleteRecursively(); changes++ }
+    }
+
+    var downloading by mutableStateOf<Map<String, Int>>(emptyMap())
+        private set
+
+    /** Downloads the book's files one at a time, each with the pictures inside taken out (the sound untouched). */
+    suspend fun download(b: Book) = withContext(Dispatchers.IO) {
+        if (b.id in downloading) return@withContext
+        val dir = audioFolder(b.id).apply { mkdirs() }
+        val files = b.parts.map { it.src }.distinct().filter { remote(it) }
+        downloading = downloading + (b.id to 0)
+        try {
+            for ((n, src) in files.withIndex()) {
+                val stem = Integer.toHexString(src.hashCode())
+                if (dir.listFiles()?.any { it.nameWithoutExtension == stem && !it.name.endsWith(".part") } == true) continue
+                val part = File(dir, "$stem.part")
+                if (src.startsWith("drive:")) {
+                    Drive.downloadWhole(src.removePrefix("drive:"), part, Google.token() ?: throw Drive.SignedOut())
+                } else {
+                    Drive.http.newCall(Request.Builder().url(src).header("User-Agent", "KueSounds/1.0").build()).execute().use { r ->
+                        if (!r.isSuccessful) throw java.io.IOException("HTTP " + r.code)
+                        part.outputStream().use { r.body.byteStream().copyTo(it) }
+                    }
+                }
+                val ending = Library.ending(src.substringAfterLast('/')).ifEmpty {
+                    Scanner.data.tracks.firstOrNull { "drive:" + it.id == src }?.let { Library.ending(Library.realName(it)) }.orEmpty()
+                }.ifEmpty { "mp3" }
+                val f = File(dir, "$stem.$ending")
+                part.renameTo(f)
+                Shrink.withoutPictures(f)
+                downloading = downloading + (b.id to ((n + 1) * 100 / files.size.coerceAtLeast(1)))
+                changes++
+            }
+        } finally {
+            downloading = downloading - b.id
+            changes++
+        }
+    }
 
     // ---- Covers and details ----
 

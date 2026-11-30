@@ -387,8 +387,17 @@ object Podcasts {
     fun fileFor(e: Episode): File? = if (e.id in saved) folder.listFiles()?.firstOrNull { it.nameWithoutExtension == e.id && !it.name.endsWith(".part") } else null
 
     /** Saves the episode on the phone, in the background. */
-    fun save(e: Episode) {
+    /**
+     * Downloads an episode to the phone. Asked for by hand ([share]), it is downloaded on your other devices too (30
+     * November 2026). Away from Wi-Fi with Downloads only on Wi-Fi chosen, it waits and downloads once on Wi-Fi.
+     */
+    fun save(e: Episode, share: Boolean = true) {
         if (e.id in saved || e.id in saving) return
+        if (share) runCatching { Sync.put(PREFIX + "dl:" + e.id, "1") }
+        if (!KeepUp.mayDownload(app)) {
+            problem = "Waiting for Wi-Fi: \"" + e.title + "\" downloads when you're on Wi-Fi."
+            return
+        }
         saving = saving + (e.id to 0)
         Thread({
             val part = File(folder, e.id + ".part")
@@ -413,7 +422,10 @@ object Podcasts {
                         }
                     }
                 }
-                part.renameTo(File(folder, e.id + "." + ending(e.url)))
+                val kept = File(folder, e.id + "." + ending(e.url))
+                part.renameTo(kept)
+                // The pictures inside come out of the phone's copy; the sound stays as it is.
+                Shrink.withoutPictures(kept)
                 saved = saved + e.id
             } catch (x: Exception) {
                 part.delete()
@@ -424,7 +436,8 @@ object Podcasts {
         }, "kuesounds-podcast-save").start()
     }
 
-    fun remove(e: Episode) {
+    fun remove(e: Episode, share: Boolean = true) {
+        if (share && Sync.get(PREFIX + "dl:" + e.id) != null) runCatching { Sync.put(PREFIX + "dl:" + e.id, "") }
         folder.listFiles()?.filter { it.nameWithoutExtension == e.id }?.forEach { it.delete() }
         saved = saved - e.id
     }

@@ -79,6 +79,9 @@ class MainActivity : ComponentActivity() {
         Relax.init(this)
         Alarm.init(this)
         Meditate.init(this)
+        // Sync, backup and downloads every so often, even with KueSounds closed; the alarm set again after a restore.
+        runCatching { KeepUp.schedule(this) }
+        runCatching { Alarm.schedule(this) }
         SoundMatch.init(this)
         AiSort.init(this)
         Listen.init(this)

@@ -23,7 +23,8 @@ import java.io.File
 import java.io.IOException
 
 /**
- * The person's own changes (favourites now; playlists later), kept on the phone and in one file of
+ * The person's own changes (favourites, playlists, radio stations, podcasts followed and where each got to, books'
+ * places and bookmarks, and what is downloaded on each device), kept on the phone and in one file of
  * KueSounds' own in the music Drive, "KueSounds data.json". A change made with no internet is kept on
  * the phone and sent to the Drive as soon as the phone is back online, and a change made on another
  * device comes the other way. When both sides changed the same thing, the later change wins.
@@ -147,6 +148,8 @@ object Sync {
         }
         syncedAt = System.currentTimeMillis()
         prefs().edit().putLong("syncedAt", syncedAt).apply()
+        // Downloads asked for on another device, started here (30 November 2026).
+        runCatching { KeepUp.catchUp(app) }
     }
 
     private fun find(token: String): String? {

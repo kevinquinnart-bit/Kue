@@ -71,6 +71,8 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.11.1")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("com.google.code.gson:gson:2.13.1")
+    // Syncing, backing up and downloading by itself every so often, with KueSounds closed (30 November 2026).
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("io.coil-kt.coil3:coil-compose:3.6.0")
     // Pictures from the internet (Deezer, Apple, Shazam covers in Choose the cover and Name that song). Coil 3 loads only
     // files on the phone without this, which is why those covers showed as empty boxes (26 November 2026).

@@ -3368,6 +3368,28 @@ object Ui {
      * (asked twice, as it replaces what is on this phone).
      */
     @Composable
+    private fun SyncPanel() {
+        val ctx = LocalContext.current
+        var every by remember { mutableStateOf(KeepUp.every(ctx)) }
+        var mirror by remember { mutableStateOf(KeepUp.mirror(ctx)) }
+        var wifi by remember { mutableStateOf(KeepUp.wifiOnly(ctx)) }
+        val at = Sync.syncedAt
+        Words(if (at == 0L) "Not synced yet" else "Last synced " + java.text.SimpleDateFormat("HH:mm, d MMM", java.util.Locale.UK).format(java.util.Date(at)), 15, bold = true)
+        Words("Favourites, playlists, stations, podcasts, books, bookmarks and downloads, the same on every device with KueSounds. Also when KueSounds is closed.", 13, K.Soft, lines = 4)
+        val options = listOf(15, 60, 360, 0)
+        KueSettings.Choices("Sync every", listOf("15 min", "Hour", "6 hours", "Only when open"), options.indexOf(every).coerceAtLeast(0), look) {
+            every = options[it]; KeepUp.set(ctx, every = every)
+        }
+        KueSettings.Toggle("Download what my other devices download", "A song, album, episode or audiobook downloaded on one device comes to this one too, and goes when taken off.", mirror, look) {
+            mirror = it; KeepUp.set(ctx, mirror = it)
+        }
+        KueSettings.Toggle("Download only on Wi-Fi", "Away from Wi-Fi, downloads wait and happen by themselves once you're on Wi-Fi.", wifi, look) {
+            wifi = it; KeepUp.set(ctx, wifiOnly = it)
+        }
+        if (Offline.status.isNotEmpty()) Words(Offline.status, 13, K.KueBlue, lines = 2)
+    }
+
+    @Composable
     private fun BackupPanel() {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -3376,8 +3398,8 @@ object Ui {
             val at = Backup.lastAt
             Words(if (at == 0L) "Not backed up yet" else "Backed up " + java.text.SimpleDateFormat("HH:mm, d MMM", java.util.Locale.UK).format(java.util.Date(at)), 17)
             Words(
-                "Your settings, the podcasts you follow and where you got to, favourites, and your music's details as looked up, kept in your Drive as \"" +
-                    Backup.FILE_NAME + "\". Done by itself once a day. Not your sign-in, songs or covers.",
+                "Every setting, playlists, favourites, podcasts and where you got to, books and bookmarks, your mixes and alarm, plays counted, songs' words, and your music's details as looked up, kept in your Drive as \"" +
+                    Backup.FILE_NAME + "\". Done by itself once a day, even with KueSounds closed. Not your sign-in, songs, books or covers.",
                 14, K.Soft, lines = 6,
             )
             if (Backup.busy.isNotEmpty()) Words(Backup.busy, 15, K.Accent)
@@ -3647,6 +3669,9 @@ object Ui {
         KueSettings.Place("app", "KueSounds", "Library tools", "Find duplicate songs"),
         KueSettings.Place("app", "KueSounds", "Library tools", "Start the library again"),
         KueSettings.Place("app", "KueSounds", "Playback", "Cast to a TV or speaker"),
+        KueSettings.Place("app", "KueSounds", "Sync and downloads", "Sync every"),
+        KueSettings.Place("app", "KueSounds", "Sync and downloads", "Download what my other devices download"),
+        KueSettings.Place("app", "KueSounds", "Sync and downloads", "Download only on Wi-Fi"),
         KueSettings.Place("app", "KueSounds", "Playback", "Play over mobile data"),
         KueSettings.Place("app", "KueSounds", "Playback", "Carry on long songs where you left off"),
         KueSettings.Place("app", "KueSounds", "Playback", "Karaoke"),
@@ -3829,6 +3854,8 @@ object Ui {
                     KueSettings.Choices("Songs kept to play again", listOf("200 MB", "500 MB", "1 GB", "2 GB"), listOf(200, 500, 1000, 2000).indexOf(PlayPrefs.cacheMb).coerceAtLeast(1), look) { PlayPrefs.cacheMb = listOf(200, 500, 1000, 2000)[it] }
                     KueSettings.Note("Songs play one into the next with no gap when the files allow it. The space kept changes the next time KueSounds starts.", look)
                 }
+                // Sync and downloads (Kevin, 30 November 2026: "synced at regular intervals... can downloads be synced too").
+                KueSettings.Section("Sync and downloads", sectionOpen("app|Sync and downloads"), look, { flip("app|Sync and downloads") }) { SyncPanel() }
                 // One place for both sound profiles (Kevin, 26 November 2026).
                 KueSettings.Section("Sound profiles", sectionOpen("app|Sound profiles"), look, { flip("app|Sound profiles") }) {
                     Words("Music", 16, bold = true)
@@ -3926,12 +3953,12 @@ object Ui {
                     Words(count(saved.size, "song") + " saved · " + String.format("%.1f", bytes / 1_000_000_000.0) + " GB", 17)
                     // Saved songs kept small (Kevin, 26 November 2026: offline with very little storage).
                     @Suppress("UNUSED_VARIABLE") val seenSave = PlayPrefs.changes
-                    KueSettings.Choices("Saved songs kept", listOf("As they are", "Small", "Smallest"), PlayPrefs.saveSize, look) { PlayPrefs.saveSize = it }
+                    KueSettings.Choices("Saved songs kept", listOf("Full sound", "Small", "Smallest"), PlayPrefs.saveSize, look) { PlayPrefs.saveSize = it }
                     KueSettings.Note(
                         when (PlayPrefs.saveSize) {
                             1 -> "Small: about a third of the room. Sounds the same to most ears."
                             2 -> "Smallest: about a sixth of the room. Fine on headphones on the move."
-                            else -> "Each song's own file, at its full quality."
+                            else -> "Each song's own sound, untouched. The pictures inside the file are left out of the phone's copy, which saves room without changing the sound."
                         } + " Changes songs saved from now on.", look,
                     )
                     KueSettings.Choices("Room for saved songs", listOf("No limit", "1 GB", "2 GB", "5 GB"), listOf(0, 1000, 2000, 5000).indexOf(PlayPrefs.saveLimitMb).coerceAtLeast(0), look) { PlayPrefs.saveLimitMb = listOf(0, 1000, 2000, 5000)[it] }
