@@ -100,6 +100,16 @@ object KueSettings {
     fun Modifier.kueEdge(look: Look, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(14.dp)): Modifier =
         this.border(1.dp, edgeColour(look), shape)
 
+    /**
+     * The Kue box (Kevin, 30 November 2026, from KueSounds' landing page: "I like the gradient fill effect in the boxes"):
+     * a card that fades from the raised shade at the top down to the panel shade, with the thin Kue edge, rounded 18.
+     * Used for every box a person taps to go somewhere, in every Kue app.
+     */
+    fun Modifier.kueBox(look: Look, corner: Dp = 18.dp): Modifier {
+        val shape = RoundedCornerShape(corner)
+        return this.clip(shape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(look.raised, look.panel))).border(1.dp, edgeColour(look), shape)
+    }
+
     /** The one close button: a raised square with a cross, the same in every Kue app. */
     @Composable
     fun CloseButton(look: Look, label: String = "Close", size: Dp = 44.dp, onClick: () -> Unit) {

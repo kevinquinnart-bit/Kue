@@ -328,8 +328,11 @@ object Ui {
         val warn = room == Room.NEARLY_FULL || room == Room.FULL
         val colour = Color(section.colour)
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (home == null) K.Page else K.Panel)
-                .then(if (home == null) Modifier.border(2.dp, K.Raised, RoundedCornerShape(16.dp)) else if (warn) Modifier.border(2.dp, K.Warn, RoundedCornerShape(16.dp)) else Modifier)
+            // The Kue box: a fade from the raised shade down to the panel, with the thin edge (Kevin, 30 November 2026: the
+            // same in every Kue app). A section with no place yet stays plain; one nearly full keeps its warning edge.
+            Modifier.fillMaxWidth()
+                .then(if (home == null) Modifier.clip(RoundedCornerShape(18.dp)).background(K.Page).border(2.dp, K.Raised, RoundedCornerShape(18.dp)) else with(KueSettings) { Modifier.kueBox(look) })
+                .then(if (warn) Modifier.border(2.dp, K.Warn, RoundedCornerShape(18.dp)) else Modifier)
                 .clickable(onClick = onClick).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
