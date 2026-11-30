@@ -437,16 +437,22 @@ object Ui {
         // The search box shows once the search icon is tapped (Kevin, 29 November 2026: "move to search icon").
         var searching by rememberSaveable { mutableStateOf(false) }
         var fixing by remember { mutableStateOf(false) }
-        BackHandler(enabled = searching || query.isNotBlank() || trail.isNotEmpty()) {
+        // The landing page: big boxes for Music, Playlists, Podcasts and the rest, each with what is in it (Kevin, 30
+        // November 2026: "a nice landing page... each section box could say eg 2,866 songs, 53 new podcasts"). KueSounds
+        // opens on it; the K and the name, or Back, come back to it.
+        var landing by rememberSaveable { mutableStateOf(true) }
+        val enter = { t: Tab -> trail.clear(); tab = t; shownTab = t; landing = false; query = ""; searching = false }
+        BackHandler(enabled = searching || query.isNotBlank() || trail.isNotEmpty() || !landing) {
             if (searching || query.isNotBlank()) { query = ""; searching = false }
-            else { stepping = true; tab = trail.removeAt(trail.lastIndex) }
+            else if (trail.isNotEmpty()) { stepping = true; tab = trail.removeAt(trail.lastIndex) }
+            else landing = true
         }
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // The K and the name take you home: Albums, nothing searched (Kevin, 25 November 2026).
                     Row(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Home") { tab = Tab.ALBUMS; query = "" },
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Home") { landing = true; query = ""; searching = false; trail.clear() },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Mark(32.dp)
@@ -480,15 +486,17 @@ object Ui {
                 ) { FixPopup(go) { fixing = false } }
                 BackHandler(enabled = fixing) { fixing = false }
                 if (searching || query.isNotBlank()) SearchBox(query, focus = searching && query.isEmpty()) { query = it }
-                if (query.isBlank()) {
+                if (query.isBlank() && !landing) {
                     // The music part last shown, so Music opens where it was left.
                     var lastMusic by rememberSaveable { mutableStateOf(if (tab in musicViews) tab else PlayPrefs.musicOrder().first()) }
                     if (tab in musicViews) lastMusic = tab
                     val inMusic = tab in musicViews
-                    // The Kue rows of choices, the same in every Kue app (KueSettings.MainChip and SubChip).
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { KueSettings.MainChip("Music", inMusic, look) { tab = lastMusic } }
-                        items(topTabs) { t -> KueSettings.MainChip(t.label, t == tab, look) { tab = t } }
+                    // The row of Music, Podcasts, Radio... is gone: those are the landing page's boxes now. Outside Music, the
+                    // part's name, with Back to the landing page.
+                    if (!inMusic) Row(verticalAlignment = Alignment.CenterVertically) {
+                        RoundButton(Glyph.BACK, "Back to the start", 40.dp) { landing = true }
+                        Spacer(Modifier.width(12.dp))
+                        Words(tab.label, 22, bold = true)
                     }
                     // Under Music: its parts, and how the one showing is laid out.
                     if (inMusic) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -515,6 +523,7 @@ object Ui {
             }
             Box(Modifier.weight(1f)) {
                 when {
+                    landing && query.isBlank() -> Landing(go) { enter(it) }
                     // Podcasts don't need any music in the Drive.
                     tab == Tab.PODCASTS && query.isBlank() -> PodUi.Home(go)
                     tab == Tab.RADIO && query.isBlank() -> OnlineUi.RadioTab()
@@ -544,6 +553,58 @@ object Ui {
                     }
                     else -> FolderList(null, Scanner.data, go)
                 }
+            }
+        }
+    }
+
+    /** The landing page's boxes, two to a row, each with its drawn icon, its name and what is in it. */
+    @Composable
+    private fun Landing(go: (Screen) -> Unit, open: (Tab) -> Unit) {
+        val data = Scanner.data
+        val view = Scanner.view
+        val n = { x: Int -> String.format("%,d", x) }
+        val songs = data.tracks.size
+        val lists = remember(Sync.entries) { Playlists.all().size }
+        val favs = remember(Sync.entries) { Sync.favouriteIds().size }
+        val newEpisodes = remember(Podcasts.shows, Podcasts.episodes) { Podcasts.shows.sumOf { Podcasts.unplayedCount(it.feed) } }
+        val toCheck = remember(data, view) { Scanner.left(view, data).total }
+        val music = Tab.entries.firstOrNull { it.name == PlayPrefs.startPart && it != Tab.PLAYLISTS && it != Tab.FAVOURITES } ?: Tab.SONGS
+        class Spot(val name: String, val icon: String, val line: String, val go: () -> Unit)
+        val spots = listOf(
+            Spot("Music", KueSettings.Icons.MUSIC, if (songs == 0) "Looking in your Drive" else n(songs) + " songs · " + n(view.albums.size) + " albums") { open(music) },
+            Spot("Playlists", KueSettings.Icons.PLAYLIST, if (lists == 0) "Make your first" else n(lists) + if (lists == 1) " playlist" else " playlists") { open(Tab.PLAYLISTS) },
+            Spot("Favourites", KueSettings.Icons.STAR, if (favs == 0) "Tap the heart on a song" else n(favs) + if (favs == 1) " song" else " songs") { open(Tab.FAVOURITES) },
+            Spot("Podcasts", KueSettings.Icons.MIC, when {
+                Podcasts.shows.isEmpty() -> "Find a show"
+                newEpisodes > 0 -> n(newEpisodes) + " new episodes"
+                else -> n(Podcasts.shows.size) + " shows, all heard"
+            }) { open(Tab.PODCASTS) },
+            Spot("Radio", KueSettings.Icons.RADIO, "Live stations") { open(Tab.RADIO) },
+            Spot("Spotify", KueSettings.Icons.MUSIC, if (SpotifyLink.connected) "Connected" else "Not linked yet") { open(Tab.SPOTIFY) },
+            Spot("YouTube", KueSettings.Icons.VIDEO, "Music videos") { open(Tab.YOUTUBE) },
+            Spot("Settings", KueSettings.Icons.GEAR, if (toCheck > 0) n(toCheck) + " files to check" else "Version " + BuildConfig.VERSION_NAME) { go(Screen.Settings) },
+        )
+        Column(
+            Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            for (row in spots.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (sp in row) Column(
+                    Modifier.weight(1f).height(128.dp).clip(RoundedCornerShape(18.dp))
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(K.Raised, K.Panel)))
+                        .border(1.dp, K.Edge, RoundedCornerShape(18.dp))
+                        .clickable(onClickLabel = sp.name, onClick = sp.go).padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(K.Page.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                        KueSettings.Icon(sp.icon, 24.dp, K.Accent, 2f)
+                    }
+                    Column {
+                        Words(sp.name, 18, bold = true)
+                        Words(sp.line, 13, if (sp.name == "Settings" && toCheck > 0) K.Accent else K.Soft, lines = 2)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
