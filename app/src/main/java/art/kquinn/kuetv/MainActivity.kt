@@ -160,6 +160,15 @@ class MainActivity : ComponentActivity() {
         runCatching { Report.note("Memory", Memory.line(applicationContext)) }
         // TV: what the TV's own channel list holds (the aerial, and the channels the TV apps add), written where a
         // computer can read it, to find out how Freely's way of opening channels can be brought into KueTV.
+        // On a phone, Android 13 and later: allow notices once, so the "KueTV is on" notice after an update can show
+        // (Kevin, 30 November 2026). Asked once only.
+        if (!isTv(this) && android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            !getSharedPreferences("notices", MODE_PRIVATE).getBoolean("asked", false)
+        ) {
+            getSharedPreferences("notices", MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 33)
+        }
         if (isTv(this)) Thread { TvChannels.writeProbe(applicationContext) }.start()
         if (isTv(this)) Thread { runCatching { UiSounds.load(applicationContext) } }.start()
         if (isTv(this)) Thread { runCatching { AerialLists.load(applicationContext) } }.start()

@@ -425,7 +425,9 @@ object Reopen {
         if (BuildConfig.VERSION_CODE >= prefs.getInt("build", 0)) prefs.edit().remove("at").remove("build").apply()
         val ago = if (at == 0L) -1L else (System.currentTimeMillis() - at) / 1000
         Report.note("Updates", "update on (Android said so); handed over " + (if (ago < 0) "not by KueTV" else "$ago seconds ago"))
-        if (at == 0L || System.currentTimeMillis() - at > WITHIN_MS || !isTv(context)) return
+        if (at == 0L || System.currentTimeMillis() - at > WITHIN_MS) return
+        // On a phone: the same notice as KueSounds and KueVault, "KueTV 0.1.x is on, tap to open" (Kevin, 30 November 2026).
+        if (!isTv(context)) { notice(context); return }
         Report.note("Updates", "update on: opening KueTV again")
         opened = true
         open(context)
@@ -438,6 +440,37 @@ object Reopen {
                 open(context)
             }
         }, wait)
+    }
+
+    /** The "is on" notice in the pull-down, the same in every Kue app: the app's logo, its new version, a tap opens it. */
+    private fun notice(context: Context) {
+        val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(android.app.NotificationChannel("updates", "Updates", android.app.NotificationManager.IMPORTANCE_HIGH))
+        }
+        val tap = android.app.PendingIntent.getActivity(
+            context, 0,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val logo = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.kue_app_tv)?.let { d ->
+            android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                d.setBounds(0, 0, 192, 192); d.draw(android.graphics.Canvas(b))
+            }
+        }
+        val n = androidx.core.app.NotificationCompat.Builder(context, "updates")
+            .setSmallIcon(R.drawable.kue_status)
+            .setLargeIcon(logo)
+            .setColor(0xFFFFD23F.toInt())
+            .addAction(R.drawable.kue_status, "Open", tap)
+            .setContentTitle("KueTV " + BuildConfig.VERSION_NAME + " is on")
+            .setContentText("Tap to open KueTV.")
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .setTimeoutAfter(WITHIN_MS)
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+            .build()
+        runCatching { manager.notify(4242, n) }.onFailure { Report.note("Updates", "update on, but the notice couldn't show: " + it.message) }
     }
 
     private fun open(context: Context) {
