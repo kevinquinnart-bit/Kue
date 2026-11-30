@@ -64,6 +64,8 @@ dependencies {
     // The music player, and the part that keeps playing with the screen off and shows on the lock screen.
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
+    // Casting to a TV or speaker (Google Cast), 30 November 2026.
+    implementation("androidx.media3:media3-cast:1.11.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.11.1")
     // Smaller copies of songs saved to the phone (Kevin, 26 November 2026: offline with very little storage).
     implementation("androidx.media3:media3-transformer:1.11.1")

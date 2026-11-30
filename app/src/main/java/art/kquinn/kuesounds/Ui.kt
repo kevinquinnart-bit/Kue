@@ -460,6 +460,9 @@ object Ui {
                         TopIcon(KueSettings.Icons.FIX, toCheck.toString() + " music files to check", on = fixing, badge = if (toCheck > 99) "99+" else toCheck.toString(), tint = K.Accent) { fixing = !fixing }
                         Spacer(Modifier.width(6.dp))
                     }
+                    // Cast to a TV or speaker on the home Wi-Fi (Kevin, 30 November 2026).
+                    CastButton(40.dp)
+                    Spacer(Modifier.width(6.dp))
                     TopIcon(KueSettings.Icons.SEARCH, "Search songs, artists, albums", on = searching || query.isNotBlank()) {
                         if (searching || query.isNotBlank()) { searching = false; query = "" } else searching = true
                     }
@@ -621,6 +624,22 @@ object Ui {
         val at = list.indexOf(other).coerceAtLeast(0)
         list.add(if (after) at + 1 else at, t)
         return list
+    }
+
+    /**
+     * Cast: Google's own cast button in a Kue square (Kevin, 30 November 2026). Tapped, it lists the TVs and speakers on
+     * the home Wi-Fi; picked, the music moves there from where it had got to, and the same button lets it go again.
+     */
+    @Composable
+    private fun CastButton(size: Dp, round: Boolean = false) {
+        Box(
+            Modifier.size(size).clip(if (round) CircleShape else RoundedCornerShape(12.dp)).background(K.Panel),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (round) K.Soft else K.Ink) {
+                androidx.media3.cast.MediaRouteButton(Modifier.size(size))
+            }
+        }
     }
 
     /** A square icon in the top bar; its name said when held; a number on its corner when given. */
@@ -2663,6 +2682,7 @@ object Ui {
                 var adding by remember { mutableStateOf(false) }
                 val songNow = !Playing.isPodcast && !Playing.isRadio
                 if (adding) ListUi.AddBox("this song", listOf(Playing.currentId), onAdded = { say("Added to " + it) }) { adding = false }
+                CastButton(44.dp, round = true)
                 SmallIcon(KueSettings.Icons.EQUALISER, "Sound", Sound.profile(Sound.kindOf(Playing.currentId)).let { it.eqOn || it.bass > 0 || it.surround > 0 || it.louder > 0 }) { tool = "sound" }
                 if (!Playing.isRadio) SmallIcon(KueSettings.Icons.QUEUE, "Up next", false) { tool = "queue" }
                 if (songNow) {

@@ -112,7 +112,14 @@ class PlaybackService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         // A library the car's screen can browse (Android Auto), as well as the player (Kevin, 26 November 2026).
-        session = MediaLibraryService.MediaLibrarySession.Builder(this, player, CarLibrary(this)).setSessionActivity(open).build()
+        // Casting to a TV or speaker (Kevin, 30 November 2026): one player that plays here, and moves the music to the
+        // TV when one is picked and back when it is let go, from where it had got to. Without Google's cast kit on the
+        // phone it is the phone's player alone.
+        val both: Player = runCatching {
+            val remote = androidx.media3.cast.RemoteCastPlayer.Builder(this).setMediaItemConverter(CastItems).build()
+            androidx.media3.cast.CastPlayer.Builder(this).setLocalPlayer(player).setRemotePlayer(remote).build()
+        }.getOrElse { Scanner.note("casting not ready: " + it.javaClass.simpleName + " " + it.message); player }
+        session = MediaLibraryService.MediaLibrarySession.Builder(this, both, CarLibrary(this)).setSessionActivity(open).build()
     }
 
     private var effects: Sound.Effects? = null
