@@ -249,7 +249,7 @@ object BookUi {
             launch { audio = runCatching { Books.librivox(asked) }.getOrDefault(emptyList()) }
             launch { ebooks = runCatching { Books.gutenberg(asked) }.getOrDefault(emptyList()) }
         }
-        val add = { f: Books.Free ->
+        val add: (Books.Free) -> Unit = { f ->
             adding = f.key
             problem = ""
             scope.launch {
