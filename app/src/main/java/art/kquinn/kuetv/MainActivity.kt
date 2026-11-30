@@ -6690,8 +6690,10 @@ private fun HomeCard(
     Column(modifier.onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }.press(onClick, onHold)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(ratio).scale(if (focused) 1.05f else 1f).clip(shape)
-                .then(if (fill != null) Modifier.background(fill) else Modifier.background(Looks.faint))
-                .then(if (focused) Modifier.border(3.dp, Accent, shape) else Modifier),
+                // The same Kue box as the tiles and KueSounds' boxes (Kevin, 30 November 2026: "check colours and shades
+                // match between the apps"); it was a grey wash.
+                .then(if (fill != null) Modifier.background(fill) else Modifier.background(Brush.verticalGradient(listOf(Looks.nowCell, Panel))))
+                .then(if (focused) Modifier.border(3.dp, Accent, shape) else if (fill == null) Modifier.border(1.dp, Soft.copy(alpha = 0.45f), shape) else Modifier),
             contentAlignment = Alignment.Center,
         ) { picture() }
         if (bar != null) {
@@ -6794,12 +6796,12 @@ private fun Tile(
             .scale(if (focused) 1.06f else 1f)
             .clip(RoundedCornerShape(16.dp))
             .focusRing(focused, RoundedCornerShape(16.dp))
-            // The Kue box (Kevin, 30 November 2026, the same in every Kue app): a fade from a lighter shade at the top
-            // down to the panel, with a thin edge. Yellow when the remote is on it, as before.
+            // The Kue box (Kevin, 30 November 2026, the same in every Kue app): a fade from the raised shade (#263A63 in
+            // the Kue blue look, as in KueSounds) down to the panel, with the thin edge. Yellow when the remote is on it.
             .then(
                 if (focused) Modifier.background(Accent)
-                else Modifier.background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(Panel, Color.White, 0.10f), Panel)))
-                    .border(1.dp, Soft.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
+                else Modifier.background(Brush.verticalGradient(listOf(Looks.nowCell, Panel)))
+                    .border(1.dp, Soft.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
             )
             .onFocusChanged { focused = it.isFocused }
             .press(onClick, onHold)
