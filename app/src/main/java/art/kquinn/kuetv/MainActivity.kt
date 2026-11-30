@@ -6785,7 +6785,13 @@ private fun Tile(
             .scale(if (focused) 1.06f else 1f)
             .clip(RoundedCornerShape(16.dp))
             .focusRing(focused, RoundedCornerShape(16.dp))
-            .background(if (focused) Accent else Panel)
+            // The Kue box (Kevin, 30 November 2026, the same in every Kue app): a fade from a lighter shade at the top
+            // down to the panel, with a thin edge. Yellow when the remote is on it, as before.
+            .then(
+                if (focused) Modifier.background(Accent)
+                else Modifier.background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(Panel, Color.White, 0.10f), Panel)))
+                    .border(1.dp, Soft.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
+            )
             .onFocusChanged { focused = it.isFocused }
             .press(onClick, onHold)
             .padding(12.dp),
