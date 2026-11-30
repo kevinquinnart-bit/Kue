@@ -120,6 +120,26 @@ class PlaybackService : MediaLibraryService() {
             androidx.media3.cast.CastPlayer.Builder(this).setLocalPlayer(player).setRemotePlayer(remote).build()
         }.getOrElse { Scanner.note("casting not ready: " + it.javaClass.simpleName + " " + it.message); player }
         session = MediaLibraryService.MediaLibrarySession.Builder(this, both, CarLibrary(this)).setSessionActivity(open).build()
+        // Why the music stopped, in the report (Kevin, 30 November 2026: "music stops when put app in the background").
+        both.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady) return
+                val why = when (reason) {
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "pause pressed (in KueSounds, the pull-down, headphones or the car)"
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "another app took the sound"
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "headphones or Bluetooth taken off"
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "the TV or speaker it was cast to"
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "the end of the song"
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG -> "held off too long by the phone"
+                    else -> "reason $reason"
+                }
+                Scanner.note("music paused: $why")
+            }
+            override fun onPlaybackSuppressionReasonChanged(reason: Int) {
+                if (reason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) Scanner.note("music held off by the phone: reason $reason")
+            }
+            override fun onPlayerError(error: PlaybackException) { Scanner.note("music stopped: " + error.errorCodeName + " " + (error.message ?: "")) }
+        })
     }
 
     private var effects: Sound.Effects? = null
@@ -323,10 +343,12 @@ class PlaybackService : MediaLibraryService() {
     /** Swiping KueSounds away stops it only when nothing is playing. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
+        Scanner.note("KueSounds swiped away; music " + (if (player?.playWhenReady == true) "kept playing" else "not playing, player closed"))
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
     }
 
     override fun onDestroy() {
+        Scanner.note("player closed" + (if (session?.player?.playWhenReady == true) " while playing" else ""))
         tick.removeCallbacksAndMessages(null)
         Sound.onChange = null
         PlayPrefs.onChange = null
