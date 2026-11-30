@@ -69,7 +69,19 @@ object ReviewUi {
      */
     fun propose(item: Item, now: Map<FieldKey, String>, trying: (String) -> Unit): Covers.Lookup? {
         // Sort with AI's answer when it has one; else asked now when a key is set (Kevin, 28 November 2026).
-        AiSort.answerFor(item)?.takeIf { it.artist.isNotBlank() || it.album.isNotBlank() }?.let { return it }
+        val ai = AiSort.answerFor(item)?.takeIf { it.artist.isNotBlank() || it.album.isNotBlank() }
+        // A song is listened to as well: the AI goes by the file's names, so a wrong artist in the file stays wrong
+        // (Kevin, 30 November 2026: "She's In Love With The Boy" by "Faith Hill" got Faith Hill and no cover; it is
+        // Trisha Yearwood's, by its sound). When the sound names another artist, or the AI found no cover, the sound wins.
+        if (ai != null && item.album == null && (ai.big.isBlank() || ai.album.isBlank())) {
+            val t0 = item.songs.first()
+            val f = runCatching { SoundMatch.identifyAnywhere(t0) { trying(it) }.firstOrNull() }.getOrNull()
+            if (f != null && (!Covers.sameArtist(f.artist, ai.artist) || ai.big.isBlank())) {
+                trying("Finding where it first came out")
+                return Covers.firstRelease(Classical.withAlbumCover(Classical.adjust(Covers.Lookup(f.title, f.artist, f.albums.firstOrNull().orEmpty(), f.artist, f.year.take(4), 0, 0, f.genre, f.cover.orEmpty(), f.cover.orEmpty(), f.from), t0)), t0.title)
+            }
+        }
+        ai?.let { return it }
         if (AiSort.whose(AiSort.key).isNotEmpty()) {
             val s = runCatching { AiSort.ask(item, now, trying) }.getOrNull()
             if (s != null && (s.look.artist.isNotBlank() || s.look.album.isNotBlank())) {
