@@ -73,6 +73,15 @@ class MainActivity : ComponentActivity() {
         Vault.init(this)
         Library.init(this)
         Things.init(this)
+        // Android 13 and later: allow notices once, so the "KueVault is on" notice after an update can show, as in
+        // KueSounds (Kevin, 30 November 2026). Asked once only; warranty reminders still ask for themselves.
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            !getSharedPreferences("notices", MODE_PRIVATE).getBoolean("asked", false)
+        ) {
+            getSharedPreferences("notices", MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 33)
+        }
         Reminders.start(this)
         Incoming.take(intent)
         setContent {
