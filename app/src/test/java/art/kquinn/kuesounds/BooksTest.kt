@@ -1,0 +1,52 @@
+package art.kquinn.kuesounds
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Checks on Books' own reading of names, folders and the chapter list inside an .m4b. */
+class BooksTest {
+    @Test
+    fun authorAndTitleComeFromTheName() {
+        assertEquals("Stephen King" to "The Stand", Books.split("Stephen King - The Stand.m4b"))
+        assertEquals("" to "The Hobbit", Books.split("The Hobbit.epub"))
+    }
+
+    @Test
+    fun bookFoldersAreKnownByName() {
+        assertTrue(Books.isBookFolderName("Audiobooks"))
+        assertTrue(Books.isBookFolderName("Audio Books"))
+        assertTrue(Books.isBookFolderName("eBooks"))
+        assertFalse(Books.isBookFolderName("Albums"))
+    }
+
+    @Test
+    fun foldersInsideABookFolderAreBookFolders() {
+        val d = LibraryData(folders = listOf(Folder("a", "Audiobooks", null), Folder("b", "The Hobbit", "a"), Folder("c", "CD 1", "b"), Folder("m", "Music", null)))
+        assertEquals(setOf("a", "b", "c"), Books.bookFolders(d))
+    }
+
+    @Test
+    fun chapterTwoSortsBeforeChapterTen() {
+        val sorted = listOf("Chapter 10.mp3", "Chapter 2.mp3", "Chapter 1.mp3").sortedBy { Books.natural(it) }
+        assertEquals(listOf("Chapter 1.mp3", "Chapter 2.mp3", "Chapter 10.mp3"), sorted)
+    }
+
+    @Test
+    fun readsNerosChapterList() {
+        // Version 1, flags, 4 more bytes, 2 chapters: "Intro" at 0 and "One" at 90 s (in 100 ns steps).
+        val b = java.io.ByteArrayOutputStream()
+        b.write(byteArrayOf(1, 0, 0, 0, 0, 0, 0, 0, 2))
+        fun chapter(ms: Long, name: String) {
+            val t = ms * 10_000
+            for (k in 7 downTo 0) b.write(((t shr (8 * k)) and 0xFF).toInt())
+            b.write(name.length)
+            b.write(name.toByteArray())
+        }
+        chapter(0, "Intro")
+        chapter(90_000, "One")
+        val bytes = b.toByteArray()
+        assertEquals(listOf("Intro" to 0L, "One" to 90_000L), Books.parseChpl(bytes, 0, bytes.size))
+    }
+}

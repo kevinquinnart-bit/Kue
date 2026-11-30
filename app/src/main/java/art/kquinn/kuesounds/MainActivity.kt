@@ -74,6 +74,11 @@ class MainActivity : ComponentActivity() {
         Lyrics.init(this)
         PlayPrefs.init(this)
         Smart.init(this)
+        Books.init(this)
+        Stats.init(this)
+        Relax.init(this)
+        Alarm.init(this)
+        Meditate.init(this)
         SoundMatch.init(this)
         AiSort.init(this)
         Listen.init(this)
@@ -154,6 +159,11 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.action == android.content.Intent.ACTION_SEND && FixByHandUi.isOpen) {
             intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.let { FixByHandUi.sharedLink = it; return }
+        }
+        // A book opened with KueSounds from Files, the browser's downloads or an email (30 November 2026).
+        if (intent?.action == android.content.Intent.ACTION_VIEW && intent.data?.scheme == "content") {
+            val b = runCatching { Books.addFromPhone(intent.data!!) }.getOrNull()
+            if (b != null) { Ui.openBook = b.id; return }
         }
         val text = when (intent?.action) {
             android.content.Intent.ACTION_SEND -> intent.getStringExtra(android.content.Intent.EXTRA_TEXT)

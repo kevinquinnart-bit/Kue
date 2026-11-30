@@ -221,6 +221,8 @@ object Fixer {
                 val key = next() ?: break
                 albumsDone++
                 val al = Library.albums(Scanner.data.tracks).firstOrNull { it.key == key } ?: continue  // fresh, not the screens' copy
+                // Never an audiobook's files: they belong to Books, not the music (30 November 2026).
+                if (Books.bookFolders(Scanner.data).let { f -> al.tracks.any { Books.isBookTrack(it, f) } }) continue
                 // A single of its own has no catalogue record: no list of songs, and no cover (the compilation's comes out).
                 val own = key in Scanner.data.ownSingles && key !in Scanner.data.releases
                 val songs = al.tracks.filter { Tagger.canFix(Library.realName(it)) && needsWrite(it, al) && (retrying || !stuck(it)) }

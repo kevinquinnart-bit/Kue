@@ -93,9 +93,10 @@ object Smart {
 
     /** A song started playing: counted, with when. Called by the player. */
     fun played(id: String) {
-        if (!::app.isInitialized || id.startsWith("pod:") || id.startsWith("radio:") || id.isEmpty()) return
+        if (!::app.isInitialized || id.startsWith("pod:") || id.startsWith("radio:") || id.startsWith(Books.PREFIX) || id.startsWith("relax:") || id.isEmpty()) return
         val (n, _) = playsOf(id)
         plays().edit().putString(id, (n + 1).toString() + "|" + System.currentTimeMillis()).apply()
+        Stats.note(id)
     }
 
     /** How many times a song has been played, and when last (0 when never). */

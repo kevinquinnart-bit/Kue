@@ -38,6 +38,8 @@ class PlaybackService : MediaLibraryService() {
         Podcasts.init(this)
         PlayPrefs.init(this)
         Smart.init(this)
+        Books.init(this)
+        Stats.init(this)
         // The car can start KueSounds' player with the app closed: the playlists and favourites are read in here too.
         runCatching { Sync.init(this) }
         val upstream = OkHttpDataSource.Factory(Drive.http)
@@ -65,6 +67,9 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        // Gapless (Kevin, 30 November 2026): the next song is fetched and readied while this one plays, so it starts the
+        // moment this one ends even when it comes from the Drive.
+        runCatching { player.preloadConfiguration = ExoPlayer.PreloadConfiguration(30_000_000L) }
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 val cause = error.cause
@@ -90,6 +95,7 @@ class PlaybackService : MediaLibraryService() {
             }
         })
         listenToPodcasts(player)
+        listenToBooks(player)
         listenForSound(player)
         listenForPlaces(player)
         listenForHeadphones(player)
@@ -334,6 +340,36 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED && current.startsWith("pod:")) Podcasts.setPlayed(current.removePrefix("pod:"), true)
+            }
+        })
+    }
+
+    /** Keeps each audiobook's place every 10 seconds and on pause, and marks it finished at its end (30 November 2026). */
+    private fun listenToBooks(player: ExoPlayer) {
+        fun idOf(m: String) = m.removePrefix(Books.PREFIX).substringBeforeLast('|')
+        fun partOf(m: String) = m.substringAfterLast('|').toIntOrNull() ?: 0
+        val keep = object : Runnable {
+            override fun run() {
+                val m = player.currentMediaItem?.mediaId.orEmpty()
+                if (m.startsWith(Books.PREFIX) && player.isPlaying) Books.keepListening(idOf(m), partOf(m), player.currentPosition)
+                tick.postDelayed(this, 10_000)
+            }
+        }
+        tick.postDelayed(keep, 10_000)
+        player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                val m = player.currentMediaItem?.mediaId.orEmpty()
+                if (!isPlaying && m.startsWith(Books.PREFIX) && player.playbackState != Player.STATE_ENDED) Books.keepListening(idOf(m), partOf(m), player.currentPosition)
+            }
+
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                val m = mediaItem?.mediaId.orEmpty()
+                if (m.startsWith(Books.PREFIX) && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) Books.keepListening(idOf(m), partOf(m), 0L)
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                val m = player.currentMediaItem?.mediaId.orEmpty()
+                if (state == Player.STATE_ENDED && m.startsWith(Books.PREFIX) && !player.hasNextMediaItem()) Books.finished(idOf(m))
             }
         })
     }

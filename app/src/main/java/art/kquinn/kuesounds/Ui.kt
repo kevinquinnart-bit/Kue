@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -140,6 +141,19 @@ sealed class Screen {
     data class PlaylistPage(val id: String) : Screen()
     /** YouTube's player. [tries]: found videos for a song, tried in turn when one can't play inside KueSounds. */
     data class YouTubePlayer(val url: String, val tries: List<String> = emptyList(), val name: String = "") : Screen()
+    /** Books: Continue, Library and Browse (30 November 2026). */
+    data object Books : Screen()
+    data class BookPage(val id: String) : Screen()
+    /** An ebook open for reading; [aloud]: start reading it aloud. */
+    data class Reader(val id: String, val aloud: Boolean = false) : Screen()
+    /** Most played songs, artists and genres. */
+    data object Stats : Screen()
+    /** Sleep, Relax, Focus or Meditation ([part]). */
+    data class Relax(val part: String) : Screen()
+    data object WakeUp : Screen()
+    data object Car : Screen()
+    /** Find a song by words remembered from it. */
+    data object LyricsFind : Screen()
 }
 
 /** The parts of the music, shown under Music (Kevin, 25 November 2026: all music under one category). */
@@ -163,6 +177,9 @@ object Ui {
 
     /** A link shared to KueSounds from another app, to open. */
     var sharedLink by mutableStateOf<String?>(null)
+
+    /** A book opened with KueSounds from another app, to open. */
+    var openBook by mutableStateOf<String?>(null)
 
     /** A song's video found by Watch it on YouTube, to open in KueSounds' own YouTube player. */
     var watch by mutableStateOf<Screen.YouTubePlayer?>(null)
@@ -347,6 +364,14 @@ object Ui {
             for (i in 1 until stack.size) kept.removeState(keyAt(i, stack[i]))
             stack = listOf(stack.first())
         }) else null
+        // A book opened with KueSounds from another app: straight into it.
+        val bookAsked = openBook
+        LaunchedEffect(bookAsked) {
+            if (bookAsked == null) return@LaunchedEffect
+            openBook = null
+            val b = Books.get(bookAsked) ?: return@LaunchedEffect
+            go(if (b.audio) Screen.BookPage(b.id) else Screen.Reader(b.id))
+        }
         val wanted = watch
         LaunchedEffect(wanted) {
             if (wanted == null) return@LaunchedEffect
@@ -381,11 +406,19 @@ object Ui {
                     is Screen.EpisodePage -> PodUi.EpisodePage(s.id, back, go)
                     is Screen.PlaylistPage -> ListUi.Page(s.id, back, go)
                     is Screen.YouTubePlayer -> OnlineUi.YouTubePlayer(s.url, back, s.tries, s.name)
+                    Screen.Books -> BookUi.Home(back, go)
+                    is Screen.BookPage -> BookUi.Page(s.id, back, go)
+                    is Screen.Reader -> BookUi.Reader(s.id, s.aloud, back)
+                    Screen.Stats -> StatsUi.Page(back, go)
+                    is Screen.Relax -> RelaxUi.Page(s.part, back, go)
+                    Screen.WakeUp -> AlarmUi.Page(back)
+                    Screen.Car -> CarUi.Page(back, go)
+                    Screen.LyricsFind -> LyricsFindUi.Page(back, go)
                 }
                 }
                 }
             }
-            if (stack.last() != Screen.NowPlaying && Playing.active) MiniPlayer { go(Screen.NowPlaying) }
+            if (stack.last() != Screen.NowPlaying && stack.last() !is Screen.Reader && stack.last() != Screen.Car && Playing.active) MiniPlayer { go(Screen.NowPlaying) }
         }
     }
 
@@ -450,6 +483,9 @@ object Ui {
         }
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                // The K and the name with the icons show on the front page and while searching; a section's own page has
+                // its back arrow, name and cross instead (Kevin's mock-up, 30 November 2026).
+                if (landing || searching || query.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // The K and the name take you home: Albums, nothing searched (Kevin, 25 November 2026).
                     Row(
@@ -483,6 +519,7 @@ object Ui {
                     enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
                     exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)),
                 ) { FixPopup(go) { fixing = false } }
+                }
                 BackHandler(enabled = fixing) { fixing = false }
                 if (searching || query.isNotBlank()) SearchBox(query, focus = searching && query.isEmpty()) { query = it }
                 if (query.isBlank() && !landing) {
@@ -492,11 +529,28 @@ object Ui {
                     val inMusic = tab in musicViews
                     // The row of Music, Podcasts, Radio... is gone: those are the landing page's boxes now. Outside Music, the
                     // part's name, with Back to the landing page.
-                    if (!inMusic) Row(verticalAlignment = Alignment.CenterVertically) {
-                        RoundButton(Glyph.BACK, "Back to the start", 40.dp) { landing = true }
-                        Spacer(Modifier.width(12.dp))
-                        Words(tab.label, 22, bold = true)
+                    // The section's top: back, its name, search and the cross; then its header box (Kevin's mock-up).
+                    val nf = { x: Int -> String.format("%,d", x) }
+                    val head: Pair<String, String> = when (tab) {
+                        Tab.SONGS -> KueSettings.Icons.MUSIC to nf(Scanner.view.songs.size) + " songs · " + nf(Scanner.view.albums.size) + " albums"
+                        Tab.ALBUMS -> SongIcons.ALBUM to nf(Scanner.view.albums.size) + " albums"
+                        Tab.ARTISTS -> KueSettings.Icons.PERSON to nf(Scanner.view.artists.size) + " artists"
+                        Tab.GENRES -> KueSettings.Icons.GENRE to "Your music by its kind"
+                        Tab.COMPOSERS -> KueSettings.Icons.COMPOSER to "Who wrote it"
+                        Tab.PLAYLISTS -> KueSettings.Icons.PLAYLIST to remember(Sync.entries) { Playlists.all().size }.let { if (it == 0) "Make your first playlist" else nf(it) + if (it == 1) " playlist" else " playlists" }
+                        Tab.FAVOURITES -> KueSettings.Icons.STAR to remember(Sync.entries) { Sync.favouriteIds().size }.let { nf(it) + if (it == 1) " song" else " songs" }
+                        Tab.ON_PHONE -> KueSettings.Icons.PHONE to "Saved to play with no internet"
+                        Tab.FOLDERS -> MoreIcons.FOLDER to "As they are in your Drive"
+                        Tab.PODCASTS -> KueSettings.Icons.MIC to remember(Podcasts.shows, Podcasts.episodes) { Podcasts.shows.sumOf { Podcasts.unplayedCount(it.feed) } }.let { n ->
+                            if (Podcasts.shows.isEmpty()) "Find a show" else nf(Podcasts.shows.size) + " shows" + if (n > 0) " · " + nf(n) + " new episodes" else "" }
+                        Tab.RADIO -> KueSettings.Icons.RADIO to "Live stations"
+                        Tab.SPOTIFY -> KueSettings.Icons.MUSIC to if (SpotifyLink.connected) "Connected" else "Not linked yet"
+                        Tab.YOUTUBE -> KueSettings.Icons.VIDEO to "Music videos"
                     }
+                    Front.SectionTop(head.first, tab.label, head.second, back = { landing = true }, header = true, extra = {
+                        TopIcon(KueSettings.Icons.SEARCH, "Search songs, artists, albums") { searching = true }
+                        Spacer(Modifier.width(6.dp))
+                    })
                     // Under Music: its parts, and how the one showing is laid out.
                     if (inMusic) Row(verticalAlignment = Alignment.CenterVertically) {
                         // The parts chosen in Settings (CloudPlayer's "navigation drawer: show or hide items"), in his order.
@@ -556,61 +610,58 @@ object Ui {
         }
     }
 
-    /** The landing page's boxes, two to a row, each with its drawn icon, its name and what is in it. */
+    /**
+     * The front page (Kevin's mock-up, 30 November 2026): the carry-on card, then Listen, Discover and Experience, each
+     * box saying what is in it, and Settings.
+     */
     @Composable
     private fun Landing(go: (Screen) -> Unit, open: (Tab) -> Unit) {
         val data = Scanner.data
         val view = Scanner.view
         val n = { x: Int -> String.format("%,d", x) }
-        val songs = data.tracks.size
+        val songs = view.songs.size
         val lists = remember(Sync.entries) { Playlists.all().size }
         val favs = remember(Sync.entries) { Sync.favouriteIds().size }
         val newEpisodes = remember(Podcasts.shows, Podcasts.episodes) { Podcasts.shows.sumOf { Podcasts.unplayedCount(it.feed) } }
         val toCheck = remember(data, view) { Scanner.left(view, data).total }
-        val music = Tab.entries.firstOrNull { it.name == PlayPrefs.startPart && it != Tab.PLAYLISTS && it != Tab.FAVOURITES } ?: Tab.SONGS
-        class Spot(val name: String, val icon: String, val line: String, val go: () -> Unit)
-        val spots = listOf(
-            Spot("Music", KueSettings.Icons.MUSIC, if (songs == 0) "Looking in your Drive" else n(songs) + " songs · " + n(view.albums.size) + " albums") { open(music) },
-            Spot("Playlists", KueSettings.Icons.PLAYLIST, if (lists == 0) "Make your first" else n(lists) + if (lists == 1) " playlist" else " playlists") { open(Tab.PLAYLISTS) },
-            Spot("Favourites", KueSettings.Icons.STAR, if (favs == 0) "Tap the heart on a song" else n(favs) + if (favs == 1) " song" else " songs") { open(Tab.FAVOURITES) },
-            Spot("Podcasts", KueSettings.Icons.MIC, when {
+        @Suppress("UNUSED_VARIABLE") val seenBooks = Books.changes
+        val books = Books.books
+        val music = Tab.entries.firstOrNull { it.name == PlayPrefs.startPart && it in musicViews && it != Tab.PLAYLISTS && it != Tab.FAVOURITES && it != Tab.ALBUMS } ?: Tab.SONGS
+        val S = Front::Spot
+        val listen = listOf(
+            S("Music", KueSettings.Icons.MUSIC, if (songs == 0) "Looking in your Drive" else n(songs) + " songs", false) { open(music) },
+            S("Albums", SongIcons.ALBUM, if (view.albums.isEmpty()) "Browse your albums" else n(view.albums.size) + " albums", false) { open(Tab.ALBUMS) },
+            S("Playlists", KueSettings.Icons.PLAYLIST, if (lists == 0) "Make your first" else n(lists) + if (lists == 1) " playlist" else " playlists", false) { open(Tab.PLAYLISTS) },
+            S("Favourites", KueSettings.Icons.STAR, if (favs == 0) "Tap the heart on a song" else n(favs) + if (favs == 1) " song" else " songs", false) { open(Tab.FAVOURITES) },
+            S("Podcasts", KueSettings.Icons.MIC, when {
                 Podcasts.shows.isEmpty() -> "Find a show"
                 newEpisodes > 0 -> n(newEpisodes) + " new episodes"
                 else -> n(Podcasts.shows.size) + " shows, all heard"
-            }) { open(Tab.PODCASTS) },
-            Spot("Radio", KueSettings.Icons.RADIO, "Live stations") { open(Tab.RADIO) },
-            Spot("Spotify", KueSettings.Icons.MUSIC, if (SpotifyLink.connected) "Connected" else "Not linked yet") { open(Tab.SPOTIFY) },
-            Spot("YouTube", KueSettings.Icons.VIDEO, "Music videos") { open(Tab.YOUTUBE) },
-            Spot("Settings", KueSettings.Icons.GEAR, if (toCheck > 0) n(toCheck) + " files to check" else "Version " + BuildConfig.VERSION_NAME) { go(Screen.Settings) },
+            }, false) { open(Tab.PODCASTS) },
+            S("Radio", KueSettings.Icons.RADIO, "Live stations", false) { open(Tab.RADIO) },
+            S("Books", MoreIcons.BOOK, when {
+                books.isEmpty() -> "Audiobooks and ebooks"
+                else -> n(books.count { it.audio }) + " audiobooks · " + n(books.count { !it.audio }) + " to read"
+            }, false) { go(Screen.Books) },
         )
-        // The boxes sit in the middle of the space under the top bar; when the mini player comes in at the bottom they
-        // move up to make room, and scroll only if there is no room at all (Kevin, 30 November 2026: "very tight to the
-        // top header... centred until the bottom row appears").
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        val room = maxHeight
-        Column(
-            Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).heightIn(min = room)
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp).animateContentSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        ) {
-            for (row in spots.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (sp in row) Column(
-                    Modifier.weight(1f).height(128.dp).then(with(KueSettings) { Modifier.kueBox(look) })
-                        .clickable(onClickLabel = sp.name, onClick = sp.go).padding(14.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(K.Page.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
-                        KueSettings.Icon(sp.icon, 24.dp, K.Accent, 2f)
-                    }
-                    Column {
-                        Words(sp.name, 18, bold = true)
-                        Words(sp.line, 13, if (sp.name == "Settings" && toCheck > 0) K.Accent else K.Soft, lines = 2)
-                    }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-        }
+        val discover = listOf(
+            S("Name that song", SongIcons.WAVE, "Listen, or what's playing", false) { go(Screen.NameSong) },
+            S("Find by the words", MoreIcons.FIND_WORDS, "Songs from words you remember", false) { go(Screen.LyricsFind) },
+            S("Most played", MoreIcons.CHART, "Your top songs, artists, genres", false) { go(Screen.Stats) },
+            S("Spotify", KueSettings.Icons.MUSIC, if (SpotifyLink.connected) "Connected" else "Not linked yet", false) { open(Tab.SPOTIFY) },
+            S("YouTube", KueSettings.Icons.VIDEO, "Music videos", false) { open(Tab.YOUTUBE) },
+        )
+        val experience = listOf(
+            S("Sleep", MoreIcons.MOON, "Sounds to fall asleep to", false) { go(Screen.Relax("sleep")) },
+            S("Relax", MoreIcons.LEAF, "Nature, rain, sea, noise", false) { go(Screen.Relax("relax")) },
+            S("Focus", MoreIcons.FOCUS, "Sounds to work to, with a timer", false) { go(Screen.Relax("focus")) },
+            S("Meditation", MoreIcons.LOTUS, "A timer with bells", false) { go(Screen.Relax("meditate")) },
+            S("Sound", KueSettings.Icons.EQUALISER, "Equaliser and sound profiles", false) { settingsAt = "app|Sound profiles"; go(Screen.Settings) },
+            S("Wake-up music", MoreIcons.ALARM, Alarm.summary(), false) { go(Screen.WakeUp) },
+            S("Car mode", MoreIcons.CAR, "Big buttons for driving", false) { go(Screen.Car) },
+        )
+        val settings = S("Settings", KueSettings.Icons.GEAR, if (toCheck > 0) n(toCheck) + " music files to check" else "Version " + BuildConfig.VERSION_NAME, toCheck > 0) { go(Screen.Settings) }
+        Front.Page(listen, discover, experience, settings, go)
     }
 
     @Composable
@@ -672,12 +723,12 @@ object Ui {
                             }
                         }
                         .height(34.dp).clip(RoundedCornerShape(17.dp))
-                        .background(if (on || held) K.Raised else Color.Transparent)
+                        .background(if (held) K.Raised else if (on) K.KueBlue else Color.Transparent)
                         .border(1.dp, if (held) K.Accent else if (on) Color.Transparent else K.Raised, RoundedCornerShape(17.dp))
                         .semantics { contentDescription = t.label }
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
-                ) { Words(t.label, 14, if (on) K.Accent else K.Soft, bold = on) }
+                ) { Words(t.label, 14, if (held) K.Accent else if (on) K.Page else K.Soft, bold = on) }
             }
         }
     }
@@ -1302,7 +1353,7 @@ object Ui {
      * a tap outside or a pull down closes it.
      */
     @Composable
-    private fun HoldBox(title: String, below: String, onClose: () -> Unit, choices: @Composable () -> Unit) {
+    internal fun HoldBox(title: String, below: String, onClose: () -> Unit, choices: @Composable () -> Unit) {
         Dialog(onDismissRequest = onClose) {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(18.dp),
@@ -2592,6 +2643,13 @@ object Ui {
 
     @Composable
     private fun MiniPlayer(open: () -> Unit) {
+        var miniFraction by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                miniFraction = if (Playing.durationMs > 0 && !Playing.isRadio) (Playing.positionMs().toFloat() / Playing.durationMs).coerceIn(0f, 1f) else 0f
+                kotlinx.coroutines.delay(1000)
+            }
+        }
         // Swipe it left or right to stop and close it; swipe up to open the player (Kevin, 26 November 2026).
         val scope = rememberCoroutineScope()
         val slide = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -2612,7 +2670,12 @@ object Ui {
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(onDragStart = { rise = 0f }, onDragEnd = { if (rise < -60f) open() }) { change, dy -> change.consume(); rise += dy }
                 }
-                .clip(RoundedCornerShape(14.dp)).background(K.Raised)
+                .then(with(KueSettings) { Modifier.kueBox(look, 16.dp) })
+                .drawBehind {
+                    // How far through, a thin cyan line along the bottom (Kevin's mock-up, 30 November 2026).
+                    val f = miniFraction
+                    if (f > 0f) drawRect(K.KueBlue, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 3.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width * f, 3.dp.toPx()))
+                }
                 .clickable(onClick = open).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -2688,7 +2751,7 @@ object Ui {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val side = if (maxWidth < maxHeight) maxWidth else maxHeight
                 val slide = remember { androidx.compose.animation.core.Animatable(0f) }
-                val swipes = !Playing.isRadio && !Playing.isPodcast
+                val swipes = !Playing.isRadio && !Playing.isPodcast && !Playing.isBook && !Playing.isRelax
                 // Karaoke takes the whole space, not just the square, so the words are big enough to read (Kevin, 26 Nov).
                 @Suppress("UNUSED_VARIABLE") val seenKaraokeSize = PlayPrefs.changes
                 val karaoke = PlayPrefs.lyricsOnCover && swipes
@@ -2745,7 +2808,7 @@ object Ui {
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val fav = Sync.isFavourite(Playing.currentId)
                 var adding by remember { mutableStateOf(false) }
-                val songNow = !Playing.isPodcast && !Playing.isRadio
+                val songNow = !Playing.isPodcast && !Playing.isRadio && !Playing.isBook && !Playing.isRelax
                 if (adding) ListUi.AddBox("this song", listOf(Playing.currentId), onAdded = { say("Added to " + it) }) { adding = false }
                 CastButton(44.dp, round = true)
                 SmallIcon(KueSettings.Icons.EQUALISER, "Sound", Sound.profile(Sound.kindOf(Playing.currentId)).let { it.eqOn || it.bass > 0 || it.surround > 0 || it.louder > 0 }) { tool = "sound" }
@@ -2822,6 +2885,8 @@ object Ui {
                 "lyrics" -> Scanner.data.tracks.firstOrNull { it.id == Playing.currentId }?.let { LyricsBox(it) { tool = "" } } ?: run { tool = "" }
             }
             if (Playing.isRadio) OnlineUi.RadioControls() else
+            if (Playing.isBook) BookUi.Controls() else
+            if (Playing.isRelax) RelaxUi.Controls() else
             if (Playing.isPodcast) PodUi.Controls() else
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Control(Glyph.SHUFFLE, "Shuffle", 44.dp, if (Playing.shuffle) K.Accent else K.Soft) {

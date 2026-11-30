@@ -1,0 +1,235 @@
+package art.kquinn.kuesounds
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+
+/** The Wake-up music page: on or off, the time, the days, what to wake to, and how slowly it rises. */
+object AlarmUi {
+    private val look get() = Ui.look
+
+    @Composable
+    fun Page(back: () -> Unit) {
+        val ctx = LocalContext.current
+        Alarm.init(ctx)
+        var s by remember { mutableStateOf(Alarm.read(ctx)) }
+        val save = { n: Alarm.Plan -> s = n; Alarm.write(ctx, n) }
+        val next = Alarm.next(s)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Front.SectionTop(MoreIcons.ALARM, "Wake-up music", if (!s.on) "Off" else "Next: " + java.text.SimpleDateFormat("EEEE HH:mm", java.util.Locale.UK).format(java.util.Date(next)), back)
+            KueSettings.Toggle("Wake me with music", "Starts quiet and rises. With no internet, birdsong plays instead, so it never stays silent.", s.on, look) {
+                save(Alarm.Plan(it, s.hour, s.minute, s.days, s.what, s.fade))
+            }
+            if (s.on && !Alarm.canRing(ctx)) Front.LinkRow(MoreIcons.ALARM, "Let KueSounds set alarms", "Android asks once. Without it the alarm can't go off on time.", tint = K.Accent) {
+                if (Build.VERSION.SDK_INT >= 31) runCatching {
+                    ctx.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            // The time: big, with buttons either side of the hour and minutes.
+            Row(Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueHero(look) }).padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Stepper(String.format("%02d", s.hour), "hour", { save(Alarm.Plan(s.on, (s.hour + 23) % 24, s.minute, s.days, s.what, s.fade)) }) { save(Alarm.Plan(s.on, (s.hour + 1) % 24, s.minute, s.days, s.what, s.fade)) }
+                Ui.Words(":", 48, bold = true, modifier = Modifier.padding(horizontal = 8.dp))
+                Stepper(String.format("%02d", s.minute), "minutes", { save(Alarm.Plan(s.on, s.hour, (s.minute + 55) % 60, s.days, s.what, s.fade)) }) { save(Alarm.Plan(s.on, s.hour, (s.minute + 5) % 60, s.days, s.what, s.fade)) }
+            }
+            KueSettings.GroupLabel("Days", look)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((i, d) in Alarm.dayNames.withIndex()) {
+                    val on = s.days and (1 shl i) != 0
+                    KueSettings.SubChip(d.take(2), on, look, Modifier.weight(1f)) { save(Alarm.Plan(s.on, s.hour, s.minute, s.days xor (1 shl i), s.what, s.fade)) }
+                }
+            }
+            Ui.Words(Alarm.daysWords(s.days) + if (s.days == 0) ": goes off once, then turns itself off" else "", 13, K.Soft)
+            KueSettings.GroupLabel("Wake to", look)
+            val lists = remember { Playlists.all() }
+            val options = Alarm.choices + lists.map { ("playlist:" + it.id) to ("Playlist: " + it.name) }
+            for ((key, name) in options) Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (s.what == key) K.Raised else K.Panel).clickable(onClickLabel = name) {
+                    save(Alarm.Plan(s.on, s.hour, s.minute, s.days, key, s.fade))
+                }.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(18.dp).clip(CircleShape).background(if (s.what == key) K.KueBlue else K.Page))
+                Spacer(Modifier.width(12.dp))
+                Ui.Words(name, 15, if (s.what == key) K.Ink else K.Soft, bold = s.what == key)
+            }
+            KueSettings.GroupLabel("Rises over", look)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (f in listOf(15, 30, 60, 120, 300)) KueSettings.SubChip(if (f < 60) "$f s" else (f / 60).toString() + " min", s.fade == f, look) { save(Alarm.Plan(s.on, s.hour, s.minute, s.days, s.what, f)) }
+            }
+            Ui.Button("Try it now", main = false, modifier = Modifier.fillMaxWidth(), icon = MoreIcons.ALARM) { Alarm.ring(ctx) }
+            Ui.Words("The phone's music volume is raised to half if it is lower, and put back when you tap Stop.", 12, K.Soft, lines = 3)
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+
+    @Composable
+    private fun Stepper(value: String, what: String, down: () -> Unit, up: () -> Unit) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "Later $what", onClick = up), contentAlignment = Alignment.Center) { Ui.Words("+", 22, bold = true) }
+            Ui.Words(value, 56, bold = true)
+            Box(Modifier.size(48.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "Earlier $what", onClick = down), contentAlignment = Alignment.Center) { Ui.Words("−", 22, bold = true) }
+        }
+    }
+}
+
+/**
+ * Car mode (Kevin, 30 November 2026: "car and connected-device mode"): big buttons you can hit without looking, the
+ * screen kept on, a microphone to say what to play, and the quickest ways in to your music, books and podcasts. With
+ * Android Auto, the car's own screen shows KueSounds' library too (since 26 November 2026), now with Books.
+ */
+object CarUi {
+    @Composable
+    fun Page(back: () -> Unit, go: (Screen) -> Unit) {
+        val ctx = LocalContext.current
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = false }
+        }
+        var heard by remember { mutableStateOf("") }
+        val say = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+            val words = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (words.isNotBlank()) heard = Voice.play(words)
+        }
+        Column(Modifier.fillMaxSize().background(K.Page).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Ui.RoundButton(Glyph.BACK, "Leave car mode", 56.dp, onClick = back)
+                Spacer(Modifier.width(14.dp))
+                Ui.Words("Car mode", 26, bold = true, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(64.dp).clip(CircleShape).background(K.KueBlue).clickable(onClickLabel = "Say what to play") {
+                        runCatching {
+                            say.launch(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Say a song, artist, album, playlist or book"))
+                        }.onFailure { heard = "This phone has no speech service." }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) { KueSettings.Icon(KueSettings.Icons.MIC, 32.dp, K.Page, 2.4f) }
+            }
+            if (heard.isNotEmpty()) Ui.Words(heard, 16, K.KueBlue, lines = 2)
+            // What is playing, large.
+            Row(Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueHero(Ui.look) }).clickable { go(Screen.NowPlaying) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(96.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
+                    val art = Playing.artwork
+                    if (art != null) coil3.compose.AsyncImage(model = art, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else KueSettings.Icon(MoreIcons.CAR, 44.dp, K.Soft, 2f)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Ui.Words(Playing.title.ifEmpty { "Nothing playing" }, 22, bold = true, lines = 2)
+                    Ui.Words(Playing.artist, 17, K.Soft)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Big(if (Playing.isBook || Playing.isPodcast) "Back 30 seconds" else "Previous", 92.dp, K.Panel) {
+                    if (Playing.isBook || Playing.isPodcast) Ui.Words("−30", 26, bold = true) else Sign(Glyph.PREVIOUS, 40.dp, K.Ink)
+                }
+                Box(
+                    Modifier.size(120.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
+                    contentAlignment = Alignment.Center,
+                ) { Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 56.dp, K.Page) }
+                Big(if (Playing.isBook || Playing.isPodcast) "On 30 seconds" else "Next", 92.dp, K.Panel) {
+                    if (Playing.isBook || Playing.isPodcast) Ui.Words("+30", 26, bold = true) else Sign(Glyph.NEXT, 40.dp, K.Ink)
+                }
+            }
+            val favs = Sync.favouriteIds()
+            val songs = Scanner.view.songs
+            val book = Books.inProgress().firstOrNull { it.audio }
+            val episodes = Podcasts.inProgress()
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tile("Favourites", KueSettings.Icons.STAR, Modifier.weight(1f)) { songs.filter { it.id in favs }.ifEmpty { songs }.let { if (it.isNotEmpty()) Playing.play(it, 0, shuffled = true) } }
+                Tile("Shuffle all", KueSettings.Icons.MUSIC, Modifier.weight(1f)) { if (songs.isNotEmpty()) Playing.play(songs, 0, shuffled = true) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tile(if (book != null) "Carry on: " + book.title else "Books", MoreIcons.BOOK, Modifier.weight(1f)) { if (book != null) Playing.playBook(book) else go(Screen.Books) }
+                Tile(if (episodes.isNotEmpty()) "Carry on podcast" else "Podcasts", KueSettings.Icons.MIC, Modifier.weight(1f)) {
+                    if (episodes.isNotEmpty()) Playing.playEpisodes(episodes, 0) else go(Screen.Home)
+                }
+            }
+            Ui.Words("With Android Auto, KueSounds' music, playlists and books are on the car's own screen too.", 13, K.Soft, lines = 2)
+            @Suppress("UNUSED_VARIABLE") val c = ctx
+        }
+    }
+
+    @Composable
+    private fun Big(label: String, size: androidx.compose.ui.unit.Dp, colour: androidx.compose.ui.graphics.Color, content: @Composable () -> Unit) {
+        Box(
+            Modifier.size(size).clip(CircleShape).background(colour).clickable(onClickLabel = label) {
+                when {
+                    label.startsWith("Back") -> Playing.skip(-30_000)
+                    label.startsWith("On") -> Playing.skip(30_000)
+                    label == "Previous" -> Playing.previous()
+                    else -> Playing.next()
+                }
+            },
+            contentAlignment = Alignment.Center,
+        ) { content() }
+    }
+
+    @Composable
+    private fun Tile(name: String, icon: String, modifier: Modifier, onClick: () -> Unit) {
+        Row(
+            modifier.height(84.dp).then(with(KueSettings) { Modifier.kueBox(Ui.look) }).clickable(onClickLabel = name, onClick = onClick).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.Icon(icon, 32.dp, K.Accent, 2.2f)
+            Spacer(Modifier.width(12.dp))
+            Ui.Words(name, 18, bold = true, lines = 2)
+        }
+    }
+}
+
+/** "Play …" by voice: a playlist, a book, an artist, an album or a song, the best match first. */
+object Voice {
+    fun play(said: String): String {
+        val words = said.trim().removePrefix("play ").removePrefix("Play ").trim()
+        if (words.isEmpty()) return ""
+        val c = Catalogue.compact(words)
+        Playlists.all().firstOrNull { Catalogue.compact(it.name) == c }?.let { list ->
+            val byId = Scanner.view.songs.associateBy { it.id }
+            val tracks = list.ids.mapNotNull { byId[it] }
+            if (tracks.isNotEmpty()) { Playing.play(tracks, 0); return "Playing your playlist " + list.name }
+        }
+        Books.books.firstOrNull { it.audio && Catalogue.compact(it.title).contains(c) }?.let { Playing.playBook(it); return "Carrying on with " + it.title }
+        val view = Scanner.view
+        view.artists.firstOrNull { Catalogue.compact(it.name) == c }?.let { a ->
+            val songs = a.albums.flatMap { it.tracks }
+            if (songs.isNotEmpty()) { Playing.play(songs, 0, shuffled = true); return "Playing " + a.name }
+        }
+        view.albums.firstOrNull { Catalogue.compact(it.title) == c }?.let { al -> Playing.play(al.tracks, 0); return "Playing the album " + al.title }
+        val r = Library.search(words, view.songs, view.albums, view.artists)
+        r.songs.firstOrNull()?.let { t -> Playing.play(r.songs, 0); return "Playing " + t.title + " by " + t.artist }
+        r.albums.firstOrNull()?.let { al -> Playing.play(al.tracks, 0); return "Playing the album " + al.title }
+        r.artists.firstOrNull()?.let { a -> Playing.play(a.albums.flatMap { it.tracks }, 0, shuffled = true); return "Playing " + a.name }
+        return "Nothing found for \"" + said + "\""
+    }
+}

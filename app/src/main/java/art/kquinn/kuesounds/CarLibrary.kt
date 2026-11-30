@@ -68,10 +68,19 @@ class CarLibrary(private val context: Context) : MediaLibraryService.MediaLibrar
                 folder("fav", "Favourites"),
                 folder("recent", "Recently added"),
                 folder("playlists", "Playlists"),
+                folder("books", "Audiobooks"),
                 folder("albums", "Albums"),
                 folder("artists", "Artists"),
             )
             parent == "fav" -> favourites().map { song("fav", it) }
+            // Audiobooks, the one being listened to first; each carries on where it was left (30 November 2026).
+            parent == "books" -> (Books.inProgress().filter { it.audio } + Books.books.filter { it.audio }.sortedBy { Library.sortName(it.title) }).distinctBy { it.id }.map { b ->
+                MediaItem.Builder().setMediaId("carbook|" + b.id).setMediaMetadata(
+                    MediaMetadata.Builder().setTitle(b.title).setArtist(b.author).setSubtitle((Books.progress(b) * 100).toInt().toString() + "% heard")
+                        .setArtworkUri((Books.coverOf(b) as? File)?.let { shared(it) } ?: (Books.coverOf(b) as? String)?.let { Uri.parse(it) })
+                        .setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK).build(),
+                ).build()
+            }
             parent == "recent" -> recent().map { folder("album:" + code(it.key), it.title, Scanner.artFor(it), it.artist) }
             parent == "playlists" -> Playlists.all().map { folder("pl:" + it.id, it.name, subtitle = count(it.ids.size, "song")) }
             parent == "albums" -> view.albums.map { folder("album:" + code(it.key), it.title, Scanner.artFor(it), it.artist) }
@@ -149,6 +158,15 @@ class CarLibrary(private val context: Context) : MediaLibraryService.MediaLibrar
         mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         val one = mediaItems.singleOrNull()
+        // An audiobook from the car's list: all its chapters, from where it was left.
+        if (one != null && one.localConfiguration == null && one.mediaId.startsWith("carbook|")) {
+            val b = Books.get(one.mediaId.removePrefix("carbook|"))
+            if (b != null && b.parts.isNotEmpty()) {
+                val at = Books.place(b.id)
+                val part = if (at.done) 0 else at.part.coerceIn(0, b.parts.size - 1)
+                return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(b.parts.indices.map { Playing.bookItem(b, it) }, part, if (at.done) 0L else at.ms))
+            }
+        }
         if (one != null && one.localConfiguration == null) {
             val id = one.mediaId
             val asked = one.requestMetadata.searchQuery

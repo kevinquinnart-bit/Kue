@@ -166,7 +166,8 @@ object Sound {
     fun change(kind: Kind, edit: (Profile) -> Profile) = save(kind, edit(profile(kind)))
 
     /** Which profile a playing item takes: an episode or a radio station the podcast one, a song the music one. */
-    fun kindOf(mediaId: String): Kind = if (mediaId.startsWith("pod:") || mediaId.startsWith("radio:")) Kind.PODCASTS else Kind.MUSIC
+    // Books are spoken, so they take the podcasts and radio profile (30 November 2026).
+    fun kindOf(mediaId: String): Kind = if (mediaId.startsWith("pod:") || mediaId.startsWith("radio:") || mediaId.startsWith(Books.PREFIX)) Kind.PODCASTS else Kind.MUSIC
 
     /**
      * The gain for a frequency, in decibels, from the five bands: in a straight line between the two either side,

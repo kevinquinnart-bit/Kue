@@ -4,4 +4,7 @@
 <paths>
     <cache-path name="update" path="update/" />
     <files-path name="art" path="art/" />
+    <!-- Books: an EPUB sent to the Kindle app (30 November 2026). -->
+    <files-path name="books" path="books/" />
+    <cache-path name="bookcopies" path="." />
 </paths>

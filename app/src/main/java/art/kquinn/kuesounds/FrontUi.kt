@@ -1,0 +1,327 @@
+package art.kquinn.kuesounds
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+
+/** Drawn icons for KueSounds' newer parts, in the same 24-square line style as KueSettings.Icons. */
+object MoreIcons {
+    const val BOOK = "M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5c-3.5-.5-6.5 0-8.5 1.5zM12 6.5v13"
+    const val CHART = "M4 20h16M7 20v-6M12 20V7M17 20v-10"
+    const val MOON = "M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5zM17 3.5v3M15.5 5h3"
+    const val LEAF = "M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7"
+    const val WAVES = "M3 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0"
+    const val FOCUS = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12.6v-1.2"
+    const val LOTUS = "M12 19c-4 0-8-2-9-6 3 0 6 1 9 6zM12 19c4 0 8-2 9-6-3 0-6 1-9 6zM12 19c-2.5-3-2.5-9 0-13 2.5 4 2.5 10 0 13z"
+    const val ALARM = "M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 10v3.8l2.5 2M4 6.5l3-2.5M20 6.5l-3-2.5"
+    const val CAR = "M4 16v-4l2.2-5h11.6L20 12v4zM4 12h16M6 16v3h2.5v-3M15.5 16v3H18v-3M7.5 14h1M15.5 14h1"
+    const val FIND_WORDS = "M4 5h12M4 9.5h8M4 14h4M15 19a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17.6 17.6L21 21"
+    const val HEADPHONES = "M4 15v-3a8 8 0 0 1 16 0v3M4 15h3.5v5H4zM16.5 15H20v5h-3.5z"
+    const val BOOKMARK = "M7 4h10v16l-5-4-5 4z"
+    const val HISTORY = "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4.5l3 2"
+    const val DOWNLOAD = "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"
+    const val SPEED = "M4.5 16a8 8 0 1 1 15 0M12 15l4-5M12 15.5v.01"
+    const val CHAPTERS = "M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11"
+    const val TEXT = "M4 19L9 5l5 14M6 14h6M15 19l3-8 3 8M16 17h4"
+    const val READ_ALOUD = "M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"
+    const val SUN = "M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"
+    const val BELL = "M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"
+    const val RAIN = "M7 14a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 6.5a3.8 3.8 0 0 1 .5 7.5zM8 17l-1 3M12 17l-1 3M16 17l-1 3"
+    const val FIRE = "M12 21c-3.6 0-6-2.4-6-5.6 0-3.2 2.5-4.6 3.4-8.4 1.9 1.4 2.4 3 2.4 4.5 1-.6 1.6-1.6 1.8-3 2 1.6 2.4 4.3 2.4 6.9 0 3.2-2.4 5.6-6 5.6z"
+    const val WIND = "M3 8h11a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8a2.5 2.5 0 1 1-2.5 2.5"
+    const val BIRD = "M4 13c3 0 5-2 6-5 1.5 3 4 4.5 7 4.5l3-2-1 3c-1.5 3.5-5 5.5-9 5.5H6zM15 9.5h.01"
+    const val FOLDER = "M3 6h6l2 2h10v11H3z"
+    const val NOISE = "M3 12h2l1.5-5 2 10 2-12 2 14 2-11 2 8 1.5-4H21"
+}
+
+/**
+ * KueSounds' front page (Kevin, 30 November 2026, from his mock-up): a "carry on" card that swipes between what is
+ * playing, a podcast part-heard and the last song played, then the app in three parts. Listen: music, albums, playlists,
+ * radio, podcasts and books. Discover: naming a song, finding songs by their words, what you play most, Spotify and
+ * YouTube. Experience: sleep and relaxing sounds, the sound profiles and the other sound tools. Settings last.
+ */
+object Front {
+    /** One box on the front page: its icon, name, the line under it, and where it goes. */
+    class Spot(val name: String, val icon: String, val line: String, val warn: Boolean = false, val go: () -> Unit)
+
+    private val look get() = Ui.look
+
+    @Composable
+    fun Page(listen: List<Spot>, discover: List<Spot>, experience: List<Spot>, settings: Spot, go: (Screen) -> Unit) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CarryOn(go)
+            for ((label, spots) in listOf("Listen" to listen, "Discover" to discover, "Experience" to experience)) {
+                if (spots.isEmpty()) continue
+                Spacer(Modifier.height(2.dp))
+                KueSettings.GroupLabel(label, look)
+                Boxes(spots)
+            }
+            Spacer(Modifier.height(2.dp))
+            WideBox(settings)
+        }
+    }
+
+    /** Boxes two to a row; an odd last one takes the whole row. */
+    @Composable
+    fun Boxes(spots: List<Spot>) {
+        for (row in spots.chunked(2)) {
+            if (row.size == 1) WideBox(row[0])
+            else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { for (sp in row) Tall(sp, Modifier.weight(1f)) }
+        }
+    }
+
+    @Composable
+    private fun IconSquare(icon: String, size: Dp = 42.dp) {
+        Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(K.Page.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+            KueSettings.Icon(icon, size * 0.55f, K.Accent, 2f)
+        }
+    }
+
+    @Composable
+    private fun Tall(sp: Spot, modifier: Modifier) {
+        Column(
+            modifier.height(116.dp).then(with(KueSettings) { Modifier.kueBox(look) }).clickable(onClickLabel = sp.name, onClick = sp.go).padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                IconSquare(sp.icon)
+                Spacer(Modifier.weight(1f))
+                KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
+            }
+            Column {
+                Ui.Words(sp.name, 17, bold = true)
+                Ui.Words(sp.line, 12, if (sp.warn) K.Accent else K.Soft, lines = 2)
+            }
+        }
+    }
+
+    @Composable
+    fun WideBox(sp: Spot) {
+        Row(
+            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look) }).clickable(onClickLabel = sp.name, onClick = sp.go).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconSquare(sp.icon)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Ui.Words(sp.name, 17, bold = true)
+                Ui.Words(sp.line, 12, if (sp.warn) K.Accent else K.Soft, lines = 2)
+            }
+            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
+        }
+    }
+
+    /** One card of the carry-on strip. */
+    private class Card(val label: String, val title: String, val below: String, val art: Any?, val progress: () -> Float, val icon: String, val go: () -> Unit)
+
+    /**
+     * The card at the top: swipe between what is playing now, books and podcasts part-heard, and the last song played,
+     * each with how far through in cyan. With nothing to carry on, a welcome.
+     */
+    @Composable
+    fun CarryOn(go: (Screen) -> Unit) {
+        var tick by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
+        val cards = ArrayList<Card>()
+        @Suppress("UNUSED_VARIABLE") val t = tick
+        if (Playing.active) {
+            cards += Card(if (Playing.isPlaying) "Playing now" else "Paused", Playing.title, Playing.artist, Playing.artwork, {
+                if (Playing.durationMs > 0) (Playing.positionMs().toFloat() / Playing.durationMs).coerceIn(0f, 1f) else 0f
+            }, KueSettings.Icons.MUSIC) { go(Screen.NowPlaying) }
+        }
+        for (b in Books.inProgress().take(2)) {
+            if (Playing.currentId.startsWith(Books.PREFIX + b.id)) continue
+            cards += Card("Carry on reading or listening", b.title, b.author.ifEmpty { if (b.audio) "Audiobook" else "Book" }, Books.coverOf(b), { Books.progress(b) }, MoreIcons.BOOK) { go(Screen.BookPage(b.id)) }
+        }
+        val episodes = remember(Podcasts.episodes) { Podcasts.inProgress().take(2) }
+        for (e in episodes) {
+            if (Playing.currentId == e.id || Playing.currentId == "pod:" + e.id) continue
+            val show = Podcasts.showOf(e)
+            cards += Card("Carry on listening", e.title, show?.title.orEmpty(), e.art.ifEmpty { show?.art.orEmpty() }.ifEmpty { null }, {
+                if (e.durationSec > 0) (Podcasts.position(e.id) / 1000f / e.durationSec).coerceIn(0f, 1f) else 0f
+            }, KueSettings.Icons.MIC) { Playing.playEpisodes(episodes, episodes.indexOf(e)) }
+        }
+        if (!Playing.active) {
+            val last = remember(Scanner.data) { Stats.lastPlayed() }
+            if (last != null) cards += Card("Last played", last.title, last.artist, Scanner.artForTrack(last), { 0f }, KueSettings.Icons.MUSIC) {
+                Playing.play(listOf(last), 0)
+                go(Screen.NowPlaying)
+            }
+        }
+        if (cards.isEmpty()) {
+            Welcome()
+            return
+        }
+        val pager = androidx.compose.foundation.pager.rememberPagerState { cards.size }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.pager.HorizontalPager(pager, pageSpacing = 12.dp) { i ->
+                val c = cards.getOrNull(i) ?: return@HorizontalPager
+                Row(
+                    Modifier.fillMaxWidth().height(132.dp).then(with(KueSettings) { Modifier.kueHero(look) }).clickable(onClickLabel = c.title, onClick = c.go).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(104.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
+                        if (c.art != null) AsyncImage(model = c.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        else KueSettings.Icon(c.icon, 44.dp, K.Soft, 2f)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Ui.Words(c.label.uppercase(), 11, K.KueBlue, bold = true)
+                        Ui.Words(c.title, 17, bold = true, lines = 2)
+                        if (c.below.isNotEmpty()) Ui.Words(c.below, 13, K.Soft)
+                        val f = c.progress()
+                        if (f > 0f) {
+                            Spacer(Modifier.height(4.dp))
+                            Progress(f)
+                        }
+                    }
+                }
+            }
+            if (cards.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                for (i in cards.indices) {
+                    val on = i == pager.currentPage
+                    Box(Modifier.padding(horizontal = 3.dp).size(width = if (on) 18.dp else 7.dp, height = 7.dp).clip(CircleShape).background(if (on) K.KueBlue else K.Soft.copy(alpha = 0.4f)))
+                }
+            }
+        }
+    }
+
+    /** How far through: a thin cyan bar on a dark track. */
+    @Composable
+    fun Progress(f: Float, modifier: Modifier = Modifier) {
+        Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(K.Page.copy(alpha = 0.6f))) {
+            Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(K.KueBlue))
+        }
+    }
+
+    @Composable
+    private fun Welcome() {
+        Row(
+            Modifier.fillMaxWidth().height(132.dp).then(with(KueSettings) { Modifier.kueHero(look) }).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Ui.Words("Your music,", 22, bold = true)
+                Ui.Words("your way", 22, bold = true)
+                Ui.Words("Listen · Discover · Experience", 13, K.Soft)
+            }
+            KueSettings.Icon(MoreIcons.HEADPHONES, 72.dp, K.Accent, 1.6f)
+        }
+    }
+
+    /**
+     * The top of a section's page (Kevin's mock-up): the back arrow, the section's name and the cross, then the header
+     * box with its big icon, name and what is in it.
+     */
+    @Composable
+    fun SectionTop(icon: String, title: String, line: String, back: () -> Unit, close: () -> Unit = back, header: Boolean = true, extra: @Composable () -> Unit = {}) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Ui.RoundButton(Glyph.BACK, "Back", 40.dp, onClick = back)
+                Spacer(Modifier.width(12.dp))
+                Ui.Words(title, 22, bold = true, modifier = Modifier.weight(1f))
+                extra()
+                Ui.RoundButton(Glyph.CLOSE, "Close, back to the start", 40.dp, onClick = close)
+            }
+            if (header) Header(icon, title, line)
+        }
+    }
+
+    /** The header box alone: big icon, name, and the line under it. */
+    @Composable
+    fun Header(icon: String, title: String, line: String) {
+        Row(
+            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueHero(look) }).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.Icon(icon, 40.dp, K.Accent, 2f)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Ui.Words(title, 19, bold = true)
+                if (line.isNotEmpty()) Ui.Words(line, 13, K.Soft)
+            }
+        }
+    }
+
+    /** A row that goes somewhere (Kevin's mock-up: "Recently played ›"): icon, words, chevron, on a Kue box. */
+    @Composable
+    fun LinkRow(icon: String, title: String, below: String = "", tint: Color = K.Accent, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 16.dp) }).clickable(onClickLabel = title, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.Icon(icon, 24.dp, tint, 2f)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Ui.Words(title, 16, bold = true)
+                if (below.isNotEmpty()) Ui.Words(below, 12, K.Soft)
+            }
+            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
+        }
+    }
+
+    /** A search box for the newer pages: a magnifier, the words typed, a cross to clear; Search on the keyboard runs it. */
+    @Composable
+    fun Field(text: String, hint: String, onChange: (String) -> Unit, onSearch: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel)
+                .border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.Icon(KueSettings.Icons.SEARCH, 20.dp, K.Soft, 2f)
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f)) {
+                if (text.isEmpty()) Ui.Words(hint, 15, K.Soft)
+                androidx.compose.foundation.text.BasicTextField(
+                    value = text, onValueChange = onChange, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(K.Accent),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (text.isNotEmpty()) Box(Modifier.size(36.dp).clickable(onClickLabel = "Clear") { onChange(""); onSearch() }, contentAlignment = Alignment.Center) {
+                KueSettings.Icon(KueSettings.Icons.CROSS, 16.dp, K.Soft, 2f)
+            }
+            Box(Modifier.size(36.dp).clickable(onClickLabel = "Search", onClick = onSearch), contentAlignment = Alignment.Center) {
+                KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Accent, 2.2f)
+            }
+        }
+    }
+}

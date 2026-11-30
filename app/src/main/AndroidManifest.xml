@@ -9,6 +9,11 @@
     <!-- Saving songs to the phone and fixing the music files carry on with the screens closed. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Wake-up music (30 November 2026): an alarm at an exact time, over the lock screen, set again after a restart. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Set as ringtone: making a song the phone's ringtone (asked for once, on Android's own page). -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -37,6 +42,15 @@
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.apple.android.music" />
         <package android:name="com.apple.android.music.classical" />
+        <!-- Books (30 November 2026): the book apps KueSounds opens and sends to. -->
+        <package android:name="com.amazon.kindle" />
+        <package android:name="com.audible.application" />
+        <package android:name="com.google.android.apps.books" />
+        <package android:name="com.overdrive.mobile.android.libby" />
+        <package android:name="com.kobobooks.android" />
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application
@@ -68,6 +82,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- A book opened with KueSounds from Files, downloads or an email (30 November 2026). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/x-cbz" />
+                <data android:mimeType="audio/x-m4b" />
+            </intent-filter>
             <!-- A picture shared from the browser: the cover for the song open in Fix it by hand. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -95,6 +118,22 @@
 
         <!-- Hears back from the phone's installer when a newer KueSounds is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- Wake-up music: the screen over the lock screen, and Android's alarm, Stop, Snooze and restarts. -->
+        <activity
+            android:name=".WakeActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="art.kquinn.kuesounds.wake" />
+        <receiver android:name=".WakeReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- Android saying the update is on: a notice offers to open the app again. -->
         <receiver android:name=".UpdatedReceiver" android:exported="false">
             <intent-filter>

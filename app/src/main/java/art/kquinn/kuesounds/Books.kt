@@ -1,0 +1,641 @@
+package art.kquinn.kuesounds
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.google.gson.Gson
+import com.google.gson.JsonParser
+import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
+import java.io.File
+import java.io.RandomAccessFile
+
+/**
+ * Books (Kevin, 30 November 2026: "include audiobooks... fully featured book file reader and player, and integration with
+ * the top books apps"). Audiobooks and ebooks in your Drive, books added from the phone, free audiobooks from LibriVox
+ * and free ebooks from Project Gutenberg, each kept where you left it, with bookmarks.
+ *
+ * Kindle, Audible, Google Play Books, Spotify, Libby, BorrowBox and Kobo lock their books to their own apps, so those
+ * are opened in their own apps (see [Apps]). An EPUB can be sent to the Kindle app.
+ */
+object Books {
+    const val PREFIX = "book:"
+
+    /** One chapter or file of an audiobook. [src]: "drive:<id>", a web address, or a content:// file on the phone. */
+    data class Part(val title: String = "", val src: String = "", val ms: Long = 0, val startMs: Long = -1)
+
+    /**
+     * A book. [kind]: audio, epub, pdf, txt or cbz. [src]: where an ebook's file is (drive:<id>, a content:// file or a
+     * file path). [from]: Drive, Phone, LibriVox or Project Gutenberg.
+     */
+    data class Book(
+        val id: String = "", val title: String = "", val author: String = "", val kind: String = "audio", val src: String = "",
+        val parts: List<Part> = emptyList(), val cover: String = "", val about: String = "", val year: String = "",
+        val from: String = "", val added: Long = 0, val looked: Boolean = false,
+    ) {
+        val audio: Boolean get() = kind == "audio"
+        val lengthMs: Long get() = parts.sumOf { it.ms }
+    }
+
+    /** Where a book was left: the chapter (or page), how far into it, when, finished or not, and its speed. */
+    data class Place(val part: Int = 0, val ms: Long = 0, val frac: Float = 0f, val at: Long = 0, val done: Boolean = false, val speed: Float = 1f)
+
+    /** A bookmark, with an optional note. */
+    data class Mark(val part: Int = 0, val ms: Long = 0, val frac: Float = 0f, val note: String = "", val at: Long = 0)
+
+    private class Saved(val books: List<Book> = emptyList(), val marks: Map<String, List<Mark>> = emptyMap())
+
+    var books by mutableStateOf<List<Book>>(emptyList())
+        private set
+    var marks by mutableStateOf<Map<String, List<Mark>>>(emptyMap())
+        private set
+    /** Goes up when a place changes, so the screens showing progress follow. */
+    var changes by mutableStateOf(0)
+        private set
+    var looking by mutableStateOf(false)
+        private set
+    var lookingWords by mutableStateOf("")
+        private set
+
+    private lateinit var app: Context
+    private val gson = Gson()
+    private fun file() = File(app.filesDir, "books.json")
+    private fun placesPrefs() = app.getSharedPreferences("book-places", Context.MODE_PRIVATE)
+    val folder: File get() = File(app.filesDir, "books").apply { mkdirs() }
+
+    fun init(context: Context) {
+        if (::app.isInitialized) return
+        app = context.applicationContext
+        runCatching {
+            val s = gson.fromJson(file().readText(), Saved::class.java)
+            books = s.books.orEmpty()
+            marks = s.marks.orEmpty()
+        }
+    }
+
+    private fun save() {
+        if (!::app.isInitialized) return
+        runCatching { file().writeText(gson.toJson(Saved(books, marks))) }
+    }
+
+    fun get(id: String): Book? = books.firstOrNull { it.id == id }
+
+    fun put(b: Book) {
+        books = books.filter { it.id != b.id } + b
+        save()
+    }
+
+    fun remove(id: String) {
+        books.firstOrNull { it.id == id }?.let { b ->
+            if (b.src.startsWith(folder.path)) File(b.src).delete()
+        }
+        books = books.filter { it.id != id }
+        marks = marks - id
+        placesPrefs().edit().remove(id).apply()
+        save()
+    }
+
+    // ---- Where each book was left ----
+
+    fun place(id: String): Place {
+        if (!::app.isInitialized) return Place()
+        val v = placesPrefs().getString(id, null) ?: return Place()
+        val p = v.split('|')
+        return Place(
+            p.getOrNull(0)?.toIntOrNull() ?: 0, p.getOrNull(1)?.toLongOrNull() ?: 0, p.getOrNull(2)?.toFloatOrNull() ?: 0f,
+            p.getOrNull(3)?.toLongOrNull() ?: 0, p.getOrNull(4) == "1", p.getOrNull(5)?.toFloatOrNull() ?: 1f,
+        )
+    }
+
+    fun keep(id: String, p: Place) {
+        if (!::app.isInitialized) return
+        placesPrefs().edit().putString(id, listOf(p.part, p.ms, p.frac, p.at, if (p.done) "1" else "0", p.speed).joinToString("|")).apply()
+        changes++
+    }
+
+    /** Keeps an audiobook's place: chapter [part], [ms] into it. */
+    fun keepListening(id: String, part: Int, ms: Long) {
+        val old = place(id)
+        keep(id, old.copy(part = part, ms = ms, at = System.currentTimeMillis(), done = false))
+    }
+
+    fun finished(id: String) = keep(id, place(id).copy(done = true, at = System.currentTimeMillis()))
+
+    fun setSpeed(id: String, s: Float) = keep(id, place(id).copy(speed = s))
+
+    /** How far through a book, 0 to 1. */
+    fun progress(b: Book): Float {
+        val p = place(b.id)
+        if (p.done) return 1f
+        return if (b.audio) {
+            val total = b.lengthMs
+            if (total <= 0) (if (b.parts.isEmpty()) 0f else p.part.toFloat() / b.parts.size)
+            else ((b.parts.take(p.part).sumOf { it.ms } + p.ms).toFloat() / total).coerceIn(0f, 1f)
+        } else {
+            val parts = pagesOf(b).coerceAtLeast(1)
+            ((p.part + p.frac) / parts).coerceIn(0f, 1f)
+        }
+    }
+
+    /** Chapters (EPUB) or pages (PDF, comic) as last counted when read; 1 when not yet opened. */
+    fun pagesOf(b: Book): Int = if (!::app.isInitialized) 1 else placesPrefs().getInt("n:" + b.id, 1)
+    fun setPagesOf(id: String, n: Int) { if (::app.isInitialized) placesPrefs().edit().putInt("n:" + id, n).apply() }
+
+    /** Books started and not finished, the last one used first. */
+    fun inProgress(): List<Book> {
+        @Suppress("UNUSED_VARIABLE") val seen = changes
+        return books.map { it to place(it.id) }.filter { (_, p) -> p.at > 0 && !p.done }.sortedByDescending { it.second.at }.map { it.first }
+    }
+
+    fun finishedBooks(): List<Book> = books.filter { place(it.id).done }.sortedByDescending { place(it.id).at }
+
+    fun addMark(id: String, m: Mark) {
+        marks = marks + (id to (marks[id].orEmpty() + m).sortedWith(compareBy({ it.part }, { it.ms }, { it.frac })))
+        save()
+    }
+
+    fun removeMark(id: String, m: Mark) {
+        marks = marks + (id to marks[id].orEmpty().filter { it != m })
+        save()
+    }
+
+    /** A cover to show: a picture on the phone or a web address; null when there is none. */
+    fun coverOf(b: Book): Any? = when {
+        b.cover.isEmpty() -> null
+        b.cover.startsWith("http") -> b.cover
+        else -> File(b.cover).takeIf { it.exists() }
+    }
+
+    // ---- Books in your Drive ----
+
+    /** Folder names that hold books: Audiobooks, Audio Books, Books, Ebooks, Kindle, Audible, LibriVox, Spoken word. */
+    fun isBookFolderName(name: String): Boolean {
+        val n = name.trim().lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+        return n in setOf("audiobooks", "audiobook", "audio books", "audio book", "books", "book", "ebooks", "ebook", "e books", "e book",
+            "kindle", "audible", "librivox", "spoken word", "my books", "my audiobooks", "talking books")
+    }
+
+    /** The ids of the Drive's book folders and every folder inside them. */
+    fun bookFolders(d: LibraryData): Set<String> {
+        if (d.folders.isEmpty()) return emptySet()
+        val byId = d.folders.associateBy { it.id }
+        val out = HashSet<String>()
+        for (f in d.folders) {
+            var at: Folder? = f
+            var steps = 0
+            while (at != null && steps < 40) {
+                if (isBookFolderName(at.name)) { out += f.id; break }
+                at = at.parent?.let { byId[it] }
+                steps++
+            }
+        }
+        return out
+    }
+
+    private val SPOKEN_GENRES = setOf("audiobook", "audiobooks", "audio book", "spoken word", "spoken & audio", "books & spoken", "speech")
+
+    /** Whether a file in the music library is really part of a book, so Music leaves it out. */
+    fun isBookTrack(t: Track, folders: Set<String>): Boolean =
+        t.fileName.lowercase().endsWith(".m4b") || (t.folderId != null && t.folderId in folders) || t.genre.trim().lowercase() in SPOKEN_GENRES
+
+    private const val EBOOK_QUERY = "trashed = false and (mimeType = 'application/epub+zip' or mimeType = 'application/pdf' or " +
+        "mimeType = 'text/plain' or mimeType = 'application/x-cbz' or mimeType = 'application/vnd.comicbook+zip')"
+
+    private val partFolder = Regex("^(cd|disc|disk|part|vol|volume)\\s*\\d+.*$", RegexOption.IGNORE_CASE)
+
+    /** "Author - Title" in a name: both, else the whole name as the title. */
+    fun split(name: String): Pair<String, String> {
+        val stem = name.substringBeforeLast('.').ifEmpty { name }.replace('_', ' ').trim()
+        val i = stem.indexOf(" - ")
+        return if (i > 0) stem.substring(0, i).trim() to stem.substring(i + 3).trim() else "" to stem
+    }
+
+    /**
+     * Finds the books in your Drive: audiobooks among the files the music scan found (in a book folder, an .m4b, or
+     * marked Audiobook), and EPUB, PDF, text and comic files (PDF and text only inside a book folder).
+     */
+    suspend fun findInDrive() = withContext(Dispatchers.IO) {
+        if (looking) return@withContext
+        looking = true
+        lookingWords = "Looking for books in your Drive"
+        try {
+            val d = Scanner.data
+            val inBooks = bookFolders(d)
+            val byId = d.folders.associateBy { it.id }
+            val found = ArrayList<Book>()
+            // Audiobooks: one book per .m4b file, else one per folder (CD 1, CD 2... folders join their parent's book).
+            val audio = d.tracks.filter { isBookTrack(it, inBooks) }
+            val (single, inFolders) = audio.partition { it.fileName.lowercase().endsWith(".m4b") && audio.count { o -> o.folderId == it.folderId } == 1 || it.fileName.lowercase().endsWith(".m4b") && it.durationMs > 3 * 3_600_000L }
+            for (t in single) {
+                val (a, ti) = split(t.fileName)
+                found += Book(
+                    id = "f:" + t.id, title = t.album.ifBlank { t.title }.ifBlank { ti }, author = t.albumArtist.ifBlank { t.artist }.ifBlank { a },
+                    kind = "audio", parts = listOf(Part(t.title.ifBlank { ti }, "drive:" + t.id, t.durationMs)), from = "Drive",
+                    cover = Scanner.artForTrack(t)?.path.orEmpty(), year = if (t.year > 0) t.year.toString() else "",
+                )
+            }
+            val groups = inFolders.groupBy { t ->
+                val f = t.folderId?.let { byId[it] }
+                if (f != null && partFolder.matches(f.name.trim()) && f.parent != null) f.parent else t.folderId ?: "root"
+            }
+            for ((folderId, files) in groups) {
+                val f = byId[folderId]
+                val sorted = files.sortedWith(compareBy<Track>({ it.folderId?.let { id -> byId[id]?.name }.orEmpty() }, { it.discNo }, { it.trackNo }, { natural(it.fileName) }))
+                val albumTag = files.map { it.album.trim() }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+                val artistTag = files.map { it.albumArtist.ifBlank { it.artist }.trim() }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+                val (fa, ft) = split(f?.name.orEmpty())
+                val parentName = f?.parent?.let { byId[it] }?.name.orEmpty()
+                val author = artistTag.ifEmpty { fa }.ifEmpty { if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else "" }
+                found += Book(
+                    id = "d:$folderId", title = albumTag.ifEmpty { ft }.ifEmpty { "Audiobook" }, author = author, kind = "audio",
+                    parts = sorted.mapIndexed { i, t -> Part(t.title.ifBlank { split(t.fileName).second }.ifBlank { "Part " + (i + 1) }, "drive:" + t.id, t.durationMs) },
+                    from = "Drive", cover = sorted.firstNotNullOfOrNull { Scanner.artForTrack(it)?.path }.orEmpty(),
+                    year = files.firstOrNull { it.year > 0 }?.year?.toString().orEmpty(),
+                )
+            }
+            // Ebooks.
+            lookingWords = "Looking for ebooks in your Drive"
+            val files = runCatching { Drive.listAll(EBOOK_QUERY) }.getOrDefault(emptyList())
+            for (fi in files) {
+                val lower = fi.name.lowercase()
+                val kind = when {
+                    lower.endsWith(".epub") || fi.mime == "application/epub+zip" -> "epub"
+                    lower.endsWith(".cbz") -> "cbz"
+                    lower.endsWith(".pdf") -> "pdf"
+                    lower.endsWith(".txt") -> "txt"
+                    else -> continue
+                }
+                if ((kind == "pdf" || kind == "txt") && (fi.parent == null || fi.parent !in inBooks)) continue
+                val (a, ti) = split(fi.name)
+                found += Book(id = "e:" + fi.id, title = ti, author = a, kind = kind, src = "drive:" + fi.id, from = "Drive")
+            }
+            // Keep what was found before (looked-up covers and details), drop Drive books no longer there.
+            val before = books.associateBy { it.id }
+            val merged = found.map { n ->
+                val o = before[n.id] ?: return@map n.copy(added = System.currentTimeMillis())
+                if (o.looked) n.copy(title = o.title, author = o.author, cover = o.cover.ifEmpty { n.cover }, about = o.about, year = o.year.ifEmpty { n.year }, looked = true, added = o.added)
+                else n.copy(added = o.added)
+            }
+            books = books.filter { it.from != "Drive" } + merged
+            save()
+            Scanner.note("books: " + merged.count { it.audio } + " audiobooks and " + merged.count { !it.audio } + " ebooks in the Drive")
+            // Covers and details for new ones, a few at a time.
+            lookingWords = "Finding covers and details"
+            for (b in books.filter { !it.looked }.take(40)) lookUp(b)
+        } finally {
+            looking = false
+            lookingWords = ""
+        }
+    }
+
+    /** Sorts "Chapter 2" before "Chapter 10". */
+    fun natural(s: String): String = s.lowercase().replace(Regex("\\d+")) { it.value.padStart(8, '0') }
+
+    // ---- Covers and details ----
+
+    private fun getJson(url: String): com.google.gson.JsonObject? = runCatching {
+        val req = Request.Builder().url(url).header("User-Agent", "KueSounds/1.0 (https://github.com/kevinquinnart-bit/Kue)").build()
+        Drive.http.newCall(req).execute().use { r -> if (!r.isSuccessful) null else JsonParser.parseString(r.body.string()).asJsonObject }
+    }.getOrNull()
+
+    private fun str(o: com.google.gson.JsonObject?, key: String): String = o?.get(key)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+
+    /** Looks a book up in Google Books, then Open Library: its cover, author, year and what it is about. */
+    suspend fun lookUp(b: Book): Book = withContext(Dispatchers.IO) {
+        val title = b.title.replace(Regex("\\s*[(\\[].*?[)\\]]"), "").trim()
+        var cover = ""
+        var about = ""
+        var year = ""
+        var author = b.author
+        val q = "intitle:" + title + if (b.author.isNotBlank()) " inauthor:" + b.author else ""
+        val g = getJson("https://www.googleapis.com/books/v1/volumes".toHttpUrl().newBuilder().addQueryParameter("q", q).addQueryParameter("maxResults", "5").addQueryParameter("printType", "books").build().toString())
+        val vol = g?.getAsJsonArray("items")?.map { it.asJsonObject.getAsJsonObject("volumeInfo") }
+            ?.firstOrNull { v -> Catalogue.compact(str(v, "title")).let { t -> t.isNotEmpty() && (t.contains(Catalogue.compact(title)) || Catalogue.compact(title).contains(t)) } }
+        if (vol != null) {
+            about = str(vol, "description")
+            year = str(vol, "publishedDate").take(4)
+            if (author.isBlank()) author = vol.getAsJsonArray("authors")?.firstOrNull()?.asString.orEmpty()
+            cover = vol.getAsJsonObject("imageLinks")?.let { str(it, "thumbnail").ifEmpty { str(it, "smallThumbnail") } }.orEmpty()
+                .replace("http://", "https://").replace("&edge=curl", "").replace("zoom=1", "zoom=0")
+        }
+        if (cover.isEmpty()) {
+            val ol = getJson("https://openlibrary.org/search.json".toHttpUrl().newBuilder().addQueryParameter("title", title)
+                .apply { if (b.author.isNotBlank()) addQueryParameter("author", b.author) }.addQueryParameter("limit", "3").build().toString())
+            val doc = ol?.getAsJsonArray("docs")?.firstOrNull()?.asJsonObject
+            val id = doc?.get("cover_i")?.takeIf { it.isJsonPrimitive }?.asLong
+            if (id != null) cover = "https://covers.openlibrary.org/b/id/$id-L.jpg"
+            if (year.isEmpty()) year = doc?.get("first_publish_year")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+            if (author.isBlank()) author = doc?.getAsJsonArray("author_name")?.firstOrNull()?.asString.orEmpty()
+        }
+        val now = get(b.id) ?: b
+        val done = now.copy(
+            cover = if (now.cover.isNotEmpty() && (now.from != "Drive" || File(now.cover).exists())) now.cover else cover.ifEmpty { now.cover },
+            about = now.about.ifEmpty { android.text.Html.fromHtml(about, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim() },
+            year = now.year.ifEmpty { year }, author = now.author.ifBlank { author }, looked = true,
+        )
+        if (get(b.id) != null) put(done)
+        done
+    }
+
+    // ---- Books added from the phone ----
+
+    /** Adds a book file picked on the phone (or opened with KueSounds): kept where it is, read in place. */
+    fun addFromPhone(uri: Uri): Book? {
+        val cr = app.contentResolver
+        runCatching { cr.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        var name = ""
+        var size = 0L
+        runCatching {
+            cr.query(uri, null, null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = c.getString(it).orEmpty() }
+                    c.getColumnIndex(android.provider.OpenableColumns.SIZE).takeIf { it >= 0 }?.let { size = c.getLong(it) }
+                }
+            }
+        }
+        val type = cr.getType(uri).orEmpty()
+        val lower = name.lowercase()
+        val kind = when {
+            lower.endsWith(".epub") || type == "application/epub+zip" -> "epub"
+            lower.endsWith(".pdf") || type == "application/pdf" -> "pdf"
+            lower.endsWith(".cbz") -> "cbz"
+            lower.endsWith(".txt") || type == "text/plain" -> "txt"
+            lower.endsWith(".m4b") || lower.endsWith(".mp3") || lower.endsWith(".m4a") || type.startsWith("audio/") -> "audio"
+            else -> return null
+        }
+        val (a, t) = split(name.ifEmpty { "Book" })
+        val id = "p:" + Integer.toHexString((uri.toString() + size).hashCode())
+        val b = Book(
+            id = id, title = t, author = a, kind = kind, src = if (kind == "audio") "" else uri.toString(),
+            parts = if (kind == "audio") listOf(Part(t, uri.toString(), 0)) else emptyList(), from = "Phone", added = System.currentTimeMillis(),
+        )
+        put(get(id) ?: b)
+        return get(id)
+    }
+
+    // ---- The file of an ebook, on the phone ----
+
+    /** The ebook's file to open, fetched from the Drive the first time. Null when it can't be had. */
+    suspend fun fileOf(b: Book): File? = withContext(Dispatchers.IO) {
+        when {
+            b.src.startsWith("drive:") -> {
+                val f = File(folder, b.id.replace(':', '_') + "." + b.kind)
+                if (!f.exists() || f.length() == 0L) {
+                    val part = File(f.path + ".part")
+                    runCatching { Drive.download(b.src.removePrefix("drive:"), part) }.onFailure { part.delete(); return@withContext null }
+                    part.renameTo(f)
+                }
+                f
+            }
+            b.src.startsWith("content:") -> {
+                // Copied once, so the reader can open it as a file.
+                val f = File(app.cacheDir, "book_" + b.id.replace(':', '_') + "." + b.kind)
+                if (!f.exists() || f.length() == 0L) runCatching {
+                    app.contentResolver.openInputStream(Uri.parse(b.src))?.use { inp -> f.outputStream().use { inp.copyTo(it) } }
+                }.onFailure { return@withContext null }
+                f.takeIf { it.exists() && it.length() > 0 }
+            }
+            b.src.isNotEmpty() -> File(b.src).takeIf { it.exists() }
+            else -> null
+        }
+    }
+
+    // ---- Chapters inside an .m4b ----
+
+    /**
+     * The chapters written inside an .m4b or .m4a audiobook (the "chpl" list most audiobook makers write): each one's
+     * name and where it starts. Read a piece at a time, so a long book isn't downloaded for it. Empty when there are none.
+     */
+    fun m4bChapters(read: (Long, Int) -> ByteArray?, size: Long): List<Pair<String, Long>> {
+        var pos = 0L
+        var guard = 0
+        while (pos + 8 <= size && guard++ < 200) {
+            val head = read(pos, 16) ?: return emptyList()
+            if (head.size < 8) return emptyList()
+            var len = u32(head, 0)
+            val type = String(head, 4, 4, Charsets.ISO_8859_1)
+            var headLen = 8
+            if (len == 1L && head.size >= 16) { len = u64(head, 8); headLen = 16 }
+            if (len == 0L) len = size - pos
+            if (len < 8) return emptyList()
+            if (type == "moov") {
+                if (len > 40L * 1024 * 1024) return emptyList()
+                val moov = read(pos + headLen, (len - headLen).toInt()) ?: return emptyList()
+                return findChpl(moov, 0, moov.size)
+            }
+            pos += len
+        }
+        return emptyList()
+    }
+
+    private fun findChpl(b: ByteArray, from: Int, to: Int): List<Pair<String, Long>> {
+        var p = from
+        while (p + 8 <= to) {
+            val len = u32(b, p).toInt()
+            if (len < 8 || p + len > to) return emptyList()
+            val type = String(b, p + 4, 4, Charsets.ISO_8859_1)
+            when (type) {
+                "udta", "trak", "mdia", "minf", "stbl" -> findChpl(b, p + 8, p + len).let { if (it.isNotEmpty()) return it }
+                "chpl" -> return parseChpl(b, p + 8, p + len)
+            }
+            p += len
+        }
+        return emptyList()
+    }
+
+    /** Nero's chapter list: version, flags, (4 more bytes on version 1), count, then each start (in 100 ns) and name. */
+    fun parseChpl(b: ByteArray, from: Int, to: Int): List<Pair<String, Long>> {
+        var p = from
+        if (p + 5 > to) return emptyList()
+        val version = b[p].toInt()
+        p += 4
+        if (version != 0) p += 4
+        if (p >= to) return emptyList()
+        val n = b[p].toInt() and 0xFF
+        p += 1
+        val out = ArrayList<Pair<String, Long>>()
+        for (i in 0 until n) {
+            if (p + 9 > to) break
+            val start = u64(b, p) / 10_000
+            val l = b[p + 8].toInt() and 0xFF
+            p += 9
+            if (p + l > to) break
+            out += String(b, p, l, Charsets.UTF_8).trim() to start
+            p += l
+        }
+        return out
+    }
+
+    private fun u32(b: ByteArray, p: Int): Long =
+        ((b[p].toLong() and 0xFF) shl 24) or ((b[p + 1].toLong() and 0xFF) shl 16) or ((b[p + 2].toLong() and 0xFF) shl 8) or (b[p + 3].toLong() and 0xFF)
+
+    private fun u64(b: ByteArray, p: Int): Long = (u32(b, p) shl 32) or u32(b, p + 4)
+
+    /**
+     * An audiobook in one file with chapters inside: its chapters found and kept, each a part of the same file with its
+     * start. Done once per book, the first time it is opened.
+     */
+    suspend fun findChapters(b: Book): Book = withContext(Dispatchers.IO) {
+        if (b.parts.size != 1 || b.parts[0].startMs >= 0) return@withContext b
+        val src = b.parts[0].src
+        val chapters = runCatching {
+            when {
+                src.startsWith("drive:") -> {
+                    val id = src.removePrefix("drive:")
+                    val token = Google.tokenBlocking().orEmpty()
+                    val size = Drive.sizeNow(id, token)
+                    m4bChapters({ at, n -> runCatching { Drive.readRange(id, at, at + n - 1, token) }.getOrNull() }, size)
+                }
+                src.startsWith("content:") -> app.contentResolver.openFileDescriptor(Uri.parse(src), "r")?.use { fd ->
+                    java.io.FileInputStream(fd.fileDescriptor).channel.use { ch ->
+                        m4bChapters({ at, n ->
+                            val buf = java.nio.ByteBuffer.allocate(n)
+                            ch.position(at)
+                            while (buf.hasRemaining() && ch.read(buf) > 0) Unit
+                            buf.array().copyOf(buf.position())
+                        }, ch.size())
+                    }
+                }.orEmpty()
+                else -> RandomAccessFile(File(src.removePrefix("file://")), "r").use { f ->
+                    m4bChapters({ at, n -> val a = ByteArray(n); f.seek(at); val got = f.read(a); if (got <= 0) null else a.copyOf(got) }, f.length())
+                }
+            }
+        }.getOrDefault(emptyList())
+        val whole = b.parts[0].ms
+        val parts = if (chapters.size >= 2) chapters.mapIndexed { i, (name, start) ->
+            val end = chapters.getOrNull(i + 1)?.second ?: whole
+            Part(name.ifEmpty { "Chapter " + (i + 1) }, src, (end - start).coerceAtLeast(0), start)
+        } else listOf(b.parts[0].copy(startMs = 0))
+        val done = b.copy(parts = parts)
+        if (get(b.id) != null) put(done)
+        done
+    }
+
+    // ---- Free books ----
+
+    /** A free book found: from LibriVox (an audiobook) or Project Gutenberg (an ebook). */
+    data class Free(val key: String, val title: String, val author: String, val cover: String, val audio: Boolean, val link: String, val about: String = "")
+
+    /** Free audiobooks read by LibriVox's volunteers (kept at the Internet Archive), the most listened first. */
+    suspend fun librivox(query: String): List<Free> = withContext(Dispatchers.IO) {
+        val q = if (query.isBlank()) "collection:(librivoxaudio)" else "collection:(librivoxaudio) AND (title:(" + query + ") OR creator:(" + query + "))"
+        val url = "https://archive.org/advancedsearch.php".toHttpUrl().newBuilder().addQueryParameter("q", q)
+            .addQueryParameter("fl[]", "identifier").addQueryParameter("fl[]", "title").addQueryParameter("fl[]", "creator")
+            .addQueryParameter("sort[]", "downloads desc").addQueryParameter("rows", "40").addQueryParameter("output", "json").build()
+        val docs = getJson(url.toString())?.getAsJsonObject("response")?.getAsJsonArray("docs") ?: return@withContext emptyList()
+        docs.mapNotNull { el ->
+            val o = el.asJsonObject
+            val id = str(o, "identifier").ifEmpty { return@mapNotNull null }
+            val creator = o.get("creator")?.let { if (it.isJsonArray) it.asJsonArray.firstOrNull()?.asString else it.asString }.orEmpty()
+            Free("lv:$id", str(o, "title").replace(Regex("\\s*\\(?LibriVox\\)?.*$", RegexOption.IGNORE_CASE), "").trim(), creator,
+                "https://archive.org/services/img/$id", true, id)
+        }
+    }
+
+    /** Free ebooks from Project Gutenberg (through Gutendex), the most downloaded first. */
+    suspend fun gutenberg(query: String): List<Free> = withContext(Dispatchers.IO) {
+        val url = "https://gutendex.com/books/".toHttpUrl().newBuilder().apply { if (query.isNotBlank()) addQueryParameter("search", query) }
+            .addQueryParameter("languages", "en").build()
+        val results = getJson(url.toString())?.getAsJsonArray("results") ?: return@withContext emptyList()
+        results.mapNotNull { el ->
+            val o = el.asJsonObject
+            val formats = o.getAsJsonObject("formats") ?: return@mapNotNull null
+            val epub = formats.entrySet().firstOrNull { it.key.startsWith("application/epub+zip") }?.value?.asString ?: return@mapNotNull null
+            val author = o.getAsJsonArray("authors")?.firstOrNull()?.asJsonObject?.let { str(it, "name") }.orEmpty()
+                .let { n -> if (n.contains(", ")) n.substringAfter(", ") + " " + n.substringBefore(", ") else n }
+            Free("pg:" + str(o, "id"), str(o, "title"), author, formats.get("image/jpeg")?.asString.orEmpty(), false, epub,
+                o.getAsJsonArray("summaries")?.firstOrNull()?.asString.orEmpty())
+        }
+    }
+
+    /** Adds a free book: a LibriVox book with its chapters, or a Gutenberg ebook fetched to the phone. */
+    suspend fun addFree(f: Free): Book? = withContext(Dispatchers.IO) {
+        get(f.key)?.let { return@withContext it }
+        if (f.audio) {
+            val meta = getJson("https://archive.org/metadata/" + f.link) ?: return@withContext null
+            val about = meta.getAsJsonObject("metadata")?.get("description")?.let { if (it.isJsonArray) it.asJsonArray.firstOrNull()?.asString else it.asString }.orEmpty()
+            val files = meta.getAsJsonArray("files")?.map { it.asJsonObject }.orEmpty()
+            fun mp3s(format: String) = files.filter { str(it, "format") == format && str(it, "name").endsWith(".mp3") }
+            val chosen = mp3s("64Kbps MP3").ifEmpty { mp3s("VBR MP3") }.ifEmpty { files.filter { str(it, "name").endsWith(".mp3") } }
+                .sortedBy { natural(str(it, "track").ifEmpty { str(it, "name") }) }
+            if (chosen.isEmpty()) return@withContext null
+            val parts = chosen.mapIndexed { i, o ->
+                val len = str(o, "length").let { l -> if (l.contains(':')) l.split(':').fold(0.0) { acc, x -> acc * 60 + (x.toDoubleOrNull() ?: 0.0) } else l.toDoubleOrNull() ?: 0.0 }
+                Part(str(o, "title").ifEmpty { "Section " + (i + 1) }, "https://archive.org/download/" + f.link + "/" + Uri.encode(str(o, "name")), (len * 1000).toLong())
+            }
+            val b = Book(f.key, f.title, f.author, "audio", parts = parts, cover = f.cover, about = android.text.Html.fromHtml(about, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim(),
+                from = "LibriVox", added = System.currentTimeMillis(), looked = true)
+            put(b)
+            b
+        } else {
+            val target = File(folder, f.key.replace(':', '_') + ".epub")
+            val ok = runCatching {
+                val req = Request.Builder().url(f.link).header("User-Agent", "KueSounds/1.0").build()
+                Drive.http.newCall(req).execute().use { r ->
+                    if (!r.isSuccessful) error("HTTP " + r.code)
+                    target.outputStream().use { r.body.byteStream().copyTo(it) }
+                }
+            }.isSuccess
+            if (!ok || target.length() == 0L) { target.delete(); return@withContext null }
+            val b = Book(f.key, f.title, f.author, "epub", src = target.path, cover = f.cover, about = f.about, from = "Project Gutenberg",
+                added = System.currentTimeMillis(), looked = true)
+            put(b)
+            b
+        }
+    }
+
+    // ---- The other book apps ----
+
+    /** The book apps that keep their books to themselves: opened in their own app, or found on Google Play. */
+    object Apps {
+        class App(val name: String, val pkg: String, val find: (String) -> String, val what: String)
+
+        val all = listOf(
+            App("Kindle", "com.amazon.kindle", { q -> "https://www.amazon.co.uk/s?k=" + Uri.encode(q) + "&i=digital-text" }, "Your Kindle books"),
+            App("Audible", "com.audible.application", { q -> "https://www.audible.co.uk/search?keywords=" + Uri.encode(q) }, "Your Audible audiobooks"),
+            App("Google Play Books", "com.google.android.apps.books", { q -> "https://play.google.com/store/search?q=" + Uri.encode(q) + "&c=books" }, "Ebooks and audiobooks from Google"),
+            App("Spotify", "com.spotify.music", { q -> "spotify:search:" + Uri.encode(q) }, "Audiobooks with Premium"),
+            App("Libby", "com.overdrive.mobile.android.libby", { q -> "https://libbyapp.com/search/query-" + Uri.encode(q) }, "Free from your library"),
+            App("BorrowBox", "", { _ -> "https://play.google.com/store/search?q=BorrowBox%20Library&c=apps" }, "Free from UK and Irish libraries"),
+            App("Kobo", "com.kobobooks.android", { q -> "https://www.kobo.com/gb/en/search?query=" + Uri.encode(q) }, "Kobo ebooks and audiobooks"),
+        )
+
+        fun installed(context: Context, a: App): Boolean = a.pkg.isNotEmpty() && context.packageManager.getLaunchIntentForPackage(a.pkg) != null
+
+        /** Opens the app; when it isn't on the phone, its page on Google Play. */
+        fun open(context: Context, a: App) {
+            val launch = if (a.pkg.isNotEmpty()) context.packageManager.getLaunchIntentForPackage(a.pkg) else null
+            val i = launch ?: Intent(Intent.ACTION_VIEW, Uri.parse(if (a.pkg.isNotEmpty()) "https://play.google.com/store/apps/details?id=" + a.pkg else a.find("")))
+            runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+
+        /** Looks for a book in the app's own shop or library. */
+        fun find(context: Context, a: App, query: String) {
+            val link = a.find(query)
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (a.pkg.isNotEmpty() && installed(context, a) && !link.startsWith("spotify:")) i.setPackage(a.pkg)
+            runCatching { context.startActivity(i) }.onFailure {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }
+
+        /** Sends an EPUB to the Kindle app (Amazon's Send to Kindle takes EPUB). */
+        fun sendToKindle(context: Context, file: File): Boolean {
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+            val i = Intent(Intent.ACTION_SEND).setType("application/epub+zip").putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            val kindle = all.first { it.name == "Kindle" }
+            if (installed(context, kindle)) i.setPackage(kindle.pkg)
+            return runCatching { context.startActivity(if (i.`package` != null) i else Intent.createChooser(i, "Send to Kindle").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
+    }
+
+    @Suppress("unused")
+    private val listType = object : TypeToken<List<Book>>() {}.type
+}

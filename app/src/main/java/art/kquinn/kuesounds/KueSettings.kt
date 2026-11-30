@@ -88,6 +88,12 @@ object KueSettings {
         val ink: Color,
         val soft: () -> Color,
         val font: FontFamily,
+        /**
+         * The third Kue colour, cyan (Kevin, 30 November 2026: "a 3rd accent colour, maybe a cyan, sparingly"): the light
+         * blue of the Kue K. Only for where you are and how far: the chosen filter, progress bars, section labels and the
+         * header box's glow. Yellow stays the colour of the main thing to do.
+         */
+        val cue: Color = Color(0xFF5CCEFF),
     )
 
     /**
@@ -108,6 +114,27 @@ object KueSettings {
     fun Modifier.kueBox(look: Look, corner: Dp = 18.dp): Modifier {
         val shape = RoundedCornerShape(corner)
         return this.clip(shape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(look.raised, look.panel))).border(1.dp, edgeColour(look), shape)
+    }
+
+    /**
+     * The header box at the top of a section's page (Kevin's mock-up, 30 November 2026): a Kue box with a soft cyan glow
+     * in its top left corner and a cyan edge, so the page's own header stands apart from the boxes under it.
+     */
+    fun Modifier.kueHero(look: Look, corner: Dp = 20.dp): Modifier {
+        val shape = RoundedCornerShape(corner)
+        return this.clip(shape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(look.raised, look.panel)))
+            .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(look.cue.copy(alpha = 0.22f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = 700f))
+            .border(1.dp, look.cue.copy(alpha = 0.40f), shape)
+    }
+
+    /** A label over a group of boxes ("LISTEN"): small capitals with a short cyan bar before them. */
+    @Composable
+    fun GroupLabel(text: String, look: Look, modifier: Modifier = Modifier) {
+        androidx.compose.foundation.layout.Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(width = 4.dp, height = 16.dp).clip(RoundedCornerShape(2.dp)).background(look.cue))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+            Say(text.uppercase(), 13, look.ink, look, bold = true)
+        }
     }
 
     /** The one close button: a raised square with a cross, the same in every Kue app. */
@@ -513,18 +540,18 @@ object KueSettings {
     }
 
     /**
-     * The second row, under the first: the reverse of it. Chosen is the dark raised colour with yellow bold words; the
-     * rest are an outline with soft words.
+     * The second row, under the first: filters. Chosen is filled cyan with dark bold words (Kevin's mock-up, 30 November
+     * 2026); the rest are an outline with soft words.
      */
     @Composable
     fun SubChip(text: String, on: Boolean, look: Look, modifier: Modifier = Modifier, onClick: () -> Unit) {
         Box(
             modifier.height(34.dp).clip(RoundedCornerShape(17.dp))
-                .background(if (on) look.raised else Color.Transparent)
+                .background(if (on) look.cue else Color.Transparent)
                 .then(if (on) Modifier else Modifier.border(1.dp, look.raised, RoundedCornerShape(17.dp)))
                 .clickable(role = Role.Tab, onClickLabel = text, onClick = onClick).padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
-        ) { Say(text, 14, if (on) look.accent else look.soft(), look, bold = on) }
+        ) { Say(text, 14, if (on) look.page else look.soft(), look, bold = on) }
     }
 
     /** One setting for Search all settings: the group it is in ([group] is the group's own id), its section if any, its name. */

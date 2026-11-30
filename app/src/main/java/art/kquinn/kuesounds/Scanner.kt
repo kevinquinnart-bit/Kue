@@ -73,8 +73,11 @@ object Scanner {
         viewScope.launch {
             try {
                 while (viewDirty.getAndSet(false)) {
-                    val d = current
+                    val all = current
                     val started = System.currentTimeMillis()
+                    // Audiobooks are in Books, not among the music (30 November 2026).
+                    val bookFolders = Books.bookFolders(all)
+                    val d = if (all.tracks.any { Books.isBookTrack(it, bookFolders) }) all.copy(tracks = all.tracks.filter { !Books.isBookTrack(it, bookFolders) }) else all
                     val albums = Library.albums(d.tracks)
                     val tAlbums = System.currentTimeMillis()
                     val matched = albums.filter { Fixer.canFix(it, d) }

@@ -58,6 +58,17 @@ object Lyrics {
         return found
     }
 
+    /** Where a song's words are kept once fetched. */
+    fun keptFile(id: String): File? = if (::folder.isInitialized) File(folder, id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(80) + ".json") else null
+
+    /** A song's kept words as plain lines, without timings; empty when none are kept. For Find by the words. */
+    fun keptText(id: String): String {
+        val f = keptFile(id) ?: return ""
+        if (!f.exists()) return ""
+        val w = runCatching { read(f.readText()) }.getOrNull() ?: return ""
+        return if (w.timed.isNotEmpty()) w.timed.joinToString("\n") { it.words } else w.plain
+    }
+
     /** One answer from LRCLIB read into words. */
     fun read(json: String): Words {
         val o = JsonParser.parseString(json).let { if (it.isJsonArray) it.asJsonArray.firstOrNull()?.asJsonObject else it.asJsonObject } ?: return Words()

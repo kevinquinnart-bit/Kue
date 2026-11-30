@@ -3,6 +3,7 @@ package art.kquinn.kuesounds
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import java.io.File
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,8 +56,14 @@ object Playing {
             val c = controller
             if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) {
                 c?.pause()
+                c?.volume = 1f
                 sleepAt = 0
                 return
+            }
+            // The last half minute fades away rather than stopping dead (30 November 2026).
+            if (sleepAt > 0 && c != null) {
+                val left = sleepAt - System.currentTimeMillis()
+                c.volume = if (left < 30_000) (left / 30_000f).coerceIn(0.05f, 1f) else 1f
             }
             if (sleepAtEnd && c != null && c.duration > 0 && c.duration - c.currentPosition < 1_500) {
                 c.pause()
@@ -79,6 +86,7 @@ object Playing {
         if (!Net.online(appContext)) { problem = "No internet, so the radio can't play."; return }
         if (SpotifyLink.connected && !SpotifyLink.paused) SpotifyLink.toggle()
         c.shuffleModeEnabled = false
+        relaxRepeat = -1
         c.repeatMode = Player.REPEAT_MODE_OFF
         c.setPlaybackSpeed(1f)
         c.setMediaItem(
@@ -197,6 +205,8 @@ object Playing {
             }
             return play(onPhone, chosen?.let { onPhone.indexOf(it) }?.takeIf { it >= 0 } ?: 0, shuffled)
         }
+        // Sounds loop round; music goes back to how it was repeating before them.
+        if (relaxRepeat >= 0) { c.repeatMode = relaxRepeat; relaxRepeat = -1 }
         // Shuffle stays as it was last left, when chosen in Settings.
         c.shuffleModeEnabled = shuffled || (PlayPrefs.rememberShuffle && PlayPrefs.lastShuffle)
         // Music always plays at its own speed: a podcast's faster speed stays with podcasts.
@@ -254,6 +264,7 @@ object Playing {
     /** Plays [list] from [start], each episode from where it was left, at the podcast speed. */
     fun playEpisodes(list: List<Podcasts.Episode>, start: Int) {
         val c = controller ?: return
+        if (relaxRepeat >= 0) { c.repeatMode = relaxRepeat; relaxRepeat = -1 }
         if (list.isEmpty()) return
         val chosen = list[start.coerceIn(0, list.size - 1)]
         if (!Net.online(appContext) && Podcasts.fileFor(chosen) == null) {
@@ -277,14 +288,121 @@ object Playing {
         c.seekTo(if (c.duration > 0) to.coerceAtMost(c.duration - 1_000) else to)
     }
 
-    /** The next podcast speed along: 0.8, 1, 1.2, 1.5, 1.75, 2, 2.5, 3, then round again. */
+    /** The next podcast speed along: 0.8, 1, 1.2, 1.5, 1.75, 2, 2.5, 3, then round again. A book keeps its own. */
     fun nextSpeed() {
         val c = controller ?: return
         val speeds = Podcasts.SPEEDS.split(',').map { it.toFloat() }
         val at = speeds.indexOfFirst { kotlin.math.abs(it - c.playbackParameters.speed) < 0.01f }
         val next = speeds[(at + 1) % speeds.size]
         c.setPlaybackSpeed(next)
-        Podcasts.speed(next)
+        if (isBook) Books.setSpeed(bookId, next) else Podcasts.speed(next)
+    }
+
+    // ---- Sleep, relaxing and focus sounds (Kevin, 30 November 2026) ----
+
+    /** The repeat music had before a sound started looping; -1 when no sound has. */
+    private var relaxRepeat = -1
+
+    /** A sleep, relaxing or focus sound is playing. */
+    val isRelax: Boolean get() = currentId.startsWith("relax:")
+
+    /** Plays a sound's loop round and round, until stopped or the sleep timer ends it. */
+    fun playRelax(file: File, key: String, name: String, below: String) {
+        val c = controller ?: return
+        if (!isRelax && relaxRepeat < 0) relaxRepeat = c.repeatMode
+        c.shuffleModeEnabled = false
+        c.setPlaybackSpeed(1f)
+        c.volume = 1f
+        c.setMediaItem(
+            MediaItem.Builder().setMediaId("relax:" + key).setUri(Uri.fromFile(file))
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(name).setArtist(below).setIsPlayable(true).setIsBrowsable(false).build()).build(),
+        )
+        c.repeatMode = Player.REPEAT_MODE_ONE
+        c.prepare()
+        c.play()
+    }
+
+    /** Sets the sleep timer to [minutes] from now (0: off). */
+    fun sleepIn(minutes: Int) {
+        sleepAtEnd = false
+        sleepAt = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
+        controller?.volume = 1f
+        clock.removeCallbacks(sleepCheck)
+        if (sleepAt > 0) clock.post(sleepCheck)
+    }
+
+    /** Brings the sound up from quiet over [seconds] (the wake-up music). */
+    fun fadeIn(seconds: Int) {
+        val c = controller ?: return
+        val steps = (seconds * 4).coerceAtLeast(1)
+        c.volume = 0.05f
+        for (k in 1..steps) clock.postDelayed({ controller?.volume = (0.05f + 0.95f * k / steps).coerceAtMost(1f) }, k * 250L)
+    }
+
+    /** Runs [then] once KueSounds' player is connected (it connects a moment after the app starts). */
+    fun whenReady(context: Context, then: () -> Unit) {
+        connect(context)
+        val start = System.currentTimeMillis()
+        val check = object : Runnable {
+            override fun run() {
+                if (controller != null) then() else if (System.currentTimeMillis() - start < 15_000) clock.postDelayed(this, 200)
+            }
+        }
+        clock.post(check)
+    }
+
+    // ---- Audiobooks (Kevin, 30 November 2026) ----
+
+    /** An audiobook is playing. */
+    val isBook: Boolean get() = currentId.startsWith(Books.PREFIX)
+
+    /** The book playing now ("" when none). Its items are "book:<book id>|<chapter>". */
+    val bookId: String get() = if (isBook) currentId.removePrefix(Books.PREFIX).substringBeforeLast('|') else ""
+
+    /** The chapter of the book playing now. */
+    val bookPart: Int get() = if (isBook) currentId.substringAfterLast('|').toIntOrNull() ?: 0 else 0
+
+    /** One chapter of a book, ready for the player: a file, or a stretch of one file with its chapters inside. */
+    fun bookItem(b: Books.Book, i: Int): MediaItem {
+        val p = b.parts[i]
+        val uri = if (p.src.startsWith("drive:")) Drive.mediaUrl(p.src.removePrefix("drive:")) else p.src
+        val cover = Books.coverOf(b)
+        val art = when (cover) { is File -> Uri.fromFile(cover); is String -> Uri.parse(cover); else -> null }
+        val builder = MediaItem.Builder().setMediaId(Books.PREFIX + b.id + "|" + i).setUri(uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder().setTitle(p.title.ifEmpty { b.title }).setArtist(b.title).setAlbumTitle(b.author.ifEmpty { b.title })
+                    .setArtworkUri(art).setIsPlayable(true).setIsBrowsable(false).setTrackNumber(i + 1).setTotalTrackCount(b.parts.size).build(),
+            )
+        if (p.startMs >= 0 && b.parts.size > 1 && b.parts.all { it.src == p.src }) {
+            builder.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(p.startMs)
+                    .apply { if (i < b.parts.size - 1) setEndPositionMs(p.startMs + p.ms) }.build(),
+            )
+        }
+        return builder.build()
+    }
+
+    /** Plays a book from chapter [part] at [ms] in (where it was left when not said), at the book's own speed. */
+    fun playBook(b: Books.Book, part: Int = -1, ms: Long = -1) {
+        val c = controller ?: return
+        if (b.parts.isEmpty()) return
+        val left = Books.place(b.id)
+        val startPart = (if (part >= 0) part else if (left.done) 0 else left.part).coerceIn(0, b.parts.size - 1)
+        val startMs = if (ms >= 0) ms else if (part >= 0 || left.done) 0L else left.ms
+        c.shuffleModeEnabled = false
+        relaxRepeat = -1
+        c.repeatMode = Player.REPEAT_MODE_OFF
+        c.setPlaybackSpeed(left.speed)
+        c.setMediaItems(b.parts.indices.map { bookItem(b, it) }, startPart, startMs)
+        c.prepare()
+        c.play()
+        Books.keepListening(b.id, startPart, startMs)
+    }
+
+    /** Jumps to chapter [part] of the book playing. */
+    fun bookChapter(part: Int) {
+        val c = controller ?: return
+        if (part in 0 until c.mediaItemCount) { c.seekTo(part, 0L); c.play() }
     }
 
     /** The sleep timer, along: off, 15, 30, 45, 60 minutes, the end of this episode, then off again. */
