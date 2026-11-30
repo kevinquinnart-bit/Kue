@@ -620,7 +620,7 @@ object BookUi {
                 }
                 if (speaking || BookVoice.bookId == b.id) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Ui.Words("Voice", 14, K.Soft, modifier = Modifier.width(56.dp))
-                    for (r in listOf(0.8f, 1f, 1.25f, 1.5f, 2f)) KueSettings.SubChip(speedWords(r), BookVoice.rate == r, look) { BookVoice.setRate(r) }
+                    for (r in listOf(0.8f, 1f, 1.25f, 1.5f, 2f)) KueSettings.SubChip(speedWords(r), BookVoice.rate == r, look) { BookVoice.changeRate(r) }
                 }
             }
             Box(Modifier.weight(1f)) {
@@ -860,7 +860,7 @@ object BookVoice {
         t.speak(lines[at].take(TextToSpeech.getMaxSpeechInputLength() - 1), TextToSpeech.QUEUE_FLUSH, null, "kue$at")
     }
 
-    fun setRate(r: Float) {
+    fun changeRate(r: Float) {
         rate = r
         prefs?.edit()?.putFloat("voice", r)?.apply()
         if (speaking) { tts?.stop(); speakNow() }
