@@ -201,7 +201,26 @@ object Ui {
 
     /** "Kue" in white and "Sounds" in the Kue blue, as KueTV's name is written. */
     @Composable
-    private fun Brand(size: Int, modifier: Modifier = Modifier) {
+    private fun Brand(size: Int, modifier: Modifier = Modifier, fit: Boolean = false) {
+        val name = androidx.compose.ui.text.buildAnnotatedString {
+            append("Kue")
+            withStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    color = K.KueBlue,
+                    shadow = androidx.compose.ui.graphics.Shadow(Color(0xCC000000), androidx.compose.ui.geometry.Offset(0f, 2f), 6f),
+                ),
+            ) { append("Sounds") }
+        }
+        // On the home bar the name shrinks to fit beside the icons instead of being cut (Kevin, 30 November 2026:
+        // "KueSou" truncated).
+        if (fit) {
+            androidx.compose.foundation.text.BasicText(
+                name, modifier = modifier, maxLines = 1, softWrap = false,
+                style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontSize = size.sp, fontFamily = K.Poppins, fontWeight = FontWeight.SemiBold),
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = size.sp),
+            )
+            return
+        }
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
                 append("Kue")
@@ -425,9 +444,9 @@ object Ui {
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Home") { tab = Tab.ALBUMS; query = "" },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Mark(34.dp)
+                        Mark(32.dp)
                         Spacer(Modifier.width(8.dp))
-                        Brand(22)
+                        Brand(22, Modifier.weight(1f), fit = true)
                     }
                     // What is left to check: a spanner with how many, opening a pop-up of the ways to fix them.
                     val view0 = Scanner.view

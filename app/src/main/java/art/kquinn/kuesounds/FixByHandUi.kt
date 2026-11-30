@@ -207,7 +207,7 @@ object FixByHandUi {
                 // "Saving into the file" never cleared and the page couldn't be closed while it showed).
                 Fixer.saves.launch {
                     val said = withContext(Dispatchers.IO) {
-                        Fixer.saveByHand(context.applicationContext, songs, changes.mapValues { it.value.trim() }, removed.filter { it.value }.keys, cover)
+                        Fixer.saveByHand(context.applicationContext, songs, changes.mapValues { (k, v) -> if (k == FieldKey.DISC_NO || k == FieldKey.DISC_TOTAL) Library.discNumber(v) else v.trim() }, removed.filter { it.value }.keys, cover)
                     }
                     // Only a full save counts: "Saved into 0 of 1 files" keeps the changes on screen.
                     if (said.startsWith("Saved into the file") || said.startsWith("Saved into all")) {

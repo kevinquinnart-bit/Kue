@@ -472,6 +472,17 @@ object Library {
      * A name without its "remastered" part (Kevin, 28 November 2026: "Shakedown (Remastered)"): "(Remastered)",
      * "[2011 Remaster]", "(Remastered Version)", " - Remastered 2009", " - 2015 Remaster". The rest is kept as it is.
      */
+    /**
+     * A disc number as files hold it, from what is typed (Kevin, 30 November 2026: "Disc / side", typed "side 2"): "side
+     * 2" or "2" is 2, "side B" or "B" is 2 (A is 1). Anything else is kept as typed.
+     */
+    fun discNumber(typed: String): String {
+        val t = typed.trim().lowercase().removePrefix("side").removePrefix("disc").removePrefix("cd").trim()
+        t.toIntOrNull()?.let { return it.toString() }
+        if (t.length == 1 && t[0] in 'a'..'z') return (t[0] - 'a' + 1).toString()
+        return typed.trim()
+    }
+
     /** A name without a "(From the Soundtrack Album of ...)" or "[from the film ...]" part (Kevin, 30 November 2026). */
     fun withoutFrom(name: String): String =
         name.replace(Regex("""\s*[\[(]\s*from\b[^\])]*[\])]""", RegexOption.IGNORE_CASE), "").replace(Regex("\\s+"), " ").trim().ifBlank { name }

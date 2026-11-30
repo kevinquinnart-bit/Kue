@@ -252,4 +252,11 @@ class LibraryTest {
         assertEquals(Library.albumKey("Derek Ryan", "A Mother's Son"), Library.newKey(Library.sortName("Derek Ryan") + "\u0001" + Library.sortName("A Mother's Son")))
         assertEquals(Library.albumKey("Simon & Garfunkel", "Bookends"), Library.albumKey("Simon and Garfunkel", "Bookends"))
     }
+
+    @Test fun aSideIsADiscNumber() {
+        org.junit.Assert.assertEquals("2", Library.discNumber("side 2"))
+        org.junit.Assert.assertEquals("2", Library.discNumber("Side B"))
+        org.junit.Assert.assertEquals("1", Library.discNumber("A"))
+        org.junit.Assert.assertEquals("3", Library.discNumber("Disc 3"))
+    }
 }
