@@ -58,7 +58,7 @@ class ScreensTest {
     @Test
     fun home() {
         val covers = listOf(cover("Dubliners", 0xFF2E7D32.toInt(), 0xFF1565C0.toInt()), cover("Dylan", 0xFF6A1B9A.toInt(), 0xFF283593.toInt()), cover("Pogues", 0xFFBF360C.toInt(), 0xFF4E342E.toInt()))
-        val S = Front::Spot
+        fun S(name: String, icon: String, line: String, warn: Boolean = false, art: List<Any> = emptyList(), go: () -> Unit) = Front.Spot(name, icon, line, warn, art, go)
         val listen = listOf(
             S("Music", KueSettings.Icons.MUSIC, "2,866 songs", false, listOf(covers[1])) {},
             S("Albums", SongIcons.ALBUM, "1,572 albums", false, covers) {},

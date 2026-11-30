@@ -662,7 +662,7 @@ object Ui {
         }
         val podArt = remember(Podcasts.shows) { listOfNotNull(Podcasts.shows.firstOrNull { it.art.isNotEmpty() }?.art) }
         val bookArt = remember(books) { books.mapNotNull { Books.coverOf(it) }.take(3) }
-        val S = Front::Spot
+        fun S(name: String, icon: String, line: String, warn: Boolean = false, art: List<Any> = emptyList(), go: () -> Unit) = Front.Spot(name, icon, line, warn, art, go)
         val listen = listOf(
             S("Music", KueSettings.Icons.MUSIC, if (songs == 0) "Looking in your Drive" else n(songs) + " songs", false, musicArt) { open(music) },
             S("Albums", SongIcons.ALBUM, if (view.albums.isEmpty()) "Browse your albums" else n(view.albums.size) + " albums", false, newestCovers) { open(Tab.ALBUMS) },
