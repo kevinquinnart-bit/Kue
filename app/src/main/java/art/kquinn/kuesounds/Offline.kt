@@ -164,7 +164,7 @@ object Offline {
                         part.delete()
                     } else {
                         if (!part.renameTo(target)) throw java.io.IOException("the saved song couldn't be kept")
-                        // Full sound, less room: the pictures inside the file come out of the phone's copy (30 November 2026).
+                        // Light downloads, when chosen: the pictures inside the file come out of the phone's copy.
                         Shrink.withoutPictures(target)
                     }
                     saved = saved + t.id
@@ -205,12 +205,14 @@ object Net {
  */
 object Shrink {
     /**
-     * Takes the pictures stored inside a song or episode out of the phone's copy (Kevin, 30 November 2026: "as small as
-     * possible but without affecting sound quality"). The sound itself isn't touched: for an MP3 the sound is compared
+     * Light downloads, when chosen in Settings: takes the pictures stored inside a song, episode or audiobook out of the
+     * phone's copy (Kevin, 30 November 2026). Off by default: the whole file is kept. The sound itself isn't touched: for an MP3 the sound is compared
      * before and after, and the old copy kept if anything differs. The cover still shows, from KueSounds' own covers.
      * Returns the bytes saved.
      */
     fun withoutPictures(f: File): Long = synchronized(this) {
+        // Only with Light downloads chosen; otherwise the whole file is kept as it is.
+        if (!PlayPrefs.lightSaves) return 0L
         val ending = Library.ending(f.name)
         if (ending !in setOf("mp3", "m4a", "m4b", "flac", "ogg", "opus")) return 0L
         val before = f.length()

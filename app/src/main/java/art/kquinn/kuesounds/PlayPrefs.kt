@@ -114,6 +114,14 @@ object PlayPrefs {
         get() = number("saveSize", 0)
         set(v) = set("saveSize", v)
 
+    /**
+     * Light downloads (Kevin, 30 November 2026: "an option to download light without album artwork if user wants,
+     * otherwise default to full file download"): off, so downloads are the whole file as it is.
+     */
+    var lightSaves: Boolean
+        get() = flag("lightSaves", false)
+        set(v) = set("lightSaves", v)
+
     /** The most room saved songs may take, in megabytes; 0 for no limit. */
     var saveLimitMb: Int
         get() = number("saveLimitMb", 0)

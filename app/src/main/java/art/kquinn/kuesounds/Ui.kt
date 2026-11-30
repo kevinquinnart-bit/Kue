@@ -3672,6 +3672,7 @@ object Ui {
         KueSettings.Place("app", "KueSounds", "Sync and downloads", "Sync every"),
         KueSettings.Place("app", "KueSounds", "Sync and downloads", "Download what my other devices download"),
         KueSettings.Place("app", "KueSounds", "Sync and downloads", "Download only on Wi-Fi"),
+        KueSettings.Place("privacy", "Privacy and storage", "Space on this phone", "Light downloads"),
         KueSettings.Place("app", "KueSounds", "Playback", "Play over mobile data"),
         KueSettings.Place("app", "KueSounds", "Playback", "Carry on long songs where you left off"),
         KueSettings.Place("app", "KueSounds", "Playback", "Karaoke"),
@@ -3953,14 +3954,19 @@ object Ui {
                     Words(count(saved.size, "song") + " saved · " + String.format("%.1f", bytes / 1_000_000_000.0) + " GB", 17)
                     // Saved songs kept small (Kevin, 26 November 2026: offline with very little storage).
                     @Suppress("UNUSED_VARIABLE") val seenSave = PlayPrefs.changes
-                    KueSettings.Choices("Saved songs kept", listOf("Full sound", "Small", "Smallest"), PlayPrefs.saveSize, look) { PlayPrefs.saveSize = it }
+                    KueSettings.Choices("Saved songs kept", listOf("As they are", "Small", "Smallest"), PlayPrefs.saveSize, look) { PlayPrefs.saveSize = it }
                     KueSettings.Note(
                         when (PlayPrefs.saveSize) {
                             1 -> "Small: about a third of the room. Sounds the same to most ears."
                             2 -> "Smallest: about a sixth of the room. Fine on headphones on the move."
-                            else -> "Each song's own sound, untouched. The pictures inside the file are left out of the phone's copy, which saves room without changing the sound."
+                            else -> "Each song's own file, at its full quality."
                         } + " Changes songs saved from now on.", look,
                     )
+                    var light by remember { mutableStateOf(PlayPrefs.lightSaves) }
+                    KueSettings.Toggle(
+                        "Light downloads", "Leaves out the album pictures stored inside each file. A little less room, the same sound; covers still show. Songs, episodes and audiobooks downloaded from now on.",
+                        light, look,
+                    ) { light = it; PlayPrefs.lightSaves = it }
                     KueSettings.Choices("Room for saved songs", listOf("No limit", "1 GB", "2 GB", "5 GB"), listOf(0, 1000, 2000, 5000).indexOf(PlayPrefs.saveLimitMb).coerceAtLeast(0), look) { PlayPrefs.saveLimitMb = listOf(0, 1000, 2000, 5000)[it] }
                     if (Offline.status.isNotEmpty()) Words(Offline.status, 14, K.Accent, lines = 2)
                 }

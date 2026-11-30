@@ -368,7 +368,7 @@ object BookUi {
                 Front.LinkRow(
                     MoreIcons.DOWNLOAD,
                     when { pct != null -> "Downloading… $pct%"; have -> "On this phone"; wanted -> "Waiting for Wi-Fi"; else -> "Download to play with no internet" },
-                    when { pct != null -> "Pictures inside are left out; the sound is untouched"; have -> "Tap to take it off this phone"; wanted -> "Tap to cancel"; else -> "On your other devices too" },
+                    when { pct != null -> if (PlayPrefs.lightSaves) "Light: the pictures inside are left out" else "The whole file"; have -> "Tap to take it off this phone"; wanted -> "Tap to cancel"; else -> "On your other devices too" },
                     tint = if (have || pct != null) K.KueBlue else K.Accent,
                 ) {
                     when {

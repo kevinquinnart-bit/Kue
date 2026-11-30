@@ -424,7 +424,7 @@ object Podcasts {
                 }
                 val kept = File(folder, e.id + "." + ending(e.url))
                 part.renameTo(kept)
-                // The pictures inside come out of the phone's copy; the sound stays as it is.
+                // Light downloads, when chosen: the pictures inside come out of the phone's copy; the sound stays as it is.
                 Shrink.withoutPictures(kept)
                 saved = saved + e.id
             } catch (x: Exception) {
