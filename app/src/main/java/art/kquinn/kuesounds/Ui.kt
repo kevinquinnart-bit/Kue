@@ -431,7 +431,6 @@ object Ui {
         // The search box shows once the search icon is tapped (Kevin, 29 November 2026: "move to search icon").
         var searching by rememberSaveable { mutableStateOf(false) }
         var fixing by remember { mutableStateOf(false) }
-        if (fixing) FixPopup(go) { fixing = false }
         BackHandler(enabled = searching || query.isNotBlank() || trail.isNotEmpty()) {
             if (searching || query.isNotBlank()) { query = ""; searching = false }
             else { stepping = true; tab = trail.removeAt(trail.lastIndex) }
@@ -452,7 +451,7 @@ object Ui {
                     val view0 = Scanner.view
                     val toCheck = remember(Scanner.data, view0, Scanner.running) { Scanner.left(view0, Scanner.data).total }
                     if (toCheck > 0 && !Scanner.running && !Fixer.running) {
-                        TopIcon(KueSettings.Icons.FIX, toCheck.toString() + " to check", badge = if (toCheck > 99) "99+" else toCheck.toString(), tint = K.Accent) { fixing = true }
+                        TopIcon(KueSettings.Icons.FIX, toCheck.toString() + " music files to check", on = fixing, badge = if (toCheck > 99) "99+" else toCheck.toString(), tint = K.Accent) { fixing = !fixing }
                         Spacer(Modifier.width(6.dp))
                     }
                     TopIcon(KueSettings.Icons.SEARCH, "Search songs, artists, albums", on = searching || query.isNotBlank()) {
@@ -464,6 +463,13 @@ object Ui {
                     Spacer(Modifier.width(6.dp))
                     RoundButton(Glyph.GEAR, "Settings", 40.dp) { go(Screen.Settings) }
                 }
+                // The spanner's choices drop down from the top bar, over nothing below (Kevin, 30 November 2026: "drop down").
+                androidx.compose.animation.AnimatedVisibility(
+                    fixing,
+                    enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
+                    exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)),
+                ) { FixPopup(go) { fixing = false } }
+                BackHandler(enabled = fixing) { fixing = false }
                 if (searching || query.isNotBlank()) SearchBox(query, focus = searching && query.isEmpty()) { query = it }
                 if (query.isBlank()) {
                     // The music part last shown, so Music opens where it was left.
@@ -579,7 +585,17 @@ object Ui {
             "review" -> { ReviewUi.ReviewChanges(toReview) { doing = ""; onClose() }; return }
         }
         val n = { x: Int -> String.format("%,d", x) }
-        HoldBox(n(leftNow.total) + " to check", if (AiSort.running) AiSort.status else "Hold an icon to see its name.", onClose) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(K.Panel).border(1.dp, K.Accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Words(n(leftNow.total) + (if (leftNow.total == 1) " music file" else " music files") + " to check", 17, bold = true)
+                    Words(if (AiSort.running) AiSort.status else "Hold an icon to see its name.", 13, K.Soft)
+                }
+                RoundButton(Glyph.CLOSE, "Close", 36.dp, onClose)
+            }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ActionTile(KueSettings.Icons.EDIT, "Check by hand", n(leftNow.total), true, Modifier.weight(1f)) { doing = "check" }
                 ActionTile(KueSettings.Icons.WEB, "Fix with AI: $pending not asked yet", if (pending > 0) n(pending) else "", false, Modifier.weight(1f)) { doing = "ai" }
