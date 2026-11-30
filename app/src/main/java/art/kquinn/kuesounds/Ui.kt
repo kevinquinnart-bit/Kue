@@ -2521,7 +2521,7 @@ object Ui {
                 if (!Playing.isRadio) SmallIcon(KueSettings.Icons.QUEUE, "Up next", false) { tool = "queue" }
                 if (songNow) {
                     val sleeping = Playing.sleepAt > 0 || Playing.sleepAtEnd
-                    SmallIcon(KueSettings.Icons.SLEEP, "Sleep", sleeping) {
+                    SmallIcon(SongIcons.SLEEP, "Sleep", sleeping) {
                         Playing.nextMusicSleep()
                         say(when {
                             Playing.sleepAtEnd -> "Sleep: at the end of this song"
@@ -3775,6 +3775,8 @@ object SongIcons {
     const val KARAOKE = "M15 13a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM11.8 9.6L4.3 17.6a1.2 1.2 0 0 0 0 1.7l.4.4a1.2 1.2 0 0 0 1.7 0l8-7.5M12.1 5.5l6.4 6.4"
     /** Sound bars, short to tall and back: Name that song (Kevin's picture, 29 November 2026). */
     const val WAVE = "M3 10.5v3M6 8v8M9 5.5v13M12 3.5v17M15 7v10M18 5v14M21 9.5v5"
+    /** Sleep: Zzz, three Zs getting smaller (Kevin, 30 November 2026: the moon read as the wrong icon). */
+    const val SLEEP = "M3 11h7l-7 9h7M12.5 5.5h5l-5 6.5h5M19 2h3l-3 4h3"
     /** Two arrows, down and up: sort. */
     const val SORT_UP_DOWN = "M8 4v16M4.5 16.5L8 20l3.5-3.5M16 20V4M12.5 7.5L16 4l3.5 3.5"
     /** A list with a cross: clear it. */
