@@ -160,4 +160,19 @@ class CoversTest {
         // Both collections: the first to come out wins.
         assertEquals(soundtrack, Covers.chooseDiscogs(listOf(hits, soundtrack)))
     }
+
+    // Kevin, 30 November 2026: Shazam gave Wizzard's "I Wish It Could Be Christmas Everyday (2006 Remastered Version)" on
+    // a 2006 greatest hits; it first came out as a single in 1973. Discogs' real answers, saved that day.
+    @Test fun aGreatestHitsFindMovesToTheFirstSingle() {
+        val finds = Covers.parseDiscogsSearch(text("discogs-search-wizzard-christmas.json")) + Covers.parseDiscogsSearch(text("discogs-q-wizzard-christmas.json"))
+        val picked = Covers.pickDiscogsReleases(finds, "Wizzard")
+        assertEquals("1973", picked.first().year)
+        val single = Covers.parseDiscogsRelease(text("discogs-release-13895127.json"), "I Wish It Could Be Christmas Everyday")!!
+        assertEquals("1973", single.year)
+        assertTrue(single.kind != "compilation")
+        val shazam = Covers.Lookup("I Wish It Could Be Christmas Everyday (2006 Remastered Version)", "Wizzard", "The Wizzard! Greatest Hits and More - The EMI Years",
+            "Wizzard", "2006", 0, 0, "Pop", "", "", "Shazam")
+        assertTrue(Covers.moveTo(single, shazam))
+        assertEquals("I Wish It Could Be Christmas Everyday", Library.withoutRemaster(shazam.title))
+    }
 }

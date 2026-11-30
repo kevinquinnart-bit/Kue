@@ -347,6 +347,26 @@ object Covers {
         return chooseDiscogs(opened)
     }
 
+    /**
+     * A sound match on a greatest hits or collection, moved to the record the song first came out on when Discogs knows
+     * one (Kevin, 30 November 2026: Shazam gave "I Wish It Could Be Christmas Everyday (2006 Remastered Version)" on
+     * "The Wizzard! Greatest Hits and More - The EMI Years", 2006; it came out as a single in 1973). The "Remastered" part
+     * comes off the name. Off the main thread.
+     */
+    fun firstRelease(l: Lookup): Lookup {
+        val clean = l.copy(title = Library.withoutRemaster(l.title))
+        if (clean.title.isBlank() || !(Catalogue.looksLikeHits(l.album) || l.kind == "compilation")) return clean
+        val first = runCatching { discogsSong(l.artist, clean.title) { Thread.sleep(1_200) } }.getOrNull() ?: return clean
+        return if (moveTo(first, l)) clean.copy(
+            album = first.album, albumArtist = first.albumArtist.ifBlank { first.artist }, year = first.year.ifBlank { clean.year },
+            trackNo = first.trackNo, small = first.small, big = first.big, kind = first.kind, from = l.from + ", first release from Discogs",
+        ) else clean
+    }
+
+    /** Whether [first] (from Discogs) should replace [l]: an album or single, or a collection that came out earlier. */
+    fun moveTo(first: Lookup, l: Lookup): Boolean =
+        !Covers.same(first.album, l.album) && (first.kind != "compilation" || (first.year.toIntOrNull() ?: 9999) < (l.year.toIntOrNull() ?: 9999))
+
     /** Which Discogs search finds to open, in order: the artist's own official releases, albums and singles first. */
     fun pickDiscogsReleases(finds: List<DiscogsFind>, artist: String): List<DiscogsFind> {
         // Bootlegs and test pressings out; of the same record, the first year it came out (a reissue later).
