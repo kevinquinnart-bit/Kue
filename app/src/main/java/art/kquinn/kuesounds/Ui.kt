@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -582,9 +583,15 @@ object Ui {
             Spot("YouTube", KueSettings.Icons.VIDEO, "Music videos") { open(Tab.YOUTUBE) },
             Spot("Settings", KueSettings.Icons.GEAR, if (toCheck > 0) n(toCheck) + " files to check" else "Version " + BuildConfig.VERSION_NAME) { go(Screen.Settings) },
         )
+        // The boxes sit in the middle of the space under the top bar; when the mini player comes in at the bottom they
+        // move up to make room, and scroll only if there is no room at all (Kevin, 30 November 2026: "very tight to the
+        // top header... centred until the bottom row appears").
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val room = maxHeight
         Column(
-            Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).heightIn(min = room)
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp).animateContentSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
             for (row in spots.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (sp in row) Column(
@@ -602,6 +609,7 @@ object Ui {
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
+        }
         }
     }
 
