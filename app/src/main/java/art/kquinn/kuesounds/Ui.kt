@@ -890,25 +890,85 @@ object Ui {
      */
     @Composable
     private fun ListTools(tab: Tab, sorts: List<String>, howMany: String, selecting: Boolean?, onSelect: () -> Unit, onShuffle: () -> Unit) {
-        var choosing by remember { mutableStateOf(false) }
+        // Select and Sort in one drop-down from a ⋮ (Kevin, 30 November 2026: "declutter", as in CloudPlayer).
+        var menu by remember { mutableStateOf(false) }
+        val ctx = LocalContext.current
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Words(howMany, 13, K.Soft, modifier = Modifier.weight(1f))
-            if (selecting != null) KueSettings.SubChip(if (selecting) "Done" else "Select", selecting, look, onClick = onSelect)
-            // Sort as an icon (Kevin, 29 November 2026); what it is sorted by is said in the pop-up.
-            Box(
-                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(10.dp))
-                    .clickable(onClickLabel = "Sort: " + sorts[Views.sortOf(tab).coerceIn(0, sorts.lastIndex)]) { choosing = true },
-                contentAlignment = Alignment.Center,
-            ) { KueSettings.Icon(SongIcons.SORT_UP_DOWN, 20.dp, K.Ink, 2f) }
+            Box {
+                HeadIcon(KueSettings.Icons.MORE, "Select and sort", menu, ctx) { menu = true }
+                androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(K.Panel)) {
+                    if (selecting != null) androidx.compose.material3.DropdownMenuItem(
+                        text = { Words(if (selecting) "Stop selecting" else "Select songs", 15) },
+                        leadingIcon = { KueSettings.Icon(KueSettings.Icons.BOX_TICK, 20.dp, K.Ink, 2f) },
+                        onClick = { menu = false; onSelect() },
+                    )
+                    Words("Sort by", 13, K.Soft, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
+                    sorts.forEachIndexed { i, name ->
+                        val on = Views.sortOf(tab) == i
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Words(name, 15, if (on) K.Accent else K.Ink, bold = on) },
+                            leadingIcon = {
+                                Box(Modifier.size(18.dp).border(2.dp, if (on) K.Accent else K.Soft, CircleShape), contentAlignment = Alignment.Center) {
+                                    if (on) Box(Modifier.size(9.dp).clip(CircleShape).background(K.Accent))
+                                }
+                            },
+                            onClick = { Views.setSort(tab, i); menu = false },
+                        )
+                    }
+                    val rev = Views.reversedOf(tab)
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Words("Reverse the order", 15) },
+                        trailingIcon = { KueSettings.Icon(if (rev) KueSettings.Icons.BOX_TICK else KueSettings.Icons.BOX, 20.dp, if (rev) K.Accent else K.Soft, 2f) },
+                        onClick = { Views.setReversed(tab, !rev) },
+                    )
+                }
+            }
             Box(Modifier.size(38.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = "Shuffle all", onClick = onShuffle), contentAlignment = Alignment.Center) {
                 Sign(Glyph.SHUFFLE, 20.dp, K.Page)
             }
         }
-        if (choosing) HoldBox("Sort by", sorts[Views.sortOf(tab).coerceIn(0, sorts.lastIndex)] + if (Views.reversedOf(tab)) ", reversed" else "", { choosing = false }) {
-            sorts.forEachIndexed { i, name ->
-                Button(name, main = Views.sortOf(tab) == i, icon = KueSettings.Icons.SORT, modifier = Modifier.fillMaxWidth()) { Views.setSort(tab, i); choosing = false }
+    }
+
+    /**
+     * Picking songs (Kevin, 30 November 2026, CloudPlayer's bar): back on the left, how many, then icons: pick all (or
+     * none), add to a playlist, delete the files, and ⋮ for the rest. Hold an icon to see its name.
+     */
+    @Composable
+    private fun SelectBar(all: List<Track>, chosen: Set<String>, onChange: (Set<String>?) -> Unit) {
+        val ctx = LocalContext.current
+        val picked = remember(all, chosen) { all.filter { it.id in chosen } }
+        var adding by remember { mutableStateOf(false) }
+        var deleting by remember { mutableStateOf(false) }
+        var more by remember { mutableStateOf(false) }
+        if (adding) ListUi.AddBox(count(picked.size, "song"), picked.map { it.id }, onClose = { adding = false; onChange(null) })
+        if (deleting) DeleteFiles(picked, count(picked.size, "song")) { deleting = false; onChange(null) }
+        BackHandler { onChange(null) }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RoundButton(Glyph.BACK, "Stop selecting", 40.dp) { onChange(null) }
+            Words(if (picked.isEmpty()) "Tap songs" else count(picked.size, "song"), 16, bold = true, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            val allOn = all.isNotEmpty() && chosen.size == all.size
+            HeadIcon(SongIcons.SELECT_ALL, if (allOn) "Pick none" else "Pick all " + String.format("%,d", all.size), allOn, ctx) { onChange(if (allOn) emptySet() else all.map { it.id }.toSet()) }
+            if (picked.isNotEmpty()) {
+                HeadIcon(KueSettings.Icons.PLAYLIST, "Add to a playlist", false, ctx) { adding = true }
+                HeadIcon(KueSettings.Icons.BIN, "Delete the files", false, ctx) { deleting = true }
+                Box {
+                    HeadIcon(KueSettings.Icons.MORE, "More", more, ctx) { more = true }
+                    androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, modifier = Modifier.background(K.Panel)) {
+                        val item = @Composable { label: String, icon: String, go: () -> Unit ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Words(label, 15) }, leadingIcon = { KueSettings.Icon(icon, 20.dp, K.Ink, 2f) },
+                                onClick = { more = false; go(); onChange(null) },
+                            )
+                        }
+                        item("Play", KueSettings.Icons.PLAY) { Playing.play(picked, 0) }
+                        item("Play next", KueSettings.Icons.PLAY_NEXT) { Playing.playNext(picked); upNextSaid(ctx, "Plays after this song.") }
+                        item("Add to Up next", KueSettings.Icons.QUEUE) { Playing.addToQueue(picked); upNextSaid(ctx, "Added to the end of Up next.") }
+                        item("Keep on phone", KueSettings.Icons.PHONE) { Offline.save(ctx, picked) }
+                        item("Add to favourites", KueSettings.Icons.STAR) { picked.forEach { Sync.put("fav:" + it.id, "1") } }
+                    }
+                }
             }
-            KueSettings.Toggle("Reverse the order", "Z to A, oldest first, longest first.", Views.reversedOf(tab), look) { Views.setReversed(tab, it) }
         }
     }
 
@@ -918,36 +978,10 @@ object Ui {
         val sorted = remember(songs, Views.sortOf(tab), Views.reversedOf(tab)) { Views.sortSongs(songs, tab) }
         var chosen by remember { mutableStateOf<Set<String>?>(null) }
         Column(Modifier.fillMaxSize()) {
-            ListTools(tab, Views.songSorts, count(songs.size, "song"), chosen != null, { chosen = if (chosen == null) emptySet() else null }) { Playing.play(sorted, 0, shuffled = true) }
-            // While picking: all of them, none, or the other way round (Kevin, 26 November 2026: "need select all").
-            chosen?.let { now ->
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KueSettings.SubChip("Pick all " + String.format("%,d", sorted.size), now.size == sorted.size && sorted.isNotEmpty(), look) { chosen = sorted.map { it.id }.toSet() }
-                    KueSettings.SubChip("None", false, look) { chosen = emptySet() }
-                    KueSettings.SubChip("Swap", false, look) { chosen = sorted.map { it.id }.filter { it !in now }.toSet() }
-                }
-            }
+            val now = chosen
+            if (now == null) ListTools(tab, Views.songSorts, count(songs.size, "song"), false, { chosen = emptySet() }) { Playing.play(sorted, 0, shuffled = true) }
+            else SelectBar(sorted, now) { chosen = it }
             Box(Modifier.weight(1f)) { SongList(sorted, go, Views.layout(tab), chosen) { id -> chosen = chosen?.let { if (id in it) it - id else it + id } } }
-            chosen?.takeIf { it.isNotEmpty() }?.let { ids -> Chosen(sorted.filter { it.id in ids }) { chosen = null } }
-        }
-    }
-
-    /** What can be done with several songs picked at once (CloudPlayer's Select items). */
-    @Composable
-    private fun Chosen(songs: List<Track>, onDone: () -> Unit) {
-        val context = LocalContext.current
-        var adding by remember { mutableStateOf(false) }
-        if (adding) ListUi.AddBox(count(songs.size, "song"), songs.map { it.id }, onClose = { adding = false; onDone() })
-        Column(Modifier.fillMaxWidth().background(K.Panel).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Words(count(songs.size, "song") + " picked", 14, K.Accent, bold = true)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Button("Play", glyph = Glyph.PLAY, modifier = Modifier.height(44.dp)) { Playing.play(songs, 0); onDone() } }
-                item { Button("Play after this song", main = false, icon = KueSettings.Icons.PLAY_NEXT, modifier = Modifier.height(44.dp)) { Playing.playNext(songs); onDone() } }
-                item { Button("Add to Up next", main = false, icon = KueSettings.Icons.QUEUE, modifier = Modifier.height(44.dp)) { Playing.addToQueue(songs); onDone() } }
-                item { Button("Playlist", main = false, icon = KueSettings.Icons.PLAYLIST, modifier = Modifier.height(44.dp)) { adding = true } }
-                item { Button("Keep on phone", main = false, icon = KueSettings.Icons.PHONE, modifier = Modifier.height(44.dp)) { Offline.save(context, songs); onDone() } }
-                item { Button("Favourites", main = false, icon = KueSettings.Icons.STAR, modifier = Modifier.height(44.dp)) { songs.forEach { Sync.put("fav:" + it.id, "1") }; onDone() } }
-            }
         }
     }
 
@@ -3891,6 +3925,8 @@ object SongIcons {
     const val SLEEP = "M3 11h7l-7 9h7M12.5 5.5h5l-5 6.5h5M19 2h3l-3 4h3"
     /** Two arrows, down and up: sort. */
     const val SORT_UP_DOWN = "M8 4v16M4.5 16.5L8 20l3.5-3.5M16 20V4M12.5 7.5L16 4l3.5 3.5"
+    /** A square inside a square: pick all. */
+    const val SELECT_ALL = "M4 4h16v16H4zM8.5 8.5h7v7h-7z"
     /** A list with a cross: clear it. */
     const val CLEAR = "M4 6h12M4 11h12M4 16h6M14 14l6 6M20 14l-6 6"
 }
