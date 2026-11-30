@@ -472,6 +472,10 @@ object Library {
      * A name without its "remastered" part (Kevin, 28 November 2026: "Shakedown (Remastered)"): "(Remastered)",
      * "[2011 Remaster]", "(Remastered Version)", " - Remastered 2009", " - 2015 Remaster". The rest is kept as it is.
      */
+    /** A name without a "(From the Soundtrack Album of ...)" or "[from the film ...]" part (Kevin, 30 November 2026). */
+    fun withoutFrom(name: String): String =
+        name.replace(Regex("""\s*[\[(]\s*from\b[^\])]*[\])]""", RegexOption.IGNORE_CASE), "").replace(Regex("\\s+"), " ").trim().ifBlank { name }
+
     fun withoutRemaster(name: String): String =
         name.replace(Regex("\\s*[\\[(][^\\])]*remaster[^\\])]*[\\])]", RegexOption.IGNORE_CASE), "")
             .replace(Regex("\\s+[-–]\\s+[^-–]*remaster[^-–]*$", RegexOption.IGNORE_CASE), "")

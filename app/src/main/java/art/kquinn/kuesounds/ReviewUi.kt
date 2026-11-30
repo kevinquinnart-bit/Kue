@@ -83,7 +83,7 @@ object ReviewUi {
         if (item.album == null) {
             val heard = runCatching { SoundMatch.identifyAnywhere(t) { trying(it) }.firstOrNull() }.getOrNull()
             var best = heard?.let { f ->
-                Covers.firstRelease(Classical.withAlbumCover(Classical.adjust(Covers.Lookup(f.title, f.artist, f.albums.firstOrNull().orEmpty(), f.artist, f.year.take(4), 0, 0, f.genre, f.cover.orEmpty(), f.cover.orEmpty(), f.from), t)))
+                Covers.firstRelease(Classical.withAlbumCover(Classical.adjust(Covers.Lookup(f.title, f.artist, f.albums.firstOrNull().orEmpty(), f.artist, f.year.take(4), 0, 0, f.genre, f.cover.orEmpty(), f.cover.orEmpty(), f.from), t)), t.title)
             }
             val title = best?.title ?: Library.withoutBrackets(now[FieldKey.TITLE].orEmpty().ifBlank { t.title })
             val who = best?.artist ?: artist

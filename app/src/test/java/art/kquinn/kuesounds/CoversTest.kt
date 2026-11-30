@@ -175,4 +175,21 @@ class CoversTest {
         assertTrue(Covers.moveTo(single, shazam))
         assertEquals("I Wish It Could Be Christmas Everyday", Library.withoutRemaster(shazam.title))
     }
+
+    // Kevin, 30 November 2026: Shazam named The Pogues' Junk as "Junk Theme (From the Soundtrack Album of Sid and Nancy)"
+    // with no album. Discogs (real answers): "Junk" on the Sid & Nancy: Love Kills soundtrack LP, 1986, and "Junk Theme" on
+    // the B side of the Haunted single, 1986. The album wins over the single.
+    @Test fun junkGoesOnTheSidAndNancySoundtrack() {
+        assertEquals("Junk Theme", Library.withoutFrom("Junk Theme (From the Soundtrack Album of Sid and Nancy)"))
+        val single = Covers.parseDiscogsRelease(text("discogs-release-1536015.json"), "Junk Theme")!!
+        assertEquals("single", single.kind)
+        val soundtrack = Covers.parseDiscogsRelease(text("discogs-release-1470599.json"), "Junk")!!
+        assertEquals("album", soundtrack.kind)
+        assertEquals("The Pogues", soundtrack.artist)
+        assertEquals("Various Artists", soundtrack.albumArtist)
+        assertEquals("Junk", soundtrack.title)
+        assertEquals(soundtrack, Covers.chooseDiscogs(listOf(single, soundtrack)))
+        val finds = Covers.parseDiscogsSearch(text("discogs-search-pogues-junk.json")) + Covers.parseDiscogsSearch(text("discogs-q-pogues-junk.json"))
+        assertTrue(Covers.pickDiscogsReleases(finds, "The Pogues").any { it.album.startsWith("Sid & Nancy") })
+    }
 }
