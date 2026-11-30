@@ -90,7 +90,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Drawing screens in the checks, to look at before a build goes out (Home and the Jukebox, 30 November 2026).
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.16")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
