@@ -201,7 +201,7 @@ object CarUi {
             modifier.height(84.dp).then(with(KueSettings) { Modifier.kueBox(Ui.look) }).clickable(onClickLabel = name, onClick = onClick).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KueSettings.Icon(icon, 32.dp, K.Accent, 2.2f)
+            KueSettings.Icon(icon, 32.dp, K.Accent, SongIcons.lineFor(icon, 2.2f))
             Spacer(Modifier.width(12.dp))
             Ui.Words(name, 18, bold = true, lines = 2)
         }

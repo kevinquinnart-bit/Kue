@@ -516,6 +516,12 @@ object Playing {
         return (0 until c.mediaItemCount).map { c.getMediaItemAt(it).mediaId }.filter { id -> !id.startsWith("pod:") && !id.startsWith("radio:") }
     }
 
+    /** Plays [list] from the start, round and round (the Jukebox's repeat button). */
+    fun playOnRepeat(list: List<Track>) {
+        play(list, 0)
+        controller?.repeatMode = Player.REPEAT_MODE_ALL
+    }
+
     /** Off, then the whole list again and again, then this one song again and again. */
     fun nextRepeat() {
         val c = controller ?: return

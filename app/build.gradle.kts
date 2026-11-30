@@ -49,6 +49,11 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // The screen pictures drawn by the checks need the app's own fonts and pictures.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -83,6 +88,10 @@ dependencies {
     // Spotify's own kit for driving the Spotify app (https://github.com/spotify/android-sdk, Apache 2.0).
     implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
     testImplementation("junit:junit:4.13.2")
+    // Drawing screens in the checks, to look at before a build goes out (Home and the Jukebox, 30 November 2026).
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 // A failed check prints its own message in the build log, saying what was wrong.

@@ -288,7 +288,7 @@ object Ui {
                 Sign(glyph, 20.dp, if (main) K.Page else K.Ink)
                 Spacer(Modifier.width(8.dp))
             } else if (icon != null) {
-                KueSettings.Icon(icon, 20.dp, if (main) K.Page else K.Ink, 2f, filled = icon == KueSettings.Icons.PLAY)
+                KueSettings.Icon(icon, 20.dp, if (main) K.Page else K.Ink, SongIcons.lineFor(icon, 2f), filled = icon == KueSettings.Icons.PLAY)
                 Spacer(Modifier.width(8.dp))
             }
             Words(label, 16, if (main) K.Page else K.Ink, bold = main, centre = true, modifier = Modifier.padding(vertical = 8.dp))
@@ -581,7 +581,7 @@ object Ui {
                         if (tab in Views.defaults) {
                             Spacer(Modifier.width(8.dp))
                             val ctxV = LocalContext.current
-                            val other = Views.Layout.entries.first { it != Views.layout(tab) }
+                            val other = Views.nextLayout(tab)
                             Box(
                                 Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(K.Panel).clickable(onClickLabel = "Show as " + other.label.lowercase()) {
                                     Views.set(tab, other)
@@ -647,22 +647,37 @@ object Ui {
         @Suppress("UNUSED_VARIABLE") val seenBooks = Books.changes
         val books = Books.books
         val music = Tab.entries.firstOrNull { it.name == PlayPrefs.startPart && it in musicViews && it != Tab.PLAYLISTS && it != Tab.FAVOURITES && it != Tab.ALBUMS } ?: Tab.SONGS
+        // The pictures behind the boxes, all from your own things (Kevin's mock-up, 30 November 2026).
+        val newestCovers = remember(view) {
+            view.albums.sortedByDescending { al -> al.tracks.maxOfOrNull { it.modified }.orEmpty() }.asSequence().mapNotNull { Scanner.artFor(it) }.take(3).toList()
+        }
+        val musicArt = remember(view, data) { listOfNotNull(Stats.lastPlayed()?.let { Scanner.artForTrack(it) } ?: newestCovers.getOrNull(1)) }
+        val listArt = remember(Sync.entries, view) {
+            val byId = view.songs.associateBy { it.id }
+            listOfNotNull(Playlists.all().asSequence().flatMap { it.ids.asSequence() }.mapNotNull { byId[it]?.let { t -> Scanner.artForTrack(t) } }.firstOrNull())
+        }
+        val favArt = remember(Sync.entries, view) {
+            val ids = Sync.favouriteIds()
+            listOfNotNull(view.songs.asSequence().filter { it.id in ids }.mapNotNull { Scanner.artForTrack(it) }.firstOrNull())
+        }
+        val podArt = remember(Podcasts.shows) { listOfNotNull(Podcasts.shows.firstOrNull { it.art.isNotEmpty() }?.art) }
+        val bookArt = remember(books) { books.mapNotNull { Books.coverOf(it) }.take(3) }
         val S = Front::Spot
         val listen = listOf(
-            S("Music", KueSettings.Icons.MUSIC, if (songs == 0) "Looking in your Drive" else n(songs) + " songs", false) { open(music) },
-            S("Albums", SongIcons.ALBUM, if (view.albums.isEmpty()) "Browse your albums" else n(view.albums.size) + " albums", false) { open(Tab.ALBUMS) },
-            S("Playlists", KueSettings.Icons.PLAYLIST, if (lists == 0) "Make your first" else n(lists) + if (lists == 1) " playlist" else " playlists", false) { open(Tab.PLAYLISTS) },
-            S("Favourites", KueSettings.Icons.STAR, if (favs == 0) "Tap the heart on a song" else n(favs) + if (favs == 1) " song" else " songs", false) { open(Tab.FAVOURITES) },
+            S("Music", KueSettings.Icons.MUSIC, if (songs == 0) "Looking in your Drive" else n(songs) + " songs", false, musicArt) { open(music) },
+            S("Albums", SongIcons.ALBUM, if (view.albums.isEmpty()) "Browse your albums" else n(view.albums.size) + " albums", false, newestCovers) { open(Tab.ALBUMS) },
+            S("Playlists", KueSettings.Icons.PLAYLIST, if (lists == 0) "Make your first" else n(lists) + if (lists == 1) " playlist" else " playlists", false, listArt) { open(Tab.PLAYLISTS) },
+            S("Favourites", KueSettings.Icons.STAR, if (favs == 0) "Tap the heart on a song" else n(favs) + if (favs == 1) " song" else " songs", false, favArt) { open(Tab.FAVOURITES) },
             S("Podcasts", KueSettings.Icons.MIC, when {
                 Podcasts.shows.isEmpty() -> "Find a show"
                 newEpisodes > 0 -> n(newEpisodes) + " new episodes"
                 else -> n(Podcasts.shows.size) + " shows, all heard"
-            }, false) { open(Tab.PODCASTS) },
+            }, false, podArt) { open(Tab.PODCASTS) },
             S("Radio", KueSettings.Icons.RADIO, "Live stations", false) { open(Tab.RADIO) },
             S("Books", MoreIcons.BOOK, when {
                 books.isEmpty() -> "Audiobooks and ebooks"
                 else -> n(books.count { it.audio }) + " audiobooks · " + n(books.count { !it.audio }) + " to read"
-            }, false) { go(Screen.Books) },
+            }, false, bookArt) { go(Screen.Books) },
         )
         val discover = listOf(
             S("Say what to play", KueSettings.Icons.MIC, "\"U2 One\", a playlist, a book", false) { askVoice = true },
@@ -790,7 +805,7 @@ object Ui {
                     .combinedClickable(onClickLabel = label, onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = onClick)
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
-            ) { KueSettings.Icon(icon, 20.dp, if (on) K.Page else tint, 2f) }
+            ) { KueSettings.Icon(icon, 20.dp, if (on) K.Page else tint, SongIcons.lineFor(icon, 2f)) }
             if (badge.isNotEmpty()) Box(
                 Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp).clip(RoundedCornerShape(9.dp)).background(K.Accent).padding(horizontal = 5.dp, vertical = 1.dp),
             ) { androidx.compose.material3.Text(badge, color = K.Page, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
@@ -977,6 +992,8 @@ object Ui {
         val highlight: Boolean = false,
         val round: Boolean = false,
         val onHold: (() -> Unit)? = null,
+        /** Everything of it to play, for the Jukebox's buttons. */
+        val songs: (() -> List<Track>)? = null,
         val onClick: () -> Unit,
     )
 
@@ -994,8 +1011,13 @@ object Ui {
      */
     @Composable
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-    private fun Shelf(things: List<Item>, layout: Views.Layout, chosen: Set<String>? = null, onChoose: (String) -> Unit = {}) {
-        if (layout == Views.Layout.COVERS) {
+    private fun Shelf(things: List<Item>, layout: Views.Layout, chosen: Set<String>? = null, onChoose: (String) -> Unit = {}, go: (Screen) -> Unit = {}) {
+        if (layout == Views.Layout.JUKEBOX && chosen == null) {
+            val discs = remember(things) {
+                things.map { x -> Jukebox.Disc(x.key, x.title, x.below, x.cover, x.glyph, x.round, x.songs ?: { emptyList() }, x.onClick, x.onHold) }
+            }
+            Jukebox.Wheel(discs, go)
+        } else if (layout == Views.Layout.COVERS) {
             val across = PlayPrefs.changes.let { PlayPrefs.coverColumns }
             LazyVerticalGrid(
                 columns = if (across > 0) GridCells.Fixed(across) else GridCells.Adaptive(150.dp),
@@ -1117,7 +1139,7 @@ object Ui {
                     androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, modifier = Modifier.background(K.Panel)) {
                         val item = @Composable { label: String, icon: String, go: () -> Unit ->
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Words(label, 15) }, leadingIcon = { KueSettings.Icon(icon, 20.dp, K.Ink, 2f) },
+                                text = { Words(label, 15) }, leadingIcon = { KueSettings.Icon(icon, 20.dp, K.Ink, SongIcons.lineFor(icon, 2f)) },
                                 onClick = { more = false; go(); onChange(null) },
                             )
                         }
@@ -1164,11 +1186,11 @@ object Ui {
             albums.map { al ->
                 Item(
                     al.key, al.title, listOfNotNull(al.artist, al.year.takeIf { it > 0 }?.toString()).joinToString(" · "), Glyph.DISC, { Scanner.artFor(al) },
-                    onHold = { held = al },
+                    onHold = { held = al }, songs = { al.tracks },
                 ) { go(Screen.AlbumPage(al.key)) }
             }
         }
-        Shelf(things, layout)
+        Shelf(things, layout, go = go)
     }
 
     @Composable
@@ -1238,10 +1260,11 @@ object Ui {
             artists.map { a ->
                 // An artist's own photo when one is found (Kevin, 25 November 2026), else their first album's cover.
                 Item("a:" + a.name, a.name, count(a.albums.size, "album") + " · " + count(a.songCount, "song"), Glyph.PERSON,
-                    { Scanner.artistPicture(a.name) ?: a.albums.firstNotNullOfOrNull { Scanner.artFor(it) } }, round = true, onHold = { held = a }) { go(Screen.ArtistPage(a.name)) }
+                    { Scanner.artistPicture(a.name) ?: a.albums.firstNotNullOfOrNull { Scanner.artFor(it) } }, round = true, onHold = { held = a },
+                    songs = { a.albums.flatMap { it.tracks } }) { go(Screen.ArtistPage(a.name)) }
             }
         }
-        Shelf(things, layout)
+        Shelf(things, layout, go = go)
     }
 
     /**
@@ -1261,10 +1284,11 @@ object Ui {
                 val songs = list.sumOf { al -> al.tracks.count { Library.family(Library.genreOf(it, data)) == name } }
                 val kinds = list.flatMap { al -> al.tracks.map { Library.genreOf(it, data) } }.filter { it.isNotBlank() && Library.family(it) == name }.distinctBy { it.lowercase() }.size
                 Item("g:" + name, name, count(list.size, "album") + " · " + count(songs, "song") + if (kinds > 1) " · " + count(kinds, "genre") else "", Glyph.DISC,
-                    { list.firstNotNullOfOrNull { Scanner.artFor(it) } }) { go(Screen.GenrePage(name)) }
+                    { list.firstNotNullOfOrNull { Scanner.artFor(it) } },
+                    songs = { list.flatMap { al -> al.tracks.filter { Library.family(Library.genreOf(it, data)) == name } } }) { go(Screen.GenrePage(name)) }
             }
         }
-        Shelf(things, layout)
+        Shelf(things, layout, go = go)
     }
 
     /**
@@ -1326,10 +1350,10 @@ object Ui {
         val things = remember(writers) {
             writers.map { (name, songs) ->
                 Item("c:" + name, name, count(songs.map { it.album }.distinct().size, "album") + " · " + count(songs.size, "song"), Glyph.PERSON,
-                    { songs.firstNotNullOfOrNull { Scanner.artForTrack(it) } }) { go(Screen.ComposerPage(name)) }
+                    { songs.firstNotNullOfOrNull { Scanner.artForTrack(it) } }, songs = { songs }) { go(Screen.ComposerPage(name)) }
             }
         }
-        Shelf(things, layout)
+        Shelf(things, layout, go = go)
     }
 
     @Composable
@@ -3126,7 +3150,7 @@ object Ui {
                     .combinedClickable(onClickLabel = label, onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = onClick)
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
-            ) { KueSettings.Icon(icon, 24.dp, if (main) K.Page else K.Ink, 2f) }
+            ) { KueSettings.Icon(icon, 24.dp, if (main) K.Page else K.Ink, SongIcons.lineFor(icon, 2f)) }
             if (badge.isNotEmpty()) Box(
                 Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-8).dp).clip(RoundedCornerShape(9.dp)).background(if (main) K.Page else K.Accent)
                     .border(1.dp, K.Accent, RoundedCornerShape(9.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
@@ -3140,7 +3164,7 @@ object Ui {
             modifier.clip(RoundedCornerShape(14.dp)).background(if (on) K.Accent else K.Panel).clickable(onClickLabel = label, onClick = onClick).padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            KueSettings.Icon(icon, 22.dp, if (on) K.Page else K.Ink, 2f)
+            KueSettings.Icon(icon, 22.dp, if (on) K.Page else K.Ink, SongIcons.lineFor(icon, 2f))
             Words(label, 12, if (on) K.Page else K.Soft)
         }
     }
@@ -3237,7 +3261,7 @@ object Ui {
                 .combinedClickable(onClickLabel = label, onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = onClick)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
-        ) { KueSettings.Icon(icon, 20.dp, if (on) K.Page else K.Ink, 2f) }
+        ) { KueSettings.Icon(icon, 20.dp, if (on) K.Page else K.Ink, SongIcons.lineFor(icon, 2f)) }
     }
 
     /** The sound settings for music or for podcasts, in a box over Now playing. */
@@ -4133,8 +4157,14 @@ private fun DrawScope.drawGlyph(g: Glyph, c: Color) {
 object SongIcons {
     /** An album: its sleeve with a music note on it and the record half out (Kevin's drawing, 29 November 2026). */
     const val ALBUM = "M2.5 4.5h12v15h-12zM6.5 15.5V9l5-1v6.5M6.5 9l5-1M6.5 15.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0zM11.5 14.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0zM14.5 5a7 7 0 0 1 0 14M14.5 9.5a2.5 2.5 0 0 1 0 5"
-    /** The album icon has more lines in it, so they are drawn thinner (Kevin, 29 November 2026: "shave down lines"). */
-    fun lineFor(icon: String, normal: Float): Float = if (icon == ALBUM) normal * 0.75f else normal
+    /**
+     * The album icon has more lines in it, so they are drawn thinner (Kevin, 29 November 2026: "shave down lines"; 30
+     * November 2026: still too thick on Home, where it was drawn at the full width). Every place that draws an icon by
+     * name goes through this.
+     */
+    fun lineFor(icon: String, normal: Float): Float = if (icon == ALBUM) normal * 0.6f else normal
+    /** A jukebox: its rounded top, the window in it, and the speaker grille below (the Jukebox view). */
+    const val JUKEBOX = "M5 21V10a7 7 0 0 1 14 0v11zM8.5 14.5V11a3.5 3.5 0 0 1 7 0v3.5zM8.5 18h7"
     /** A singer's hand microphone: karaoke, the words on the cover. */
     const val KARAOKE = "M15 13a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM11.8 9.6L4.3 17.6a1.2 1.2 0 0 0 0 1.7l.4.4a1.2 1.2 0 0 0 1.7 0l8-7.5M12.1 5.5l6.4 6.4"
     /** Sound bars, short to tall and back: Name that song (Kevin's picture, 29 November 2026). */

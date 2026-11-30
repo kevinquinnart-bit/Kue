@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,7 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -73,81 +77,126 @@ object MoreIcons {
  * YouTube. Experience: sleep and relaxing sounds, the sound profiles and the other sound tools. Settings last.
  */
 object Front {
-    /** One box on the front page: its icon, name, the line under it, and where it goes. */
-    class Spot(val name: String, val icon: String, val line: String, val warn: Boolean = false, val go: () -> Unit)
+    /**
+     * One box on the front page: its icon, name, the line under it, and where it goes. [art] is what it shows behind
+     * its words: covers from your own music, a show's or a book's picture (Kevin's mock-up, 30 November 2026). With
+     * none, the box is drawn in the Kue colours with its icon large behind the words.
+     */
+    class Spot(val name: String, val icon: String, val line: String, val warn: Boolean = false, val art: List<Any> = emptyList(), val go: () -> Unit)
 
     private val look get() = Ui.look
 
     @Composable
     fun Page(listen: List<Spot>, discover: List<Spot>, experience: List<Spot>, settings: Spot, go: (Screen) -> Unit) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             CarryOn(go)
-            for ((label, spots) in listOf("Listen" to listen, "Discover" to discover, "Experience" to experience)) {
+            // Listen three to a row where they fit with their words whole, the rest two to a row (Kevin's mock-up).
+            for ((label, spots, most) in listOf(Triple("Listen", listen, 3), Triple("Discover", discover, 2), Triple("Experience", experience, 2))) {
                 if (spots.isEmpty()) continue
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 KueSettings.GroupLabel(label, look)
-                Boxes(spots)
+                Boxes(spots, most)
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             WideBox(settings)
         }
     }
 
-    /** Boxes two to a row; an odd last one takes the whole row. */
+    /** Boxes [most] to a row, or two when three would squeeze their words; a last one left over takes the whole row. */
     @Composable
-    fun Boxes(spots: List<Spot>) {
-        for (row in spots.chunked(2)) {
-            if (row.size == 1) WideBox(row[0])
-            else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { for (sp in row) Tall(sp, Modifier.weight(1f)) }
+    fun Boxes(spots: List<Spot>, most: Int = 2) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+            val across = if (most >= 3 && (maxWidth - 20.dp) / 3 >= 104.dp * scale) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val full = spots.size - spots.size % across
+                for (row in spots.take(full).chunked(across)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (sp in row) Tile(sp, if (across == 3) 124.dp else 112.dp, Modifier.weight(1f)) }
+                }
+                val left = spots.drop(full)
+                if (left.size == 1) WideBox(left[0])
+                else if (left.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (sp in left) Tile(sp, 112.dp, Modifier.weight(1f)) }
+            }
         }
     }
 
     @Composable
     private fun IconSquare(icon: String, size: Dp = 42.dp) {
-        Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(K.Page.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
-            KueSettings.Icon(icon, size * 0.55f, K.Accent, 2f)
+        Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(K.Page.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+            KueSettings.Icon(icon, size * 0.55f, K.Accent, SongIcons.lineFor(icon, 2f))
         }
     }
 
+    /**
+     * What a box shows behind its words. Three or more covers: fanned out on the right, as a stack of records. One:
+     * the picture fills the box. None: the box's own icon, large and faint, in the corner.
+     */
     @Composable
-    private fun Tall(sp: Spot, modifier: Modifier) {
-        Column(
-            modifier.height(116.dp).then(with(KueSettings) { Modifier.kueBox(look) }).clickable(onClickLabel = sp.name, onClick = sp.go).padding(12.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                IconSquare(sp.icon)
-                Spacer(Modifier.weight(1f))
-                KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
+    private fun Backdrop(sp: Spot) {
+        when {
+            sp.art.size >= 3 -> Box(Modifier.fillMaxSize()) {
+                for ((i, a) in sp.art.take(3).withIndex().reversed()) {
+                    AsyncImage(
+                        model = a, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp + (i * 4).dp, end = 6.dp + (i * 16).dp).size(58.dp - (i * 6).dp)
+                            .graphicsLayer { rotationZ = 8f - i * 7f; alpha = 1f - i * 0.18f }
+                            .clip(RoundedCornerShape(8.dp)).border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(8.dp)),
+                    )
+                }
             }
-            Column {
-                Ui.Words(sp.name, 17, bold = true)
-                Ui.Words(sp.line, 12, if (sp.warn) K.Accent else K.Soft, lines = 2)
+            sp.art.isNotEmpty() -> AsyncImage(model = sp.art[0], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
+                Box(Modifier.padding(top = 6.dp, end = 4.dp)) { KueSettings.Icon(sp.icon, 64.dp, K.KueBlue.copy(alpha = 0.20f), SongIcons.lineFor(sp.icon, 1.6f)) }
+            }
+        }
+        // Dark from the bottom, so the words over the picture stay easy to read.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, K.Page.copy(alpha = 0.55f), K.Page.copy(alpha = 0.92f)))))
+    }
+
+    @Composable
+    private fun Tile(sp: Spot, height: Dp, modifier: Modifier) {
+        Box(modifier.height(height).then(with(KueSettings) { Modifier.kueBox(look) }).clickable(onClickLabel = sp.name, onClick = sp.go)) {
+            Backdrop(sp)
+            Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                IconSquare(sp.icon, 34.dp)
+                Column {
+                    Ui.Words(sp.name, 15, bold = true)
+                    Ui.Words(sp.line, 12, if (sp.warn) K.Accent else K.Soft, lines = 2)
+                }
             }
         }
     }
 
     @Composable
     fun WideBox(sp: Spot) {
-        Row(
-            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look) }).clickable(onClickLabel = sp.name, onClick = sp.go).padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconSquare(sp.icon)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Ui.Words(sp.name, 17, bold = true)
-                Ui.Words(sp.line, 12, if (sp.warn) K.Accent else K.Soft, lines = 2)
+        Box(Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look) }).clickable(onClickLabel = sp.name, onClick = sp.go)) {
+            // A wide box with pictures shows them on its right, behind a fade, as the mock-up's Books row does.
+            if (sp.art.isNotEmpty()) Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.End) {
+                for (a in sp.art.take(3)) AsyncImage(model = a, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxHeight().aspectRatio(0.72f))
             }
-            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
+            if (sp.art.isNotEmpty()) Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to K.Panel, 0.45f to K.Panel, 1f to K.Panel.copy(alpha = 0.35f))))
+            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconSquare(sp.icon)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Ui.Words(sp.name, 17, bold = true)
+                    Ui.Words(sp.line, 12, if (sp.warn) K.Accent else K.Soft, lines = 2)
+                }
+                KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
+            }
         }
     }
 
     /** One card of the carry-on strip. */
-    private class Card(val label: String, val title: String, val below: String, val art: Any?, val progress: () -> Float, val icon: String, val go: () -> Unit)
+    private class Card(
+        val label: String, val title: String, val below: String, val art: Any?, val progress: () -> Float, val icon: String,
+        /** The yellow button on the card, where it does something other than a tap on the card: play or pause, play the album. */
+        val play: (() -> Unit)? = null, val playGlyph: Glyph = Glyph.PLAY,
+        val go: () -> Unit,
+    )
 
     /**
      * The card at the top, turning by itself every 7 seconds: what is playing now, books and podcasts part-heard, the
@@ -163,7 +212,7 @@ object Front {
         if (Playing.active) {
             cards += Card(if (Playing.isPlaying) "Playing now" else "Paused", Playing.title, Playing.artist, Playing.artwork, {
                 if (Playing.durationMs > 0) (Playing.positionMs().toFloat() / Playing.durationMs).coerceIn(0f, 1f) else 0f
-            }, KueSettings.Icons.MUSIC) { go(Screen.NowPlaying) }
+            }, KueSettings.Icons.MUSIC, play = { Playing.toggle() }, playGlyph = if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY) { go(Screen.NowPlaying) }
         }
         for (b in Books.inProgress().take(2)) {
             if (Playing.currentId.startsWith(Books.PREFIX + b.id)) continue
@@ -199,7 +248,10 @@ object Front {
         }
         // The album added to your Drive last.
         val newest = remember(Scanner.view) { Scanner.view.albums.maxByOrNull { al -> al.tracks.maxOfOrNull { it.modified }.orEmpty() } }
-        if (newest != null) cards += Card("New in your music", newest.title, newest.artist, Scanner.artFor(newest), { 0f }, SongIcons.ALBUM) { go(Screen.AlbumPage(newest.key)) }
+        if (newest != null) cards += Card("New in your music", newest.title, newest.artist, Scanner.artFor(newest), { 0f }, SongIcons.ALBUM, play = {
+            Playing.play(newest.tracks, 0)
+            go(Screen.NowPlaying)
+        }) { go(Screen.AlbumPage(newest.key)) }
         // A mix made from your music: songs you loved and haven't heard for a while, else your most played, else a decade.
         val mix by androidx.compose.runtime.produceState<Smart.Mix?>(null, Scanner.view.songs.size) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -232,25 +284,40 @@ object Front {
             if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % cards.size)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.foundation.pager.HorizontalPager(pager, pageSpacing = 12.dp) { i ->
+            // The card in front, with the ones either side just showing and set back a little (Kevin's mock-up, 30 November
+            // 2026): the picture fills the card, the words sit over it, the yellow button plays.
+            androidx.compose.foundation.pager.HorizontalPager(
+                pager, pageSpacing = 10.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+            ) { i ->
                 val c = cards.getOrNull(i) ?: return@HorizontalPager
-                Row(
-                    Modifier.fillMaxWidth().height(132.dp).then(with(KueSettings) { Modifier.kueHero(look) }).clickable(onClickLabel = c.title, onClick = c.go).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                val away = kotlin.math.abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                Box(
+                    Modifier.fillMaxWidth().height(172.dp).graphicsLayer { scaleY = 1f - away * 0.08f; alpha = 1f - away * 0.35f }
+                        .then(with(KueSettings) { Modifier.kueHero(look) }).clickable(onClickLabel = c.title, onClick = c.go),
                 ) {
-                    Box(Modifier.size(104.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
-                        if (c.art != null) AsyncImage(model = c.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        else KueSettings.Icon(c.icon, 44.dp, K.Soft, 2f)
+                    if (c.art != null) AsyncImage(model = c.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Box(Modifier.fillMaxSize().padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                        KueSettings.Icon(c.icon, 96.dp, K.KueBlue.copy(alpha = 0.22f), SongIcons.lineFor(c.icon, 1.6f))
                     }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Ui.Words(c.label.uppercase(), 11, K.KueBlue, bold = true)
-                        Ui.Words(c.title, 17, bold = true, lines = 2)
-                        if (c.below.isNotEmpty()) Ui.Words(c.below, 13, K.Soft)
-                        val f = c.progress()
-                        if (f > 0f) {
-                            Spacer(Modifier.height(4.dp))
-                            Progress(f)
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, K.Page.copy(alpha = 0.6f), K.Page.copy(alpha = 0.94f)))))
+                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Ui.Words(c.label.uppercase(), 11, K.KueBlue, bold = true)
+                            Ui.Words(c.title, 19, bold = true, lines = 2)
+                            if (c.below.isNotEmpty()) Ui.Words(c.below, 13, K.Soft)
+                            val f = c.progress()
+                            if (f > 0f) {
+                                Spacer(Modifier.height(4.dp))
+                                Progress(f)
+                            }
+                        }
+                        val play = c.play
+                        if (play != null) {
+                            Spacer(Modifier.width(12.dp))
+                            Box(
+                                Modifier.size(52.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (c.playGlyph == Glyph.PAUSE) "Pause" else "Play", onClick = play),
+                                contentAlignment = Alignment.Center,
+                            ) { Sign(c.playGlyph, 24.dp, K.Page) }
                         }
                     }
                 }
@@ -312,7 +379,7 @@ object Front {
             Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueHero(look) }).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KueSettings.Icon(icon, 40.dp, K.Accent, 2f)
+            KueSettings.Icon(icon, 40.dp, K.Accent, SongIcons.lineFor(icon, 2f))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Ui.Words(title, 19, bold = true)
@@ -329,7 +396,7 @@ object Front {
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KueSettings.Icon(icon, 24.dp, tint, 2f)
+            KueSettings.Icon(icon, 24.dp, tint, SongIcons.lineFor(icon, 2f))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Ui.Words(title, 16, bold = true)

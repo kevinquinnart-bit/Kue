@@ -47,6 +47,15 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app:testDebugUnitTest --stacktrace
 
+      # The screens drawn by the checks, kept with the build run to look at.
+      - name: Keep the screen pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: app/build/screens/
+          if-no-files-found: ignore
+
       - name: Build
         run: |
           ./gradlew :app:assembleRelease --stacktrace

@@ -484,7 +484,7 @@ object FixByHandUi {
                 .clickable(onClick = onClick).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KueSettings.Icon(icon, 20.dp, K.Ink, 2f)
+            KueSettings.Icon(icon, 20.dp, K.Ink, SongIcons.lineFor(icon, 2f))
             Spacer(Modifier.width(14.dp))
             Ui.Words(label, 16, modifier = Modifier.weight(1f))
         }

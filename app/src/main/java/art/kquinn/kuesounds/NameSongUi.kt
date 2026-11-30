@@ -131,7 +131,7 @@ object NameUi {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(K.Accent), contentAlignment = Alignment.Center) {
-                KueSettings.Icon(icon, 30.dp, K.Page, 2.2f)
+                KueSettings.Icon(icon, 30.dp, K.Page, SongIcons.lineFor(icon, 2.2f))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

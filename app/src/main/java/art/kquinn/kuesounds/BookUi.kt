@@ -728,7 +728,7 @@ object BookUi {
         Box(
             Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(if (on) K.KueBlue.copy(alpha = 0.18f) else Color.Transparent).clickable(onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { KueSettings.Icon(icon, 22.dp, if (on) K.KueBlue else K.Ink, 2f) }
+        ) { KueSettings.Icon(icon, 22.dp, if (on) K.KueBlue else K.Ink, SongIcons.lineFor(icon, 2f)) }
     }
 
     /** A text book as a one-chapter book: its paragraphs in a plain web page. */

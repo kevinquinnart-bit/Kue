@@ -117,7 +117,7 @@ object OpenSong {
                         ) {
                             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                                 if (p == Place.YOUTUBE && finding) CircularProgressIndicator(color = K.Accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                                else KueSettings.Icon(icon(p), 22.dp, K.Ink, 2f)
+                                else KueSettings.Icon(icon(p), 22.dp, K.Ink, SongIcons.lineFor(icon(p), 2f))
                             }
                             Ui.Words(p.label, 15, modifier = Modifier.weight(1f))
                         }

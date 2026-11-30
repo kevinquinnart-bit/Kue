@@ -11,7 +11,18 @@ object Views {
     enum class Layout(val label: String, val icon: String) {
         LIST("List", KueSettings.Icons.VIEW_PICTURES),
         COVERS("Large covers", KueSettings.Icons.VIEW_COVERS),
+        /** One big cover at a time on a turning wheel, with play buttons under it (Kevin's mock-up, 30 November 2026). */
+        JUKEBOX("Jukebox", SongIcons.JUKEBOX),
     }
+
+    /** The parts that can also be shown as the Jukebox: those of albums, artists, kinds and writers. */
+    private val jukeboxParts = setOf(Tab.ALBUMS, Tab.ARTISTS, Tab.GENRES, Tab.COMPOSERS, Tab.ON_PHONE)
+
+    /** The ways [tab] can be shown, in the order the view button goes through them. */
+    fun layoutsFor(tab: Tab): List<Layout> = if (tab in jukeboxParts) Layout.entries else listOf(Layout.LIST, Layout.COVERS)
+
+    /** The way after the one showing, back to the first after the last. */
+    fun nextLayout(tab: Tab): Layout = layoutsFor(tab).let { all -> all[(all.indexOf(layout(tab)) + 1) % all.size] }
 
     /** The parts that can be shown each way, and how each shows until chosen (as each looked before). */
     val defaults = mapOf(
@@ -28,7 +39,7 @@ object Views {
         for (t in defaults.keys) prefs().getString(t.name, null)?.let { n -> Layout.entries.firstOrNull { it.name == n } }?.let { chosen[t] = it }
     }
 
-    fun layout(tab: Tab): Layout = chosen[tab] ?: defaults[tab] ?: Layout.LIST
+    fun layout(tab: Tab): Layout = (chosen[tab] ?: defaults[tab] ?: Layout.LIST).takeIf { it in layoutsFor(tab) } ?: Layout.LIST
 
     fun set(tab: Tab, layout: Layout) {
         chosen[tab] = layout

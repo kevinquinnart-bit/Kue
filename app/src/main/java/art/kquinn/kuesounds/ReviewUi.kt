@@ -477,7 +477,7 @@ object ReviewUi {
                 .border(1.dp, if (on) K.Accent else K.Edge, RoundedCornerShape(12.dp))
                 .clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { KueSettings.Icon(icon, 24.dp, if (on) K.Page else K.Soft, 2f) }
+        ) { KueSettings.Icon(icon, 24.dp, if (on) K.Page else K.Soft, SongIcons.lineFor(icon, 2f)) }
     }
 
     /**
