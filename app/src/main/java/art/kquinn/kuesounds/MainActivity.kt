@@ -81,6 +81,21 @@ class MainActivity : ComponentActivity() {
         SpotifyLink.init(this)
         takeShared(intent)
         Playing.connect(this)
+        // The player in the pull-down while music plays (Kevin, 30 November 2026: "we need a notification ... to say
+        // playing"). Android 13 and later show it only once notifications are allowed, and KueSounds only asked from
+        // Settings. Now asked the first time music plays; the report says if they are off.
+        lifecycleScope.launch {
+            androidx.compose.runtime.snapshotFlow { Playing.isPlaying }.collect { on ->
+                if (!on) return@collect
+                val allowed = androidx.core.app.NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled()
+                if (allowed) return@collect
+                val prefs = getSharedPreferences("notices", MODE_PRIVATE)
+                if (android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("askedForPlayer", false)) {
+                    prefs.edit().putBoolean("askedForPlayer", true).putBoolean("asked", true).apply()
+                    noticesPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                } else Scanner.note("music playing, but notifications are off for KueSounds, so the player isn't in the pull-down")
+            }
+        }
         Fixer.askPermission = ::askEdit
         // Settings › Notifications › Turn on: Android's question the first time; after that (Android won't
         // ask twice), the phone's own notification settings for KueSounds.
