@@ -2,6 +2,7 @@ package art.kquinn.kuesounds
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -149,8 +150,9 @@ object Front {
     private class Card(val label: String, val title: String, val below: String, val art: Any?, val progress: () -> Float, val icon: String, val go: () -> Unit)
 
     /**
-     * The card at the top: swipe between what is playing now, books and podcasts part-heard, and the last song played,
-     * each with how far through in cyan. With nothing to carry on, a welcome.
+     * The card at the top, turning by itself every 7 seconds: what is playing now, books and podcasts part-heard, the
+     * last song played, a new episode, the newest album, a mix, and late at night something to sleep to. With nothing at
+     * all, a welcome.
      */
     @Composable
     fun CarryOn(go: (Screen) -> Unit) {
@@ -182,11 +184,53 @@ object Front {
                 go(Screen.NowPlaying)
             }
         }
+        // A new episode of a show you follow, out in the last week and not started (Kevin, 30 November 2026: "more
+        // things that could go in there").
+        val fresh = remember(Podcasts.episodes) {
+            val week = System.currentTimeMillis() - 7L * 86_400_000
+            Podcasts.latest(30).firstOrNull { it.published >= week && !Podcasts.isPlayed(it.id) && Podcasts.position(it.id) == 0L && it !in episodes }
+        }
+        if (fresh != null && Playing.currentId != "pod:" + fresh.id) {
+            val show = Podcasts.showOf(fresh)
+            cards += Card("New episode", fresh.title, show?.title.orEmpty(), fresh.art.ifEmpty { show?.art.orEmpty() }.ifEmpty { null }, { 0f }, KueSettings.Icons.MIC) {
+                Playing.playEpisodes(listOf(fresh), 0)
+                go(Screen.NowPlaying)
+            }
+        }
+        // The album added to your Drive last.
+        val newest = remember(Scanner.view) { Scanner.view.albums.maxByOrNull { al -> al.tracks.maxOfOrNull { it.modified }.orEmpty() } }
+        if (newest != null) cards += Card("New in your music", newest.title, newest.artist, Scanner.artFor(newest), { 0f }, SongIcons.ALBUM) { go(Screen.AlbumPage(newest.key)) }
+        // A mix made from your music: songs you loved and haven't heard for a while, else your most played, else a decade.
+        val mix by androidx.compose.runtime.produceState<Smart.Mix?>(null, Scanner.view.songs.size) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching {
+                    val all = Smart.mixes(Scanner.view.songs, Scanner.data, Sync.favouriteIds())
+                    all.firstOrNull { it.name == "Not heard for a while" } ?: all.firstOrNull { it.name == "Most played" } ?: all.firstOrNull { it.name.endsWith("s") && it.name.first().isDigit() }
+                }.getOrNull()
+            }
+        }
+        mix?.let { m ->
+            cards += Card("A mix for you", m.name, m.below, m.songs.firstNotNullOfOrNull { Scanner.artForTrack(it) }, { 0f }, KueSettings.Icons.PLAYLIST) {
+                Playing.play(m.songs, 0, shuffled = true)
+                go(Screen.NowPlaying)
+            }
+        }
+        // Late in the evening, and nothing playing: something to fall asleep to.
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        if (!Playing.isPlaying && (hour >= 21 || hour < 4)) cards += Card("Wind down", "Sounds to fall asleep to", "Rain, sea, fan and more, with a timer", null, { 0f }, MoreIcons.MOON) { go(Screen.Relax("sleep")) }
         if (cards.isEmpty()) {
             Welcome()
             return
         }
         val pager = androidx.compose.foundation.pager.rememberPagerState { cards.size }
+        // Turns to the next card every 7 seconds; a swipe or a touch starts the wait again (Kevin, 30 November 2026:
+        // "should the carry on listening slides auto rotate").
+        val held by pager.interactionSource.collectIsDraggedAsState()
+        LaunchedEffect(pager.currentPage, cards.size, held) {
+            if (held || cards.size < 2) return@LaunchedEffect
+            delay(7_000)
+            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % cards.size)
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.foundation.pager.HorizontalPager(pager, pageSpacing = 12.dp) { i ->
                 val c = cards.getOrNull(i) ?: return@HorizontalPager
