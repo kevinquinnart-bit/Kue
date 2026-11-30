@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hold the KueSounds icon: "Say what to play" (30 November 2026). It can be dragged onto the home screen. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="voice"
+        android:enabled="true"
+        android:icon="@drawable/kue_shortcut_mic"
+        android:shortcutShortLabel="@string/say_short"
+        android:shortcutLongLabel="@string/say_long">
+        <intent
+            android:action="art.kquinn.kuesounds.VOICE"
+            android:targetPackage="art.kquinn.kuesounds"
+            android:targetClass="art.kquinn.kuesounds.MainActivity" />
+    </shortcut>
+</shortcuts>

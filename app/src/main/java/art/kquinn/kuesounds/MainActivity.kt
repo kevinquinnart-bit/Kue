@@ -160,6 +160,17 @@ class MainActivity : ComponentActivity() {
         if (intent?.action == android.content.Intent.ACTION_SEND && FixByHandUi.isOpen) {
             intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.let { FixByHandUi.sharedLink = it; return }
         }
+        // Voice (30 November 2026): "Hey Google, play One by U2 on KueSounds", or the Say what to play shortcut.
+        if (intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            val title = intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_TITLE).orEmpty()
+            val artist = intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_ARTIST).orEmpty()
+            val query = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
+            val said = if (title.isNotBlank() && artist.isNotBlank()) "$title by $artist" else query
+            Scanner.note("voice from Google: \"" + said + "\"")
+            Voice.playWhenReady(this, said) { Ui.voiceSaid = it }
+            return
+        }
+        if (intent?.action == "art.kquinn.kuesounds.VOICE") { Ui.askVoice = true; return }
         // A book opened with KueSounds from Files, the browser's downloads or an email (30 November 2026).
         if (intent?.action == android.content.Intent.ACTION_VIEW && intent.data?.scheme == "content") {
             val b = runCatching { Books.addFromPhone(intent.data!!) }.getOrNull()

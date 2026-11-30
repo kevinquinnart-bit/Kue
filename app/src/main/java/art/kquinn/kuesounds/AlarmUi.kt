@@ -208,28 +208,98 @@ object CarUi {
     }
 }
 
-/** "Play …" by voice: a playlist, a book, an artist, an album or a song, the best match first. */
+/**
+ * "Play …" by voice (Kevin, 30 November 2026: "play U2, One"): from KueSounds' microphone, its home-screen shortcut,
+ * car mode, or "Hey Google, play … on KueSounds". A playlist, a book, "song by artist", "artist song", an artist, an
+ * album or a song, the closest match first.
+ */
 object Voice {
+    /** Plays what was said once the music is read in and the player is ready (from Google or the shortcut). */
+    fun playWhenReady(context: android.content.Context, said: String, done: (String) -> Unit) {
+        val app = context.applicationContext
+        val clock = android.os.Handler(android.os.Looper.getMainLooper())
+        val start = System.currentTimeMillis()
+        Playing.whenReady(app) {
+            val check = object : Runnable {
+                override fun run() {
+                    if (Scanner.view.songs.isNotEmpty() || System.currentTimeMillis() - start > 20_000) done(play(said))
+                    else clock.postDelayed(this, 300)
+                }
+            }
+            clock.post(check)
+        }
+    }
+
     fun play(said: String): String {
-        val words = said.trim().removePrefix("play ").removePrefix("Play ").trim()
-        if (words.isEmpty()) return ""
+        var words = said.trim().replace(Regex("^(please\\s+)?(play|put on|listen to)\\s+", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+(on|in|with)\\s+(kue ?sounds|q ?sounds|cue ?sounds)$", RegexOption.IGNORE_CASE), "").trim()
+        val view = Scanner.view
+        val songs = view.songs
+        // Nothing said: carry on, or shuffle the favourites.
+        if (words.isEmpty() || words.equals("music", true) || words.equals("some music", true)) {
+            if (Playing.active) { if (!Playing.isPlaying) Playing.toggle(); return "Carrying on" }
+            val favs = Sync.favouriteIds()
+            val list = songs.filter { it.id in favs }.ifEmpty { songs }
+            if (list.isNotEmpty()) { Playing.play(list, 0, shuffled = true); return "Shuffling your favourites" }
+            return "No music found yet"
+        }
+        if (words.equals("my favourites", true) || words.equals("favourites", true)) {
+            val favs = Sync.favouriteIds()
+            val list = songs.filter { it.id in favs }
+            if (list.isNotEmpty()) { Playing.play(list, 0, shuffled = true); return "Shuffling your favourites" }
+        }
+        words = words.removePrefix("the playlist ").removePrefix("my playlist ").removeSuffix(" playlist")
         val c = Catalogue.compact(words)
+        if (c.isEmpty()) return ""
         Playlists.all().firstOrNull { Catalogue.compact(it.name) == c }?.let { list ->
-            val byId = Scanner.view.songs.associateBy { it.id }
+            val byId = songs.associateBy { it.id }
             val tracks = list.ids.mapNotNull { byId[it] }
             if (tracks.isNotEmpty()) { Playing.play(tracks, 0); return "Playing your playlist " + list.name }
         }
-        Books.books.firstOrNull { it.audio && Catalogue.compact(it.title).contains(c) }?.let { Playing.playBook(it); return "Carrying on with " + it.title }
-        val view = Scanner.view
+        Books.books.firstOrNull { it.audio && Catalogue.compact(it.title).let { t -> t.isNotEmpty() && (t == c || t.contains(c) && c.length >= 5) } }?.let { Playing.playBook(it); return "Carrying on with " + it.title }
+        val same = { a: String, b: String -> Catalogue.compact(a) == Catalogue.compact(b) }
+        fun songOf(artist: Artist, title: String): Track? {
+            val all = artist.albums.flatMap { it.tracks }
+            return all.firstOrNull { same(Library.withoutBrackets(it.title), title) } ?: all.firstOrNull { Catalogue.compact(it.title).startsWith(Catalogue.compact(title)) }
+        }
+        fun playSong(t: Track, artist: Artist): String {
+            val rest = artist.albums.flatMap { it.tracks }.filter { it.id != t.id }.shuffled()
+            Playing.play(listOf(t) + rest, 0)
+            return "Playing " + t.title + " by " + t.artist
+        }
+        // "One by U2".
+        val by = Regex("^(.+?)\\s+by\\s+(.+)$", RegexOption.IGNORE_CASE).find(words)
+        if (by != null) {
+            val (title, who) = by.destructured
+            view.artists.firstOrNull { same(it.name, who) }?.let { a -> songOf(a, title)?.let { return playSong(it, a) } }
+        }
+        // "U2 One" or "One U2": an artist's name at the start or the end, a song of theirs in the rest.
+        for (a in view.artists.sortedByDescending { Catalogue.compact(it.name).length }) {
+            val an = Catalogue.compact(a.name)
+            if (an.length < 2 || an == c) continue
+            if (c.startsWith(an) || c.endsWith(an)) {
+                val rest = words.lowercase().let { w ->
+                    val n = a.name.lowercase()
+                    when { w.startsWith(n) -> w.removePrefix(n); w.endsWith(n) -> w.removeSuffix(n); else -> "" }
+                }.trim(' ', ',', '-')
+                if (rest.isNotEmpty()) songOf(a, rest)?.let { return playSong(it, a) }
+            }
+        }
         view.artists.firstOrNull { Catalogue.compact(it.name) == c }?.let { a ->
-            val songs = a.albums.flatMap { it.tracks }
-            if (songs.isNotEmpty()) { Playing.play(songs, 0, shuffled = true); return "Playing " + a.name }
+            val all = a.albums.flatMap { it.tracks }
+            if (all.isNotEmpty()) { Playing.play(all, 0, shuffled = true); return "Playing " + a.name }
         }
         view.albums.firstOrNull { Catalogue.compact(it.title) == c }?.let { al -> Playing.play(al.tracks, 0); return "Playing the album " + al.title }
-        val r = Library.search(words, view.songs, view.albums, view.artists)
+        songs.firstOrNull { Catalogue.compact(Library.withoutBrackets(it.title)) == c }?.let { t -> Playing.play(listOf(t) + songs.filter { it.artist == t.artist && it.id != t.id }.shuffled(), 0); return "Playing " + t.title + " by " + t.artist }
+        val r = Library.search(words, songs, view.albums, view.artists)
         r.songs.firstOrNull()?.let { t -> Playing.play(r.songs, 0); return "Playing " + t.title + " by " + t.artist }
         r.albums.firstOrNull()?.let { al -> Playing.play(al.tracks, 0); return "Playing the album " + al.title }
         r.artists.firstOrNull()?.let { a -> Playing.play(a.albums.flatMap { it.tracks }, 0, shuffled = true); return "Playing " + a.name }
         return "Nothing found for \"" + said + "\""
     }
+
+    /** Android's speech screen, asking what to play. */
+    fun askIntent(): android.content.Intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Say a song, artist, album, playlist or book")
 }

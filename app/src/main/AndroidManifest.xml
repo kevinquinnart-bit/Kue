@@ -76,6 +76,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- "Hey Google, play One by U2 on KueSounds" (30 November 2026). -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- Hold the icon: Say what to play. -->
+            <intent-filter>
+                <action android:name="art.kquinn.kuesounds.VOICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- A link shared from YouTube, YouTube Music or Spotify: KueSounds plays it. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

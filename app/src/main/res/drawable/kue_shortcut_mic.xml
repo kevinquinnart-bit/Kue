@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Say what to play" on KueSounds' home-screen shortcut (30 November 2026): the Kue navy round, a yellow microphone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#0E1626" android:pathData="M12,0a12,12 0,1 1,0 24a12,12 0,1 1,0 -24z" />
+    <path android:strokeColor="#FFD23F" android:strokeWidth="1.6" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M12,5.5a2.5,2.5 0,0 0,-2.5 2.5v4a2.5,2.5 0,0 0,5 0V8a2.5,2.5 0,0 0,-2.5 -2.5zM7.5,11.5a4.5,4.5 0,0 0,9 0M12,16v2.5M9.5,18.5h5" />
+</vector>

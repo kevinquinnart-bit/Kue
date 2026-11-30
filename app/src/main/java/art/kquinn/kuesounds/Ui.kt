@@ -178,6 +178,10 @@ object Ui {
     /** A link shared to KueSounds from another app, to open. */
     var sharedLink by mutableStateOf<String?>(null)
 
+    /** Voice (30 November 2026): ask what to play now, and what was done with the last thing said. */
+    var askVoice by mutableStateOf(false)
+    var voiceSaid by mutableStateOf("")
+
     /** A book opened with KueSounds from another app, to open. */
     var openBook by mutableStateOf<String?>(null)
 
@@ -364,6 +368,22 @@ object Ui {
             for (i in 1 until stack.size) kept.removeState(keyAt(i, stack[i]))
             stack = listOf(stack.first())
         }) else null
+        // Say what to play: Android's speech screen, then the music (KueSounds' microphone, or the shortcut).
+        val ctxVoice = LocalContext.current
+        val listen = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+            val words = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (words.isNotBlank()) Voice.playWhenReady(ctxVoice, words) { voiceSaid = it }
+        }
+        LaunchedEffect(askVoice) {
+            if (!askVoice) return@LaunchedEffect
+            askVoice = false
+            runCatching { listen.launch(Voice.askIntent()) }.onFailure { voiceSaid = "This phone has no speech service." }
+        }
+        LaunchedEffect(voiceSaid) {
+            if (voiceSaid.isEmpty()) return@LaunchedEffect
+            android.widget.Toast.makeText(ctxVoice, voiceSaid, android.widget.Toast.LENGTH_LONG).show()
+            voiceSaid = ""
+        }
         // A book opened with KueSounds from another app: straight into it.
         val bookAsked = openBook
         LaunchedEffect(bookAsked) {
@@ -645,6 +665,7 @@ object Ui {
             }, false) { go(Screen.Books) },
         )
         val discover = listOf(
+            S("Say what to play", KueSettings.Icons.MIC, "\"U2 One\", a playlist, a book", false) { askVoice = true },
             S("Name that song", SongIcons.WAVE, "Listen, or what's playing", false) { go(Screen.NameSong) },
             S("Find by the words", MoreIcons.FIND_WORDS, "Songs from words you remember", false) { go(Screen.LyricsFind) },
             S("Most played", MoreIcons.CHART, "Your top songs, artists, genres", false) { go(Screen.Stats) },
@@ -844,6 +865,10 @@ object Ui {
                 Box(Modifier.size(36.dp).clickable(onClickLabel = "Clear") { onChange("") }, contentAlignment = Alignment.Center) {
                     Sign(Glyph.CLOSE, 18.dp, K.Soft)
                 }
+            }
+            // Say it instead (Kevin, 30 November 2026: "play U2, One").
+            Box(Modifier.size(36.dp).clickable(onClickLabel = "Say what to play") { askVoice = true }, contentAlignment = Alignment.Center) {
+                KueSettings.Icon(KueSettings.Icons.MIC, 20.dp, K.Accent, 2f)
             }
         }
     }

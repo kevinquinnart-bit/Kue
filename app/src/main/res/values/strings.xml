@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KueSounds</string>
+    <string name="say_short">Say what to play</string>
+    <string name="say_long">Say what to play on KueSounds</string>
 </resources>
