@@ -373,7 +373,7 @@ object Covers {
      */
     fun firstRelease(l: Lookup, fileTitle: String = ""): Lookup {
         // "(From the Soundtrack Album of Sid and Nancy)" and "(2006 Remastered Version)" come off the name.
-        val clean = l.copy(title = Library.withoutFrom(Library.withoutRemaster(l.title)))
+        val clean = l.copy(title = Library.withoutFrom(Library.withoutRemaster(l.title)), album = Library.withoutSingleMark(l.album))
         if (clean.title.isBlank()) return clean
         // Every find is checked, not only those named like a greatest hits (Kevin, 30 November 2026: The Dubliners' "40
         // Years", 2002, is a collection; "Scorn Not His Simplicity" on it first came out on the album Revolution, 1970).

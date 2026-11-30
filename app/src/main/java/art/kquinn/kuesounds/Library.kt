@@ -483,6 +483,10 @@ object Library {
         return typed.trim()
     }
 
+    /** An album's name without a shop's " - Single" or " - EP" on the end (Kevin, 30 November 2026: "We're On Our Way - single."). */
+    fun withoutSingleMark(name: String): String =
+        name.replace(Regex("""\s*[-–]\s*(single|ep)\.?\s*$""", RegexOption.IGNORE_CASE), "").trim().ifBlank { name }
+
     /** A name without a "(From the Soundtrack Album of ...)" or "[from the film ...]" part (Kevin, 30 November 2026). */
     fun withoutFrom(name: String): String =
         name.replace(Regex("""\s*[\[(]\s*from\b[^\])]*[\])]""", RegexOption.IGNORE_CASE), "").replace(Regex("\\s+"), " ").trim().ifBlank { name }

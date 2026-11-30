@@ -138,8 +138,17 @@ object PlayPrefs {
 
     /** The part of the music KueSounds opens on. */
     var startPart: String
-        get() = if (::app.isInitialized) prefs().getString("startPart", Tab.ALBUMS.name) ?: Tab.ALBUMS.name else Tab.ALBUMS.name
+        get() = if (::app.isInitialized) prefs().getString("startPart", null) ?: musicOrder().first().name else Tab.PLAYLISTS.name
         set(v) = set("startPart", v)
+
+    /** The order of Music's parts: his own when he has moved them, else [musicViews]; parts added later go on the end. */
+    fun musicOrder(): List<Tab> {
+        val saved = if (::app.isInitialized) prefs().getString("musicOrder", "").orEmpty() else ""
+        val got = saved.split(',').mapNotNull { n -> Tab.entries.firstOrNull { it.name == n } }.filter { it in musicViews }.distinct()
+        return got + musicViews.filter { it !in got }
+    }
+
+    fun setMusicOrder(order: List<Tab>) = set("musicOrder", order.joinToString(",") { it.name })
 
     /** The parts of the music left off the row (Kevin's choice). */
     var hiddenParts: Set<String>

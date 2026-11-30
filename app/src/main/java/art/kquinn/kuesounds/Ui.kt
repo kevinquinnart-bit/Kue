@@ -65,6 +65,10 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -139,7 +143,9 @@ sealed class Screen {
 
 /** The parts of the music, shown under Music (Kevin, 25 November 2026: all music under one category). */
 // Singles are shown among the songs, each with its single's cover (Kevin, 25 November 2026: one less part).
-val musicViews = listOf(Tab.ALBUMS, Tab.SONGS, Tab.ARTISTS, Tab.GENRES, Tab.COMPOSERS, Tab.PLAYLISTS, Tab.FAVOURITES, Tab.ON_PHONE, Tab.FOLDERS)
+// The parts of Music in their first order (Kevin, 30 November 2026: Playlists, Favourites, Songs, Albums first); his own
+// order, set by holding and dragging a part, is PlayPrefs.musicOrder.
+val musicViews = listOf(Tab.PLAYLISTS, Tab.FAVOURITES, Tab.SONGS, Tab.ALBUMS, Tab.ARTISTS, Tab.GENRES, Tab.COMPOSERS, Tab.ON_PHONE, Tab.FOLDERS)
 
 /** The categories along the top: Music, then everything that isn't your own music. */
 val topTabs = listOf(Tab.PODCASTS, Tab.RADIO, Tab.SPOTIFY, Tab.YOUTUBE)
@@ -473,7 +479,7 @@ object Ui {
                 if (searching || query.isNotBlank()) SearchBox(query, focus = searching && query.isEmpty()) { query = it }
                 if (query.isBlank()) {
                     // The music part last shown, so Music opens where it was left.
-                    var lastMusic by rememberSaveable { mutableStateOf(if (tab in musicViews) tab else Tab.ALBUMS) }
+                    var lastMusic by rememberSaveable { mutableStateOf(if (tab in musicViews) tab else PlayPrefs.musicOrder().first()) }
                     if (tab in musicViews) lastMusic = tab
                     val inMusic = tab in musicViews
                     // The Kue rows of choices, the same in every Kue app (KueSettings.MainChip and SubChip).
@@ -483,11 +489,9 @@ object Ui {
                     }
                     // Under Music: its parts, and how the one showing is laid out.
                     if (inMusic) Row(verticalAlignment = Alignment.CenterVertically) {
-                        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            // The parts chosen in Settings (CloudPlayer's "navigation drawer: show or hide items").
-                            val hidden = PlayPrefs.changes.let { PlayPrefs.hiddenParts }
-                            items(musicViews.filter { it.name !in hidden || it == tab }) { t -> KueSettings.SubChip(t.label, t == tab, look) { tab = t } }
-                        }
+                        // The parts chosen in Settings (CloudPlayer's "navigation drawer: show or hide items"), in his order.
+                        val hidden = PlayPrefs.changes.let { PlayPrefs.hiddenParts }
+                        MusicParts(tab, hidden, Modifier.weight(1f)) { tab = it }
                         // How this part is shown: a list with small pictures, or large covers (Kevin, 25 Nov 2026). One tap
                         // switches straight over, no pop-up (Kevin, 29 November 2026: "icons instead of buttons").
                         if (tab in Views.defaults) {
@@ -544,6 +548,79 @@ object Ui {
     @Composable
     internal fun Note(text: String) {
         Box(Modifier.fillMaxSize().padding(28.dp)) { Words(text, 17, K.Soft, lines = 4) }
+    }
+
+    /**
+     * The parts of Music as a row of choices. Tap one to show it; hold one, then drag it left or right to put the row in
+     * your own order, kept from then on (Kevin, 30 November 2026: "hold + drag to reorder").
+     */
+    @Composable
+    private fun MusicParts(tab: Tab, hidden: Set<String>, modifier: Modifier, onPick: (Tab) -> Unit) {
+        var order by remember { mutableStateOf(PlayPrefs.musicOrder()) }
+        val widths = remember { androidx.compose.runtime.mutableStateMapOf<Tab, Int>() }
+        var dragging by remember { mutableStateOf<Tab?>(null) }
+        var dx by remember { mutableFloatStateOf(0f) }
+        val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.toPx() }
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+        val pick by androidx.compose.runtime.rememberUpdatedState(onPick)
+        val shownNow by androidx.compose.runtime.rememberUpdatedState(order.filter { it.name !in hidden || it == tab })
+        Row(modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (t in shownNow) androidx.compose.runtime.key(t) {
+                val on = t == tab
+                val held = dragging == t
+                Box(
+                    Modifier.onGloballyPositioned { widths[t] = it.size.width }
+                        .zIndex(if (held) 1f else 0f)
+                        .graphicsLayer { translationX = if (held) dx else 0f; scaleX = if (held) 1.08f else 1f; scaleY = if (held) 1.08f else 1f }
+                        .pointerInput(t) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                var longPress = false
+                                val up = try {
+                                    withTimeout(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+                                } catch (_: androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException) { longPress = true; null }
+                                if (!longPress) { if (up != null) pick(t); return@awaitEachGesture }
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                dragging = t
+                                dx = 0f
+                                while (true) {
+                                    val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!c.pressed) break
+                                    dx += c.positionChange().x
+                                    c.consume()
+                                    val vis = shownNow
+                                    val i = vis.indexOf(t)
+                                    if (dx > 0 && i in 0 until vis.lastIndex) {
+                                        val w = (widths[vis[i + 1]] ?: 0) + gap
+                                        if (dx > w / 2) { order = moveNextTo(order, t, vis[i + 1], after = true); dx -= w }
+                                    } else if (dx < 0 && i > 0) {
+                                        val w = (widths[vis[i - 1]] ?: 0) + gap
+                                        if (-dx > w / 2) { order = moveNextTo(order, t, vis[i - 1], after = false); dx += w }
+                                    }
+                                }
+                                dragging = null
+                                dx = 0f
+                                PlayPrefs.setMusicOrder(order)
+                            }
+                        }
+                        .height(34.dp).clip(RoundedCornerShape(17.dp))
+                        .background(if (on || held) K.Raised else Color.Transparent)
+                        .border(1.dp, if (held) K.Accent else if (on) Color.Transparent else K.Raised, RoundedCornerShape(17.dp))
+                        .semantics { contentDescription = t.label }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Words(t.label, 14, if (on) K.Accent else K.Soft, bold = on) }
+            }
+        }
+    }
+
+    /** [order] with [t] moved to just after (or before) [other]. */
+    private fun moveNextTo(order: List<Tab>, t: Tab, other: Tab, after: Boolean): List<Tab> {
+        val list = order.toMutableList()
+        list.remove(t)
+        val at = list.indexOf(other).coerceAtLeast(0)
+        list.add(if (after) at + 1 else at, t)
+        return list
     }
 
     /** A square icon in the top bar; its name said when held; a number on its corner when given. */

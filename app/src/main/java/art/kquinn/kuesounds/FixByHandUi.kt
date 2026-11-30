@@ -179,7 +179,7 @@ object FixByHandUi {
                     if (f.trackNo > 0) now[FieldKey.TRACK] = f.trackNo.toString()
                     if (f.discNo > 0) now[FieldKey.DISC_NO] = f.discNo.toString()
                 }
-                if (f.album.isNotBlank()) now[FieldKey.ALBUM] = Library.withoutRemaster(f.album)
+                if (f.album.isNotBlank()) now[FieldKey.ALBUM] = Library.withoutSingleMark(Library.withoutRemaster(f.album))
                 if (f.albumArtist.isNotBlank()) now[FieldKey.ALBUM_ARTIST] = f.albumArtist
                 if (f.year.isNotBlank()) now[FieldKey.YEAR] = f.year
                 if (f.genre.isNotBlank()) now[FieldKey.GENRE] = f.genre
