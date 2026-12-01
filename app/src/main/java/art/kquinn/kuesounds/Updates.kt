@@ -235,12 +235,12 @@ object Updates {
      * is already in the installer. [say] is told how it is going. Gives back the last word.
      */
     suspend fun updateByHand(context: Context, say: (String) -> Unit): String {
-        // Asked within the last 5 minutes: not asked again.
-        val fresh = lastSeen?.takeIf { android.os.SystemClock.elapsedRealtime() - lastChecked < 5 * 60_000L }
-        if (fresh == null) say("Checking…")
-        val latest = fresh ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { check() }.getOrNull() }
+        // Always asked afresh (Kevin, 1 December 2026: Check for updates found nothing with 0.1.170 out. It reused what
+        // the download said when KueSounds was opened, for 5 minutes, so a version put out in between was missed).
+        say("Checking…")
+        val latest = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { check() }.getOrNull() }
             ?: return "Couldn't reach the download. Check the internet and try again."
-        if (!isNewer(latest, BuildConfig.VERSION_CODE)) return "You have the newest version."
+        if (!isNewer(latest, BuildConfig.VERSION_CODE)) return "You have the newest version: " + BuildConfig.VERSION_NAME + " on this phone, " + latest.name + " on the download."
         if (!mayInstall(context)) {
             openInstallPermission(context)
             return "Version " + latest.name + " is ready. First allow KueSounds to install updates on the page that opened, then tap Check for updates again."
