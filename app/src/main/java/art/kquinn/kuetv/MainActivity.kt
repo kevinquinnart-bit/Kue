@@ -136,6 +136,9 @@ private val AccentInk: Color get() = Looks.accentInk
 
 /** The app's lettering: Poppins throughout. Signs it doesn't have (★ ● ≡) come from the device's own. */
 private val Poppins = FontFamily(Font(R.font.poppins_regular, FontWeight.Normal), Font(R.font.poppins_bold, FontWeight.Bold))
+
+/** The name, KueTV, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
+private val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
 private val KueType = Typography().let { t ->
     Typography(
         displayLarge = t.displayLarge.copy(fontFamily = Poppins), displayMedium = t.displayMedium.copy(fontFamily = Poppins), displaySmall = t.displaySmall.copy(fontFamily = Poppins),
@@ -1871,7 +1874,9 @@ private fun KueLogo(markSize: Dp, textSize: androidx.compose.ui.unit.TextUnit, m
             append("TV")
             pop()
         }
-        androidx.compose.material3.Text(words, color = Ink, fontSize = textSize, fontWeight = FontWeight.Bold, maxLines = 1)
+        // The name in Unbounded, the same as every Kue app's (Kevin, 1 December 2026); the rest of the words stay Poppins.
+        // Unbounded is wider, so 0.81 of the size keeps the name as wide as it was (measured from the two fonts).
+        androidx.compose.material3.Text(words, color = Ink, fontSize = textSize * 0.81f, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
