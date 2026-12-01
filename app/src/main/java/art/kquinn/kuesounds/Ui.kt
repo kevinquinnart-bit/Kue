@@ -349,22 +349,25 @@ object Ui {
                 Spacer(Modifier.height(14.dp))
                 androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(56.dp)) { soundBars() }
                 Spacer(Modifier.height(18.dp))
-                // Three columns of one fixed width, the group in the middle of the screen: the rings are the same distance
-                // apart and the middle one under the K. Shares of the whole width put them as far apart as the screen, and
-                // the long word Experience then ran nearly to the right edge while Listen had room to spare, so the row
-                // looked heavy on the right (Kevin, 1 December 2026).
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    for ((word, icon, colour) in listOf(
-                        Triple("Listen", MoreIcons.HEADPHONES, K.Accent),
-                        Triple("Discover", MoreIcons.COMPASS, K.KueBlue),
-                        Triple("Experience", MoreIcons.SPARKLE, K.Ink),
-                    )) {
-                        Column(Modifier.width(104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(72.dp).border(2.5.dp, colour, CircleShape), contentAlignment = Alignment.Center) {
-                                KueSettings.Icon(icon, 28.dp, colour, 2f)
+                // Three columns of one width, the middle one under the K. The width fits the space between the margins:
+                // set to 104 each (312) on a phone with 304 between the margins, the row could not centre and ran 4 dp to
+                // the right (Kevin's picture, 1 December 2026). Experience, the long word, in the middle, so the two
+                // short words either side balance (Kevin, same day).
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val column = minOf(104.dp, maxWidth / 3)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        for ((word, icon, colour) in listOf(
+                            Triple("Listen", MoreIcons.HEADPHONES, K.Accent),
+                            Triple("Experience", MoreIcons.SPARKLE, K.Ink),
+                            Triple("Discover", MoreIcons.COMPASS, K.KueBlue),
+                        )) {
+                            Column(Modifier.width(column), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(72.dp).border(2.5.dp, colour, CircleShape), contentAlignment = Alignment.Center) {
+                                    KueSettings.Icon(icon, 28.dp, colour, 2f)
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                Words(word, 16, K.Ink, bold = true, centre = true)
                             }
-                            Spacer(Modifier.height(12.dp))
-                            Words(word, 16, K.Ink, bold = true, centre = true)
                         }
                     }
                 }
