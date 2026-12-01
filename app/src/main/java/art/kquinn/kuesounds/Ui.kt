@@ -4219,8 +4219,8 @@ object SongIcons {
     const val WAVE = "M3 10.5v3M6 8v8M9 5.5v13M12 3.5v17M15 7v10M18 5v14M21 9.5v5"
     /** Sleep: Zzz, three Zs getting smaller (Kevin, 30 November 2026: the moon read as the wrong icon). */
     const val SLEEP = "M3 11h7l-7 9h7M12.5 5.5h5l-5 6.5h5M19 2h3l-3 4h3"
-    /** Relax: a hammock between two palm trees (Kevin, 1 December 2026: no people in these icons; the person in a chair did not work). */
-    const val RELAX = "M4 6.5V20.5M20 6.5V20.5M4 6.5c-.8-1.6-2-2.2-3-1.8M4 6.5c.8-1.6 2-2.2 3-1.8M4 6.5c0-1.8-.6-3-1.6-3.6M20 6.5c-.8-1.6-2-2.2-3-1.8M20 6.5c.8-1.6 2-2.2 3-1.8M20 6.5c0-1.8.6-3 1.6-3.6M4 10c4 3.5 12 3.5 16 0M4 10c4 7 12 7 16 0M2 20.5h4M18 20.5h4"
+    /** Relax: a lotus flower, five petals (Kevin's picture, 1 December 2026; the hammock and the person in a chair before it). */
+    const val RELAX = "M12 18.5c-2.4-1.8-3.6-4.4-3.6-7.2 0-2.6 1.3-5 3.6-7 2.3 2 3.6 4.4 3.6 7 0 2.8-1.2 5.4-3.6 7.2zM8.6 9.8C7.1 8.9 5.8 8.6 4.7 8.6c-.4 3.6.6 6.6 3 8.4 1.2.9 2.7 1.4 4.3 1.5M15.4 9.8c1.5-.9 2.8-1.2 3.9-1.2.4 3.6-.6 6.6-3 8.4-1.2.9-2.7 1.4-4.3 1.5M4.8 11.7c-1.3 0-2.5.3-3.3.8 1 3.6 4.4 5.8 8.5 6M19.2 11.7c1.3 0 2.5.3 3.3.8-1 3.6-4.4 5.8-8.5 6"
     /** Meditation: three balanced stones, smaller going up (Kevin, 1 December 2026: no people in these icons). */
     const val MEDITATE = "M5 18.3a7 2.4 0 1 0 14 0 7 2.4 0 1 0-14 0zM7 13.2a5 2.1 0 1 0 10 0 5 2.1 0 1 0-10 0zM9 8.4a3 1.8 0 1 0 6 0 3 1.8 0 1 0-6 0z"
     /** Two arrows, down and up: sort. */

@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -296,7 +295,7 @@ object Front {
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // The card in front, with the ones either side just showing and set back a little (Kevin's mock-up, 30 November
-            // 2026): the picture fills the card, the words sit over it, the yellow button plays.
+            // 2026); the yellow button plays.
             androidx.compose.foundation.pager.HorizontalPager(
                 pager, pageSpacing = 10.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
             ) { i ->
@@ -306,22 +305,13 @@ object Front {
                     Modifier.fillMaxWidth().height(172.dp).graphicsLayer { scaleY = 1f - away * 0.08f; alpha = 1f - away * 0.35f }
                         .then(with(KueSettings) { Modifier.kueHero(look) }).clickable(onClickLabel = c.title, onClick = c.go),
                 ) {
-                    // The cover whole, as a square at the right end, fading into the card on its left (Kevin, 1 December 2026:
-                    // "too big image behind it": stretched across the whole card it showed a cut-down middle of the cover).
-                    if (c.art != null) AsyncImage(
-                        model = c.art, contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(1f)
-                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.55f to Color.Black), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                            },
-                    )
-                    else Box(Modifier.fillMaxSize().padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                    // The words in the middle of the card, top to bottom, on the left; the cover small and whole on the right,
+                    // with the play button on it (Kevin, 1 December 2026: the cover behind the words was "too big", twice, and
+                    // the words "centre align").
+                    if (c.art == null) Box(Modifier.fillMaxSize().padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
                         KueSettings.Icon(c.icon, 96.dp, K.KueBlue.copy(alpha = 0.22f), SongIcons.lineFor(c.icon, 1.6f))
                     }
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, K.Page.copy(alpha = 0.6f), K.Page.copy(alpha = 0.94f)))))
-                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.Bottom) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Ui.Words(c.label.uppercase(), 11, K.KueBlue, bold = true)
                             Ui.Words(c.title, 19, bold = true, lines = 2)
@@ -333,12 +323,21 @@ object Front {
                             }
                         }
                         val play = c.play
-                        if (play != null) {
-                            Spacer(Modifier.width(12.dp))
-                            Box(
-                                Modifier.size(52.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (c.playGlyph == Glyph.PAUSE) "Pause" else "Play", onClick = play),
+                        val playButton = @Composable { size: androidx.compose.ui.unit.Dp ->
+                            if (play != null) Box(
+                                Modifier.size(size).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (c.playGlyph == Glyph.PAUSE) "Pause" else "Play", onClick = play),
                                 contentAlignment = Alignment.Center,
-                            ) { Sign(c.playGlyph, 24.dp, K.Page) }
+                            ) { Sign(c.playGlyph, size * 0.46f, K.Page) }
+                        }
+                        if (c.art != null) {
+                            Spacer(Modifier.width(12.dp))
+                            Box(Modifier.size(116.dp).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                                AsyncImage(model = c.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                playButton(48.dp)
+                            }
+                        } else if (play != null) {
+                            Spacer(Modifier.width(12.dp))
+                            playButton(52.dp)
                         }
                     }
                 }
