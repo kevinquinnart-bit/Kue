@@ -170,12 +170,26 @@ object Ui {
         var viewing by remember { mutableStateOf<Viewing?>(null) }
         // Asked again each time Allow is tapped, and read again after the phone's question closes.
         var access by remember { mutableStateOf(Media.access(context)) }
-        var refused by remember { mutableStateOf(false) }
-        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+        // Android only shows its question again while it is still willing to; after "Don't allow" twice it answers no
+        // by itself, and only the phone's own settings can allow it then.
+        var onlyInSettings by remember { mutableStateOf(false) }
+        // The "KuePhotos is on" notice after an update needs its own yes (Android 13 on). Asked once, after the photos.
+        val askNotices = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
             access = Media.access(context)
-            refused = access == Access.NONE
-            Report.note("photos allowed: " + access.name.lowercase())
+            val activity = context as? android.app.Activity
+            val main = Media.permissions().first()
+            // No answers means the question never showed (another was showing): that is not a no.
+            onlyInSettings = access == Access.NONE && answers.isNotEmpty() && activity?.shouldShowRequestPermissionRationale(main) == false
+            Report.note("photos allowed: " + access.name.lowercase() + (if (answers.isEmpty()) " (question didn't show)" else "") + (if (onlyInSettings) " · only in settings now" else ""))
             scope.launch { Media.load(context) }
+            val prefs = context.getSharedPreferences("notices", android.content.Context.MODE_PRIVATE)
+            if (answers.isNotEmpty() && android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false) &&
+                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                prefs.edit().putBoolean("asked", true).apply()
+                askNotices.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
         LaunchedEffect(Unit) { if (access == Access.NONE) ask.launch(Media.permissions()) }
         // Allowed in the phone's own settings while KuePhotos was in the background.
@@ -201,7 +215,7 @@ object Ui {
                         val home = { screen = Screen.Photos }
                         val settings = { screen = Screen.Settings }
                         if (access == Access.NONE && screen != Screen.Settings) {
-                            Allow(refused, onAllow = { ask.launch(Media.permissions()) }, onSettings = settings)
+                            Allow(onlyInSettings, onAllow = { ask.launch(Media.permissions()) }, onSettings = settings)
                         } else when (val s = screen) {
                             Screen.Photos -> Pages.Photos(access, onAllowAll = { ask.launch(Media.permissions()) }, onHome = home, onSettings = settings, onOpen = open)
                             Screen.Albums -> Pages.Albums(onHome = home, onSettings = settings, onOpen = { screen = it })
@@ -257,9 +271,13 @@ object Ui {
         }
     }
 
-    /** Before the photos can be shown: one line on why, and Allow. */
+    /**
+     * Before the photos can be shown: one line on why, and one button that says what it does (Kevin, 1 December 2026:
+     * "Allow what?", "Ask what?"). When Android will no longer ask, the button opens the phone's settings and the line
+     * under it says where to tap.
+     */
     @Composable
-    private fun Allow(refused: Boolean, onAllow: () -> Unit, onSettings: () -> Unit) {
+    private fun Allow(onlyInSettings: Boolean, onAllow: () -> Unit, onSettings: () -> Unit) {
         val context = LocalContext.current
         Column(Modifier.fillMaxSize()) {
             TopBar(onHome = {}, onSettings = onSettings)
@@ -268,13 +286,13 @@ object Ui {
                 Spacer(Modifier.height(18.dp))
                 Words("Your photos and videos", 22, bold = true)
                 Spacer(Modifier.height(8.dp))
-                Words("KuePhotos shows the photos and videos on this phone. They stay on this phone.", 15, K.Soft)
+                Words("KuePhotos needs your yes to show the photos and videos on this phone. They stay on this phone.", 15, K.Soft)
                 Spacer(Modifier.height(24.dp))
-                if (refused) {
-                    Button("Allow in the phone's settings", main = true, modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
+                if (onlyInSettings) {
+                    Button("Open phone settings to allow photos", main = true, modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
                     Spacer(Modifier.height(10.dp))
-                    Button("Ask again", modifier = Modifier.fillMaxWidth(), onClick = onAllow)
-                } else Button("Allow", main = true, modifier = Modifier.fillMaxWidth(), onClick = onAllow)
+                    Words("Then tap Permissions › Photos and videos › Allow all.", 14, K.Soft)
+                } else Button("Let KuePhotos see your photos", main = true, modifier = Modifier.fillMaxWidth(), onClick = onAllow)
             }
         }
     }

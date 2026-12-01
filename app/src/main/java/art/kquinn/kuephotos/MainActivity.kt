@@ -18,15 +18,9 @@ class MainActivity : ComponentActivity() {
         Prefs.init(this)
         // Photos and the first frame of each video, drawn small for the grid and kept for quick scrolling.
         SingletonImageLoader.setSafe { context -> ImageLoader.Builder(context).components { add(VideoFrameDecoder.Factory()) }.build() }
-        // Android 13 and later: allow notices once, so the "KuePhotos is on" notice after an update can show, as in
-        // the other Kue apps.
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
-            !getSharedPreferences("notices", MODE_PRIVATE).getBoolean("asked", false)
-        ) {
-            getSharedPreferences("notices", MODE_PRIVATE).edit().putBoolean("asked", true).apply()
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 33)
-        }
+        // The notices question is asked after the photos question, not beside it: Android takes one question at a
+        // time and answers a second one asked at the same moment as "no" without showing it (that left KuePhotos on
+        // "Allow in the phone's settings" on Kevin's first open, 1 December 2026). See Ui.App.
         setContent { Ui.App() }
     }
 
