@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
         Report.init(this)
         KueSettings.init(this)
         Prefs.init(this)
+        Archive.init(this)
         // Photos and the first frame of each video, drawn small for the grid and kept for quick scrolling.
         SingletonImageLoader.setSafe { context -> ImageLoader.Builder(context).components { add(VideoFrameDecoder.Factory()) }.build() }
         // The notices question is asked after the photos question, not beside it: Android takes one question at a

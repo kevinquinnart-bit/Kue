@@ -145,6 +145,11 @@ object Pages {
                 item(key = "label-made", span = { GridItemSpan(maxLineSpan) }) { KueSettings.GroupLabel("Made for you", K.look) }
                 if (videos.isNotEmpty()) item(key = "videos") { AlbumTile("Videos", videos.size, videos.first(), KueSettings.Icons.VIDEO) { onOpen(Screen.Album("Videos", "videos")) } }
                 if (screens.isNotEmpty()) item(key = "screens") { AlbumTile("Screenshots", screens.size, screens.first(), PhotoIcons.SCREEN) { onOpen(Screen.Album("Screenshots", "screenshots")) } }
+                item(key = "archive") {
+                    val first = Archive.kept.firstOrNull()
+                    val cover = first?.let { k -> Media.all.firstOrNull { Archive.key(it) == k.key } }
+                    AlbumTile("Archive", Archive.kept.size, cover, KueSettings.Icons.BACKUP) { onOpen(Screen.Archive) }
+                }
                 if (android.os.Build.VERSION.SDK_INT >= 30) item(key = "bin") { AlbumTile("Bin", Media.trash.size, Media.trash.firstOrNull(), KueSettings.Icons.BIN) { onOpen(Screen.Bin) } }
                 item(key = "label-phone", span = { GridItemSpan(maxLineSpan) }) { KueSettings.GroupLabel("On this phone", K.look) }
                 items(Media.albumList, key = { "a" + it.id }) { a ->

@@ -154,6 +154,10 @@ sealed class Screen {
     data object Search : Screen()
     data object Settings : Screen()
     data object Bin : Screen()
+    /** The archive: the photos copied to the person's own place. */
+    data object Archive : Screen()
+    /** Choosing where the archive goes; [from] is where to go back to. */
+    data class ArchivePlace(val from: Screen) : Screen()
     /** One album: a phone folder ([key] is its id), or "videos" or "screenshots". */
     data class Album(val title: String, val key: String) : Screen()
 }
@@ -197,8 +201,9 @@ object Ui {
         LaunchedEffect(Media.told) { if (Media.told.isNotEmpty()) { delay(2500); Media.told = "" } }
 
         BackHandler(enabled = viewing == null && screen != Screen.Photos) {
-            screen = when (screen) {
-                is Screen.Album, Screen.Bin -> Screen.Albums
+            screen = when (val now = screen) {
+                is Screen.Album, Screen.Bin, Screen.Archive -> Screen.Albums
+                is Screen.ArchivePlace -> now.from
                 else -> Screen.Photos
             }
         }
@@ -223,7 +228,9 @@ object Ui {
                             Screen.Search -> Pages.Search(onHome = home, onSettings = settings, onOpen = open)
                             Screen.Bin -> Pages.Bin(onBack = { screen = Screen.Albums })
                             is Screen.Album -> Pages.Album(s, onBack = { screen = Screen.Albums }, onOpen = open)
-                            Screen.Settings -> SettingsPage.Show(onBack = home)
+                            Screen.Settings -> SettingsPage.Show(onBack = home, onChoosePlace = { screen = Screen.ArchivePlace(Screen.Settings) })
+                            Screen.Archive -> ArchivePage.Show(onBack = { screen = Screen.Albums }, onChoose = { screen = Screen.ArchivePlace(Screen.Archive) }, onOpen = open)
+                            is Screen.ArchivePlace -> ArchivePage.Choose(onBack = { screen = s.from }, onDone = { screen = s.from })
                         }
                     }
                     if (Media.told.isNotEmpty()) {

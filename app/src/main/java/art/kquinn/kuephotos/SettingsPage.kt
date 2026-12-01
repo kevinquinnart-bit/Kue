@@ -23,7 +23,8 @@ import kotlinx.coroutines.launch
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
-        KueSettings.Place("account", "Account", null, "Accounts"),
+        KueSettings.Place("account", "Account", null, "Archive place"),
+        KueSettings.Place("account", "Account", null, "Only on Wi-Fi"),
         KueSettings.Place("app", "KuePhotos", "Photos page", "Photo size"),
         KueSettings.Place("app", "KuePhotos", "Photos page", "Headings by day or month"),
         KueSettings.Place("app", "KuePhotos", "Photos page", "Videos among the photos"),
@@ -42,7 +43,7 @@ object SettingsPage {
     )
 
     @Composable
-    fun Show(onBack: () -> Unit) {
+    fun Show(onBack: () -> Unit, onChoosePlace: () -> Unit) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val look = K.look
@@ -66,9 +67,17 @@ object SettingsPage {
                     if (p.section != null && !sectionOpen(p.group + "|" + p.section)) flip(p.group + "|" + p.section)
                 }
 
-                // 1. Account: none yet; archive places come later.
-                KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", "Nothing connected", open == "account", look, { toggle("account") }) {
-                    KueSettings.Note("KuePhotos needs no account. Your photos stay on this phone.", look)
+                // 1. Account: where the archive goes (a Google account or the home computer).
+                val place = Archive.place
+                KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", place?.let { "Archive: " + it.label } ?: "No archive place yet", open == "account", look, { toggle("account") }) {
+                    if (place == null) KueSettings.Note("Choose where your archive goes: a second Google account or your home computer.", look)
+                    else KueSettings.Fact("Archive place", place.label, look)
+                    Button(if (place == null) "Choose where the archive goes" else "Change where the archive goes", main = place == null, modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
+                    if (place?.kind == PlaceKind.GOOGLE) {
+                        KueSettings.Toggle("Only on Wi-Fi", "Archiving to Google waits for Wi-Fi, so it doesn't use your phone's data.", Archive.wifiOnly, look) { Archive.chooseWifiOnly(it) }
+                        Button("Sign in to " + place.email + " again", modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
+                    }
+                    if (place?.kind == PlaceKind.HOME) Button("Type the computer's password again", modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
                 }
 
                 // 2. KuePhotos itself
@@ -114,8 +123,8 @@ object SettingsPage {
                 }
 
                 // 6. Privacy and storage
-                KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Nothing leaves this phone", open == "privacy", look, { toggle("privacy") }) {
-                    KueSettings.Note("Your photos stay on this phone. Places in photos are read here and only sent on when you tap Show on a map.", look)
+                KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Only to your own archive", open == "privacy", look, { toggle("privacy") }) {
+                    KueSettings.Note("There is no KuePhotos server. Photos go only to the archive place you choose: your own Google account or your own computer. KuePhotos sees only the files it puts there. Home computer passwords stay on this phone, locked.", look)
                     Button("Device permissions", modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
                 }
 

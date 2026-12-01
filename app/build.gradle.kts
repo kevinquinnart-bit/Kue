@@ -95,6 +95,14 @@ dependencies {
     // Photos and video frames drawn small and fast, as in KueSounds.
     implementation("io.coil-kt.coil3:coil-compose:3.6.0")
     implementation("io.coil-kt.coil3:coil-video:3.6.0")
+    // The archive (Kevin, 1 December 2026: a second Google account or the home computer, the person's choice).
+    // Google's own sign-in on the phone, asking only for the files KuePhotos makes itself, as in KueVault.
+    implementation("com.google.android.gms:play-services-auth:21.6.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+    implementation("com.google.code.gson:gson:2.13.1")
+    // A shared folder on the home computer, reached the way Windows shares folders (SMB 2 and 3), as in KueVault.
+    implementation("com.hierynomus:smbj:0.14.0")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.80")
     // Playing videos, as in KueSounds.
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")

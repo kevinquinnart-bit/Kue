@@ -33,7 +33,8 @@ object Report {
         "KuePhotos " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n" +
             "Android " + android.os.Build.VERSION.RELEASE + " · " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\n" +
             "Allowed: " + Media.access(context).name.lowercase() + " · " + Media.all.size + " on the phone (" +
-            Media.all.count { it.video } + " videos) · " + Media.albums().size + " albums · " + Media.trash.size + " in the bin\n\n" +
+            Media.all.count { it.video } + " videos) · " + Media.albums().size + " albums · " + Media.trash.size + " in the bin\n" +
+            "Archive: " + (Archive.place?.kind?.name?.lowercase() ?: "none") + " · " + Archive.kept.size + " kept\n\n" +
             lines.takeLast(150).joinToString("\n")
     }
 }
