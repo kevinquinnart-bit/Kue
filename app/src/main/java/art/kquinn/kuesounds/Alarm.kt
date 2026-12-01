@@ -173,6 +173,7 @@ object Alarm {
         val s = read(c)
         val n = androidx.core.app.NotificationCompat.Builder(c, "wake")
             .setSmallIcon(R.drawable.kue_status)
+            .kueLook(c)
             .setContentTitle("Good morning")
             .setContentText("Wake-up music · " + String.format("%02d:%02d", s.hour, s.minute))
             .setCategory(androidx.core.app.NotificationCompat.CATEGORY_ALARM)

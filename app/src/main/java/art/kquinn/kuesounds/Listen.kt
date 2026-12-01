@@ -227,6 +227,7 @@ class CaptureService : Service() {
         manager.createNotificationChannel(NotificationChannel("listen", "Naming a song", NotificationManager.IMPORTANCE_LOW))
         return NotificationCompat.Builder(this, "listen")
             .setSmallIcon(R.drawable.kue_status)
+            .kueLook(this)
             .setContentTitle("KueSounds")
             .setContentText("Listening to name the song…")
             .setOngoing(true)

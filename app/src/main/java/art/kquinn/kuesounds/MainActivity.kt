@@ -129,6 +129,10 @@ class MainActivity : ComponentActivity() {
         val unfinished = Scanner.data.tracks.any { !it.tagged || !it.checked || (wifi && !it.singleChecked) }
         if (signedIn && Net.online(this) && (Scanner.data.tracks.isEmpty() || unfinished || System.currentTimeMillis() - Scanner.data.scannedAt > 6 * 60 * 60 * 1000L)) {
             Scanner.scan()
+        } else if (signedIn && Net.unmetered(this) && PlayPrefs.autoFix && Google.canEdit && !Fixer.running) {
+            // Files left to fix when the phone went off Wi-Fi (fixing waits for Wi-Fi): carried on now it is back.
+            Fixer.queueAll(Library.albums(Scanner.data.tracks))
+            if (Fixer.hasWork) runCatching { WorkService.start(this) }
         }
         // The daily backup to the Drive, a minute after opening, out of the way of everything else.
         if (signedIn) Thread({
@@ -229,6 +233,16 @@ class MainActivity : ComponentActivity() {
         Scanner.signedOut = false
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { runCatching { Google.keepEmail(Drive.whoAmI()) } }
+            // Nothing on this phone yet (new, reinstalled or wiped): the backup in the Drive is brought back first, so
+            // hours of looking up aren't done all over again (Kevin, 1 December 2026).
+            if (Scanner.data.tracks.isEmpty()) {
+                val back = withContext(Dispatchers.IO) { runCatching { Backup.restore() }.getOrDefault(false) }
+                if (back) {
+                    Scanner.note("signed in on an empty phone: the Drive backup brought back")
+                    Backup.restart(this@MainActivity)
+                    return@launch
+                }
+            }
             Scanner.scan()
         }
     }

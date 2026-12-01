@@ -3663,7 +3663,6 @@ object Ui {
     private fun BackupPanel() {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
-        var sure by remember { mutableStateOf(false) }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val at = Backup.lastAt
             Words(if (at == 0L) "Not backed up yet" else "Backed up " + java.text.SimpleDateFormat("HH:mm, d MMM", java.util.Locale.UK).format(java.util.Date(at)), 17)
@@ -3678,15 +3677,46 @@ object Ui {
             if (Backup.busy.isEmpty()) {
                 Button("Back up now", modifier = Modifier.fillMaxWidth()) { scope.launch { withContext(Dispatchers.IO) { runCatching { Backup.now() } } } }
                 Spacer(Modifier.height(8.dp))
-                Button(if (sure) "Yes, replace what's on this phone" else "Bring back a backup", main = false, modifier = Modifier.fillMaxWidth()) {
-                    if (!sure) sure = true
+                // Bring back a backup: every copy the Drive still holds, by date and size (Google keeps the earlier ones
+                // about 30 days), so a good one can be picked when a later one was made from a half-done library.
+                var saved by remember { mutableStateOf<List<Backup.Saved>?>(null) }
+                var listing by remember { mutableStateOf("") }
+                var pick by remember { mutableStateOf<Backup.Saved?>(null) }
+                Button(if (saved == null) "Bring back a backup" else "Hide the backups", main = false, modifier = Modifier.fillMaxWidth()) {
+                    if (saved != null) { saved = null; pick = null }
                     else scope.launch {
-                        sure = false
-                        val ok = withContext(Dispatchers.IO) { Backup.restore() }
-                        if (ok) Backup.restart(context)
+                        listing = "Finding your backups…"
+                        val got = withContext(Dispatchers.IO) { runCatching { Backup.versions() } }
+                        listing = got.exceptionOrNull()?.let { "Couldn't list the backups: " + (it.message ?: it.javaClass.simpleName) }
+                            ?: if (got.getOrNull().isNullOrEmpty()) "There is no backup in your Drive yet." else ""
+                        saved = got.getOrNull()?.takeIf { it.isNotEmpty() }
                     }
                 }
-                if (sure) Words("This puts back the backup from your Drive in place of this phone's settings, shows and music details, then KueSounds starts again.", 14, K.Soft, lines = 4)
+                if (listing.isNotEmpty()) Words(listing, 14, K.Accent, lines = 3)
+                saved?.let { list ->
+                    Words("Pick one. The biggest is usually the most complete.", 14, K.Soft, lines = 2)
+                    val day = java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.UK)
+                    for (b in list) {
+                        val on = pick == b
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) K.Accent else K.Panel)
+                                .clickable { pick = b }.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Words(day.format(java.util.Date(b.at)), 15, if (on) K.Page else K.Ink, bold = on, modifier = Modifier.weight(1f))
+                            Words(String.format(java.util.Locale.UK, "%.1f MB", b.size / 1_048_576.0), 14, if (on) K.Page else K.Soft)
+                        }
+                    }
+                    pick?.let { b ->
+                        Words("This puts that backup in place of this phone's settings, shows and music details, then KueSounds starts again.", 14, K.Soft, lines = 4)
+                        Button("Yes, bring back " + day.format(java.util.Date(b.at)), modifier = Modifier.fillMaxWidth()) {
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { Backup.restore(b.revision) }
+                                if (ok) Backup.restart(context)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -3733,7 +3763,7 @@ object Ui {
                     running || Fixer.running -> {
                         Words("Working. It carries on with the screen off.", 15, K.Accent, bold = true)
                     }
-                    Scanner.waitingForWifi -> Words("Paused: carries on when the phone is on Wi-Fi.", 15, K.Accent, bold = true)
+                    Scanner.waitingForWifi || Fixer.waitingForWifi -> Words("Paused: carries on when the phone is on Wi-Fi.", 15, K.Accent, bold = true)
                     else -> {
                         // Finished: one line, and one button for what is left (Kevin, 27 November 2026: less on the
                         // screen, pop-ups to confirm; the rest is checked one at a time, each with KueSounds' answer).

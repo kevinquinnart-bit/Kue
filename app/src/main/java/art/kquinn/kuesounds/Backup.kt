@@ -60,10 +60,37 @@ object Backup {
         lastAt = prefs().getLong("lastAt", 0L)
     }
 
-    /** Backs up when it hasn't been done today. Off the main thread. */
+    /**
+     * Backs up when it hasn't been done today. Off the main thread. Not while the music's details are unfinished (a
+     * phone wiped or newly set up, still reading and looking up): its first daily backup then put a half-done library
+     * in place of the full one in the Drive (Kevin, 1 December 2026: everything being looked up again).
+     */
     suspend fun ifDue() {
         if (System.currentTimeMillis() - lastAt < DAY_MS || !Net.online(app)) return
+        val tracks = Scanner.data.tracks
+        if (tracks.isEmpty() || Scanner.running || tracks.any { !it.tagged || !it.checked }) return
         runCatching { now() }
+    }
+
+    /** One kept copy of the backup in the Drive: Google keeps the earlier ones for about 30 days. */
+    data class Saved(val revision: String, val at: Long, val size: Long)
+
+    /** The backups the Drive still holds, newest first. Off the main thread. */
+    fun versions(): List<Saved> {
+        val token = Google.token() ?: throw IOException("not signed in to Google")
+        val id = find(token) ?: return emptyList()
+        val url = "https://www.googleapis.com/drive/v3/files/$id/revisions?fields=revisions(id,modifiedTime,size)&pageSize=200"
+        Drive.http.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("Google Drive answered " + r.code + " to listing the backups")
+            val list = JsonParser.parseString(r.body.string()).asJsonObject.getAsJsonArray("revisions") ?: return emptyList()
+            return list.map { it.asJsonObject }.map { o ->
+                Saved(
+                    o.get("id").asString,
+                    runCatching { java.time.Instant.parse(o.get("modifiedTime").asString).toEpochMilli() }.getOrDefault(0L),
+                    o.get("size")?.asString?.toLongOrNull() ?: 0L,
+                )
+            }.sortedByDescending { it.at }
+        }
     }
 
     /** Makes the backup and puts it in the Drive, in place of the last one. Off the main thread. */
@@ -130,14 +157,16 @@ object Backup {
     }
 
     /** Brings the Drive's backup back over what is here, then starts KueSounds again. Off the main thread. */
-    suspend fun restore(): Boolean {
+    suspend fun restore(revision: String? = null): Boolean {
         busy = "Bringing back the backup…"
         problem = ""
         try {
             val token = Google.token() ?: throw IOException("not signed in to Google")
             val id = find(token) ?: run { problem = "There is no backup in your Drive yet."; return false }
             val zip = File(app.cacheDir, "restore.zip")
-            Drive.http.newCall(Request.Builder().url(Drive.mediaUrl(id)).header("Authorization", "Bearer $token").build()).execute().use { r ->
+            // The newest, or an earlier one picked by its date.
+            val url = if (revision == null) Drive.mediaUrl(id) else "https://www.googleapis.com/drive/v3/files/$id/revisions/$revision?alt=media"
+            Drive.http.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { r ->
                 if (!r.isSuccessful) throw IOException("Google Drive answered " + r.code)
                 zip.outputStream().use { r.body.byteStream().copyTo(it) }
             }

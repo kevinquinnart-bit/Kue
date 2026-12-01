@@ -408,3 +408,11 @@ class UpdatedReceiver : android.content.BroadcastReceiver() {
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Reopen.afterUpdate(context.applicationContext)
     }
 }
+
+/**
+ * Every KueSounds notice in the Kue look: the app's own coloured logo beside it and its yellow on the small sign, not
+ * Android's plain letter in a circle (Kevin, 1 December 2026: "coloured logo").
+ */
+fun androidx.core.app.NotificationCompat.Builder.kueLook(context: Context): androidx.core.app.NotificationCompat.Builder =
+    setLargeIcon(androidx.core.content.ContextCompat.getDrawable(context, R.drawable.kue_app_sounds)?.toBitmap(192, 192))
+        .setColor(0xFFFFD23F.toInt())

@@ -150,6 +150,9 @@ object Fixer {
 
     val hasWork: Boolean get() = synchronized(waiting) { waiting.isNotEmpty() } || renameWanted
 
+    /** Fixing stopped because the phone left Wi-Fi; it starts again when KueSounds is opened on Wi-Fi. */
+    var waitingForWifi by androidx.compose.runtime.mutableStateOf(false)
+
     /**
      * File names to match the songs (Kevin, 26 November 2026: "Steve Winwood - Higher Love (Official Music Video).m4a"
      * should be the song's name). A fixed file is named "Artist - Song name", with its own ending. Signs a computer
@@ -216,6 +219,20 @@ object Fixer {
             // (Not when the search itself hands over to writing, straight after its lookups.)
             if (!inline) while (Scanner.running) delay(2000)
             while (true) {
+                // Only on Wi-Fi (Kevin, 1 December 2026: 1.66 GB of mobile data). Fixing a song downloads the whole of
+                // it and sends the whole of it back, so it waits, as matching by sound does; the rest is fixed when the
+                // app is next opened on Wi-Fi.
+                if (!Net.unmetered(context)) {
+                    val left = synchronized(waiting) { waiting.size.also { waiting.clear() } }
+                    if (left > 0) {
+                        waitingForWifi = true
+                        status = "Fixing files waits for Wi-Fi"
+                        progress(status)
+                        Scanner.note("fixing files waits for Wi-Fi: $left albums left")
+                    }
+                    break
+                }
+                waitingForWifi = false
                 val total = synchronized(waiting) { waiting.size } + albumsDone
                 this.progress = if (total > 0) albumsDone.toFloat() / total else -1f
                 val key = next() ?: break
@@ -616,6 +633,7 @@ class WorkService : Service() {
         }
         return NotificationCompat.Builder(this, "work")
             .setSmallIcon(R.drawable.kue_status)
+            .kueLook(this)
             .setContentTitle("KueSounds")
             .setContentText(text)
             .setOngoing(true)
