@@ -375,12 +375,11 @@ object Front {
     }
 
     /**
-     * The top of a section's page (Kevin's mock-up): the back arrow, the section's name and the cross, then the header
-     * box with its big icon, name and what is in it.
+     * The top of a section's page: the header box with the back arrow, its icon, name and what is in it, and the cross.
      */
     @Composable
     fun SectionTop(icon: String, title: String, line: String, back: () -> Unit, close: () -> Unit = back, header: Boolean = true, extra: @Composable () -> Unit = {}) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!header) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Ui.RoundButton(Glyph.BACK, "Back", 40.dp, onClick = back)
                 Spacer(Modifier.width(12.dp))
@@ -388,7 +387,25 @@ object Front {
                 extra()
                 Ui.RoundButton(Glyph.CLOSE, "Close, back to the start", 40.dp, onClick = close)
             }
-            if (header) Header(icon, title, line)
+            return
+        }
+        // One box: back on the left, then the icon, name and what is in it, then search and close on the right. The name
+        // is not said twice and everything under it moves up (Kevin, 1 December 2026, on Albums).
+        Row(
+            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueHero(look) }).padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Ui.RoundButton(Glyph.BACK, "Back", 38.dp, onClick = back)
+            Spacer(Modifier.width(10.dp))
+            KueSettings.Icon(icon, 34.dp, K.Accent, SongIcons.lineFor(icon, 2f))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Ui.Words(title, 18, bold = true, lines = 2)
+                if (line.isNotEmpty()) Ui.Words(line, 13, K.Soft, lines = 2)
+            }
+            Spacer(Modifier.width(6.dp))
+            extra()
+            Ui.RoundButton(Glyph.CLOSE, "Close, back to the start", 38.dp, onClick = close)
         }
     }
 

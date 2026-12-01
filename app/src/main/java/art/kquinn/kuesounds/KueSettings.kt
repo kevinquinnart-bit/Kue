@@ -511,12 +511,13 @@ object KueSettings {
                 Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClickLabel = title, onClick = onToggle).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Say(title, 15, look.ink, look, bold = true, modifier = Modifier.weight(1f))
-                // What is waiting in it, kept up to date, so it can be seen without opening it (Kevin, 25 November 2026).
-                if (note.isNotEmpty()) {
-                    Say(note, 13, look.accent, look, bold = true)
-                    Spacer(Modifier.width(8.dp))
+                // What is waiting in it, kept up to date, so it can be seen without opening it (Kevin, 25 November 2026),
+                // on its own line under the name: beside it, it squashed the name onto two lines (Kevin, 1 December 2026).
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Say(title, 15, look.ink, look, bold = true)
+                    if (note.isNotEmpty()) Say(note, 13, look.accent, look, bold = true)
                 }
+                Spacer(Modifier.width(8.dp))
                 Box(Modifier.rotate(turn)) { Icon(Icons.CHEVRON, 16.dp, look.soft(), 2.2f) }
             }
             AnimatedVisibility(open, enter = expandVertically(tween(220)) + fadeIn(tween(220)), exit = shrinkVertically(tween(180)) + fadeOut(tween(140))) {

@@ -58,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.shadow
@@ -2875,44 +2876,34 @@ object Ui {
                 if (Playing.problem.isNotEmpty()) Words(Playing.problem, 14, K.Accent, lines = 2)
             }
             var tool by remember { mutableStateOf("") }
-            // One row of small icons that fits the screen: cast, sound, up next, sleep, add to a playlist, karaoke and the
-            // heart, then ⋯ with the less used ones in a list (Kevin, 1 December 2026: "all the other less used icons" in a
-            // box off the end, not swiped to): keep on phone, album, artist, mix, song info, ringtone, delete.
+            // A song: one row of up next, add to a playlist, karaoke, the heart, and ⋯ with the rest in a list (Kevin, 1
+            // December 2026): cast, sound and sleep first ("x3 put to pop up"), then keep on phone, album, artist, mix,
+            // song info, ringtone, delete. Podcasts, radio, books and sounds keep cast, sound and up next on the row.
             var action by remember { mutableStateOf("") }
             val songHere = Scanner.data.tracks.firstOrNull { it.id == Playing.currentId }
             if (action.isNotEmpty() && songHere != null) SongBox(songHere, go, start = action) { action = "" }
             val songNow = !Playing.isPodcast && !Playing.isRadio && !Playing.isBook && !Playing.isRelax
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // As big as they were (44) where the row has room, smaller on a narrow phone so all of them fit with a gap.
-            val many = 2 + (if (!Playing.isRadio) 1 else 0) + (if (songNow) 5 else 0)
-            val dot = minOf(44.dp, (maxWidth - 6.dp * (many - 1)) / many)
+            val soundOn = Sound.profile(Sound.kindOf(Playing.currentId)).let { it.eqOn || it.bass > 0 || it.surround > 0 || it.louder > 0 }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 val fav = Sync.isFavourite(Playing.currentId)
                 var adding by remember { mutableStateOf(false) }
                 if (adding) ListUi.AddBox("this song", listOf(Playing.currentId), onAdded = { say("Added to " + it) }) { adding = false }
-                CastButton(dot, round = true)
-                SmallIcon(KueSettings.Icons.EQUALISER, "Sound", size = dot, on = Sound.profile(Sound.kindOf(Playing.currentId)).let { it.eqOn || it.bass > 0 || it.surround > 0 || it.louder > 0 }) { tool = "sound" }
-                if (!Playing.isRadio) SmallIcon(KueSettings.Icons.QUEUE, "Up next", false, dot) { tool = "queue" }
-                if (songNow) {
-                    val sleeping = Playing.sleepAt > 0 || Playing.sleepAtEnd
-                    SmallIcon(SongIcons.SLEEP, "Sleep", sleeping, dot) {
-                        Playing.nextMusicSleep()
-                        say(when {
-                            Playing.sleepAtEnd -> "Sleep: at the end of this song"
-                            Playing.sleepAt > 0 -> "Sleep in " + ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1) + " minutes"
-                            else -> "Sleep off"
-                        })
-                    }
-                    SmallIcon(KueSettings.Icons.PLAYLIST, "Add to a playlist", false, dot) { adding = true }
+                if (!songNow) {
+                    CastButton(44.dp, round = true)
+                    SmallIcon(KueSettings.Icons.EQUALISER, "Sound", soundOn) { tool = "sound" }
+                    if (!Playing.isRadio) SmallIcon(KueSettings.Icons.QUEUE, "Up next", false) { tool = "queue" }
+                } else {
+                    SmallIcon(KueSettings.Icons.QUEUE, "Up next", false) { tool = "queue" }
+                    SmallIcon(KueSettings.Icons.PLAYLIST, "Add to a playlist", false) { adding = true }
                     @Suppress("UNUSED_VARIABLE") val seenKaraokeButton = PlayPrefs.changes
                     val on = PlayPrefs.lyricsOnCover
-                    SmallIcon(SongIcons.KARAOKE, "Karaoke", on, dot) {
+                    SmallIcon(SongIcons.KARAOKE, "Karaoke", on) {
                         PlayPrefs.lyricsOnCover = !on
                         say(if (!on) "Karaoke on" else "Karaoke off")
                     }
                     // Favourite stays on the row for one tap (Kevin, 1 December 2026).
                     Box(
-                        Modifier.size(dot).clip(CircleShape).background(K.Panel)
+                        Modifier.size(44.dp).clip(CircleShape).background(K.Panel)
                             .clickable(onClickLabel = if (fav) "Take out of favourites" else "Add to favourites") {
                                 Sync.flipFavourite(Playing.currentId)
                                 say(if (fav) "Taken out of favourites" else "Added to favourites")
@@ -2922,37 +2913,50 @@ object Ui {
                     val ctxP = LocalContext.current
                     var more by remember { mutableStateOf(false) }
                     Box {
-                        SmallIcon(KueSettings.Icons.MORE, "More for this song", more, dot) { more = true }
+                        SmallIcon(KueSettings.Icons.MORE, "More for this song", more) { more = true }
                         androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, modifier = Modifier.background(K.Panel)) {
-                            val line = @Composable { label: String, icon: String?, glyph: Glyph?, lit: Boolean, act: () -> Unit ->
+                            val line = @Composable { label: String, icon: String?, glyph: Glyph?, lit: Boolean, keepOpen: Boolean, act: () -> Unit ->
                                 androidx.compose.material3.DropdownMenuItem(
-                                    text = { Words(label, 15) },
+                                    text = { Words(label, 15, if (lit) K.Accent else K.Ink) },
                                     leadingIcon = {
                                         val c = if (lit) K.Accent else K.Ink
                                         if (icon != null) KueSettings.Icon(icon, 20.dp, c, SongIcons.lineFor(icon, 2f)) else if (glyph != null) Sign(glyph, 20.dp, c)
                                     },
-                                    onClick = { more = false; act() },
+                                    onClick = { if (!keepOpen) more = false; act() },
                                 )
                             }
+                            // Cast: the phone's own cast button laid unseen over the whole line, so a tap anywhere on it opens
+                            // the list of speakers and TVs.
+                            Box {
+                                line("Cast to a speaker or TV", KueSettings.Icons.CAST, null, false, true) {}
+                                androidx.media3.cast.MediaRouteButton(Modifier.matchParentSize().alpha(0f))
+                            }
+                            line(if (soundOn) "Sound: on" else "Sound", KueSettings.Icons.EQUALISER, null, soundOn, false) { tool = "sound" }
+                            // Sleep goes round off, timers and end of song with each tap, so the list stays open.
+                            val sleepWords = when {
+                                Playing.sleepAtEnd -> "Sleep: at the end of this song"
+                                Playing.sleepAt > 0 -> "Sleep in " + ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1) + " minutes"
+                                else -> "Sleep: off"
+                            }
+                            line(sleepWords, SongIcons.SLEEP, null, Playing.sleepAt > 0 || Playing.sleepAtEnd, true) { Playing.nextMusicSleep() }
                             if (songHere != null) {
                                 val kept = songHere.id in Offline.saved
-                                line(if (kept) "Take off phone" else "Keep on phone", if (kept) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, null, kept) {
+                                line(if (kept) "Take off phone" else "Keep on phone", if (kept) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, null, kept, false) {
                                     if (kept) { Offline.remove(listOf(songHere)); say("Taken off the phone") } else { Offline.save(ctxP, listOf(songHere)); say("Keeping on the phone") }
                                 }
-                                Scanner.albumOf(songHere)?.let { al -> line("Go to the album", SongIcons.ALBUM, null, false) { close(); go(Screen.AlbumPage(al.key)) } }
-                                if (Scanner.view.artists.any { it.name == songHere.artist }) line("Go to the artist", null, Glyph.PERSON, false) { close(); go(Screen.ArtistPage(songHere.artist)) }
-                                line("Mix like this song", null, Glyph.SHUFFLE, false) {
+                                Scanner.albumOf(songHere)?.let { al -> line("Go to the album", SongIcons.ALBUM, null, false, false) { close(); go(Screen.AlbumPage(al.key)) } }
+                                if (Scanner.view.artists.any { it.name == songHere.artist }) line("Go to the artist", null, Glyph.PERSON, false, false) { close(); go(Screen.ArtistPage(songHere.artist)) }
+                                line("Mix like this song", null, Glyph.SHUFFLE, false, false) {
                                     Playing.play(listOf(songHere) + Smart.suggest(listOf(songHere), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
                                     say("Mix: this song, then ones like it")
                                 }
-                                line("Song info and edit", KueSettings.Icons.INFO, null, false) { action = "info" }
-                                line("Ringtone", KueSettings.Icons.RING, null, false) { action = "ring" }
-                                line("Delete file", KueSettings.Icons.BIN, null, false) { action = "delete" }
+                                line("Song info and edit", KueSettings.Icons.INFO, null, false, false) { action = "info" }
+                                line("Ringtone", KueSettings.Icons.RING, null, false, false) { action = "ring" }
+                                line("Delete file", KueSettings.Icons.BIN, null, false, false) { action = "delete" }
                             }
                         }
                     }
                 }
-            }
             }
             Column {
                 Slider(
