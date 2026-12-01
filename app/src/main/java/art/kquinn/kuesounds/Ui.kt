@@ -343,11 +343,13 @@ object Ui {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Mark(96.dp)
-                Spacer(Modifier.height(18.dp))
-                Brand(34)
-                Spacer(Modifier.height(14.dp))
-                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(56.dp)) { soundBars() }
+                // Sizes measured off Kevin's draft (1 December 2026): the K a quarter of the width less a bit, the name
+                // under half the width, both closer together, and lower sound bars close under the name.
+                Mark(85.dp)
+                Spacer(Modifier.height(12.dp))
+                Brand(30)
+                Spacer(Modifier.height(6.dp))
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(44.dp)) { soundBars() }
                 Spacer(Modifier.height(18.dp))
                 // Three columns of one width, the middle one under the K. The width fits the space between the margins:
                 // set to 104 each (312) on a phone with 304 between the margins, the row could not centre and ran 4 dp to
@@ -382,8 +384,8 @@ object Ui {
                 Spacer(Modifier.height(22.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).height(1.dp).background(K.Soft.copy(alpha = 0.4f)))
-                    Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Add your music") { adding = true }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        Words("Add your music", 17, K.Soft)
+                    Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Add your sounds") { adding = true }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        Words("Add your sounds", 17, K.Soft)
                     }
                     Box(Modifier.weight(1f).height(1.dp).background(K.Soft.copy(alpha = 0.4f)))
                 }
@@ -444,6 +446,14 @@ object Ui {
                 drawRect(K.KueBlue.copy(alpha = a.coerceIn(0.06f, 1f)), Offset(x, top), Size(barW, seg))
             }
         }
+        // A soft light rising from under the bars, as in the draft.
+        drawRect(
+            androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(K.KueBlue.copy(alpha = 0.28f), Color.Transparent),
+                center = Offset(w / 2f, floor), radius = w * 0.45f,
+            ),
+            Offset(0f, h * 0.35f), Size(w, h * 0.65f),
+        )
         // The glow along the bottom.
         drawRect(
             androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, K.KueBlue.copy(alpha = 0.55f), Color.Transparent)),
@@ -488,7 +498,7 @@ object Ui {
         val again = Scanner.data.tracks.isNotEmpty()
         Front.LinkRow(
             MoreIcons.CLOUD,
-            if (again) "Sign in to your music again" else "Add your music",
+            if (again) "Sign in to your music again" else "Add your sounds",
             if (again) "Google took the sign-in back" else "Choose where your music is",
         ) { adding = true }
     }
