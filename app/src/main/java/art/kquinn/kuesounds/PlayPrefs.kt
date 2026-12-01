@@ -74,7 +74,8 @@ object PlayPrefs {
      * until he chooses it (Check by hand, the AI's answers).
      */
     var autoFix: Boolean
-        get() = flag("autoFix", true)
+        // Off until turned on (Kevin, 1 December 2026: "default off").
+        get() = flag("autoFix", false)
         set(v) = set("autoFix", v)
 
     var rememberShuffle: Boolean
