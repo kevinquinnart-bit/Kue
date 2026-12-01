@@ -150,6 +150,11 @@ object Pages {
                     val cover = first?.let { k -> Media.all.firstOrNull { Archive.key(it) == k.key } }
                     AlbumTile("Archive", Archive.kept.size, cover, KueSettings.Icons.BACKUP) { onOpen(Screen.Archive) }
                 }
+                item(key = "bringin") { AlbumTile("Bring photos in", 0, null, KueSettings.Icons.PLUS, "Shutterfly, zips, folders") { onOpen(Screen.BringIn) } }
+                item(key = "copies") {
+                    val n = Tidy.copies.sumOf { it.size - 1 }
+                    AlbumTile("Copies", n, null, KueSettings.Icons.VIEW_COVERS, if (Tidy.looked) (if (n == 0) "None found" else "$n to delete") else "Find and delete") { onOpen(Screen.Copies) }
+                }
                 if (android.os.Build.VERSION.SDK_INT >= 30) item(key = "bin") { AlbumTile("Bin", Media.trash.size, Media.trash.firstOrNull(), KueSettings.Icons.BIN) { onOpen(Screen.Bin) } }
                 item(key = "label-phone", span = { GridItemSpan(maxLineSpan) }) { KueSettings.GroupLabel("On this phone", K.look) }
                 items(Media.albumList, key = { "a" + it.id }) { a ->
@@ -161,7 +166,7 @@ object Pages {
 
     /** An album: its cover, square, its name and how many. */
     @Composable
-    private fun AlbumTile(name: String, count: Int, cover: Shot?, icon: String?, onClick: () -> Unit) {
+    private fun AlbumTile(name: String, count: Int, cover: Shot?, icon: String?, line: String? = null, onClick: () -> Unit) {
         val context = LocalContext.current
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClickLabel = name, onClick = onClick)) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(16.dp))) {
@@ -177,7 +182,7 @@ object Pages {
             }
             Spacer(Modifier.height(6.dp))
             Words(name, 15, bold = true, modifier = Modifier.padding(horizontal = 4.dp))
-            Words(count.toString() + if (count == 1) " item" else " items", 13, K.Soft, modifier = Modifier.padding(horizontal = 4.dp))
+            Words(line ?: (count.toString() + if (count == 1) " item" else " items"), 13, K.Soft, modifier = Modifier.padding(horizontal = 4.dp))
         }
     }
 

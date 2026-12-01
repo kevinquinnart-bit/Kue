@@ -156,6 +156,10 @@ sealed class Screen {
     data object Bin : Screen()
     /** The archive: the photos copied to the person's own place. */
     data object Archive : Screen()
+    /** Bringing photos in: a Shutterfly download, or any zip or folder of photos. */
+    data object BringIn : Screen()
+    /** Copies of the same photo, to delete. */
+    data object Copies : Screen()
     /** Choosing where the archive goes; [from] is where to go back to. */
     data class ArchivePlace(val from: Screen) : Screen()
     /** One album: a phone folder ([key] is its id), or "videos" or "screenshots". */
@@ -202,7 +206,7 @@ object Ui {
 
         BackHandler(enabled = viewing == null && screen != Screen.Photos) {
             screen = when (val now = screen) {
-                is Screen.Album, Screen.Bin, Screen.Archive -> Screen.Albums
+                is Screen.Album, Screen.Bin, Screen.Archive, Screen.BringIn, Screen.Copies -> Screen.Albums
                 is Screen.ArchivePlace -> now.from
                 else -> Screen.Photos
             }
@@ -230,6 +234,8 @@ object Ui {
                             is Screen.Album -> Pages.Album(s, onBack = { screen = Screen.Albums }, onOpen = open)
                             Screen.Settings -> SettingsPage.Show(onBack = home, onChoosePlace = { screen = Screen.ArchivePlace(Screen.Settings) })
                             Screen.Archive -> ArchivePage.Show(onBack = { screen = Screen.Albums }, onChoose = { screen = Screen.ArchivePlace(Screen.Archive) }, onOpen = open)
+                            Screen.BringIn -> TidyPage.BringIn(onBack = { screen = Screen.Albums })
+                            Screen.Copies -> TidyPage.Copies(onBack = { screen = Screen.Albums })
                             is Screen.ArchivePlace -> ArchivePage.Choose(onBack = { screen = s.from }, onDone = { screen = s.from })
                         }
                     }

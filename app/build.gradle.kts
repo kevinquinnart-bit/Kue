@@ -103,6 +103,8 @@ dependencies {
     // A shared folder on the home computer, reached the way Windows shares folders (SMB 2 and 3), as in KueVault.
     implementation("com.hierynomus:smbj:0.14.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.80")
+    // Bringing photos in from a folder the person picks (a Shutterfly download, say).
+    implementation("androidx.documentfile:documentfile:1.0.1")
     // Playing videos, as in KueSounds.
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")

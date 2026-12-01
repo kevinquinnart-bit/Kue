@@ -265,7 +265,9 @@ object Viewer {
                 if (i == null && !shot.video) Working("Reading the photo")
                 i?.camera?.let { KueSettings.Fact("Camera", it, K.look) }
                 if (i?.lat != null && i.lon != null) {
-                    KueSettings.Fact("Place", String.format(java.util.Locale.UK, "%.5f, %.5f", i.lat, i.lon), K.look)
+                    var named by remember(shot.id) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(shot.id) { named = withContext(Dispatchers.IO) { Media.placeName(context, i.lat, i.lon) } }
+                    KueSettings.Fact("Place", named ?: String.format(java.util.Locale.UK, "%.5f, %.5f", i.lat, i.lon), K.look)
                     Spacer(Modifier.height(8.dp))
                     Button("Show on a map", icon = PhotoIcons.PIN, modifier = Modifier.fillMaxWidth()) { Act.map(context, i.lat, i.lon) }
                 }

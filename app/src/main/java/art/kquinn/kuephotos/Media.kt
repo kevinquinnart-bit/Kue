@@ -302,6 +302,14 @@ object Media {
     fun deleteNow(resolver: ContentResolver, shots: List<Shot>): Int =
         shots.count { s -> runCatching { resolver.delete(s.uri, null, null) > 0 }.getOrDefault(false) }
 
+    /** Where a place is, in words ("Whetstone, London"), from the phone's own place finder. Null when it can't say. */
+    @Suppress("DEPRECATION")
+    fun placeName(context: Context, lat: Double, lon: Double): String? = runCatching {
+        if (!android.location.Geocoder.isPresent()) return null
+        val a = android.location.Geocoder(context, Locale.UK).getFromLocation(lat, lon, 1)?.firstOrNull() ?: return null
+        listOfNotNull(a.subLocality ?: a.locality, a.subAdminArea ?: a.adminArea, a.countryName).distinct().joinToString(", ").ifBlank { null }
+    }.getOrNull()
+
     /** The details a photo holds inside it: camera and where it was taken. */
     data class Inside(val camera: String?, val lat: Double?, val lon: Double?)
 
