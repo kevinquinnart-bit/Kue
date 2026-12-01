@@ -122,11 +122,11 @@ object Front {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val full = spots.size - spots.size % across
                 for (row in spots.take(full).chunked(across)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (sp in row) Tile(sp, if (across == 3) 124.dp else 112.dp, Modifier.weight(1f)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (sp in row) Tile(sp, if (across == 3) 124.dp else 118.dp, Modifier.weight(1f)) }
                 }
                 val left = spots.drop(full)
                 if (left.size == 1) WideBox(left[0])
-                else if (left.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (sp in left) Tile(sp, 112.dp, Modifier.weight(1f)) }
+                else if (left.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (sp in left) Tile(sp, 118.dp, Modifier.weight(1f)) }
             }
         }
     }
@@ -168,12 +168,14 @@ object Front {
     private fun Tile(sp: Spot, height: Dp, modifier: Modifier) {
         Box(modifier.height(height).then(with(KueSettings) { Modifier.kueBox(look) }).clickable(onClickLabel = sp.name, onClick = sp.go)) {
             Backdrop(sp)
-            Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            // The name always the same way down under the icon, so the names in a row line up whatever the line under
+            // them; it was held to the foot, and a two-line line pushed its name higher than its neighbour's (Kevin, 1
+            // December 2026: "these look unaligned").
+            Column(Modifier.fillMaxSize().padding(10.dp)) {
                 IconSquare(sp.icon, 34.dp)
-                Column {
-                    Ui.Words(sp.name, 15, bold = true)
-                    Ui.Words(sp.line, 12, if (sp.warn) K.Accent else K.Soft, lines = 2)
-                }
+                Spacer(Modifier.height(8.dp))
+                Ui.Words(sp.name, 15, bold = true)
+                Ui.Words(sp.line, 12, if (sp.warn) K.Accent else K.Soft, lines = 2)
             }
         }
     }

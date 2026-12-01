@@ -736,7 +736,10 @@ object Ui {
                         Tab.YOUTUBE -> KueSettings.Icons.VIDEO to "Music videos"
                     }
                     Front.SectionTop(head.first, tab.label, head.second, back = { landing = true }, header = true, extra = {
-                        TopIcon(KueSettings.Icons.SEARCH, "Search songs, artists, albums") { searching = true }
+                        // Search, how it is shown, picking and sorting, all in one ⋯ in the header (Kevin, 1 December 2026:
+                        // "search icon to within more, and move up to bar"). Parts with nothing else keep the search icon.
+                        if (tab in Views.defaults || sortsFor(tab) != null) HeaderMenu(tab) { searching = true }
+                        else TopIcon(KueSettings.Icons.SEARCH, "Search songs, artists, albums") { searching = true }
                         Spacer(Modifier.width(6.dp))
                     })
                     // Under Music: its parts, and how the one showing is laid out.
@@ -744,22 +747,6 @@ object Ui {
                         // The parts chosen in Settings (CloudPlayer's "navigation drawer: show or hide items"), in his order.
                         val hidden = PlayPrefs.changes.let { PlayPrefs.hiddenParts }
                         MusicParts(tab, hidden, Modifier.weight(1f)) { tab = it }
-                        // How this part is shown (list, large covers or the Jukebox) is chosen in its ⋯ menu (Kevin, 1 December
-                        // 2026: the view button "put into settings box"). Songs, Albums and Favourites have that menu in the
-                        // row under this one; the other parts get a ⋯ here holding the same choice.
-                        if (tab in Views.defaults && tab !in toolsHoldView) {
-                            Spacer(Modifier.width(8.dp))
-                            var viewMenu by remember { mutableStateOf(false) }
-                            Box {
-                                Box(
-                                    Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(if (viewMenu) K.Accent else K.Panel).clickable(onClickLabel = "How to show " + tab.label.lowercase()) { viewMenu = true },
-                                    contentAlignment = Alignment.Center,
-                                ) { KueSettings.Icon(KueSettings.Icons.MORE, 18.dp, if (viewMenu) K.Page else K.Ink, 2f, filled = true) }
-                                androidx.compose.material3.DropdownMenu(expanded = viewMenu, onDismissRequest = { viewMenu = false }, modifier = Modifier.background(K.Panel)) {
-                                    ShowAsItems(tab) { viewMenu = false }
-                                }
-                            }
-                        }
                     }
                 }
                 Status(go)
@@ -850,7 +837,7 @@ object Ui {
             }, false, bookArt) { go(Screen.Books) },
         )
         val discover = listOf(
-            S("Say what to play", KueSettings.Icons.MIC, "\"U2 One\", a playlist, a book", false) { askVoice = true },
+            S("Say what to play", KueSettings.Icons.MIC, "A song, a playlist, a book", false) { askVoice = true },
             S("Name that song", SongIcons.WAVE, "Listen, or what's playing", false) { go(Screen.NameSong) },
             S("Find by the words", MoreIcons.FIND_WORDS, "Songs from words you remember", false) { go(Screen.LyricsFind) },
             S("Most played", MoreIcons.CHART, "Your top songs, artists, genres", false) { go(Screen.Stats) },
@@ -1245,25 +1232,47 @@ object Ui {
      * what, and the other way round), Select to pick several, and Shuffle all.
      */
     @Composable
-    private fun ListTools(tab: Tab, sorts: List<String>, howMany: String, selecting: Boolean?, onSelect: () -> Unit, onShuffle: () -> Unit) {
-        // Not in the Jukebox: it has its own Shuffle under the cover (Kevin, 1 December 2026).
-        val shuffleHere = Views.layout(tab) != Views.Layout.JUKEBOX
-        // Select and Sort in one drop-down from a ⋮ (Kevin, 30 November 2026: "declutter", as in CloudPlayer).
+    private fun ListTools(tab: Tab, onShuffle: () -> Unit) {
+        // Only Shuffle all is left here: the count was the header's again ("duplication") and the ⋯ is in the header now
+        // (Kevin, 1 December 2026). Not in the Jukebox, which has its own Shuffle under the cover, so there the row goes.
+        if (Views.layout(tab) == Views.Layout.JUKEBOX) return
+        Row(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.End) {
+            Box(Modifier.size(38.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = "Shuffle all", onClick = onShuffle), contentAlignment = Alignment.Center) {
+                Sign(Glyph.SHUFFLE, 20.dp, K.Page)
+            }
+        }
+    }
+
+    /** The orders a part's ⋯ offers, or none. */
+    private fun sortsFor(tab: Tab): List<String>? = when (tab) {
+        Tab.SONGS, Tab.FAVOURITES -> Views.songSorts
+        Tab.ALBUMS -> Views.albumSorts
+        else -> null
+    }
+
+    /** Select songs, asked from the header's ⋯, for the part named, which picks it up. */
+    private var selectAskedFor by mutableStateOf<Tab?>(null)
+
+    /** The header's ⋯: Search, then Show as, Select songs and Sort by where the part has them. */
+    @Composable
+    private fun HeaderMenu(tab: Tab, onSearch: () -> Unit) {
         var menu by remember { mutableStateOf(false) }
-        val ctx = LocalContext.current
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Words(howMany, 13, K.Soft, modifier = Modifier.weight(1f))
-            Box {
-                HeadIcon(KueSettings.Icons.MORE, "View, select and sort", menu, ctx) { menu = true }
-                androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(K.Panel)) {
-                    // How it is shown, first: moved here from the button beside the parts (Kevin, 1 December 2026: "put
-                    // into settings box").
-                    ShowAsItems(tab) { menu = false }
-                    if (selecting != null) androidx.compose.material3.DropdownMenuItem(
-                        text = { Words(if (selecting) "Stop selecting" else "Select songs", 15) },
-                        leadingIcon = { KueSettings.Icon(KueSettings.Icons.BOX_TICK, 20.dp, K.Ink, 2f) },
-                        onClick = { menu = false; onSelect() },
-                    )
+        Box {
+            TopIcon(KueSettings.Icons.MORE, "Search, view, select and sort", on = menu) { menu = true }
+            androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(K.Panel)) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Words("Search", 15) },
+                    leadingIcon = { KueSettings.Icon(KueSettings.Icons.SEARCH, 20.dp, K.Ink, 2f) },
+                    onClick = { menu = false; onSearch() },
+                )
+                ShowAsItems(tab) { menu = false }
+                if (tab == Tab.SONGS || tab == Tab.FAVOURITES) androidx.compose.material3.DropdownMenuItem(
+                    text = { Words("Select songs", 15) },
+                    leadingIcon = { KueSettings.Icon(KueSettings.Icons.BOX_TICK, 20.dp, K.Ink, 2f) },
+                    onClick = { menu = false; selectAskedFor = tab },
+                )
+                val sorts = sortsFor(tab)
+                if (sorts != null) {
                     Words("Sort by", 13, K.Soft, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
                     sorts.forEachIndexed { i, name ->
                         val on = Views.sortOf(tab) == i
@@ -1285,14 +1294,8 @@ object Ui {
                     )
                 }
             }
-            if (shuffleHere) Box(Modifier.size(38.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = "Shuffle all", onClick = onShuffle), contentAlignment = Alignment.Center) {
-                Sign(Glyph.SHUFFLE, 20.dp, K.Page)
-            }
         }
     }
-
-    /** The parts whose row of tools (the ⋯ by Shuffle all) holds the choice of how they are shown. */
-    private val toolsHoldView = setOf(Tab.SONGS, Tab.ALBUMS, Tab.FAVOURITES)
 
     /** "Show as": each way [tab] can be shown, the one in use ticked; picking one shows it that way at once. */
     @Composable
@@ -1359,7 +1362,8 @@ object Ui {
         var chosen by remember { mutableStateOf<Set<String>?>(null) }
         Column(Modifier.fillMaxSize()) {
             val now = chosen
-            if (now == null) ListTools(tab, Views.songSorts, count(songs.size, "song"), false, { chosen = emptySet() }) { Playing.play(sorted, 0, shuffled = true) }
+            LaunchedEffect(selectAskedFor) { if (selectAskedFor == tab) { chosen = emptySet(); selectAskedFor = null } }
+            if (now == null) ListTools(tab) { Playing.play(sorted, 0, shuffled = true) }
             else SelectBar(sorted, now) { chosen = it }
             Box(Modifier.weight(1f)) { SongList(sorted, go, Views.layout(tab), chosen) { id -> chosen = chosen?.let { if (id in it) it - id else it + id } } }
         }
@@ -1370,7 +1374,7 @@ object Ui {
     private fun AlbumsPart(albums: List<Album>, tab: Tab, go: (Screen) -> Unit) {
         val sorted = remember(albums, Views.sortOf(tab), Views.reversedOf(tab)) { Views.sortAlbums(albums, tab) }
         Column(Modifier.fillMaxSize()) {
-            ListTools(tab, Views.albumSorts, count(albums.size, "album"), null, {}) { Playing.play(albums.flatMap { it.tracks }, 0, shuffled = true) }
+            ListTools(tab) { Playing.play(albums.flatMap { it.tracks }, 0, shuffled = true) }
             Box(Modifier.weight(1f)) { AlbumShelf(sorted, Views.layout(tab), go) }
         }
     }
@@ -3062,9 +3066,9 @@ object Ui {
                 if (!songNow) {
                     CastButton(44.dp, round = true)
                     SmallIcon(KueSettings.Icons.EQUALISER, "Sound", soundOn) { tool = "sound" }
-                    if (!Playing.isRadio) SmallIcon(KueSettings.Icons.QUEUE, "Up next", false) { tool = "queue" }
+                    if (!Playing.isRadio) SmallIcon(SongIcons.UP_NEXT, "Up next", false) { tool = "queue" }
                 } else {
-                    SmallIcon(KueSettings.Icons.QUEUE, "Up next", false) { tool = "queue" }
+                    SmallIcon(SongIcons.UP_NEXT, "Up next", false) { tool = "queue" }
                     SmallIcon(KueSettings.Icons.PLAYLIST, "Add to a playlist", false) { adding = true }
                     @Suppress("UNUSED_VARIABLE") val seenKaraokeButton = PlayPrefs.changes
                     val on = PlayPrefs.lyricsOnCover
@@ -3407,7 +3411,10 @@ object Ui {
                 // playlist, clear (asked first), and the one close cross. Hold an icon to see its name.
                 val ctxU = LocalContext.current
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Words("Up next · " + lined.size, 19, bold = true, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Words("Up next", 19, bold = true)
+                        Words(if (lined.isEmpty()) "Nothing lined up" else count(lined.size, "song") + " lined up", 13, K.Soft)
+                    }
                     if (lined.isNotEmpty()) {
                         HeadIcon(KueSettings.Icons.PLAYLIST, "Save as a playlist", saving, ctxU) { saving = !saving }
                         HeadIcon(SongIcons.CLEAR, "Clear Up next", false, ctxU) { sureClear = true }
@@ -4401,6 +4408,11 @@ object SongIcons {
     const val RELAX = "M12 18.5c-2.4-1.8-3.6-4.4-3.6-7.2 0-2.6 1.3-5 3.6-7 2.3 2 3.6 4.4 3.6 7 0 2.8-1.2 5.4-3.6 7.2zM8.6 9.8C7.1 8.9 5.8 8.6 4.7 8.6c-.4 3.6.6 6.6 3 8.4 1.2.9 2.7 1.4 4.3 1.5M15.4 9.8c1.5-.9 2.8-1.2 3.9-1.2.4 3.6-.6 6.6-3 8.4-1.2.9-2.7 1.4-4.3 1.5M4.8 11.7c-1.3 0-2.5.3-3.3.8 1 3.6 4.4 5.8 8.5 6M19.2 11.7c1.3 0 2.5.3 3.3.8-1 3.6-4.4 5.8-8.5 6"
     /** Meditation: three balanced stones, smaller going up (Kevin, 1 December 2026: no people in these icons). */
     const val MEDITATE = "M5 18.3a7 2.4 0 1 0 14 0 7 2.4 0 1 0-14 0zM7 13.2a5 2.1 0 1 0 10 0 5 2.1 0 1 0-10 0zM9 8.4a3 1.8 0 1 0 6 0 3 1.8 0 1 0-6 0z"
+    /**
+     * Up next on Now playing: a list with a play arrow by its first line. The old sign, lines with a plus, read as "add"
+     * (Kevin, 1 December 2026: "does tap add it then?").
+     */
+    const val UP_NEXT = "M4 5l4 2.5L4 10zM11 7.5h9M4 13h16M4 18.5h16"
     /** Two arrows, down and up: sort. */
     const val SORT_UP_DOWN = "M8 4v16M4.5 16.5L8 20l3.5-3.5M16 20V4M12.5 7.5L16 4l3.5 3.5"
     /** A square inside a square: pick all. */
