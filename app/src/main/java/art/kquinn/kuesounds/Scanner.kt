@@ -394,6 +394,7 @@ object Scanner {
                         // The steps of Fix your music files (Kevin, 26 November 2026):
                         // 1 by name in the music catalogue, 2 by sound, 3 the closest artist, then the files are written.
                         stage = 3
+                        coversBack()
                         matchAlbums()
                         // Covers (and albums) MusicBrainz hasn't got, from Deezer and Apple (26 November 2026).
                         findCovers()
@@ -970,6 +971,35 @@ object Scanner {
         val path = keepPicture(bytes, key + "\u0002catalogue") ?: return false
         synchronized(this) { data = data.copy(art = data.art + (key to path), catalogueCovers = data.catalogueCovers + key); save() }
         return true
+    }
+
+    /** Whether any album's kept cover has gone from the phone (a backup brought back, or a wipe). */
+    fun coversMissing(): Boolean = data.art.values.any { !File(it).exists() }
+
+    /**
+     * Covers listed for albums whose picture isn't on the phone are fetched again. The backup doesn't carry the pictures
+     * (too big to send every day), so bringing one back left about 1,100 albums listed as having a catalogue cover with
+     * no picture, and nothing fetched them again (Kevin, 1 December 2026: 442 with a cover after Monday's backup came
+     * back). Catalogue covers come straight back; the rest are asked of Deezer, Apple and Discogs again, and folder
+     * pictures are fetched again, by the steps after this one. Waits for Wi-Fi, as the other heavy work does.
+     */
+    private fun coversBack() {
+        val gone = data.art.filterValues { !File(it).exists() }.keys
+        if (gone.isEmpty()) return
+        if (!PlayPrefs.mayUseData(app)) { note("covers to fetch again wait for Wi-Fi: " + gone.size); return }
+        note("covers gone from the phone, fetched again: " + gone.size)
+        synchronized(this) {
+            data = data.copy(art = data.art - gone, catalogueCovers = data.catalogueCovers - gone, coverTried = data.coverTried - gone)
+            save()
+        }
+        val fromCatalogue = gone.filter { it in data.releases }
+        var back = 0
+        fromCatalogue.forEachIndexed { i, key ->
+            say("Fetching covers again", i + 1, fromCatalogue.size)
+            if (coverAgain(key)) back++
+            Thread.sleep(250)
+        }
+        note("covers fetched again from the catalogue: $back of " + fromCatalogue.size)
     }
 
     private fun matchAlbums() {
