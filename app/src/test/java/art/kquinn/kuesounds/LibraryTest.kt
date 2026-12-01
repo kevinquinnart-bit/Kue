@@ -58,6 +58,16 @@ class LibraryTest {
         assertEquals(0, Library.year("unknown"))
     }
 
+    @Test
+    fun anEmptyM4aDateIsNoYear() {
+        // What the phone reads as the date of an M4A with none in it (Kevin's "Charly" showed 1904).
+        assertEquals(0, Library.fileYear(null, "19040101T000000.000Z"))
+        assertEquals(0, Library.fileYear("1904", null))
+        assertEquals(1991, Library.fileYear(null, "19910812T000000.000Z"))
+        assertEquals(1991, Library.fileYear("1991", "19040101T000000.000Z"))
+        assertEquals(1991, Library.fileYear("1904", "1991-08-12"))
+    }
+
     private fun track(id: String, title: String, artist: String, album: String, no: Int, folder: String? = "fb", albumArtist: String = "") = Track(
         id, "$title.mp3", "audio/mpeg", 100, folder, "t", title, artist, album, albumArtist, no, 0, 0, 0, "", true,
     )
