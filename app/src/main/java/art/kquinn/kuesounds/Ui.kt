@@ -331,37 +331,115 @@ object Ui {
     private fun Welcome() {
         var adding by remember { mutableStateOf(false) }
         if (adding) AddMusicBox { adding = false }
-        Column(
-            Modifier.fillMaxSize().padding(28.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Mark(84.dp)
-            Spacer(Modifier.height(18.dp))
-            Brand(30)
-            Spacer(Modifier.height(36.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                for ((word, icon, colour) in listOf(
-                    Triple("Listen", MoreIcons.HEADPHONES, K.Accent),
-                    Triple("Discover", MoreIcons.COMPASS, K.KueBlue),
-                    Triple("Experience", MoreIcons.SPARKLE, K.Ink),
-                )) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(64.dp).clip(CircleShape).border(2.dp, colour, CircleShape), contentAlignment = Alignment.Center) {
-                            KueSettings.Icon(icon, 30.dp, colour, 1.8f)
+        // Kevin's picture, 1 December 2026: glowing blue and yellow curves in two corners, a row of sound bars under the
+        // name, three rings evenly spaced across the middle, a glowing yellow button, and Add your music between lines.
+        Box(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { welcomeCurves() }
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Mark(96.dp)
+                Spacer(Modifier.height(18.dp))
+                Brand(34)
+                Spacer(Modifier.height(14.dp))
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(56.dp)) { soundBars() }
+                Spacer(Modifier.height(18.dp))
+                // Three equal shares of the width, each ring in the middle of its share: centred, evenly spaced.
+                Row(Modifier.fillMaxWidth()) {
+                    for ((word, icon, colour) in listOf(
+                        Triple("Listen", MoreIcons.HEADPHONES, K.Accent),
+                        Triple("Discover", MoreIcons.COMPASS, K.KueBlue),
+                        Triple("Experience", MoreIcons.SPARKLE, K.Ink),
+                    )) {
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(76.dp).border(2.5.dp, colour, CircleShape), contentAlignment = Alignment.Center) {
+                                KueSettings.Icon(icon, 30.dp, colour, 2f)
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Words(word, 17, K.Ink, bold = true, centre = true)
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Words(word, 16, K.Ink, bold = true)
                     }
                 }
-            }
-            Spacer(Modifier.height(44.dp))
-            Button("Start listening", modifier = Modifier.fillMaxWidth()) { PlayPrefs.welcomed = true }
-            Spacer(Modifier.height(14.dp))
-            Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Add your music") { adding = true }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Words("Add your music", 16, K.Soft)
+                Spacer(Modifier.height(48.dp))
+                Box(
+                    Modifier.fillMaxWidth().height(58.dp)
+                        .shadow(18.dp, RoundedCornerShape(29.dp), ambientColor = K.Accent, spotColor = K.Accent)
+                        .clip(RoundedCornerShape(29.dp)).background(K.Accent)
+                        .clickable(onClickLabel = "Start listening") { PlayPrefs.welcomed = true },
+                    contentAlignment = Alignment.Center,
+                ) { Words("Start listening", 18, K.Page, bold = true) }
+                Spacer(Modifier.height(22.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).height(1.dp).background(K.Soft.copy(alpha = 0.4f)))
+                    Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Add your music") { adding = true }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        Words("Add your music", 17, K.Soft)
+                    }
+                    Box(Modifier.weight(1f).height(1.dp).background(K.Soft.copy(alpha = 0.4f)))
+                }
             }
         }
+    }
+
+    /** The welcome screen's corners: a lit blue curve top left and bottom right, a yellow one inside each, with a soft glow. */
+    private fun DrawScope.welcomeCurves() {
+        val w = size.width
+        val h = size.height
+        val blue = Color(0xFF1E7BFF)
+        val yellow = K.Accent
+        fun glow(path: Path, brush: androidx.compose.ui.graphics.Brush, width: Float) {
+            drawPath(path, brush, alpha = 0.10f, style = Stroke(width * 7f, cap = StrokeCap.Round))
+            drawPath(path, brush, alpha = 0.22f, style = Stroke(width * 3f, cap = StrokeCap.Round))
+            drawPath(path, brush, style = Stroke(width, cap = StrokeCap.Round))
+        }
+        val line = 2.5.dp.toPx()
+        // Top left: from the left edge a fifth of the way down, up to the top edge two thirds across.
+        val tl = Path().apply { moveTo(0f, h * 0.21f); cubicTo(w * 0.18f, h * 0.10f, w * 0.38f, h * 0.02f, w * 0.72f, 0f) }
+        val tlFill = Path().apply { addPath(tl); lineTo(0f, 0f); close() }
+        drawPath(tlFill, androidx.compose.ui.graphics.Brush.linearGradient(listOf(blue.copy(alpha = 0.22f), Color.Transparent), Offset(0f, 0f), Offset(w * 0.4f, h * 0.14f)))
+        glow(tl, androidx.compose.ui.graphics.SolidColor(blue), line)
+        // The yellow line just inside it, bright at the edge of the screen and fading out along the curve (no muddy mix
+        // of yellow into blue).
+        val tl2 = Path().apply { moveTo(0f, h * 0.245f); cubicTo(w * 0.16f, h * 0.14f, w * 0.32f, h * 0.07f, w * 0.62f, h * 0.035f) }
+        glow(tl2, androidx.compose.ui.graphics.Brush.linearGradient(listOf(yellow, yellow.copy(alpha = 0f)), Offset(0f, h * 0.245f), Offset(w * 0.55f, h * 0.04f)), line * 0.8f)
+        // Bottom right: the same turned round.
+        val br = Path().apply { moveTo(w, h * 0.80f); cubicTo(w * 0.82f, h * 0.90f, w * 0.62f, h * 0.98f, w * 0.18f, h) }
+        val brFill = Path().apply { addPath(br); lineTo(w, h); close() }
+        drawPath(brFill, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, blue.copy(alpha = 0.22f)), Offset(w * 0.6f, h * 0.86f), Offset(w, h)))
+        glow(br, androidx.compose.ui.graphics.SolidColor(blue), line)
+        val br2 = Path().apply { moveTo(w, h * 0.755f); cubicTo(w * 0.84f, h * 0.86f, w * 0.68f, h * 0.93f, w * 0.38f, h * 0.965f) }
+        glow(br2, androidx.compose.ui.graphics.Brush.linearGradient(listOf(yellow, yellow.copy(alpha = 0f)), Offset(w, h * 0.755f), Offset(w * 0.45f, h * 0.96f)), line * 0.8f)
+    }
+
+    /** A still row of sound-meter bars in the Kue blue, tallest near the middle, fading out to both sides, on a soft glow. */
+    private fun DrawScope.soundBars() {
+        val w = size.width
+        val h = size.height
+        val columns = 33
+        val pitch = w / columns
+        val barW = pitch * 0.62f
+        val seg = 3.dp.toPx()
+        val gap = 1.8.dp.toPx()
+        val floor = h - 4.dp.toPx()
+        // Fixed heights, so it looks the same every time: a wave with a little unevenness.
+        for (i in 0 until columns) {
+            val x = i * pitch + (pitch - barW) / 2f
+            val fromMiddle = kotlin.math.abs(i - (columns - 1) / 2f) / ((columns - 1) / 2f)
+            val fade = (1f - fromMiddle).coerceIn(0f, 1f)
+            val tall = (0.25f + 0.75f * kotlin.math.abs(kotlin.math.sin(i * 1.37f + 0.6f)) * (0.45f + 0.55f * fade)).coerceIn(0.15f, 1f)
+            val segments = ((floor * tall) / (seg + gap)).toInt().coerceAtLeast(1)
+            for (k in 0 until segments) {
+                val top = floor - (k + 1) * (seg + gap) + gap
+                val a = (0.25f + 0.75f * fade) * (1f - 0.5f * k / segments.toFloat())
+                drawRect(K.KueBlue.copy(alpha = a.coerceIn(0.06f, 1f)), Offset(x, top), Size(barW, seg))
+            }
+        }
+        // The glow along the bottom.
+        drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, K.KueBlue.copy(alpha = 0.55f), Color.Transparent)),
+            Offset(0f, floor + 1.dp.toPx()), Size(w, 2.dp.toPx()),
+        )
     }
 
     /**
