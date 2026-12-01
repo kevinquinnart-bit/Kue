@@ -4021,7 +4021,9 @@ object Ui {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val askedFor = remember { settingsAt.also { settingsAt = null } }
-        var open by rememberSaveable { mutableStateOf(askedFor?.substringBefore('|') ?: "app") }
+        // Every group closed when Settings opens (Kevin, 1 December 2026: "closed on start up"), unless a screen sent him
+        // to one part of it.
+        var open by rememberSaveable { mutableStateOf(askedFor?.substringBefore('|') ?: "") }
         val toggle = { id: String -> open = if (open == id) "" else id }
         val stamp = { at: Long -> java.text.SimpleDateFormat("HH:mm, d MMM", java.util.Locale.UK).format(java.util.Date(at)) }
         // Sections inside a group fold away too (Kevin, 25 November 2026); Search all settings opens the right one.
