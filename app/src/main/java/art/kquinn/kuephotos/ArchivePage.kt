@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,11 +105,11 @@ object ArchivePage {
                     ) {
                         if (place == null) {
                             Words("Choose where your archive goes", 18, bold = true)
-                            Words("A second Google account, or your home computer. Photos are copied there and checked, then they can come off this phone.", 14, K.Soft)
+                            Words("A Google account, your home computer, or another cloud storage. Photos are copied there and checked, then they can come off this phone.", 14, K.Soft)
                             Button("Choose where it goes", main = true, modifier = Modifier.fillMaxWidth(), onClick = onChoose)
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                KueSettings.Icon(if (place.kind == PlaceKind.GOOGLE) KueSettings.Icons.ACCOUNT else KueSettings.Icons.PLACES, 22.dp, K.KueBlue)
+                                KueSettings.Icon(when (place.kind) { PlaceKind.GOOGLE -> KueSettings.Icons.ACCOUNT; PlaceKind.HOME -> KueSettings.Icons.PLACES; PlaceKind.DAV -> KueSettings.Icons.BACKUP }, 22.dp, K.KueBlue)
                                 Spacer(Modifier.width(10.dp))
                                 Words(place.label, 16, bold = true, modifier = Modifier.weight(1f))
                                 Words("Change", 14, K.Accent, bold = true, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onChoose).padding(8.dp))
@@ -228,6 +229,7 @@ object ArchivePage {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         var home by remember { mutableStateOf(false) }
+        var cloud by remember { mutableStateOf(false) }
         var working by remember { mutableStateOf("") }
         var problem by remember { mutableStateOf("") }
         var email by remember { mutableStateOf<String?>(null) }
@@ -262,16 +264,22 @@ object ArchivePage {
         }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Title(if (home) "Your home computer" else "Where the archive goes", onBack = { if (home) home = false else onBack() })
+            Title(
+                when { home -> "Your home computer"; cloud -> "Another cloud storage"; else -> "Where the archive goes" },
+                onBack = { when { home -> home = false; cloud -> cloud = false; else -> onBack() } },
+            )
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (working.isNotEmpty()) Working(working)
                 if (problem.isNotEmpty()) Words(problem, 14, K.Accent)
-                if (!home) {
+                if (cloud) {
+                    DavForm(onDone = { Media.told = "The archive goes to " + (Archive.place?.label ?: "your cloud storage"); onDone() })
+                } else if (!home) {
                     Choice(KueSettings.Icons.ACCOUNT, "A Google account", "Free accounts have 15 GB, shared with that account's Gmail and Photos.") {
                         problem = ""
                         runCatching { chooser.launch(Google.chooser()) }.onFailure { problem = "This phone has no list of Google accounts to choose from." }
                     }
                     Choice(KueSettings.Icons.PLACES, "Your home computer", "No size limit. Works on your home Wi-Fi with the computer on.") { problem = ""; home = true }
+                    Choice(KueSettings.Icons.BACKUP, "Another cloud storage", "Koofr, pCloud, Nextcloud, or any other that offers WebDAV.") { problem = ""; cloud = true }
                 } else {
                     HomeForm(onDone = { Media.told = "The archive goes to your home computer"; onDone() })
                 }
@@ -327,6 +335,54 @@ object ArchivePage {
             }
         }
         Words("On a Windows PC: right-click a folder › Properties › Sharing › Share. The password is the PC's sign-in.", 13, K.Soft)
+    }
+
+    /** A cloud storage's WebDAV sign-in. The common ones fill in their own address. */
+    private class Service(val name: String, val address: String, val note: String)
+
+    private val services = listOf(
+        Service("Koofr", "https://app.koofr.net/dav/Koofr", "Use your Koofr email and an app password: Koofr › Preferences › Password › App passwords."),
+        Service("pCloud (Europe)", "https://ewebdav.pcloud.com", "pCloud lets in WebDAV on its paid plans. Your pCloud email and password."),
+        Service("pCloud (USA)", "https://webdav.pcloud.com", "pCloud lets in WebDAV on its paid plans. Your pCloud email and password."),
+        Service("Other", "", "Its WebDAV address, as the storage's own help gives it, with its name and password."),
+    )
+
+    @Composable
+    private fun DavForm(onDone: () -> Unit) {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val was = Archive.place?.takeIf { it.kind == PlaceKind.DAV }
+        var chosen by remember { mutableIntStateOf(services.indexOfFirst { it.address.isNotEmpty() && it.address == was?.host }.let { if (it < 0) if (was != null) services.size - 1 else 0 else it }) }
+        var address by remember { mutableStateOf(was?.host ?: services[0].address) }
+        var user by remember { mutableStateOf(was?.user ?: "") }
+        var password by remember { mutableStateOf("") }
+        var checking by remember { mutableStateOf(false) }
+        var problem by remember { mutableStateOf("") }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            services.forEachIndexed { i, sv ->
+                KueSettings.SubChip(sv.name, i == chosen, K.look) { chosen = i; address = sv.address; problem = "" }
+            }
+        }
+        Words(services[chosen].note, 13, K.Soft)
+        if (services[chosen].address.isEmpty()) Field("WebDAV address", address, "https://cloud.example.com/remote.php/dav/files/you") { address = it.trim() }
+        Field("Email or user name", user, "you@example.com") { user = it.trim() }
+        Field("Password", password, "", secret = true) { password = it }
+        if (problem.isNotEmpty()) Words(problem, 14, K.Accent)
+        if (checking) Working("Checking " + services[chosen].name)
+        else Button("Check and use it", main = true, modifier = Modifier.fillMaxWidth()) {
+            if (!address.startsWith("https://") && !address.startsWith("http://")) { problem = "The address starts with https://"; return@Button }
+            if (user.isBlank() || password.isEmpty()) { problem = "Fill in the name and password."; return@Button }
+            checking = true
+            problem = ""
+            val name = services[chosen].name.takeIf { it != "Other" } ?: (runCatching { android.net.Uri.parse(address).host }.getOrNull() ?: "Cloud storage")
+            val p = Place(PlaceKind.DAV, host = address, user = user, service = name)
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { runCatching { DavRemote(p, password).check() } }
+                checking = false
+                ok.onSuccess { Secrets.keep(context, p.id, password); Archive.use(context, p); onDone() }
+                    .onFailure { problem = it.message ?: "It couldn't be reached." }
+            }
+        }
     }
 
     @Composable

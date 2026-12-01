@@ -43,19 +43,35 @@ import java.io.InputStream
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-/** Where the archive goes (Kevin, 1 December 2026: "choice of either to user"). */
-enum class PlaceKind { GOOGLE, HOME }
+/**
+ * Where the archive goes (Kevin, 1 December 2026: "choice of either to user"; then "Didn't have to be Google can be
+ * any cloud storage"): a Google account, the home computer, or any cloud storage that speaks WebDAV (Koofr, pCloud,
+ * Nextcloud and others).
+ */
+enum class PlaceKind { GOOGLE, HOME, DAV }
 
-/** The archive's place: a Google account ([email]), or a shared folder on the home computer. */
+/**
+ * The archive's place: a Google account ([email]); a shared folder on the home computer; or a cloud storage's WebDAV
+ * address ([host]) and sign-in ([user]), named [service] ("Koofr").
+ */
 data class Place(
     val kind: PlaceKind,
     val email: String = "",
     val host: String = "",
     val share: String = "",
     val user: String = "",
+    val service: String? = null,
 ) {
-    val id: String get() = if (kind == PlaceKind.GOOGLE) "g:$email" else "h:$host/$share/$user"
-    val label: String get() = if (kind == PlaceKind.GOOGLE) email else "$host › $share"
+    val id: String get() = when (kind) {
+        PlaceKind.GOOGLE -> "g:$email"
+        PlaceKind.HOME -> "h:$host/$share/$user"
+        PlaceKind.DAV -> "d:$host/$user"
+    }
+    val label: String get() = when (kind) {
+        PlaceKind.GOOGLE -> email
+        PlaceKind.HOME -> "$host › $share"
+        PlaceKind.DAV -> (service ?: "Cloud storage") + " · " + user
+    }
 }
 
 /** One photo or video safely in the archive: what it is, and where it went ([remote]). */
@@ -292,6 +308,105 @@ class HomeRemote(private val place: Place, private val password: String) : Remot
     }
 }
 
+/**
+ * The archive folder in a cloud storage that speaks WebDAV (Koofr, pCloud, Nextcloud, a NAS): KuePhotos/year/ under
+ * the address given. Signed in with the storage's own name and password (Koofr wants an app password).
+ */
+class DavRemote(private val place: Place, password: String) : Remote {
+    private val http = Net.http.newBuilder().writeTimeout(120, TimeUnit.SECONDS).build()
+    private val auth = okhttp3.Credentials.basic(place.user, password)
+    private val base = place.host.trimEnd('/')
+
+    private fun url(path: String) = base + "/" + path.split('/').filter { it.isNotEmpty() }.joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+    private fun request(path: String) = Request.Builder().url(url(path)).header("Authorization", auth)
+
+    private fun call(r: Request): okhttp3.Response {
+        val response = try { http.newCall(r).execute() } catch (e: IOException) {
+            throw IOException("Couldn't reach " + (place.service ?: "the cloud storage") + ". Check the internet and try again.")
+        }
+        if (response.code == 401 || response.code == 403) {
+            response.close()
+            throw IOException((place.service ?: "The cloud storage") + " turned the name and password down." + if (place.service == "Koofr") " Koofr needs an app password." else "")
+        }
+        return response
+    }
+
+    private fun exists(path: String): Boolean = call(request(path).head().build()).use { it.isSuccessful }
+
+    private fun ensure(path: String) {
+        var at = ""
+        for (part in path.split('/').filter { it.isNotEmpty() }) {
+            at = if (at.isEmpty()) part else "$at/$part"
+            // 201 made; 405 is already there.
+            call(request(at).method("MKCOL", null).build()).use { r ->
+                if (!r.isSuccessful && r.code != 405 && r.code != 301) throw IOException((place.service ?: "The cloud storage") + " answered " + r.code + " making a folder")
+            }
+        }
+    }
+
+    private fun propfind(path: String, body: String): String = call(
+        request(path).header("Depth", "0").method("PROPFIND", body.toRequestBody("application/xml; charset=utf-8".toMediaType())).build(),
+    ).use { r ->
+        if (!r.isSuccessful) throw IOException((place.service ?: "The cloud storage") + " answered " + r.code)
+        r.body.string()
+    }
+
+    private fun tag(xml: String, name: String): Long? = Regex("<(?:[A-Za-z0-9]+:)?$name[^>]*>\\s*(\\d+)\\s*</", RegexOption.IGNORE_CASE).find(xml)?.groupValues?.get(1)?.toLongOrNull()
+
+    /** Connects once and makes the KuePhotos folder: proof the details are right. */
+    fun check() { ensure("KuePhotos") }
+
+    override fun space(): Pair<Long, Long?>? = runCatching {
+        val xml = propfind("", """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:quota-used-bytes/><d:quota-available-bytes/></d:prop></d:propfind>""")
+        val used = tag(xml, "quota-used-bytes") ?: return@runCatching null
+        val free = tag(xml, "quota-available-bytes")
+        used to free?.let { used + it }
+    }.getOrNull()
+
+    override fun put(context: Context, shot: Shot, progress: (Int) -> Unit): Pair<String, Long> {
+        val dir = "KuePhotos/" + Dates.day(shot.taken).year
+        ensure(dir)
+        val clean = shot.name.ifBlank { "photo" }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        var path = "$dir/$clean"
+        var n = 2
+        while (exists(path)) {
+            val dot = clean.lastIndexOf('.')
+            path = dir + "/" + (if (dot > 0) clean.substring(0, dot) + " ($n)" + clean.substring(dot) else "$clean ($n)")
+            n++
+        }
+        val mime = shot.mime.ifBlank { "application/octet-stream" }
+        val body = object : RequestBody() {
+            override fun contentType() = mime.toMediaType()
+            override fun contentLength() = if (shot.size > 0) shot.size else -1L
+            override fun writeTo(sink: BufferedSink) {
+                (context.contentResolver.openInputStream(shot.uri) ?: throw IOException("the photo couldn't be opened")).use { copy(it, shot.size, progress) { b, k -> sink.write(b, 0, k) } }
+            }
+        }
+        call(request(path).put(body).build()).use { r -> if (!r.isSuccessful) throw IOException((place.service ?: "The cloud storage") + " answered " + r.code + " to the upload") }
+        val size = runCatching { tag(propfind(path, """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/></d:prop></d:propfind>"""), "getcontentlength") }.getOrNull() ?: -1L
+        return path to size
+    }
+
+    override fun get(ref: String, size: Long, target: File, progress: (Int) -> Unit) {
+        val part = File(target.path + ".part")
+        call(request(ref).get().build()).use { r ->
+            if (!r.isSuccessful) throw IOException((place.service ?: "The cloud storage") + " answered " + r.code + " to the download")
+            r.body.byteStream().use { input -> part.outputStream().use { out -> copy(input, size, progress) { b, k -> out.write(b, 0, k) } } }
+        }
+        target.delete()
+        if (!part.renameTo(target)) throw IOException("the downloaded file couldn't be kept")
+    }
+
+    override fun readIndex(): String? = call(request("KuePhotos/" + DriveRemote.INDEX).get().build()).use { r -> if (r.isSuccessful) r.body.string() else null }
+
+    override fun writeIndex(text: String) {
+        ensure("KuePhotos")
+        call(request("KuePhotos/" + DriveRemote.INDEX).put(text.toRequestBody("application/json".toMediaType())).build()).use { r ->
+            if (!r.isSuccessful) throw IOException((place.service ?: "The cloud storage") + " answered " + r.code + " saving the archive's list")
+        }
+    }
+}
+
 /** Copies [input] on, telling [progress] how far it has got, 0 to 100. */
 private fun copy(input: InputStream, size: Long, progress: (Int) -> Unit, write: (ByteArray, Int) -> Unit) {
     val buffer = ByteArray(256 * 1024)
@@ -385,6 +500,7 @@ object Archive {
         return when (p.kind) {
             PlaceKind.GOOGLE -> DriveRemote(Google.token(context, p.email) ?: throw IOException("Google wants " + p.email + " signed in again. Settings › Account."))
             PlaceKind.HOME -> HomeRemote(p, Secrets.read(context, p.id) ?: throw IOException("The home computer's password is needed again. Settings › Account."))
+            PlaceKind.DAV -> DavRemote(p, Secrets.read(context, p.id) ?: throw IOException("The " + (p.service ?: "cloud storage") + " password is needed again. Settings › Account."))
         }
     }
 

@@ -70,7 +70,7 @@ object SettingsPage {
                 // 1. Account: where the archive goes (a Google account or the home computer).
                 val place = Archive.place
                 KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", place?.let { "Archive: " + it.label } ?: "No archive place yet", open == "account", look, { toggle("account") }) {
-                    if (place == null) KueSettings.Note("Choose where your archive goes: a second Google account or your home computer.", look)
+                    if (place == null) KueSettings.Note("Choose where your archive goes: a Google account, your home computer, or another cloud storage.", look)
                     else KueSettings.Fact("Archive place", place.label, look)
                     Button(if (place == null) "Choose where the archive goes" else "Change where the archive goes", main = place == null, modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
                     if (place?.kind == PlaceKind.GOOGLE) {
@@ -78,6 +78,7 @@ object SettingsPage {
                         Button("Sign in to " + place.email + " again", modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
                     }
                     if (place?.kind == PlaceKind.HOME) Button("Type the computer's password again", modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
+                    if (place?.kind == PlaceKind.DAV) Button("Type the " + (place.service ?: "storage") + " password again", modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
                 }
 
                 // 2. KuePhotos itself
@@ -124,7 +125,7 @@ object SettingsPage {
 
                 // 6. Privacy and storage
                 KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Only to your own archive", open == "privacy", look, { toggle("privacy") }) {
-                    KueSettings.Note("There is no KuePhotos server. Photos go only to the archive place you choose: your own Google account or your own computer. KuePhotos sees only the files it puts there. Home computer passwords stay on this phone, locked.", look)
+                    KueSettings.Note("There is no KuePhotos server. Photos go only to the archive place you choose: your own Google account, computer or cloud storage. KuePhotos sees only the files it puts there. Home computer passwords stay on this phone, locked.", look)
                     Button("Device permissions", modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
                 }
 
