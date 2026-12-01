@@ -521,7 +521,7 @@ object Scanner {
                 trackNo = Library.number(key(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)).takeIf { it > 0 } ?: t.trackNo,
                 discNo = Library.number(key(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)).takeIf { it > 0 }
                     ?: tidy?.second?.takeIf { it > 0 } ?: t.discNo,
-                year = Library.year(key(MediaMetadataRetriever.METADATA_KEY_YEAR) ?: key(MediaMetadataRetriever.METADATA_KEY_DATE)),
+                year = Library.fileYear(key(MediaMetadataRetriever.METADATA_KEY_YEAR), key(MediaMetadataRetriever.METADATA_KEY_DATE)),
                 durationMs = key(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
                 genre = key(MediaMetadataRetriever.METADATA_KEY_GENRE).orEmpty(),
                 composer = key(MediaMetadataRetriever.METADATA_KEY_COMPOSER).orEmpty(),

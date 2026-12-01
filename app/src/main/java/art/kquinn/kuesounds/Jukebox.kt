@@ -136,8 +136,18 @@ object Jukebox {
             val songsHere = remember(here.key, Scanner.view) { here.songs() }
             val allFav = songsHere.isNotEmpty() && songsHere.all { it.id in favs }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Button(Glyph.SHUFFLE, null, "Shuffle") { Playing.play(songsHere, 0, shuffled = true); go(Screen.NowPlaying) }
-                Button(Glyph.REPEAT, null, "Play on repeat") { Playing.playOnRepeat(songsHere); go(Screen.NowPlaying) }
+                // Yellow while it is on for what is on the wheel: this one's songs playing, shuffled or on repeat (Kevin, 1
+                // December 2026: "yellow when active"). Tapped while yellow, it goes off and the song carries on.
+                val ids = remember(songsHere) { songsHere.map { it.id }.toSet() }
+                val playingThis = Playing.currentId in ids
+                val shuffling = playingThis && Playing.shuffle
+                val repeating = playingThis && Playing.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF
+                Button(Glyph.SHUFFLE, null, if (shuffling) "Shuffle off" else "Shuffle", on = shuffling) {
+                    if (shuffling) Playing.flipShuffle() else { Playing.play(songsHere, 0, shuffled = true); go(Screen.NowPlaying) }
+                }
+                Button(Glyph.REPEAT, null, if (repeating) "Repeat off" else "Play on repeat", on = repeating) {
+                    if (repeating) Playing.repeatOff() else { Playing.playOnRepeat(songsHere); go(Screen.NowPlaying) }
+                }
                 Box(
                     Modifier.size(68.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = "Play") { Playing.play(songsHere, 0); go(Screen.NowPlaying) },
                     contentAlignment = Alignment.Center,
@@ -150,15 +160,15 @@ object Jukebox {
         }
     }
 
-    /** One of the round buttons under the wheel: a drawn sign or a drawn icon. [on] lights it yellow. */
+    /** One of the round buttons under the wheel: a drawn sign or a drawn icon. [on] makes the whole button yellow. */
     @Composable
     private fun Button(glyph: Glyph?, icon: String?, label: String, on: Boolean = false, onClick: () -> Unit) {
         Box(
-            Modifier.size(52.dp).clip(CircleShape).background(K.Raised).border(1.dp, K.Edge, CircleShape).clickable(onClickLabel = label, onClick = onClick),
+            Modifier.size(52.dp).clip(CircleShape).background(if (on) K.Accent else K.Raised).border(1.dp, if (on) K.Accent else K.Edge, CircleShape).clickable(onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            if (glyph != null) Sign(glyph, 22.dp, K.Ink)
-            if (icon != null) KueSettings.Icon(icon, 22.dp, if (on) K.Accent else K.Ink, 2f, filled = on)
+            if (glyph != null) Sign(glyph, 22.dp, if (on) K.Page else K.Ink)
+            if (icon != null) KueSettings.Icon(icon, 22.dp, if (on) K.Page else K.Ink, 2f, filled = on)
         }
     }
 

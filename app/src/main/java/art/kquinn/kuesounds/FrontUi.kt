@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -305,7 +306,17 @@ object Front {
                     Modifier.fillMaxWidth().height(172.dp).graphicsLayer { scaleY = 1f - away * 0.08f; alpha = 1f - away * 0.35f }
                         .then(with(KueSettings) { Modifier.kueHero(look) }).clickable(onClickLabel = c.title, onClick = c.go),
                 ) {
-                    if (c.art != null) AsyncImage(model = c.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    // The cover whole, as a square at the right end, fading into the card on its left (Kevin, 1 December 2026:
+                    // "too big image behind it": stretched across the whole card it showed a cut-down middle of the cover).
+                    if (c.art != null) AsyncImage(
+                        model = c.art, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(1f)
+                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.55f to Color.Black), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                            },
+                    )
                     else Box(Modifier.fillMaxSize().padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
                         KueSettings.Icon(c.icon, 96.dp, K.KueBlue.copy(alpha = 0.22f), SongIcons.lineFor(c.icon, 1.6f))
                     }

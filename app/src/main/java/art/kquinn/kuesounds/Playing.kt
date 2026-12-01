@@ -522,6 +522,11 @@ object Playing {
         controller?.repeatMode = Player.REPEAT_MODE_ALL
     }
 
+    /** Repeat off (the Jukebox's repeat button, tapped while on). */
+    fun repeatOff() {
+        controller?.repeatMode = Player.REPEAT_MODE_OFF
+    }
+
     /** Off, then the whole list again and again, then this one song again and again. */
     fun nextRepeat() {
         val c = controller ?: return

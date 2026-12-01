@@ -48,8 +48,8 @@ object Views {
 
     // ---- Sorting (Kevin, 25 November 2026: CloudPlayer's Sort by and Reverse sort as the least) ----
 
-    val songSorts = listOf("Name", "Artist", "Album", "Year", "Length", "Newest added")
-    val albumSorts = listOf("Name", "Artist", "Year", "Newest added")
+    val songSorts = listOf("Song name", "Artist", "Album", "Year", "Length", "Newest added")
+    val albumSorts = listOf("Album name", "Artist", "Year", "Newest added")
     private val sorts = mutableStateMapOf<Tab, Int>()
     private val reversed = mutableStateMapOf<Tab, Boolean>()
 

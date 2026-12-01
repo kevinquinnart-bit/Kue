@@ -398,6 +398,20 @@ object Library {
     }
 
     /**
+     * A song's year from what the phone reads in the file: its year, else its date. An M4A (or MP4) with no date in it
+     * reads as 1 January 1904, the day those files count from, so that date means none (Kevin, 1 December 2026: The
+     * Prodigy's "Charly" showing 1904; it came out in 1991). Taken as a year, it then went into the file at the next fix.
+     */
+    fun fileYear(yearText: String?, dateText: String?): Int {
+        val y = year(yearText)
+        if (y > 0 && y != NO_DATE_YEAR) return y
+        return dateText?.takeUnless { it.startsWith(NO_DATE_YEAR.toString()) }?.let { year(it) } ?: 0
+    }
+
+    /** The year an M4A's empty date reads as. No song in a music library is from it, so it is taken as none everywhere. */
+    const val NO_DATE_YEAR = 1904
+
+    /**
      * The name an artist or album is grouped and sorted by: case, accents, curly quotes, leading
      * punctuation and a leading "The" set aside.
      */
@@ -651,6 +665,10 @@ object Library {
                 title = t.title ?: (t.fileName ?: ""), artist = t.artist ?: UNKNOWN_ARTIST, album = t.album ?: UNKNOWN_ALBUM,
                 albumArtist = t.albumArtist ?: "", genre = t.genre ?: "",
             ).let { c ->
+                // 1904 is an M4A's empty date, not a year (see fileYear): taken out, and the file fixed again so it goes
+                // from the file too (the fix writes a year only when there is one).
+                if (c.year == NO_DATE_YEAR) c.copy(year = 0, fixed = false) else c
+            }.let { c ->
                 // "Remastered" out of names KueSounds found (not ones Kevin set himself); written again at the next fix.
                 if (c.settled) c else {
                     val title = withoutRemaster(c.title)

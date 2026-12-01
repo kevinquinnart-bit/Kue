@@ -1074,6 +1074,8 @@ object Ui {
      */
     @Composable
     private fun ListTools(tab: Tab, sorts: List<String>, howMany: String, selecting: Boolean?, onSelect: () -> Unit, onShuffle: () -> Unit) {
+        // Not in the Jukebox: it has its own Shuffle under the cover (Kevin, 1 December 2026).
+        val shuffleHere = Views.layout(tab) != Views.Layout.JUKEBOX
         // Select and Sort in one drop-down from a ⋮ (Kevin, 30 November 2026: "declutter", as in CloudPlayer).
         var menu by remember { mutableStateOf(false) }
         val ctx = LocalContext.current
@@ -1111,7 +1113,7 @@ object Ui {
                     )
                 }
             }
-            Box(Modifier.size(38.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = "Shuffle all", onClick = onShuffle), contentAlignment = Alignment.Center) {
+            if (shuffleHere) Box(Modifier.size(38.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = "Shuffle all", onClick = onShuffle), contentAlignment = Alignment.Center) {
                 Sign(Glyph.SHUFFLE, 20.dp, K.Page)
             }
         }
@@ -2873,16 +2875,16 @@ object Ui {
                 if (Playing.problem.isNotEmpty()) Words(Playing.problem, 14, K.Accent, lines = 2)
             }
             var tool by remember { mutableStateOf("") }
-            // One row of small icons that fits the screen: cast, sound, up next, sleep, add to a playlist and karaoke, then ⋯
-            // with the less used ones in a list (Kevin, 1 December 2026: "all the other less used icons" in a box off
-            // the end, not swiped to): favourite, keep on phone, album, artist, mix, song info, ringtone, delete.
+            // One row of small icons that fits the screen: cast, sound, up next, sleep, add to a playlist, karaoke and the
+            // heart, then ⋯ with the less used ones in a list (Kevin, 1 December 2026: "all the other less used icons" in a
+            // box off the end, not swiped to): keep on phone, album, artist, mix, song info, ringtone, delete.
             var action by remember { mutableStateOf("") }
             val songHere = Scanner.data.tracks.firstOrNull { it.id == Playing.currentId }
             if (action.isNotEmpty() && songHere != null) SongBox(songHere, go, start = action) { action = "" }
             val songNow = !Playing.isPodcast && !Playing.isRadio && !Playing.isBook && !Playing.isRelax
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             // As big as they were (44) where the row has room, smaller on a narrow phone so all of them fit with a gap.
-            val many = 2 + (if (!Playing.isRadio) 1 else 0) + (if (songNow) 4 else 0)
+            val many = 2 + (if (!Playing.isRadio) 1 else 0) + (if (songNow) 5 else 0)
             val dot = minOf(44.dp, (maxWidth - 6.dp * (many - 1)) / many)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 val fav = Sync.isFavourite(Playing.currentId)
@@ -2908,6 +2910,15 @@ object Ui {
                         PlayPrefs.lyricsOnCover = !on
                         say(if (!on) "Karaoke on" else "Karaoke off")
                     }
+                    // Favourite stays on the row for one tap (Kevin, 1 December 2026).
+                    Box(
+                        Modifier.size(dot).clip(CircleShape).background(K.Panel)
+                            .clickable(onClickLabel = if (fav) "Take out of favourites" else "Add to favourites") {
+                                Sync.flipFavourite(Playing.currentId)
+                                say(if (fav) "Taken out of favourites" else "Added to favourites")
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) { Sign(if (fav) Glyph.HEART_FULL else Glyph.HEART, 22.dp, if (fav) K.Accent else K.Soft) }
                     val ctxP = LocalContext.current
                     var more by remember { mutableStateOf(false) }
                     Box {
@@ -2923,10 +2934,6 @@ object Ui {
                                     onClick = { more = false; act() },
                                 )
                             }
-                            line(if (fav) "Take out of favourites" else "Add to favourites", null, if (fav) Glyph.HEART_FULL else Glyph.HEART, fav) {
-                                Sync.flipFavourite(Playing.currentId)
-                                say(if (fav) "Taken out of favourites" else "Added to favourites")
-                            }
                             if (songHere != null) {
                                 val kept = songHere.id in Offline.saved
                                 line(if (kept) "Take off phone" else "Keep on phone", if (kept) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, null, kept) {
@@ -2934,7 +2941,7 @@ object Ui {
                                 }
                                 Scanner.albumOf(songHere)?.let { al -> line("Go to the album", SongIcons.ALBUM, null, false) { close(); go(Screen.AlbumPage(al.key)) } }
                                 if (Scanner.view.artists.any { it.name == songHere.artist }) line("Go to the artist", null, Glyph.PERSON, false) { close(); go(Screen.ArtistPage(songHere.artist)) }
-                                line("Mix: this song, then ones like it", null, Glyph.SHUFFLE, false) {
+                                line("Mix like this song", null, Glyph.SHUFFLE, false) {
                                     Playing.play(listOf(songHere) + Smart.suggest(listOf(songHere), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
                                     say("Mix: this song, then ones like it")
                                 }
@@ -4212,10 +4219,10 @@ object SongIcons {
     const val WAVE = "M3 10.5v3M6 8v8M9 5.5v13M12 3.5v17M15 7v10M18 5v14M21 9.5v5"
     /** Sleep: Zzz, three Zs getting smaller (Kevin, 30 November 2026: the moon read as the wrong icon). */
     const val SLEEP = "M3 11h7l-7 9h7M12.5 5.5h5l-5 6.5h5M19 2h3l-3 4h3"
-    /** Relax: a person leaning back in a chair, hands behind the head, one leg over the other (Kevin's picture, 1 December 2026). */
-    const val RELAX = "M12.5 7.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8zM10.2 4.4C8.5 3.8 6.8 4.8 6.8 6.3c0 1.2 1.1 1.9 2.5 1.9h2M4.5 9.5c.3 3 .8 5 1.8 6.5.7 1 1.7 1.5 3 1.5h4.2M11.4 8.6L10 13.8M10 13.8h3.5l4.5-2.3M18 11.5l2 6.8M10.5 17.5v3M7 21.5l3.5-1 3.5 1"
-    /** Meditation: a person sitting cross-legged, hands together at the chest (Kevin's picture, 1 December 2026). */
-    const val MEDITATE = "M12 7.2a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8zM7.2 15.2L8.6 10.6c.4-1.2 1.6-1.9 3.4-1.9s3 .7 3.4 1.9l1.4 4.6M9 13.6l3-3.3 3 3.3M4 18.8c0-1.6 1.6-2.9 3.6-3.6h8.8c2 .7 3.6 2 3.6 3.6 0 .7-.5 1.2-1.2 1.2H5.2c-.7 0-1.2-.5-1.2-1.2zM9 18.6l6.5-1.2"
+    /** Relax: a hammock between two palm trees (Kevin, 1 December 2026: no people in these icons; the person in a chair did not work). */
+    const val RELAX = "M4 6.5V20.5M20 6.5V20.5M4 6.5c-.8-1.6-2-2.2-3-1.8M4 6.5c.8-1.6 2-2.2 3-1.8M4 6.5c0-1.8-.6-3-1.6-3.6M20 6.5c-.8-1.6-2-2.2-3-1.8M20 6.5c.8-1.6 2-2.2 3-1.8M20 6.5c0-1.8.6-3 1.6-3.6M4 10c4 3.5 12 3.5 16 0M4 10c4 7 12 7 16 0M2 20.5h4M18 20.5h4"
+    /** Meditation: three balanced stones, smaller going up (Kevin, 1 December 2026: no people in these icons). */
+    const val MEDITATE = "M5 18.3a7 2.4 0 1 0 14 0 7 2.4 0 1 0-14 0zM7 13.2a5 2.1 0 1 0 10 0 5 2.1 0 1 0-10 0zM9 8.4a3 1.8 0 1 0 6 0 3 1.8 0 1 0-6 0z"
     /** Two arrows, down and up: sort. */
     const val SORT_UP_DOWN = "M8 4v16M4.5 16.5L8 20l3.5-3.5M16 20V4M12.5 7.5L16 4l3.5 3.5"
     /** A square inside a square: pick all. */
