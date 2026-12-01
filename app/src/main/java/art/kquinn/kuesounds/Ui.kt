@@ -349,19 +349,22 @@ object Ui {
                 Spacer(Modifier.height(14.dp))
                 androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(56.dp)) { soundBars() }
                 Spacer(Modifier.height(18.dp))
-                // Three equal shares of the width, each ring in the middle of its share: centred, evenly spaced.
-                Row(Modifier.fillMaxWidth()) {
+                // Three columns of one fixed width, the group in the middle of the screen: the rings are the same distance
+                // apart and the middle one under the K. Shares of the whole width put them as far apart as the screen, and
+                // the long word Experience then ran nearly to the right edge while Listen had room to spare, so the row
+                // looked heavy on the right (Kevin, 1 December 2026).
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     for ((word, icon, colour) in listOf(
                         Triple("Listen", MoreIcons.HEADPHONES, K.Accent),
                         Triple("Discover", MoreIcons.COMPASS, K.KueBlue),
                         Triple("Experience", MoreIcons.SPARKLE, K.Ink),
                     )) {
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(76.dp).border(2.5.dp, colour, CircleShape), contentAlignment = Alignment.Center) {
-                                KueSettings.Icon(icon, 30.dp, colour, 2f)
+                        Column(Modifier.width(104.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(72.dp).border(2.5.dp, colour, CircleShape), contentAlignment = Alignment.Center) {
+                                KueSettings.Icon(icon, 28.dp, colour, 2f)
                             }
                             Spacer(Modifier.height(12.dp))
-                            Words(word, 17, K.Ink, bold = true, centre = true)
+                            Words(word, 16, K.Ink, bold = true, centre = true)
                         }
                     }
                 }
