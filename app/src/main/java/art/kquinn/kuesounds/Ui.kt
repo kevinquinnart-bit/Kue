@@ -117,6 +117,12 @@ object K {
     val Soft: Color get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
     /** The light blue of the Kue K: the second word of every Kue app's name ("TV", "Sounds"). */
     val KueBlue = Color(0xFF5CCEFF)
+    /**
+     * The name, KueSounds, only: Unbounded SemiBold (Kevin, 1 December 2026), wide and round, so the name reads as the
+     * logo and not as more of the app's words, which stay Poppins. Free under the SIL Open Font License.
+     */
+    val Unbounded = FontFamily(androidx.compose.ui.text.font.Font(R.font.unbounded_semibold, FontWeight.SemiBold))
+
     val Poppins = FontFamily(
         Font(R.font.poppins_regular, FontWeight.Normal),
         Font(R.font.poppins_bold, FontWeight.Bold),
@@ -262,7 +268,7 @@ object Ui {
         if (fit) {
             androidx.compose.foundation.text.BasicText(
                 name, modifier = modifier, maxLines = 1, softWrap = false,
-                style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontSize = size.sp, fontFamily = K.Poppins, fontWeight = FontWeight.SemiBold),
+                style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontSize = size.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold),
                 autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = size.sp),
             )
             return
@@ -278,7 +284,7 @@ object Ui {
                     ),
                 ) { append("Sounds") }
             },
-            modifier = modifier, color = K.Ink, fontSize = size.sp, fontFamily = K.Poppins, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            modifier = modifier, color = K.Ink, fontSize = size.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold, maxLines = 1,
         )
     }
 
@@ -347,7 +353,9 @@ object Ui {
                 // under half the width, both closer together, and lower sound bars close under the name.
                 Mark(85.dp)
                 Spacer(Modifier.height(12.dp))
-                Brand(30)
+                // 25 in Unbounded is the width 30 was in Poppins (measured from the two fonts): just under half the screen,
+                // as in Kevin's draft.
+                Brand(25)
                 Spacer(Modifier.height(6.dp))
                 androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(44.dp)) { soundBars() }
                 Spacer(Modifier.height(18.dp))
