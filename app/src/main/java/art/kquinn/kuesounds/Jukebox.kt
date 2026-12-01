@@ -79,7 +79,10 @@ object Jukebox {
                     pageSize = PageSize.Fixed(COVER),
                     contentPadding = PaddingValues(horizontal = side),
                     beyondViewportPageCount = 3,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    // The cover stands in the ring, its foot on the ring's middle line, not on its back edge (Kevin, 1
+                    // December 2026: "lower slightly"). The ring's oval runs 10.5 to 59.5 dp down its 70 dp box, which sits
+                    // at the foot of this one: its middle is 229 dp down, and the 200 dp cover from 28 dp ends at 228.
+                    modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
                 ) { i ->
                     val d = discs[i]
                     val off = (pager.currentPage - i) + pager.currentPageOffsetFraction

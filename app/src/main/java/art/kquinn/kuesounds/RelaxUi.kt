@@ -55,8 +55,8 @@ object RelaxUi {
     private fun info(part: String) = when (part) {
         "sleep" -> PageInfo("Sleep", MoreIcons.MOON, "Sounds to fall asleep to, fading out when the timer ends", Relax.sleepMixes, listOf(15, 30, 45, 60, 90, 0), "Stop after")
         "focus" -> PageInfo("Focus", MoreIcons.FOCUS, "Steady sounds to work to, with a focus timer", Relax.focusMixes, listOf(25, 50, 90, 0), "Focus for")
-        "meditate" -> PageInfo("Meditation", MoreIcons.LOTUS, "A timer with a bell at the start and end", Relax.meditateMixes, listOf(5, 10, 15, 20, 30), "Sit for")
-        else -> PageInfo("Relax", MoreIcons.LEAF, "Nature, water, fire and noise, made on your phone", Relax.relaxMixes, listOf(30, 60, 0), "Stop after")
+        "meditate" -> PageInfo("Meditation", SongIcons.MEDITATE, "A timer with a bell at the start and end", Relax.meditateMixes, listOf(5, 10, 15, 20, 30), "Sit for")
+        else -> PageInfo("Relax", SongIcons.RELAX, "Nature, water, fire and noise, made on your phone", Relax.relaxMixes, listOf(30, 60, 0), "Stop after")
     }
 
     @Composable

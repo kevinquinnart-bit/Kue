@@ -278,10 +278,20 @@ object Front {
         // Turns to the next card every 7 seconds; a swipe or a touch starts the wait again (Kevin, 30 November 2026:
         // "should the carry on listening slides auto rotate").
         val held by pager.interactionSource.collectIsDraggedAsState()
-        LaunchedEffect(pager.currentPage, cards.size, held) {
+        // Waits on the page it has come to rest on, not the one it is passing: keyed on the page it was passing, the
+        // turn stopped itself halfway (that page changes mid-turn, which cancelled the turn) and left the card off
+        // centre for 7 seconds (Kevin, 1 December 2026: "not fully centred").
+        LaunchedEffect(pager.settledPage, cards.size, held) {
             if (held || cards.size < 2) return@LaunchedEffect
             delay(7_000)
-            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % cards.size)
+            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.settledPage + 1) % cards.size)
+        }
+        // Whatever stops a turn part-way (the cards changing, a touch), it finishes on the nearest card, centred.
+        // Watched as a stream, not as keys: keyed on "is it moving", its own finishing turn would cancel itself.
+        LaunchedEffect(pager) {
+            androidx.compose.runtime.snapshotFlow { pager.isScrollInProgress || held }.collect { busy ->
+                if (!busy && kotlin.math.abs(pager.currentPageOffsetFraction) > 0.001f) pager.animateScrollToPage(pager.currentPage)
+            }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // The card in front, with the ones either side just showing and set back a little (Kevin's mock-up, 30 November
