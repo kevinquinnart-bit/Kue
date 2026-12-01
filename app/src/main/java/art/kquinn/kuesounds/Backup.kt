@@ -76,7 +76,7 @@ object Backup {
     data class Saved(val revision: String, val at: Long, val size: Long)
 
     /** The backups the Drive still holds, newest first. Off the main thread. */
-    fun versions(): List<Saved> {
+    suspend fun versions(): List<Saved> {
         val token = Google.token() ?: throw IOException("not signed in to Google")
         val id = find(token) ?: return emptyList()
         val url = "https://www.googleapis.com/drive/v3/files/$id/revisions?fields=revisions(id,modifiedTime,size)&pageSize=200"
