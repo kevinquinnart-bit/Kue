@@ -196,6 +196,9 @@ object Ui {
     private var signInTrouble by mutableStateOf("")
     private var startSignIn: () -> Unit = {}
 
+    /** Settings › Help and about › Version and updates › Show the welcome screen. */
+    private var showWelcome by mutableStateOf(false)
+
     @Composable
     fun App(signedIn: Boolean, signingIn: Boolean, signInProblem: String, onSignIn: () -> Unit) {
         Ui.signedIn = signedIn
@@ -211,7 +214,7 @@ object Ui {
                 // Opens without signing in (Kevin, 1 December 2026: not "dictating Google"): the welcome screen the first
                 // time, then Home, where Add your music picks where the music is.
                 @Suppress("UNUSED_VARIABLE") val seen = PlayPrefs.changes
-                if (!signedIn && !PlayPrefs.welcomed) Welcome() else Main()
+                if (showWelcome || (!signedIn && !PlayPrefs.welcomed)) Welcome() else Main()
             }
         }
     }
@@ -367,7 +370,7 @@ object Ui {
                     Modifier.fillMaxWidth().height(58.dp)
                         .shadow(18.dp, RoundedCornerShape(29.dp), ambientColor = K.Accent, spotColor = K.Accent)
                         .clip(RoundedCornerShape(29.dp)).background(K.Accent)
-                        .clickable(onClickLabel = "Start listening") { PlayPrefs.welcomed = true },
+                        .clickable(onClickLabel = "Start listening") { PlayPrefs.welcomed = true; showWelcome = false },
                     contentAlignment = Alignment.Center,
                 ) { Words("Start listening", 18, K.Page, bold = true) }
                 Spacer(Modifier.height(22.dp))
@@ -3933,6 +3936,7 @@ object Ui {
         KueSettings.Place("kue", "Your Kue apps", null, "KueVault"),
         KueSettings.Place("help", "Help and about", "Version and updates", "Version"),
         KueSettings.Place("help", "Help and about", "Version and updates", "Check for updates"),
+        KueSettings.Place("help", "Help and about", "Version and updates", "Show the welcome screen"),
         KueSettings.Place("help", "Help and about", "Report for Claude", "Copy report for Claude"),
     )
 
@@ -4226,6 +4230,8 @@ object Ui {
                     }
                 }
                 if (updateSays.isNotEmpty()) Words(updateSays, 14, K.Accent, lines = 3)
+                // The first screen again, to look at, signed in or not; Start listening leaves it.
+                Button("Show the welcome screen", main = false, modifier = Modifier.fillMaxWidth()) { showWelcome = true }
                 }
                 KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
                 Button(if (copied) "Copied. Paste it to Claude." else "Copy report for Claude", main = false, modifier = Modifier.fillMaxWidth()) {
