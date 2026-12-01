@@ -1,0 +1,291 @@
+package art.kquinn.kuephotos
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** KuePhotos' colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+object K {
+    val Page = Color(0xFF0E1626)
+    val Panel = Color(0xFF16213A)
+    val Raised = Color(0xFF263A63)
+    /** The thin edge on fields, drop-downs and second-choice buttons, the same in every Kue app. */
+    val Edge: Color get() = Soft.copy(alpha = 0.45f)
+    val Accent = Color(0xFFFFD23F)
+    val Ink = Color.White
+    /** Soft grey text; nearly white with Stronger contrast on (Settings › Look and feel). */
+    val Soft: Color get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
+    /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
+    val KueBlue = Color(0xFF5CCEFF)
+    val Dark = Color(0xFF111111)
+    /** The name, KuePhotos, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
+    val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
+    val Poppins = FontFamily(
+        Font(R.font.poppins_regular, FontWeight.Normal),
+        Font(R.font.poppins_bold, FontWeight.Bold),
+        Font(R.font.poppins_bold, FontWeight.SemiBold),
+    )
+
+    val look = KueSettings.Look(
+        page = Page, panel = Panel, raised = Raised, accent = Accent, onAccent = Dark, ink = Ink,
+        soft = { Soft }, font = Poppins,
+    )
+}
+
+/** KuePhotos' own drawn icons, in the Kue style (24 by 24, drawn as lines). */
+object PhotoIcons {
+    const val SHARE = "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"
+    const val HEART = "M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"
+    const val RESTORE = "M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4"
+    const val PIN = "M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
+    const val SCREEN = "M7 3h10v18H7zM10.5 18h3"
+    const val CAMERA = "M4 8h3.5l1.5-2.5h6L16.5 8H20v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"
+    const val WALLPAPER = "M4 4h16v16H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17"
+    const val PICTURES = "M4 6h16v13H4zM8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM4 16.5l5-4.5 4 3.5 3-2.5 4 3.5"
+}
+
+/** Words, never cut short with "…" (every Kue app). */
+@Composable
+internal fun Words(text: String, size: Int = 15, colour: Color = K.Ink, bold: Boolean = false, modifier: Modifier = Modifier) {
+    Text(text, color = colour, fontSize = size.sp, fontFamily = K.Poppins, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, lineHeight = (size * 1.3f).sp, modifier = modifier)
+}
+
+@Composable
+internal fun Button(text: String, main: Boolean = false, modifier: Modifier = Modifier, icon: String? = null, onClick: () -> Unit) {
+    Row(
+        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(if (main) K.Accent else K.Raised)
+            .then(if (main) Modifier else Modifier.border(1.dp, K.Edge, RoundedCornerShape(14.dp))).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) { KueSettings.Icon(icon, 18.dp, if (main) K.Dark else K.Ink); Spacer(Modifier.width(8.dp)) }
+        Words(text, 15, if (main) K.Dark else K.Ink, bold = main, modifier = Modifier.weight(1f, fill = false))
+    }
+}
+
+/** A square icon button, 44 by 44, with its name read out and shown when held. */
+@Composable
+internal fun IconButton(icon: String, label: String, on: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Raised).border(1.dp, K.Edge, RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { KueSettings.Icon(icon, 22.dp, if (on) K.Dark else K.Ink) }
+}
+
+/** A page's title row: the back square on the left, the name, and anything else on the right. */
+@Composable
+internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            IconButton(KueSettings.Icons.BACK, "Back", onClick = onBack)
+            Spacer(Modifier.width(12.dp))
+        }
+        Words(text, 22, bold = true, modifier = Modifier.weight(1f))
+        end?.invoke()
+    }
+}
+
+/** The top of every main page: the Kue K and KuePhotos (home), then the gear. */
+@Composable
+internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Home", onClick = onHome), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Photos") } },
+                color = K.Ink, fontSize = 20.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold,
+            )
+        }
+        IconButton(KueSettings.Icons.GEAR, "Settings", onClick = onSettings)
+    }
+}
+
+/** The pages, as a person moves between them. */
+sealed class Screen {
+    data object Photos : Screen()
+    data object Albums : Screen()
+    data object Favourites : Screen()
+    data object Search : Screen()
+    data object Settings : Screen()
+    data object Bin : Screen()
+    /** One album: a phone folder ([key] is its id), or "videos" or "screenshots". */
+    data class Album(val title: String, val key: String) : Screen()
+}
+
+/** What the viewer is showing: [shots] in order, starting at [start]. */
+class Viewing(val shots: List<Shot>, val start: Int)
+
+object Ui {
+    @Composable
+    fun App() {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var screen by remember { mutableStateOf<Screen>(Screen.Photos) }
+        var viewing by remember { mutableStateOf<Viewing?>(null) }
+        // Asked again each time Allow is tapped, and read again after the phone's question closes.
+        var access by remember { mutableStateOf(Media.access(context)) }
+        var refused by remember { mutableStateOf(false) }
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+            access = Media.access(context)
+            refused = access == Access.NONE
+            Report.note("photos allowed: " + access.name.lowercase())
+            scope.launch { Media.load(context) }
+        }
+        LaunchedEffect(Unit) { if (access == Access.NONE) ask.launch(Media.permissions()) }
+        // Allowed in the phone's own settings while KuePhotos was in the background.
+        LaunchedEffect(Media.loaded, Media.loading) { access = Media.access(context) }
+        LaunchedEffect(Media.told) { if (Media.told.isNotEmpty()) { delay(2500); Media.told = "" } }
+
+        BackHandler(enabled = viewing == null && screen != Screen.Photos) {
+            screen = when (screen) {
+                is Screen.Album, Screen.Bin -> Screen.Albums
+                else -> Screen.Photos
+            }
+        }
+
+        // Settings › Look and feel › Text size: every word drawn bigger or smaller.
+        val dens = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(dens.density, dens.fontScale * KueSettings.textScale),
+        ) {
+            Box(Modifier.fillMaxSize().background(K.Page)) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    Box(Modifier.weight(1f)) {
+                        val open = { list: List<Shot>, i: Int -> viewing = Viewing(list, i) }
+                        val home = { screen = Screen.Photos }
+                        val settings = { screen = Screen.Settings }
+                        if (access == Access.NONE && screen != Screen.Settings) {
+                            Allow(refused, onAllow = { ask.launch(Media.permissions()) }, onSettings = settings)
+                        } else when (val s = screen) {
+                            Screen.Photos -> Pages.Photos(access, onAllowAll = { ask.launch(Media.permissions()) }, onHome = home, onSettings = settings, onOpen = open)
+                            Screen.Albums -> Pages.Albums(onHome = home, onSettings = settings, onOpen = { screen = it })
+                            Screen.Favourites -> Pages.Favourites(onHome = home, onSettings = settings, onOpen = open)
+                            Screen.Search -> Pages.Search(onHome = home, onSettings = settings, onOpen = open)
+                            Screen.Bin -> Pages.Bin(onBack = { screen = Screen.Albums })
+                            is Screen.Album -> Pages.Album(s, onBack = { screen = Screen.Albums }, onOpen = open)
+                            Screen.Settings -> SettingsPage.Show(onBack = home)
+                        }
+                    }
+                    if (Media.told.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Media.told, 14) }
+                    }
+                    if (Updates.doing.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Updates.doing, 14) }
+                    }
+                    Updates.offer?.let { latest ->
+                        Row(Modifier.fillMaxWidth().background(K.Panel).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Words("KuePhotos " + latest.name + " is ready", 14, modifier = Modifier.weight(1f))
+                            Button("Update", main = true) { Updates.offer = null; scope.launch { Media.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" } }
+                            Spacer(Modifier.width(8.dp))
+                            Button("Not now") { Updates.putOff = latest.code; Updates.offer = null }
+                        }
+                    }
+                    if (screen in listOf(Screen.Photos, Screen.Albums, Screen.Favourites, Screen.Search)) Nav(screen) { screen = it }
+                }
+                viewing?.let { v -> Viewer.Show(v.shots, v.start, onClose = { viewing = null }) }
+            }
+        }
+    }
+
+    /** The four main pages along the bottom, each with its drawn Kue icon above its name. */
+    @Composable
+    private fun Nav(now: Screen, go: (Screen) -> Unit) {
+        Row(Modifier.fillMaxWidth().background(K.Panel).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceAround) {
+            val items = listOf(
+                Triple("Photos", Screen.Photos, PhotoIcons.PICTURES),
+                Triple("Albums", Screen.Albums, KueSettings.Icons.VIEW_COVERS),
+                Triple("Favourites", Screen.Favourites, PhotoIcons.HEART),
+                Triple("Search", Screen.Search, KueSettings.Icons.SEARCH),
+            )
+            for ((label, target, icon) in items) {
+                val on = now == target
+                Column(
+                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Tab, onClickLabel = label) { go(target) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    KueSettings.Icon(icon, 22.dp, if (on) K.Accent else K.Soft)
+                    Spacer(Modifier.height(3.dp))
+                    Words(label, 12, if (on) K.Accent else K.Soft, bold = on)
+                }
+            }
+        }
+    }
+
+    /** Before the photos can be shown: one line on why, and Allow. */
+    @Composable
+    private fun Allow(refused: Boolean, onAllow: () -> Unit, onSettings: () -> Unit) {
+        val context = LocalContext.current
+        Column(Modifier.fillMaxSize()) {
+            TopBar(onHome = {}, onSettings = onSettings)
+            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                KueSettings.Icon(PhotoIcons.PICTURES, 72.dp, K.KueBlue, 1.6f)
+                Spacer(Modifier.height(18.dp))
+                Words("Your photos and videos", 22, bold = true)
+                Spacer(Modifier.height(8.dp))
+                Words("KuePhotos shows the photos and videos on this phone. They stay on this phone.", 15, K.Soft)
+                Spacer(Modifier.height(24.dp))
+                if (refused) {
+                    Button("Allow in the phone's settings", main = true, modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
+                    Spacer(Modifier.height(10.dp))
+                    Button("Ask again", modifier = Modifier.fillMaxWidth(), onClick = onAllow)
+                } else Button("Allow", main = true, modifier = Modifier.fillMaxWidth(), onClick = onAllow)
+            }
+        }
+    }
+}
+
+/** A spinner and what is being done, for anything that takes time. */
+@Composable
+internal fun Working(text: String) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(20.dp), color = K.KueBlue, strokeWidth = 2.5.dp)
+        Spacer(Modifier.width(12.dp))
+        Words(text, 14, K.Soft)
+    }
+}

@@ -4,35 +4,41 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Putting a newer KueVault on. The phone asks first. -->
+    <!-- Putting a newer KuePhotos on. The phone asks first. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Backing up this phone's photos and videos to your own drive, and bringing them back on a new phone. -->
+    <!-- Seeing this phone's photos and videos. The phone asks the person first. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- Android 14 on: the person may allow only some photos; KuePhotos then shows those and offers to allow all. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-
-    <!-- The daily warranty check never runs as a foreground service, so WorkManager's isn't kept. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
-
-    <!-- Warranty reminders. The phone asks the person first (Android 13 on). -->
+    <!-- Where a photo was taken, read from the photo itself, for its details. -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- The "KuePhotos is on" notice after an update. The phone asks first (Android 13 on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- The phone's own voice, for reading manuals out loud. -->
     <queries>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
-        <intent>
-            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
-        </intent>
         <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
         <package android:name="art.kquinn.kuetv" />
         <package android:name="art.kquinn.kuesounds" />
         <package android:name="art.kquinn.kuevault" />
+        <!-- Edit and Use as: the phone's own photo editors and wallpaper setters. -->
+        <intent>
+            <action android:name="android.intent.action.EDIT" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.ATTACH_DATA" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <!-- Where it was taken: the phone's map app. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
     </queries>
 
-    <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
@@ -54,27 +60,9 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Receipts, manuals, photos, emails and links shared from other apps, for My things or Documents. -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/pdf" />
-                <data android:mimeType="image/*" />
-                <data android:mimeType="text/plain" />
-                <data android:mimeType="text/html" />
-                <data android:mimeType="message/rfc822" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND_MULTIPLE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/pdf" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
         </activity>
 
-        <service android:name="androidx.work.impl.foreground.SystemForegroundService" tools:node="remove" />
-
-        <!-- Hears back from the phone's installer when a newer KueVault is put on. -->
+        <!-- Hears back from the phone's installer when a newer KuePhotos is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
         <!-- Android saying the update is on: a notice offers to open the app again. -->
         <receiver android:name=".UpdatedReceiver" android:exported="false">
@@ -83,7 +71,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Hands a downloaded newer KueVault to the installer, and a file being opened to the app that opens it. -->
+        <!-- Hands a downloaded newer KuePhotos to the installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

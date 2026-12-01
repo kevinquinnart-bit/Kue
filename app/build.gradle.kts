@@ -8,11 +8,11 @@ val appVersionName = System.getenv("VERSION_NAME") ?: "0.0.0"
 val appVersionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
 
 android {
-    namespace = "art.kquinn.kuevault"
+    namespace = "art.kquinn.kuephotos"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "art.kquinn.kuevault"
+        applicationId = "art.kquinn.kuephotos"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
@@ -20,8 +20,8 @@ android {
     }
 
     signingConfigs {
-        // One fixed key, kept locked in the project and unlocked only by the build. Google's sign-in knows the
-        // app by this key, so it must never change. For a store release, Google's own store signing is used on top.
+        // The Kue apps' fixed key (KueVault's), kept locked in the project and unlocked only by the build. It must never
+        // change, or a newer KuePhotos couldn't go on over an older one. For a store release, Google's store signing is on top.
         create("fixed") {
             storeFile = file("signing/kuevault.jks")
             storePassword = "kuevault-fixed"
@@ -30,9 +30,8 @@ android {
         }
     }
 
-    // Two ways out: "direct" is the download from GitHub (updates itself, backs up every photo on the phone);
-    // "play" is for the Google Play store, which updates apps itself and allows broad photo access only to some
-    // apps, so there the person picks which photos and videos to back up.
+    // Two ways out: "direct" is the download from GitHub (updates itself); "play" is for the Google Play store, which
+    // updates apps itself. A gallery is one of the kinds of app Google Play lets see every photo.
     flavorDimensions += "where"
     productFlavors {
         create("direct") {
@@ -91,25 +90,14 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
-    // Google's own sign-in on the phone. KueVault asks only for the files it makes itself.
-    implementation("com.google.android.gms:play-services-auth:21.6.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
-    implementation("com.google.code.gson:gson:2.13.1")
     implementation("androidx.core:core:1.19.0")
-    // A shared folder on the home computer, reached the way Windows shares folders (SMB 2 and 3).
-    implementation("com.hierynomus:smbj:0.14.0")
-    implementation("org.bouncycastle:bcprov-jdk18on:1.80")
-    // My things: Google's page scanner (runs in Google Play services, finds and flattens the page), and reading
-    // words and barcodes off pictures, all on the phone.
-    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
-    implementation("com.google.mlkit:text-recognition:16.0.1")
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
-    // Reading a manual's words out of its PDF, on the phone.
-    // It brings an older Bouncy Castle for locked PDFs; the newer one already in KueVault does that job.
-    implementation("com.tom-roush:pdfbox-android:2.0.27.0") { exclude(group = "org.bouncycastle") }
-    // The daily warranty check.
-    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    // Photos and video frames drawn small and fast, as in KueSounds.
+    implementation("io.coil-kt.coil3:coil-compose:3.6.0")
+    implementation("io.coil-kt.coil3:coil-video:3.6.0")
+    // Playing videos, as in KueSounds.
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
     testImplementation("junit:junit:4.13.2")
 }
 

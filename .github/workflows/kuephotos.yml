@@ -1,18 +1,16 @@
-name: KueVault
+name: KuePhotos
 
-# Every push to this branch: test, build, and put the app on the "kuevault" download.
+# Every push to this branch: test, build, and put the app on the "kuephotos" download.
 on:
   push:
-    branches: [ kuevault ]
-    # KueVault Shrink (the PC program) has its own build.
-    paths-ignore: [ 'pc/**', '.github/workflows/kuevault-shrink.yml' ]
+    branches: [ kuephotos ]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: kuevault-build
+  group: kuephotos-build
   cancel-in-progress: true
 
 jobs:
@@ -48,7 +46,10 @@ jobs:
         run: |
           chmod +x ./gradlew
           # Tried twice: a download from Maven sometimes fails on the first go.
-          ./gradlew :app:testDirectDebugUnitTest --stacktrace || ./gradlew :app:testDirectDebugUnitTest --stacktrace || {
+          ./gradlew :app:testDirectDebugUnitTest --stacktrace > test.log 2>&1 || ./gradlew :app:testDirectDebugUnitTest --stacktrace > test.log 2>&1 || {
+            tail -40 test.log
+            # A compile error, as a note on the run, readable without signing in.
+            grep -E "^e: " test.log | head -40 | while IFS= read -r line; do echo "::error title=Compile::${line//%/%25}"; done
             # Which tests failed, as notes on the run, readable without signing in.
             for f in app/build/test-results/testDirectDebugUnitTest/*.xml; do
               grep -q "<failure" "$f" || continue
@@ -67,14 +68,23 @@ jobs:
       - name: Build
         run: |
           # The download (updates itself), and the Google Play version as the bundle the store takes.
-          ./gradlew :app:assembleDirectRelease :app:bundlePlayRelease --stacktrace
+          # A compile error is shown as a note on the run, readable without signing in.
+          set +e
+          ./gradlew :app:assembleDirectRelease :app:bundlePlayRelease --stacktrace > build.log 2>&1
+          built=$?
+          set -e
+          tail -40 build.log
+          if [ "$built" != "0" ]; then
+            grep -E "^e: |What went wrong" -A3 build.log | head -60 | while IFS= read -r line; do echo "::error title=Build::${line//%/%25}"; done
+            exit 1
+          fi
           mkdir -p dist
-          cp app/build/outputs/apk/direct/release/app-direct-universal-release.apk dist/KueVault.apk
+          cp app/build/outputs/apk/direct/release/app-direct-universal-release.apk dist/KuePhotos.apk
           # Each kind of chip's own half, which updates download.
-          for abi in armeabi-v7a arm64-v8a; do cp app/build/outputs/apk/direct/release/app-direct-$abi-release.apk dist/KueVault-$abi.apk; done
+          for abi in armeabi-v7a arm64-v8a; do cp app/build/outputs/apk/direct/release/app-direct-$abi-release.apk dist/KuePhotos-$abi.apk; done
           ls -l dist
-          cp app/build/outputs/bundle/playRelease/app-play-release.aab dist/KueVault-play.aab
-          printf 'KueVault, version %s\n' "$VERSION_NAME" > dist/NOTES.md
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab dist/KuePhotos-play.aab
+          printf 'KuePhotos, version %s\n' "$VERSION_NAME" > dist/NOTES.md
           # What the app reads each time it opens, to know whether a newer version is waiting.
           printf 'code=%s\nname=%s\n' "$VERSION_CODE" "$VERSION_NAME" > dist/version.txt
 
@@ -85,14 +95,14 @@ jobs:
       - name: Publish the app
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: kuevault
+          tag_name: kuephotos
           target_commitish: ${{ github.sha }}
-          name: KueVault (${{ env.VERSION_NAME }})
+          name: KuePhotos (${{ env.VERSION_NAME }})
           files: |
-            dist/KueVault.apk
-            dist/KueVault-armeabi-v7a.apk
-            dist/KueVault-arm64-v8a.apk
-            dist/KueVault-play.aab
+            dist/KuePhotos.apk
+            dist/KuePhotos-armeabi-v7a.apk
+            dist/KuePhotos-arm64-v8a.apk
+            dist/KuePhotos-play.aab
           body_path: dist/NOTES.md
           prerelease: false
           make_latest: false
@@ -100,9 +110,9 @@ jobs:
       - name: Publish the version number
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: kuevault
+          tag_name: kuephotos
           target_commitish: ${{ github.sha }}
-          name: KueVault (${{ env.VERSION_NAME }})
+          name: KuePhotos (${{ env.VERSION_NAME }})
           files: dist/version.txt
           body_path: dist/NOTES.md
           prerelease: false

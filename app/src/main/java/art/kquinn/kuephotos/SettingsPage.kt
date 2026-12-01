@@ -1,0 +1,146 @@
+package art.kquinn.kuephotos
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+/** Settings: the same eight groups in the same order as every Kue app. */
+object SettingsPage {
+    /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
+    private val places = listOf(
+        KueSettings.Place("account", "Account", null, "Accounts"),
+        KueSettings.Place("app", "KuePhotos", "Photos page", "Photo size"),
+        KueSettings.Place("app", "KuePhotos", "Photos page", "Headings by day or month"),
+        KueSettings.Place("app", "KuePhotos", "Photos page", "Videos among the photos"),
+        KueSettings.Place("look", "Look and feel", null, "Text size"),
+        KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
+        KueSettings.Place("notices", "Notifications", null, "Update notice"),
+        KueSettings.Place("backup", "Backup and sync", null, "Android's own backup"),
+        KueSettings.Place("privacy", "Privacy and storage", null, "What leaves this phone"),
+        KueSettings.Place("privacy", "Privacy and storage", null, "Device permissions"),
+        KueSettings.Place("kue", "Your Kue apps", null, "KueTV"),
+        KueSettings.Place("kue", "Your Kue apps", null, "KueSounds"),
+        KueSettings.Place("kue", "Your Kue apps", null, "KueVault"),
+        KueSettings.Place("help", "Help and about", "Version and updates", "Version"),
+        KueSettings.Place("help", "Help and about", "Version and updates", "Check for updates"),
+        KueSettings.Place("help", "Help and about", "Report for Claude", "Copy report for Claude"),
+    )
+
+    @Composable
+    fun Show(onBack: () -> Unit) {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val look = K.look
+        var open by rememberSaveable { mutableStateOf("app") }
+        val toggle = { id: String -> open = if (open == id) "" else id }
+        var sections by rememberSaveable { mutableStateOf("") }
+        val sectionOpen = { id: String -> id in sections.split("\n") }
+        // One section open at a time, as in every Kue app.
+        val flip = { id: String -> sections = if (sectionOpen(id)) "" else "\n" + id }
+        var query by rememberSaveable { mutableStateOf("") }
+        var searching by rememberSaveable { mutableStateOf(false) }
+        BackHandler(enabled = searching) { searching = false; query = "" }
+        BackHandler(enabled = !searching, onBack = onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Title("Settings", onBack) { KueSettings.SearchButton(searching, look) { searching = !searching; if (!searching) query = "" } }
+            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (searching) KueSettings.Search(query, places, look, { query = it }, focus = true) { p ->
+                    query = ""
+                    searching = false
+                    open = p.group
+                    if (p.section != null && !sectionOpen(p.group + "|" + p.section)) flip(p.group + "|" + p.section)
+                }
+
+                // 1. Account: none yet; archive places come later.
+                KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", "Nothing connected", open == "account", look, { toggle("account") }) {
+                    KueSettings.Note("KuePhotos needs no account. Your photos stay on this phone.", look)
+                }
+
+                // 2. KuePhotos itself
+                val app = "Photo size " + (Prefs.columns) + " across" + if (Prefs.byMonth) " · by month" else " · by day"
+                KueSettings.Group(KueSettings.Icons.APP, "KuePhotos", app, open == "app", look, { toggle("app") }) {
+                    KueSettings.Section("Photos page", sectionOpen("app|Photos page"), look, { flip("app|Photos page") }) {
+                        // Fewer across is bigger: the scale's dots grow as the photos do.
+                        KueSettings.Scale("Photo size", 5, 6 - Prefs.columns, look) { Prefs.chooseColumns(6 - it) }
+                        KueSettings.Note("Or pinch the photos with two fingers.", look)
+                        KueSettings.Choices("Headings by", listOf("Day", "Month"), if (Prefs.byMonth) 1 else 0, look) { Prefs.chooseByMonth(it == 1) }
+                        KueSettings.Toggle("Videos among the photos", "Off: videos only in Albums › Videos.", Prefs.videosInPhotos, look) { Prefs.chooseVideosInPhotos(it) }
+                    }
+                }
+
+                // 3. Look and feel
+                KueSettings.Group(
+                    KueSettings.Icons.LOOK, "Look and feel",
+                    "Text size " + (KueSettings.textStep + 1) + " of 5" + if (KueSettings.contrast) " · stronger contrast" else "",
+                    open == "look", look, { toggle("look") },
+                ) {
+                    KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
+                    KueSettings.Toggle("Stronger contrast", "Grey writing drawn nearly white, easier to read.", KueSettings.contrast, look) { KueSettings.chooseContrast(it) }
+                }
+
+                // 4. Notifications
+                val allowed = android.os.Build.VERSION.SDK_INT < 33 ||
+                    context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Update notice: " + if (allowed) "on" else "off", open == "notices", look, { toggle("notices") }) {
+                    KueSettings.Toggle("Update notice", "Says when a new KuePhotos is on.", allowed, look) {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    }
+                }
+
+                // 5. Backup and sync
+                KueSettings.Group(KueSettings.Icons.BACKUP, "Backup and sync", "Kept by Android's own backup", open == "backup", look, { toggle("backup") }) {
+                    KueSettings.Note("Android's own backup keeps these settings, and brings them back on a new phone.", look)
+                }
+
+                // 6. Privacy and storage
+                KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Nothing leaves this phone", open == "privacy", look, { toggle("privacy") }) {
+                    KueSettings.Note("Your photos stay on this phone. Places in photos are read here and only sent on when you tap Show on a map.", look)
+                    Button("Device permissions", modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
+                }
+
+                // 7. Your Kue apps
+                KueSettings.Group(KueSettings.Icons.KUE, "Your Kue apps", "KueTV, KueSounds, KueVault", open == "kue", look, { toggle("kue") }) {
+                    KueSettings.KueApps(context.packageName, look)
+                }
+
+                // 8. Help and about
+                KueSettings.Group(KueSettings.Icons.HELP, "Help and about", "Version " + BuildConfig.VERSION_NAME, open == "help", look, { toggle("help") }) {
+                    KueSettings.Section("Version and updates", sectionOpen("help|Version and updates"), look, { flip("help|Version and updates") }) {
+                        KueSettings.Fact("Version", BuildConfig.VERSION_NAME, look)
+                        if (!BuildConfig.STORE) Button("Check for updates", modifier = Modifier.fillMaxWidth()) {
+                            scope.launch { Media.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
+                        }
+                    }
+                    KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
+                        Button("Copy report for Claude", modifier = Modifier.fillMaxWidth()) {
+                            val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KuePhotos report", Report.text(context)))
+                            Media.told = "Report copied. Paste it into the chat."
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
