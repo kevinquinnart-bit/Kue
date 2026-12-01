@@ -66,6 +66,8 @@ object K {
     val Warn = Color(0xFFF28C38)
     /** The light blue of the Kue K: the second word of every Kue app's name. */
     val KueBlue = Color(0xFF5CCEFF)
+    /** The name, KueVault, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
+    val Unbounded = FontFamily(androidx.compose.ui.text.font.Font(R.font.unbounded_semibold, FontWeight.SemiBold))
     val Poppins = FontFamily(
         Font(R.font.poppins_regular, FontWeight.Normal),
         Font(R.font.poppins_bold, FontWeight.Bold),
@@ -297,7 +299,8 @@ object Ui {
                     Spacer(Modifier.width(10.dp))
                     Text(
                         buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Vault") } },
-                        color = K.Ink, fontSize = 24.sp, fontFamily = K.Poppins, fontWeight = FontWeight.SemiBold,
+                        // Unbounded, as every Kue app's name (Kevin, 1 December 2026); 20 is the width 24 was in Poppins.
+                        color = K.Ink, fontSize = 20.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold,
                     )
                 }
                 Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable(onClick = onSettings), contentAlignment = Alignment.Center) { KueSettings.Icon(KueSettings.Icons.GEAR, 24.dp, K.Ink) }
