@@ -63,6 +63,11 @@ object PlayPrefs {
         get() = flag("lyricsOnCover", false)
         set(v) = set("lyricsOnCover", v)
 
+    /** Start listening has been tapped on the welcome screen: from then on KueSounds opens on Home, signed in or not. */
+    var welcomed: Boolean
+        get() = flag("welcomed", false)
+        set(v) = set("welcomed", v)
+
     /**
      * Fix files by itself (Kevin, 29 November 2026: "disable auto fix in settings"): on, what KueSounds finds is written
      * into the files after each look for new music, and the AI's sure answers straight away. Off, nothing is written

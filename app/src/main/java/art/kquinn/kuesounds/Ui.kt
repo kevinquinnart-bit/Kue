@@ -189,15 +189,29 @@ object Ui {
     /** A song's video found by Watch it on YouTube, to open in KueSounds' own YouTube player. */
     var watch by mutableStateOf<Screen.YouTubePlayer?>(null)
 
+    /** Signed in to Google Drive, and how to start signing in, for the screens that offer it. */
+    var signedIn by mutableStateOf(false)
+        private set
+    private var signingInNow by mutableStateOf(false)
+    private var signInTrouble by mutableStateOf("")
+    private var startSignIn: () -> Unit = {}
+
     @Composable
     fun App(signedIn: Boolean, signingIn: Boolean, signInProblem: String, onSignIn: () -> Unit) {
+        Ui.signedIn = signedIn
+        signingInNow = signingIn
+        signInTrouble = signInProblem
+        startSignIn = onSignIn
         // Settings › Look and feel › Text size: every word in the app drawn bigger or smaller.
         val d = androidx.compose.ui.platform.LocalDensity.current
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale * KueSettings.textScale),
         ) {
             Box(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding()) {
-                if (!signedIn) SignIn(signingIn, signInProblem, onSignIn) else Main()
+                // Opens without signing in (Kevin, 1 December 2026: not "dictating Google"): the welcome screen the first
+                // time, then Home, where Add your music picks where the music is.
+                @Suppress("UNUSED_VARIABLE") val seen = PlayPrefs.changes
+                if (!signedIn && !PlayPrefs.welcomed) Welcome() else Main()
             }
         }
     }
@@ -309,31 +323,87 @@ object Ui {
     // ---------------------------------------------------------------------------------------------
     // Signing in
 
+    /**
+     * The first screen (Kevin, 1 December 2026, picture B): the K, the name, then Listen, Discover and Experience, each
+     * with its mark, then Start listening, which goes to Home with no sign-in, and Add your music.
+     */
     @Composable
-    private fun SignIn(busy: Boolean, problem: String, onSignIn: () -> Unit) {
+    private fun Welcome() {
+        var adding by remember { mutableStateOf(false) }
+        if (adding) AddMusicBox { adding = false }
         Column(
             Modifier.fillMaxSize().padding(28.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Mark(84.dp)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
             Brand(30)
-            Spacer(Modifier.height(10.dp))
-            Words("Your music, straight from Google Drive.", 17, K.Soft, lines = 3, centre = true)
-            Spacer(Modifier.height(32.dp))
-            if (busy) {
-                CircularProgressIndicator(color = K.Accent)
-            } else {
-                Button("Sign in with Google", modifier = Modifier.fillMaxWidth(), onClick = onSignIn)
-                Spacer(Modifier.height(12.dp))
-                Words("Pick the Google account your music is in.", 15, K.Soft, lines = 3, centre = true)
+            Spacer(Modifier.height(36.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                for ((word, icon, colour) in listOf(
+                    Triple("Listen", MoreIcons.HEADPHONES, K.Accent),
+                    Triple("Discover", MoreIcons.COMPASS, K.KueBlue),
+                    Triple("Experience", MoreIcons.SPARKLE, K.Ink),
+                )) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(64.dp).clip(CircleShape).border(2.dp, colour, CircleShape), contentAlignment = Alignment.Center) {
+                            KueSettings.Icon(icon, 30.dp, colour, 1.8f)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Words(word, 16, K.Ink, bold = true)
+                    }
+                }
             }
-            if (problem.isNotBlank()) {
-                Spacer(Modifier.height(20.dp))
-                Words(problem, 16, K.Accent, lines = 7, centre = true)
+            Spacer(Modifier.height(44.dp))
+            Button("Start listening", modifier = Modifier.fillMaxWidth()) { PlayPrefs.welcomed = true }
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Add your music") { adding = true }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Words("Add your music", 16, K.Soft)
             }
         }
+    }
+
+    /**
+     * Where the music is, picked by the person, not set to Google (Kevin, 1 December 2026). Google Drive is the one place
+     * KueSounds can read music from today.
+     */
+    @Composable
+    private fun AddMusicBox(onClose: () -> Unit) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(K.Panel).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Words("Where is your music?", 19, bold = true)
+                Words("KueSounds plays it from there. Radio, podcasts, Relax and Meditation work without it.", 14, K.Soft, lines = 3)
+                if (signingInNow) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(color = K.Accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Words("Opening Google…", 15, K.Soft)
+                    }
+                } else {
+                    Front.LinkRow(MoreIcons.CLOUD, "Google Drive", "Pick the Google account your music is in") { startSignIn() }
+                }
+                if (signInTrouble.isNotBlank()) Words(signInTrouble, 14, K.Accent, lines = 6)
+                Button("Not now", main = false, modifier = Modifier.fillMaxWidth(), onClick = onClose)
+            }
+        }
+    }
+
+    /** On Home and in Music while not signed in: a box that opens the choice of where the music is. */
+    @Composable
+    internal fun AddMusic() {
+        var adding by remember { mutableStateOf(false) }
+        // Signed in while it is open: it closes itself.
+        if (adding && !signedIn) AddMusicBox { adding = false }
+        val again = Scanner.data.tracks.isNotEmpty()
+        Front.LinkRow(
+            MoreIcons.CLOUD,
+            if (again) "Sign in to your music again" else "Add your music",
+            if (again) "Google took the sign-in back" else "Choose where your music is",
+        ) { adding = true }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -964,6 +1034,10 @@ object Ui {
                 CircularProgressIndicator(color = K.Accent)
                 Spacer(Modifier.height(16.dp))
                 Words("Looking through your Google Drive.", 17, K.Soft, lines = 2, centre = true)
+            } else if (!signedIn) {
+                Words("No music added yet.", 18, lines = 2, centre = true)
+                Spacer(Modifier.height(20.dp))
+                AddMusic()
             } else {
                 Words("No music found in this Google Drive.", 18, lines = 2, centre = true)
                 Spacer(Modifier.height(8.dp))

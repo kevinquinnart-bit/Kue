@@ -67,6 +67,12 @@ object MoreIcons {
     const val WIND = "M3 8h11a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h8a2.5 2.5 0 1 1-2.5 2.5"
     const val BIRD = "M4 13c3 0 5-2 6-5 1.5 3 4 4.5 7 4.5l3-2-1 3c-1.5 3.5-5 5.5-9 5.5H6zM15 9.5h.01"
     const val FOLDER = "M3 6h6l2 2h10v11H3z"
+    /** Where music is kept online: a cloud. */
+    const val CLOUD = "M7 18.5a4 4 0 0 1-.6-8A5.5 5.5 0 0 1 17 9a4.2 4.2 0 0 1 .5 9.5z"
+    /** Discover on the welcome screen: a compass. */
+    const val COMPASS = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.8 8.2l-2.1 5.5-5.5 2.1 2.1-5.5z"
+    /** Experience on the welcome screen: a four-point sparkle and a small one. */
+    const val SPARKLE = "M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1L4 10.5l5.1-1.9zM18 15l.8 2.2 2.2.8-2.2.8L18 21l-.8-2.2-2.2-.8 2.2-.8z"
     const val NOISE = "M3 12h2l1.5-5 2 10 2-12 2 14 2-11 2 8 1.5-4H21"
 }
 
@@ -92,6 +98,8 @@ object Front {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Not signed in to anything: where to bring music in from, first thing (Kevin, 1 December 2026).
+            if (!Ui.signedIn) Ui.AddMusic()
             CarryOn(go)
             // Listen three to a row where they fit with their words whole, the rest two to a row (Kevin's mock-up).
             for ((label, spots, most) in listOf(Triple("Listen", listen, 3), Triple("Discover", discover, 2), Triple("Experience", experience, 2))) {
