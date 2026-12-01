@@ -183,6 +183,21 @@ object Updates {
 
     @Volatile private var fetching = false
 
+    /** Whether KueSounds may open itself again once an update is on: Android's "Display over other apps". */
+    fun mayReopen(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || android.provider.Settings.canDrawOverlays(context)
+
+    /** Android's page to allow "Display over other apps" for KueSounds. */
+    fun openReopenPermission(context: Context): Boolean = runCatching {
+        context.startActivity(
+            Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }.isSuccess
+
+    /** Asked for "Display over other apps" once already, from the update prompt; not asked again there. */
+    fun askedReopen(context: Context): Boolean = context.getSharedPreferences("updates-reopen-ask", Context.MODE_PRIVATE).getBoolean("asked", false)
+    fun markAskedReopen(context: Context) = context.getSharedPreferences("updates-reopen-ask", Context.MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+
     /** Whether updates can now go on without asking. */
     fun quiet(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !mayInstall(context)) return false
@@ -220,14 +235,15 @@ object Updates {
             tidy(context)
             return
         }
-        val asks = !quiet(context)
-        if (asks && latest.code == putOff) return
+        if (latest.code == putOff) return
         if (!fetching) {
             fetching = true
-            if (!asks) doing = "Getting KueSounds " + latest.name
+            doing = "Getting KueSounds " + latest.name
             try { fetch(context, latest) } finally { fetching = false; doing = "" }
         }
-        if (asks) offer = latest
+        // The prompt shows every time a newer version is ready, not only before updates went on by themselves (Kevin,
+        // 1 December 2026: "restore the update prompt"). Left alone, it still goes on when KueSounds is left.
+        offer = latest
     }
 
     /**
@@ -332,8 +348,9 @@ class UpdateReceiver : android.content.BroadcastReceiver() {
 }
 
 /**
- * After an update pressed by hand: KueSounds closes while it goes on, and the phone doesn't let an app open itself
- * again, so a notice says it is on; a tap opens KueSounds (Kevin, 25 November 2026). Only within 10 minutes of Update.
+ * After an update pressed by hand: KueSounds closes while it goes on, then opens again by itself when "Display over
+ * other apps" is allowed; without it, a notice says it is on and a tap opens KueSounds (Kevin, 25 November 2026). Only
+ * within 10 minutes of Update, so an update put on after KueSounds was left doesn't open it.
  */
 object Reopen {
     private const val WITHIN_MS = 10 * 60_000L
@@ -349,6 +366,16 @@ object Reopen {
         val name = prefs.getString("name", null) ?: BuildConfig.VERSION_NAME
         if (BuildConfig.VERSION_CODE >= prefs.getInt("build", 0)) prefs.edit().clear().apply()
         if (at == 0L || System.currentTimeMillis() - at > WITHIN_MS) return
+        // Opened again by itself where Android allows it: with "Display over other apps" on, an app may open its screen
+        // from behind (Android's own list of exceptions). Otherwise the notice below, a tap away (Kevin, 1 December 2026:
+        // "auto open the app again once install completed").
+        if (Updates.mayReopen(context)) {
+            val opened = runCatching {
+                context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            }
+            if (opened.isSuccess) return
+            Scanner.note("update on, but KueSounds couldn't open itself again: " + opened.exceptionOrNull()?.message)
+        }
         val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(android.app.NotificationChannel("updates", "Updates", android.app.NotificationManager.IMPORTANCE_HIGH))

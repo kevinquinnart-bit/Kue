@@ -1051,17 +1051,30 @@ object Ui {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         var updating by remember { mutableStateOf("") }
+        var reopenNote by remember { mutableStateOf("") }
         val offer = Updates.offer
         if (offer != null) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Raised).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Words(if (updating.isNotEmpty()) updating else "KueSounds " + offer.name + " is ready. After this one, updates go on by themselves.", 15, lines = 3, modifier = Modifier.weight(1f))
+                val quietNow = Updates.quiet(context)
+                Words(
+                    if (updating.isNotEmpty()) updating
+                    else if (reopenNote.isNotEmpty()) reopenNote
+                    else "KueSounds " + offer.name + " is ready." + if (quietNow) " Update now, or it goes on when you leave KueSounds." else "",
+                    15, lines = 3, modifier = Modifier.weight(1f),
+                )
                 if (updating.isEmpty()) {
                     Button("Update", modifier = Modifier.height(44.dp)) {
                         if (!Updates.mayInstall(context)) {
                             Updates.openInstallPermission(context)
+                        } else if (!Updates.mayReopen(context) && !Updates.askedReopen(context)) {
+                            // Once: Android's switch that lets KueSounds open itself again after the update. Turned
+                            // down, the update still goes on next tap, with a notice to open it.
+                            Updates.markAskedReopen(context)
+                            reopenNote = "Turn on \"Allow display over other apps\" so KueSounds opens again by itself after updating, then come back and tap Update."
+                            Updates.openReopenPermission(context)
                         } else {
                             // Already downloaded and written into the installer out of sight, so it goes on at once.
                             // Through Android's own installer, so from now on updates go on by themselves.
@@ -4253,6 +4266,8 @@ object Ui {
                     }
                 }
                 if (updateSays.isNotEmpty()) Words(updateSays, 14, K.Accent, lines = 3)
+                // Android's switch that lets KueSounds open itself again after an update it was asked to put on.
+                if (!Updates.mayReopen(context)) Button("Open again by itself after updating", main = false, modifier = Modifier.fillMaxWidth()) { Updates.openReopenPermission(context) }
                 // The first screen again, to look at, signed in or not; Start listening leaves it.
                 Button("Show the welcome screen", main = false, modifier = Modifier.fillMaxWidth()) { showWelcome = true }
                 }
