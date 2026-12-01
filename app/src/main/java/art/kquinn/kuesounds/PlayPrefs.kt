@@ -78,6 +78,17 @@ object PlayPrefs {
         get() = flag("autoFix", false)
         set(v) = set("autoFix", v)
 
+    /**
+     * Use mobile data for fixing files, matching by sound and looking for singles (Kevin, 1 December 2026: "make the
+     * data use toggle on able"). Off: those wait for Wi-Fi, as fixing a song moves the whole of it down and back up.
+     */
+    var fixOnMobile: Boolean
+        get() = flag("fixOnMobile", false)
+        set(v) = set("fixOnMobile", v)
+
+    /** Wi-Fi, or mobile data when Use mobile data is on: the heavy fixing work may go ahead. */
+    fun mayUseData(context: android.content.Context): Boolean = fixOnMobile || Net.unmetered(context)
+
     var rememberShuffle: Boolean
         get() = flag("rememberShuffle", false)
         set(v) = set("rememberShuffle", v)

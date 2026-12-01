@@ -222,7 +222,7 @@ object Fixer {
                 // Only on Wi-Fi (Kevin, 1 December 2026: 1.66 GB of mobile data). Fixing a song downloads the whole of
                 // it and sends the whole of it back, so it waits, as matching by sound does; the rest is fixed when the
                 // app is next opened on Wi-Fi.
-                if (!Net.unmetered(context)) {
+                if (!PlayPrefs.mayUseData(context)) {
                     val left = synchronized(waiting) { waiting.size.also { waiting.clear() } }
                     if (left > 0) {
                         waitingForWifi = true

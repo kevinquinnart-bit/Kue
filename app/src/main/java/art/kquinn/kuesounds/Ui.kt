@@ -4006,6 +4006,7 @@ object Ui {
         KueSettings.Place("privacy", "Privacy and storage", "What leaves this phone", "What leaves this phone"),
         KueSettings.Place("privacy", "Privacy and storage", null, "Device permissions"),
         KueSettings.Place("app", "Music and playback", "Fix your music files", "Fix files by itself"),
+        KueSettings.Place("app", "Music and playback", "Fix your music files", "Use mobile data"),
         KueSettings.Place("kue", "Your Kue apps", null, "KueTV"),
         KueSettings.Place("kue", "Your Kue apps", null, "KueVault"),
         KueSettings.Place("help", "Help and about", "Version and updates", "Version"),
@@ -4117,6 +4118,13 @@ object Ui {
                 KueSettings.Section("Fix your music files", sectionOpen("app|Fix your music files"), look, { flip("app|Fix your music files") }, note = fixNote) {
                     var auto by remember { mutableStateOf(PlayPrefs.autoFix) }
                     KueSettings.Toggle("Fix files by itself", if (auto) "What KueSounds finds is written into your files as it goes." else "Nothing is written until you choose it: Check by hand, or tick the AI's answers.", auto, look) { auto = it; PlayPrefs.autoFix = it }
+                    var mobile by remember { mutableStateOf(PlayPrefs.fixOnMobile) }
+                    KueSettings.Toggle(
+                        "Use mobile data",
+                        if (mobile) "Fixing files, matching by sound and finding singles go ahead away from Wi-Fi. Fixing a song moves the whole song down and back up."
+                        else "Fixing files, matching by sound and finding singles wait for Wi-Fi.",
+                        mobile, look,
+                    ) { mobile = it; PlayPrefs.fixOnMobile = it }
                     MusicSteps(view, go)
                 }
                 // The tools apart from the fixing steps (Kevin, 27 November 2026: "separate library tools").

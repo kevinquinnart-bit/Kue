@@ -762,7 +762,7 @@ object Scanner {
             d.tracks.filter { Library.sortName(it.artist) == Library.sortName(Library.UNKNOWN_ARTIST) || it.artist.isBlank() }
         val todo = missed.distinctBy { it.id }.filter { it.id !in d.soundChecked }
         if (todo.isEmpty()) return false
-        if (!Net.unmetered(app)) { note("matching by sound waits for Wi-Fi: " + todo.size + " songs"); waitingForWifi = true; return false }
+        if (!PlayPrefs.mayUseData(app)) { note("matching by sound waits for Wi-Fi: " + todo.size + " songs"); waitingForWifi = true; return false }
         note("matching by sound: " + todo.size + " songs")
         val best = HashMap<String, SoundMatch.Found>()
         var failsInRow = 0
@@ -1045,7 +1045,7 @@ object Scanner {
             val rest = data.tracks.filter { !it.singleChecked }
             var singles = 0
             rest.forEachIndexed { i, t ->
-                if (!Net.unmetered(app)) {
+                if (!PlayPrefs.mayUseData(app)) {
                     note("looking for singles waits for Wi-Fi")
                     waitingForWifi = true
                     save()

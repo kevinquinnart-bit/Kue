@@ -125,11 +125,11 @@ class MainActivity : ComponentActivity() {
         }
         signedIn = Google.signedIn
         // Unfinished: song details or album lookups still to do, or (on Wi-Fi) singles still to look for.
-        val wifi = Net.unmetered(this)
+        val wifi = PlayPrefs.mayUseData(this)
         val unfinished = Scanner.data.tracks.any { !it.tagged || !it.checked || (wifi && !it.singleChecked) }
         if (signedIn && Net.online(this) && (Scanner.data.tracks.isEmpty() || unfinished || System.currentTimeMillis() - Scanner.data.scannedAt > 6 * 60 * 60 * 1000L)) {
             Scanner.scan()
-        } else if (signedIn && Net.unmetered(this) && PlayPrefs.autoFix && Google.canEdit && !Fixer.running) {
+        } else if (signedIn && PlayPrefs.mayUseData(this) && PlayPrefs.autoFix && Google.canEdit && !Fixer.running) {
             // Files left to fix when the phone went off Wi-Fi (fixing waits for Wi-Fi): carried on now it is back.
             Fixer.queueAll(Library.albums(Scanner.data.tracks))
             if (Fixer.hasWork) runCatching { WorkService.start(this) }
