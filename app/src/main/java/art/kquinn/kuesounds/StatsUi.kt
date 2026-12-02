@@ -60,6 +60,8 @@ object StatsUi {
                 return@Column
             }
             val top = lines.first().plays.coerceAtLeast(1)
+            // The top three on a podium, rising in turn (the motion library's podium, Kevin 2 December 2026).
+            if (lines.size >= 3) androidx.compose.runtime.key(part) { Motion.Podium(lines.take(3).map { it.name to it.plays }) }
             // Each row keeps its place in the list by what it is, so a new time span moves rows to their new places
             // (motion 14) and their play counts roll (motion 7); a new list (Songs, Artists, Genres) comes in a row
             // at a time (motion 13) with its counts counting up (6) and bars growing (4).

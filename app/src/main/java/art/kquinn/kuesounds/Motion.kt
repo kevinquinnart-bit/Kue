@@ -67,6 +67,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -449,6 +458,181 @@ object Motion {
                 model = model, contentDescription = null, contentScale = contentScale, modifier = Modifier.matchParentSize(),
                 onSuccess = { loaded = true }, onError = { loaded = true },
             )
+        }
+    }
+
+    /**
+     * Library no. 63, the answer half: words sharpen out of a blur and lift 8 dp into place (0.5s), when first shown or
+     * when [key] changes. [from] is how see-through they start (0 for an answer arriving, more for a karaoke line).
+     */
+    fun Modifier.sharpenIn(key: Any?, delayMs: Int = 0, from: Float = 0f): Modifier = composed {
+        val still = still()
+        val a = remember(key) { Animatable(if (still) 1f else 0f) }
+        LaunchedEffect(key) {
+            if (!still) { delay(delayMs.toLong()); a.animateTo(1f, tween(500, easing = easeOutCubic)) }
+        }
+        val lift = with(LocalDensity.current) { 8.dp.toPx() }
+        blur(((1f - a.value) * 8f).dp, BlurredEdgeTreatment.Unbounded)
+            .graphicsLayer { alpha = from + (1f - from) * a.value; translationY = (1f - a.value) * lift }
+    }
+
+    private val overshoot = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+
+    /** Library no. 74, "Pop in with a bounce": grows from small, overshoots a touch and settles (0.55s), when [key] changes. */
+    fun Modifier.popIn(key: Any?, delayMs: Int = 0): Modifier = composed {
+        val still = still()
+        val a = remember(key) { Animatable(if (still) 1f else 0f) }
+        LaunchedEffect(key) {
+            if (!still) { delay(delayMs.toLong()); a.animateTo(1f, tween(550, easing = overshoot)) }
+        }
+        graphicsLayer { val k = 0.3f + 0.7f * a.value; scaleX = k; scaleY = k; alpha = (a.value * 2.5f).coerceIn(0f, 1f) }
+    }
+
+    /**
+     * The library's live pulse: a ring grows out from behind and fades, again and again (1.6s), while [on]. For
+     * something new to look at, like an update ready.
+     */
+    fun Modifier.pingRing(on: Boolean, colour: Color = K.Accent, corner: Dp = 14.dp): Modifier = composed {
+        if (!on || still()) return@composed Modifier
+        val t by rememberInfiniteTransition(label = "ping").animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = easeOutCubic)), label = "pingT")
+        drawBehind {
+            val grow = 9.dp.toPx() * t
+            drawRoundRect(
+                colour.copy(alpha = (1f - t) * 0.7f), topLeft = Offset(-grow, -grow), size = Size(size.width + grow * 2f, size.height + grow * 2f),
+                cornerRadius = CornerRadius(corner.toPx() + grow), style = Stroke(2.dp.toPx()),
+            )
+        }
+    }
+
+    /** Library no. 66, "Shake on a wrong move": side to side, settling, over about 0.4s, each time [times] goes up. */
+    fun Modifier.shake(times: Int): Modifier = composed {
+        val still = still()
+        val x = remember { Animatable(0f) }
+        LaunchedEffect(times) {
+            if (times > 0 && !still) for (v in listOf(-9f, 8f, -6f, 4f, -2f, 0f)) x.animateTo(v, tween(70))
+        }
+        graphicsLayer { translationX = x.value.dp.toPx() }
+    }
+
+    /** The library's shine: a band of light passes over once (0.9s) each time [key] changes after it is first shown. */
+    fun Modifier.shine(key: Any?): Modifier = composed {
+        val still = still()
+        var last by remember { mutableStateOf(key) }
+        val t = remember { Animatable(1f) }
+        LaunchedEffect(key) {
+            if (key == last) return@LaunchedEffect
+            last = key
+            if (still) return@LaunchedEffect
+            t.snapTo(0f)
+            t.animateTo(1f, tween(900, easing = easeOutCubic))
+        }
+        drawWithContent {
+            drawContent()
+            if (t.value < 1f) {
+                val w = size.width
+                val x = -w * 0.6f + w * 2.2f * t.value
+                drawRect(
+                    Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.38f), Color.Transparent), start = Offset(x, 0f), end = Offset(x + w * 0.45f, size.height)),
+                )
+            }
+        }
+    }
+
+    /** Library no. 70, "Rows slide in from the left": in from 18 dp to the left, crisply (0.5s), when [play]. */
+    fun Modifier.slideFromLeft(play: Boolean): Modifier = composed {
+        val still = still()
+        val a = remember { Animatable(if (play && !still) 0f else 1f) }
+        LaunchedEffect(Unit) { if (play && !still) a.animateTo(1f, tween(500, easing = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f))) }
+        val far = with(LocalDensity.current) { 18.dp.toPx() }
+        graphicsLayer { alpha = a.value; translationX = -(1f - a.value) * far }
+    }
+
+    /**
+     * Library "Liquid fill": a round gauge that fills like a glass to [fraction] (1.6s), with a moving surface, and the
+     * share in the middle.
+     */
+    @Composable
+    fun LiquidCircle(fraction: Float, middle: String, size: Dp = 96.dp) {
+        val still = still()
+        val level = remember { Animatable(if (still) fraction else 0f) }
+        LaunchedEffect(fraction) { if (still) level.snapTo(fraction) else level.animateTo(fraction.coerceIn(0f, 1f), tween(1600, easing = CubicBezierEasing(0.3f, 1f, 0.4f, 1f))) }
+        val wave = if (still) 0f else rememberInfiniteTransition(label = "wave").animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = androidx.compose.animation.core.LinearEasing)), label = "waveT").value
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.matchParentSize().clip(CircleShape)) {
+                drawRect(K.Raised)
+                val top = this.size.height * (1f - level.value)
+                val amp = 4.dp.toPx()
+                val w = this.size.width
+                val path = Path().apply {
+                    moveTo(0f, this@Canvas.size.height)
+                    var x = 0f
+                    lineTo(0f, top)
+                    while (x <= w) {
+                        lineTo(x, top + amp * kotlin.math.sin(((x / w) * 2f + wave * 2f) * Math.PI.toFloat()))
+                        x += 4f
+                    }
+                    lineTo(w, this@Canvas.size.height)
+                    close()
+                }
+                drawPath(path, K.KueBlue)
+            }
+            Box(Modifier.matchParentSize().border(3.dp, K.KueBlue, CircleShape))
+            Ui.Words(middle, 18, K.Ink, bold = true)
+        }
+    }
+
+    /**
+     * Library "Podium rising": the top three as columns rising in turn (first in the middle, tallest), each with its
+     * name and count under it. [top] is name and count, best first.
+     */
+    @Composable
+    fun Podium(top: List<Pair<String, Int>>) {
+        if (top.isEmpty()) return
+        val order = listOf(1, 0, 2).filter { it < top.size }
+        val heights = mapOf(0 to 96.dp, 1 to 70.dp, 2 to 52.dp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+            order.forEachIndexed { turn, place ->
+                val (name, plays) = top[place]
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Ui.Words(name, 13, bold = true, lines = 2)
+                    Ui.Words(String.format(java.util.Locale.UK, "%,d", counted(plays)) + " plays", 12, K.Soft)
+                    Spacer(Modifier.height(6.dp))
+                    val still = still()
+                    val rise = remember { Animatable(if (still) 1f else 0f) }
+                    LaunchedEffect(Unit) { if (!still) { delay(120L * turn); rise.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 300f)) } }
+                    val h = heights.getValue(place)
+                    Box(Modifier.fillMaxWidth().height(h), contentAlignment = Alignment.BottomCenter) {
+                        Box(
+                            Modifier.fillMaxWidth().fillMaxHeight(rise.value.coerceIn(0f, 1.1f).coerceAtMost(1f)).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                                .background(if (place == 0) K.Accent else K.Raised),
+                            contentAlignment = Alignment.TopCenter,
+                        ) { Ui.Words((place + 1).toString(), 18, if (place == 0) K.Page else K.Ink, bold = true, modifier = Modifier.padding(top = 6.dp)) }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Grows into place as its page opens: from a little smaller and paler, with a spring (about 0.4s). */
+    fun Modifier.growIn(): Modifier = composed {
+        val still = still()
+        val a = remember { Animatable(if (still) 1f else 0f) }
+        LaunchedEffect(Unit) { if (!still) a.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 300f)) }
+        graphicsLayer { val k = 0.6f + 0.4f * a.value; scaleX = k; scaleY = k; alpha = 0.3f + 0.7f * a.value.coerceIn(0f, 1f) }
+    }
+
+    /** Library "Flip card": tap to turn it over (0.5s) and see what is on the back; tap again to turn it back. */
+    @Composable
+    fun FlipCard(modifier: Modifier, front: @Composable () -> Unit, back: @Composable () -> Unit) {
+        val still = still()
+        var over by remember { mutableStateOf(false) }
+        val turn by androidx.compose.animation.core.animateFloatAsState(if (over) 180f else 0f, if (still) snap() else tween(500, easing = easeOutCubic), label = "flip")
+        Box(
+            modifier.graphicsLayer { rotationY = turn; cameraDistance = 12f * density }.clickable(onClickLabel = if (over) "Turn back to the cover" else "Turn over for details") { over = !over },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (turn <= 90f) front()
+            else Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) { back() }
         }
     }
 }

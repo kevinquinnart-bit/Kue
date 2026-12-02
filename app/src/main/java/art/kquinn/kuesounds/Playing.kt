@@ -423,13 +423,13 @@ object Playing {
     }
 
     /** What is lined up to play: each item's place, name and artist, and which one is playing (Up next). */
-    data class Lined(val index: Int, val title: String, val artist: String, val now: Boolean)
+    data class Lined(val index: Int, val title: String, val artist: String, val now: Boolean, val id: String = "")
 
     fun queue(): List<Lined> {
         val c = controller ?: return emptyList()
         return (0 until c.mediaItemCount).map { i ->
             val m = c.getMediaItemAt(i).mediaMetadata
-            Lined(i, m.title?.toString().orEmpty(), m.artist?.toString().orEmpty(), i == c.currentMediaItemIndex)
+            Lined(i, m.title?.toString().orEmpty(), m.artist?.toString().orEmpty(), i == c.currentMediaItemIndex, c.getMediaItemAt(i).mediaId)
         }
     }
 

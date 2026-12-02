@@ -647,6 +647,7 @@ object Ui {
         }
     }
 
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     @Composable
     private fun Home(albums: List<Album>, artists: List<Artist>, songs: List<Track>, go: (Screen) -> Unit) {
         // Opens on the part chosen in Settings (CloudPlayer's "default screen").
@@ -759,7 +760,12 @@ object Ui {
                 }
                 Status(go)
             }
-            Box(Modifier.weight(1f)) {
+            // Pull down on a music list to look for new music (the motion library's pull to refresh, Kevin 2 December
+            // 2026). The spinner shows a moment; the look itself is shown in the line above, as before.
+            var pulled by remember { mutableStateOf(false) }
+            LaunchedEffect(pulled) { if (pulled) { delay(1200); pulled = false } }
+            val pullable = !landing && query.isBlank() && tab in listOf(Tab.ALBUMS, Tab.SONGS, Tab.ARTISTS, Tab.GENRES, Tab.COMPOSERS) && Scanner.data.tracks.isNotEmpty()
+            val part: @Composable () -> Unit = {
                 when {
                     landing && query.isBlank() -> Landing(go) { enter(it) }
                     // Podcasts don't need any music in the Drive.
@@ -792,6 +798,10 @@ object Ui {
                     else -> FolderList(null, Scanner.data, go)
                 }
             }
+            if (pullable) androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                isRefreshing = pulled, onRefresh = { pulled = true; if (!Scanner.running) Scanner.scan() }, modifier = Modifier.weight(1f),
+            ) { part() }
+            else Box(Modifier.weight(1f)) { part() }
         }
     }
 
@@ -1076,7 +1086,8 @@ object Ui {
                     15, lines = 3, modifier = Modifier.weight(1f),
                 )
                 if (updating.isEmpty()) {
-                    Button("Update", modifier = Modifier.height(44.dp)) {
+                    // A ring keeps growing out of the button until it is tapped (the library's live pulse, Kevin 2 December 2026).
+                    Button("Update", modifier = with(Motion) { Modifier.pingRing(true, corner = 22.dp) }.height(44.dp)) {
                         if (!Updates.mayInstall(context)) {
                             Updates.openInstallPermission(context)
                         } else if (!Updates.mayReopen(context) && !Updates.askedReopen(context)) {
@@ -1421,7 +1432,7 @@ object Ui {
 
     @Composable
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-    private fun AlbumGrid(albums: List<Album>, go: (Screen) -> Unit, itemLook: Modifier = Modifier, header: (@Composable () -> Unit)? = null) {
+    private fun AlbumGrid(albums: List<Album>, go: (Screen) -> Unit, itemLook: Modifier = Modifier, state: androidx.compose.foundation.lazy.grid.LazyGridState? = null, header: (@Composable () -> Unit)? = null) {
         // Hold an album: play, queue, add to a playlist, save to the phone, fix its files, go to its artist.
         var heldAlbum by remember { mutableStateOf<Album?>(null) }
         heldAlbum?.let { al -> AlbumBox(al, go) { heldAlbum = null } }
@@ -1431,6 +1442,7 @@ object Ui {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier.fillMaxSize(),
+            state = state ?: androidx.compose.foundation.lazy.grid.rememberLazyGridState(),
         ) {
             if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
             items(albums, key = { it.key }) { al ->
@@ -2453,7 +2465,25 @@ object Ui {
                     TopBack(back)
                     Spacer(Modifier.height(12.dp))
                     val k = if (still) 0f else (scrolled / with(density) { 260.dp.toPx() }).coerceIn(0f, 1f)
-                    Cover(Scanner.artFor(al), Modifier.size(220.dp).graphicsLayer { scaleX = 1f - 0.25f * k; scaleY = 1f - 0.25f * k; alpha = 1f - 0.6f * k; translationY = 40f * k }, corner = 18.dp, glyphSize = 72.dp)
+                    // Tap the cover to turn it over for the album's details (the motion library's flip card, 2 December 2026).
+                    Motion.FlipCard(
+                        Modifier.size(220.dp).graphicsLayer { scaleX = 1f - 0.25f * k; scaleY = 1f - 0.25f * k; alpha = 1f - 0.6f * k; translationY = 40f * k },
+                        front = { Cover(Scanner.artFor(al), Modifier.fillMaxSize(), corner = 18.dp, glyphSize = 72.dp) },
+                        back = {
+                            val kinds = remember(al) { al.tracks.map { Library.shownGenre(it, Scanner.data) }.filter { it.isNotBlank() }.distinct() }
+                            Column(
+                                Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(K.Raised).border(1.dp, K.Accent, RoundedCornerShape(18.dp)).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Words(al.title, 16, bold = true, lines = 3)
+                                Words(al.artist, 14, K.Soft, lines = 2)
+                                if (al.year > 0) Words(al.year.toString(), 14)
+                                Words(count(al.tracks.size, "song") + " · " + BookUi.lengthWords(al.tracks.sumOf { it.durationMs }).ifEmpty { "length not known" }, 13, K.Soft)
+                                if (kinds.isNotEmpty()) Words(kinds.joinToString(" · "), 13, K.Accent, lines = 2)
+                                Words("Tap to turn back", 11, K.Soft)
+                            }
+                        },
+                    )
                     Spacer(Modifier.height(14.dp))
                     Words(al.title, 22, bold = true, lines = 2, centre = true)
                     val bits = listOfNotNull(al.artist, al.year.takeIf { it > 0 }?.toString(), count(al.tracks.size, "song"))
@@ -2926,12 +2956,20 @@ object Ui {
     @Composable
     private fun ArtistPage(a: Artist, back: () -> Unit, go: (Screen) -> Unit) {
         val all = remember(a) { a.albums.flatMap { it.tracks } }
-        AlbumGrid(a.albums, go) {
+        // Header shrinks as you scroll, as on an album's page (motion library, Kevin 2 December 2026).
+        val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+        val still = Motion.still()
+        val scrolled by remember { androidx.compose.runtime.derivedStateOf { if (gridState.firstVisibleItemIndex > 0) 10_000 else gridState.firstVisibleItemScrollOffset } }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val photo = Scanner.artistPicture(a.name) ?: a.albums.firstNotNullOfOrNull { Scanner.artFor(it) }
+        Box(Modifier.fillMaxSize()) {
+        AlbumGrid(a.albums, go, state = gridState) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TopBack(back)
                 // Their photo when one was found (Kevin, 25 November 2026), round, beside their name.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Cover(Scanner.artistPicture(a.name) ?: a.albums.firstNotNullOfOrNull { Scanner.artFor(it) }, Modifier.size(96.dp), glyphSize = 40.dp, glyph = Glyph.PERSON, round = true)
+                    val k = if (still) 0f else (scrolled / with(density) { 160.dp.toPx() }).coerceIn(0f, 1f)
+                    Cover(photo, Modifier.size(96.dp).graphicsLayer { scaleX = 1f - 0.25f * k; scaleY = 1f - 0.25f * k; alpha = 1f - 0.6f * k }, glyphSize = 40.dp, glyph = Glyph.PERSON, round = true)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Words(a.name, 24, bold = true, lines = 2)
@@ -2944,6 +2982,19 @@ object Ui {
                 }
                 Spacer(Modifier.height(4.dp))
             }
+        }
+        // The slim bar: back, their small photo and name, once the big header has mostly gone.
+        val bar = if (still) (if (scrolled > with(density) { 240.dp.toPx() }) 1f else 0f) else ((scrolled - with(density) { 180.dp.toPx() }) / with(density) { 100.dp.toPx() }).coerceIn(0f, 1f)
+        if (bar > 0f) Row(
+            Modifier.fillMaxWidth().graphicsLayer { alpha = bar; translationY = -12f * (1f - bar) }.background(K.Page).padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RoundButton(Glyph.BACK, "Back", onClick = back)
+            Spacer(Modifier.width(12.dp))
+            Cover(photo, Modifier.size(40.dp), glyphSize = 20.dp, glyph = Glyph.PERSON, round = true)
+            Spacer(Modifier.width(12.dp))
+            Words(a.name, 16, bold = true, lines = 2, modifier = Modifier.weight(1f))
+        }
         }
     }
 
@@ -3096,6 +3147,8 @@ object Ui {
                                 }
                             },
                         )
+                        // The cover grows into place as Now Playing opens (motion library, Kevin 2 December 2026).
+                        .then(with(Motion) { Modifier.growIn() })
                         .graphicsLayer { translationX = slide.value; alpha = 1f - (kotlin.math.abs(slide.value) / (size.width * 1.4f)).coerceIn(0f, 0.6f) }
                         // A soft shadow and the thin Kue edge set the cover and the rolling words apart from the song's
                         // name below (Kevin, 27 November 2026).
@@ -3393,7 +3446,8 @@ object Ui {
                             color = if (on) K.Accent else if (i < now) Color.White.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.9f),
                             fontSize = if (on) 28.sp else 21.sp, fontFamily = K.Poppins, textAlign = TextAlign.Center,
                             fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, lineHeight = if (on) 34.sp else 28.sp,
-                            modifier = Modifier.fillMaxWidth(),
+                            // The line being sung sharpens out of a blur as it comes up (motion library no. 63, 2 December 2026).
+                            modifier = Modifier.fillMaxWidth().then(if (on) with(Motion) { Modifier.sharpenIn(i, from = 0.4f) } else Modifier),
                         )
                     }
                 }
@@ -3450,8 +3504,9 @@ object Ui {
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
             ) { KueSettings.Icon(icon, 24.dp, if (main) K.Page else K.Ink, SongIcons.lineFor(icon, 2f)) }
+            // The number pops in with a small bounce when it changes (motion library no. 74, Kevin 2 December 2026).
             if (badge.isNotEmpty()) Box(
-                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-8).dp).clip(RoundedCornerShape(9.dp)).background(if (main) K.Page else K.Accent)
+                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-8).dp).then(with(Motion) { Modifier.popIn(badge) }).clip(RoundedCornerShape(9.dp)).background(if (main) K.Page else K.Accent)
                     .border(1.dp, K.Accent, RoundedCornerShape(9.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
             ) { androidx.compose.material3.Text(badge, color = if (main) K.Accent else K.Page, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
         }
@@ -3475,6 +3530,8 @@ object Ui {
     @Composable
     private fun UpNext(onClose: () -> Unit) {
         var lined by remember { mutableStateOf(Playing.queue()) }
+        val seenInLine = remember { lined.map { it.id + "|" + it.title }.toMutableSet() }
+        val lineOpened = remember { System.currentTimeMillis() }
         var saving by remember { mutableStateOf(false) }
         var name by remember { mutableStateOf("") }
         var sureClear by remember { mutableStateOf(false) }
@@ -3507,7 +3564,11 @@ object Ui {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), state = list) {
                     items(lined, key = { it.index.toString() + it.title }) { q ->
                         var dragged by remember(q.index) { mutableFloatStateOf(0f) }
+                        // A song added while Up next is open slides in from the left (motion library no. 70, 2 December 2026).
+                        val fresh = remember(q.id, q.title) { (q.id + "|" + q.title) !in seenInLine && System.currentTimeMillis() - lineOpened > 800 }
+                        seenInLine.add(q.id + "|" + q.title)
                         // Swipe a song left to take it out (motion library no. 46, Kevin 2 December 2026); the cross stays too.
+                        Box(with(Motion) { Modifier.slideFromLeft(fresh) }) {
                         Motion.SwipeRow(enabled = !q.now, label = "Take out", onGone = { Playing.removeAt(q.index); lined = Playing.queue() }) {
                         Row(
                             Modifier.fillMaxWidth().height(rowHeight).graphicsLayer { translationY = dragged }
@@ -3537,6 +3598,7 @@ object Ui {
                             if (!q.now) Box(Modifier.size(40.dp).clickable(onClickLabel = "Take it out") { Playing.removeAt(q.index); lined = Playing.queue() }, contentAlignment = Alignment.Center) {
                                 KueSettings.Icon(KueSettings.Icons.CROSS, 18.dp, K.Soft, 2.2f)
                             }
+                        }
                         }
                         }
                     }
@@ -4008,7 +4070,8 @@ object Ui {
                         .background(if (state == WAITING) K.Page else K.Accent),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (state == DONE) KueSettings.Icon(KueSettings.Icons.TICK, 16.dp, K.Page, 2.6f) else Words(number.toString(), 14, if (state == WAITING) K.Soft else K.Page, bold = true)
+                    // A finished step's tick draws itself (motion library no. 60, Kevin 2 December 2026).
+                    if (state == DONE) Motion.DrawnTick(18.dp, K.Page, 2.6.dp) else Words(number.toString(), 14, if (state == WAITING) K.Soft else K.Page, bold = true)
                 }
             }
             Column(Modifier.weight(1f).padding(end = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -4360,7 +4423,21 @@ object Ui {
                 open == "privacy", look, { toggle("privacy") },
             ) {
                 KueSettings.Section("Space on this phone", sectionOpen("privacy|Space on this phone"), look, { flip("privacy|Space on this phone") }) {
-                    Words(count(saved.size, "song") + " saved · " + String.format("%.1f", bytes / 1_000_000_000.0) + " GB", 17)
+                    // How full the room for saved songs is, as a glass filling (the motion library's liquid fill, 2 December
+                    // 2026): of the limit when one is set, else of the phone's free space plus what is saved.
+                    @Suppress("UNUSED_VARIABLE") val seenRoom = PlayPrefs.changes
+                    val room = remember(bytes, PlayPrefs.saveLimitMb) {
+                        if (PlayPrefs.saveLimitMb > 0) PlayPrefs.saveLimitMb * 1_000_000L
+                        else bytes + runCatching { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes }.getOrDefault(0L)
+                    }.coerceAtLeast(1L)
+                    val share = (bytes.toFloat() / room).coerceIn(0f, 1f)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Motion.LiquidCircle(share, (if (share > 0f && share < 0.01f) "<1" else kotlin.math.round(share * 100).toInt().toString()) + "%")
+                        Column(Modifier.weight(1f)) {
+                            Words(count(saved.size, "song") + " saved · " + String.format("%.1f", bytes / 1_000_000_000.0) + " GB", 17)
+                            Words(if (PlayPrefs.saveLimitMb > 0) "of the " + String.format("%.0f", PlayPrefs.saveLimitMb / 1000.0) + " GB room you set" else "of the room left on this phone", 13, K.Soft)
+                        }
+                    }
                     // Saved songs kept small (Kevin, 26 November 2026: offline with very little storage).
                     @Suppress("UNUSED_VARIABLE") val seenSave = PlayPrefs.changes
                     KueSettings.Choices("Saved songs kept", listOf("As they are", "Small", "Smallest"), PlayPrefs.saveSize, look) { PlayPrefs.saveSize = it }

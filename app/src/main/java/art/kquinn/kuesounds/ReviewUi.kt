@@ -506,6 +506,7 @@ object ReviewUi {
         val ticked = remember(list) { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { list.forEach { (i, l) -> put(i.songs.first().id, AiSort.tickedAtFirst(i, l)) } } }
         var open by remember { mutableStateOf<Item?>(null) }
         open?.let { i -> FixByHandUi.Page(i.songs, if (i.songs.size == 1) null else i.album, i.why) { open = null } }
+        val openedAt = remember { System.currentTimeMillis() }
             // Tick all and Save are two icons beside the words, not big buttons at the foot (Kevin, 29 November
             // 2026, picture: "Remove text buttons & put icons instead", drawn at the top right of these words).
             val count = ticked.count { it.value }
@@ -561,8 +562,9 @@ object ReviewUi {
                     val t = item.songs.first()
                     val id = t.id
                     val on = ticked[id] == true
+                    // Each answer sharpens out of a blur in turn as the list opens (motion library no. 63, 2 December 2026).
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised)
+                        Modifier.then(if (System.currentTimeMillis() - openedAt < 1_500) with(Motion) { Modifier.sharpenIn(id, delayMs = 60 * n.coerceAtMost(8)) } else Modifier).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised)
                             .border(1.dp, if (on) K.Accent else K.Edge, RoundedCornerShape(12.dp)).clickable { open = item }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

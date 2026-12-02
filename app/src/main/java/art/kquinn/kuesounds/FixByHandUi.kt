@@ -264,7 +264,8 @@ object FixByHandUi {
                     contentAlignment = Alignment.Center,
                 ) {
                     val shape = RoundedCornerShape(16.dp)
-                    Box(Modifier.size(240.dp).clip(shape).background(K.Panel).then(if (cover != null) Modifier.border(3.dp, K.Accent, shape) else Modifier)) {
+                    // A band of light passes over a new cover the moment it is put in (the library's shine, 2 December 2026).
+                    Box(Modifier.size(240.dp).clip(shape).background(K.Panel).then(if (cover != null) Modifier.border(3.dp, K.Accent, shape) else Modifier).then(with(Motion) { Modifier.shine(cover?.let { System.identityHashCode(it) }) })) {
                         val m = Modifier.fillMaxSize()
                         when {
                             cover != null -> AsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = m)
@@ -570,8 +571,10 @@ object FixByHandUi {
         }
         link?.let { l ->
             Ui.Words("Paste the link to a picture, or to a page with it (Wikipedia, a shop):", 13, K.Soft)
+            // The box shakes when its link gives nothing (motion library no. 66, Kevin 2 December 2026).
+            var linkShakes by remember { mutableStateOf(0) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) { Field(l) { link = it; linkSaying = "" } }
+                Box(Modifier.weight(1f).then(with(Motion) { Modifier.shake(linkShakes) })) { Field(l) { link = it; linkSaying = "" } }
                 Ui.Button("Use", modifier = Modifier.height(52.dp)) {
                     if (linkBusy) return@Button
                     val got = l
@@ -580,7 +583,7 @@ object FixByHandUi {
                     scope.launch {
                         val b = withContext(Dispatchers.IO) { Covers.pictureFromLink(got) }
                         linkBusy = false
-                        if (b == null) linkSaying = Covers.linkTrouble.ifBlank { "No picture came from that link." }
+                        if (b == null) { linkSaying = Covers.linkTrouble.ifBlank { "No picture came from that link." }; linkShakes++ }
                         else { link = null; onPicture(b, "the link") }
                     }
                 }
