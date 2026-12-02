@@ -487,94 +487,104 @@ object ReviewUi {
      */
     @Composable
     fun AiAnswers(items: List<Item>, onClose: () -> Unit) {
-        val context = LocalContext.current
-        val list = remember(items) { AiSort.answersFor(items).filter { it.second != null }.map { it.first to it.second!! } }
-        val ticked = remember(list) { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { list.forEach { (i, l) -> put(i.songs.first().id, AiSort.tickedAtFirst(i, l)) } } }
-        var open by remember { mutableStateOf<Item?>(null) }
-        open?.let { i -> FixByHandUi.Page(i.songs, if (i.songs.size == 1) null else i.album, i.why) { open = null } }
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("The AI's answers", Ui.look, onClose = onClose)
-                // Tick all and Save are two icons beside the words, not big buttons at the foot (Kevin, 29 November
-                // 2026, picture: "Remove text buttons & put icons instead", drawn at the top right of these words).
-                val count = ticked.count { it.value }
-                val all = list.isNotEmpty() && count == list.size
-                // Nothing left to look over: say so, not an empty page (Kevin, 29 November 2026: "text to say all
-                // cleared or similar").
-                if (list.isEmpty()) {
-                    Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Box(Modifier.size(72.dp).clip(RoundedCornerShape(36.dp)).background(K.Accent), contentAlignment = Alignment.Center) {
-                            KueSettings.Icon(KueSettings.Icons.TICK, 40.dp, K.Page, 3f)
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        Ui.Words("All cleared", 22, bold = true)
-                        Spacer(Modifier.height(6.dp))
-                        Ui.Words("Nothing from the AI is waiting for you to look over.", 15, K.Soft, lines = 2, centre = true)
+                AiAnswersBody(items, showEmpty = true, onSaved = onClose)
+            }
+        }
+    }
+
+    /**
+     * The AI's answers to tick and save, for a page of its own or under Fix with AI (Kevin, 2 December 2026: one page
+     * for the AI). With nothing waiting: "All cleared" when [showEmpty], else nothing.
+     */
+    @Composable
+    fun androidx.compose.foundation.layout.ColumnScope.AiAnswersBody(items: List<Item>, showEmpty: Boolean, onSaved: () -> Unit) {
+        val context = LocalContext.current
+        val list = remember(items, AiSort.lastResult, AiSort.done) { AiSort.answersFor(items).filter { it.second != null }.map { it.first to it.second!! } }
+        val ticked = remember(list) { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { list.forEach { (i, l) -> put(i.songs.first().id, AiSort.tickedAtFirst(i, l)) } } }
+        var open by remember { mutableStateOf<Item?>(null) }
+        open?.let { i -> FixByHandUi.Page(i.songs, if (i.songs.size == 1) null else i.album, i.why) { open = null } }
+            // Tick all and Save are two icons beside the words, not big buttons at the foot (Kevin, 29 November
+            // 2026, picture: "Remove text buttons & put icons instead", drawn at the top right of these words).
+            val count = ticked.count { it.value }
+            val all = list.isNotEmpty() && count == list.size
+            // Nothing left to look over: say so, not an empty page (Kevin, 29 November 2026: "text to say all
+            // cleared or similar").
+            if (list.isEmpty()) {
+                if (!showEmpty) return
+                Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Box(Modifier.size(72.dp).clip(RoundedCornerShape(36.dp)).background(K.Accent), contentAlignment = Alignment.Center) {
+                        KueSettings.Icon(KueSettings.Icons.TICK, 40.dp, K.Page, 3f)
                     }
-                    return@Column
+                    Spacer(Modifier.height(16.dp))
+                    Ui.Words("All cleared", 22, bold = true)
+                    Spacer(Modifier.height(6.dp))
+                    Ui.Words("Nothing from the AI is waiting for you to look over.", 15, K.Soft, lines = 2, centre = true)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Ui.Words("Untick any that are wrong, then save the rest. Tap one to change it by hand.", 14, K.Soft)
-                    }
-                    Spacer(Modifier.width(8.dp))
+                return
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Ui.Words("Untick any that are wrong, then save the rest. Tap one to change it by hand.", 14, K.Soft)
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (all) K.Accent else K.Raised)
+                        .border(1.dp, if (all) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                        .clickable(onClickLabel = if (all) "Untick all" else "Tick all") { list.forEach { ticked[it.first.songs.first().id] = !all } },
+                    contentAlignment = Alignment.Center,
+                ) { KueSettings.Icon(TICK_ALL, 24.dp, if (all) K.Page else K.Soft, 2f) }
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(44.dp)) {
                     Box(
-                        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (all) K.Accent else K.Raised)
-                            .border(1.dp, if (all) K.Accent else K.Edge, RoundedCornerShape(12.dp))
-                            .clickable(onClickLabel = if (all) "Untick all" else "Tick all") { list.forEach { ticked[it.first.songs.first().id] = !all } },
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(if (count > 0) K.Accent else K.Raised)
+                            .border(1.dp, if (count > 0) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                            .clickable(enabled = count > 0, onClickLabel = "Save the $count ticked") {
+                                AiSort.saveTicked(context, list.filter { ticked[it.first.songs.first().id] == true })
+                                onSaved()
+                            },
                         contentAlignment = Alignment.Center,
-                    ) { KueSettings.Icon(TICK_ALL, 24.dp, if (all) K.Page else K.Soft, 2f) }
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.size(44.dp)) {
-                        Box(
-                            Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(if (count > 0) K.Accent else K.Raised)
-                                .border(1.dp, if (count > 0) K.Accent else K.Edge, RoundedCornerShape(12.dp))
-                                .clickable(enabled = count > 0, onClickLabel = "Save the $count ticked") {
-                                    AiSort.saveTicked(context, list.filter { ticked[it.first.songs.first().id] == true })
-                                    onClose()
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) { KueSettings.Icon(SAVE, 24.dp, if (count > 0) K.Page else K.Soft, 2f) }
-                        // How many will be saved, on the corner of the icon.
-                        if (count > 0) Box(
-                            Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(20.dp).clip(RoundedCornerShape(10.dp)).background(K.Page)
-                                .border(1.dp, K.Accent, RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) { androidx.compose.material3.Text(if (count > 99) "99" else "$count", color = K.Accent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
-                    }
+                    ) { KueSettings.Icon(SAVE, 24.dp, if (count > 0) K.Page else K.Soft, 2f) }
+                    // How many will be saved, on the corner of the icon.
+                    if (count > 0) Box(
+                        Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(20.dp).clip(RoundedCornerShape(10.dp)).background(K.Page)
+                            .border(1.dp, K.Accent, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { androidx.compose.material3.Text(if (count > 99) "99" else "$count", color = K.Accent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
                 }
-                androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(list.size, key = { list[it].first.songs.first().id }) { n ->
-                        val (item, l) = list[n]
-                        val t = item.songs.first()
-                        val id = t.id
-                        val on = ticked[id] == true
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised)
-                                .border(1.dp, if (on) K.Accent else K.Edge, RoundedCornerShape(12.dp)).clickable { open = item }.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(Modifier.size(60.dp).clip(RoundedCornerShape(8.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
-                                if (l.small.isNotBlank() || l.big.isNotBlank()) AsyncImage(model = l.small.ifBlank { l.big }, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                else KueSettings.Icon(KueSettings.Icons.MUSIC, 22.dp, K.Soft, 2f)
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Ui.Words(if (item.album == null) l.title else l.album, 15, bold = true)
-                                Ui.Words(listOf(l.artist, if (item.album == null) l.album else "", l.year).filter { it.isNotBlank() }.joinToString(" · "), 13, K.Accent)
-                                Ui.Words("Now: " + (item.album ?: t.title) + " · " + t.artist, 12, K.Soft)
-                                // Why it starts unticked, so it can be seen (Kevin, 29 November 2026: "default unticked").
-                                AiSort.whyUnticked(item, l).takeIf { it.isNotEmpty() }?.let { Ui.Words(it, 12, K.Accent) }
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = if (on) "Untick" else "Tick") { ticked[id] = !on }, contentAlignment = Alignment.Center) {
-                                KueSettings.Icon(if (on) KueSettings.Icons.BOX_TICK else KueSettings.Icons.BOX, 26.dp, if (on) K.Accent else K.Soft, 2f)
-                            }
+            }
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(list.size, key = { list[it].first.songs.first().id }) { n ->
+                    val (item, l) = list[n]
+                    val t = item.songs.first()
+                    val id = t.id
+                    val on = ticked[id] == true
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised)
+                            .border(1.dp, if (on) K.Accent else K.Edge, RoundedCornerShape(12.dp)).clickable { open = item }.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(60.dp).clip(RoundedCornerShape(8.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
+                            if (l.small.isNotBlank() || l.big.isNotBlank()) AsyncImage(model = l.small.ifBlank { l.big }, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            else KueSettings.Icon(KueSettings.Icons.MUSIC, 22.dp, K.Soft, 2f)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Ui.Words(if (item.album == null) l.title else l.album, 15, bold = true)
+                            Ui.Words(listOf(l.artist, if (item.album == null) l.album else "", l.year).filter { it.isNotBlank() }.joinToString(" · "), 13, K.Accent)
+                            Ui.Words("Now: " + (item.album ?: t.title) + " · " + t.artist, 12, K.Soft)
+                            // Why it starts unticked, so it can be seen (Kevin, 29 November 2026: "default unticked").
+                            AiSort.whyUnticked(item, l).takeIf { it.isNotEmpty() }?.let { Ui.Words(it, 12, K.Accent) }
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = if (on) "Untick" else "Tick") { ticked[id] = !on }, contentAlignment = Alignment.Center) {
+                            KueSettings.Icon(if (on) KueSettings.Icons.BOX_TICK else KueSettings.Icons.BOX, 26.dp, if (on) K.Accent else K.Soft, 2f)
                         }
                     }
                 }
             }
-        }
     }
 
     /** Tick all: two boxes, the front one ticked. Drawn for Kue. */

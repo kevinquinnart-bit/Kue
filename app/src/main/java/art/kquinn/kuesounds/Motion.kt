@@ -42,6 +42,26 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -253,6 +273,107 @@ object Motion {
                 Modifier.align(Alignment.BottomStart).offset { IntOffset(x.value.roundToInt(), 0) }
                     .width(with(density) { w.value.toDp() }).height(3.dp).clip(RoundedCornerShape(2.dp)).background(K.Accent),
             )
+        }
+    }
+
+    // ---- From the Point Poacher motion library v4 (Kevin, 2 December 2026: "You decide") ----
+
+    /**
+     * Library no. 63, "Thinking, then the answer": three dots that bounce in turn while KueSounds works something out
+     * (each 1s, 0.15s apart, up 6 dp). Still dots when the phone stands still.
+     */
+    @Composable
+    fun ThinkingDots(colour: androidx.compose.ui.graphics.Color = K.Accent, dot: Dp = 7.dp) {
+        val still = still()
+        val loop = rememberInfiniteTransition(label = "dots")
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(dot * 3)) {
+            for (i in 0 until 3) {
+                val k by loop.animateFloat(
+                    0f, 1f,
+                    infiniteRepeatable(keyframes { durationMillis = 1000; 0f at 0; 1f at 300; 0f at 600; 0f at 1000 }, RepeatMode.Restart, StartOffset(150 * i)),
+                    label = "dot$i",
+                )
+                val lift = if (still) 0f else k
+                val px = with(LocalDensity.current) { 6.dp.toPx() }
+                Box(Modifier.graphicsLayer { translationY = -lift * px; alpha = 0.4f + 0.6f * (if (still) 1f else k) }.size(dot).clip(CircleShape).background(colour))
+            }
+        }
+    }
+
+    /** A tick that draws itself (library no. 60, "Button that confirms": 0.35s draw after a 0.2s pause, with a small pop). */
+    @Composable
+    fun DrawnTick(size: Dp, colour: androidx.compose.ui.graphics.Color, width: Dp = 3.dp) {
+        val still = still()
+        val draw = remember { Animatable(if (still) 1f else 0f) }
+        val pop = remember { Animatable(if (still) 1f else 0.6f) }
+        LaunchedEffect(Unit) {
+            if (still) return@LaunchedEffect
+            launch { pop.animateTo(1.18f, tween(270)); pop.animateTo(1f, tween(180)) }
+            delay(200)
+            draw.animateTo(1f, tween(350, easing = easeOutCubic))
+        }
+        Canvas(Modifier.size(size).graphicsLayer { scaleX = pop.value; scaleY = pop.value }) {
+            val u = this.size.minDimension / 24f
+            val whole = Path().apply { moveTo(5f * u, 12.5f * u); lineTo(10f * u, 17.5f * u); lineTo(19f * u, 7.5f * u) }
+            val m = PathMeasure().apply { setPath(whole, false) }
+            val part = Path()
+            m.getSegment(0f, m.length * draw.value, part, true)
+            drawPath(part, colour, style = Stroke(width.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+
+    /**
+     * Library no. 60, "Button that confirms": while it saves, the yellow button closes up round three bouncing dots;
+     * when it is done, a tick draws itself in it. [done] false while saving.
+     */
+    @Composable
+    fun SavingButton(label: String, done: Boolean) {
+        val still = still()
+        BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
+            val full = maxWidth
+            var shrink by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { shrink = true }
+            val w by animateDpAsState(if (shrink && !still) 52.dp else full, if (still) snap() else tween(260, easing = easeOutCubic), label = "saveW")
+            Box(Modifier.width(w).height(52.dp).clip(RoundedCornerShape(26.dp)).background(K.Accent), contentAlignment = Alignment.Center) {
+                when {
+                    done -> DrawnTick(26.dp, K.Page)
+                    still -> Ui.Words(label, 15, K.Page, bold = true)
+                    else -> ThinkingDots(K.Page, 6.dp)
+                }
+            }
+        }
+    }
+
+    /**
+     * Library no. 48, "Hold to confirm", for what can't be taken back: hold the button and it fills (0.9s); let go
+     * early and it drains back (0.3s); full, and [onDone] runs.
+     */
+    @Composable
+    fun HoldButton(label: String, onDone: () -> Unit) {
+        val still = still()
+        val fill = remember { Animatable(0f) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        Box(
+            Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(K.Raised).border(1.dp, K.Accent, RoundedCornerShape(14.dp))
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        val going = scope.launch {
+                            fill.animateTo(1f, tween(900, easing = androidx.compose.animation.core.LinearEasing))
+                            onDone()
+                            fill.snapTo(0f)
+                        }
+                        waitForUpOrCancellation()
+                        if (fill.value < 1f) {
+                            going.cancel()
+                            scope.launch { fill.animateTo(0f, tween(300)) }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(fill.value.coerceIn(0f, 1f)).background(K.Accent.copy(alpha = 0.55f)))
+            Ui.Words(label, 15, K.Ink, bold = true)
         }
     }
 }

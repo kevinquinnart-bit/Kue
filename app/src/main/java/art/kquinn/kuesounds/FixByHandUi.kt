@@ -40,6 +40,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jaudiotagger.tag.FieldKey
@@ -121,6 +122,7 @@ object FixByHandUi {
         var cover by remember { mutableStateOf<ByteArray?>(null) }
         var editing by remember { mutableStateOf<FieldKey?>(null) }
         var saving by remember { mutableStateOf(false) }
+        var savedTick by remember { mutableStateOf(false) }
         var saying by remember { mutableStateOf("") }
         var fixed by remember { mutableStateOf(false) }
         var heard by remember { mutableStateOf<Covers.Lookup?>(null) }
@@ -216,9 +218,9 @@ object FixByHandUi {
                         cover = null
                         editing = null
                         fixed = true
-                        // Saved: straight on to the final check of the file itself (Kevin, 27 November 2026: "close on
-                        // save and final check and submit page and then close again").
-                        if (pageOpen) onSaved()
+                        // Saved: the button draws its tick, then straight on to the final check of the file itself
+                        // (Kevin, 27 November 2026: "close on save and final check and submit page and then close again").
+                        if (pageOpen) { savedTick = true; delay(750); if (pageOpen) onSaved(); savedTick = false }
                     }
                     saying = said
                     saving = false
@@ -396,14 +398,15 @@ object FixByHandUi {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Save and Undo always (Kevin, 27 November 2026: It's right as it is and Not now struck out). Save with
                 // nothing changed keeps the file as it is, never asks about it again, and goes on to the check.
-                if (!saving) SaveRow(isAlbum, songs.size, canUndo = changed || cover != null, onSave = {
+                if (!saving && !savedTick) SaveRow(isAlbum, songs.size, canUndo = changed || cover != null, onSave = {
                     if (changed) save()
                     else { keyboard?.hide(); editing = null; Fixer.leaveAsItIs(songs); fixed = true; saying = "Kept as it is."; onSaved() }
                 }) {
                     was.forEach { (k, v) -> now[k] = v }
                     removed.clear(); cover = null; editing = null; pictureSaying = ""
                 }
-                if (saving) Busy(if (isAlbum) "Saving into " + songs.size + " files…" else "Saving into the file…")
+                // The Save button closes up round bouncing dots while it saves, then draws a tick (library no. 60).
+                if (saving || savedTick) Motion.SavingButton(if (isAlbum) "Saving into " + songs.size + " files…" else "Saving into the file…", done = savedTick)
                 if (saying.isNotEmpty() && !fixed && !saving) Ui.Words(saying, 14, K.Accent)
                 extra?.invoke()
             }
@@ -488,7 +491,8 @@ object FixByHandUi {
     @Composable
     private fun Busy(text: String) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            androidx.compose.material3.CircularProgressIndicator(color = K.Accent, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
+            // Three dots bouncing in turn, the motion library's "thinking" (Kevin, 2 December 2026).
+            Motion.ThinkingDots()
             Ui.Words(text, 14, K.Accent, modifier = Modifier.weight(1f))
         }
     }

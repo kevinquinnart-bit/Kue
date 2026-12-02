@@ -1011,8 +1011,10 @@ object Ui {
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ActionTile(KueSettings.Icons.EDIT, "Check by hand", n(leftNow.total), true, Modifier.weight(1f)) { doing = "check" }
-                ActionTile(KueSettings.Icons.WEB, "Fix with AI: $pending not asked yet", if (pending > 0) n(pending) else "", false, Modifier.weight(1f)) { doing = "ai" }
-                if (answersWaiting > 0) ActionTile(KueSettings.Icons.TICK, "The AI's answers", n(answersWaiting), false, Modifier.weight(1f)) { doing = "answers" }
+                // One tile for the AI, its answers on the same page (Kevin, 2 December 2026): the number is the answers
+                // waiting to be looked over, or else the songs not asked about yet.
+                ActionTile(KueSettings.Icons.WEB, if (answersWaiting > 0) "Fix with AI: $answersWaiting answers to look over" else "Fix with AI: $pending not asked yet",
+                    if (answersWaiting > 0) n(answersWaiting) else if (pending > 0) n(pending) else "", false, Modifier.weight(1f)) { doing = "ai" }
                 if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review the changes", n(toReview.size), false, Modifier.weight(1f)) { doing = "review" }
                 ActionTile(KueSettings.Icons.GEAR, "Fix your music files, in Settings", "", false, Modifier.weight(1f)) { onClose(); settingsAt = "app|Fix your music files"; go(Screen.Settings) }
             }
@@ -2282,7 +2284,7 @@ object Ui {
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
                 KueSettings.PanelHeader("Fix with AI", look, onClose = onClose)
-                Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (changing) Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Short, one action at a time (Kevin, 29 November 2026: "word salad", "why 2 buttons"). The how-it-works
                     // words only while the key is being set up.
                     if (changing) {
@@ -2314,34 +2316,39 @@ object Ui {
                             }
                         }
                         if (keySaid.isNotEmpty()) Words(keySaid, 14, K.Accent)
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Words(AiSort.whose(k) + " key, ending " + k.takeLast(4) + if (keySaid == "The key works.") ". It works." else "", 14, K.Soft, modifier = Modifier.weight(1f))
-                            Words("Change", 14, K.Accent, bold = true, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { typed = ""; changing = true }.padding(8.dp))
-                        }
-                        if (AiSort.running) {
-                            Words(AiSort.status, 15, K.Accent)
-                            androidx.compose.material3.LinearProgressIndicator(
-                                progress = { if (AiSort.total == 0) 0f else AiSort.done.toFloat() / AiSort.total }, color = K.Accent, trackColor = K.Raised,
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                            )
-                            Words("It carries on with this closed and the screen off.", 13, K.Soft)
-                            Button("Stop", main = false, modifier = Modifier.fillMaxWidth()) { AiSort.stop() }
-                        } else {
-                            val n = remember(items, AiSort.lastResult) { AiSort.notAsked(items) }
-                            if (AiSort.lastResult.isNotEmpty()) Words(AiSort.lastResult, 15)
-                            // One button: the answers to look over, tick and save. What it wrote is ticked as reviewed in
-                            // Fix your music files › Review the changes, so it has no second button here.
-                            val waitingAnswers = remember(items, AiSort.lastResult) { AiSort.answersFor(items).count { it.second != null } }
-                            if (n > 0) Button("Fix the $n", icon = KueSettings.Icons.FIX, modifier = Modifier.fillMaxWidth()) { AiSort.queue(ctx, items) }
-                            else if (waitingAnswers > 0) {
-                                var looking by remember { mutableStateOf(false) }
-                                if (looking) ReviewUi.AiAnswers(items) { looking = false }
-                                Button("Look over the $waitingAnswers", icon = KueSettings.Icons.TICK, modifier = Modifier.fillMaxWidth()) { looking = true }
-                            }
-                        }
                     }
                     if (changing) Words("The key stays on this phone. When the day's free allowance is used up it stops and says so; tap Fix again the next day and it carries on.", 13, K.Soft)
+                }
+                // One page for the AI (Kevin, 2 December 2026: Fix with AI was a near-blank page and its answers a
+                // second one, "combine them"): the key, what it is doing, then its answers to tick and save, below.
+                if (!changing) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Words(AiSort.whose(k) + " key, ending " + k.takeLast(4) + if (keySaid == "The key works.") ". It works." else "", 14, K.Soft, modifier = Modifier.weight(1f))
+                        Words("Change", 14, K.Accent, bold = true, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { typed = ""; changing = true }.padding(8.dp))
+                    }
+                    if (AiSort.running) {
+                        // The motion library's "thinking": dots while the AI works (Kevin, 2 December 2026).
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Motion.ThinkingDots()
+                            Words(AiSort.status, 15, K.Accent, modifier = Modifier.weight(1f))
+                        }
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { if (AiSort.total == 0) 0f else AiSort.done.toFloat() / AiSort.total }, color = K.Accent, trackColor = K.Raised,
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        )
+                        Words("It carries on with this closed and the screen off.", 13, K.Soft)
+                        Button("Stop", main = false, modifier = Modifier.fillMaxWidth()) { AiSort.stop() }
+                    } else {
+                        val n = remember(items, AiSort.lastResult) { AiSort.notAsked(items) }
+                        if (AiSort.lastResult.isNotEmpty()) Words(AiSort.lastResult, 15)
+                        if (n > 0) Button("Fix the $n", icon = KueSettings.Icons.FIX, modifier = Modifier.fillMaxWidth()) { AiSort.queue(ctx, items) }
+                    }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    val notAskedNow = remember(items, AiSort.lastResult) { AiSort.notAsked(items) }
+                    val asking = AiSort.running || notAskedNow > 0
+                    with(ReviewUi) { AiAnswersBody(items, showEmpty = !asking, onSaved = onClose) }
                 }
             }
         }
@@ -3823,8 +3830,9 @@ object Ui {
                                 ActionTile(KueSettings.Icons.EDIT, "Check by hand", n(left), true, Modifier.weight(1f)) { checking = true }
                                 // How many the AI hasn't been asked about yet (Kevin, 29 November 2026: "needs number pending").
                                 val pending = remember(leftNow, AiSort.lastResult, AiSort.running, AiSort.done) { AiSort.notAsked(ReviewUi.items(leftNow)) }
-                                ActionTile(KueSettings.Icons.WEB, "Fix with AI: $pending not asked yet", if (pending > 0) n(pending) else "", false, Modifier.weight(1f)) { sorting = true }
-                                if (answersWaiting > 0) ActionTile(KueSettings.Icons.TICK, "The AI's answers", n(answersWaiting), false, Modifier.weight(1f)) { looking = true }
+                                // One tile for the AI, its answers on the same page (Kevin, 2 December 2026: "combine them").
+                                ActionTile(KueSettings.Icons.WEB, if (answersWaiting > 0) "Fix with AI: $answersWaiting answers to look over" else "Fix with AI: $pending not asked yet",
+                                    if (answersWaiting > 0) n(answersWaiting) else if (pending > 0) n(pending) else "", false, Modifier.weight(1f)) { sorting = true }
                                 ActionTile(KueSettings.Icons.VIEW_LIST, if (showList) "Hide the list" else "Show the list", "", showList, Modifier.weight(1f)) { showList = !showList }
                             }
                             if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review the changes", n(toReview.size), false, Modifier.weight(1f)) { reviewing = true }
@@ -4201,11 +4209,11 @@ object Ui {
                     if (dupes) DuplicatesBox(go) { dupes = false }
                     // CloudPlayer's "library cleanup" and "reset": starts the whole library again from the Drive, keeping
                     // favourites, playlists and saved songs.
-                    var sureAgain by remember { mutableStateOf(false) }
-                    if (!Scanner.running && !Fixer.running) Button(if (sureAgain) "Yes, start it again" else "Start the library again", main = false, modifier = Modifier.fillMaxWidth()) {
-                        if (!sureAgain) sureAgain = true else { sureAgain = false; Scanner.startAgain() }
+                    // Can't be taken back, so it is held, not tapped (motion library no. 48, Kevin 2 December 2026).
+                    if (!Scanner.running && !Fixer.running) {
+                        Motion.HoldButton("Hold to start the library again") { Scanner.startAgain() }
+                        Words("Every song's details, covers and lookups are read again from your Drive, which takes hours. Favourites, playlists and songs on the phone stay.", 13, K.Soft)
                     }
-                    if (sureAgain) Words("Every song's details, covers and lookups are read again from your Drive, which takes hours. Favourites, playlists and songs on the phone stay.", 13, K.Soft)
                 }
                 // How songs play (Kevin, 25 November 2026: CloudPlayer's settings as the least).
                 @Suppress("UNUSED_VARIABLE") val seenPrefs = PlayPrefs.changes
