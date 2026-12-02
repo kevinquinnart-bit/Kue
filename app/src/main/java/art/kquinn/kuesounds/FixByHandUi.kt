@@ -323,10 +323,17 @@ object FixByHandUi {
                             for (k in keys) {
                                 val label = Tagger.named.first { it.first == k }.second
                                 val v = now[k].orEmpty()
+                                // The genre flagged with the short one KueSounds suggests, never put in by itself (Kevin, 2 December 2026).
+                                val suggest = if (k != FieldKey.GENRE || Library.isFamily(v)) "" else
+                                    (if (v.isNotBlank()) Library.family(v).takeIf { it != Library.OTHER } else null) ?: Library.suggestedGenre(first, Scanner.data)
                                 if (editing == k) {
                                     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Ui.Words(label, 13, K.Soft)
                                         Field(v) { now[k] = it; fixed = false }
+                                        if (k == FieldKey.GENRE) {
+                                            Ui.Words("Tap one, or type your own", 13, K.Soft)
+                                            GenrePills(suggest) { now[k] = it; fixed = false; editing = null }
+                                        }
                                     }
                                 } else {
                                     Row(
@@ -339,6 +346,11 @@ object FixByHandUi {
                                             if (v.trim() != was[k].orEmpty()) K.Accent else if (v.isBlank()) K.Soft else K.Ink, modifier = Modifier.weight(1f),
                                         )
                                         KueSettings.Icon(KueSettings.Icons.EDIT, 16.dp, K.Soft, 2f)
+                                    }
+                                    if (suggest.isNotBlank()) Row(Modifier.fillMaxWidth().padding(start = 124.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Ui.Words("Suggested", 13, K.Soft)
+                                        Spacer(Modifier.width(8.dp))
+                                        Pill(suggest, lit = true) { now[k] = suggest; fixed = false }
                                     }
                                 }
                             }
@@ -574,6 +586,23 @@ object FixByHandUi {
         if (linkBusy) Busy("Fetching the picture…")
         if (linkSaying.isNotEmpty()) Ui.Words(linkSaying, 14, K.Accent, lines = 4)
         Ui.Words("Or in your browser: Share a picture or the page, then pick KueSounds. It comes straight here.", 13, K.Soft)
+    }
+
+    /** The 18 short genres to tap, the suggested one first and lit. */
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    @Composable
+    private fun GenrePills(suggest: String, onPick: (String) -> Unit) {
+        val all = (listOf(suggest).filter { it.isNotBlank() } + Library.FAMILIES).distinct()
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (g in all) Pill(g, lit = g == suggest) { onPick(g) }
+        }
+    }
+
+    @Composable
+    private fun Pill(text: String, lit: Boolean, onClick: () -> Unit) {
+        Box(
+            Modifier.clip(RoundedCornerShape(50)).background(if (lit) K.Accent else K.Raised).clickable(onClickLabel = "Use $text", onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        ) { Ui.Words(text, 14, if (lit) K.Page else K.Ink) }
     }
 
     @Composable

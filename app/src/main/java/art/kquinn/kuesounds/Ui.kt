@@ -2831,6 +2831,20 @@ object Ui {
             }
         }
         if (Kinds.lastResult.isNotEmpty() && Kinds.status.isEmpty()) Words(Kinds.lastResult, 14, K.Soft)
+        // Genres set by hand are never changed by themselves: flagged here with a suggestion each (Kevin, 2 December 2026).
+        val review = remember(data) { Scanner.kindsToReview(data) }
+        var reviewing by remember { mutableStateOf<Track?>(null) }
+        reviewing?.let { cur ->
+            val others = review.filter { it.id != cur.id }
+            val why = "Genre set by hand: " + cur.genre.trim() + ". Suggested: " + Library.suggestedGenre(cur, data).ifBlank { "none found" } + ". Tap the yellow suggestion under Genre, then Save."
+            androidx.compose.runtime.key(cur.id) {
+                FixByHandUi.Page(listOf(cur), null, why, others.size, onNext = others.firstOrNull()?.let { n -> { reviewing = n } }) { reviewing = null }
+            }
+        }
+        if (review.isNotEmpty() && !Scanner.running) {
+            Words(count(review.size, "song") + " you set by hand " + (if (review.size == 1) "has" else "have") + " a genre outside the short list. Each has a suggestion.", 14)
+            Button("Look at the suggestions", main = false, icon = KueSettings.Icons.EDIT, modifier = Modifier.fillMaxWidth()) { reviewing = review.first() }
+        }
     }
 
     /**

@@ -1387,6 +1387,14 @@ object Scanner {
         Tagger.canFix(Library.realName(t)) && fam.isNotBlank() && !t.genre.trim().equals(fam, ignoreCase = true) && !(t.settled && t.genre.isNotBlank())
     }
 
+    /**
+     * Songs set by hand whose genre isn't one of the 18 short ones (Kevin, 2 December 2026): never changed by
+     * themselves, flagged in Library tools with a suggestion to look at.
+     */
+    fun kindsToReview(d: LibraryData = data): List<Track> = d.tracks.filter { t ->
+        t.settled && t.genre.isNotBlank() && !Library.isFamily(t.genre) && Tagger.canFix(Library.realName(t))
+    }
+
     /** Songs with no genre known at all, not yet looked for online by the genre check. */
     fun kindsUnknown(d: LibraryData = data): List<Track> = d.tracks.filter { t ->
         t.id !in d.kindTried && Tagger.canFix(Library.realName(t)) && Library.genreOf(t, d).isBlank()

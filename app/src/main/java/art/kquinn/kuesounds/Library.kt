@@ -175,6 +175,18 @@ object Library {
             .map { family(genreOf(it, d)) }.filter { it.isNotBlank() && it != OTHER }
             .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
 
+    /** True when [genre] is one of the 18 short ones. */
+    fun isFamily(genre: String): Boolean = FAMILIES.any { it.equals(genre.trim(), ignoreCase = true) }
+
+    /**
+     * The short genre KueSounds suggests for a song (Kevin, 2 December 2026: genres set by hand are flagged with a
+     * suggestion, not changed): the family of its genre, or else its artist's usual one. "" when there is none.
+     */
+    fun suggestedGenre(t: Track, d: LibraryData): String {
+        val own = genreOf(t, d).let { if (it.isBlank()) "" else family(it) }
+        return if (own.isNotBlank() && own != OTHER) own else artistFamily(t.artist, d, skip = t.id).ifBlank { own }
+    }
+
     /** "dance-pop" as "Dance-Pop", "hip hop" as "Hip Hop". */
     fun tidyGenre(name: String): String =
         name.trim().split(" ").joinToString(" ") { w -> w.split("-").joinToString("-") { it.replaceFirstChar { c -> c.uppercaseChar() } } }
