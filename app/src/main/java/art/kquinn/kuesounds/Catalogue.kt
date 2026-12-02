@@ -335,6 +335,10 @@ object Catalogue {
      * plain ones: no live, compilation or remix records. The album is the earliest such album with the song
      * on it, a film's soundtrack included; the single is the earliest single named after the song.
      */
+    /** True when the record [title] has the song [name] (already bare) as one of its sides, "A / B". */
+    internal fun onASide(title: String, name: String): Boolean =
+        bare(title).startsWith(name) || title.split(" / ", "/").any { bare(it.trim()) == name }
+
     fun chooseSongHome(found: List<Triple<Int, String, Release>>, title: String, artist: String): SongHome {
         val name = bare(title)
         val plain = found.filter { (score, song, r) ->
@@ -353,7 +357,10 @@ object Catalogue {
                 (sameArtist(r.artist, artist) || (isVarious(r.artist) && sameArtist(r.songArtist, artist)))
         }.map { it.third }
         val album = (plain.filter { it.type.equals("Album", true) } + soundtracks).minWithOrNull(byYear)
-        val single = plain.filter { it.type.equals("Single", true) && bare(it.title).startsWith(name) }.minWithOrNull(byYear)
+        // A single with the song on either side (Kevin, 2 December 2026: Elvis's "I'm Left, You're Right, She's Gone"
+        // first came out in 1955 as Sun 217, "Baby Let's Play House / I'm Left, You're Right, She's Gone", its other
+        // side named first, so only the 1958 UK single was found).
+        val single = plain.filter { it.type.equals("Single", true) && onASide(it.title, name) }.minWithOrNull(byYear)
         // Where the song first came out at all, a collection included: when it has no album or single of its own,
         // that record's cover is its picture (Kevin, 25 November 2026: George Michael's "A Moment With You" first came
         // out on Ladies & Gentlemen, a best of, so it found no home and no cover).

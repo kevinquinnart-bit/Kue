@@ -252,3 +252,13 @@ class SongHomeChoiceTest {
         org.junit.Assert.assertEquals("Only Single", Catalogue.SongHome(null, m("Only Single", 1990)).home?.title)
     }
 }
+
+/** A single with the song on its second side counts (2 December 2026: Sun 217, 1955). */
+class SingleSideTest {
+    @org.junit.Test fun eitherSideCounts() {
+        val name = Library.sortName("I'm Left, You're Right, She's Gone")
+        org.junit.Assert.assertTrue(Catalogue.onASide("Baby Let's Play House / I'm Left, You're Right, She's Gone", name))
+        org.junit.Assert.assertTrue(Catalogue.onASide("I'm Left, You're Right, She's Gone / How Do You Think I Feel", name))
+        org.junit.Assert.assertFalse(Catalogue.onASide("Mystery Train / I Forgot to Remember to Forget", name))
+    }
+}

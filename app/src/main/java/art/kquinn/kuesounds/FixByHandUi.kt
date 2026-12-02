@@ -250,7 +250,10 @@ object FixByHandUi {
                 val title = if (isAlbum) was[FieldKey.ALBUM].orEmpty().ifBlank { albumTitle.orEmpty() } else was[FieldKey.TITLE].orEmpty().ifBlank { first.title }
                 val who = if (isAlbum) was[FieldKey.ALBUM_ARTIST].orEmpty().ifBlank { first.albumArtist.ifBlank { first.artist } } else was[FieldKey.ARTIST].orEmpty().ifBlank { first.artist }
                 Ui.Words("$title · $who", 15, bold = true)
-                if (why.isNotBlank() && !fixed) Ui.Words(why, 14, K.Accent)
+                // "No cover found anywhere" goes once a picture shows, picked here or already in the file (Kevin,
+                // 2 December 2026: the line stayed above the cover).
+                val coverShown = cover != null || read?.picture != null || (Scanner.artForTrack(Scanner.data.tracks.firstOrNull { it.id == first.id } ?: first) ?: Scanner.singleArtFor(first)) != null
+                if (why.isNotBlank() && !fixed && !(why.startsWith("No cover") && coverShown)) Ui.Words(why, 14, K.Accent)
                 if (note.isNotBlank()) Ui.Words(note, 14, K.Soft)
 
                 // The cover: as it is, or the one chosen here. Tap or hold it for the ways to change it (Kevin, 27 November 2026).

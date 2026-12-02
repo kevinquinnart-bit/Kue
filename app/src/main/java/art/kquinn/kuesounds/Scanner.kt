@@ -362,6 +362,16 @@ object Scanner {
             save()
             note("songs put on Various Artists records asked again: " + various.size)
         }
+        if (data.version < 19) {
+            // 2 December 2026 (Kevin: Elvis's "I'm Left, You're Right, She's Gone" on the 1958 UK single, not Sun 217 of
+            // 1955, where it is the second side): songs on a single ("A / B") not set by hand are asked again, now that
+            // a single with the song on either side counts.
+            val onSingles = data.tracks.filter { !it.settled && it.album.contains("/") }.map { it.id }.toSet()
+            if (onSingles.isNotEmpty()) data = data.copy(tracks = data.tracks.map { if (it.id in onSingles) it.copy(singleChecked = false) else it })
+            data = data.copy(version = 19)
+            save()
+            note("songs on two-sided singles asked again: " + onSingles.size)
+        }
         read = data.tracks.count { it.tagged }
     }
 
