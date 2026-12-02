@@ -25,6 +25,24 @@ class GenreFamilyTest {
         for ((g, f) in want) assertEquals(g, f, Library.family(g))
     }
 
+    // The files now hold the family itself (2 December 2026): read back, each must stay the same family.
+    @Test fun aFamilyNameIsItsOwnFamily() {
+        for (f in Library.FAMILIES) assertEquals(f, f, Library.family(f))
+        assertEquals(Library.FOLK, Library.family("folk and irish"))
+    }
+
+    private fun song(id: String, artist: String, genre: String) =
+        Track(id, "$id.mp3", "audio/mpeg", 100, "f", "t", id, artist, "A", "", 1, 0, 0, 0, genre, true)
+
+    // A song no one can place takes the family most of its artist's other songs are in.
+    @Test fun aSongWithNoGenreTakesItsArtistsUsualOne() {
+        val d = LibraryData(tracks = listOf(song("1", "Billy Ocean", "Soul"), song("2", "Billy Ocean", "R&B"), song("3", "Billy Ocean", "Pop"), song("4", "Billy Ocean", "")))
+        assertEquals(Library.SOUL, Library.artistFamily("Billy Ocean", d, skip = "4"))
+        assertEquals("", Library.artistFamily("Nobody", d))
+        assertEquals(Library.SOUL, Library.fileGenre(d.tracks[1], d))
+        assertEquals("", Library.fileGenre(d.tracks[3], d))
+    }
+
     @Test fun everyCommonGenreHasAFamily() {
         val left = lines("common-genres.txt").filter { Library.family(it) == Library.OTHER }
         assertTrue("Left in Other: $left", left.isEmpty())

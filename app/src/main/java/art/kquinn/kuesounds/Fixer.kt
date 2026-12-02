@@ -307,7 +307,7 @@ object Fixer {
         return try {
             val token = Google.editToken() ?: throw Drive.SignedOut()
             Drive.downloadChecked(t.id, file, token, t.size)
-            writeDetails(file, t, Tagger.Details(e.title, e.artist, e.album, e.albumArtist, e.year, e.trackNo, e.discNo, cover, e.genre.ifBlank { Library.genreOf(t, Scanner.data) }), token)
+            writeDetails(file, t, Tagger.Details(e.title, e.artist, e.album, e.albumArtist, e.year, e.trackNo, e.discNo, cover, e.genre.ifBlank { Library.fileGenre(t, Scanner.data) }), token)
             val named = t.copy(title = e.title, artist = e.artist)
             val newName = fileNameFor(named, e.title, e.artist)
             val (size, modified) = Drive.uploadNewVersion(t.id, file, t.mime, Google.editToken() ?: token, newName)
@@ -315,7 +315,7 @@ object Fixer {
                 it.copy(
                     size = size, modified = modified.ifEmpty { it.modified }, title = e.title, artist = e.artist, album = e.album,
                     albumArtist = e.albumArtist, year = e.year, trackNo = e.trackNo, discNo = e.discNo, named = true, fileName = newName,
-                    genre = e.genre.ifBlank { Library.genreOf(t, Scanner.data) },
+                    genre = e.genre.ifBlank { Library.fileGenre(t, Scanner.data) },
                     // Kept on the album given by hand; looked up again for its cover when the album changed and has none.
                     ownLook = true, checked = if (albumChanged && cover == null) false else it.checked,
                     // Put right by hand: not flagged or rewritten by KueSounds again (27 November 2026).
@@ -581,13 +581,16 @@ object Fixer {
             val singer = if (t.named) t.artist else song?.artist?.ifBlank { null } ?: t.artist
             val trackNo = song?.position?.takeIf { it > 0 } ?: t.trackNo
             val discNo = song?.disc?.takeIf { it > 0 } ?: t.discNo
-            writeDetails(file, t, Tagger.Details(title, singer, al.title, artist, al.year, trackNo, discNo, cover, Library.genreOf(t, Scanner.data)), token)
+            val genre = Library.fileGenre(t, Scanner.data)
+            writeDetails(file, t, Tagger.Details(title, singer, al.title, artist, al.year, trackNo, discNo, cover, genre), token)
             val newName = fileNameFor(t, title, singer)
             val (size, modified) = Drive.uploadNewVersion(t.id, file, t.mime, Google.editToken() ?: token, newName)
             Scanner.changeTracks(setOf(t.id)) {
                 it.copy(
                     size = size, modified = modified.ifEmpty { it.modified }, title = title, artist = singer, trackNo = trackNo, discNo = discNo,
                     albumArtist = artist, fixed = true, fixedFully = cover != null || al.key in Scanner.data.ownSingles, fileName = newName,
+                    // What the file now holds, so the genre check doesn't ask for this song again.
+                    genre = genre.ifBlank { it.genre },
                 )
             }
             Scanner.fixTried(t.id, null)

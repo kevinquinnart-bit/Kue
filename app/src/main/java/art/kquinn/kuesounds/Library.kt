@@ -160,6 +160,21 @@ object Library {
         return facts.genres.firstOrNull()?.let { tidyGenre(it) }.orEmpty()
     }
 
+    /**
+     * The genre written into a song's file: its short family, one of the 18 (Kevin, 2 December 2026: fewer categories,
+     * so every app, car and speaker shows the same short list). A genre typed by hand on the Edit page is kept as typed.
+     */
+    fun fileGenre(t: Track, d: LibraryData): String = genreOf(t, d).let { if (it.isBlank()) "" else family(it) }
+
+    /**
+     * The family most of an artist's other songs are in, for a song no one can place: a song with no genre anywhere
+     * takes its artist's usual one, so every song has a genre (Kevin, 2 December 2026). "" when the artist has none.
+     */
+    fun artistFamily(artist: String, d: LibraryData, skip: String = ""): String =
+        d.tracks.asSequence().filter { it.id != skip && sortName(it.artist) == sortName(artist) }
+            .map { family(genreOf(it, d)) }.filter { it.isNotBlank() && it != OTHER }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+
     /** "dance-pop" as "Dance-Pop", "hip hop" as "Hip Hop". */
     fun tidyGenre(name: String): String =
         name.trim().split(" ").joinToString(" ") { w -> w.split("-").joinToString("-") { it.replaceFirstChar { c -> c.uppercaseChar() } } }
@@ -183,6 +198,8 @@ object Library {
      * last word decides first ("Folk Rock" is Rock, "Dance-Pop" is Pop), then the others. "Other" when none fits.
      */
     fun family(genre: String): String {
+        // A family's own name is that family ("Folk and Irish" stays Folk and Irish), now that the files hold it.
+        FAMILIES.firstOrNull { it.equals(genre.trim(), ignoreCase = true) }?.let { return it }
         val g = genre.lowercase(java.util.Locale.ROOT).replace('/', ' ').replace(Regex("[^\\p{L}\\p{N}&' -]"), " ")
         if (g.isBlank()) return ""
         // Whole phrases first: they would be split wrongly word by word.

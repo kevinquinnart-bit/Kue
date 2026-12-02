@@ -38,9 +38,10 @@ object Kinds {
         var done = 0
         var failed = 0
         var notFound = 0
+        var byArtist = 0
         try {
             while (true) {
-                if (!Net.unmetered(context)) {
+                if (!PlayPrefs.mayUseData(context)) {
                     status = "Waiting for Wi-Fi"
                     show("Genres: waiting for Wi-Fi")
                     Scanner.note("kinds of music into files: stopped, not on Wi-Fi; carries on at the next look")
@@ -50,7 +51,7 @@ object Kinds {
                 val id = next() ?: break
                 var t = Scanner.data.tracks.firstOrNull { it.id == id } ?: continue
                 if (!Tagger.canFix(Library.realName(t))) continue
-                var kind = Library.genreOf(t, Scanner.data)
+                var kind = Library.fileGenre(t, Scanner.data)
                 // Not known at all: looked for online first, once (Kevin, 27 November 2026: "a genre check for all music").
                 if (kind.isBlank()) {
                     if (t.id in Scanner.data.kindTried) continue
@@ -60,11 +61,14 @@ object Kinds {
                         ?: runCatching { Covers.discogsGenre(t.artist, t.title) }.getOrNull()
                     Scanner.markKind(t.id, tried = true)
                     kotlinx.coroutines.delay(1500)
-                    if (found.isNullOrBlank()) { notFound++; continue }
-                    Scanner.changeTracks(setOf(t.id)) { it.copy(genre = found) }
+                    // Found nowhere: the family most of the artist's other songs are in, so no song is left without.
+                    val got = found?.takeIf { it.isNotBlank() }?.let { Library.family(it) } ?: Library.artistFamily(t.artist, Scanner.data, skip = t.id)
+                    if (got.isBlank()) { notFound++; continue }
+                    if (found.isNullOrBlank()) byArtist++
+                    Scanner.changeTracks(setOf(t.id)) { it.copy(genre = got) }
                     Scanner.markKind(t.id, fromWeb = true)
                     t = Scanner.data.tracks.firstOrNull { it.id == id } ?: continue
-                    kind = found
+                    kind = got
                 }
                 val left = synchronized(waiting) { waiting.size }
                 status = "Genre into " + t.title + if (left > 0) " · $left more" else ""
@@ -75,6 +79,7 @@ object Kinds {
                     Drive.downloadChecked(t.id, file, token, t.size)
                     val inFile = runCatching { Tagger.readAll(file).known[org.jaudiotagger.tag.FieldKey.GENRE].orEmpty() }.getOrDefault("")
                     if (inFile.equals(kind, ignoreCase = true)) {
+                        Scanner.changeTracks(setOf(t.id)) { it.copy(genre = kind) }
                         Scanner.markKind(t.id, written = true)
                         continue
                     }
@@ -96,9 +101,9 @@ object Kinds {
             }
         } finally {
             if (done > 0 || failed > 0 || notFound > 0) {
-                lastResult = "Genre written into " + done + (if (done == 1) " file" else " files") + (if (notFound > 0) ", $notFound with no genre found anywhere" else "") +
+                lastResult = "Genre written into " + done + (if (done == 1) " file" else " files") + (if (byArtist > 0) ", $byArtist given their artist's usual genre" else "") + (if (notFound > 0) ", $notFound with no genre found anywhere" else "") +
                     (if (failed > 0) ", $failed couldn't be written" else "") + "."
-                Scanner.note("genres into files: $done written, $notFound not found, $failed not written")
+                Scanner.note("genres into files: $done written, $byArtist from the artist's other songs, $notFound not found, $failed not written")
             }
             status = ""
         }

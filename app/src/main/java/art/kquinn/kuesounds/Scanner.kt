@@ -424,6 +424,15 @@ object Scanner {
                         lookUpFacts()
                         lookUpArtistPictures()
                         readComposers()
+                        // Every song's genre family into its file, found online for songs with none (Kevin, 2 December
+                        // 2026: "make sure genres have been pulled for all songs"), with Fix files by itself, on Wi-Fi.
+                        if (PlayPrefs.autoFix && Google.canEdit && PlayPrefs.mayUseData(app)) {
+                            val genres = kindsToWrite() + kindsUnknown()
+                            if (genres.isNotEmpty()) {
+                                note("genres to write or find: " + genres.size)
+                                Kinds.queue(app, genres)
+                            }
+                        }
                         status = ""
                         finishedAt = System.currentTimeMillis()
                         note("scan finished")
@@ -1369,15 +1378,18 @@ object Scanner {
         save()
     }
 
-    /** Songs whose kind of music KueSounds knows but their file doesn't hold yet (Kevin, 27 November 2026). */
+    /**
+     * Songs whose file doesn't hold their short genre family yet (Kevin, 27 November 2026; the family since 2 December
+     * 2026). A song set by hand keeps the genre it was given.
+     */
     fun kindsToWrite(d: LibraryData = data): List<Track> = d.tracks.filter { t ->
-        t.id !in d.kindWritten && Tagger.canFix(Library.realName(t)) && (t.genre.isBlank() || t.id in d.kindFromWeb) &&
-            Library.genreOf(t, d).isNotBlank()
+        val fam = Library.fileGenre(t, d)
+        Tagger.canFix(Library.realName(t)) && fam.isNotBlank() && !t.genre.trim().equals(fam, ignoreCase = true) && !(t.settled && t.genre.isNotBlank())
     }
 
     /** Songs with no genre known at all, not yet looked for online by the genre check. */
     fun kindsUnknown(d: LibraryData = data): List<Track> = d.tracks.filter { t ->
-        t.id !in d.kindTried && t.id !in d.kindWritten && Tagger.canFix(Library.realName(t)) && Library.genreOf(t, d).isBlank()
+        t.id !in d.kindTried && Tagger.canFix(Library.realName(t)) && Library.genreOf(t, d).isBlank()
     }
 
     /** Albums whose songs are written but have no cover from anywhere yet, for the list in Settings. */
