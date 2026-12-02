@@ -635,4 +635,27 @@ object Motion {
             else Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) { back() }
         }
     }
+
+    /**
+     * Swipe the page left or right to move to the next or the previous of [count] choices (Kevin, 2 December 2026: "the
+     * subsection pills should be swipable left right"). Only a clear sideways swipe counts; scrolling up and down is left
+     * alone.
+     */
+    fun Modifier.swipeBetween(count: Int, current: Int, onPick: (Int) -> Unit): Modifier = composed {
+        val now by androidx.compose.runtime.rememberUpdatedState(current)
+        val pick by androidx.compose.runtime.rememberUpdatedState(onPick)
+        val far = with(LocalDensity.current) { 72.dp.toPx() }
+        pointerInput(count) {
+            var moved = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { moved = 0f },
+                onDragEnd = {
+                    when {
+                        moved < -far && now < count - 1 -> pick(now + 1)
+                        moved > far && now > 0 -> pick(now - 1)
+                    }
+                },
+            ) { _, dx -> moved += dx }
+        }
+    }
 }

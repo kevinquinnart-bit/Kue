@@ -54,7 +54,7 @@ object Stats {
             .map { (k, v) -> Line(k, v.sumOf { it.second }, v.sumOf { it.first.durationMs * it.second } / 60_000) }
             .sortedByDescending { it.plays }.take(25)
         return Summary(
-            songs, group { Library.albumArtistOf(it).ifBlank { it.artist } }, group { it.genre.split(';', '/', ',').first().trim() },
+            songs, group { Library.albumArtistOf(it).ifBlank { it.artist } }, group { Library.shownGenre(it, Scanner.data) },
             played.sumOf { it.second }, played.sumOf { it.first.durationMs * it.second } / 60_000,
         )
     }

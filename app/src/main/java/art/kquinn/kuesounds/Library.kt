@@ -155,7 +155,9 @@ object Library {
      */
     fun genreOf(t: Track, d: LibraryData): String {
         val own = t.genre.trim()
-        if (own.isNotEmpty() && !own.all { it.isDigit() || it in "()" }) return own
+        // "Folk and Irish", the old folk family written into some files, says nothing about which: the album's own
+        // genres decide instead (Kevin, 2 December 2026: "the Irish / folk genres are a bit muddled").
+        if (own.isNotEmpty() && !own.all { it.isDigit() || it in "()" } && !own.equals(OLD_FOLK, ignoreCase = true)) return own
         val facts = d.facts[albumKey(albumArtistOf(t), t.album)] ?: return ""
         return facts.genres.firstOrNull()?.let { tidyGenre(it) }.orEmpty()
     }
@@ -173,7 +175,10 @@ object Library {
     fun artistFamily(artist: String, d: LibraryData, skip: String = ""): String =
         d.tracks.asSequence().filter { it.id != skip && sortName(it.artist) == sortName(artist) }
             .map { family(genreOf(it, d)) }.filter { it.isNotBlank() && it != OTHER }
-            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+            .groupingBy { it }.eachCount().let { counts ->
+                val top = counts.maxByOrNull { it.value }?.key.orEmpty()
+                if (top == FOLK) counts.filterKeys { it in SPECIAL_FOLK }.maxByOrNull { it.value }?.key ?: top else top
+            }
 
     /**
      * The short genre shown for a song, for anyone's music (Kevin, 2 December 2026): the family of its own genre, or
@@ -181,9 +186,15 @@ object Library {
      */
     fun shownGenre(t: Track, d: LibraryData): String {
         val own = genreOf(t, d).let { if (it.isBlank()) "" else family(it) }
+        val usual = artistFamilies(d)[sortName(t.artist)].orEmpty()
+        // Plain Folk on a song by an artist whose songs are mostly Irish folk (a Dubliners song tagged "Traditional
+        // Folk") is shown as Irish folk, so one artist isn't split across two folk families.
+        if (own == FOLK && usual in SPECIAL_FOLK) return usual
         if (own.isNotBlank() && own != OTHER) return own
-        return artistFamilies(d)[sortName(t.artist)].orEmpty().ifBlank { own }
+        return usual.ifBlank { own }
     }
+
+    private val SPECIAL_FOLK = setOf(IRISH_FOLK, CANADIAN_FOLK, WORLD_FOLK)
 
     private var familiesFor: Pair<Any?, Any?>? = null
     private var familiesByArtist: Map<String, String> = emptyMap()
@@ -193,7 +204,10 @@ object Library {
         val key = d.tracks to d.facts
         if (familiesFor?.first !== key.first || familiesFor?.second !== key.second) {
             familiesByArtist = d.tracks.groupBy { sortName(it.artist) }.mapValues { (_, ts) ->
-                ts.map { family(genreOf(it, d)) }.filter { it.isNotBlank() && it != OTHER }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+                val counts = ts.map { family(genreOf(it, d)) }.filter { it.isNotBlank() && it != OTHER }.groupingBy { it }.eachCount()
+                val top = counts.maxByOrNull { it.value }?.key.orEmpty()
+                // Plain Folk on top, with some of a named folk: the named folk.
+                if (top == FOLK) counts.filterKeys { it in SPECIAL_FOLK }.maxByOrNull { it.value }?.key ?: top else top
             }
             familiesFor = key
         }
@@ -249,6 +263,7 @@ object Library {
     fun family(genre: String): String {
         // A family's own name is that family ("Folk and Irish" stays Folk and Irish), now that the files hold it.
         FAMILIES.firstOrNull { it.equals(genre.trim(), ignoreCase = true) }?.let { return it }
+        if (genre.trim().equals(OLD_FOLK, ignoreCase = true)) return FOLK
         val g = genre.lowercase(java.util.Locale.ROOT).replace('/', ' ').replace(Regex("[^\\p{L}\\p{N}&' -]"), " ")
         if (g.isBlank()) return ""
         // Whole phrases first: they would be split wrongly word by word.
@@ -262,10 +277,29 @@ object Library {
         val words = g.split(Regex("[\\s-]+")).filter { it.isNotBlank() }
         for (w in words.reversed()) familyOfWord(w)?.let { found ->
             // A phrase in the whole name wins over its last word ("Rhythm and Blues" is Soul, not Jazz and blues).
-            return phrases.firstOrNull { g.trimEnd().endsWith(it.first) }?.second ?: found
+            val f = phrases.firstOrNull { g.trimEnd().endsWith(it.first) }?.second ?: found
+            return if (f == FOLK) folkOf(words) else f
         }
-        return phrases.firstOrNull { it.first in g }?.second ?: OTHER
+        return (phrases.firstOrNull { it.first in g }?.second ?: OTHER).let { if (it == FOLK) folkOf(words) else it }
     }
+
+    /**
+     * Folk by where it is from (Kevin, 2 December 2026: "just Irish folk or Canadian folk or world folk"): Irish and
+     * Celtic, Canadian, the folk of other countries, or plain Folk when the name doesn't say.
+     */
+    private fun folkOf(words: List<String>): String = when {
+        words.any { it in IRISH_WORDS } -> IRISH_FOLK
+        words.any { it in CANADIAN_WORDS } -> CANADIAN_FOLK
+        words.any { it in WORLD_FOLK_WORDS || familyOfWord(it) == WORLD } -> WORLD_FOLK
+        else -> FOLK
+    }
+
+    private val IRISH_WORDS = setOf("irish", "celtic", "gaelic", "ceilidh", "céilí", "ceili", "jig", "jigs", "reel", "reels", "hornpipe", "hornpipes", "sean", "nós", "nos", "rebel", "trad")
+    private val CANADIAN_WORDS = setOf("canadian", "canada", "québécois", "quebecois", "acadian", "newfoundland", "maritime", "maritimes")
+    private val WORLD_FOLK_WORDS = setOf(
+        "polka", "volksmusik", "skald", "joik", "yodel", "yodeling", "humppa", "csárdás", "csardas", "folklore", "nordic", "scandinavian",
+        "balkan", "slavic", "baltic", "breton", "german", "french", "italian", "spanish", "portuguese", "polish", "hungarian", "ukrainian",
+    )
 
     private fun familyOfWord(w: String): String? = when (w) {
         "rock", "metal", "punk", "grunge", "indie", "alternative", "shoegaze", "emo", "psychedelic", "glam", "britpop", "rockabilly", "progressive",
@@ -328,7 +362,12 @@ object Library {
     const val ROCK = "Rock"
     const val POP = "Pop"
     const val DANCE = "Dance and electronic"
-    const val FOLK = "Folk and Irish"
+    const val FOLK = "Folk"
+    const val IRISH_FOLK = "Irish folk"
+    const val CANADIAN_FOLK = "Canadian folk"
+    const val WORLD_FOLK = "World folk"
+    /** The single folk family before 2 December 2026, still written in some files. */
+    const val OLD_FOLK = "Folk and Irish"
     const val COUNTRY = "Country"
     const val SOUL = "Soul and R&B"
     const val HIPHOP = "Hip hop and rap"
@@ -343,7 +382,7 @@ object Library {
     const val SPOKEN = "Spoken and comedy"
     const val KIDS = "Children's"
     const val OTHER = "Other"
-    val FAMILIES = listOf(ROCK, POP, DANCE, FOLK, COUNTRY, SOUL, HIPHOP, REGGAE, JAZZ, CLASSICAL, EASY, SOUNDTRACK, CHRISTMAS, WORLD, RELIGIOUS, SPOKEN, KIDS, OTHER)
+    val FAMILIES = listOf(ROCK, POP, DANCE, IRISH_FOLK, FOLK, CANADIAN_FOLK, WORLD_FOLK, COUNTRY, SOUL, HIPHOP, REGGAE, JAZZ, CLASSICAL, EASY, SOUNDTRACK, CHRISTMAS, WORLD, RELIGIOUS, SPOKEN, KIDS, OTHER)
 
     /** The families of [albums]' songs, each with its albums, the biggest first; an album with songs in two is in both. */
     fun families(albums: List<Album>, d: LibraryData): List<Pair<String, List<Album>>> {

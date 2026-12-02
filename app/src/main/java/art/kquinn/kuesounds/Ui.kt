@@ -744,7 +744,16 @@ object Ui {
                         Tab.SPOTIFY -> KueSettings.Icons.MUSIC to if (SpotifyLink.connected) "Connected" else "Not linked yet"
                         Tab.YOUTUBE -> KueSettings.Icons.VIDEO to "Music videos"
                     }
-                    Front.SectionTop(head.first, tab.label, head.second, back = { landing = true }, header = true, extra = {
+                    Front.SectionTop(head.first, tab.label, head.second, back = { landing = true }, header = true, right = {
+                        // Shuffle where the cross was (Kevin, 2 December 2026): lit while shuffle is on, when a tap turns
+                        // it off; off, a tap plays this list shuffled.
+                        val here = shuffleHere
+                        if (here != null || Playing.shuffle) Box(
+                            Modifier.size(38.dp).clip(CircleShape).background(if (Playing.shuffle) K.Accent else K.Raised).border(1.dp, K.Accent, CircleShape)
+                                .clickable(onClickLabel = if (Playing.shuffle) "Turn shuffle off" else "Shuffle this list") { if (Playing.shuffle) Playing.flipShuffle() else here?.invoke() },
+                            contentAlignment = Alignment.Center,
+                        ) { Sign(Glyph.SHUFFLE, 20.dp, if (Playing.shuffle) K.Page else K.Accent) }
+                    }, extra = {
                         // Search, how it is shown, picking and sorting, all in one ⋯ in the header (Kevin, 1 December 2026:
                         // "search icon to within more, and move up to bar"). Parts with nothing else keep the search icon.
                         if (tab in Views.defaults || sortsFor(tab) != null) HeaderMenu(tab) { searching = true }
@@ -798,10 +807,15 @@ object Ui {
                     else -> FolderList(null, Scanner.data, go)
                 }
             }
+            // Swipe the list sideways for the next or previous part of Music, in his order (Kevin, 2 December 2026:
+            // "should be swipable left right"). Not on the Jukebox, which turns sideways itself.
+            val inOrder = PlayPrefs.changes.let { PlayPrefs.musicOrder().filter { t -> t.name !in PlayPrefs.hiddenParts || t == tab } }
+            val swipes = !landing && query.isBlank() && tab in musicViews && Views.layout(tab) != Views.Layout.JUKEBOX
+            val sideways = if (swipes) with(Motion) { Modifier.swipeBetween(inOrder.size, inOrder.indexOf(tab).coerceAtLeast(0)) { tab = inOrder[it] } } else Modifier
             if (pullable) androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-                isRefreshing = pulled, onRefresh = { pulled = true; if (!Scanner.running) Scanner.scan() }, modifier = Modifier.weight(1f),
+                isRefreshing = pulled, onRefresh = { pulled = true; if (!Scanner.running) Scanner.scan() }, modifier = Modifier.weight(1f).then(sideways),
             ) { part() }
-            else Box(Modifier.weight(1f)) { part() }
+            else Box(Modifier.weight(1f).then(sideways)) { part() }
         }
     }
 
@@ -894,7 +908,13 @@ object Ui {
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         val pick by androidx.compose.runtime.rememberUpdatedState(onPick)
         val shownNow by androidx.compose.runtime.rememberUpdatedState(order.filter { it.name !in hidden || it == tab })
-        Row(modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The part picked, by tap or by swiping the list, is scrolled into sight (Kevin, 2 December 2026).
+        val partsScroll = androidx.compose.foundation.rememberScrollState()
+        LaunchedEffect(tab) {
+            val i = shownNow.indexOf(tab)
+            if (i >= 0) partsScroll.animateScrollTo((shownNow.take(i).sumOf { widths[it] ?: 0 } + gap * i - 80f).toInt().coerceAtLeast(0))
+        }
+        Row(modifier.horizontalScroll(partsScroll), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (t in shownNow) androidx.compose.runtime.key(t) {
                 val on = t == tab
                 val held = dragging == t
@@ -1268,15 +1288,19 @@ object Ui {
      */
     @Composable
     private fun ListTools(tab: Tab, onShuffle: () -> Unit) {
-        // Only Shuffle all is left here: the count was the header's again ("duplication") and the ⋯ is in the header now
-        // (Kevin, 1 December 2026). Not in the Jukebox, which has its own Shuffle under the cover, so there the row goes.
-        if (Views.layout(tab) == Views.Layout.JUKEBOX) return
-        Row(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.End) {
-            Box(Modifier.size(38.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = "Shuffle all", onClick = onShuffle), contentAlignment = Alignment.Center) {
-                Sign(Glyph.SHUFFLE, 20.dp, K.Page)
-            }
+        // Shuffle all moved up into the header, where the cross was (Kevin, 2 December 2026); this only tells the header
+        // what to shuffle. Not in the Jukebox, which has its own Shuffle under the cover.
+        val shuffle by androidx.compose.runtime.rememberUpdatedState(onShuffle)
+        val jukebox = Views.layout(tab) == Views.Layout.JUKEBOX
+        androidx.compose.runtime.DisposableEffect(tab, jukebox) {
+            val mine: () -> Unit = { shuffle() }
+            shuffleHere = if (jukebox) null else mine
+            onDispose { if (shuffleHere === mine) shuffleHere = null }
         }
     }
+
+    /** What the header's Shuffle plays: the list showing, set by it. */
+    private var shuffleHere by mutableStateOf<(() -> Unit)?>(null)
 
     /** The orders a part's ⋯ offers, or none. */
     private fun sortsFor(tab: Tab): List<String>? = when (tab) {
@@ -1507,7 +1531,7 @@ object Ui {
 
     /**
      * Kinds of music, condensed into their main families (Kevin, 29 November 2026: "huge list of genres, needs to be
-     * condensed"): Rock, Pop, Folk and Irish and so on, the biggest first. Each opens with its own genres as choices.
+     * condensed"): Rock, Pop, Irish folk and so on, the biggest first. Each opens with its own genres as choices.
      */
     @Composable
     private fun GenreList(albums: List<Album>, layout: Views.Layout, go: (Screen) -> Unit) {
@@ -2538,7 +2562,10 @@ object Ui {
         // The slim bar: back, a small cover and the album's name, fading in once the big header has mostly gone.
         val bar = if (still) (if (scrolled > with(density) { 380.dp.toPx() }) 1f else 0f) else ((scrolled - with(density) { 300.dp.toPx() }) / with(density) { 120.dp.toPx() }).coerceIn(0f, 1f)
         if (bar > 0f) Row(
-            Modifier.fillMaxWidth().graphicsLayer { alpha = bar; translationY = -12f * (1f - bar) }.background(K.Page).padding(horizontal = 20.dp, vertical = 10.dp),
+            // Solid from the start, sliding down from the top (Kevin, 2 December 2026: half see-through over the buttons).
+            Modifier.fillMaxWidth().graphicsLayer { translationY = -size.height * (1f - bar) }.background(K.Page)
+                .drawBehind { drawLine(K.Edge, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RoundButton(Glyph.BACK, "Back", onClick = back)
@@ -2987,7 +3014,10 @@ object Ui {
         // The slim bar: back, their small photo and name, once the big header has mostly gone.
         val bar = if (still) (if (scrolled > with(density) { 240.dp.toPx() }) 1f else 0f) else ((scrolled - with(density) { 180.dp.toPx() }) / with(density) { 100.dp.toPx() }).coerceIn(0f, 1f)
         if (bar > 0f) Row(
-            Modifier.fillMaxWidth().graphicsLayer { alpha = bar; translationY = -12f * (1f - bar) }.background(K.Page).padding(horizontal = 20.dp, vertical = 10.dp),
+            // Solid from the start, sliding down from the top (Kevin, 2 December 2026: half see-through over the buttons).
+            Modifier.fillMaxWidth().graphicsLayer { translationY = -size.height * (1f - bar) }.background(K.Page)
+                .drawBehind { drawLine(K.Edge, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RoundButton(Glyph.BACK, "Back", onClick = back)

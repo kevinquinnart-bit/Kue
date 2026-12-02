@@ -71,7 +71,9 @@ object StatsUi {
             }
             val since = remember(part) { System.currentTimeMillis() }
             val still = Motion.still()
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Swipe the list sideways for Songs, Artists and Genres (Kevin, 2 December 2026).
+            val parts = listOf("Songs", "Artists", "Genres")
+            LazyColumn(Modifier.weight(1f).then(with(Motion) { Modifier.swipeBetween(parts.size, parts.indexOf(part).coerceAtLeast(0)) { part = parts[it] } }), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(lines.size, key = { part + "|" + keys[it] }) { i ->
                     val l = lines[i]
                     Row(

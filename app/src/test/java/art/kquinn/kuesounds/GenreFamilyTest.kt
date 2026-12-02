@@ -16,7 +16,8 @@ class GenreFamilyTest {
         val want = mapOf(
             "Acid House" to Library.DANCE, "Acid Rock" to Library.ROCK, "Alternative" to Library.ROCK, "Alternative Dance" to Library.DANCE,
             "Alternative Folk" to Library.FOLK, "Alternative Rock" to Library.ROCK, "Folk Rock" to Library.ROCK, "Dance-Pop" to Library.POP,
-            "Irish Folk" to Library.FOLK, "Celtic" to Library.FOLK, "Rhythm and Blues" to Library.SOUL, "Hip Hop" to Library.HIPHOP,
+            "Irish Folk" to Library.IRISH_FOLK, "Celtic" to Library.IRISH_FOLK, "Canadian Folk" to Library.CANADIAN_FOLK,
+            "Nordic Folk" to Library.WORLD_FOLK, "African Folk" to Library.WORLD_FOLK, "Traditional Folk" to Library.FOLK, "Folk" to Library.FOLK, "Rhythm and Blues" to Library.SOUL, "Hip Hop" to Library.HIPHOP,
             "Country" to Library.COUNTRY, "Soul" to Library.SOUL, "Easy Listening" to Library.EASY, "Christmas" to Library.CHRISTMAS,
             "Soundtrack" to Library.SOUNDTRACK, "Blues" to Library.JAZZ, "Reggae" to Library.REGGAE, "Opera" to Library.CLASSICAL,
             "Drum and Bass" to Library.DANCE, "Singer-Songwriter" to Library.FOLK, "Forró" to Library.WORLD, "Trip-Hop" to Library.DANCE,
@@ -29,6 +30,7 @@ class GenreFamilyTest {
     @Test fun aFamilyNameIsItsOwnFamily() {
         for (f in Library.FAMILIES) assertEquals(f, f, Library.family(f))
         assertEquals(Library.FOLK, Library.family("folk and irish"))
+        assertEquals(Library.FOLK, Library.family(Library.OLD_FOLK))
     }
 
     private fun song(id: String, artist: String, genre: String) =
@@ -50,8 +52,8 @@ class GenreFamilyTest {
     // A genre set by hand is flagged with its short one, or its artist's usual one when it has none of its own.
     @Test fun aHandSetGenreGetsASuggestion() {
         val d = LibraryData(tracks = listOf(song("1", "Clannad", "Celtic Folk"), song("2", "Clannad", "Celtic"), song("3", "Clannad", "Field Recording")))
-        assertEquals(Library.FOLK, Library.suggestedGenre(d.tracks[0], d))
-        assertEquals(Library.FOLK, Library.suggestedGenre(d.tracks[2], d))
+        assertEquals(Library.IRISH_FOLK, Library.suggestedGenre(d.tracks[0], d))
+        assertEquals(Library.IRISH_FOLK, Library.suggestedGenre(d.tracks[2], d))
         assertTrue(Library.isFamily("rock") && !Library.isFamily("Alternative Rock"))
     }
 
@@ -65,5 +67,15 @@ class GenreFamilyTest {
         val placed = all.count { Library.family(it) != Library.OTHER }
         // The rest are rare local styles (gamelan forms, regional chants and the like): they go in Other.
         assertTrue("Only $placed of ${all.size}", placed * 100 >= all.size * 60)
+    }
+
+    // One artist isn't split across two folk families (Kevin, 2 December 2026: "muddled"): a Dubliners song tagged
+    // Traditional Folk shows as Irish folk when most of theirs are, and the old "Folk and Irish" gives way to the album.
+    @Test fun plainFolkTakesTheArtistsKindOfFolk() {
+        val d = LibraryData(tracks = listOf(song("1", "The Dubliners", "Irish Folk"), song("2", "The Dubliners", "Irish Folk"), song("3", "The Dubliners", "Traditional Folk"), song("4", "Bob Dylan", "Folk")))
+        assertEquals(Library.IRISH_FOLK, Library.shownGenre(d.tracks[2], d))
+        assertEquals(Library.FOLK, Library.shownGenre(d.tracks[3], d))
+        val old = LibraryData(tracks = listOf(song("5", "Nobody Known", Library.OLD_FOLK)))
+        assertEquals("", Library.genreOf(old.tracks[0], old))
     }
 }
