@@ -2825,9 +2825,11 @@ object Ui {
         val unknown = remember(data) { Scanner.kindsUnknown(data) }
         when {
             Kinds.status.isNotEmpty() -> Words(Kinds.status, 14, K.Accent)
-            (known.size + unknown.size) > 0 && !Scanner.running -> {
+            // Shown during a look too (Kevin, 2 December 2026: the line was hidden while the look ran); the button waits.
+            (known.size + unknown.size) > 0 -> {
                 Words("Genre: " + String.format("%,d", known.size + unknown.size) + " songs don't have it in their file yet.", 14)
-                Button("Find and write the genres, on Wi-Fi", main = false, icon = KueSettings.Icons.EDIT, modifier = Modifier.fillMaxWidth()) { Kinds.queue(ctx, known + unknown) }
+                if (Scanner.running) Words("The button to write them appears when the look through your music finishes.", 13, K.Soft)
+                else Button("Find and write the genres, on Wi-Fi", main = false, icon = KueSettings.Icons.EDIT, modifier = Modifier.fillMaxWidth()) { Kinds.queue(ctx, known + unknown) }
             }
         }
         if (Kinds.lastResult.isNotEmpty() && Kinds.status.isEmpty()) Words(Kinds.lastResult, 14, K.Soft)
@@ -2841,7 +2843,7 @@ object Ui {
                 FixByHandUi.Page(listOf(cur), null, why, others.size, onNext = others.firstOrNull()?.let { n -> { reviewing = n } }) { reviewing = null }
             }
         }
-        if (review.isNotEmpty() && !Scanner.running) {
+        if (review.isNotEmpty()) {
             Words(count(review.size, "song") + " you set by hand " + (if (review.size == 1) "has" else "have") + " a genre outside the short list. Each has a suggestion.", 14)
             Button("Look at the suggestions", main = false, icon = KueSettings.Icons.EDIT, modifier = Modifier.fillMaxWidth()) { reviewing = review.first() }
         }
