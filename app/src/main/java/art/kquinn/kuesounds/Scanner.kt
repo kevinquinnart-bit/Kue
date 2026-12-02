@@ -339,6 +339,13 @@ object Scanner {
             save()
             note("every song asked again where it first came out")
         }
+        if (data.version < 17) {
+            // 2 December 2026: Discogs now needs each person's own key, so albums with no cover are asked again, with
+            // Wikipedia's album pages after Deezer and Apple.
+            data = data.copy(coverTried = data.coverTried.filter { it in data.catalogueCovers }.toSet(), version = 17)
+            save()
+            note("covers: albums with no cover to be looked for again, Wikipedia as well")
+        }
         read = data.tracks.count { it.tagged }
     }
 
@@ -884,7 +891,7 @@ object Scanner {
             al.key !in data.catalogueCovers && al.key !in data.coverTried && !onItsOwn(al) && al.tracks.all { it.checked }
         }
         if (albums.isEmpty()) { firstReleases(); return }
-        note("covers: " + albums.size + " albums with no cover, asked of Deezer, Apple and Discogs")
+        note("covers: " + albums.size + " albums with no cover, asked of Deezer, Apple, Wikipedia and Discogs")
         var byAlbum = 0
         var bySong = 0
         albums.forEachIndexed { i, al ->

@@ -201,4 +201,13 @@ class CoversTest {
         val last = Covers.pickDiscogsReleases(Covers.parseDiscogsSearch(text("discogs-search-dubliners-lastthing.json")), "The Dubliners")
         assertTrue(last.all { it.album.startsWith("40 Years") || it.album == "40 Jahre" })
     }
+
+    // A Wikipedia "File:" link (2 December 2026): the full picture's address from Wikipedia's answer, in the shape its
+    // API documents (written by hand, not saved from a live answer).
+    @Test fun readsAWikipediaFilesPicture() {
+        val json = """{"batchcomplete":true,"query":{"pages":[{"ns":6,"title":"File:The Jewel of the Nile (1985) film poster.jpg","imagerepository":"local",""" +
+            """"imageinfo":[{"url":"https://upload.wikimedia.org/wikipedia/en/2/2f/The_Jewel_of_the_Nile_%281985%29_film_poster.jpg","descriptionurl":"https://en.wikipedia.org/wiki/File:The_Jewel_of_the_Nile_(1985)_film_poster.jpg"}]}]}}"""
+        assertEquals("https://upload.wikimedia.org/wikipedia/en/2/2f/The_Jewel_of_the_Nile_%281985%29_film_poster.jpg", Covers.parseWikiFile(json))
+        assertEquals(null, Covers.parseWikiFile("""{"query":{"pages":[{"ns":6,"title":"File:Nothing.jpg","missing":true}]}}"""))
+    }
 }

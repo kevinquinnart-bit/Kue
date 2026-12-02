@@ -91,8 +91,24 @@ object Covers {
             val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", words).addQueryParameter("entity", "album").addQueryParameter("limit", "10").addQueryParameter("country", "gb").build())
             parseItunes(apple).firstOrNull { same(it.album, name) && sameArtist(it.artist, artist) }?.let { return it }
         }
+        // Wikipedia's page for the album, when the shops have nothing (Kevin, 2 December 2026: Discogs now needs each
+        // person's own key, and "Wikipedia should still have most"). Only a page whose box names that album, by that
+        // artist (or by various artists, for a soundtrack), with a picture.
+        for (name in names(artist, album)) {
+            val wanted = listOf(name, Library.withoutBrackets(name), name.substringBefore(":").trim()).filter { it.isNotBlank() }.distinct()
+            val words = "\"" + wanted.last() + "\" " + (if (artist == Library.UNKNOWN_ARTIST) "" else artist + " ") + "album"
+            runCatching { wikiRecords(words) }.getOrDefault(emptyList())
+                .firstOrNull { r -> r.big.isNotBlank() && wanted.any { same(r.album, it) } && (artist == Library.UNKNOWN_ARTIST || sameArtist(r.artist, artist) || Catalogue.isVarious(r.artist)) }
+                ?.let { return Hit(it.album, it.artist.takeIf { a -> a.isNotBlank() && !Catalogue.isVarious(a) } ?: artist, it.big, "Wikipedia") }
+        }
         return null
     }
+
+    /** The full picture behind a Wikipedia "File:" page, from Wikipedia's own list of its files. */
+    fun parseWikiFile(json: String?): String? = runCatching {
+        JsonParser.parseString(json ?: return null).asJsonObject.getAsJsonObject("query").getAsJsonArray("pages").firstOrNull()?.asJsonObject
+            ?.getAsJsonArray("imageinfo")?.firstOrNull()?.asJsonObject?.get("url")?.asString?.takeIf { it.startsWith("http") }
+    }.getOrNull()
 
     /**
      * The names an album may be sold under: as it is; a single's first side ("Am I Losing You / Waitin' For A Train" is
@@ -285,7 +301,10 @@ object Covers {
 
     fun pictureFromLink(link: String): ByteArray? {
         linkTrouble = ""
-        val url = Regex("https?://\\S+").find(link)?.value?.trimEnd('.', ',', ')') ?: run { linkTrouble = "That isn't a web link."; return null }
+        // A closing bracket is the link's own when it opened one ("..._(1985)_film_poster.jpg", "..._(album)").
+        val url = Regex("https?://\\S+").find(link)?.value?.trimEnd('.', ',')
+            ?.let { u -> if (u.endsWith(")") && u.count { it == '(' } < u.count { it == ')' }) u.dropLast(1) else u }
+            ?: run { linkTrouble = "That isn't a web link."; return null }
         // A Discogs page: its site turns phones' apps away, so the picture comes from its own API instead.
         Regex("discogs\\.com/(?:[a-z]{2}/)?(release|master)/(\\d+)").find(url)?.let { m ->
             val kind = m.groupValues[1]
@@ -296,6 +315,16 @@ object Covers {
             if (json == null) { linkTrouble = "Discogs didn't answer for that record. Try again in a minute, or share the picture itself."; return null }
             if (address == null) { linkTrouble = "Discogs gave no picture for that record. Open the picture on the page and share that instead."; return null }
             return download(address) ?: run { linkTrouble = "Discogs' picture wouldn't download."; null }
+        }
+        // A Wikipedia picture's own page ("File:..."): the full picture, asked of Wikipedia by its name (Kevin, 2 December
+        // 2026: The Jewel of the Nile's poster).
+        Regex("wikipedia\\.org/wiki/((?:File|Image):[^?#]+)", RegexOption.IGNORE_CASE).find(url)?.let { m ->
+            val title = java.net.URLDecoder.decode(m.groupValues[1].replace("+", "%2B"), "UTF-8")
+            val host = Regex("https?://([a-z-]+)\\.(?:m\\.)?wikipedia\\.org").find(url)?.groupValues?.get(1) ?: "en"
+            val address = parseWikiFile(get(("https://$host.wikipedia.org/w/api.php").toHttpUrl().newBuilder().addQueryParameter("action", "query")
+                .addQueryParameter("format", "json").addQueryParameter("formatversion", "2").addQueryParameter("prop", "imageinfo")
+                .addQueryParameter("iiprop", "url").addQueryParameter("titles", title).build()))
+            if (address != null) return download(address) ?: run { linkTrouble = "Wikipedia's picture wouldn't download."; null }
         }
         var code = 0
         val (type, bytes) = runCatching {
