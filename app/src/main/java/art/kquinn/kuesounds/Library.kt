@@ -173,7 +173,7 @@ object Library {
      * takes its artist's usual one, so every song has a genre (Kevin, 2 December 2026). "" when the artist has none.
      */
     fun artistFamily(artist: String, d: LibraryData, skip: String = ""): String =
-        d.tracks.asSequence().filter { it.id != skip && sortName(it.artist) == sortName(artist) }
+        d.tracks.asSequence().filter { it.id != skip && mainArtist(it.artist) == mainArtist(artist) }
             .map { family(genreOf(it, d)) }.filter { it.isNotBlank() && it != OTHER }
             .groupingBy { it }.eachCount().let { counts ->
                 val top = counts.maxByOrNull { it.value }?.key.orEmpty()
@@ -186,7 +186,8 @@ object Library {
      */
     fun shownGenre(t: Track, d: LibraryData): String {
         val own = genreOf(t, d).let { if (it.isBlank()) "" else family(it) }
-        val usual = artistFamilies(d)[sortName(t.artist)].orEmpty()
+        // The artist without anyone featured, so "Frank Sinatra feat. Woody Herman" shares Frank Sinatra's usual genre.
+        val usual = artistFamilies(d)[mainArtist(t.artist)].orEmpty()
         // Plain Folk on a song by an artist whose songs are mostly Irish folk (a Dubliners song tagged "Traditional
         // Folk") is shown as Irish folk, so one artist isn't split across two folk families.
         if (own == FOLK && usual in SPECIAL_FOLK) return usual
@@ -203,7 +204,7 @@ object Library {
     private fun artistFamilies(d: LibraryData): Map<String, String> = synchronized(this) {
         val key = d.tracks to d.facts
         if (familiesFor?.first !== key.first || familiesFor?.second !== key.second) {
-            familiesByArtist = d.tracks.groupBy { sortName(it.artist) }.mapValues { (_, ts) ->
+            familiesByArtist = d.tracks.groupBy { mainArtist(it.artist) }.mapValues { (_, ts) ->
                 val counts = ts.map { family(genreOf(it, d)) }.filter { it.isNotBlank() && it != OTHER }.groupingBy { it }.eachCount()
                 val top = counts.maxByOrNull { it.value }?.key.orEmpty()
                 // Plain Folk on top, with some of a named folk: the named folk.

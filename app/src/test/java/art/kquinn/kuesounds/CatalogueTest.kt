@@ -262,3 +262,13 @@ class SingleSideTest {
         org.junit.Assert.assertFalse(Catalogue.onASide("Mystery Train / I Forgot to Remember to Forget", name))
     }
 }
+
+/** The lead artist is asked for, without anyone featured (2 December 2026: Sinatra with Woody Herman). */
+class LeadArtistTest {
+    @org.junit.Test fun featuredNamesAreCut() {
+        org.junit.Assert.assertEquals("Frank Sinatra", Catalogue.leadArtist("Frank Sinatra feat. Woody Herman and The Young Thundering Herd"))
+        org.junit.Assert.assertEquals("Jay-Z", Catalogue.leadArtist("Jay-Z ft. Alicia Keys"))
+        org.junit.Assert.assertEquals("Simon & Garfunkel", Catalogue.leadArtist("Simon & Garfunkel"))
+        org.junit.Assert.assertTrue(Catalogue.songQuery("The Lady Is a Tramp", "Frank Sinatra feat. Woody Herman").contains("artist:\"Frank Sinatra\""))
+    }
+}

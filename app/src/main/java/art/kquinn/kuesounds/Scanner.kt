@@ -372,6 +372,16 @@ object Scanner {
             save()
             note("songs on two-sided singles asked again: " + onSingles.size)
         }
+        if (data.version < 20) {
+            // 2 December 2026 (Kevin: Sinatra's "The Lady Is a Tramp" with Woody Herman, a single of its own, 1997): songs
+            // by someone "feat." someone, not set by hand, are asked again, now asked by the lead artist alone, and a song
+            // only ever out on a live album goes there.
+            val featured = data.tracks.filter { !it.settled && Catalogue.leadArtist(it.artist) != it.artist }.map { it.id }.toSet()
+            if (featured.isNotEmpty()) data = data.copy(tracks = data.tracks.map { if (it.id in featured) it.copy(singleChecked = false) else it })
+            data = data.copy(version = 20)
+            save()
+            note("songs with someone featured asked again: " + featured.size)
+        }
         read = data.tracks.count { it.tagged }
     }
 

@@ -356,11 +356,18 @@ object Catalogue {
                 (r.status.isEmpty() || r.status.equals("Official", true)) &&
                 (sameArtist(r.artist, artist) || (isVarious(r.artist) && sameArtist(r.songArtist, artist)))
         }.map { it.third }
-        val album = (plain.filter { it.type.equals("Album", true) } + soundtracks).minWithOrNull(byYear)
+        val studio = (plain.filter { it.type.equals("Album", true) } + soundtracks).minWithOrNull(byYear)
         // A single with the song on either side (Kevin, 2 December 2026: Elvis's "I'm Left, You're Right, She's Gone"
         // first came out in 1955 as Sun 217, "Baby Let's Play House / I'm Left, You're Right, She's Gone", its other
         // side named first, so only the 1958 UK single was found).
         val single = plain.filter { it.type.equals("Single", true) && onASide(it.title, name) }.minWithOrNull(byYear)
+        // A song only ever out on a live album is at home there (Kevin, 2 December 2026: Sinatra's "The Lady Is a Tramp"
+        // with Woody Herman, from The Main Event – Live, 1974). Only when there is no studio album and no single.
+        val live = if (studio != null || single != null) null else found.filter { (score, song, r) ->
+            score >= 85 && bare(song) == name && sameArtist(r.artist, artist) && r.type.equals("Album", true) &&
+                r.otherTypes.size == 1 && r.otherTypes[0].equals("Live", true) && (r.status.isEmpty() || r.status.equals("Official", true))
+        }.map { it.third }.minWithOrNull(byYear)
+        val album = studio ?: live
         // Where the song first came out at all, a collection included: when it has no album or single of its own,
         // that record's cover is its picture (Kevin, 25 November 2026: George Michael's "A Moment With You" first came
         // out on Ladies & Gentlemen, a best of, so it found no home and no cover).
@@ -388,8 +395,16 @@ object Catalogue {
      */
     fun songQuery(title: String, artist: String): String {
         val plain = title.replace(Regex("""\s*[\[(][^\])]*[\])]"""), " ").replace(Regex("\\s+"), " ").trim().ifBlank { title }
-        return "recording:" + quote(plain) + " AND artist:" + quote(artist) + " AND status:official AND (primarytype:album OR primarytype:single)"
+        return "recording:" + quote(plain) + " AND artist:" + quote(leadArtist(artist)) + " AND status:official AND (primarytype:album OR primarytype:single)"
     }
+
+    /**
+     * The artist asked for, without anyone featured (Kevin, 2 December 2026: "Frank Sinatra feat. Woody Herman and The
+     * Young Thundering Herd" found nothing, as the catalogue credits Frank Sinatra). Only "feat.", "ft." and "featuring"
+     * are cut: "&" and "and" are part of many names (Simon & Garfunkel).
+     */
+    fun leadArtist(artist: String): String =
+        artist.split(Regex("""\s+(?:feat\.?|ft\.?|featuring)\s+""", RegexOption.IGNORE_CASE)).first().trim().ifBlank { artist }
 
     /** One song on a release, as the catalogue writes it: its disc and place, its proper name and its artist. */
     data class Song(val disc: Int, val position: Int, val title: String, val artist: String)
