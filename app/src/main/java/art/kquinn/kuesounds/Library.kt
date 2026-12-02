@@ -197,6 +197,17 @@ object Library {
 
     private val SPECIAL_FOLK = setOf(IRISH_FOLK, CANADIAN_FOLK, WORLD_FOLK)
 
+    /**
+     * The short genre for a [genre] found for a song by [artist] (Shazam's "Singer/Songwriter"): its family, plain Folk
+     * becoming the artist's own named folk (Kevin, 2 December 2026: genres held as the short families).
+     */
+    fun familyFor(genre: String, artist: String, d: LibraryData): String {
+        if (genre.isBlank()) return ""
+        val fam = family(genre)
+        val usual = artistFamilies(d)[mainArtist(artist)].orEmpty()
+        return if ((fam == FOLK || fam == OTHER) && usual.isNotBlank() && (usual in SPECIAL_FOLK || fam == OTHER)) usual else fam
+    }
+
     private var familiesFor: Pair<Any?, Any?>? = null
     private var familiesByArtist: Map<String, String> = emptyMap()
 

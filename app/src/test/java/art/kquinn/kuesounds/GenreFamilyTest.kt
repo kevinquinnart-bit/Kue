@@ -78,4 +78,13 @@ class GenreFamilyTest {
         val old = LibraryData(tracks = listOf(song("5", "Nobody Known", Library.OLD_FOLK)))
         assertEquals("", Library.genreOf(old.tracks[0], old))
     }
+
+    // A genre Shazam gives goes in as its short family, plain Folk as the artist's own folk (2 December 2026: The Fureys).
+    @Test fun aFoundGenreGoesInAsItsFamily() {
+        val d = LibraryData(tracks = listOf(song("1", "The Fureys & Davey Arthur", "Irish Folk"), song("2", "The Fureys & Davey Arthur", "Irish Folk")))
+        assertEquals(Library.IRISH_FOLK, Library.familyFor("Singer/Songwriter", "The Fureys & Davey Arthur", d))
+        assertEquals(Library.ROCK, Library.familyFor("Alternative Rock", "The Fureys & Davey Arthur", d))
+        assertTrue(FixByHandUi.fuller("The Fureys & Davey Arthur", "The Fureys"))
+        assertTrue(!FixByHandUi.fuller("The Fureys", "The Fureys & Davey Arthur"))
+    }
 }

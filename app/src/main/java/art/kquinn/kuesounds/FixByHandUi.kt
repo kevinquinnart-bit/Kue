@@ -177,14 +177,17 @@ object FixByHandUi {
                 if (!isAlbum) {
                     // Never "(Remastered)" in a name (Kevin, 28 November 2026).
                     if (f.title.isNotBlank()) now[FieldKey.TITLE] = Library.withoutRemaster(f.title)
-                    if (f.artist.isNotBlank()) now[FieldKey.ARTIST] = f.artist
+                    // A fuller credit already there stays (Kevin, 2 December 2026: Shazam's "The Fureys" for "The Fureys &
+                    // Davey Arthur").
+                    if (f.artist.isNotBlank() && !fuller(now[FieldKey.ARTIST].orEmpty(), f.artist)) now[FieldKey.ARTIST] = f.artist
                     if (f.trackNo > 0) now[FieldKey.TRACK] = f.trackNo.toString()
                     if (f.discNo > 0) now[FieldKey.DISC_NO] = f.discNo.toString()
                 }
                 if (f.album.isNotBlank()) now[FieldKey.ALBUM] = Library.withoutSingleMark(Library.withoutRemaster(f.album))
-                if (f.albumArtist.isNotBlank()) now[FieldKey.ALBUM_ARTIST] = f.albumArtist
+                if (f.albumArtist.isNotBlank() && !fuller(now[FieldKey.ALBUM_ARTIST].orEmpty(), f.albumArtist)) now[FieldKey.ALBUM_ARTIST] = f.albumArtist
                 if (f.year.isNotBlank()) now[FieldKey.YEAR] = f.year
-                if (f.genre.isNotBlank()) now[FieldKey.GENRE] = f.genre
+                // As its short family, the way files now hold genres ("Singer/Songwriter" is Folk, or the artist's own folk).
+                if (f.genre.isNotBlank()) now[FieldKey.GENRE] = Library.familyFor(f.genre, now[FieldKey.ARTIST].orEmpty().ifBlank { f.artist }, Scanner.data)
                 // The composer, when the file doesn't name one yet.
                 if (f.composer.isNotBlank() && now[FieldKey.COMPOSER].isNullOrBlank()) now[FieldKey.COMPOSER] = f.composer
                 fixed = false
@@ -597,6 +600,13 @@ object FixByHandUi {
         if (linkBusy) Busy("Fetching the picture…")
         if (linkSaying.isNotEmpty()) Ui.Words(linkSaying, 14, K.Accent, lines = 4)
         Ui.Words("Or in your browser: Share a picture or the page, then pick KueSounds. It comes straight here.", 13, K.Soft)
+    }
+
+    /** True when [have] is a longer credit that starts with [found] ("The Fureys & Davey Arthur" over "The Fureys"). */
+    internal fun fuller(have: String, found: String): Boolean {
+        val h = Library.sortName(have)
+        val f = Library.sortName(found)
+        return f.isNotEmpty() && h.length > f.length && h.startsWith(f)
     }
 
     /** The 18 short genres to tap, the suggested one first and lit. */

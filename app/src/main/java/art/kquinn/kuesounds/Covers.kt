@@ -455,7 +455,10 @@ object Covers {
         // Every find is checked, not only those named like a greatest hits (Kevin, 30 November 2026: The Dubliners' "40
         // Years", 2002, is a collection; "Scorn Not His Simplicity" on it first came out on the album Revolution, 1970).
         val records = runCatching { discogsRecords(l.artist, listOf(clean.title, fileTitle)) { Thread.sleep(1_200) } }.getOrDefault(emptyList())
-        val first = chooseDiscogs(records) ?: return clean
+        // Discogs now turns away anyone without their own key, so the music catalogue says where the song first came
+        // out when Discogs gives nothing (Kevin, 2 December 2026: The Fureys' "Steal Away", 1983, left on Shazam's The
+        // Fureys Finest, a 1987 collection).
+        val first = chooseDiscogs(records) ?: return fromCatalogue(clean)
         // Shazam's own record, as Discogs has it: an album or single there stays (no moving off the right album).
         val own = records.firstOrNull { same(it.album, l.album) }
         if (own != null && own.kind != "compilation") return clean.copy(year = clean.year.ifBlank { own.year }, kind = own.kind)
@@ -465,6 +468,24 @@ object Covers {
             album = first.album, albumArtist = first.albumArtist.ifBlank { first.artist }, year = first.year.ifBlank { clean.year },
             trackNo = first.trackNo, small = first.small, big = first.big, kind = first.kind, from = l.from + ", first release from Discogs",
         ) else clean
+    }
+
+    /**
+     * Where the music catalogue says the song first came out, in place of Shazam's record when that is a different,
+     * later one. Its cover from the catalogue too; none rather than the wrong record's.
+     */
+    private fun fromCatalogue(clean: Lookup): Lookup {
+        val found = runCatching { Catalogue.findSongHome(clean.title, clean.artist) }.getOrNull() ?: return clean
+        val home = found.home ?: return clean
+        if (same(Library.withoutRemaster(home.title), Library.withoutRemaster(clean.album))) return clean.copy(year = clean.year.ifBlank { if (home.year > 0) home.year.toString() else "" })
+        val shazamYear = clean.year.toIntOrNull()
+        if (shazamYear != null && home.year > 0 && shazamYear <= home.year) return clean
+        val cover = Catalogue.coverUrl(home)
+        return clean.copy(
+            album = home.title, albumArtist = home.artist.ifBlank { clean.albumArtist }, year = if (home.year > 0) home.year.toString() else clean.year,
+            trackNo = 0, small = cover, big = cover, kind = if (home === found.single) "single" else "studio album",
+            from = clean.from + ", first release from the music catalogue",
+        )
     }
 
     /** Whether [first] (from Discogs) should replace [l]: an album or single, or a collection that came out earlier. */

@@ -403,6 +403,10 @@ object Catalogue {
      * Young Thundering Herd" found nothing, as the catalogue credits Frank Sinatra). Only "feat.", "ft." and "featuring"
      * are cut: "&" and "and" are part of many names (Simon & Garfunkel).
      */
+    /** The catalogue's cover address for a record (its release group's, else its release's). */
+    fun coverUrl(m: Match): String =
+        COVERS + if (m.groupId.isNotEmpty()) "release-group/${m.groupId}/front-500" else "release/${m.releaseId}/front-500"
+
     fun leadArtist(artist: String): String =
         artist.split(Regex("""\s+(?:feat\.?|ft\.?|featuring)\s+""", RegexOption.IGNORE_CASE)).first().trim().ifBlank { artist }
 
