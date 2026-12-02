@@ -40,7 +40,11 @@ class GenreFamilyTest {
         assertEquals(Library.SOUL, Library.artistFamily("Billy Ocean", d, skip = "4"))
         assertEquals("", Library.artistFamily("Nobody", d))
         assertEquals(Library.SOUL, Library.fileGenre(d.tracks[1], d))
-        assertEquals("", Library.fileGenre(d.tracks[3], d))
+        // Shown for anyone with no genre of its own: the artist's usual one.
+        assertEquals(Library.SOUL, Library.shownGenre(d.tracks[3], d))
+        assertEquals(Library.SOUL, Library.fileGenre(d.tracks[3], d))
+        val nobody = LibraryData(tracks = listOf(song("9", "Nobody Known", "")))
+        assertEquals("", Library.shownGenre(nobody.tracks[0], nobody))
     }
 
     // A genre set by hand is flagged with its short one, or its artist's usual one when it has none of its own.

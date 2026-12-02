@@ -180,9 +180,15 @@ object Smart {
     }
 
     /** Downloads a picked cover. Call off the main thread. */
-    fun download(url: String): ByteArray? = runCatching {
-        Drive.http.newCall(Request.Builder().url(url).header("User-Agent", Catalogue.WHO).build()).execute().use { r -> if (r.isSuccessful) r.body.bytes() else null }
-    }.getOrNull()
+    fun download(url: String): ByteArray? {
+        val host = runCatching { java.net.URI(url).host.orEmpty() }.getOrDefault("")
+        return runCatching {
+            Drive.http.newCall(Request.Builder().url(url).header("User-Agent", Catalogue.WHO).build()).execute().use { r ->
+                Covers.discogsAnswer(host, r.code, null)
+                if (r.isSuccessful) r.body.bytes() else null
+            }
+        }.onFailure { Covers.discogsAnswer(host, 0, it) }.getOrNull()
+    }
 }
 
 /** Words as Kue shows them. */

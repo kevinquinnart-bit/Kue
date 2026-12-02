@@ -16,8 +16,31 @@ object Covers {
     data class Hit(val album: String, val artist: String, val cover: String, val from: String)
 
     private fun get(url: okhttp3.HttpUrl): String? = runCatching {
-        Drive.http.newCall(Request.Builder().url(url).header("User-Agent", Catalogue.WHO).build()).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
-    }.getOrNull()
+        Drive.http.newCall(Request.Builder().url(url).header("User-Agent", Catalogue.WHO).build()).execute().use { r ->
+            discogsAnswer(url.host, r.code, null)
+            if (r.isSuccessful) r.body.string() else null
+        }
+    }.onFailure { discogsAnswer(url.host, 0, it) }.getOrNull()
+
+    /**
+     * How Discogs has been answering, for the report (Kevin, 2 December 2026: "why discogs not pulling in album covers
+     * now"): how many asks, how many refused, and the last refusal with its code and time.
+     */
+    @Volatile var discogsAsked = 0
+    @Volatile var discogsRefused = 0
+    @Volatile var discogsLastRefusal = ""
+
+    fun discogsAnswer(host: String, code: Int, error: Throwable?) {
+        if (!host.endsWith("discogs.com")) return
+        discogsAsked++
+        if (error == null && code in 200..299) return
+        discogsRefused++
+        val time = java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.UK).format(java.util.Date())
+        val what = if (error != null) error.javaClass.simpleName + " " + error.message.orEmpty() else "answered $code"
+        val first = discogsLastRefusal.isEmpty() || !discogsLastRefusal.contains(what)
+        discogsLastRefusal = "$what ($host, $time)"
+        if (first) Scanner.note("Discogs refused: $what from $host")
+    }
 
     /** Whether two names are the same: equal once spaces, signs and "the" are left out, or a letter or two off in a long one. */
     fun same(a: String, b: String): Boolean {

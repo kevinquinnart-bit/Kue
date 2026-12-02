@@ -1499,16 +1499,16 @@ object Ui {
         val data = Scanner.data
         val families = remember(albums, data.facts) { Library.families(albums, data) }
         if (families.isEmpty()) {
-            Note(if (Scanner.running) "Genres show here once they have been looked up." else "No genres known yet. They are added after Fix your music files, in Settings › KueSounds.")
+            Note(if (Scanner.running) "Genres show here once they have been looked up." else "No genres known yet. They are found while KueSounds looks through your music.")
             return
         }
         val things = remember(families) {
             families.map { (name, list) ->
-                val songs = list.sumOf { al -> al.tracks.count { Library.family(Library.genreOf(it, data)) == name } }
+                val songs = list.sumOf { al -> al.tracks.count { Library.shownGenre(it, data) == name } }
                 val kinds = list.flatMap { al -> al.tracks.map { Library.genreOf(it, data) } }.filter { it.isNotBlank() && Library.family(it) == name }.distinctBy { it.lowercase() }.size
                 Item("g:" + name, name, count(list.size, "album") + " · " + count(songs, "song") + if (kinds > 1) " · " + count(kinds, "genre") else "", Glyph.DISC,
                     { list.firstNotNullOfOrNull { Scanner.artFor(it) } },
-                    songs = { list.flatMap { al -> al.tracks.filter { Library.family(Library.genreOf(it, data)) == name } } }) { go(Screen.GenrePage(name)) }
+                    songs = { list.flatMap { al -> al.tracks.filter { Library.shownGenre(it, data) == name } } }) { go(Screen.GenrePage(name)) }
             }
         }
         Shelf(things, layout, go = go)
@@ -1524,7 +1524,7 @@ object Ui {
         val isFamily = name in Library.FAMILIES
         var pick by remember(name) { mutableStateOf("") }
         val inFamily = remember(albums, data.facts, name) {
-            if (isFamily) albums.filter { al -> al.tracks.any { Library.family(Library.genreOf(it, data)) == name } }
+            if (isFamily) albums.filter { al -> al.tracks.any { Library.shownGenre(it, data) == name } }
             else Library.genres(albums, data).firstOrNull { it.first.equals(name, ignoreCase = true) }?.second.orEmpty()
         }
         val kinds = remember(inFamily) {
@@ -1537,7 +1537,7 @@ object Ui {
             when {
                 !isFamily -> g.equals(name, ignoreCase = true)
                 pick.isNotEmpty() -> g.equals(pick, ignoreCase = true)
-                else -> Library.family(g) == name
+                else -> Library.shownGenre(t, data) == name
             }
         }
         val list = remember(inFamily, pick) { inFamily.filter { al -> al.tracks.any(fits) } }
@@ -1862,9 +1862,11 @@ object Ui {
 
                 // 2. What the music catalogue knows.
                 val about = buildList {
-                    val kind = Library.genreOf(t, Scanner.data)
+                    // The short genre first, for anyone's music (2 December 2026); the longer names after it.
+                    val kind = Library.shownGenre(t, Scanner.data)
                     if (kind.isNotBlank()) add("Genre" to kind)
-                    val more = facts?.genres.orEmpty().map { Library.tidyGenre(it) }.filter { !it.equals(kind, ignoreCase = true) }
+                    val more = (listOf(Library.genreOf(t, Scanner.data)) + facts?.genres.orEmpty().map { Library.tidyGenre(it) })
+                        .filter { it.isNotBlank() && !it.equals(kind, ignoreCase = true) }.distinctBy { it.lowercase() }
                     if (more.isNotEmpty()) add("Also" to more.joinToString(", "))
                     if (!t.composer.isNullOrBlank()) add("Written by" to t.composer!!)
                     if (t.durationMs > 0) add("Length" to Library.clock(t.durationMs))
@@ -2686,8 +2688,8 @@ object Ui {
                 Words(al.title, 22, bold = true, lines = 3)
                 Words(al.artist, 17, K.Accent, lines = 2)
                 val f = facts
-                val kinds = al.tracks.map { Library.genreOf(it, Scanner.data) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
-                    .ifEmpty { f?.genres.orEmpty().map { Library.tidyGenre(it) } }
+                val kinds = al.tracks.map { Library.shownGenre(it, Scanner.data) }.filter { it.isNotBlank() }.distinct()
+                    .ifEmpty { f?.genres.orEmpty().map { Library.family(it) }.distinct() }
                 val rows = buildList {
                     if (kinds.isNotEmpty()) add("Genre" to kinds.joinToString(", "))
                     f?.firstOut?.takeIf { it.isNotBlank() }?.let { add("First out" to Library.date(it)) }

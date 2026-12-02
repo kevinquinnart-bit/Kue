@@ -164,7 +164,7 @@ object Library {
      * The genre written into a song's file: its short family, one of the 18 (Kevin, 2 December 2026: fewer categories,
      * so every app, car and speaker shows the same short list). A genre typed by hand on the Edit page is kept as typed.
      */
-    fun fileGenre(t: Track, d: LibraryData): String = genreOf(t, d).let { if (it.isBlank()) "" else family(it) }
+    fun fileGenre(t: Track, d: LibraryData): String = shownGenre(t, d)
 
     /**
      * The family most of an artist's other songs are in, for a song no one can place: a song with no genre anywhere
@@ -174,6 +174,31 @@ object Library {
         d.tracks.asSequence().filter { it.id != skip && sortName(it.artist) == sortName(artist) }
             .map { family(genreOf(it, d)) }.filter { it.isNotBlank() && it != OTHER }
             .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+
+    /**
+     * The short genre shown for a song, for anyone's music (Kevin, 2 December 2026): the family of its own genre, or
+     * else the one most of its artist's other songs are in. Only shown: the file is changed only when written in.
+     */
+    fun shownGenre(t: Track, d: LibraryData): String {
+        val own = genreOf(t, d).let { if (it.isBlank()) "" else family(it) }
+        if (own.isNotBlank() && own != OTHER) return own
+        return artistFamilies(d)[sortName(t.artist)].orEmpty().ifBlank { own }
+    }
+
+    private var familiesFor: Pair<Any?, Any?>? = null
+    private var familiesByArtist: Map<String, String> = emptyMap()
+
+    /** Each artist's usual family, worked out once for each version of the library. */
+    private fun artistFamilies(d: LibraryData): Map<String, String> = synchronized(this) {
+        val key = d.tracks to d.facts
+        if (familiesFor?.first !== key.first || familiesFor?.second !== key.second) {
+            familiesByArtist = d.tracks.groupBy { sortName(it.artist) }.mapValues { (_, ts) ->
+                ts.map { family(genreOf(it, d)) }.filter { it.isNotBlank() && it != OTHER }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+            }
+            familiesFor = key
+        }
+        familiesByArtist
+    }
 
     /** True when [genre] is one of the 18 short ones. */
     fun isFamily(genre: String): Boolean = FAMILIES.any { it.equals(genre.trim(), ignoreCase = true) }
@@ -312,7 +337,7 @@ object Library {
     fun families(albums: List<Album>, d: LibraryData): List<Pair<String, List<Album>>> {
         val by = LinkedHashMap<String, MutableList<Album>>()
         for (al in albums) {
-            al.tracks.map { family(genreOf(it, d)) }.filter { it.isNotEmpty() }.distinct().forEach { by.getOrPut(it) { mutableListOf() }.add(al) }
+            al.tracks.map { shownGenre(it, d) }.filter { it.isNotEmpty() }.distinct().forEach { by.getOrPut(it) { mutableListOf() }.add(al) }
         }
         return by.entries.sortedWith(compareBy<Map.Entry<String, MutableList<Album>>>({ it.key == OTHER }, { -it.value.size })).map { it.key to it.value.toList() }
     }

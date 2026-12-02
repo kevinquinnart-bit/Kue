@@ -158,6 +158,9 @@ object Scanner {
             "Albums: " + albums.size,
             "Albums looked up: " + albums.count { al -> al.tracks.all { it.checked } },
             "Albums with a cover: " + albums.count { artFor(it) != null },
+            "Discogs since KueSounds opened: " + Covers.discogsAsked + " asked, " + Covers.discogsRefused + " refused" +
+                (if (Covers.discogsLastRefusal.isNotEmpty()) ", last: " + Covers.discogsLastRefusal else ""),
+            "Songs with a genre shown: " + d.tracks.count { Library.shownGenre(it, d).isNotBlank() } + " of " + d.tracks.size,
             "Songs made singles of their own: " + d.tracks.count { keyOf(it) in d.ownSingles },
             "Folders: " + d.folders.size + ", folder cover pictures: " + d.folderCovers.size,
             "Now: " + status.ifEmpty { "idle" } + (if (problem.isNotEmpty()) " / problem: $problem" else ""),
@@ -422,6 +425,7 @@ object Scanner {
                         // Extra details, after: kinds of music, dates, artist pictures and who wrote each song.
                         stage = 6
                         lookUpFacts()
+                        lookUpSongGenres()
                         lookUpArtistPictures()
                         readComposers()
                         // Every song's genre family into its file, found online for songs with none (Kevin, 2 December
@@ -591,6 +595,32 @@ object Scanner {
         }
         save()
         note("kinds of music: $done albums asked, $found with a kind of music")
+    }
+
+    /**
+     * Step 4, after the albums' genres: every song with no genre at all, not even its artist's usual one, is looked
+     * for online (Apple, Deezer, then Discogs) once (Kevin, 2 December 2026: a short genre on every song, for anyone,
+     * from the start). Kept in KueSounds only: the file gets it only when the person chooses to write genres in.
+     */
+    private fun lookUpSongGenres() {
+        val todo = data.tracks.filter { it.id !in data.kindTried && it.artist != Library.UNKNOWN_ARTIST && Library.shownGenre(it, data).isBlank() }
+        if (todo.isEmpty()) return
+        var done = 0
+        var found = 0
+        for (t in todo) {
+            if (!scope.isActive) return
+            say("Finding genres for songs with none", done, todo.size)
+            val got = runCatching { Covers.genre(t.artist, t.title) ?: Covers.discogsGenre(t.artist, t.title) }.getOrNull()
+            markKind(t.id, tried = true)
+            if (!got.isNullOrBlank() && t.genre.isBlank()) {
+                changeTracks(setOf(t.id)) { it.copy(genre = Library.family(got)) }
+                markKind(t.id, fromWeb = true)
+                found++
+            }
+            done++
+            Thread.sleep(1_200)
+        }
+        note("genres for songs with none: $done asked, $found found")
     }
 
     /**
@@ -1384,7 +1414,10 @@ object Scanner {
      */
     fun kindsToWrite(d: LibraryData = data): List<Track> = d.tracks.filter { t ->
         val fam = Library.fileGenre(t, d)
-        Tagger.canFix(Library.realName(t)) && fam.isNotBlank() && !t.genre.trim().equals(fam, ignoreCase = true) && !(t.settled && t.genre.isNotBlank())
+        // A genre found online is kept in KueSounds at once, but its file only gets it when written (2 December 2026).
+        val fromWebUnwritten = t.id in d.kindFromWeb && t.id !in d.kindWritten
+        Tagger.canFix(Library.realName(t)) && fam.isNotBlank() && (fromWebUnwritten || !t.genre.trim().equals(fam, ignoreCase = true)) &&
+            !(t.settled && t.genre.isNotBlank() && !fromWebUnwritten)
     }
 
     /**
@@ -1397,7 +1430,7 @@ object Scanner {
 
     /** Songs with no genre known at all, not yet looked for online by the genre check. */
     fun kindsUnknown(d: LibraryData = data): List<Track> = d.tracks.filter { t ->
-        t.id !in d.kindTried && Tagger.canFix(Library.realName(t)) && Library.genreOf(t, d).isBlank()
+        t.id !in d.kindTried && Tagger.canFix(Library.realName(t)) && Library.shownGenre(t, d).isBlank()
     }
 
     /** Albums whose songs are written but have no cover from anywhere yet, for the list in Settings. */
