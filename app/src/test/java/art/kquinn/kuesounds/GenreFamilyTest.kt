@@ -45,7 +45,7 @@ class GenreFamilyTest {
 
     // A genre set by hand is flagged with its short one, or its artist's usual one when it has none of its own.
     @Test fun aHandSetGenreGetsASuggestion() {
-        val d = LibraryData(tracks = listOf(song("1", "Clannad", "Celtic Folk"), song("2", "Clannad", "Celtic"), song("3", "Clannad", "Gamelan Gong Kebyar")))
+        val d = LibraryData(tracks = listOf(song("1", "Clannad", "Celtic Folk"), song("2", "Clannad", "Celtic"), song("3", "Clannad", "Field Recording")))
         assertEquals(Library.FOLK, Library.suggestedGenre(d.tracks[0], d))
         assertEquals(Library.FOLK, Library.suggestedGenre(d.tracks[2], d))
         assertTrue(Library.isFamily("rock") && !Library.isFamily("Alternative Rock"))
