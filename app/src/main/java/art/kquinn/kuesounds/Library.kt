@@ -200,6 +200,18 @@ object Library {
         familiesByArtist
     }
 
+    /**
+     * The words for Search the web (Kevin, 2 December 2026: the album he had put in, The Jewel of the Nile, was left out,
+     * so the search went to a different album): the artist, the song, and its album when one is set, then "album and
+     * year". The album's long tail ("Music From The Motion Picture Soundtrack", "(Remastered)") is left off.
+     */
+    fun webSearchWords(artist: String, title: String, album: String): String {
+        val song = withoutBrackets(title).trim()
+        val al = withoutSingleMark(withoutRemaster(withoutBrackets(album))).substringBefore(":").trim()
+        val useAlbum = al.isNotBlank() && al != UNKNOWN_ALBUM && !al.equals(song, ignoreCase = true)
+        return listOf(artist.takeIf { it != UNKNOWN_ARTIST }.orEmpty(), song, if (useAlbum) al else "").filter { it.isNotBlank() }.joinToString(" ") + " album and year"
+    }
+
     /** True when [genre] is one of the 18 short ones. */
     fun isFamily(genre: String): Boolean = FAMILIES.any { it.equals(genre.trim(), ignoreCase = true) }
 

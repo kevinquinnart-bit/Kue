@@ -269,4 +269,15 @@ class LibraryTest {
         org.junit.Assert.assertEquals("1", Library.discNumber("A"))
         org.junit.Assert.assertEquals("3", Library.discNumber("Disc 3"))
     }
+
+    // Search the web takes the album that's set (2 December 2026): Billy Ocean's song on The Jewel of the Nile.
+    @Test
+    fun webSearchIncludesTheAlbumSet() {
+        assertEquals(
+            "Billy Ocean When the Going Gets Tough, the Tough Get Going The Jewel Of The Nile album and year",
+            Library.webSearchWords("Billy Ocean", "When the Going Gets Tough, the Tough Get Going", "The Jewel Of The Nile: Music From The Motion Picture Soundtrack"),
+        )
+        assertEquals("Billy Ocean Caribbean Queen album and year", Library.webSearchWords("Billy Ocean", "Caribbean Queen", Library.UNKNOWN_ALBUM))
+        assertEquals("Caribbean Queen album and year", Library.webSearchWords(Library.UNKNOWN_ARTIST, "Caribbean Queen", "Caribbean Queen - Single"))
+    }
 }

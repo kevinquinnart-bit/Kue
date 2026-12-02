@@ -1747,7 +1747,6 @@ object Ui {
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             Unit
         }
-        val words = java.net.URLEncoder.encode(listOf(t.artist.takeIf { it != Library.UNKNOWN_ARTIST }.orEmpty(), t.title).filter { it.isNotBlank() }.joinToString(" "), "UTF-8")
         val album0 = remember(t.id) { Scanner.albumOf(t) }
         val facts by androidx.compose.runtime.produceState(album0?.let { Scanner.data.facts[it.key] }, t.id) {
             if (album0 != null && value?.detailed != true) value = withContext(Dispatchers.IO) { runCatching { Scanner.detailsFor(album0) }.getOrNull() } ?: value
@@ -1896,7 +1895,7 @@ object Ui {
 
                 Button("Play it", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { Playing.play(listOf(t), 0); onClose() }
                 OpenSong.Choices(t.artist, t.title)
-                Button("Look it up on the web", main = false, icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) { open("https://www.google.com/search?q=$words" + java.net.URLEncoder.encode(" album and year", "UTF-8")) }
+                Button("Look it up on the web", main = false, icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) { open("https://www.google.com/search?q=" + java.net.URLEncoder.encode(Library.webSearchWords(t.artist, t.title, t.album), "UTF-8")) }
                 Scanner.releaseFor(t)?.let { release ->
                     Button("Its record in the catalogue", main = false, icon = KueSettings.Icons.OPEN, modifier = Modifier.fillMaxWidth()) { open("https://musicbrainz.org/release/" + release.first) }
                 }

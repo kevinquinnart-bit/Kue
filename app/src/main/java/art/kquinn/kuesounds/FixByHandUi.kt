@@ -303,8 +303,9 @@ object FixByHandUi {
                 // 2. Look it up.
                 Ui.Words("2. Search the web", 17, bold = true)
                 Search(
-                    start = listOf(was[FieldKey.ARTIST].orEmpty().ifBlank { first.artist }.takeIf { it != Library.UNKNOWN_ARTIST }.orEmpty(), if (isAlbum) albumTitle.orEmpty() else Library.withoutBrackets(first.title))
-                        .filter { it.isNotBlank() }.joinToString(" "),
+                    // What the table says now, album included, so a search follows what was put in (2 December 2026).
+                    start = if (isAlbum) Library.webSearchWords(now[FieldKey.ALBUM_ARTIST].orEmpty().ifBlank { now[FieldKey.ARTIST].orEmpty() }.ifBlank { first.artist }, now[FieldKey.ALBUM].orEmpty().ifBlank { albumTitle.orEmpty() }, "")
+                    else Library.webSearchWords(now[FieldKey.ARTIST].orEmpty().ifBlank { first.artist }, now[FieldKey.TITLE].orEmpty().ifBlank { first.title }, now[FieldKey.ALBUM].orEmpty().ifBlank { first.album }),
                     songs = !isAlbum, song = if (isAlbum) null else Library.withoutBrackets(was[FieldKey.TITLE].orEmpty().ifBlank { first.title }), onUse = { f -> use(f); pictureSaying = if (f.coverOnly) "Fetching the picture…" else "Put in from " + f.from + ". Check below, then Save." },
                     onPicture = takePicture,
                 )
@@ -555,7 +556,7 @@ object FixByHandUi {
         }
         // Search Discogs taken out (Kevin, 29 November 2026): the app asks Discogs itself now, and Search the web finds the rest.
         // With "album and year", so the answer at the top is the song's album and when it came out (Kevin, 27 November 2026).
-        Line("Search the web", KueSettings.Icons.WEB) { open("https://www.google.com/search?q=" + android.net.Uri.encode("$words album and year")) }
+        Line("Search the web", KueSettings.Icons.WEB) { open("https://www.google.com/search?q=" + android.net.Uri.encode(words)) }
         // Find pictures on the web and Look in Spotify taken out (Kevin, 27 November 2026).
         Line("Upload a picture file on your phone", KueSettings.Icons.PHONE) { fromFile.launch(arrayOf("image/*")) }
         Line("Upload a picture from a link", KueSettings.Icons.OPEN) {
