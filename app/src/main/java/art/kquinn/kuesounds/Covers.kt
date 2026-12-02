@@ -245,25 +245,37 @@ object Covers {
     }
 
     /** The picture behind [link] (a picture or a page), ready to use. Off the main thread. */
+    /** Why the last link gave no picture, in plain words, for the screen (Kevin, 2 December 2026: "not functioning"). */
+    @Volatile var linkTrouble = ""
+
     fun pictureFromLink(link: String): ByteArray? {
-        val url = Regex("https?://\\S+").find(link)?.value?.trimEnd('.', ',', ')') ?: return null
+        linkTrouble = ""
+        val url = Regex("https?://\\S+").find(link)?.value?.trimEnd('.', ',', ')') ?: run { linkTrouble = "That isn't a web link."; return null }
         // A Discogs page: its site turns phones' apps away, so the picture comes from its own API instead.
         Regex("discogs\\.com/(?:[a-z]{2}/)?(release|master)/(\\d+)").find(url)?.let { m ->
             val kind = m.groupValues[1]
             val json = get(("https://api.discogs.com/" + kind + "s/" + m.groupValues[2]).toHttpUrl())
             val address = if (kind == "release") parseDiscogsRelease(json)?.big
             else runCatching { JsonParser.parseString(json ?: "").asJsonObject.getAsJsonArray("images")?.firstOrNull()?.asJsonObject?.get("uri")?.asString }.getOrNull()
-            return address?.let { download(it) }
+            if (json == null) { linkTrouble = "Discogs didn't answer for that record. Try again in a minute, or share the picture itself."; return null }
+            if (address == null) { linkTrouble = "Discogs gave no picture for that record. Open the picture on the page and share that instead."; return null }
+            return download(address) ?: run { linkTrouble = "Discogs' picture wouldn't download."; null }
         }
+        var code = 0
         val (type, bytes) = runCatching {
             Drive.http.newCall(Request.Builder().url(url).header("User-Agent", Catalogue.WHO).build()).execute().use { r ->
-                if (!r.isSuccessful) return null
+                code = r.code
+                if (!r.isSuccessful) return@use null
                 r.header("Content-Type").orEmpty() to r.body.bytes()
             }
-        }.getOrNull() ?: return null
+        }.getOrNull() ?: run {
+            linkTrouble = if (code > 0) "That site turned KueSounds away (it answered $code). Open the picture and share it, or save it and upload the file."
+            else "That page couldn't be reached. Check the link and the internet."
+            return null
+        }
         if (type.startsWith("image/")) return bytes
-        val address = pictureAddress(bytes.decodeToString(), url) ?: return null
-        return download(address)
+        val address = pictureAddress(bytes.decodeToString(), url) ?: run { linkTrouble = "No picture found on that page. Open the picture itself and share or copy its link."; return null }
+        return download(address) ?: run { linkTrouble = "The picture on that page wouldn't download."; null }
     }
 
     /**

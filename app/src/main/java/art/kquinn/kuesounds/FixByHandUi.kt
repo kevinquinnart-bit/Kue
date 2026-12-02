@@ -383,7 +383,7 @@ object FixByHandUi {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Save and Undo always (Kevin, 27 November 2026: It's right as it is and Not now struck out). Save with
                 // nothing changed keeps the file as it is, never asks about it again, and goes on to the check.
-                if (!saving) SaveRow(isAlbum, songs.size, onSave = {
+                if (!saving) SaveRow(isAlbum, songs.size, canUndo = changed || cover != null, onSave = {
                     if (changed) save()
                     else { keyboard?.hide(); editing = null; Fixer.leaveAsItIs(songs); fixed = true; saying = "Kept as it is."; onSaved() }
                 }) {
@@ -423,7 +423,12 @@ object FixByHandUi {
                     val clip = (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)
                         ?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
                     if (!clip.contains("http")) android.widget.Toast.makeText(context, "Copy the link to the picture or its page first.", android.widget.Toast.LENGTH_LONG).show()
-                    else { fetching = true; scope.launch { val b = withContext(Dispatchers.IO) { Covers.pictureFromLink(clip) }; fetching = false; onPicture(b, "the link") } }
+                    else { fetching = true; scope.launch {
+                        val b = withContext(Dispatchers.IO) { Covers.pictureFromLink(clip) }
+                        fetching = false
+                        if (b == null) android.widget.Toast.makeText(context, Covers.linkTrouble.ifBlank { "No picture came from that link." }, android.widget.Toast.LENGTH_LONG).show()
+                        else onPicture(b, "the link")
+                    } }
                 }
                 if (fetching) Busy("Fetching the picture…")
                 Ui.Words("Or tap one found for it:", 15, bold = true)
@@ -458,10 +463,12 @@ object FixByHandUi {
 
     /** Save and Undo, at the top and at the foot of the page. */
     @Composable
-    private fun SaveRow(isAlbum: Boolean, count: Int, onSave: () -> Unit, onUndo: () -> Unit) {
+    private fun SaveRow(isAlbum: Boolean, count: Int, canUndo: Boolean, onSave: () -> Unit, onUndo: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Ui.Button(if (isAlbum) "Save into all $count" else "Save into the file", icon = KueSettings.Icons.TICK, modifier = Modifier.weight(1.6f), onClick = onSave)
-            Ui.Button("Undo", main = false, modifier = Modifier.weight(1f), onClick = onUndo)
+            // Puts every box and the cover back as they were when this page opened; nothing in the file is touched. Only
+            // there once something has been changed (Kevin, 2 December 2026: "not sure what undo is supposed to be doing").
+            if (canUndo) Ui.Button("Undo changes", main = false, modifier = Modifier.weight(1f), onClick = onUndo)
         }
     }
 
@@ -523,6 +530,8 @@ object FixByHandUi {
         // searched for the song's artist and name.
         val words = start
         var link by remember { mutableStateOf<String?>(null) }
+        var linkBusy by remember { mutableStateOf(false) }
+        var linkSaying by remember { mutableStateOf("") }
         val open = { url: String ->
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             Unit
@@ -545,14 +554,25 @@ object FixByHandUi {
         link?.let { l ->
             Ui.Words("Paste the link to a picture, or to a page with it (Wikipedia, a shop):", 13, K.Soft)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) { Field(l) { link = it } }
+                Box(Modifier.weight(1f)) { Field(l) { link = it; linkSaying = "" } }
                 Ui.Button("Use", modifier = Modifier.height(52.dp)) {
+                    if (linkBusy) return@Button
                     val got = l
-                    link = null
-                    scope.launch { onPicture(withContext(Dispatchers.IO) { Covers.pictureFromLink(got) }, "the link") }
+                    linkBusy = true
+                    linkSaying = ""
+                    scope.launch {
+                        val b = withContext(Dispatchers.IO) { Covers.pictureFromLink(got) }
+                        linkBusy = false
+                        if (b == null) linkSaying = Covers.linkTrouble.ifBlank { "No picture came from that link." }
+                        else { link = null; onPicture(b, "the link") }
+                    }
                 }
             }
         }
+        // Said here, by the link, not only by the cover at the top of the page, so a link that gives nothing isn't silent
+        // (Kevin, 2 December 2026: "the URL upload is not functioning").
+        if (linkBusy) Busy("Fetching the picture…")
+        if (linkSaying.isNotEmpty()) Ui.Words(linkSaying, 14, K.Accent, lines = 4)
         Ui.Words("Or in your browser: Share a picture or the page, then pick KueSounds. It comes straight here.", 13, K.Soft)
     }
 

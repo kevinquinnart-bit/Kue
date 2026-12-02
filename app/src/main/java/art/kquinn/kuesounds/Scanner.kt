@@ -327,6 +327,14 @@ object Scanner {
             save()
             note("covers: " + own.size + " singles of their own with no cover to be looked for again")
         }
+        if (data.version < 15) {
+            // 2 December 2026 (Kevin: Billy Ocean's "When the Going Gets Tough" kept on Here You Are: The Music of My
+            // Life, 2017, which came out in 1985): every song is asked once more where it first came out, as the look
+            // for singles now also moves a song off an album made years after it came out.
+            data = data.copy(tracks = data.tracks.map { if (it.settled) it else it.copy(singleChecked = false) }, version = 15)
+            save()
+            note("every song asked again where it first came out")
+        }
         read = data.tracks.count { it.tagged }
     }
 
@@ -1074,6 +1082,8 @@ object Scanner {
             // Every other song: did it come out as a single? One question per song, so only on Wi-Fi.
             val rest = data.tracks.filter { !it.singleChecked }
             var singles = 0
+            var later = 0
+            val albumsNow = Library.albums(data.tracks).associateBy { it.key }
             rest.forEachIndexed { i, t ->
                 if (!PlayPrefs.mayUseData(app)) {
                     note("looking for singles waits for Wi-Fi")
@@ -1084,11 +1094,27 @@ object Scanner {
                 say("Looking for singles", i + 1, rest.size)
                 val home = lookup(t.artist + " / " + t.title) { Catalogue.findSongHome(t.title, t.artist) }.getOrNull() ?: return@forEachIndexed
                 if (keepSingle(t.id, home.single)) singles++
+                // A song on an album made 3 or more years after it first came out (a new album with old hits added,
+                // which no title or catalogue marks as a collection: Billy Ocean's Here You Are: The Music of My Life,
+                // 2017, has "When the Going Gets Tough" from 1985) goes to the album it first came out on, or its single,
+                // as songs off a greatest hits do. Not a song set by hand, and not when it is already on that album.
+                val now = data.tracks.firstOrNull { it.id == t.id } ?: t
+                val target = home.album ?: home.single
+                val earliest = listOfNotNull(home.album, home.single, home.firstOut).map { it.year }.filter { it > 0 }.minOrNull()
+                val al = albumsNow[keyOf(now)]
+                if (!now.settled && target != null && al != null && earliest != null && now.year > 0 && earliest <= now.year - 3 &&
+                    !Covers.same(Library.withoutRemaster(target.title), Library.withoutRemaster(now.album))
+                ) {
+                    apply(setOf(now.id), al, target, target.title, carryCover = false)
+                    markSong(now.id) { it.copy(checked = true, ownLook = true) }
+                    note("came out years before its album: " + now.artist + " / " + now.title + ": " + now.album + " (" + now.year + ") → " + target.title + " (" + target.year + ")")
+                    later++
+                }
                 markSong(t.id) { it.copy(singleChecked = true) }
                 if (i % 20 == 19) save()
             }
             save()
-            if (rest.isNotEmpty()) note("looked for singles for " + rest.size + " songs: " + singles + " found")
+            if (rest.isNotEmpty()) note("looked for singles for " + rest.size + " songs: " + singles + " found, " + later + " moved to the record they first came out on")
         } catch (e: TooManyFailures) {
             note("lookups stopped: " + e.message)
             problem = "The music catalogue is busy, so the last few are looked up next time KueSounds opens."
