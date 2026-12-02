@@ -3974,6 +3974,7 @@ object Ui {
         KueSettings.Place("account", "Account", null, "Sign-in and password"),
         KueSettings.Place("account", "Account", "Spotify", "Spotify Client ID"),
         KueSettings.Place("account", "Account", "AcoustID", "AcoustID key"),
+        KueSettings.Place("account", "Account", "Discogs", "Discogs key for covers"),
         KueSettings.Place("account", "Account", "AI key", "AI key for Fix with AI (Google or OpenRouter)"),
         KueSettings.Place("app", "Music and playback", "Fix your music files", "Match by name"),
         KueSettings.Place("app", "Music and playback", "Fix your music files", "Match by sound, like Shazam"),
@@ -4081,7 +4082,7 @@ object Ui {
 
             // 1. Account
             // Sign-ins and keys for outside services live here, apart from the everyday settings (Kevin, 26 November 2026).
-            KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", Google.email.ifBlank { "Signed in" } + " · Spotify · AI key · AcoustID", open == "account", look, { toggle("account") }) {
+            KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", Google.email.ifBlank { "Signed in" } + " · Spotify · AI key · Discogs · AcoustID", open == "account", look, { toggle("account") }) {
                 KueSettings.Fact("Google account", Google.email.ifBlank { "Signed in" }, look)
                 KueSettings.Note("Your password and sign-in are kept by Google, not KueSounds.", look)
                 KueSettings.Section("Spotify", sectionOpen("account|Spotify"), look, { flip("account|Spotify") }) {
@@ -4106,6 +4107,24 @@ object Ui {
                             else -> AiSort.whose(key) + " key saved, on this phone only."
                         }, 13, K.Soft,
                     )
+                }
+                // Discogs answers 401 without a key (Kevin's report, 2 December 2026): each person's own free key.
+                KueSettings.Section("Discogs", sectionOpen("account|Discogs"), look, { flip("account|Discogs") }) {
+                    var key by remember { mutableStateOf(PlayPrefs.discogsToken) }
+                    val ctxDiscogs = LocalContext.current
+                    Words("Discogs key: finds covers and first releases that Apple and Deezer don't have. Free.", 13, K.Soft)
+                    EditField(key) { key = it.trim(); PlayPrefs.discogsToken = key }
+                    Words(
+                        when {
+                            key.isNotBlank() -> "Key saved, on this phone only."
+                            Covers.discogsNeedsKey -> "Discogs is turning KueSounds away without a key."
+                            else -> "No key."
+                        }, 13, if (key.isBlank() && Covers.discogsNeedsKey) K.Accent else K.Soft,
+                    )
+                    KueSettings.Note("Get one: sign in at discogs.com, then Settings › Developers › Generate new token. Copy it and paste it here.", look)
+                    if (key.isBlank()) Button("Open Discogs to get a key", main = false, icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) {
+                        runCatching { ctxDiscogs.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.discogs.com/settings/developers")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
                 }
                 KueSettings.Section("AcoustID", sectionOpen("account|AcoustID"), look, { flip("account|AcoustID") }) {
                     var key by remember { mutableStateOf(SoundMatch.key) }

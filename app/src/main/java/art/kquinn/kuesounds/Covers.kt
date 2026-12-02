@@ -15,12 +15,24 @@ object Covers {
     /** A record found: its name, artist, its cover's address (large) and where it came from. */
     data class Hit(val album: String, val artist: String, val cover: String, val from: String)
 
-    private fun get(url: okhttp3.HttpUrl): String? = runCatching {
-        Drive.http.newCall(Request.Builder().url(url).header("User-Agent", Catalogue.WHO).build()).execute().use { r ->
-            discogsAnswer(url.host, r.code, null)
-            if (r.isSuccessful) r.body.string() else null
-        }
-    }.onFailure { discogsAnswer(url.host, 0, it) }.getOrNull()
+    private fun get(url: okhttp3.HttpUrl): String? {
+        val discogs = url.host == "api.discogs.com"
+        val token = if (discogs) PlayPrefs.discogsToken else ""
+        // Discogs answers 401 to anyone without a key: asked no more this time until one is put in.
+        if (discogs && token.isBlank() && discogsNeedsKey) return null
+        return runCatching {
+            val ask = Request.Builder().url(url).header("User-Agent", Catalogue.WHO)
+            if (token.isNotBlank()) ask.header("Authorization", "Discogs token=$token")
+            Drive.http.newCall(ask.build()).execute().use { r ->
+                discogsAnswer(url.host, r.code, null, url.encodedPath)
+                if (discogs && r.code == 401) discogsNeedsKey = true
+                if (r.isSuccessful) r.body.string() else null
+            }
+        }.onFailure { discogsAnswer(url.host, 0, it, url.encodedPath) }.getOrNull()
+    }
+
+    /** Discogs said 401 (sign in first): its key, in Settings › Account › Discogs, is needed. */
+    @Volatile var discogsNeedsKey = false
 
     /**
      * How Discogs has been answering, for the report (Kevin, 2 December 2026: "why discogs not pulling in album covers
@@ -30,7 +42,7 @@ object Covers {
     @Volatile var discogsRefused = 0
     @Volatile var discogsLastRefusal = ""
 
-    fun discogsAnswer(host: String, code: Int, error: Throwable?) {
+    fun discogsAnswer(host: String, code: Int, error: Throwable?, path: String = "") {
         if (!host.endsWith("discogs.com")) return
         discogsAsked++
         if (error == null && code in 200..299) return
@@ -38,8 +50,8 @@ object Covers {
         val time = java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.UK).format(java.util.Date())
         val what = if (error != null) error.javaClass.simpleName + " " + error.message.orEmpty() else "answered $code"
         val first = discogsLastRefusal.isEmpty() || !discogsLastRefusal.contains(what)
-        discogsLastRefusal = "$what ($host, $time)"
-        if (first) Scanner.note("Discogs refused: $what from $host")
+        discogsLastRefusal = "$what ($host$path, $time" + (if (host == "api.discogs.com") if (PlayPrefs.discogsToken.isBlank()) ", no key" else ", with key" else "") + ")"
+        if (first) Scanner.note("Discogs refused: $what from $host$path")
     }
 
     /** Whether two names are the same: equal once spaces, signs and "the" are left out, or a letter or two off in a long one. */
@@ -280,6 +292,7 @@ object Covers {
             val json = get(("https://api.discogs.com/" + kind + "s/" + m.groupValues[2]).toHttpUrl())
             val address = if (kind == "release") parseDiscogsRelease(json)?.big
             else runCatching { JsonParser.parseString(json ?: "").asJsonObject.getAsJsonArray("images")?.firstOrNull()?.asJsonObject?.get("uri")?.asString }.getOrNull()
+            if (json == null && discogsNeedsKey) { linkTrouble = "Discogs needs your free Discogs key first: Settings › Account › Discogs."; return null }
             if (json == null) { linkTrouble = "Discogs didn't answer for that record. Try again in a minute, or share the picture itself."; return null }
             if (address == null) { linkTrouble = "Discogs gave no picture for that record. Open the picture on the page and share that instead."; return null }
             return download(address) ?: run { linkTrouble = "Discogs' picture wouldn't download."; null }

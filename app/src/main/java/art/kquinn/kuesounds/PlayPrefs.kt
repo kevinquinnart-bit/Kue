@@ -20,6 +20,14 @@ object PlayPrefs {
     /** What the player does on a change (audio focus, the leveller): set by [PlaybackService]. */
     var onChange: (() -> Unit)? = null
 
+    /**
+     * The person's own Discogs key (a personal access token, free from discogs.com › Settings › Developers). Discogs
+     * answered 401, "sign in first", to KueSounds with none (Kevin's report, 2 December 2026).
+     */
+    var discogsToken: String
+        get() = if (::app.isInitialized) prefs().getString("discogsToken", "").orEmpty() else ""
+        set(v) { prefs().edit().putString("discogsToken", v.trim()).apply(); Covers.discogsNeedsKey = false }
+
     fun init(context: Context) {
         if (!::app.isInitialized) app = context.applicationContext
     }
