@@ -153,6 +153,12 @@ object Scanner {
         val albums = view.albums
         val lines = mutableListOf(
             "KueSounds " + BuildConfig.VERSION_NAME,
+            // Whether the movement can show (Kevin, 2 December 2026: "can't see any motion"): it stands still when the
+            // phone's animation scale is 0 (Remove animations, or Developer options set to off).
+            "Movement: " + runCatching {
+                val k = android.provider.Settings.Global.getFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+                if (k == 0f) "off, the phone is set to remove animations" else "on (phone animation scale $k)"
+            }.getOrDefault("not known"),
             "Songs: " + d.tracks.size,
             "Song details read: " + d.tracks.count { it.tagged },
             "Albums: " + albums.size,

@@ -2511,7 +2511,8 @@ object Ui {
                     if (editingAlbum) FixByHandUi.Page(al.tracks, if (al.tracks.size == 1) null else al.title, "") { editingAlbum = false }
                     Spacer(Modifier.height(12.dp))
                     var matchingAlbum by remember { mutableStateOf(false) }
-                    Button("Match every song by sound", main = false, icon = KueSettings.Icons.EQUALISER, modifier = Modifier.fillMaxWidth()) { matchingAlbum = true }
+                    // Only this album's songs are listened to (Kevin, 2 December 2026: "every song" read as the whole library).
+                    Button(if (al.tracks.size == 1) "Match this song by sound" else "Match this album's songs by sound", main = false, icon = KueSettings.Icons.EQUALISER, modifier = Modifier.fillMaxWidth()) { matchingAlbum = true }
                     if (matchingAlbum) MatchBox(al.tracks) { matchingAlbum = false }
                     Spacer(Modifier.height(12.dp))
                     SaveToPhone(al)
