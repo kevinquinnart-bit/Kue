@@ -30,6 +30,8 @@ object Catalogue {
         val type: String,
         val otherTypes: List<String>,
         val status: String,
+        /** Who sings the song on this record, from a song search: on a soundtrack credited to "Various", the singer. */
+        val songArtist: String = "",
     ) {
         val year: Int get() = Library.year(date)
     }
@@ -119,6 +121,7 @@ object Catalogue {
             type = group?.get("primary-type")?.asString.orEmpty(),
             otherTypes = group?.getAsJsonArray("secondary-types")?.map { it.asString }.orEmpty(),
             status = o.get("status")?.asString.orEmpty(),
+            songArtist = songArtist.replace('’', '\''),
         )
     }
 
@@ -317,8 +320,8 @@ object Catalogue {
 
     /**
      * Picks a song's home from a song search. Only the artist's own official releases count, and only
-     * plain ones: no live, compilation, remix or soundtrack records. The album is the earliest such album
-     * with the song on it; the single is the earliest single named after the song.
+     * plain ones: no live, compilation or remix records. The album is the earliest such album with the song
+     * on it, a film's soundtrack included; the single is the earliest single named after the song.
      */
     fun chooseSongHome(found: List<Triple<Int, String, Release>>, title: String, artist: String): SongHome {
         val name = bare(title)
@@ -327,7 +330,17 @@ object Catalogue {
                 (r.status.isEmpty() || r.status.equals("Official", true))
         }.map { it.third }
         val byYear = compareBy<Release> { if (it.year > 0) it.year else 9999 }
-        val album = plain.filter { it.type.equals("Album", true) }.minWithOrNull(byYear)
+        // A film's soundtrack the song first came out on counts as its first album (Kevin, 2 December 2026: "the first
+        // album it was out on"; Billy Ocean's "When the Going Gets Tough" first came out on The Jewel of the Nile, 1985,
+        // credited to Various Artists, before his own Love Zone, 1986). Only a plain soundtrack album with this song
+        // sung by this artist; not a live, remix or compilation one.
+        val soundtracks = found.filter { (score, song, r) ->
+            score >= 85 && bare(song) == name && r.type.equals("Album", true) &&
+                r.otherTypes.size == 1 && r.otherTypes[0].equals("Soundtrack", true) &&
+                (r.status.isEmpty() || r.status.equals("Official", true)) &&
+                (sameArtist(r.artist, artist) || (isVarious(r.artist) && sameArtist(r.songArtist, artist)))
+        }.map { it.third }
+        val album = (plain.filter { it.type.equals("Album", true) } + soundtracks).minWithOrNull(byYear)
         val single = plain.filter { it.type.equals("Single", true) && bare(it.title).startsWith(name) }.minWithOrNull(byYear)
         // Where the song first came out at all, a collection included: when it has no album or single of its own,
         // that record's cover is its picture (Kevin, 25 November 2026: George Michael's "A Moment With You" first came

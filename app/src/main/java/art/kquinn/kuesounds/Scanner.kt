@@ -327,11 +327,12 @@ object Scanner {
             save()
             note("covers: " + own.size + " singles of their own with no cover to be looked for again")
         }
-        if (data.version < 15) {
+        if (data.version < 16) {
             // 2 December 2026 (Kevin: Billy Ocean's "When the Going Gets Tough" kept on Here You Are: The Music of My
             // Life, 2017, which came out in 1985): every song is asked once more where it first came out, as the look
             // for singles now also moves a song off an album made years after it came out.
-            data = data.copy(tracks = data.tracks.map { if (it.settled) it else it.copy(singleChecked = false) }, version = 15)
+            // 16: asked again, the soundtrack it first came out on counting as its first album.
+            data = data.copy(tracks = data.tracks.map { if (it.settled) it else it.copy(singleChecked = false) }, version = 16)
             save()
             note("every song asked again where it first came out")
         }

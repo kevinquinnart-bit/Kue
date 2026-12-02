@@ -209,3 +209,32 @@ class ReleaseSongsTest {
         org.junit.Assert.assertEquals(null, Catalogue.songFor(songs, "Some Might Say"))
     }
 }
+
+class SoundtrackHomeTest {
+    private fun rel(title: String, artist: String, date: String, type: String, other: List<String>, songArtist: String = "Billy Ocean") =
+        Triple(100, "When the Going Gets Tough, the Tough Get Going", Catalogue.Release("id-$title", "g-$title", 100, title, artist, date, 10, type, other, "Official", songArtist))
+
+    // Kevin, 2 December 2026: the first album the song was out on, a film's soundtrack included.
+    @Test
+    fun theSoundtrackItFirstCameOutOnIsItsFirstAlbum() {
+        val found = listOf(
+            rel("Here You Are: The Music of My Life", "Billy Ocean", "2017-07-21", "Album", emptyList()),
+            rel("Love Zone", "Billy Ocean", "1986-05-01", "Album", emptyList()),
+            rel("The Jewel of the Nile", "Various Artists", "1985-12-01", "Album", listOf("Soundtrack")),
+            rel("When the Going Gets Tough, the Tough Get Going", "Billy Ocean", "1985-11-15", "Single", emptyList()),
+            rel("Greatest Hits", "Billy Ocean", "1989-01-01", "Album", listOf("Compilation")),
+        )
+        val home = Catalogue.chooseSongHome(found, "When the Going Gets Tough, the Tough Get Going", "Billy Ocean")
+        assertEquals("The Jewel of the Nile", home.album?.title)
+        assertEquals(1985, home.album?.year)
+    }
+
+    @Test
+    fun aSoundtrackSungBySomeoneElseDoesNotCount() {
+        val found = listOf(
+            rel("Love Zone", "Billy Ocean", "1986-05-01", "Album", emptyList()),
+            rel("Some Film", "Various Artists", "1984-01-01", "Album", listOf("Soundtrack"), songArtist = "Someone Else"),
+        )
+        assertEquals("Love Zone", Catalogue.chooseSongHome(found, "When the Going Gets Tough, the Tough Get Going", "Billy Ocean").album?.title)
+    }
+}
