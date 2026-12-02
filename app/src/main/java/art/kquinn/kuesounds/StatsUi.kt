@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,14 +47,12 @@ object StatsUi {
         val s by produceState<Stats.Summary?>(null, span, tracks) { value = withContext(Dispatchers.IO) { Stats.summary(since, tracks) } }
         Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val sum = s
-            Front.SectionTop(MoreIcons.CHART, "Most played", if (sum == null) "Counting…" else
-                String.format("%,d", sum.plays) + " plays · " + BookUi.lengthWords(sum.minutes * 60_000).ifEmpty { "0 min" } + " of music", back)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (p in listOf("7 days", "30 days", "All time")) KueSettings.SubChip(p, span == p, look, Modifier.weight(1f)) { span = p }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (p in listOf("Songs", "Artists", "Genres")) KueSettings.SubChip(p, part == p, look, Modifier.weight(1f)) { part = p }
-            }
+            // The totals roll to their new figures when the time span changes (motion 7, Kevin 2 December 2026).
+            Front.SectionTop(MoreIcons.CHART, "Most played", Motion.rolling(if (sum == null) "Counting…" else
+                String.format("%,d", sum.plays) + " plays · " + BookUi.lengthWords(sum.minutes * 60_000).ifEmpty { "0 min" } + " of music"), back)
+            // The lit pill slides to the choice (motion 1).
+            Motion.SlidingChips(listOf("7 days", "30 days", "All time"), span, look) { span = it }
+            Motion.SlidingChips(listOf("Songs", "Artists", "Genres"), part, look) { part = it }
             if (sum == null) return@Column
             val lines = when (part) { "Songs" -> sum.songs; "Artists" -> sum.artists; else -> sum.genres }
             if (lines.isEmpty()) {
@@ -60,11 +60,25 @@ object StatsUi {
                 return@Column
             }
             val top = lines.first().plays.coerceAtLeast(1)
+            // Each row keeps its place in the list by what it is, so a new time span moves rows to their new places
+            // (motion 14) and their play counts roll (motion 7); a new list (Songs, Artists, Genres) comes in a row
+            // at a time (motion 13) with its counts counting up (6) and bars growing (4).
+            val keys = remember(lines) {
+                val seen = HashSet<String>()
+                lines.mapIndexed { i, l -> (l.track?.id ?: l.name).let { k -> if (seen.add(k)) k else "$k#$i" } }
+            }
+            val since = remember(part) { System.currentTimeMillis() }
+            val still = Motion.still()
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(lines.size) { i ->
+                items(lines.size, key = { part + "|" + keys[it] }) { i ->
                     val l = lines[i]
                     Row(
-                        Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 14.dp) }).clickable(onClickLabel = l.name) {
+                        Modifier.animateItem(
+                            fadeInSpec = if (still) null else tween(250),
+                            placementSpec = if (still) null else tween(280, easing = Motion.glide),
+                            fadeOutSpec = if (still) null else tween(150),
+                        ).then(with(Motion) { Modifier.arriving(i, since) })
+                            .fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 14.dp) }).clickable(onClickLabel = l.name) {
                             when (part) {
                                 "Songs" -> { Playing.play(sum.songs.mapNotNull { it.track }, i); go(Screen.NowPlaying) }
                                 "Artists" -> go(Screen.ArtistPage(l.name))
@@ -78,12 +92,12 @@ object StatsUi {
                             Ui.Words(l.name, 15, bold = true)
                             if (l.track != null) Ui.Words(l.track.artist, 12, K.Soft)
                             Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(K.Page.copy(alpha = 0.6f))) {
-                                Box(Modifier.fillMaxWidth(l.plays.toFloat() / top).height(4.dp).clip(CircleShape).background(K.KueBlue))
+                                Box(Modifier.fillMaxWidth(Motion.grown(l.plays.toFloat() / top)).height(4.dp).clip(CircleShape).background(K.KueBlue))
                             }
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(horizontalAlignment = Alignment.End) {
-                            Ui.Words(String.format("%,d", l.plays), 15, bold = true)
+                            Ui.Words(String.format("%,d", Motion.counted(l.plays)), 15, bold = true)
                             Ui.Words(if (l.plays == 1) "play" else "plays", 11, K.Soft)
                         }
                     }

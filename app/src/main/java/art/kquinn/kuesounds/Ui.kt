@@ -1418,7 +1418,7 @@ object Ui {
 
     @Composable
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-    private fun AlbumGrid(albums: List<Album>, go: (Screen) -> Unit, header: (@Composable () -> Unit)? = null) {
+    private fun AlbumGrid(albums: List<Album>, go: (Screen) -> Unit, itemLook: Modifier = Modifier, header: (@Composable () -> Unit)? = null) {
         // Hold an album: play, queue, add to a playlist, save to the phone, fix its files, go to its artist.
         var heldAlbum by remember { mutableStateOf<Album?>(null) }
         heldAlbum?.let { al -> AlbumBox(al, go) { heldAlbum = null } }
@@ -1431,7 +1431,7 @@ object Ui {
         ) {
             if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
             items(albums, key = { it.key }) { al ->
-                Column(Modifier.combinedClickable(onClick = { go(Screen.AlbumPage(al.key)) }, onLongClick = { heldAlbum = al }), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(itemLook.combinedClickable(onClick = { go(Screen.AlbumPage(al.key)) }, onLongClick = { heldAlbum = al }), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Cover(Scanner.artFor(al), Modifier.fillMaxWidth().aspectRatio(1f))
                     Row(verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f).padding(top = 2.dp)) {
@@ -1532,24 +1532,28 @@ object Ui {
             else inFamily.flatMap { al -> al.tracks.map { Library.genreOf(it, data) } }.filter { it.isNotBlank() && Library.family(it) == name }
                 .groupBy { it.lowercase() }.values.sortedByDescending { it.size }.map { it.first() }
         }
+        // The albums swap over when another genre is picked (motion 3, Kevin 2 December 2026): the old ones fade and
+        // lift, then the new ones fade in and drop into place.
+        val (shownPick, swapLook) = Motion.swapping(pick)
         val fits = { t: Track ->
             val g = Library.genreOf(t, data)
             when {
                 !isFamily -> g.equals(name, ignoreCase = true)
-                pick.isNotEmpty() -> g.equals(pick, ignoreCase = true)
+                shownPick.isNotEmpty() -> g.equals(shownPick, ignoreCase = true)
                 else -> Library.shownGenre(t, data) == name
             }
         }
-        val list = remember(inFamily, pick) { inFamily.filter { al -> al.tracks.any(fits) } }
-        val songs = remember(list, pick) { list.flatMap { al -> al.tracks.filter(fits) } }
-        AlbumGrid(list, go) {
+        val list = remember(inFamily, shownPick) { inFamily.filter { al -> al.tracks.any(fits) } }
+        val songs = remember(list, shownPick) { list.flatMap { al -> al.tracks.filter(fits) } }
+        AlbumGrid(list, go, itemLook = swapLook) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TopBack(back)
                 Words(pick.ifEmpty { name }, 24, bold = true, lines = 2)
-                Words(count(list.size, "album") + " · " + count(songs.size, "song"), 15, K.Soft)
-                if (kinds.size > 1) androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { KueSettings.SubChip("All", pick.isEmpty(), look) { pick = "" } }
-                    items(kinds.size) { i -> KueSettings.SubChip(kinds[i], pick.equals(kinds[i], ignoreCase = true), look) { pick = kinds[i] } }
+                Words(Motion.rolling(count(list.size, "album") + " · " + count(songs.size, "song")), 15, K.Soft)
+                // Its genres as names in a row, with a line under the one picked that travels to the next (motion 2).
+                if (kinds.size > 1) {
+                    val names = remember(kinds) { listOf("All") + kinds }
+                    Motion.UnderlineTabs(names, if (pick.isEmpty()) 0 else kinds.indexOfFirst { it.equals(pick, ignoreCase = true) } + 1) { i -> pick = if (i == 0) "" else kinds[i - 1] }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(songs, 0); go(Screen.NowPlaying) }
@@ -3114,15 +3118,21 @@ object Ui {
                         PlayPrefs.lyricsOnCover = !on
                         say(if (!on) "Karaoke on" else "Karaoke off")
                     }
-                    // Favourite stays on the row for one tap (Kevin, 1 December 2026).
+                    // Favourite stays on the row for one tap (Kevin, 1 December 2026). Its colour, heart and glow swap
+                    // over in 0.15s when tapped (motion 5 of the samples, Kevin 2 December 2026).
+                    val stillHeart = Motion.still()
+                    val heartSpec = if (stillHeart) androidx.compose.animation.core.snap<androidx.compose.ui.graphics.Color>() else androidx.compose.animation.core.tween(150)
+                    val heartBack by androidx.compose.animation.animateColorAsState(if (fav) K.Accent.copy(alpha = 0.16f) else K.Panel, heartSpec, label = "heartBack")
+                    val heartInk by androidx.compose.animation.animateColorAsState(if (fav) K.Accent else K.Soft, heartSpec, label = "heartInk")
+                    val heartGlow by androidx.compose.animation.core.animateFloatAsState(if (fav) 1f else 0f, if (stillHeart) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(150), label = "heartGlow")
                     Box(
-                        Modifier.size(44.dp).clip(CircleShape).background(K.Panel)
+                        Modifier.size(44.dp).border(3.dp, K.Accent.copy(alpha = 0.3f * heartGlow), CircleShape).clip(CircleShape).background(heartBack)
                             .clickable(onClickLabel = if (fav) "Take out of favourites" else "Add to favourites") {
                                 Sync.flipFavourite(Playing.currentId)
                                 say(if (fav) "Taken out of favourites" else "Added to favourites")
                             },
                         contentAlignment = Alignment.Center,
-                    ) { Sign(if (fav) Glyph.HEART_FULL else Glyph.HEART, 22.dp, if (fav) K.Accent else K.Soft) }
+                    ) { Sign(if (fav) Glyph.HEART_FULL else Glyph.HEART, 22.dp, heartInk) }
                     val ctxP = LocalContext.current
                     var more by remember { mutableStateOf(false) }
                     Box {
@@ -3788,8 +3798,8 @@ object Ui {
                         val fixedSongs = remember(data) { data.tracks.count { (it.fixed && it.fixedFully) || it.settled } }
                         val left = leftNow.total
                         Words(
-                            "Finished" + (if (at > 0) " " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) else "") +
-                                " · " + n(fixedSongs) + " fixed" + (if (left > 0) " · " + n(left) + " to check" else ""),
+                            Motion.rolling("Finished" + (if (at > 0) " " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) else "") +
+                                " · " + n(fixedSongs) + " fixed" + (if (left > 0) " · " + n(left) + " to check" else "")),
                             16, bold = true,
                         )
                         if (retrying > 0) {
@@ -3945,16 +3955,32 @@ object Ui {
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).then(if (onTap != null) Modifier.clickable(onClickLabel = "See the list", onClick = onTap) else Modifier),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // The step at work has a ring round its number that fills as it goes (motion 11, Kevin 2 December 2026).
+            val ringShare = if (working && fraction >= 0f) Motion.grown(fraction) else -1f
+            // Room round the number for the ring, so the row's rounded edge doesn't cut it.
             Box(
-                Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(if (state == WAITING) K.Page else K.Accent),
-                contentAlignment = Alignment.Center,
+                Modifier.padding(5.dp).size(28.dp).drawBehind {
+                    if (ringShare >= 0f) {
+                        val wide = 3.dp.toPx()
+                        val r = size.minDimension / 2f + wide
+                        val topLeft = androidx.compose.ui.geometry.Offset(center.x - r, center.y - r)
+                        val box = androidx.compose.ui.geometry.Size(r * 2f, r * 2f)
+                        drawArc(K.Raised, 0f, 360f, false, topLeft, box, style = androidx.compose.ui.graphics.drawscope.Stroke(wide))
+                        drawArc(K.Accent, -90f, 360f * ringShare, false, topLeft, box, style = androidx.compose.ui.graphics.drawscope.Stroke(wide, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    }
+                },
             ) {
-                if (state == DONE) KueSettings.Icon(KueSettings.Icons.TICK, 16.dp, K.Page, 2.6f) else Words(number.toString(), 14, if (state == WAITING) K.Soft else K.Page, bold = true)
+                Box(
+                    Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (state == WAITING) K.Page else K.Accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (state == DONE) KueSettings.Icon(KueSettings.Icons.TICK, 16.dp, K.Page, 2.6f) else Words(number.toString(), 14, if (state == WAITING) K.Soft else K.Page, bold = true)
+                }
             }
             Column(Modifier.weight(1f).padding(end = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Words(name + when (state) { DONE -> " · done"; NOW -> " · now"; else -> "" }, 16, if (state == NOW) K.Accent else K.Ink, bold = true)
-                if (progress.isNotEmpty()) Words(progress, 14, if (state == NOW) K.Accent else K.Ink)
+                if (progress.isNotEmpty()) Words(Motion.rolling(progress), 14, if (state == NOW) K.Accent else K.Ink)
                 if (working) Doing(doing.removePrefix("Fixing files · ").ifBlank { "Working…" }, fraction)
             }
             if (onTap != null) KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f)
@@ -4153,7 +4179,8 @@ object Ui {
                     view.matched.isNotEmpty() -> "All fixed"
                     else -> ""
                 }
-                KueSettings.Section("Fix your music files", sectionOpen("app|Fix your music files"), look, { flip("app|Fix your music files") }, note = fixNote) {
+                // Its counts roll to their new figures (motion 7, Kevin 2 December 2026).
+                KueSettings.Section("Fix your music files", sectionOpen("app|Fix your music files"), look, { flip("app|Fix your music files") }, note = Motion.rolling(fixNote)) {
                     var auto by remember { mutableStateOf(PlayPrefs.autoFix) }
                     KueSettings.Toggle("Fix files by itself", if (auto) "What KueSounds finds is written into your files as it goes." else "Nothing is written until you choose it: Check by hand, or tick the AI's answers.", auto, look) { auto = it; PlayPrefs.autoFix = it }
                     var mobile by remember { mutableStateOf(PlayPrefs.fixOnMobile) }
