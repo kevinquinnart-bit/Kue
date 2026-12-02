@@ -567,7 +567,7 @@ object ReviewUi {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(60.dp).clip(RoundedCornerShape(8.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
-                            if (l.small.isNotBlank() || l.big.isNotBlank()) AsyncImage(model = l.small.ifBlank { l.big }, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            if (l.small.isNotBlank() || l.big.isNotBlank()) Motion.Picture(l.small.ifBlank { l.big }, Modifier.fillMaxSize())
                             else KueSettings.Icon(KueSettings.Icons.MUSIC, 22.dp, K.Soft, 2f)
                         }
                         Spacer(Modifier.width(10.dp))

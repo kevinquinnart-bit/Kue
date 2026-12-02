@@ -62,6 +62,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -374,6 +379,76 @@ object Motion {
         ) {
             Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(fill.value.coerceIn(0f, 1f)).background(K.Accent.copy(alpha = 0.55f)))
             Ui.Words(label, 15, K.Ink, bold = true)
+        }
+    }
+
+    /**
+     * Library no. 46, "Swipe a row to act": drag the row left; past a third of the way it slides off and [onGone] runs,
+     * short of that it springs back. What it will do shows underneath as it moves.
+     */
+    @Composable
+    fun SwipeRow(enabled: Boolean, label: String, onGone: () -> Unit, content: @Composable () -> Unit) {
+        val still = still()
+        val x = remember { Animatable(0f) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+            if (x.value < -1f) Row(
+                Modifier.matchParentSize().clip(RoundedCornerShape(10.dp)).background(K.Accent.copy(alpha = 0.22f)).padding(end = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KueSettings.Icon(KueSettings.Icons.CROSS, 18.dp, K.Accent, 2.2f)
+                Ui.Words(label, 14, K.Accent, bold = true)
+            }
+            Box(
+                Modifier.offset { IntOffset(x.value.roundToInt(), 0) }.pointerInput(enabled) {
+                    if (!enabled) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                if (x.value < -widthPx / 3f) {
+                                    if (!still) x.animateTo(-widthPx, tween(180, easing = easeOutCubic))
+                                    onGone()
+                                    x.snapTo(0f)
+                                } else x.animateTo(0f, if (still) snap() else spring(dampingRatio = 0.75f, stiffness = 400f))
+                            }
+                        },
+                        onDragCancel = { scope.launch { x.animateTo(0f) } },
+                    ) { change, dx ->
+                        change.consume()
+                        scope.launch { x.snapTo((x.value + dx).coerceIn(-widthPx, 0f)) }
+                    }
+                },
+            ) { content() }
+        }
+    }
+
+    /**
+     * Library no. 64, "Skeleton to content": a soft light passes across the picture's place until it has loaded, then
+     * the picture covers it. Plain grey when the phone stands still.
+     */
+    @Composable
+    fun Picture(model: Any?, modifier: Modifier, contentScale: ContentScale = ContentScale.Crop) {
+        val still = still()
+        var loaded by remember(model) { mutableStateOf(false) }
+        Box(modifier) {
+            if (!loaded && model != null) {
+                val sweep = if (still) 0f else rememberInfiniteTransition(label = "shimmer")
+                    .animateFloat(-1f, 2f, infiniteRepeatable(tween(1200, easing = androidx.compose.animation.core.LinearEasing)), label = "sweep").value
+                Box(Modifier.matchParentSize().drawBehind {
+                    val w = size.width
+                    drawRect(
+                        Brush.linearGradient(
+                            listOf(K.Panel, K.Raised, K.Panel),
+                            start = Offset(w * sweep - w * 0.5f, 0f), end = Offset(w * sweep + w * 0.5f, size.height),
+                        ),
+                    )
+                })
+            }
+            coil3.compose.AsyncImage(
+                model = model, contentDescription = null, contentScale = contentScale, modifier = Modifier.matchParentSize(),
+                onSuccess = { loaded = true }, onError = { loaded = true },
+            )
         }
     }
 }

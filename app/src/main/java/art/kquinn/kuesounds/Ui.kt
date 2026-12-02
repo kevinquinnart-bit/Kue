@@ -1159,7 +1159,8 @@ object Ui {
     internal fun Cover(file: File?, modifier: Modifier, corner: Dp = 14.dp, glyphSize: Dp = 40.dp, glyph: Glyph = Glyph.DISC, round: Boolean = false) {
         Box(modifier.clip(if (round) CircleShape else RoundedCornerShape(corner)).background(K.Panel), contentAlignment = Alignment.Center) {
             if (file != null) {
-                AsyncImage(model = file, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                // A soft light passes over it until it has loaded (motion library no. 64, Kevin 2 December 2026).
+                Motion.Picture(file, Modifier.fillMaxSize())
             } else {
                 Sign(glyph, glyphSize, K.Soft)
             }
@@ -2439,12 +2440,20 @@ object Ui {
         // Hold a song: add it to a playlist, or put its name right.
         var held by remember { mutableStateOf<Track?>(null) }
         held?.let { t -> SongBox(t, go) { held = null } }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 20.dp)) {
+        // Header shrinks as you scroll (motion library no. 55, Kevin 2 December 2026): the big cover eases smaller and
+        // fades as it goes up, and a slim bar with the album's name settles in at the top.
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val still = Motion.still()
+        val scrolled by remember { androidx.compose.runtime.derivedStateOf { if (listState.firstVisibleItemIndex > 0) 10_000 else listState.firstVisibleItemScrollOffset } }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
                 Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     TopBack(back)
                     Spacer(Modifier.height(12.dp))
-                    Cover(Scanner.artFor(al), Modifier.size(220.dp), corner = 18.dp, glyphSize = 72.dp)
+                    val k = if (still) 0f else (scrolled / with(density) { 260.dp.toPx() }).coerceIn(0f, 1f)
+                    Cover(Scanner.artFor(al), Modifier.size(220.dp).graphicsLayer { scaleX = 1f - 0.25f * k; scaleY = 1f - 0.25f * k; alpha = 1f - 0.6f * k; translationY = 40f * k }, corner = 18.dp, glyphSize = 72.dp)
                     Spacer(Modifier.height(14.dp))
                     Words(al.title, 22, bold = true, lines = 2, centre = true)
                     val bits = listOfNotNull(al.artist, al.year.takeIf { it > 0 }?.toString(), count(al.tracks.size, "song"))
@@ -2494,6 +2503,19 @@ object Ui {
                     }
                 }
             }
+        }
+        // The slim bar: back, a small cover and the album's name, fading in once the big header has mostly gone.
+        val bar = if (still) (if (scrolled > with(density) { 380.dp.toPx() }) 1f else 0f) else ((scrolled - with(density) { 300.dp.toPx() }) / with(density) { 120.dp.toPx() }).coerceIn(0f, 1f)
+        if (bar > 0f) Row(
+            Modifier.fillMaxWidth().graphicsLayer { alpha = bar; translationY = -12f * (1f - bar) }.background(K.Page).padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RoundButton(Glyph.BACK, "Back", onClick = back)
+            Spacer(Modifier.width(12.dp))
+            Cover(Scanner.artFor(al), Modifier.size(40.dp), corner = 8.dp, glyphSize = 20.dp)
+            Spacer(Modifier.width(12.dp))
+            Words(al.title, 16, bold = true, lines = 2, modifier = Modifier.weight(1f))
+        }
         }
     }
 
@@ -2600,7 +2622,7 @@ object Ui {
                                 },
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                AsyncImage(model = c.small, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(K.Panel))
+                                Motion.Picture(c.small, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(K.Panel))
                                 Words(c.title, 12, bold = true, lines = 2)
                                 Words(c.artist, 11, K.Soft)
                             }
@@ -3485,6 +3507,8 @@ object Ui {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), state = list) {
                     items(lined, key = { it.index.toString() + it.title }) { q ->
                         var dragged by remember(q.index) { mutableFloatStateOf(0f) }
+                        // Swipe a song left to take it out (motion library no. 46, Kevin 2 December 2026); the cross stays too.
+                        Motion.SwipeRow(enabled = !q.now, label = "Take out", onGone = { Playing.removeAt(q.index); lined = Playing.queue() }) {
                         Row(
                             Modifier.fillMaxWidth().height(rowHeight).graphicsLayer { translationY = dragged }
                                 .clip(RoundedCornerShape(10.dp)).background(if (q.now) K.Panel else if (dragged != 0f) K.Raised else Color.Transparent)
@@ -3513,6 +3537,7 @@ object Ui {
                             if (!q.now) Box(Modifier.size(40.dp).clickable(onClickLabel = "Take it out") { Playing.removeAt(q.index); lined = Playing.queue() }, contentAlignment = Alignment.Center) {
                                 KueSettings.Icon(KueSettings.Icons.CROSS, 18.dp, K.Soft, 2.2f)
                             }
+                        }
                         }
                     }
                 }

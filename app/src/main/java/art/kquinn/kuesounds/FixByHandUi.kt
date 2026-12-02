@@ -466,7 +466,7 @@ object FixByHandUi {
                                 },
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                AsyncImage(model = c.small, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(K.Panel))
+                                Motion.Picture(c.small, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(K.Panel))
                                 Ui.Words(c.album.ifBlank { c.title }, 12, bold = true)
                                 Ui.Words(c.artist.take(60) + " · " + c.from, 11, K.Soft)
                             }
@@ -522,7 +522,7 @@ object FixByHandUi {
                 .clickable(onClickLabel = "Use this", onClick = onUse).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AsyncImage(model = f.small.ifBlank { null }, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(K.Panel))
+            Motion.Picture(f.small.ifBlank { null }, Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(K.Panel))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 if (heading != null) Ui.Words(heading, 12, K.Accent, bold = true)
