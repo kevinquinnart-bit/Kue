@@ -556,6 +556,8 @@ object ReviewUi {
                     ) { androidx.compose.material3.Text(if (count > 99) "99" else "$count", color = K.Accent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
                 }
             }
+            // A gap between the words and buttons and the first answer (Kevin, 2 December 2026: "need gap").
+            Spacer(Modifier.height(14.dp))
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(list.size, key = { list[it].first.songs.first().id }) { n ->
                     val (item, l) = list[n]

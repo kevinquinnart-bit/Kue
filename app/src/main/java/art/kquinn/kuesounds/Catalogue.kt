@@ -261,7 +261,19 @@ object Catalogue {
      * Where a song properly belongs: the artist's own studio album it first came out on, and the single
      * it came out as (if it did). Either can be missing.
      */
-    data class SongHome(val album: Match?, val single: Match?, val firstOut: Match? = null)
+    data class SongHome(val album: Match?, val single: Match?, val firstOut: Match? = null) {
+        /**
+         * Where the song belongs: the first album it was out on, unless its single came out 3 or more years before that
+         * album, when the single is its home (Kevin, 2 December 2026: Elvis's "Don't Be Cruel", a 1956 single never on
+         * a studio album, had been put on the 1982 film soundtrack Diner).
+         */
+        val home: Match?
+            get() {
+                val a = album ?: return single
+                val s = single ?: return a
+                return if (s.year > 0 && a.year > 0 && s.year <= a.year - 3) s else a
+            }
+    }
 
     /**
      * Step 3 (Kevin, 26 November 2026): the catalogue's own spelling of an artist close to [name], or null when none is

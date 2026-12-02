@@ -352,6 +352,16 @@ object Scanner {
             save()
             note("covers: albums with no cover to be looked for again, Wikipedia as well")
         }
+        if (data.version < 18) {
+            // 2 December 2026 (Kevin: Elvis's "Don't Be Cruel" on Diner, a 1989 Various Artists soundtrack, not its 1956
+            // single): songs moved onto a Various Artists record by KueSounds, not by hand, are asked again, now that a
+            // single 3 or more years older than the album wins.
+            val various = data.tracks.filter { !it.settled && it.ownLook && Catalogue.isVarious(Library.albumArtistOf(it)) && !Catalogue.isVarious(it.artist) }.map { it.id }.toSet()
+            if (various.isNotEmpty()) data = data.copy(tracks = data.tracks.map { if (it.id in various) it.copy(singleChecked = false) else it })
+            data = data.copy(version = 18)
+            save()
+            note("songs put on Various Artists records asked again: " + various.size)
+        }
         read = data.tracks.count { it.tagged }
     }
 
@@ -1118,7 +1128,7 @@ object Scanner {
             songs.forEachIndexed { i, (al, t) ->
                 say("Finding each song's own album", i + 1, songs.size)
                 val home = lookup(t.artist + " / " + t.title) { Catalogue.findSongHome(t.title, t.artist) }.getOrNull() ?: return@forEachIndexed
-                val target = home.album ?: home.single
+                val target = home.home
                 if (target != null) {
                     apply(setOf(t.id), al, target, target.title, carryCover = false)
                     moved++
@@ -1152,7 +1162,7 @@ object Scanner {
                 // 2017, has "When the Going Gets Tough" from 1985) goes to the album it first came out on, or its single,
                 // as songs off a greatest hits do. Not a song set by hand, and not when it is already on that album.
                 val now = data.tracks.firstOrNull { it.id == t.id } ?: t
-                val target = home.album ?: home.single
+                val target = home.home
                 val earliest = listOfNotNull(home.album, home.single, home.firstOut).map { it.year }.filter { it > 0 }.minOrNull()
                 val al = albumsNow[keyOf(now)]
                 if (!now.settled && target != null && al != null && earliest != null && now.year > 0 && earliest <= now.year - 3 &&

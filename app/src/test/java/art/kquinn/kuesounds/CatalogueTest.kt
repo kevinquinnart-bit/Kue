@@ -238,3 +238,17 @@ class SoundtrackHomeTest {
         assertEquals("Love Zone", Catalogue.chooseSongHome(found, "When the Going Gets Tough, the Tough Get Going", "Billy Ocean").album?.title)
     }
 }
+
+/** A single 3 or more years older than the first album wins (2 December 2026: Elvis, "Don't Be Cruel", 1956 single, Diner 1982). */
+class SongHomeChoiceTest {
+    private fun m(t: String, y: Int) = Catalogue.Match(t, "Elvis Presley", y, "r", "g")
+
+    @org.junit.Test fun anOldSingleBeatsALaterAlbum() {
+        org.junit.Assert.assertEquals("Don't Be Cruel / Hound Dog", Catalogue.SongHome(m("Diner", 1982), m("Don't Be Cruel / Hound Dog", 1956)).home?.title)
+    }
+
+    @org.junit.Test fun theAlbumWinsOverASingleOfTheSameTime() {
+        org.junit.Assert.assertEquals("The Jewel of the Nile", Catalogue.SongHome(m("The Jewel of the Nile", 1985), m("When the Going Gets Tough", 1985)).home?.title)
+        org.junit.Assert.assertEquals("Only Single", Catalogue.SongHome(null, m("Only Single", 1990)).home?.title)
+    }
+}
