@@ -439,10 +439,10 @@ object Fixer {
                     file.delete()
                 }
             }
-            // The cover becomes the album's in KueSounds too, under the album's name as now saved.
-            if (cover != null && done > 0) Scanner.data.tracks.firstOrNull { it.id == tracks.first().id }?.let { t ->
-                Scanner.albumOf(t)?.let { Scanner.setCover(it, cover) }
-            }
+            // The cover becomes the album's in KueSounds too, under the album's name as now saved. Found from the library
+            // as it is now: the album list on screen still had the old names (a renamed album was missed) and keyed an
+            // album of several artists as "Various artists", so the cover went into the file only (3 December 2026).
+            if (cover != null && done > 0) Scanner.albumHolding(tracks.first().id)?.let { Scanner.setCover(it, cover) }
         } finally {
             coverFile?.delete()
         }

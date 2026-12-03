@@ -1539,8 +1539,55 @@ object Scanner {
     /** The cover picture kept for an album, if there is one. */
     // An album that is a single of its own shows its single's cover (Kevin, 27 November 2026: albums in the list with no
     // picture while Fix your music files said every song had its cover).
+    // Also a picture kept under one of its songs' own artist and album: an album of several artists in one folder is
+    // "Various artists" here, while a picture read from a song's file is kept under that song's own artist, the way
+    // Now playing and the Edit page look for it (Kevin, 3 December 2026: "Sleigh Ride" in Albums with no cover while its
+    // Edit page showed the cover).
     fun artFor(album: Album): File? = data.art[album.key]?.let { File(it) }?.takeIf { it.exists() }
         ?: album.tracks.firstNotNullOfOrNull { singleArtFor(it) }
+        ?: album.tracks.firstNotNullOfOrNull { artForTrack(it) }
+
+    /**
+     * The album a song is on as the library stands this moment. The album list on screen is rebuilt a moment after a
+     * change, so straight after a save it still has the old names, and an album renamed in the same save wasn't found.
+     */
+    fun albumHolding(id: String): Album? = Library.albums(data.tracks).firstOrNull { al -> al.tracks.any { it.id == id } }
+
+    /**
+     * Albums in the no-cover list whose song files already hold a picture (a cover saved by hand before it was kept in
+     * KueSounds as well): the picture becomes the album's. Up to three songs of each album are looked in, reading only
+     * the start of each file. Gives back how many albums got one. Call off the main thread.
+     */
+    fun coversFromFiles(albums: List<Album>, step: (Int, Int) -> Unit): Int {
+        val token = Google.tokenBlocking() ?: return 0
+        var found = 0
+        albums.forEachIndexed { i, al ->
+            step(i + 1, albums.size)
+            if (artFor(al) != null) return@forEachIndexed
+            val bytes = al.tracks.take(3).firstNotNullOfOrNull { filePicture(it, token) } ?: return@forEachIndexed
+            val path = keepPicture(bytes, al.key + "\u0002file") ?: return@forEachIndexed
+            synchronized(this) { data = data.copy(art = data.art + (al.key to path)) }
+            found++
+        }
+        if (albums.isNotEmpty()) {
+            save()
+            note("covers: " + found + " of " + albums.size + " albums with no cover had a picture in their files")
+        }
+        return found
+    }
+
+    /** The picture inside one song's file, or null when it has none or the Drive couldn't be read. */
+    private fun filePicture(t: Track, token: String): ByteArray? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(DriveSource(t.id, t.size, token))
+            retriever.embeddedPicture
+        } catch (e: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
 
     fun artForTrack(t: Track): File? = data.art[Library.albumKey(Library.albumArtistOf(t), t.album)]?.let { File(it) }?.takeIf { it.exists() }
 

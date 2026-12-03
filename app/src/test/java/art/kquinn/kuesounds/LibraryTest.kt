@@ -97,6 +97,24 @@ class LibraryTest {
         assertEquals("Various artists", albums.single().artist)
     }
 
+    // Kevin, 3 December 2026: "Sleigh Ride" by the Ronettes listed in Albums with no cover though its Edit page showed
+    // one. An album of several artists in one folder is keyed "Various artists", so a cover kept under a song's own
+    // artist and album (as a picture read from the file, and a cover saved by hand, were) is not under the album's key.
+    // KueSounds now finds the album by the song in it, and looks under each song's own key as well.
+    @Test
+    fun aSongsOwnKeyIsNotItsCompilationAlbumsKey() {
+        val tracks = listOf(
+            track("1", "Sleigh Ride", "Ronettes", "A Christmas Gift for You", 5, folder = "fx", albumArtist = "Ronettes"),
+            track("2", "White Christmas", "Darlene Love", "A Christmas Gift for You", 1, folder = "fx", albumArtist = "Darlene Love"),
+        )
+        val al = Library.albums(tracks).single()
+        val own = Library.albumKey(Library.albumArtistOf(tracks[0]), tracks[0].album)
+        assertEquals("Various artists", al.artist)
+        assertFalse(own == al.key)
+        // The way the album is now found for a song: by the song being in it.
+        assertEquals(al.key, Library.albums(tracks).first { a -> a.tracks.any { it.id == "1" } }.key)
+    }
+
     @Test
     fun theAlbumArtistKeepsGuestSongsOnTheAlbum() {
         val tracks = listOf(

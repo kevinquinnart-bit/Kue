@@ -3744,11 +3744,24 @@ object Ui {
     @Composable
     private fun NoCoverList(albums: List<Album>, onClose: () -> Unit) {
         var open by remember { mutableStateOf<Album?>(null) }
-        open?.let { al -> FixByHandUi.Page(al.tracks, if (al.tracks.size == 1) null else al.title, "", onClose = { open = null }); return }
         val left = albums.filter { Scanner.artFor(it) == null }
+        // First, each one's song files are looked in: a cover saved by hand before went into the file but not always into
+        // KueSounds, so the album was listed with its cover showing on its Edit page (Kevin, 3 December 2026: "Sleigh Ride").
+        var looking by remember { mutableStateOf("") }
+        var lookedSaid by remember { mutableStateOf("") }
+        LaunchedEffect(Unit) {
+            val todo = albums.filter { Scanner.artFor(it) == null }
+            if (todo.isEmpty()) return@LaunchedEffect
+            val found = withContext(Dispatchers.IO) { Scanner.coversFromFiles(todo) { i, of -> looking = "Looking in the files for covers already there: $i of $of" } }
+            looking = ""
+            lookedSaid = if (found == 0) "None of these has a cover in its files." else count(found, "album") + " had a cover in their files and left the list."
+        }
+        // After the look in the files, so opening an album doesn't stop it halfway.
+        open?.let { al -> FixByHandUi.Page(al.tracks, if (al.tracks.size == 1) null else al.title, "", onClose = { open = null }); return }
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Albums with no cover", look, onClose = onClose)
+                if (looking.isNotEmpty()) Words(looking, 14, K.Accent) else if (lookedSaid.isNotEmpty()) Words(lookedSaid, 14, K.Accent)
                 Words(if (left.isEmpty()) "Every album has a cover." else count(left.size, "album") + ". Tap one to give it a cover: search the web, upload a picture or paste a link.", 14, K.Soft)
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(left, key = { it.key }) { al ->
