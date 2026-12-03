@@ -179,9 +179,6 @@ object Covers {
     fun albumFacts(artist: String, album: String, song: String, notAfter: Int?, say: MutableList<String> = mutableListOf()): Pair<String, Int> {
         // Wikipedia's reader on this phone: a failure here is shown, not hidden (Kevin, 3 December 2026).
         runCatching { wikiPlain("{{a}} [[b|c]] <ref>d</ref>") }.exceptionOrNull()?.let { say += "Wikipedia reader failed: " + it.toString().take(160) }
-        // Proof for the 0.1.216 fix: the pattern 0.1.215 used, with "}}" and "]]" not escaped, tried on this phone.
-        say += "Old Wikipedia pattern on this phone: " + (runCatching { Regex("\\{\\{[^{}]*}}"); Regex("\\[\\[(?:[^|\\]]*\\|)?([^\\]]+)]]") }
-            .exceptionOrNull()?.let { "fails (" + it.javaClass.simpleName + ")" } ?: "works")
         for (name in names(artist, album)) {
             val wanted = listOf(name, Library.withoutBrackets(name), name.substringBefore(":").trim()).filter { it.isNotBlank() }.distinct()
             val words = "\"" + wanted.last() + "\" " + (if (artist == Library.UNKNOWN_ARTIST) "" else artist + " ") + "album"

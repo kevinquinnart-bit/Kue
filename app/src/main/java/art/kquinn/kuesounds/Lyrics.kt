@@ -34,7 +34,7 @@ object Lyrics {
 
     /** Reads "[01:23.45] words" lines: the time each is sung and its words, in order. Lines with no time are left out. */
     fun parse(lrc: String): List<Line> {
-        val stamp = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
+        val stamp = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]""")
         val out = ArrayList<Line>()
         for (raw in lrc.lines()) {
             val stamps = stamp.findAll(raw).toList()

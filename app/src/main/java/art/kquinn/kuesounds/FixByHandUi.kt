@@ -550,7 +550,6 @@ object FixByHandUi {
                     listOf(if (f.title.isNotBlank()) f.album else "", f.year, f.from, if (f.coverOnly) "picture only" else "").filter { it.isNotBlank() }.joinToString(" · "),
                     12, K.Soft,
                 )
-                if (f.why.isNotBlank()) Ui.Words(f.why, 11, K.Soft)
             }
             Spacer(Modifier.width(8.dp))
             Ui.Words("Use", 15, K.Accent, bold = true)

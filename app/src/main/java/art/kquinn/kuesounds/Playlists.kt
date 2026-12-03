@@ -213,7 +213,7 @@ object Playlists {
 
     /** A name made plain for matching: no brackets, "feat.", remaster notes, "the", or punctuation. */
     fun plain(s: String): String = s.lowercase(Locale.ROOT)
-        .replace(Regex("\\(.*?\\)|\\[.*?]"), " ")
+        .replace(Regex("\\(.*?\\)|\\[.*?\\]"), " ")
         .replace(Regex("\\s[-–—]\\s.*(remaster|version|edit|mix|live|mono|stereo|single).*$"), " ")
         .replace(Regex("\\b(feat|ft|featuring)\\b.*$"), " ")
         .replace("&", " and ")
