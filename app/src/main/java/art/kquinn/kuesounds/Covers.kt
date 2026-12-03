@@ -480,9 +480,12 @@ object Covers {
         if (same(Library.withoutRemaster(home.title), Library.withoutRemaster(clean.album))) return clean.copy(year = clean.year.ifBlank { if (home.year > 0) home.year.toString() else "" })
         val shazamYear = clean.year.toIntOrNull()
         if (shazamYear != null && home.year > 0 && shazamYear <= home.year) return clean
-        val cover = Catalogue.coverUrl(home)
+        // Its cover from the shops or Wikipedia when they have that record, else the catalogue's own (Kevin, 3 December
+        // 2026: none came for "Steal Away").
+        val cover = runCatching { album(home.artist.ifBlank { clean.artist }, home.title)?.cover }.getOrNull()?.takeIf { it.isNotBlank() } ?: Catalogue.coverUrl(home)
         return clean.copy(
-            album = home.title, albumArtist = home.artist.ifBlank { clean.albumArtist }, year = if (home.year > 0) home.year.toString() else clean.year,
+            // A year the catalogue doesn't know is left empty: Shazam's was its collection's (1987), not this record's.
+            album = home.title, albumArtist = home.artist.ifBlank { clean.albumArtist }, year = if (home.year > 0) home.year.toString() else "",
             trackNo = 0, small = cover, big = cover, kind = if (home === found.single) "single" else "studio album",
             from = clean.from + ", first release from the music catalogue",
         )

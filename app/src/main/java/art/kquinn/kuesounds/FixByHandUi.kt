@@ -335,7 +335,7 @@ object FixByHandUi {
                                 val v = now[k].orEmpty()
                                 // The genre flagged with the short one KueSounds suggests, never put in by itself (Kevin, 2 December 2026).
                                 val suggest = if (k != FieldKey.GENRE || Library.isFamily(v)) "" else
-                                    (if (v.isNotBlank()) Library.family(v).takeIf { it != Library.OTHER } else null) ?: Library.suggestedGenre(first, Scanner.data)
+                                    (if (v.isNotBlank()) Library.familyFor(v, now[FieldKey.ARTIST].orEmpty().ifBlank { first.artist }, Scanner.data).takeIf { it != Library.OTHER } else null) ?: Library.suggestedGenre(first, Scanner.data)
                                 if (editing == k) {
                                     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Ui.Words(label, 13, K.Soft)

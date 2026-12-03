@@ -246,7 +246,8 @@ object Library {
      * suggestion, not changed): the family of its genre, or else its artist's usual one. "" when there is none.
      */
     fun suggestedGenre(t: Track, d: LibraryData): String {
-        val own = genreOf(t, d).let { if (it.isBlank()) "" else family(it) }
+        // Plain Folk as the artist's own folk, as everywhere else (Kevin, 3 December 2026: The Fureys offered "Folk").
+        val own = genreOf(t, d).let { if (it.isBlank()) "" else familyFor(it, t.artist, d) }
         return if (own.isNotBlank() && own != OTHER) own else artistFamily(t.artist, d, skip = t.id).ifBlank { own }
     }
 
