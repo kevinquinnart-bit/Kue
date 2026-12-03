@@ -512,15 +512,21 @@ object Covers {
         // 2026: none came for "Steal Away").
         val who = home.artist.ifBlank { clean.artist }
         val cover = runCatching { album(who, home.title)?.cover }.getOrNull()?.takeIf { it.isNotBlank() } ?: Catalogue.coverUrl(home)
-        // The record's year and the song's number on it: from Wikipedia (or Apple) when the catalogue has no year. One
-        // found no earlier than Shazam's record means this isn't the first release after all.
-        val facts = runCatching { albumFacts(who, home.title, clean.title, shazamYear) }.getOrDefault("" to 0)
-        val year = if (home.year > 0) home.year else facts.first.toIntOrNull() ?: 0
+        // The song's place on the record, from the catalogue's own track list for it (Kevin, 3 December 2026: "Steal
+        // Away" moved to its album had no track number).
+        val place = runCatching { Catalogue.songFor(Catalogue.releaseSongs(home.releaseId, patient = false), clean.title) }.getOrNull()
+        // The record's year: this copy's date, else the catalogue's first date for the record as a whole (another copy
+        // of it may carry the date), else Wikipedia (or Apple). One no earlier than Shazam's record means this isn't
+        // the first release after all.
+        val groupYear = if (home.year > 0 || home.groupId.isBlank()) 0
+            else runCatching { Library.year(Catalogue.groupFacts(home.groupId).firstOut) }.getOrDefault(0)
+        val facts = if (home.year > 0 || groupYear > 0) "" to 0 else runCatching { albumFacts(who, home.title, clean.title, shazamYear) }.getOrDefault("" to 0)
+        val year = when { home.year > 0 -> home.year; groupYear > 0 -> groupYear; else -> facts.first.toIntOrNull() ?: 0 }
         if (home.year <= 0 && shazamYear != null && year > 0 && shazamYear <= year) return clean
         return clean.copy(
             // A year nobody knows is left empty: Shazam's was its collection's (1987), not this record's.
             album = home.title, albumArtist = home.artist.ifBlank { clean.albumArtist }, year = if (year > 0) year.toString() else "",
-            trackNo = facts.second, small = cover, big = cover, kind = if (home === found.single) "single" else "studio album",
+            trackNo = place?.position?.takeIf { it > 0 } ?: facts.second, discNo = if ((place?.position ?: 0) > 0) place!!.disc else 0, small = cover, big = cover, kind = if (home === found.single) "single" else "studio album",
             from = clean.from + ", first release from the music catalogue",
         )
     }

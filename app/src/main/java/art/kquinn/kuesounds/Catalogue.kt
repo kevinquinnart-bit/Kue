@@ -430,12 +430,12 @@ object Catalogue {
     }
 
     /** Every song on the release [releaseId], with its proper name and artist. Call off the main thread. */
-    fun releaseSongs(releaseId: String): List<Song> =
+    fun releaseSongs(releaseId: String, patient: Boolean = true): List<Song> =
         parseReleaseSongs(
             askAt(
                 (SEARCH + "release/" + releaseId).toHttpUrl().newBuilder().addQueryParameter("inc", "recordings+artist-credits")
                     .addQueryParameter("fmt", "json").build(),
-                patient = true,
+                patient = patient,
             ),
         )
 
