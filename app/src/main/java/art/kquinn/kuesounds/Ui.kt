@@ -3747,21 +3747,13 @@ object Ui {
         val left = albums.filter { Scanner.artFor(it) == null }
         // First, each one's song files are looked in: a cover saved by hand before went into the file but not always into
         // KueSounds, so the album was listed with its cover showing on its Edit page (Kevin, 3 December 2026: "Sleigh Ride").
-        var looking by remember { mutableStateOf("") }
-        var lookedSaid by remember { mutableStateOf("") }
-        LaunchedEffect(Unit) {
-            val todo = albums.filter { Scanner.artFor(it) == null }
-            if (todo.isEmpty()) return@LaunchedEffect
-            val found = withContext(Dispatchers.IO) { Scanner.coversFromFiles(todo) { i, of -> looking = "Looking in the files for covers already there: $i of $of" } }
-            looking = ""
-            lookedSaid = if (found == 0) "None of these has a cover in its files." else count(found, "album") + " had a cover in their files and left the list."
-        }
+        LaunchedEffect(Unit) { Scanner.lookForFileCovers(albums) }
         // After the look in the files, so opening an album doesn't stop it halfway.
         open?.let { al -> FixByHandUi.Page(al.tracks, if (al.tracks.size == 1) null else al.title, "", onClose = { open = null }); return }
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Albums with no cover", look, onClose = onClose)
-                if (looking.isNotEmpty()) Words(looking, 14, K.Accent) else if (lookedSaid.isNotEmpty()) Words(lookedSaid, 14, K.Accent)
+                CoverLook()
                 Words(if (left.isEmpty()) "Every album has a cover." else count(left.size, "album") + ". Tap one to give it a cover: search the web, upload a picture or paste a link.", 14, K.Soft)
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(left, key = { it.key }) { al ->
@@ -3779,6 +3771,25 @@ object Ui {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * The look in the files for covers, in yellow with its spinner and bar while it runs (the same as the other work in
+     * Fix your music files), then what it found. Shown in Settings and in the list (Kevin, 3 December 2026: "counting
+     * down and checking when opened but not highlighted so doesn't look like it").
+     */
+    @Composable
+    private fun CoverLook() {
+        val now = Scanner.coverLook
+        val found = Scanner.coverLookFound
+        val n = { x: Int -> String.format("%,d", x) }
+        if (now != null) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).border(1.dp, K.Accent, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                Doing("Looking in the song files for covers already there: " + n(now.first) + " of " + n(now.second) + " albums", if (now.second > 0) now.first.toFloat() / now.second else -1f)
+            }
+        } else if (found != null) {
+            Words(if (found.first == 0) "Looked in the files of " + count(found.second, "album") + ": no covers there." else "Found " + count(found.first, "cover") + " in the files of " + count(found.second, "album") + ". Those albums left the list.", 14, K.Accent)
         }
     }
 
@@ -4099,6 +4110,7 @@ object Ui {
                         val coverless = remember(data, view) { view.albums.filter { Scanner.artFor(it) == null && Library.sortName(it.title) != Library.sortName(Library.UNKNOWN_ALBUM) } }
                         var coverList by remember { mutableStateOf(false) }
                         if (coverless.isNotEmpty()) Button("Albums with no cover: " + n(coverless.size), main = false, icon = KueSettings.Icons.PHOTO, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { coverList = true }
+                        CoverLook()
                         if (coverList) NoCoverList(coverless) { coverList = false }
                     }
                 }

@@ -1558,11 +1558,11 @@ object Scanner {
      * KueSounds as well): the picture becomes the album's. Up to three songs of each album are looked in, reading only
      * the start of each file. Gives back how many albums got one. Call off the main thread.
      */
-    fun coversFromFiles(albums: List<Album>, step: (Int, Int) -> Unit): Int {
+    private fun coversFromFiles(albums: List<Album>, step: (Int, Int) -> Unit): Int {
         val token = Google.tokenBlocking() ?: return 0
         var found = 0
         albums.forEachIndexed { i, al ->
-            step(i + 1, albums.size)
+            step(i, albums.size)
             if (artFor(al) != null) return@forEachIndexed
             val bytes = al.tracks.take(3).firstNotNullOfOrNull { filePicture(it, token) } ?: return@forEachIndexed
             val path = keepPicture(bytes, al.key + "\u0002file") ?: return@forEachIndexed
@@ -1574,6 +1574,36 @@ object Scanner {
             note("covers: " + found + " of " + albums.size + " albums with no cover had a picture in their files")
         }
         return found
+    }
+
+    /**
+     * The look in the files for covers while it runs, as (albums looked at, of how many); null when it isn't running.
+     * Its own job, so it carries on, and is shown, after the list is closed (Kevin, 3 December 2026: the count went
+     * down in Settings with nothing to say it was working).
+     */
+    var coverLook by mutableStateOf<Pair<Int, Int>?>(null)
+        private set
+
+    /** What the last look found: (covers found, albums looked in); null before one has finished. */
+    var coverLookFound by mutableStateOf<Pair<Int, Int>?>(null)
+        private set
+
+    @Volatile private var coverLookJob: Job? = null
+
+    /** Starts the look in the files for covers, for the albums given that still have none. Once at a time. */
+    fun lookForFileCovers(albums: List<Album>) = synchronized(this) {
+        if (coverLookJob?.isActive == true) return@synchronized
+        val todo = albums.filter { artFor(it) == null }
+        if (todo.isEmpty()) return@synchronized
+        coverLook = 0 to todo.size
+        coverLookJob = viewScope.launch(Dispatchers.IO) {
+            try {
+                val found = coversFromFiles(todo) { i, of -> coverLook = i to of }
+                coverLookFound = found to todo.size
+            } finally {
+                coverLook = null
+            }
+        }
     }
 
     /** The picture inside one song's file, or null when it has none or the Drive couldn't be read. */
