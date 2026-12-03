@@ -176,29 +176,44 @@ object Covers {
      * for the record first (its year is the record's own); else Apple's year, only when no later than [notAfter], since
      * a shop's date can be a reissue's.
      */
-    fun albumFacts(artist: String, album: String, song: String, notAfter: Int?): Pair<String, Int> {
+    fun albumFacts(artist: String, album: String, song: String, notAfter: Int?, say: MutableList<String> = mutableListOf()): Pair<String, Int> {
         for (name in names(artist, album)) {
             val wanted = listOf(name, Library.withoutBrackets(name), name.substringBefore(":").trim()).filter { it.isNotBlank() }.distinct()
             val words = "\"" + wanted.last() + "\" " + (if (artist == Library.UNKNOWN_ARTIST) "" else artist + " ") + "album"
-            val json = runCatching { wikiJson(words) }.getOrNull() ?: continue
+            val json = runCatching { wikiJson(words) }.getOrNull()
+            if (json == null) { say += "Wikipedia album page: no answer"; continue }
             fun ok(r: Lookup) = r.kind != "single" && !r.kind.startsWith("song page") && wanted.any { same(r.album, it) } &&
                 (artist == Library.UNKNOWN_ARTIST || sameArtist(r.artist, artist) || Catalogue.isVarious(r.artist))
             val withSong = parseWikiRecords(json, song).firstOrNull { ok(it) }
-            if (withSong != null && withSong.year.isNotBlank()) return withSong.year to withSong.trackNo
-            parseWikiRecords(json).firstOrNull { ok(it) && it.year.isNotBlank() }?.let { return it.year to (withSong?.trackNo ?: 0) }
+            if (withSong != null && withSong.year.isNotBlank()) { say += "Wikipedia album page: " + withSong.year; return withSong.year to withSong.trackNo }
+            parseWikiRecords(json).firstOrNull { ok(it) && it.year.isNotBlank() }?.let { say += "Wikipedia album page: " + it.year; return it.year to (withSong?.trackNo ?: 0) }
+            say += "Wikipedia album page: none for \"$name\" (read: " + wikiTitles(json).ifEmpty { listOf("nothing") }.joinToString(", ") + ")"
         }
         // The list of records on the artist's own Wikipedia page or discography (Kevin, 3 December 2026: "Steal Away"
         // has no page of its own; The Fureys' page lists "Steal Away, Banshee, 1983").
         if (artist != Library.UNKNOWN_ARTIST) {
             val json = runCatching { wikiJson(artist + " discography") }.getOrNull()
-            wikiListYear(json, artist, names(artist, album))?.let { return it.toString() to 0 }
+            val listed = wikiListYear(json, artist, names(artist, album))
+            say += "Wikipedia artist lists: " + when {
+                json == null -> "no answer"
+                listed != null -> listed.toString()
+                else -> "no line for it (read: " + wikiTitles(json).ifEmpty { listOf("nothing") }.joinToString(", ") + ")"
+            }
+            listed?.let { return it.toString() to 0 }
         }
-        if (notAfter == null) return "" to 0
+        if (notAfter == null) { say += "Apple: not asked (no year from Shazam to check it against)"; return "" to 0 }
         for (name in names(artist, album)) {
             val words = (if (artist == Library.UNKNOWN_ARTIST) "" else searchName(artist) + " ") + Library.withoutBrackets(name)
             val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", words).addQueryParameter("entity", "album").addQueryParameter("limit", "10").addQueryParameter("country", "gb").build())
-            parseItunes(apple).filter { same(it.album, name) && sameArtist(it.artist, artist) }.mapNotNull { it.year.toIntOrNull() }.filter { it <= notAfter }.minOrNull()
-                ?.let { return it.toString() to 0 }
+            val years = parseItunes(apple).filter { same(it.album, name) && sameArtist(it.artist, artist) }.mapNotNull { it.year.toIntOrNull() }
+            val good = years.filter { it <= notAfter }.minOrNull()
+            say += "Apple: " + when {
+                apple == null -> "no answer"
+                years.isEmpty() -> "no album \"$name\""
+                good == null -> years.distinct().sorted().joinToString(", ") + ", later than $notAfter so not used"
+                else -> good.toString()
+            }
+            good?.let { return it.toString() to 0 }
         }
         return "" to 0
     }
@@ -258,6 +273,8 @@ object Covers {
         val credits: String = "",
         /** Who wrote it, for "Written by": a classical find's composer (Classical.adjust). */
         val composer: String = "",
+        /** Where each place asked for the year answered, shown on the find (Kevin, 3 December 2026: no more guessing). */
+        val why: String = "",
     )
 
     fun parseItunesLookups(json: String?): List<Lookup> = runCatching {
@@ -524,9 +541,14 @@ object Covers {
         // The record's year: this copy's date, else the catalogue's first date for the record as a whole (another copy
         // of it may carry the date), else Wikipedia (or Apple). One no earlier than Shazam's record means this isn't
         // the first release after all.
-        val groupYear = if (home.year > 0 || home.groupId.isBlank()) 0
-            else runCatching { Library.year(Catalogue.groupFacts(home.groupId).firstOut) }.getOrDefault(0)
-        val facts = if (home.year > 0 || groupYear > 0) "" to 0 else runCatching { albumFacts(who, home.title, clean.title, shazamYear) }.getOrDefault("" to 0)
+        val say = mutableListOf<String>()
+        say += "Catalogue copy: " + if (home.year > 0) home.year.toString() else "no date"
+        val groupYear = if (home.year > 0) 0 else if (home.groupId.isBlank()) { say += "Catalogue record: none"; 0 } else {
+            val g = runCatching { Catalogue.groupFacts(home.groupId).firstOut }
+            say += "Catalogue record: " + (g.exceptionOrNull()?.let { "no answer" } ?: g.getOrNull().orEmpty().ifBlank { "no date" })
+            Library.year(g.getOrNull().orEmpty())
+        }
+        val facts = if (home.year > 0 || groupYear > 0) "" to 0 else runCatching { albumFacts(who, home.title, clean.title, shazamYear, say) }.getOrElse { say += "stopped: " + it.javaClass.simpleName; "" to 0 }
         val year = when { home.year > 0 -> home.year; groupYear > 0 -> groupYear; else -> facts.first.toIntOrNull() ?: 0 }
         if (home.year <= 0 && shazamYear != null && year > 0 && shazamYear <= year) return clean
         return clean.copy(
@@ -534,6 +556,7 @@ object Covers {
             album = home.title, albumArtist = home.artist.ifBlank { clean.albumArtist }, year = if (year > 0) year.toString() else "",
             trackNo = place?.position?.takeIf { it > 0 } ?: facts.second, discNo = if ((place?.position ?: 0) > 0) place!!.disc else 0, small = cover, big = cover, kind = if (home === found.single) "single" else "studio album",
             from = clean.from + ", first release from the music catalogue",
+            why = "Year: " + say.joinToString(" · "),
         )
     }
 
@@ -678,6 +701,12 @@ object Covers {
             }
         }
     }.getOrNull()
+
+    /** The names of the Wikipedia pages a search gave. */
+    fun wikiTitles(json: String?): List<String> = runCatching {
+        JsonParser.parseString(json ?: return emptyList()).asJsonObject.getAsJsonObject("query")?.getAsJsonArray("pages")
+            ?.map { it.asJsonObject }?.sortedBy { it.get("index")?.asInt ?: 99 }?.mapNotNull { it.get("title")?.asString }.orEmpty()
+    }.getOrDefault(emptyList())
 
     /** Wikipedia markup made plain: links to their words, templates and notes out. */
     fun wikiPlain(s: String): String = s
