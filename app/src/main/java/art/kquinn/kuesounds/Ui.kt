@@ -3649,37 +3649,21 @@ object Ui {
                     }
                 }
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list) {
-                    itemsIndexed(lined, key = { _, it -> it.index.toString() + it.title }) { at, q ->
-                        // Where each part starts: playing now, the songs you put in, then the rest.
-                        val before = lined.getOrNull(at - 1)
+                    // The songs to come; the one playing is the small player at the bottom (Kevin, 3 December 2026).
+                    val coming = lined.filter { !it.now }
+                    itemsIndexed(coming, key = { _, it -> it.index.toString() + it.title }) { at, q ->
+                        // Where each part starts: the songs you put in, then the rest.
+                        val before = coming.getOrNull(at - 1)
                         val part = when {
-                            q.now -> "Playing now"
-                            q.added && (before == null || before.now) -> "Added by you"
-                            !q.added && (before == null || before.now || before.added) -> if (Playing.shuffle) "Then, shuffled" else "Then"
+                            q.added && before == null -> "Added by you"
+                            !q.added && (before == null || before.added) -> if (Playing.shuffle) "Then, shuffled" else "Then"
                             else -> null
                         }
-                        if (part != null) Words(part, 13, K.Accent, bold = true, modifier = Modifier.padding(top = if (q.now) 0.dp else 10.dp, bottom = 4.dp))
+                        if (part != null) Words(part, 13, K.Accent, bold = true, modifier = Modifier.padding(top = if (at == 0) 0.dp else 10.dp, bottom = 4.dp))
                         var dragged by remember(q.index) { mutableFloatStateOf(0f) }
                         // A song added while Up next is open slides in from the left (motion library no. 70, 2 December 2026).
                         val fresh = remember(q.id, q.title) { (q.id + "|" + q.title) !in seenInLine && System.currentTimeMillis() - lineOpened > 800 }
                         seenInLine.add(q.id + "|" + q.title)
-                        // The song playing as a small player, with its cover and controls (Kevin, 3 December 2026: "mini player on here").
-                        if (q.now) {
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Cover(byId[q.id]?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) }, Modifier.size(56.dp), corner = 10.dp, glyphSize = 24.dp, glyph = Glyph.NOTE)
-                                Column(Modifier.weight(1f)) {
-                                    Words(q.title, 15, K.Accent, bold = true)
-                                    if (q.artist.isNotEmpty()) Words(q.artist, 13, K.Soft)
-                                }
-                                Control(Glyph.PREVIOUS, "Previous", 40.dp, K.Ink) { Playing.previous() }
-                                Control(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, if (Playing.isPlaying) "Pause" else "Play", 40.dp, K.Ink) { Playing.toggle() }
-                                Control(Glyph.NEXT, "Next", 40.dp, K.Ink) { Playing.next() }
-                            }
-                            return@itemsIndexed
-                        }
                         // Swipe a song left to take it out (motion library no. 46, Kevin 2 December 2026); the cross stays too.
                         Box(with(Motion) { Modifier.slideFromLeft(fresh) }) {
                         Motion.SwipeRow(enabled = !q.now, label = "Take out", onGone = { Playing.removeAt(q.index); lined = Playing.queue() }) {
@@ -3720,6 +3704,24 @@ object Ui {
                         }
                     }
                 }
+                // The song playing as a small player, fixed at the bottom with its cover and controls (Kevin, 3 December
+                // 2026: "mini player on here", then "fix mini player to bottom").
+                lined.firstOrNull { it.now }?.let { q ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Cover(byId[q.id]?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) }, Modifier.size(56.dp), corner = 10.dp, glyphSize = 24.dp, glyph = Glyph.NOTE)
+                        Column(Modifier.weight(1f)) {
+                            Words("Playing now", 12, K.Accent, bold = true)
+                            Words(q.title, 15, K.Ink, bold = true)
+                            if (q.artist.isNotEmpty()) Words(q.artist, 13, K.Soft)
+                        }
+                        Control(Glyph.PREVIOUS, "Previous", 40.dp, K.Ink) { Playing.previous() }
+                        Control(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, if (Playing.isPlaying) "Pause" else "Play", 40.dp, K.Ink) { Playing.toggle() }
+                        Control(Glyph.NEXT, "Next", 40.dp, K.Ink) { Playing.next() }
+                    }
+                }
                 if (saving) {
                     Words("The playlist's name", 13, K.Soft)
                     EditField(name) { name = it }
@@ -3729,6 +3731,38 @@ object Ui {
                             if (name.isNotBlank() && ids.isNotEmpty()) { Playlists.create(name.trim(), ids); saving = false; name = "" }
                         }
                         Button("Cancel", main = false, modifier = Modifier.weight(1f)) { saving = false }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Albums with no cover, each one tap from its Edit page, where a picture can be found on the web, uploaded or linked
+     * (Kevin, 3 December 2026: "where fix album covers?"). One given a cover leaves the list.
+     */
+    @Composable
+    private fun NoCoverList(albums: List<Album>, onClose: () -> Unit) {
+        var open by remember { mutableStateOf<Album?>(null) }
+        open?.let { al -> FixByHandUi.Page(al.tracks, if (al.tracks.size == 1) null else al.title, "", onClose = { open = null }); return }
+        val left = albums.filter { Scanner.artFor(it) == null }
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                KueSettings.PanelHeader("Albums with no cover", look, onClose = onClose)
+                Words(if (left.isEmpty()) "Every album has a cover." else count(left.size, "album") + ". Tap one to give it a cover: search the web, upload a picture or paste a link.", 14, K.Soft)
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(left, key = { it.key }) { al ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).clickable(onClickLabel = "Give it a cover") { open = al }.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Cover(null, Modifier.size(48.dp), corner = 8.dp, glyphSize = 22.dp, glyph = Glyph.DISC)
+                            Column(Modifier.weight(1f)) {
+                                Words(al.title, 15, bold = true)
+                                Words(al.artist + " · " + count(al.tracks.size, "song"), 13, K.Soft)
+                            }
+                            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f)
+                        }
                     }
                 }
             }
@@ -4048,6 +4082,11 @@ object Ui {
                             val bare = remember(data, view) { view.albums.count { Scanner.artFor(it) == null && it.tracks.all { t -> t.settled } } }
                             Words(if (bare == 0) "Every song has its right name and cover." else "Every song has its right name. " + count(bare, "album") + " kept as they are, with no picture.", 14)
                         }
+                        // Every album still with no cover, to give each one (Kevin, 3 December 2026: "where fix album covers?").
+                        val coverless = remember(data, view) { view.albums.filter { Scanner.artFor(it) == null && Library.sortName(it.title) != Library.sortName(Library.UNKNOWN_ALBUM) } }
+                        var coverList by remember { mutableStateOf(false) }
+                        if (coverless.isNotEmpty()) Button("Albums with no cover: " + n(coverless.size), main = false, icon = KueSettings.Icons.PHOTO, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { coverList = true }
+                        if (coverList) NoCoverList(coverless) { coverList = false }
                     }
                 }
             }
