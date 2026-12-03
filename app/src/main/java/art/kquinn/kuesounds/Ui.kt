@@ -1686,37 +1686,45 @@ object Ui {
         }
     }
 
-    /** One square on a hold menu: a drawn icon (or one of the app's own signs), its name said when held. */
-    private class Tile(val label: String, val icon: String? = null, val glyph: Glyph? = null, val main: Boolean = false, val on: Boolean = false, val onClick: () -> Unit)
+    /** One square on a hold menu: a drawn icon (or one of the app's own signs) with its short name under it; the full name said when held. */
+    private class Tile(val label: String, val icon: String? = null, val glyph: Glyph? = null, val main: Boolean = false, val on: Boolean = false, val short: String = label, val onClick: () -> Unit)
 
     /**
-     * A hold menu's choices as small icon squares, five to a row (Kevin, 29 November 2026: "condense", the same icon
-     * squares as Fix your music files). Hold one to see its name; screen readers read it.
+     * A hold menu's choices as icon squares with a word under each (Kevin, 3 December 2026: "add the text to each of
+     * these and spread out in a more even way"). Rows as even as they go: at most four to a row, the rows sharing the
+     * squares out (11 is 4, 4, 3), a shorter row centred, every square the same width. Hold one for its full name.
      */
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @Composable
     private fun Tiles(tiles: List<Tile>) {
         val ctx = LocalContext.current
+        val rows = (tiles.size + 3) / 4
+        val across = if (rows == 0) 1 else (tiles.size + rows - 1) / rows
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = (maxWidth - 8.dp * (across - 1)) / across
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (row in tiles.chunked(5)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (row in tiles.chunked(across)) {
+                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     for (t in row) {
                         val fill = if (t.main) K.Accent else if (t.on) K.Accent.copy(alpha = 0.18f) else K.Raised
                         val ink = if (t.main) K.Page else if (t.on) K.Accent else K.Ink
-                        Box(
-                            Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(12.dp)).background(fill)
+                        Column(
+                            Modifier.width(wide).heightIn(min = 82.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(fill)
                                 .border(1.dp, if (t.main || t.on) K.Accent else K.Edge, RoundedCornerShape(12.dp))
                                 .combinedClickable(onClickLabel = t.label, onLongClick = { android.widget.Toast.makeText(ctx, t.label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = t.onClick)
-                                .semantics { contentDescription = t.label },
-                            contentAlignment = Alignment.Center,
+                                .semantics { contentDescription = t.label }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                         ) {
                             if (t.icon != null) KueSettings.Icon(t.icon, 24.dp, ink, SongIcons.lineFor(t.icon, 2f))
                             else if (t.glyph != null) Sign(t.glyph, 24.dp, ink)
+                            Words(t.short, 12, ink, bold = t.main, centre = true)
                         }
                     }
-                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+        }
         }
     }
 
@@ -1725,8 +1733,8 @@ object Ui {
         val kept = songs.isNotEmpty() && songs.all { it.id in Offline.saved }
         return listOf(
             Tile("Play next", KueSettings.Icons.PLAY_NEXT) { Playing.playNext(songs); upNextSaid(context, "Plays after this song. Up next is on the player."); onClose() },
-            Tile("Add to Up next", KueSettings.Icons.QUEUE) { Playing.addToQueue(songs); upNextSaid(context, "Added to the end of Up next, on the player."); onClose() },
-            Tile("Add to a playlist", KueSettings.Icons.PLAYLIST, onClick = onAdd),
+            Tile("Add to Up next", KueSettings.Icons.QUEUE, short = "Up next") { Playing.addToQueue(songs); upNextSaid(context, "Added to the end of Up next, on the player."); onClose() },
+            Tile("Add to a playlist", KueSettings.Icons.PLAYLIST, short = "Playlist", onClick = onAdd),
             if (kept) Tile("Take off phone", KueSettings.Icons.PHONE, on = true) { Offline.remove(songs); upNextSaid(context, "Taken off the phone."); onClose() }
             else Tile("Keep on phone", KueSettings.Icons.PHONE) { Offline.save(context, songs); upNextSaid(context, "Being kept on the phone."); onClose() },
         )
@@ -1756,18 +1764,18 @@ object Ui {
                 val artist = album?.artist ?: t.artist
                 val hasArtist = go != null && Scanner.view.artists.any { it.name == artist }
                 Tiles(buildList {
-                    add(Tile("Song info and edit", KueSettings.Icons.INFO, main = true) { doing = "info" })
+                    add(Tile("Song info and edit", KueSettings.Icons.INFO, main = true, short = "Info") { doing = "info" })
                     addAll(commonTiles(context, listOf(t), { doing = "add" }, onClose))
-                    add(Tile(if (fav) "Take out of favourites" else "Favourite", glyph = if (fav) Glyph.HEART_FULL else Glyph.HEART, on = fav) { Sync.flipFavourite(t.id); onClose() })
+                    add(Tile(if (fav) "Take out of favourites" else "Favourite", glyph = if (fav) Glyph.HEART_FULL else Glyph.HEART, on = fav, short = "Favourite") { Sync.flipFavourite(t.id); onClose() })
                     if (album != null && go != null) add(Tile("Album", SongIcons.ALBUM) { onClose(); go(Screen.AlbumPage(album.key)) })
                     if (hasArtist && go != null) add(Tile("Artist", KueSettings.Icons.PERSON) { onClose(); go(Screen.ArtistPage(artist)) })
                     // This song, then songs from your music that go with it.
-                    add(Tile("Mix: this song, then ones like it", KueSettings.Icons.SHUFFLE) {
+                    add(Tile("Mix: this song, then ones like it", KueSettings.Icons.SHUFFLE, short = "Mix") {
                         Playing.play(listOf(t) + Smart.suggest(listOf(t), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
                         onClose()
                     })
                     add(Tile("Ringtone", KueSettings.Icons.RING) { doing = "ring" })
-                    add(Tile("Delete file", KueSettings.Icons.BIN) { doing = "delete" })
+                    add(Tile("Delete file", KueSettings.Icons.BIN, short = "Delete") { doing = "delete" })
                 })
             }
         }
@@ -2182,18 +2190,18 @@ object Ui {
         var deleting by remember { mutableStateOf(false) }
         if (deleting) { DeleteFiles(al.tracks, al.title, onClose); return }
         HoldBox(al.title, listOf(al.artist, count(al.tracks.size, "song")).joinToString(" · "), onClose) {
-            // Icon squares, five to a row, in place of the stack of big buttons (Kevin, 29 November 2026: "condense,
-            // put in Delete file"). Hold one to see its name.
+            // Icon squares with a word under each, in place of the stack of big buttons (Kevin, 29 November 2026:
+            // "condense, put in Delete file"; 3 December 2026: words back, spread evenly).
             Tiles(buildList {
                 add(Tile("Play", glyph = Glyph.PLAY, main = true) { Playing.play(al.tracks, 0); onClose() })
                 add(Tile("Shuffle", KueSettings.Icons.SHUFFLE) { Playing.play(al.tracks, 0, shuffled = true); onClose() })
                 addAll(commonTiles(context, al.tracks, { adding = true }, onClose))
-                add(Tile("Edit file", KueSettings.Icons.EDIT) { editing = true })
+                add(Tile("Edit file", KueSettings.Icons.EDIT, short = "Edit") { editing = true })
                 add(Tile("Cover", KueSettings.Icons.PHOTO) { picking = true })
-                add(Tile("Name it by its sound", KueSettings.Icons.MIC) { matching = true })
+                add(Tile("Name it by its sound", KueSettings.Icons.MIC, short = "By sound") { matching = true })
                 if (Scanner.view.artists.any { it.name == al.artist }) add(Tile("Artist", KueSettings.Icons.PERSON) { onClose(); go(Screen.ArtistPage(al.artist)) })
-                if (Fixer.hasWork(al)) add(Tile("Fix the files", KueSettings.Icons.FIX) { Fixer.fix(context, listOf(al)); onClose() })
-                add(Tile(if (al.tracks.size == 1) "Delete file" else "Delete the files", KueSettings.Icons.BIN) { deleting = true })
+                if (Fixer.hasWork(al)) add(Tile("Fix the files", KueSettings.Icons.FIX, short = "Fix") { Fixer.fix(context, listOf(al)); onClose() })
+                add(Tile(if (al.tracks.size == 1) "Delete file" else "Delete the files", KueSettings.Icons.BIN, short = "Delete") { deleting = true })
             })
         }
     }
