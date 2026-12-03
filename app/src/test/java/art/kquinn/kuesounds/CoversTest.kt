@@ -220,4 +220,21 @@ class CoversTest {
         assertEquals("https://a/1000x1000bb.jpg", hits[0].cover)
         assertEquals("", hits[1].year)
     }
+
+    /**
+     * A record's year from the artist's own Wikipedia list, hand-made from the lines on The Fureys' and Davey Arthur's
+     * pages (3 December 2026): "Steal Away, Banshee, 1983" and "Steal Away (1983)". Another artist's page, a song in
+     * quotes and a longer name ("The Steal Away Tour") don't count.
+     */
+    @Test fun recordYearFromTheArtistsWikipediaList() {
+        fun page(i: Int, title: String, text: String) =
+            """{"index":$i,"title":"$title","revisions":[{"slots":{"main":{"content":${com.google.gson.Gson().toJson(text)}}}}]}"""
+        fun json(vararg p: String) = """{"query":{"pages":[${p.joinToString(",")}]}}"""
+        val fureys = page(2, "The Fureys", "Intro\n* ''When You Were Sweet Sixteen'', Banshee, 1982\n* ''Steal Away'', [[Banshee Records|Banshee]], 1983\n* ''Golden Days'', K-Tel, 1984")
+        val other = page(1, "Foster and Allen", "* ''Steal Away'', Ritz, 1999")
+        assertEquals(1983, Covers.wikiListYear(json(other, fureys), "The Fureys & Davey Arthur", listOf("Steal Away")))
+        val davey = page(1, "Davey Arthur", "* \"Steal Away\" (1990)\n* Steal Away Tour, 1984\n* Steal Away (1983)")
+        assertEquals(1983, Covers.wikiListYear(json(davey), "The Fureys & Davey Arthur", listOf("Steal Away")))
+        assertEquals(null, Covers.wikiListYear(json(other), "The Fureys & Davey Arthur", listOf("Steal Away")))
+    }
 }
