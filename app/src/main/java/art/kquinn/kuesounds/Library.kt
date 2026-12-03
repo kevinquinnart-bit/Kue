@@ -721,6 +721,14 @@ object Library {
 
     data class Results(val artists: List<Artist>, val albums: List<Album>, val songs: List<Track>)
 
+    /** Whether every word of [query] is in [text], the way the music search matches (for searching everything else too). */
+    fun matches(query: String, vararg text: String): Boolean {
+        val words = sortName(query).split(Regex("""\s+""")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return false
+        val all = text.joinToString(" ") { sortName(it) }
+        return words.all { it in all }
+    }
+
     /** "3:42" or "1:02:05". */
     fun clock(ms: Long): String {
         if (ms <= 0) return "0:00"

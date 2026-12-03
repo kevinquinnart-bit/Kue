@@ -382,6 +382,14 @@ object Scanner {
             save()
             note("songs with someone featured asked again: " + featured.size)
         }
+        if (data.version < 21) {
+            // 3 December 2026 (Kevin: "many songs without artwork still"): every Wikipedia read on a phone failed until
+            // 0.1.216 (Android refused two of its search patterns, shown on his phone), so the 2 December look at Wikipedia
+            // for albums with no cover never happened. They are asked again, each one's answers going in the report.
+            data = data.copy(coverTried = data.coverTried.filter { it in data.catalogueCovers }.toSet(), version = 21)
+            save()
+            note("covers: albums with no cover to be looked for again, now that Wikipedia can be read on the phone")
+        }
         read = data.tracks.count { it.tagged }
     }
 
@@ -924,7 +932,9 @@ object Scanner {
      */
     private fun findCovers() {
         val albums = Library.albums(data.tracks).filter { al ->
-            al.key !in data.catalogueCovers && al.key !in data.coverTried && !onItsOwn(al) && al.tracks.all { it.checked }
+            // Various Artists records too, by their name (Kevin, 3 December 2026: they were never looked for, so a
+            // soundtrack or collection stayed without a cover); only "Unknown album" is left out.
+            al.key !in data.catalogueCovers && al.key !in data.coverTried && Library.sortName(al.title) != Library.sortName(Library.UNKNOWN_ALBUM) && al.tracks.all { it.checked }
         }
         if (albums.isEmpty()) { firstReleases(); return }
         note("covers: " + albums.size + " albums with no cover, asked of Deezer, Apple, Wikipedia and Discogs")
@@ -933,9 +943,11 @@ object Scanner {
         albums.forEachIndexed { i, al ->
             say("Finding covers", i + 1, albums.size)
             val own = al.key in data.ownSingles
+            val why = mutableListOf<String>()
+            if (own) why += "a single of its own, so not looked for by album name"
             if (!own) {
                 val (clean, _) = Library.cleanAlbum(al.title, al.artist)
-                val hit = runCatching { Covers.album(al.artist, clean) }.getOrNull()
+                val hit = runCatching { Covers.album(al.artist, clean, why) }.onFailure { why += "stopped: " + it.javaClass.simpleName }.getOrNull()
                 Thread.sleep(250)
                 if (hit != null) {
                     val path = Covers.download(hit.cover)?.let { keepPicture(it, al.key + "\u0002" + hit.from) }
@@ -949,7 +961,10 @@ object Scanner {
                 }
             }
             // Not known by its album's name: each song by its own name, when the album isn't one MusicBrainz knows.
-            if (al.key !in data.releases) {
+            val various = Catalogue.isVarious(al.artist)
+            if (al.key in data.releases) why += "songs not looked for one by one: the music catalogue knows this album"
+            if (various) why += "Various Artists: songs not moved one by one"
+            if (al.key !in data.releases && !various) {
                 for (t in al.tracks) {
                     // Deezer and Apple first; then Discogs, which has records they don't sell (Kevin, 29 November 2026:
                     // The Pogues' Hot Asphalt, out only on the 2008 box set).
@@ -979,6 +994,8 @@ object Scanner {
                 }
             }
             data = data.copy(coverTried = data.coverTried + al.key)
+            // Why it still has no cover, from each place asked, for the report (Kevin, 3 December 2026).
+            if (artFor(al) == null) note("no cover: " + al.artist + " / " + al.title + ": " + why.joinToString("; ").ifEmpty { "nothing found by its songs either" })
             if (i % 10 == 9) save()
         }
         save()

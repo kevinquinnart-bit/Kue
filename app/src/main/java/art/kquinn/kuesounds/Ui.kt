@@ -701,7 +701,7 @@ object Ui {
                         Spacer(Modifier.width(6.dp))
                     }
                     // Cast is in Settings › Playback and on the player, not up here (Kevin, 30 November 2026: room for the bigger name).
-                    TopIcon(KueSettings.Icons.SEARCH, "Search songs, artists, albums", on = searching || query.isNotBlank()) {
+                    TopIcon(KueSettings.Icons.SEARCH, "Search everything", on = searching || query.isNotBlank()) {
                         if (searching || query.isNotBlank()) { searching = false; query = "" } else searching = true
                     }
                     Spacer(Modifier.width(6.dp))
@@ -757,7 +757,7 @@ object Ui {
                         // Search, how it is shown, picking and sorting, all in one ⋯ in the header (Kevin, 1 December 2026:
                         // "search icon to within more, and move up to bar"). Parts with nothing else keep the search icon.
                         if (tab in Views.defaults || sortsFor(tab) != null) HeaderMenu(tab) { searching = true }
-                        else TopIcon(KueSettings.Icons.SEARCH, "Search songs, artists, albums") { searching = true }
+                        else TopIcon(KueSettings.Icons.SEARCH, "Search everything") { searching = true }
                         Spacer(Modifier.width(6.dp))
                     })
                     // Under Music: its parts, and how the one showing is laid out.
@@ -783,11 +783,15 @@ object Ui {
                     tab == Tab.SPOTIFY && query.isBlank() -> OnlineUi.SpotifyTab()
                     tab == Tab.YOUTUBE && query.isBlank() -> OnlineUi.YouTubeTab(go)
                     tab == Tab.PLAYLISTS && query.isBlank() && Scanner.data.tracks.isNotEmpty() -> ListUi.Home(go, Views.layout(Tab.PLAYLISTS))
-                    Scanner.data.tracks.isEmpty() -> Empty()
                     query.isNotBlank() -> {
                         val results = remember(query, albums) { Library.search(query, Scanner.data.tracks, albums, artists) }
-                        SearchResults(results, go)
+                        // Everything else too: playlists, genres, podcasts and their episodes, books, sounds and radio
+                        // (Kevin, 3 December 2026: "find all sound + podcasts etc").
+                        val genres = remember(Scanner.data) { Scanner.data.tracks.map { Library.shownGenre(it, Scanner.data) }.filter { it.isNotBlank() }.distinct().sorted() }
+                        val more = remember(query, genres, Podcasts.shows, Podcasts.episodes, Books.books) { searchElsewhere(query, genres, go) }
+                        SearchResults(results, more, go)
                     }
+                    Scanner.data.tracks.isEmpty() -> Empty()
                     tab == Tab.ALBUMS -> AlbumsPart(albums, Tab.ALBUMS, go)
                     tab == Tab.ARTISTS -> ArtistList(artists, Views.layout(Tab.ARTISTS), go)
                     tab == Tab.GENRES -> GenreList(albums, Views.layout(Tab.GENRES), go)
@@ -1060,7 +1064,7 @@ object Ui {
             Sign(Glyph.SEARCH, 20.dp, K.Soft)
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Words("Search songs, artists, albums", 16, K.Soft)
+                if (query.isEmpty()) Words("Search music, podcasts, books, sounds", 16, K.Soft)
                 BasicTextField(
                     value = query,
                     onValueChange = onChange,
@@ -2450,9 +2454,33 @@ object Ui {
         }
     }
 
+    /** One thing found outside the music: its part of the list, its name, the line under it, and where it goes. */
+    private class Found(val part: String, val top: String, val below: String, val glyph: Glyph, val key: String, val open: () -> Unit)
+
+    /** Playlists, genres, podcasts and episodes, books, sounds and radio whose names have every word searched for. */
+    private fun searchElsewhere(query: String, genres: List<String>, go: (Screen) -> Unit): List<Found> {
+        val out = ArrayList<Found>()
+        Playlists.all().filter { Library.matches(query, it.name) }.take(20)
+            .forEach { pl -> out += Found("Playlists", pl.name, count(pl.ids.size, "song"), Glyph.NOTE, "p:" + pl.id) { go(Screen.PlaylistPage(pl.id)) } }
+        genres.filter { Library.matches(query, it) }.take(10)
+            .forEach { g -> out += Found("Genres", g, "Genre", Glyph.DISC, "g:$g") { go(Screen.GenrePage(g)) } }
+        Podcasts.shows.filter { Library.matches(query, it.title, it.author) }.take(20)
+            .forEach { sh -> out += Found("Podcasts", sh.title, sh.author, Glyph.PERSON, "w:" + sh.feed) { go(Screen.ShowPage(sh.feed)) } }
+        val shows = Podcasts.shows.associateBy { it.feed }
+        Podcasts.episodes.values.asSequence().flatten().filter { Library.matches(query, it.title) }.take(30).toList()
+            .forEach { e -> out += Found("Podcast episodes", e.title, shows[e.feed]?.title.orEmpty(), Glyph.PLAY, "e:" + e.id) { go(Screen.EpisodePage(e.id)) } }
+        Books.books.filter { Library.matches(query, it.title, it.author) }.take(20)
+            .forEach { b -> out += Found("Books", b.title, b.author, Glyph.FOLDER, "b:" + b.id) { go(Screen.BookPage(b.id)) } }
+        Relax.sounds.filter { Library.matches(query, it.name, it.note) }
+            .forEach { so -> out += Found("Sounds", so.name, so.note.ifBlank { "Sound to relax or sleep to" }, Glyph.NOTE, "r:" + so.key) { go(Screen.Relax("relax")) } }
+        Relax.stations.filter { Library.matches(query, it.first, it.second) }
+            .forEach { st -> out += Found("Radio", st.first, st.second, Glyph.PLAY, "t:" + st.first) { go(Screen.Relax("relax")) } }
+        return out
+    }
+
     @Composable
-    private fun SearchResults(r: Library.Results, go: (Screen) -> Unit) {
-        if (r.artists.isEmpty() && r.albums.isEmpty() && r.songs.isEmpty()) {
+    private fun SearchResults(r: Library.Results, more: List<Found>, go: (Screen) -> Unit) {
+        if (r.artists.isEmpty() && r.albums.isEmpty() && r.songs.isEmpty() && more.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(28.dp)) { Words("Nothing matches that.", 17, K.Soft) }
             return
         }
@@ -2473,6 +2501,10 @@ object Ui {
             itemsIndexed(r.songs, key = { _, t -> "s:" + t.id }) { i, t ->
                 Row2(t.title, t.artist + " · " + t.album, Glyph.NOTE, highlight = t.id == Playing.currentId, onHold = { heldSong = t },
                     picture = { Scanner.singleArtFor(t) ?: Scanner.artForTrack(t) }) { Playing.play(r.songs, i); go(Screen.NowPlaying) }
+            }
+            for ((part, found) in more.groupBy { it.part }) {
+                item(key = "h:$part") { Heading(part) }
+                items(found, key = { it.key }) { f -> Row2(f.top, f.below, f.glyph) { f.open() } }
             }
         }
     }
@@ -3586,9 +3618,10 @@ object Ui {
         var saving by remember { mutableStateOf(false) }
         var name by remember { mutableStateOf("") }
         var sureClear by remember { mutableStateOf(false) }
-        val rowHeight = 60.dp
+        val rowHeight = 64.dp
         val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { rowHeight.toPx() }
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        val byId = remember(Scanner.data) { Scanner.data.tracks.associateBy { it.id } }
         // Kept up to date as songs change (Kevin, 3 December 2026: Up next "does not work or flow properly").
         LaunchedEffect(Playing.currentId, Playing.addedWaiting, Playing.shuffle) { lined = Playing.queue() }
         // The whole screen, the song playing at the top and what plays after it, in the order it plays.
@@ -3630,6 +3663,23 @@ object Ui {
                         // A song added while Up next is open slides in from the left (motion library no. 70, 2 December 2026).
                         val fresh = remember(q.id, q.title) { (q.id + "|" + q.title) !in seenInLine && System.currentTimeMillis() - lineOpened > 800 }
                         seenInLine.add(q.id + "|" + q.title)
+                        // The song playing as a small player, with its cover and controls (Kevin, 3 December 2026: "mini player on here").
+                        if (q.now) {
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Cover(byId[q.id]?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) }, Modifier.size(56.dp), corner = 10.dp, glyphSize = 24.dp, glyph = Glyph.NOTE)
+                                Column(Modifier.weight(1f)) {
+                                    Words(q.title, 15, K.Accent, bold = true)
+                                    if (q.artist.isNotEmpty()) Words(q.artist, 13, K.Soft)
+                                }
+                                Control(Glyph.PREVIOUS, "Previous", 40.dp, K.Ink) { Playing.previous() }
+                                Control(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, if (Playing.isPlaying) "Pause" else "Play", 40.dp, K.Ink) { Playing.toggle() }
+                                Control(Glyph.NEXT, "Next", 40.dp, K.Ink) { Playing.next() }
+                            }
+                            return@itemsIndexed
+                        }
                         // Swipe a song left to take it out (motion library no. 46, Kevin 2 December 2026); the cross stays too.
                         Box(with(Motion) { Modifier.slideFromLeft(fresh) }) {
                         Motion.SwipeRow(enabled = !q.now, label = "Take out", onGone = { Playing.removeAt(q.index); lined = Playing.queue() }) {
@@ -3655,6 +3705,9 @@ object Ui {
                                 },
                                 contentAlignment = Alignment.Center,
                             ) { KueSettings.Icon(KueSettings.Icons.DRAG, 20.dp, K.Soft, 2.2f) }
+                            // Each song's small cover (Kevin, 3 December 2026).
+                            Cover(byId[q.id]?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) }, Modifier.size(44.dp), corner = 8.dp, glyphSize = 20.dp, glyph = Glyph.NOTE)
+                            Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Words(q.title, 15, if (q.now) K.Accent else K.Ink, bold = q.now)
                                 if (q.artist.isNotEmpty()) Words(q.artist, 13, K.Soft)

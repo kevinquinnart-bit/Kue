@@ -83,13 +83,27 @@ object Covers {
     fun searchName(artist: String): String = Library.withoutBrackets(artist)
 
     /** An album's cover: Deezer first, then Apple. Null when neither has that album by that artist. Off the main thread. */
-    fun album(artist: String, album: String): Hit? {
+    fun album(artist: String, album: String, say: MutableList<String>? = null): Hit? {
+        // What each place answered, for the report when no cover is found (Kevin, 3 December 2026: "many songs without
+        // artwork still"): "no answer", or how many albums it gave and the first few, none named this by this artist.
+        fun told(place: String, json: String?, hits: List<Hit>) {
+            say ?: return
+            say += place + ": " + when {
+                json == null -> "no answer"
+                hits.isEmpty() -> "nothing"
+                else -> hits.size.toString() + " (" + hits.take(3).joinToString(", ") { it.artist + " / " + it.album } + "), none this one"
+            }
+        }
         for (name in names(artist, album)) {
             val words = (if (artist == Library.UNKNOWN_ARTIST) "" else searchName(artist) + " ") + Library.withoutBrackets(name)
             val deezer = get("https://api.deezer.com/search/album".toHttpUrl().newBuilder().addQueryParameter("q", words).addQueryParameter("limit", "10").build())
-            parseDeezerAlbums(deezer).firstOrNull { same(it.album, name) && sameArtist(it.artist, artist) }?.let { return it }
+            val dz = parseDeezerAlbums(deezer)
+            dz.firstOrNull { same(it.album, name) && sameArtist(it.artist, artist) }?.let { return it }
+            told("Deezer", deezer, dz)
             val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", words).addQueryParameter("entity", "album").addQueryParameter("limit", "10").addQueryParameter("country", "gb").build())
-            parseItunes(apple).firstOrNull { same(it.album, name) && sameArtist(it.artist, artist) }?.let { return it }
+            val ap = parseItunes(apple)
+            ap.firstOrNull { same(it.album, name) && sameArtist(it.artist, artist) }?.let { return it }
+            told("Apple", apple, ap)
         }
         // Wikipedia's page for the album, when the shops have nothing (Kevin, 2 December 2026: Discogs now needs each
         // person's own key, and "Wikipedia should still have most"). Only a page whose box names that album, by that
@@ -97,9 +111,12 @@ object Covers {
         for (name in names(artist, album)) {
             val wanted = listOf(name, Library.withoutBrackets(name), name.substringBefore(":").trim()).filter { it.isNotBlank() }.distinct()
             val words = "\"" + wanted.last() + "\" " + (if (artist == Library.UNKNOWN_ARTIST) "" else artist + " ") + "album"
-            runCatching { wikiRecords(words) }.getOrDefault(emptyList())
+            val wiki = runCatching { wikiRecords(words) }
+            wiki.getOrDefault(emptyList())
                 .firstOrNull { r -> r.big.isNotBlank() && wanted.any { same(r.album, it) } && (artist == Library.UNKNOWN_ARTIST || sameArtist(r.artist, artist) || Catalogue.isVarious(r.artist)) }
                 ?.let { return Hit(it.album, it.artist.takeIf { a -> a.isNotBlank() && !Catalogue.isVarious(a) } ?: artist, it.big, "Wikipedia") }
+            say?.add("Wikipedia: " + (wiki.exceptionOrNull()?.let { "failed " + it.javaClass.simpleName } ?: wiki.getOrNull().orEmpty().let { w ->
+                if (w.isEmpty()) "no album page" else w.take(3).joinToString(", ") { it.artist + " / " + it.album + if (it.big.isBlank()) " (no picture)" else "" } + ", none this one" }))
         }
         return null
     }
