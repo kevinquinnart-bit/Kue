@@ -174,6 +174,17 @@ object FixByHandUi {
         // A find (by sound or by search) put into the table and as the cover; nothing is written until Save.
         val use: (Covers.Lookup) -> Unit = { f ->
             if (!f.coverOnly) {
+                // A different record: the old one's year and place on it don't carry over (Kevin, 3 December 2026: "Steal
+                // Away" moved to its 1983 album still said 1994, track 3, from the collection). Left empty when the find
+                // doesn't know them; nothing is lost until Save.
+                val moved = f.album.isNotBlank() && !Covers.same(Library.withoutRemaster(f.album), Library.withoutRemaster(now[FieldKey.ALBUM].orEmpty()))
+                if (moved) {
+                    if (f.year.isBlank()) now[FieldKey.YEAR] = ""
+                    if (!isAlbum) {
+                        if (f.trackNo <= 0) { now[FieldKey.TRACK] = ""; now[FieldKey.TRACK_TOTAL] = "" }
+                        if (f.discNo <= 0) { now[FieldKey.DISC_NO] = ""; now[FieldKey.DISC_TOTAL] = "" }
+                    }
+                }
                 if (!isAlbum) {
                     // Never "(Remastered)" in a name (Kevin, 28 November 2026).
                     if (f.title.isNotBlank()) now[FieldKey.TITLE] = Library.withoutRemaster(f.title)

@@ -13,7 +13,7 @@ import okhttp3.Request
  */
 object Covers {
     /** A record found: its name, artist, its cover's address (large) and where it came from. */
-    data class Hit(val album: String, val artist: String, val cover: String, val from: String)
+    data class Hit(val album: String, val artist: String, val cover: String, val from: String, val year: String = "")
 
     private fun get(url: okhttp3.HttpUrl): String? {
         val discogs = url.host == "api.discogs.com"
@@ -165,9 +165,37 @@ object Covers {
         JsonParser.parseString(json ?: return emptyList()).asJsonObject.getAsJsonArray("results").mapNotNull { e ->
             val o = e.asJsonObject
             val art = o.get("artworkUrl100")?.asString ?: return@mapNotNull null
-            Hit(o.get("collectionName")?.asString.orEmpty(), o.get("artistName")?.asString.orEmpty(), art.replace("100x100bb", "1000x1000bb"), "Apple Music")
+            Hit(o.get("collectionName")?.asString.orEmpty(), o.get("artistName")?.asString.orEmpty(), art.replace("100x100bb", "1000x1000bb"), "Apple Music",
+                o.get("releaseDate")?.takeIf { !it.isJsonNull }?.asString?.take(4)?.takeIf { Regex("(1[89]|20)\\d\\d").matches(it) }.orEmpty())
         }
     }.getOrDefault(emptyList())
+
+    /**
+     * A record's year and [song]'s number on it, when the catalogue doesn't know them (Kevin, 3 December 2026: The
+     * Fureys' "Steal Away" moved to its 1983 album kept the 1994 collection's year and track number). Wikipedia's page
+     * for the record first (its year is the record's own); else Apple's year, only when no later than [notAfter], since
+     * a shop's date can be a reissue's.
+     */
+    fun albumFacts(artist: String, album: String, song: String, notAfter: Int?): Pair<String, Int> {
+        for (name in names(artist, album)) {
+            val wanted = listOf(name, Library.withoutBrackets(name), name.substringBefore(":").trim()).filter { it.isNotBlank() }.distinct()
+            val words = "\"" + wanted.last() + "\" " + (if (artist == Library.UNKNOWN_ARTIST) "" else artist + " ") + "album"
+            val json = runCatching { wikiJson(words) }.getOrNull() ?: continue
+            fun ok(r: Lookup) = r.kind != "single" && !r.kind.startsWith("song page") && wanted.any { same(r.album, it) } &&
+                (artist == Library.UNKNOWN_ARTIST || sameArtist(r.artist, artist) || Catalogue.isVarious(r.artist))
+            val withSong = parseWikiRecords(json, song).firstOrNull { ok(it) }
+            if (withSong != null && withSong.year.isNotBlank()) return withSong.year to withSong.trackNo
+            parseWikiRecords(json).firstOrNull { ok(it) && it.year.isNotBlank() }?.let { return it.year to (withSong?.trackNo ?: 0) }
+        }
+        if (notAfter == null) return "" to 0
+        for (name in names(artist, album)) {
+            val words = (if (artist == Library.UNKNOWN_ARTIST) "" else searchName(artist) + " ") + Library.withoutBrackets(name)
+            val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", words).addQueryParameter("entity", "album").addQueryParameter("limit", "10").addQueryParameter("country", "gb").build())
+            parseItunes(apple).filter { same(it.album, name) && sameArtist(it.artist, artist) }.mapNotNull { it.year.toIntOrNull() }.filter { it <= notAfter }.minOrNull()
+                ?.let { return it.toString() to 0 }
+        }
+        return "" to 0
+    }
 
     fun parseItunesSongs(json: String?): List<Pair<String, Hit>> = runCatching {
         JsonParser.parseString(json ?: return emptyList()).asJsonObject.getAsJsonArray("results").mapNotNull { e ->
@@ -482,11 +510,17 @@ object Covers {
         if (shazamYear != null && home.year > 0 && shazamYear <= home.year) return clean
         // Its cover from the shops or Wikipedia when they have that record, else the catalogue's own (Kevin, 3 December
         // 2026: none came for "Steal Away").
-        val cover = runCatching { album(home.artist.ifBlank { clean.artist }, home.title)?.cover }.getOrNull()?.takeIf { it.isNotBlank() } ?: Catalogue.coverUrl(home)
+        val who = home.artist.ifBlank { clean.artist }
+        val cover = runCatching { album(who, home.title)?.cover }.getOrNull()?.takeIf { it.isNotBlank() } ?: Catalogue.coverUrl(home)
+        // The record's year and the song's number on it: from Wikipedia (or Apple) when the catalogue has no year. One
+        // found no earlier than Shazam's record means this isn't the first release after all.
+        val facts = runCatching { albumFacts(who, home.title, clean.title, shazamYear) }.getOrDefault("" to 0)
+        val year = if (home.year > 0) home.year else facts.first.toIntOrNull() ?: 0
+        if (home.year <= 0 && shazamYear != null && year > 0 && shazamYear <= year) return clean
         return clean.copy(
-            // A year the catalogue doesn't know is left empty: Shazam's was its collection's (1987), not this record's.
-            album = home.title, albumArtist = home.artist.ifBlank { clean.albumArtist }, year = if (home.year > 0) home.year.toString() else "",
-            trackNo = 0, small = cover, big = cover, kind = if (home === found.single) "single" else "studio album",
+            // A year nobody knows is left empty: Shazam's was its collection's (1987), not this record's.
+            album = home.title, albumArtist = home.artist.ifBlank { clean.albumArtist }, year = if (year > 0) year.toString() else "",
+            trackNo = facts.second, small = cover, big = cover, kind = if (home === found.single) "single" else "studio album",
             from = clean.from + ", first release from the music catalogue",
         )
     }
@@ -626,13 +660,13 @@ object Covers {
     }
 
     /** Wikipedia's records for [words] (see parseWikiRecords). Off the main thread. */
-    fun wikiRecords(words: String, song: String? = null, person: String? = null): List<Lookup> = parseWikiRecords(
+    fun wikiRecords(words: String, song: String? = null, person: String? = null): List<Lookup> = parseWikiRecords(wikiJson(words), song, person)
+
+    private fun wikiJson(words: String): String? = (
         get("https://en.wikipedia.org/w/api.php".toHttpUrl().newBuilder().addQueryParameter("action", "query").addQueryParameter("format", "json")
             .addQueryParameter("formatversion", "2").addQueryParameter("generator", "search").addQueryParameter("gsrsearch", words).addQueryParameter("gsrlimit", "6")
             .addQueryParameter("prop", "pageimages|revisions").addQueryParameter("piprop", "original").addQueryParameter("pilicense", "any")
-            .addQueryParameter("rvprop", "content").addQueryParameter("rvslots", "main").build()),
-        song, person,
-    )
+            .addQueryParameter("rvprop", "content").addQueryParameter("rvslots", "main").build()))
 
     /** A cover's picture. Off the main thread. */
     fun download(url: String): ByteArray? = Smart.download(url)

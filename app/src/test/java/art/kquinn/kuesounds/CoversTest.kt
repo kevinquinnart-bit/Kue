@@ -210,4 +210,14 @@ class CoversTest {
         assertEquals("https://upload.wikimedia.org/wikipedia/en/2/2f/The_Jewel_of_the_Nile_%281985%29_film_poster.jpg", Covers.parseWikiFile(json))
         assertEquals(null, Covers.parseWikiFile("""{"query":{"pages":[{"ns":6,"title":"File:Nothing.jpg","missing":true}]}}"""))
     }
+
+    /** Apple's release year comes with each album found; a bad or missing date gives none. */
+    @Test fun appleAlbumYear() {
+        val json = """{"results":[{"collectionName":"Steal Away","artistName":"The Fureys & Davey Arthur","artworkUrl100":"https://a/100x100bb.jpg","releaseDate":"1983-01-01T08:00:00Z"},""" +
+            """{"collectionName":"Other","artistName":"X","artworkUrl100":"https://b/100x100bb.jpg"}]}"""
+        val hits = Covers.parseItunes(json)
+        assertEquals("1983", hits[0].year)
+        assertEquals("https://a/1000x1000bb.jpg", hits[0].cover)
+        assertEquals("", hits[1].year)
+    }
 }
