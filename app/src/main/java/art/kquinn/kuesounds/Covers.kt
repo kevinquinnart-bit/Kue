@@ -177,6 +177,11 @@ object Covers {
      * a shop's date can be a reissue's.
      */
     fun albumFacts(artist: String, album: String, song: String, notAfter: Int?, say: MutableList<String> = mutableListOf()): Pair<String, Int> {
+        // Wikipedia's reader on this phone: a failure here is shown, not hidden (Kevin, 3 December 2026).
+        runCatching { wikiPlain("{{a}} [[b|c]] <ref>d</ref>") }.exceptionOrNull()?.let { say += "Wikipedia reader failed: " + it.toString().take(160) }
+        // Proof for the 0.1.216 fix: the pattern 0.1.215 used, with "}}" and "]]" not escaped, tried on this phone.
+        say += "Old Wikipedia pattern on this phone: " + (runCatching { Regex("\\{\\{[^{}]*}}"); Regex("\\[\\[(?:[^|\\]]*\\|)?([^\\]]+)]]") }
+            .exceptionOrNull()?.let { "fails (" + it.javaClass.simpleName + ")" } ?: "works")
         for (name in names(artist, album)) {
             val wanted = listOf(name, Library.withoutBrackets(name), name.substringBefore(":").trim()).filter { it.isNotBlank() }.distinct()
             val words = "\"" + wanted.last() + "\" " + (if (artist == Library.UNKNOWN_ARTIST) "" else artist + " ") + "album"
@@ -193,9 +198,11 @@ object Covers {
         // has no page of its own; The Fureys' page lists "Steal Away, Banshee, 1983").
         if (artist != Library.UNKNOWN_ARTIST) {
             val json = runCatching { wikiJson(artist + " discography") }.getOrNull()
-            val listed = wikiListYear(json, artist, names(artist, album))
+            val tried = runCatching { wikiListYearOrFail(json, artist, names(artist, album)) }
+            val listed = tried.getOrNull()
             say += "Wikipedia artist lists: " + when {
                 json == null -> "no answer"
+                tried.isFailure -> "reading failed: " + tried.exceptionOrNull().toString().take(160)
                 listed != null -> listed.toString()
                 else -> "no line for it (read: " + wikiTitles(json).ifEmpty { listOf("nothing") }.joinToString(", ") + ")"
             }
@@ -656,7 +663,7 @@ object Covers {
             val artist = wikiPlain(field("artist")).replace(Regex("\\s*\\([^)]*\\)$"), "")
             val year = Regex("(1[89]|20)\\d\\d").find(field("released"))?.value.orEmpty()
             val genreRaw = field("genre")
-            val genre = Regex("\\[\\[(?:[^|\\]]*\\|)?([^\\]]+)]]").find(genreRaw)?.groupValues?.get(1)?.trim()
+            val genre = Regex("\\[\\[(?:[^|\\]]*\\|)?([^\\]]+)\\]\\]").find(genreRaw)?.groupValues?.get(1)?.trim()
                 ?: wikiPlain(genreRaw).split(',', '*', '•').map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
             // A song page's picture is its single's sleeve: not used when the song is from an album (its album's page has that cover).
             val picture = if (fromAlbum.isNotBlank()) "" else o.getAsJsonObject("original")?.get("source")?.asString?.substringBefore("?").orEmpty()
@@ -684,11 +691,14 @@ object Covers {
      * credited names' pages, or their discography): a list line that starts with the record's name, then its year
      * ("* ''Steal Away'', Banshee, 1983", "* Steal Away (1983)"). A name in double quotes is a song, not a record.
      */
-    fun wikiListYear(json: String?, artist: String, albums: List<String>): Int? = runCatching {
+    fun wikiListYear(json: String?, artist: String, albums: List<String>): Int? = runCatching { wikiListYearOrFail(json, artist, albums) }.getOrNull()
+
+    /** As [wikiListYear], but a failure is thrown, so it can be shown (Kevin, 3 December 2026). */
+    fun wikiListYearOrFail(json: String?, artist: String, albums: List<String>): Int? {
         val pages = JsonParser.parseString(json ?: return null).asJsonObject.getAsJsonObject("query")?.getAsJsonArray("pages") ?: return null
         val who = (listOf(artist) + artist.split(Regex("\\s+(?:&|and)\\s+|,\\s*"))).map { it.trim() }.filter { it.isNotBlank() }
         val wanted = albums.flatMap { listOf(it, Library.withoutBrackets(it)) }.filter { it.isNotBlank() }.distinct()
-        pages.map { it.asJsonObject }.sortedBy { it.get("index")?.asInt ?: 99 }.firstNotNullOfOrNull { o ->
+        return pages.map { it.asJsonObject }.sortedBy { it.get("index")?.asInt ?: 99 }.firstNotNullOfOrNull { o ->
             val title = o.get("title")?.asString.orEmpty().replace(Regex("\\s+discography$", RegexOption.IGNORE_CASE), "").replace(Regex("\\s*\\([^)]*\\)$"), "")
             if (who.none { same(it, title) }) return@firstNotNullOfOrNull null
             val text = o.getAsJsonArray("revisions")?.firstOrNull()?.asJsonObject?.getAsJsonObject("slots")?.getAsJsonObject("main")?.get("content")?.asString ?: return@firstNotNullOfOrNull null
@@ -696,11 +706,11 @@ object Covers {
                 val plain = wikiPlain(line.replace(Regex("^\\s*[*#:]+\\s*"), ""))
                 if (plain.startsWith("\"") || plain.startsWith("\u201c")) return@firstNotNullOfOrNull null
                 val name = wanted.firstOrNull { w -> plain.length > w.length && same(plain.substring(0, w.length), w) && plain[w.length] in ",(–—-:" + " " &&
-                    Regex("^\\s*[,(–—:-]").containsMatchIn(plain.substring(w.length)) } ?: return@firstNotNullOfOrNull null
+                    Regex("^\\s*[,(–—:\\-]").containsMatchIn(plain.substring(w.length)) } ?: return@firstNotNullOfOrNull null
                 Regex("\\b(1[89]|20)\\d\\d\\b").find(plain.substring(name.length))?.value?.toInt()
             }
         }
-    }.getOrNull()
+    }
 
     /** The names of the Wikipedia pages a search gave. */
     fun wikiTitles(json: String?): List<String> = runCatching {
@@ -711,16 +721,16 @@ object Covers {
     /** Wikipedia markup made plain: links to their words, templates and notes out. */
     fun wikiPlain(s: String): String = s
         .replace(Regex("<ref[^>]*/>|<ref[^>]*>.*?</ref>", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("\\[\\[(?:[^|\\]]*\\|)?([^\\]]+)]]"), "$1")
-        .replace(Regex("\\{\\{[^{}]*}}"), "")
+        .replace(Regex("\\[\\[(?:[^|\\]]*\\|)?([^\\]]+)\\]\\]"), "$1")
+        .replace(Regex("\\{\\{[^{}]*\\}\\}"), "")
         .replace(Regex("<[^>]+>"), " ").replace("'''", "").replace("''", "")
         .replace(Regex("\\s+"), " ").trim()
 
     /** A page's track list: (number on the record if it says, else 0, name), from "titleN = Name" or "# "Name"" lines. */
     fun wikiTracks(text: String): List<Pair<Int, String>> {
-        val numbered = Regex("\\|\\s*title(\\d+)\\s*=\\s*((?:\\[\\[[^\\]]*]]|[^\\n|\\[])+)").findAll(text).map { it.groupValues[1].toInt() to wikiPlain(it.groupValues[2]).trim('"', ' ') }.toList()
+        val numbered = Regex("\\|\\s*title(\\d+)\\s*=\\s*((?:\\[\\[[^\\]]*\\]\\]|[^\\n|\\[])+)").findAll(text).map { it.groupValues[1].toInt() to wikiPlain(it.groupValues[2]).trim('"', ' ') }.toList()
         if (numbered.isNotEmpty()) return numbered
-        return Regex("(?m)^#\\s*\"?(\\[\\[[^\\]]+]]|[^\"\\n(]+)").findAll(text).map { 0 to wikiPlain(it.groupValues[1]).trim('"', ' ') }.filter { it.second.isNotBlank() }.toList()
+        return Regex("(?m)^#\\s*\"?(\\[\\[[^\\]]+\\]\\]|[^\"\\n(]+)").findAll(text).map { 0 to wikiPlain(it.groupValues[1]).trim('"', ' ') }.filter { it.second.isNotBlank() }.toList()
     }
 
     /** Wikipedia's records for [words] (see parseWikiRecords). Off the main thread. */
