@@ -1404,7 +1404,7 @@ object Ui {
                         item("Play", KueSettings.Icons.PLAY) { Playing.play(picked, 0) }
                         item("Play next", KueSettings.Icons.PLAY_NEXT) { Playing.playNext(picked); upNextSaid(ctx, "Plays after this song.") }
                         item("Add to Up next", KueSettings.Icons.QUEUE) { Playing.addToQueue(picked); upNextSaid(ctx, "Added to the end of Up next.") }
-                        item("Keep on phone", KueSettings.Icons.PHONE) { Offline.save(ctx, picked) }
+                        item("Keep on device", KueSettings.Icons.PHONE) { Offline.save(ctx, picked) }
                         item("Add to favourites", KueSettings.Icons.STAR) { picked.forEach { Sync.put("fav:" + it.id, "1") } }
                     }
                 }
@@ -1732,11 +1732,11 @@ object Ui {
     private fun commonTiles(context: android.content.Context, songs: List<Track>, onAdd: () -> Unit, onClose: () -> Unit): List<Tile> {
         val kept = songs.isNotEmpty() && songs.all { it.id in Offline.saved }
         return listOf(
-            Tile("Play next", KueSettings.Icons.PLAY_NEXT) { Playing.playNext(songs); upNextSaid(context, "Plays after this song. Up next is on the player."); onClose() },
-            Tile("Add to Up next", KueSettings.Icons.QUEUE, short = "Up next") { Playing.addToQueue(songs); upNextSaid(context, "Added to the end of Up next, on the player."); onClose() },
+            Tile("Play next", KueSettings.Icons.PLAY_NEXT) { Playing.playNext(songs); upNextSaid(context, "Plays after this song. The list button on the player shows Up next."); onClose() },
+            Tile("Add to Up next", KueSettings.Icons.QUEUE, short = "Up next") { Playing.addToQueue(songs); upNextSaid(context, "Added to Up next, after any songs you put in. The list button on the player shows it."); onClose() },
             Tile("Add to a playlist", KueSettings.Icons.PLAYLIST, short = "Playlist", onClick = onAdd),
-            if (kept) Tile("Take off phone", KueSettings.Icons.PHONE, on = true) { Offline.remove(songs); upNextSaid(context, "Taken off the phone."); onClose() }
-            else Tile("Keep on phone", KueSettings.Icons.PHONE) { Offline.save(context, songs); upNextSaid(context, "Being kept on the phone."); onClose() },
+            if (kept) Tile("Take off device", KueSettings.Icons.PHONE, on = true) { Offline.remove(songs); upNextSaid(context, "Taken off this device."); onClose() }
+            else Tile("Keep on device", KueSettings.Icons.PHONE) { Offline.save(context, songs); upNextSaid(context, "Being kept on this device."); onClose() },
         )
     }
 
@@ -1773,6 +1773,8 @@ object Ui {
                     add(Tile("Mix: this song, then ones like it", KueSettings.Icons.SHUFFLE, short = "Mix") {
                         Playing.play(listOf(t) + Smart.suggest(listOf(t), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
                         onClose()
+                        // The player opens full screen with it (Kevin, 3 December 2026).
+                        go?.invoke(Screen.NowPlaying)
                     })
                     add(Tile("Ringtone", KueSettings.Icons.RING) { doing = "ring" })
                     add(Tile("Delete file", KueSettings.Icons.BIN, short = "Delete") { doing = "delete" })
@@ -3109,7 +3111,13 @@ object Ui {
             var queueOpen by remember { mutableStateOf(false) }
             if (queueOpen) UpNext { queueOpen = false }
             if (!Playing.isRadio) Box(Modifier.size(44.dp).clickable(onClickLabel = "Up next") { queueOpen = true }, contentAlignment = Alignment.Center) {
-                KueSettings.Icon(KueSettings.Icons.QUEUE, 22.dp, K.Soft, 2f)
+                KueSettings.Icon(KueSettings.Icons.QUEUE, 22.dp, if (Playing.addedWaiting > 0) K.Accent else K.Soft, 2f)
+                // How many songs you put in are still to play, so the list is easy to find (Kevin, 3 December 2026:
+                // "where can you even find the list").
+                if (Playing.addedWaiting > 0) Box(
+                    Modifier.align(Alignment.TopEnd).then(with(Motion) { Modifier.popIn(Playing.addedWaiting.toString()) }).clip(RoundedCornerShape(9.dp)).background(K.Accent)
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                ) { androidx.compose.material3.Text(Playing.addedWaiting.toString(), color = K.Page, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
             }
             Box(Modifier.size(48.dp).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() }, contentAlignment = Alignment.Center) {
                 if (Playing.buffering) CircularProgressIndicator(color = K.Accent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
@@ -3289,8 +3297,8 @@ object Ui {
                             line(sleepWords, SongIcons.SLEEP, null, Playing.sleepAt > 0 || Playing.sleepAtEnd, true) { Playing.nextMusicSleep() }
                             if (songHere != null) {
                                 val kept = songHere.id in Offline.saved
-                                line(if (kept) "Take off phone" else "Keep on phone", if (kept) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, null, kept, false) {
-                                    if (kept) { Offline.remove(listOf(songHere)); say("Taken off the phone") } else { Offline.save(ctxP, listOf(songHere)); say("Keeping on the phone") }
+                                line(if (kept) "Take off device" else "Keep on device", if (kept) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, null, kept, false) {
+                                    if (kept) { Offline.remove(listOf(songHere)); say("Taken off this device") } else { Offline.save(ctxP, listOf(songHere)); say("Keeping on this device") }
                                 }
                                 Scanner.albumOf(songHere)?.let { al -> line("Go to the album", SongIcons.ALBUM, null, false, false) { close(); go(Screen.AlbumPage(al.key)) } }
                                 if (Scanner.view.artists.any { it.name == songHere.artist }) line("Go to the artist", null, Glyph.PERSON, false, false) { close(); go(Screen.ArtistPage(songHere.artist)) }
@@ -3581,16 +3589,19 @@ object Ui {
         val rowHeight = 60.dp
         val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { rowHeight.toPx() }
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
-        LaunchedEffect(Unit) { lined.indexOfFirst { it.now }.takeIf { it > 1 }?.let { list.scrollToItem(it - 1) } }
-        Dialog(onDismissRequest = onClose) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Kept up to date as songs change (Kevin, 3 December 2026: Up next "does not work or flow properly").
+        LaunchedEffect(Playing.currentId, Playing.addedWaiting, Playing.shuffle) { lined = Playing.queue() }
+        // The whole screen, the song playing at the top and what plays after it, in the order it plays.
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Icons at the top, not buttons at the foot (Kevin, 29 November 2026: "icons not button"): save as a
                 // playlist, clear (asked first), and the one close cross. Hold an icon to see its name.
                 val ctxU = LocalContext.current
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Words("Up next", 19, bold = true)
-                        Words(if (lined.isEmpty()) "Nothing lined up" else count(lined.size, "song") + " lined up", 13, K.Soft)
+                        val toCome = lined.count { !it.now }
+                        Words(if (toCome == 0) "Nothing after this song" else count(toCome, "song") + " to come" + (lined.count { it.added }.takeIf { it > 0 }?.let { ", $it added by you" } ?: ""), 13, K.Soft)
                     }
                     if (lined.isNotEmpty()) {
                         HeadIcon(KueSettings.Icons.PLAYLIST, "Save as a playlist", saving, ctxU) { saving = !saving }
@@ -3604,8 +3615,17 @@ object Ui {
                         Button("Not now", main = false, modifier = Modifier.weight(1f)) { sureClear = false }
                     }
                 }
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), state = list) {
-                    items(lined, key = { it.index.toString() + it.title }) { q ->
+                LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list) {
+                    itemsIndexed(lined, key = { _, it -> it.index.toString() + it.title }) { at, q ->
+                        // Where each part starts: playing now, the songs you put in, then the rest.
+                        val before = lined.getOrNull(at - 1)
+                        val part = when {
+                            q.now -> "Playing now"
+                            q.added && (before == null || before.now) -> "Added by you"
+                            !q.added && (before == null || before.now || before.added) -> if (Playing.shuffle) "Then, shuffled" else "Then"
+                            else -> null
+                        }
+                        if (part != null) Words(part, 13, K.Accent, bold = true, modifier = Modifier.padding(top = if (q.now) 0.dp else 10.dp, bottom = 4.dp))
                         var dragged by remember(q.index) { mutableFloatStateOf(0f) }
                         // A song added while Up next is open slides in from the left (motion library no. 70, 2 December 2026).
                         val fresh = remember(q.id, q.title) { (q.id + "|" + q.title) !in seenInLine && System.currentTimeMillis() - lineOpened > 800 }
@@ -3625,7 +3645,8 @@ object Ui {
                                     detectVerticalDragGestures(
                                         onDragEnd = {
                                             val steps = Math.round(dragged / rowPx)
-                                            val to = (q.index + steps).coerceIn(0, lined.size - 1)
+                                            val first = lined.firstOrNull { !it.now }?.index ?: q.index
+                                            val to = (q.index + steps).coerceIn(first, lined.last().index)
                                             dragged = 0f
                                             if (to != q.index) { Playing.move(q.index, to); lined = Playing.queue() }
                                         },
@@ -4179,8 +4200,8 @@ object Ui {
         KueSettings.Place("backup", "Backup and sync", "Backup", "Back up now"),
         KueSettings.Place("backup", "Backup and sync", "Backup", "Bring back a backup"),
         KueSettings.Place("backup", "Backup and sync", "Favourites", "Favourites synced with the Drive"),
-        KueSettings.Place("backup", "Backup and sync", "Keep on this phone", "Keep all my music on this phone"),
-        KueSettings.Place("backup", "Backup and sync", "Keep on this phone", "Keep favourites and playlists on this phone"),
+        KueSettings.Place("backup", "Backup and sync", "Keep on this device", "Keep all my music on this device"),
+        KueSettings.Place("backup", "Backup and sync", "Keep on this device", "Keep favourites and playlists on this device"),
         KueSettings.Place("privacy", "Privacy and storage", "Space on this phone", "Songs saved to the phone"),
         KueSettings.Place("privacy", "Privacy and storage", "Space on this phone", "Saved songs kept small"),
         KueSettings.Place("privacy", "Privacy and storage", "Space on this phone", "Room for saved songs"),
@@ -4356,7 +4377,7 @@ object Ui {
                         Spacer(Modifier.width(10.dp))
                         CastButton(44.dp)
                     }
-                    KueSettings.Toggle("Play over mobile data", "Off: away from Wi-Fi only songs saved on the phone play, so no data is used.", PlayPrefs.mobileData, look) { PlayPrefs.mobileData = it }
+                    KueSettings.Toggle("Play over mobile data", "Off: away from Wi-Fi only songs kept on this device play, so no data is used.", PlayPrefs.mobileData, look) { PlayPrefs.mobileData = it }
                     KueSettings.Toggle("Carry on long songs where you left off", "Songs of " + PlayPrefs.keepPlaceMinutes + " minutes or more (mixes, live sets) start where they were left.", PlayPrefs.keepPlace, look) { PlayPrefs.keepPlace = it }
                     if (PlayPrefs.keepPlace) KueSettings.Choices("Long means", listOf("5 min", "10 min", "20 min", "30 min"), listOf(5, 10, 20, 30).indexOf(PlayPrefs.keepPlaceMinutes).coerceAtLeast(0), look) { PlayPrefs.keepPlaceMinutes = listOf(5, 10, 20, 30)[it] }
                     KueSettings.Toggle("Karaoke", "The song's words move up over its cover as it plays.", PlayPrefs.lyricsOnCover, look) { PlayPrefs.lyricsOnCover = it }
@@ -4442,7 +4463,7 @@ object Ui {
                     KueSettings.Note(if (when_ == 0L) "Not synced with the Drive yet." else "Synced with the Drive at " + stamp(when_), look)
                 }
                 // What is kept on this phone to play with no internet (Kevin, 26 November 2026).
-                KueSettings.Section("Keep on this phone", sectionOpen("backup|Keep on this phone"), look, { flip("backup|Keep on this phone") }) {
+                KueSettings.Section("Keep on this device", sectionOpen("backup|Keep on this device"), look, { flip("backup|Keep on this device") }) {
                     val ctx = LocalContext.current
                     KueSettings.Toggle("All my music", count(Scanner.data.tracks.size, "song") + ". Needs room on the phone; songs can be kept smaller in Privacy and storage.", Offline.keepAll, look) { Offline.setKeepAll(ctx, it) }
                     KueSettings.Toggle("Favourites", "Every song you mark as a favourite, as you mark it.", Offline.keepFavourites, look) { Offline.setKeepFavourites(ctx, it) }

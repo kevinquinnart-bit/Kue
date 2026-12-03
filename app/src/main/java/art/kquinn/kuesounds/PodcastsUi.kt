@@ -415,8 +415,8 @@ object PodUi {
                     Ui.Button(
                         when {
                             saving != null -> "Saving $saving%"
-                            e.id in Podcasts.saved -> "Take off phone"
-                            else -> "Save to phone"
+                            e.id in Podcasts.saved -> "Take off device"
+                            else -> "Keep on device"
                         },
                         main = false, glyph = Glyph.SAVE, modifier = Modifier.weight(1f),
                     ) {

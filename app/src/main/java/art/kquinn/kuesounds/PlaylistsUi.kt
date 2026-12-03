@@ -127,7 +127,7 @@ object ListUi {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Ui.Button("Shuffle", glyph = Glyph.SHUFFLE, modifier = Modifier.weight(1f)) { Playing.play(all, 0, shuffled = true) }
                         val ctx = LocalContext.current
-                        Ui.Button(if (Offline.keepAll) "Kept on phone" else "Keep on phone", main = false, icon = if (Offline.keepAll) KueSettings.Icons.TICK else KueSettings.Icons.PHONE, modifier = Modifier.weight(1f)) {
+                        Ui.Button(if (Offline.keepAll) "Kept on device" else "Keep on device", main = false, icon = if (Offline.keepAll) KueSettings.Icons.TICK else KueSettings.Icons.PHONE, modifier = Modifier.weight(1f)) {
                             Offline.setKeepAll(ctx, !Offline.keepAll)
                         }
                     }
@@ -353,7 +353,7 @@ object ListUi {
                         val kept = id in Offline.keepLists
                         val onPhone = songs.count { it.id in Offline.saved }
                         Ui.Button(
-                            if (kept) "Kept on this phone · $onPhone of ${songs.size}" else "Keep on this phone",
+                            if (kept) "Kept on this device · $onPhone of ${songs.size}" else "Keep on this device",
                             main = false, icon = if (kept) KueSettings.Icons.TICK else KueSettings.Icons.PHONE, modifier = Modifier.fillMaxWidth(),
                         ) { Offline.setKeepList(context, id, !kept) }
                     }

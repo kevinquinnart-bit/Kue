@@ -39,6 +39,21 @@ object Playing {
         private set
     var shuffle by mutableStateOf(false)
         private set
+
+    /**
+     * KueSounds shuffles music itself, putting the songs in their shuffled order, and never turns on the player's own
+     * shuffle (Kevin, 3 December 2026: "up next / play next does not work"). The player's own shuffle puts each added
+     * song at a random place in what plays (androidx media ShuffleOrder.cloneAndInsert, line 117), so "Play next" played
+     * at random and Up next, shown in the order songs were put in, never matched what played.
+     */
+    private var originalIds: List<String> = emptyList()
+
+    /** Songs put in by hand (Play next, Add to Up next): they play before the rest, in the order put in, and stay put when shuffle changes. */
+    private val addedIds = mutableSetOf<String>()
+
+    /** How many songs put in by hand are still to play, for the number on the Up next button. */
+    var addedWaiting by mutableStateOf(0)
+        private set
     var repeat by mutableStateOf(Player.REPEAT_MODE_OFF)
         private set
     var problem by mutableStateOf("")
@@ -150,7 +165,13 @@ object Playing {
         isPlaying = p.isPlaying
         buffering = p.playbackState == Player.STATE_BUFFERING
         durationMs = p.duration.takeIf { it > 0 } ?: 0L
-        shuffle = p.shuffleModeEnabled
+        // The player's own shuffle, if anything turned it on (a car, the notification), becomes KueSounds' own.
+        if (p.shuffleModeEnabled) {
+            p.shuffleModeEnabled = false
+            if (!shuffle) (p as? MediaController)?.let { reorder(it, true) }
+        }
+        addedIds.remove(currentId)
+        addedWaiting = if (p.currentMediaItemIndex < 0) 0 else (p.currentMediaItemIndex + 1 until p.mediaItemCount).count { p.getMediaItemAt(it).mediaId in addedIds }
         repeat = p.repeatMode
         speed = p.playbackParameters.speed
         if (p.isPlaying) problem = ""
@@ -190,7 +211,7 @@ object Playing {
             val chosen = list.getOrNull(start)
             val onPhone = list.filter { it.id in Offline.saved }
             if (onPhone.isEmpty()) {
-                problem = "No internet, and these songs aren't saved on the phone."
+                problem = "No internet, and these songs aren't kept on this device."
                 return
             }
             return play(onPhone, chosen?.let { onPhone.indexOf(it) }?.takeIf { it >= 0 } ?: 0, shuffled)
@@ -200,19 +221,25 @@ object Playing {
             val chosen = list.getOrNull(start)
             val onPhone = list.filter { it.id in Offline.saved }
             if (onPhone.isEmpty()) {
-                problem = "Mobile data is off for music in Settings, and these songs aren't saved on the phone."
+                problem = "Mobile data is off for music in Settings, and these songs aren't kept on this device."
                 return
             }
             return play(onPhone, chosen?.let { onPhone.indexOf(it) }?.takeIf { it >= 0 } ?: 0, shuffled)
         }
         // Sounds loop round; music goes back to how it was repeating before them.
         if (relaxRepeat >= 0) { c.repeatMode = relaxRepeat; relaxRepeat = -1 }
-        // Shuffle stays as it was last left, when chosen in Settings.
-        c.shuffleModeEnabled = shuffled || (PlayPrefs.rememberShuffle && PlayPrefs.lastShuffle)
+        // Shuffle stays as it was last left, when chosen in Settings. Shuffled here, in the list itself (see originalIds).
+        val on = shuffled || (PlayPrefs.rememberShuffle && PlayPrefs.lastShuffle)
+        c.shuffleModeEnabled = false
+        shuffle = on
+        addedIds.clear()
+        addedWaiting = 0
+        originalIds = list.map { it.id }
         // Music always plays at its own speed: a podcast's faster speed stays with podcasts.
         c.setPlaybackSpeed(1f)
         val first = if (shuffled) list.indices.random() else start.coerceIn(0, list.size - 1)
-        c.setMediaItems(list.map { item(it) }, first, 0L)
+        val order = if (on) listOf(list[first]) + list.filterIndexed { i, _ -> i != first }.shuffled() else list
+        c.setMediaItems(order.map { item(it) }, if (on) 0 else first, 0L)
         c.prepare()
         c.play()
     }
@@ -229,15 +256,46 @@ object Playing {
         val c = controller ?: return
         if (list.isEmpty()) return
         if (!playingMusic(c)) return play(list, 0)
+        addedIds += list.map { it.id }
         c.addMediaItems((c.currentMediaItemIndex + 1).coerceAtMost(c.mediaItemCount), list.map { item(it) })
     }
 
-    /** Puts [list] at the end of what is playing; with no music playing, plays them. */
+    /**
+     * Puts [list] in Up next after the songs already put in by hand and before the rest of what is playing (Kevin, 3
+     * December 2026: at the very end of a 2,861-song shuffle it never came round); with no music playing, plays them.
+     */
     fun addToQueue(list: List<Track>) {
         val c = controller ?: return
         if (list.isEmpty()) return
         if (!playingMusic(c)) return play(list, 0)
-        c.addMediaItems(list.map { item(it) })
+        var at = c.currentMediaItemIndex + 1
+        while (at < c.mediaItemCount && c.getMediaItemAt(at).mediaId in addedIds) at++
+        addedIds += list.map { it.id }
+        c.addMediaItems(at.coerceAtMost(c.mediaItemCount), list.map { item(it) })
+    }
+
+    /**
+     * Shuffle turned on or off while playing: the songs still to come (after those put in by hand) are mixed up, or put
+     * back in the list's own order from the song playing now. Nothing already played moves; the song playing carries on.
+     */
+    private fun reorder(c: MediaController, on: Boolean) {
+        shuffle = on
+        PlayPrefs.lastShuffle = on
+        val cur = c.currentMediaItemIndex
+        val n = c.mediaItemCount
+        if (cur < 0 || n - cur - 1 < 2) return
+        val rest = (cur + 1 until n).map { c.getMediaItemAt(it) }
+        val added = rest.takeWhile { it.mediaId in addedIds }.size
+        val others = rest.drop(added)
+        if (others.size < 2) return
+        val reordered = if (on) others.shuffled() else {
+            val pos = originalIds.withIndex().reversed().associate { it.value to it.index }
+            val here = pos[c.currentMediaItem?.mediaId] ?: -1
+            others.sortedBy { m -> pos[m.mediaId]?.let { if (it > here) it - here else it + originalIds.size } ?: Int.MAX_VALUE }
+        }
+        if (reordered.map { it.mediaId } == others.map { it.mediaId }) return
+        c.removeMediaItems(cur + 1 + added, n)
+        c.addMediaItems(reordered)
     }
 
     /** A podcast episode to play: from the phone when saved there, otherwise from the show's own website. */
@@ -268,7 +326,7 @@ object Playing {
         if (list.isEmpty()) return
         val chosen = list[start.coerceIn(0, list.size - 1)]
         if (!Net.online(appContext) && Podcasts.fileFor(chosen) == null) {
-            problem = "No internet, and this episode isn't saved on the phone."
+            problem = "No internet, and this episode isn't kept on this device."
             return
         }
         c.shuffleModeEnabled = false
@@ -423,13 +481,16 @@ object Playing {
     }
 
     /** What is lined up to play: each item's place, name and artist, and which one is playing (Up next). */
-    data class Lined(val index: Int, val title: String, val artist: String, val now: Boolean, val id: String = "")
+    data class Lined(val index: Int, val title: String, val artist: String, val now: Boolean, val id: String = "", val added: Boolean = false)
 
+    /** The song playing and what plays after it, in the order it plays (what has played is left out). */
     fun queue(): List<Lined> {
         val c = controller ?: return emptyList()
-        return (0 until c.mediaItemCount).map { i ->
+        val cur = c.currentMediaItemIndex.coerceAtLeast(0)
+        return (cur until c.mediaItemCount).map { i ->
             val m = c.getMediaItemAt(i).mediaMetadata
-            Lined(i, m.title?.toString().orEmpty(), m.artist?.toString().orEmpty(), i == c.currentMediaItemIndex, c.getMediaItemAt(i).mediaId)
+            val id = c.getMediaItemAt(i).mediaId
+            Lined(i, m.title?.toString().orEmpty(), m.artist?.toString().orEmpty(), i == c.currentMediaItemIndex, id, i > c.currentMediaItemIndex && id in addedIds)
         }
     }
 
@@ -484,10 +545,7 @@ object Playing {
     }
 
     fun flipShuffle() {
-        controller?.let {
-            it.shuffleModeEnabled = !it.shuffleModeEnabled
-            PlayPrefs.lastShuffle = it.shuffleModeEnabled
-        }
+        controller?.let { reorder(it, !shuffle) }
     }
 
     /** Moves an item in the line-up from [from] to [to] (Up next, dragged). */
