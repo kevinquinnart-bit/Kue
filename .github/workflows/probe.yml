@@ -6,15 +6,17 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Save Wikipedia's answer exactly as KueSounds asks
-        run: |
-          curl -sG -A "KueSounds probe" "https://en.wikipedia.org/w/api.php" \
-            --data-urlencode action=query --data-urlencode format=json --data-urlencode formatversion=2 \
-            --data-urlencode generator=search --data-urlencode "gsrsearch=The Fureys & Davey Arthur discography" --data-urlencode gsrlimit=6 \
-            --data-urlencode "prop=pageimages|revisions" --data-urlencode piprop=original --data-urlencode pilicense=any \
-            --data-urlencode rvprop=content --data-urlencode rvslots=main > wikipedia_fureys_discography.json
-          ls -l wikipedia_fureys_discography.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          name: wiki
-          path: wikipedia_fureys_discography.json
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run the year reader on the live answer
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest --tests '*LiveWikiProbeTest*' || true
+          grep -h "PROBE" app/build/test-results/testDebugUnitTest/*.xml || echo "no output"

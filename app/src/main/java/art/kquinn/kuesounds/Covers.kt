@@ -700,7 +700,7 @@ object Covers {
                 Regex("\\b(1[89]|20)\\d\\d\\b").find(plain.substring(name.length))?.value?.toInt()
             }
         }
-    }.getOrNull()
+    }.getOrThrow()
 
     /** The names of the Wikipedia pages a search gave. */
     fun wikiTitles(json: String?): List<String> = runCatching {
