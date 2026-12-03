@@ -1019,11 +1019,10 @@ object Ui {
         val items = remember(leftNow) { ReviewUi.items(leftNow) }
         val toReview = remember(data) { Scanner.toReview(data) }
         val answersWaiting = remember(leftNow, AiSort.lastResult, AiSort.running) { AiSort.answersFor(items).count { it.second != null } }
-        val pending = remember(leftNow, AiSort.lastResult, AiSort.running, AiSort.done) { AiSort.notAsked(items) }
         var doing by remember { mutableStateOf("") }
         when (doing) {
             "check" -> { ReviewUi.Review(items) { doing = ""; onClose() }; return }
-            "ai" -> { AiSortPanel(items) { doing = ""; onClose() }; return }
+            "ai" -> { AiSortPanel(items, onByHand = { doing = "check" }) { doing = ""; onClose() }; return }
             "answers" -> { ReviewUi.AiAnswers(items) { doing = ""; onClose() }; return }
             "review" -> { ReviewUi.ReviewChanges(toReview) { doing = ""; onClose() }; return }
         }
@@ -1040,11 +1039,10 @@ object Ui {
                 RoundButton(Glyph.CLOSE, "Close", 36.dp, onClose)
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ActionTile(KueSettings.Icons.EDIT, "Check by hand", n(leftNow.total), true, Modifier.weight(1f)) { doing = "check" }
-                // One tile for the AI, its answers on the same page (Kevin, 2 December 2026): the number is the answers
-                // waiting to be looked over, or else the songs not asked about yet.
-                ActionTile(KueSettings.Icons.WEB, if (answersWaiting > 0) "Fix with AI: $answersWaiting answers to look over" else "Fix with AI: $pending not asked yet",
-                    if (answersWaiting > 0) n(answersWaiting) else if (pending > 0) n(pending) else "", false, Modifier.weight(1f)) { doing = "ai" }
+                // One tile to fix the files, by hand or with AI, on one page (Kevin, 3 December 2026: "combine into 1 fix
+                // area"). The number is the AI's answers waiting to be looked over, or else the files to check.
+                ActionTile(KueSettings.Icons.FIX, if (answersWaiting > 0) "Fix these files: $answersWaiting AI answers to look over" else "Fix these files: by hand or with AI",
+                    if (answersWaiting > 0) n(answersWaiting) else n(leftNow.total), true, Modifier.weight(1f)) { doing = "ai" }
                 if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review the changes", n(toReview.size), false, Modifier.weight(1f)) { doing = "review" }
                 ActionTile(KueSettings.Icons.GEAR, "Fix your music files, in Settings", "", false, Modifier.weight(1f)) { onClose(); settingsAt = "app|Fix your music files"; go(Screen.Settings) }
             }
@@ -2306,7 +2304,7 @@ object Ui {
      * the rest wait in Check one at a time with the AI's answer filled in.
      */
     @Composable
-    private fun AiSortPanel(items: List<ReviewUi.Item>, onClose: () -> Unit) {
+    private fun AiSortPanel(items: List<ReviewUi.Item>, onByHand: () -> Unit, onClose: () -> Unit) {
         val ctx = LocalContext.current
         val k = remember(AiSort.keyChanges) { AiSort.key }
         var typed by remember { mutableStateOf("") }
@@ -2320,7 +2318,13 @@ object Ui {
         }
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
-                KueSettings.PanelHeader("Fix with AI", look, onClose = onClose)
+                KueSettings.PanelHeader("Fix these files", look, onClose = onClose)
+                // One place to fix the files, by hand or with AI (Kevin, 3 December 2026: two tiles, a pencil and the AI,
+                // were unclear; "combine into 1 fix area"). By hand first: it needs no key.
+                if (items.isNotEmpty()) {
+                    Button("One by one, by hand", main = false, icon = KueSettings.Icons.EDIT, modifier = Modifier.fillMaxWidth()) { onByHand() }
+                    Words("Or with AI:", 17, bold = true, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                }
                 if (changing) Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Short, one action at a time (Kevin, 29 November 2026: "word salad", "why 2 buttons"). The how-it-works
                     // words only while the key is being set up.
@@ -3940,17 +3944,15 @@ object Ui {
                         var looking by remember { mutableStateOf(false) }
                         var reviewing by remember { mutableStateOf(false) }
                         if (checking) ReviewUi.Review(ReviewUi.items(leftNow)) { checking = false }
-                        if (sorting) AiSortPanel(ReviewUi.items(leftNow)) { sorting = false }
+                        if (sorting) AiSortPanel(ReviewUi.items(leftNow), onByHand = { sorting = false; checking = true }) { sorting = false }
                         if (looking) ReviewUi.AiAnswers(ReviewUi.items(leftNow)) { looking = false }
                         if (reviewing) ReviewUi.ReviewChanges(toReview) { reviewing = false }
                         if (left > 0 || toReview.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (left > 0) {
-                                ActionTile(KueSettings.Icons.EDIT, "Check by hand", n(left), true, Modifier.weight(1f)) { checking = true }
-                                // How many the AI hasn't been asked about yet (Kevin, 29 November 2026: "needs number pending").
-                                val pending = remember(leftNow, AiSort.lastResult, AiSort.running, AiSort.done) { AiSort.notAsked(ReviewUi.items(leftNow)) }
-                                // One tile for the AI, its answers on the same page (Kevin, 2 December 2026: "combine them").
-                                ActionTile(KueSettings.Icons.WEB, if (answersWaiting > 0) "Fix with AI: $answersWaiting answers to look over" else "Fix with AI: $pending not asked yet",
-                                    if (answersWaiting > 0) n(answersWaiting) else if (pending > 0) n(pending) else "", false, Modifier.weight(1f)) { sorting = true }
+                                // One tile to fix the files, by hand or with AI, on one page (Kevin, 3 December 2026: "combine
+                                // into 1 fix area").
+                                ActionTile(KueSettings.Icons.FIX, if (answersWaiting > 0) "Fix these files: $answersWaiting AI answers to look over" else "Fix these files: by hand or with AI",
+                                    if (answersWaiting > 0) n(answersWaiting) else n(left), true, Modifier.weight(1f)) { sorting = true }
                                 ActionTile(KueSettings.Icons.VIEW_LIST, if (showList) "Hide the list" else "Show the list", "", showList, Modifier.weight(1f)) { showList = !showList }
                             }
                             if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review the changes", n(toReview.size), false, Modifier.weight(1f)) { reviewing = true }
