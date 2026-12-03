@@ -1,0 +1,30 @@
+name: Probe Wikipedia (temporary)
+on:
+  push:
+    branches: [probe-wiki-3dec]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Wikipedia exactly as KueSounds does
+        run: |
+          for q in "The Fureys discography" "The Fureys & Davey Arthur discography"; do
+            curl -sG -A "KueSounds probe" "https://en.wikipedia.org/w/api.php" \
+              --data-urlencode action=query --data-urlencode format=json --data-urlencode formatversion=2 \
+              --data-urlencode generator=search --data-urlencode "gsrsearch=$q" --data-urlencode gsrlimit=6 \
+              --data-urlencode "prop=pageimages|revisions" --data-urlencode piprop=original --data-urlencode pilicense=any \
+              --data-urlencode rvprop=content --data-urlencode rvslots=main > out.json
+            python3 - "$q" <<'PY'
+          import json,sys
+          d=json.load(open('out.json'))
+          print("=== QUERY:", sys.argv[1], "| top keys:", list(d.keys()), "| continue:", d.get('continue'), "| warnings:", d.get('warnings'))
+          for p in sorted(d.get('query',{}).get('pages',[]), key=lambda p:p.get('index',99)):
+              revs=p.get('revisions')
+              text=revs[0]['slots']['main'].get('content','') if revs else None
+              print("--- PAGE:", p.get('title'), "| index", p.get('index'), "| has text:", text is not None, "| length:", len(text) if text else 0)
+              if text:
+                  for i,l in enumerate(text.split('\n')):
+                      if 'Steal Away' in l or 'Golden Days' in l:
+                          print(repr(l[:300]))
+          PY
+          done
