@@ -1,0 +1,19 @@
+name: Probe covers
+on:
+  push:
+    branches: [ probe-covers-4dec ]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Probe
+        run: ./gradlew :app:testDebugUnitTest --tests art.kquinn.kuesounds.ProbeCovers -i 2>&1 | grep "PROBE" || true
