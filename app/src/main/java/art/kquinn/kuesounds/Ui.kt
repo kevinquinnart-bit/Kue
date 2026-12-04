@@ -4523,11 +4523,17 @@ object Ui {
 
             // 2. KueSounds itself
             val view = Scanner.view
+            // Albums still with no cover count as not fixed, the same albums the "Albums with no cover" button lists
+            // (Kevin, 4 December 2026: "All fixed" shown with 31 albums with no cover: "Not all fixed").
+            val noCoverCount = remember(data, view) { view.albums.count { Scanner.artFor(it) == null && Library.sortName(it.title) != Library.sortName(Library.UNKNOWN_ALBUM) } }
             KueSettings.Group(
                 // Named for what is in it: fixing the files, library tools, playback, sound profiles, sync (Kevin, 1
                 // December 2026: "KueSounds" didn't say what the section does).
                 KueSettings.Icons.MUSIC, "Music and playback",
-                count(data.tracks.size, "song") + " · " + String.format("%,d", view.leftToFix) + " albums to fix",
+                count(data.tracks.size, "song") + " · " + when {
+                    view.leftToFix > 0 || noCoverCount == 0 -> String.format("%,d", view.leftToFix) + " albums to fix"
+                    else -> String.format("%,d", noCoverCount) + if (noCoverCount == 1) " album with no cover" else " albums with no cover"
+                },
                 open == "app", look, { toggle("app") },
             ) {
                 // What is happening shows on the closed section (Kevin, 26 November 2026: steps 1 to 4).
@@ -4537,6 +4543,7 @@ object Ui {
                     Fixer.running -> "Step 4 of 4"
                     view.leftToFix > 0 -> String.format("%,d", view.leftToFix) + " albums to write"
                     notFixedCount > 0 -> String.format("%,d", notFixedCount) + " not fixed"
+                    noCoverCount > 0 -> String.format("%,d", noCoverCount) + if (noCoverCount == 1) " album with no cover" else " albums with no cover"
                     view.matched.isNotEmpty() -> "All fixed"
                     else -> ""
                 }
