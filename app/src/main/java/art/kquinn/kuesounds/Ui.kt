@@ -3775,6 +3775,39 @@ object Ui {
     }
 
     /**
+     * Songs below [Library.LOW_KBPS], worst first. Each shows its type, quality, length and album; tapping one opens its
+     * Edit page, where it can be heard. A better copy put in the Drive in its place takes it off the list.
+     */
+    @Composable
+    private fun LowQualityList(songs: List<Track>, onClose: () -> Unit) {
+        var open by remember { mutableStateOf<Track?>(null) }
+        open?.let { t -> FixByHandUi.Page(listOf(t), null, "", onClose = { open = null }); return }
+        val n = { x: Int -> String.format("%,d", x) }
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                KueSettings.PanelHeader("Low-quality songs", look, onClose = onClose)
+                Words(n(songs.size) + (if (songs.size == 1) " song is" else " songs are") + " below " + Library.LOW_KBPS + " kbps, worst first.", 14)
+                Words("Sound lost when a file was made smaller can't be put back. A better copy (from a CD, or bought as 256 kbps or more, or lossless) put in your Drive in its place is the way to improve one.", 13, K.Soft)
+                Words("Worked out from each file's size and length, so a file with a big cover picture inside reads a little higher than it is.", 13, K.Soft)
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(songs, key = { it.id }) { t ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).clickable(onClickLabel = "Open it") { open = t }.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Words(Library.kbps(t).toString(), 18, K.Accent, bold = true)
+                            Column(Modifier.weight(1f)) {
+                                Words(t.title + " · " + t.artist, 15, bold = true, lines = 2)
+                                Words(listOf(Library.ending(Library.realName(t)).uppercase(), Library.kbps(t).toString() + " kbps", if (t.durationMs > 0) Library.clock(t.durationMs) else "", t.album).filter { it.isNotEmpty() }.joinToString(" · "), 13, K.Soft, lines = 2)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * The look in the files for covers, in yellow with its spinner and bar while it runs (the same as the other work in
      * Fix your music files), then what it found. Shown in Settings and in the list (Kevin, 3 December 2026: "counting
      * down and checking when opened but not highlighted so doesn't look like it").
@@ -4112,6 +4145,11 @@ object Ui {
                         if (coverless.isNotEmpty()) Button("Albums with no cover: " + n(coverless.size), main = false, icon = KueSettings.Icons.PHOTO, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { coverList = true }
                         CoverLook()
                         if (coverList) NoCoverList(coverless) { coverList = false }
+                        // Songs in low quality, worst first, to replace with better copies (Kevin, 4 December 2026).
+                        val low = remember(data, view) { Library.lowQuality(view.songs) }
+                        var lowList by remember { mutableStateOf(false) }
+                        if (low.isNotEmpty()) Button("Songs below " + Library.LOW_KBPS + " kbps: " + n(low.size), main = false, icon = KueSettings.Icons.EQUALISER, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { lowList = true }
+                        if (lowList) LowQualityList(low) { lowList = false }
                     }
                 }
             }

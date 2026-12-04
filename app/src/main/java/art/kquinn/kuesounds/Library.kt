@@ -428,6 +428,21 @@ object Library {
 
     fun ending(name: String): String = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
 
+    /**
+     * A song's quality in kilobits a second, worked out from its file's size and length (0 when either isn't known).
+     * A cover picture inside the file is counted in the size, so this reads a little high for a file with a big one.
+     */
+    fun kbps(t: Track): Int = if (t.size > 0 && t.durationMs > 0) ((t.size * 8 / (t.durationMs / 1000.0)) / 1000).toInt() else 0
+
+    /** Below this a song is in the low-quality list: under the 192 kbps most music shops sold, and well under CD. */
+    const val LOW_KBPS = 192
+
+    /**
+     * Songs below [LOW_KBPS], worst first, so they can be replaced with better copies (Kevin, 4 December 2026: "Can we
+     * improve the music file quality"; the sound lost when a file was made smaller can't be put back, only replaced).
+     */
+    fun lowQuality(songs: List<Track>): List<Track> = songs.filter { kbps(it) in 1 until LOW_KBPS }.sortedWith(compareBy({ kbps(it) }, { sortName(it.artist) }, { sortName(it.title) }))
+
     private val soundEndings = setOf("mp3", "m4a", "m4b", "mp4", "aac", "flac", "ogg", "oga", "opus", "wma", "aif", "aiff", "wav", "dsf", "ape", "wv")
 
     /**

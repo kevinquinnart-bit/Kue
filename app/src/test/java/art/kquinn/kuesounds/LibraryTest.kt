@@ -115,6 +115,16 @@ class LibraryTest {
         assertEquals(al.key, Library.albums(tracks).first { a -> a.tracks.any { it.id == "1" } }.key)
     }
 
+    // Kevin, 4 December 2026: a list of songs below 192 kbps, worst first, to replace with better copies.
+    @Test
+    fun lowQualitySongsAreBelow192WorstFirst() {
+        fun sized(id: String, kbps: Int) = track(id, "Song $id", "Artist", "Album", 1).copy(size = kbps * 1000L / 8 * 200, durationMs = 200_000)
+        val songs = listOf(sized("a", 320), sized("b", 128), sized("c", 96), sized("d", 192), sized("e", 191), track("f", "No length", "Artist", "Album", 1))
+        assertEquals(128, Library.kbps(songs[1]))
+        assertEquals(0, Library.kbps(songs[5]))
+        assertEquals(listOf("c", "b", "e"), Library.lowQuality(songs).map { it.id })
+    }
+
     @Test
     fun theAlbumArtistKeepsGuestSongsOnTheAlbum() {
         val tracks = listOf(
