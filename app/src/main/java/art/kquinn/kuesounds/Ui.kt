@@ -3832,7 +3832,11 @@ object Ui {
             val top = ((trackPx - thumbPx) * frac).coerceAtLeast(0f)
             fun jump(y: Float) {
                 val f = if (trackPx > thumbPx) ((y - thumbPx / 2) / (trackPx - thumbPx)).coerceIn(0f, 1f) else 0f
-                scope.launch { state.scrollToItem(kotlin.math.round(f * room).toInt().coerceIn(0, count - 1)) }
+                // The bottom of the track goes to the last song: the list then stops at its own end. Going to the song
+                // [room] songs from the end stopped short of it, as rows aren't all one height (Kevin, 4 December 2026:
+                // "Slider can't get to the bottom").
+                val to = if (f >= 0.98f) count - 1 else kotlin.math.round(f * room).toInt()
+                scope.launch { state.scrollToItem(to.coerceIn(0, count - 1)) }
             }
             Box(
                 Modifier.fillMaxSize()
