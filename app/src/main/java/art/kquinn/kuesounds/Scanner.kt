@@ -479,12 +479,13 @@ object Scanner {
                             save()
                             note("covers: albums of songs settled by hand asked again, better homes kept for review")
                         }
-                        if (data.version < 25) {
+                        // 26: again, in case 0.1.237 (which counted a soundtrack with many artists as a compilation) ran it.
+                        if (data.version < 26) {
                             // Asked again once now the shops are asked whether an album is a compilation: the better
                             // homes found so far are dropped and found again (Kevin, 4 December 2026: "Compilation album",
                             // Grace offered Essential Irish Rebel Songs).
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 25)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 26)
                             save()
                             note("covers: better homes found again, compilations now refused by what the shops say")
                         }
