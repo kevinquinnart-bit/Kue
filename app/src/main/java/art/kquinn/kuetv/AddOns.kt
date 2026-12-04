@@ -220,7 +220,7 @@ object AddOns {
      * Every TV channel the add-ons list in their TV catalogues, as channels for Live TV. Each catalogue is a
      * category, "Free: " and its name. Call off the main thread. At most [perCatalogue] from each.
      */
-    fun tvChannels(addOns: List<AddOn>, perCatalogue: Int = 500): List<Channel> {
+    fun tvChannels(addOns: List<AddOn>, perCatalogue: Int = 500, leftOut: Set<String> = emptySet()): List<Channel> {
         val out = ArrayList<Channel>()
         for (a in addOns) {
             for (written in a.catalogues) {
@@ -232,6 +232,8 @@ object AddOns {
                     val fresh = page.filter { seen.add(it.id) }
                     if (fresh.isEmpty()) break
                     for (item in fresh) {
+                        // Left out by the viewer after testing the add-on's channels (AddOnChannels).
+                        if (AddOnChannels.key(a.base, item.id) in leftOut) continue
                         out += Channel(
                             Library.FREE + "tv:" + Integer.toHexString((a.base + "|" + item.id).hashCode()), item.name, item.poster,
                             Library.FREE + c.name + " (" + a.name + ")", TV + a.base + "|" + item.id, 0,

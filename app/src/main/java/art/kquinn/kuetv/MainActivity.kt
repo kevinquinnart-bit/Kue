@@ -682,7 +682,7 @@ private fun App() {
     }
 
     // The free channel lists: read when the app opens, when one is added or removed, and on a reload.
-    LaunchedEffect(freeLinks, reload, addOns) {
+    LaunchedEffect(freeLinks, reload, addOns, AddOnChannels.changes) {
         free = withContext(Dispatchers.IO) {
             val lists = freeLinks.flatMap { link ->
                 runCatching { Provider.loadFree(link) }
@@ -690,7 +690,7 @@ private fun App() {
                     .getOrDefault(emptyList())
             }
             // The TV channels the add-ons list (Stremio's live TV add-ons, say).
-            val fromAddOns = runCatching { AddOns.tvChannels(addOns) }.getOrDefault(emptyList())
+            val fromAddOns = runCatching { AddOns.tvChannels(addOns, leftOut = AddOnChannels.hidden(context)) }.getOrDefault(emptyList())
             if (fromAddOns.isNotEmpty()) Report.note("Free channels", fromAddOns.size.toString() + " TV channels from add-ons")
             lists + fromAddOns
         }
@@ -2604,7 +2604,7 @@ private fun MainScreen(
                 val parts = listOf(
                     "Watching" to "Subtitles, pause and rewind, sound and picture, text size",
                     "Your channels" to "Provider details" + (if (savedProviders.size > 1) " (" + savedProviders.size + " saved)" else "") + ", favourites, categories, free channel lists ($freeCount), TV guide",
-                    "Movies and series" to "Add-ons (" + addOns.size + "), Stremio account",
+                    "Movies and series" to "Add-ons (" + addOns.size + "), accounts",
                     *(if (phone) emptyArray() else arrayOf("This TV" to "Aerial TV, quick settings, the TV's own settings, storage, apps")),
                     "Look and feel" to UiLang.name(UiLang.code) + " · " + Looks.schemes[Looks.scheme].name + " · " + Looks.themes[Looks.theme] + " · " + Looks.accents[Looks.accent] + if (Looks.glass > 0) " · Glass look" else "",
                     "Your things" to "History, profiles · using " + profile.name + if (profile.kids) " (kids)" else "",
@@ -3011,8 +3011,13 @@ private fun MainScreen(
                         "Movies and series" -> {
                             // Three jobs, three screens.
                             val stremioEmail = remember(Stremio.changes) { if (Stremio.key(context).isEmpty()) "" else Stremio.email(context) }
-                            fold("Stremio") {
-                                FocusRow("Stremio account", onStremio, look = Look.OTHER, below = if (stremioEmail.isEmpty()) "Not signed in" else "Signed in as $stremioEmail")
+                            // "Accounts", the account known by its own name with a tick (Kevin, 4 December 2026: "Stremio" -> "Accounts",
+                            // "recognise name of account", "maybe not mention Stremio").
+                            fold("Accounts") {
+                                FocusRow(
+                                    if (stremioEmail.isEmpty()) "Add an add-ons account" else "✓ $stremioEmail", onStremio, look = Look.OTHER,
+                                    below = if (stremioEmail.isEmpty()) "Sign in once and your add-ons come in" else "Signed in · your add-ons come from here",
+                                )
                             }
                             fold("Add-ons") {
                                 FocusRow("My add-ons (" + addOns.size + ")", onAddOns, look = Look.OTHER, below = addOnsSummary(addOns))
@@ -4369,29 +4374,29 @@ private fun TvKeyboard(text: String, onText: (String) -> Unit, modifier: Modifie
     val keyCap: @Composable RowScope.(String, Float, () -> Unit) -> Unit = { label, weight, act ->
         var focused by remember { mutableStateOf(false) }
         Box(
-            Modifier.weight(weight).height(52.dp)
+            Modifier.weight(weight).height(46.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(if (focused) Accent else Panel)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(onClick = act),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, color = if (focused) Color.Black else Ink, fontSize = if (label.length == 1) 22.sp else 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(label, color = if (focused) Color.Black else Ink, fontSize = if (label.length == 1) 20.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
-            Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(12.dp)).background(Panel).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp)).background(Panel).padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             if (text.isEmpty()) Text("Search channels, movies and series", color = Soft, fontSize = 16.sp, maxLines = 2)
             else Text(text, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (r in rows) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (r in rows) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (c in r) keyCap(c.uppercase(), 1f) { onText(text + c) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 keyCap("Space", 2f) { if (text.isNotEmpty() && !text.endsWith(" ")) onText("$text ") }
                 keyCap("Delete", 2f) { onText(text.dropLast(1)) }
                 keyCap("Clear", 2f) { onText("") }
@@ -4461,7 +4466,8 @@ private fun Pane.SearchPane(
     // slow to come up and took the OK that opened it as an "a" (Kevin, 26 November 2026). The phone keeps its own.
     val phonePane = LocalPhone.current
     Row(fill()) {
-        if (!phonePane) TvKeyboard(state.query, { state.query = it }, Modifier.width(372.dp).fillMaxHeight().padding(end = 20.dp))
+        // Narrower, so the shows found have more room (Kevin, 4 December 2026: "more width for shows").
+        if (!phonePane) TvKeyboard(state.query, { state.query = it }, Modifier.width(276.dp).fillMaxHeight().padding(end = 14.dp))
         Column(Modifier.weight(1f).fillMaxHeight()) {
         if (phonePane) OutlinedTextField(
             value = state.query,
@@ -5061,7 +5067,7 @@ private fun AddOnsScreen(onDone: () -> Unit) {
             if (Health.running) "Checking each add-on…" else "Check them all again", checkAll, Modifier.focusRequester(first), look = Look.OTHER,
             below = "Tick: working · !: answers, with a gap · Cross: not working",
         )
-        if (addOns.isEmpty()) Note("No add-ons yet. Sign in to Stremio, or add one by its link, from Settings › Movies and series.")
+        if (addOns.isEmpty()) Note("No add-ons yet. Add an account, or add one by its link, from Settings › Movies and series › Accounts.")
         addOns.forEach { addOn ->
             val check = Health.results.firstOrNull { it.name == Health.addOnName(addOn) }
             FocusRow(
@@ -5092,7 +5098,7 @@ private fun AddOnPage(addOn: AddOn, onBack: () -> Unit, onRemoved: (Status) -> U
     }
     Page(addOn.name, "Gives: " + gives(addOn) + ".", status) {
         if (confirming) {
-            Note("Remove " + addOn.name + "?" + if (inStremio) " It also comes out of your Stremio account, so it won't come back." else "")
+            Note("Remove " + addOn.name + "?" + if (inStremio) " It also comes off your add-ons account, so it won't come back." else "")
             FocusRow("Yes, remove it", {
                 confirming = false
                 status = Status("Removing…", Status.BUSY)
@@ -5116,8 +5122,83 @@ private fun AddOnPage(addOn: AddOn, onBack: () -> Unit, onRemoved: (Status) -> U
             { if (!Health.running) scope.launch(Dispatchers.IO) { runCatching { Health.runAddOns(context) } } },
             Modifier.focusRequester(first), look = Look.OTHER,
         )
-        FocusRow("Remove " + addOn.name, { confirming = true }, look = Look.OTHER, below = if (inStremio) "From KueTV and from your Stremio account" else "From KueTV")
+        // Its TV channels, tested one by one, then kept all, in part, or not at all (Kevin, 4 December 2026).
+        AddOnChannelTest(addOn) { status = it }
+        FocusRow("Remove " + addOn.name, { confirming = true }, look = Look.OTHER, below = if (inStremio) "From KueTV and from your add-ons account" else "From KueTV")
         FocusRow("‹ Back to my add-ons", onBack, look = Look.OTHER)
+    }
+}
+
+/**
+ * An add-on's TV channels on its page: test them all, then keep them all, keep only the ones that play, or pick
+ * one by one (OK on a channel leaves it out or lets it back in). Shown only for an add-on that lists TV channels.
+ */
+@Composable
+private fun AddOnChannelTest(addOn: AddOn, say: (Status) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val hasTv = remember(addOn) { addOn.catalogues.any { AddOns.catalogueOf(addOn, it)?.type == "tv" } }
+    if (!hasTv) return
+    var channels by remember(addOn.base) { mutableStateOf<List<Channel>?>(null) }
+    var results by remember(addOn.base) { mutableStateOf<List<AddOnChannels.Result>?>(null) }
+    var done by remember(addOn.base) { mutableStateOf(0) }
+    var testing by remember(addOn.base) { mutableStateOf(false) }
+    val out = remember(AddOnChannels.changes) { AddOnChannels.hidden(context) }
+    Spacer(Modifier.height(8.dp))
+    Heading("Its TV channels")
+    val total = channels?.size
+    FocusRow(
+        when {
+            testing && total == null -> "Reading its channels…"
+            testing -> "Testing… $done of $total"
+            results == null -> "Test all its channels"
+            else -> "Test them all again"
+        },
+        {
+            if (!testing) {
+                testing = true; done = 0
+                say(Status("Testing each channel. This can take a minute or two.", Status.BUSY))
+                scope.launch {
+                    val list = withContext(Dispatchers.IO) { runCatching { AddOnChannels.channelsOf(addOn) }.getOrDefault(emptyList()) }
+                    channels = list
+                    val got = AddOnChannels.test(addOn, list) { n -> scope.launch { done = n } }
+                    results = got
+                    testing = false
+                    say(
+                        if (got.isEmpty()) Status("No TV channels came back from this add-on.", Status.WARN)
+                        else Status(
+                            got.count { it.works == true }.toString() + " play · " + got.count { it.works == false } + " don't" +
+                                (got.count { it.works == null }.takeIf { it > 0 }?.let { " · $it not testable here" } ?: ""),
+                            if (got.any { it.works == true }) Status.OK else Status.FAIL,
+                        ),
+                    )
+                }
+            }
+        },
+        look = Look.OTHER,
+        below = "Asks the add-on for each channel and checks it starts",
+    )
+    val got = results ?: return
+    if (got.isEmpty()) return
+    val bad = got.filter { it.works == false }.map { it.key }
+    FocusRow("Keep them all", {
+        AddOnChannels.setOut(context, got.map { it.key }, false)
+        say(Status("All " + got.size + " channels are in Live TV.", Status.OK))
+    }, look = Look.OTHER, below = got.size.toString() + " channels in Live TV")
+    if (bad.isNotEmpty()) FocusRow("Keep only the ones that play", {
+        AddOnChannels.setOut(context, got.map { it.key }, false)
+        AddOnChannels.setOut(context, bad, true)
+        say(Status((got.size - bad.size).toString() + " kept, " + bad.size + " left out of Live TV.", Status.OK))
+    }, look = Look.OTHER, below = "Leaves out the " + bad.size + " that don't play")
+    Note("Or pick: OK on a channel leaves it out of Live TV, or lets it back in.")
+    got.sortedWith(compareBy<AddOnChannels.Result> { when (it.works) { true -> 0; null -> 1; false -> 2 } }.thenBy { it.name.lowercase() }).forEach { r ->
+        val isOut = r.key in out
+        FocusRow(
+            (when (r.works) { true -> "✓ "; false -> "✗ "; null -> "? " }) + r.name,
+            { AddOnChannels.setOut(context, listOf(r.key), !isOut) },
+            look = Look.OTHER,
+            below = r.why + "  ·  " + if (isOut) "left out" else "in Live TV",
+        )
     }
 }
 
@@ -5143,7 +5224,7 @@ private fun AddLinkScreen(onDone: () -> Unit) {
                 // An add-on added here goes into the Stremio account too, when signed in.
                 val added = result.addOn
                 if (added != null && Stremio.key(context).isNotEmpty()) {
-                    val more = withContext(Dispatchers.IO) { try { Stremio.addToAccount(context, added) } catch (e: AddOnProblem) { "Couldn't add it to your Stremio account. " + e.message } }
+                    val more = withContext(Dispatchers.IO) { try { Stremio.addToAccount(context, added) } catch (e: AddOnProblem) { "Couldn't add it to your add-ons account. " + e.message } }
                     status = Status(result.said + " " + more, if (more.startsWith("Couldn't")) Status.WARN else Status.OK)
                 }
                 busy = false
@@ -7311,7 +7392,7 @@ private fun FreeListsScreen(channelCount: Int, onDone: () -> Unit, onWatch: () -
                 // An add-on added here goes into the Stremio account too, when signed in.
                 val added = result.addOn
                 if (added != null && Stremio.key(context).isNotEmpty()) {
-                    val more = withContext(Dispatchers.IO) { try { Stremio.addToAccount(context, added) } catch (e: AddOnProblem) { "Couldn't add it to your Stremio account. " + e.message } }
+                    val more = withContext(Dispatchers.IO) { try { Stremio.addToAccount(context, added) } catch (e: AddOnProblem) { "Couldn't add it to your add-ons account. " + e.message } }
                     said = result.said + " " + more
                 }
                 busy = false
@@ -7479,7 +7560,7 @@ private fun StremioScreen(onDone: () -> Unit) {
             }
         }
     }
-    val bring: () -> Unit = { run("Asking Stremio…") { withContext(Dispatchers.IO) { Stremio.say(Stremio.bringIn(context)) } } }
+    val bring: () -> Unit = { run("Asking the account…") { withContext(Dispatchers.IO) { Stremio.say(Stremio.bringIn(context)) } } }
     val signIn: (String, String) -> Unit = { e, p ->
         run("Signing in…") {
             withContext(Dispatchers.IO) {
@@ -7502,17 +7583,17 @@ private fun StremioScreen(onDone: () -> Unit) {
         if (!phone) runCatching { first.requestFocus() }
     }
     if (key.isNotEmpty()) {
-        Page("Stremio account", "Signed in as " + Stremio.email(context) + ".", status) {
-            FocusRow(if (busy) "Asking Stremio…" else "Bring in my Stremio add-ons now", bring, Modifier.focusRequester(first), look = Look.MAIN)
-            FocusRow("Sign out of Stremio", {
+        Page("✓ " + Stremio.email(context), "Your add-ons account. Add-ons added or removed here change there too.", status) {
+            FocusRow(if (busy) "Asking the account…" else "Bring in my add-ons now", bring, Modifier.focusRequester(first), look = Look.MAIN)
+            FocusRow("Sign out of this account", {
                 Stremio.signOut(context)
                 status = Status("Signed out. The add-ons already here stay.", Status.OK)
             }, look = Look.OTHER)
             Fold("Stremio|How it works", "How it works") {
             InfoPanel(
-                "Your Stremio account holds the list of add-ons.\n" +
-                    "Adding or removing one in KueTV does the same in Stremio.\n" +
-                    "Changes made in Stremio come into KueTV each time KueTV opens.\n" +
+                "This account holds the list of add-ons.\n" +
+                    "Adding or removing one in KueTV does the same on the account.\n" +
+                    "Changes made elsewhere come into KueTV each time KueTV opens.\n" +
                     "Your TV and phone share the list and this sign-in when they keep in step.",
             )
             Note("Which add-ons work: Settings › Movies and series › My add-ons.")
@@ -7520,7 +7601,7 @@ private fun StremioScreen(onDone: () -> Unit) {
             FocusRow("‹ Back", onDone, look = Look.OTHER)
         }
     } else {
-        Page("Stremio account", "Sign in once, and KueTV brings in every add-on you have in Stremio. Your password goes only to Stremio and isn't kept.", status) {
+        Page("Add an add-ons account", "Sign in once with your Stremio email and password, and every add-on on that account comes in. The password isn't kept.", status) {
             phoneAddress?.let { address -> InfoPanel("Easiest: on your phone, on the same Wi-Fi, open " + address + " and type them there.") }
             Field("Email", email, modifier = Modifier.focusRequester(first)) { email = it }
             Field("Password", password, secret = true) { password = it }
@@ -7826,13 +7907,13 @@ private fun removeAddOn(context: android.content.Context, scope: kotlinx.corouti
         say("Removed " + addOn.name + ".")
         return
     }
-    say("Removed " + addOn.name + " from KueTV. Removing it from your Stremio account…")
+    say("Removed " + addOn.name + " from KueTV. Removing it from your add-ons account…")
     scope.launch {
         val more = withContext(Dispatchers.IO) {
             try {
                 Stremio.removeFromAccount(context, addOn.base, addOn.name)
             } catch (e: AddOnProblem) {
-                "Couldn't remove it from your Stremio account, so it will come back. " + e.message
+                "Couldn't remove it from your add-ons account, so it will come back. " + e.message
             }
         }
         say("Removed " + addOn.name + " from KueTV. " + more)
