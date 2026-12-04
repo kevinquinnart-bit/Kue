@@ -127,12 +127,22 @@ class MainActivity : ComponentActivity() {
         // Unfinished: song details or album lookups still to do, or (on Wi-Fi) singles still to look for.
         val wifi = PlayPrefs.mayUseData(this)
         val unfinished = Scanner.data.tracks.any { !it.tagged || !it.checked || (wifi && !it.singleChecked) }
-        if (signedIn && Net.online(this) && (Scanner.data.tracks.isEmpty() || unfinished || Scanner.coversMissing() || (wifi && Scanner.coversToFind()) || System.currentTimeMillis() - Scanner.data.scannedAt > 6 * 60 * 60 * 1000L)) {
+        if (signedIn && Net.online(this) && (Scanner.data.tracks.isEmpty() || unfinished || Scanner.coversMissing() || System.currentTimeMillis() - Scanner.data.scannedAt > 6 * 60 * 60 * 1000L)) {
             Scanner.scan()
         } else if (signedIn && PlayPrefs.mayUseData(this) && PlayPrefs.autoFix && Google.canEdit && !Fixer.running) {
             // Files left to fix when the phone went off Wi-Fi (fixing waits for Wi-Fi): carried on now it is back.
             Fixer.queueAll(Library.albums(Scanner.data.tracks))
             if (Fixer.hasWork) runCatching { WorkService.start(this) }
+        }
+        // Albums the cover search hasn't asked about yet: it starts now rather than at the next six-hourly look. Worked
+        // out away from the screen, as sorting the albums takes a second or two; asked of the album list on screen in
+        // 0.1.232, which isn't built yet at this point, so it never started (Kevin's report, 4 December 2026, 11:39).
+        if (signedIn && wifi && !Scanner.running) lifecycleScope.launch {
+            val waiting = withContext(Dispatchers.Default) { runCatching { Scanner.coversToFind() }.getOrDefault(false) }
+            if (waiting && !Scanner.running && Net.online(this@MainActivity)) {
+                Scanner.note("covers: albums waiting to be looked for, so the look starts now")
+                Scanner.scan()
+            }
         }
         // The daily backup to the Drive, a minute after opening, out of the way of everything else.
         if (signedIn) Thread({
