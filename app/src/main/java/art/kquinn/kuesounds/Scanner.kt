@@ -479,6 +479,15 @@ object Scanner {
                             save()
                             note("covers: albums of songs settled by hand asked again, better homes kept for review")
                         }
+                        if (data.version < 25) {
+                            // Asked again once now the shops are asked whether an album is a compilation: the better
+                            // homes found so far are dropped and found again (Kevin, 4 December 2026: "Compilation album",
+                            // Grace offered Essential Irish Rebel Songs).
+                            data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 25)
+                            save()
+                            note("covers: better homes found again, compilations now refused by what the shops say")
+                        }
                         // The steps of Fix your music files (Kevin, 26 November 2026):
                         // 1 by name in the music catalogue, 2 by sound, 3 the closest artist, then the files are written.
                         stage = 3
@@ -1001,7 +1010,7 @@ object Scanner {
                     // Nothing, or only a greatest hits or collection: Discogs, which knows the first release (Kevin, 29
                     // November 2026: Apple gave Shallow Grave as "A Final Hit - The Best of Leftfield", 2005; it first
                     // came out on the film's soundtrack, 1995).
-                    if (hit == null || Catalogue.looksLikeHits(hit.album)) {
+                    if (hit == null || hit.compilation || Catalogue.looksLikeHits(hit.album)) {
                         val dg = runCatching { Covers.discogsSong(t.artist, t.title) { Thread.sleep(2_500) } }.getOrNull()
                         if (dg != null) hit = Covers.Hit(dg.album, dg.albumArtist.ifBlank { dg.artist }, dg.big, dg.from)
                         Thread.sleep(2_500)
@@ -1015,7 +1024,7 @@ object Scanner {
                     // A greatest hits or collection is never a song's home: its first album, else its first single
                     // (Kevin, 4 December 2026: "If the song is not from an original album then it's the first single
                     // release"). Before, with Discogs not answering, the shops' greatest hits was taken.
-                    if (Catalogue.looksLikeHits(hit.album)) { why += t.title + ": only found on " + hit.album + ", a greatest hits or collection, so left"; continue }
+                    if (hit.compilation || Catalogue.looksLikeHits(hit.album)) { why += t.title + ": only found on " + hit.album + ", a greatest hits or compilation, so left"; continue }
                     // A song Kevin settled by hand is never moved (Kevin, 27 November 2026).
                     // Settled by hand: kept for Kevin to look at, before and after, in Fix your music files.
                     if (t.settled) {

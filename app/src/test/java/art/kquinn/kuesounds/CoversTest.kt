@@ -237,4 +237,21 @@ class CoversTest {
         assertEquals(1983, Covers.wikiListYear(json(davey), "The Fureys & Davey Arthur", listOf("Steal Away")))
         assertEquals(null, Covers.wikiListYear(json(other), "The Fureys & Davey Arthur", listOf("Steal Away")))
     }
+
+    // Kevin, 4 December 2026: "Compilation album": Grace offered Essential Irish Rebel Songs. The shops' own word decides.
+    @Test
+    fun aCompilationIsKnownByWhatTheShopSays() {
+        assertTrue(Covers.compilationAlbum("compile", "Barleycorn"))
+        assertTrue(Covers.compilationAlbum("album", "Various Artists"))
+        assertTrue(Covers.compilationAlbum("", "Various"))
+        assertFalse(Covers.compilationAlbum("album", "The Killers"))
+        assertFalse(Covers.compilationAlbum("single", "Bob Seger"))
+        val deezer = """{"data":[{"title":"Grace","artist":{"name":"Barleycorn"},"album":{"id":12345,"title":"Essential Irish Rebel Songs","cover_xl":"https://x/c.jpg"}}]}"""
+        assertEquals("12345", Covers.parseDeezerSongs(deezer).single().second.albumId)
+        val apple = """{"results":[{"trackName":"Grace","artistName":"Barleycorn","collectionName":"Irish Folk Favourites","collectionArtistName":"Various Artists","artworkUrl100":"https://x/100x100bb.jpg"},
+            {"trackName":"Shadowplay","artistName":"The Killers","collectionName":"Sawdust","artworkUrl100":"https://x/100x100bb.jpg"}]}"""
+        val songs = Covers.parseItunesSongs(apple)
+        assertTrue(songs[0].second.compilation)
+        assertFalse(songs[1].second.compilation)
+    }
 }

@@ -13,7 +13,11 @@ import okhttp3.Request
  */
 object Covers {
     /** A record found: its name, artist, its cover's address (large) and where it came from. */
-    data class Hit(val album: String, val artist: String, val cover: String, val from: String, val year: String = "")
+    /**
+     * [albumId]: Deezer's number for the album, to ask what kind of record it is. [compilation]: the shop says the record
+     * is a compilation (Deezer's kind "compile", or an album by Various Artists on Deezer or Apple).
+     */
+    data class Hit(val album: String, val artist: String, val cover: String, val from: String, val year: String = "", val albumId: String = "", val compilation: Boolean = false)
 
     private fun get(url: okhttp3.HttpUrl): String? {
         val discogs = url.host == "api.discogs.com"
@@ -153,12 +157,39 @@ object Covers {
         val name = Library.withoutBrackets(title)
         val deezer = get("https://api.deezer.com/search".toHttpUrl().newBuilder().addQueryParameter("q", searchName(artist) + " " + name).addQueryParameter("limit", "15").build())
         val d = parseDeezerSongs(deezer).filter { same(it.first, name) && sameArtist(it.second.artist, artist) }.map { it.second }
-        pick(d)?.let { return it }
+        val dp = pick(d)
+        dp?.takeIf { !it.compilation }?.let { return it }
         val apple = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", searchName(artist) + " " + name).addQueryParameter("entity", "song").addQueryParameter("limit", "15").addQueryParameter("country", "gb").build())
-        return pick(parseItunesSongs(apple).filter { same(it.first, name) && sameArtist(it.second.artist, artist) }.map { it.second })
+        val a = pick(parseItunesSongs(apple).filter { same(it.first, name) && sameArtist(it.second.artist, artist) }.map { it.second })
+        return a?.takeIf { !it.compilation } ?: dp ?: a
     }
 
-    private fun pick(found: List<Hit>): Hit? = found.firstOrNull { !Catalogue.looksLikeHits(it.album) } ?: found.firstOrNull()
+    /**
+     * The first record that is neither named like a greatest hits nor said by the shop to be a compilation; failing that,
+     * the first found, marked [Hit.compilation] so it isn't taken as a song's home (Kevin, 4 December 2026: "Grace" by
+     * Barleycorn offered "Essential Irish Rebel Songs", a compilation its name didn't give away). Deezer's albums are
+     * asked their kind, up to four.
+     */
+    private fun pick(found: List<Hit>): Hit? {
+        if (found.isEmpty()) return null
+        val ordered = found.filter { !Catalogue.looksLikeHits(it.album) }.distinctBy { it.album.lowercase() }
+        for (h in ordered.take(4)) {
+            val checked = if (h.albumId.isNotEmpty()) deezerKind(h) else h
+            if (!checked.compilation) return checked
+        }
+        return (ordered.firstOrNull() ?: found.first()).copy(compilation = true)
+    }
+
+    /** A Deezer album's own kind: "compile", or Various Artists, marks a compilation. */
+    private fun deezerKind(h: Hit): Hit {
+        val json = get("https://api.deezer.com/album/".toHttpUrl().newBuilder().addPathSegment(h.albumId).build()) ?: return h
+        val o = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return h
+        return h.copy(compilation = compilationAlbum(o.get("record_type")?.takeIf { !it.isJsonNull }?.asString.orEmpty(), o.getAsJsonObject("artist")?.get("name")?.asString.orEmpty()))
+    }
+
+    /** Deezer's kind "compile", or an album artist of Various Artists. */
+    fun compilationAlbum(kind: String, albumArtist: String): Boolean =
+        kind.equals("compile", true) || Regex("^various( artists)?$", RegexOption.IGNORE_CASE).matches(albumArtist.trim())
 
     fun parseDeezerAlbums(json: String?): List<Hit> = runCatching {
         JsonParser.parseString(json ?: return emptyList()).asJsonObject.getAsJsonArray("data").mapNotNull { e ->
@@ -174,7 +205,8 @@ object Covers {
             val o = e.asJsonObject
             val al = o.getAsJsonObject("album") ?: return@mapNotNull null
             val big = al.get("cover_xl")?.takeIf { !it.isJsonNull }?.asString ?: return@mapNotNull null
-            o.get("title")?.asString.orEmpty() to Hit(al.get("title")?.asString.orEmpty(), o.getAsJsonObject("artist")?.get("name")?.asString.orEmpty(), big, "Deezer")
+            o.get("title")?.asString.orEmpty() to Hit(al.get("title")?.asString.orEmpty(), o.getAsJsonObject("artist")?.get("name")?.asString.orEmpty(), big, "Deezer",
+                albumId = al.get("id")?.takeIf { !it.isJsonNull }?.asString.orEmpty())
         }
     }.getOrDefault(emptyList())
 
@@ -246,6 +278,7 @@ object Covers {
             o.get("trackName")?.asString.orEmpty() to Hit(
                 o.get("collectionName")?.asString.orEmpty().removeSuffix(" - Single").removeSuffix(" - EP"),
                 o.get("artistName")?.asString.orEmpty(), art.replace("100x100bb", "1000x1000bb"), "Apple Music",
+                compilation = compilationAlbum("", o.get("collectionArtistName")?.takeIf { !it.isJsonNull }?.asString.orEmpty()),
             )
         }
     }.getOrDefault(emptyList())
