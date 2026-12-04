@@ -125,6 +125,20 @@ class LibraryTest {
         assertEquals(listOf("c", "b", "e"), Library.lowQuality(songs).map { it.id })
     }
 
+    // Kevin, 4 December 2026: a better home found for a song settled by hand is shown before and after for review.
+    @Test
+    fun aBetterHomeIsOfferedForReview() {
+        val t = track("s1", "The Battle of Stirling", "James Horner", "The Battle of Stirling", 1).copy(settled = true)
+        val d = LibraryData(tracks = listOf(t), betterHomes = mapOf("s1" to BetterHome("Braveheart (Soundtrack from the Motion Picture)", "James Horner", "https://x/cover.jpg", "Deezer")))
+        val items = ReviewUi.betterHomeItems(d)
+        assertEquals(1, items.size)
+        assertEquals("Braveheart (Soundtrack from the Motion Picture)", items[0].ready?.album)
+        assertEquals("https://x/cover.jpg", items[0].ready?.big)
+        assertEquals("The Battle of Stirling", items[0].songs.single().title)
+        // A song no longer in the library isn't offered.
+        assertEquals(0, ReviewUi.betterHomeItems(d.copy(tracks = emptyList())).size)
+    }
+
     @Test
     fun theAlbumArtistKeepsGuestSongsOnTheAlbum() {
         val tracks = listOf(

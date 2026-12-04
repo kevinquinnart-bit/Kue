@@ -146,7 +146,16 @@ data class LibraryData(
     val onlyReleases: Set<String> = emptySet(),
     /** Songs Sort with AI wrote into (not by hand). */
     val aiWritten: Set<String> = emptySet(),
+    /**
+     * Song id to a better home the cover search found for a song Kevin settled by hand: shown as before and after to
+     * accept or keep as it is, never moved on its own (Kevin, 4 December 2026: "Show before and after for review and
+     * accept").
+     */
+    val betterHomes: Map<String, BetterHome> = emptyMap(),
 )
+
+/** An album the cover search found a song on, with its cover's address and where it was found. */
+data class BetterHome(val album: String, val albumArtist: String, val cover: String, val from: String, val year: String = "")
 
 object Library {
     /**
@@ -830,6 +839,8 @@ object Library {
             artistPictures = d.artistPictures ?: emptyMap(), fixFailedAt = d.fixFailedAt ?: emptyMap(), artistSwept = d.artistSwept ?: emptySet(), coverTried = d.coverTried ?: emptySet(),
             kindFromWeb = d.kindFromWeb ?: emptySet(), kindWritten = d.kindWritten ?: emptySet(), kindTried = d.kindTried ?: emptySet(),
             reviewed = d.reviewed ?: emptySet(), aiWritten = d.aiWritten ?: emptySet(), onlyReleases = d.onlyReleases ?: emptySet(),
+            betterHomes = (d.betterHomes ?: emptyMap()).filter { (k, v) -> k != null && v != null && v.album != null && v.cover != null }
+                .mapValues { (_, v) -> v.copy(albumArtist = v.albumArtist ?: "", from = v.from ?: "", year = v.year ?: "") },
         )
     }
 

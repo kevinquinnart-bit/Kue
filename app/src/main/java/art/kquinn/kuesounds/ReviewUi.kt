@@ -53,7 +53,19 @@ import org.jaudiotagger.tag.FieldKey
  */
 object ReviewUi {
     /** One thing to check: a song, or an album (its songs and name). */
-    data class Item(val songs: List<Track>, val album: String?, val why: String)
+    data class Item(val songs: List<Track>, val album: String?, val why: String, val ready: Covers.Lookup? = null)
+
+    /**
+     * Songs settled by hand that the cover search found a better home for, each with that home as the answer, so the
+     * page shows before (the file) and after (in yellow) to accept with Save, or Undo then Save to keep it as it is.
+     */
+    fun betterHomeItems(d: LibraryData): List<Item> = d.betterHomes.mapNotNull { (id, h) ->
+        val t = d.tracks.firstOrNull { it.id == id } ?: return@mapNotNull null
+        Item(
+            listOf(t), null, "Found on " + h.album + " (" + h.from + "). You put this song where it is by hand, so it waits for you.",
+            Covers.Lookup(t.title, t.artist, h.album, h.albumArtist, h.year, 0, 0, "", h.cover, h.cover, h.from),
+        )
+    }.sortedWith(compareBy({ Library.sortName(it.songs.first().artist) }, { Library.sortName(it.songs.first().title) }))
 
     /** Everything not fixed, songs first, as one list. */
     fun items(left: Scanner.Left): List<Item> =
@@ -129,7 +141,7 @@ object ReviewUi {
     }
 
     @Composable
-    fun Review(items0: List<Item>, onClose: () -> Unit) {
+    fun Review(items0: List<Item>, onResult: (Item, String) -> Unit = { _, _ -> }, onClose: () -> Unit) {
         // The list as it was when opened (Kevin, 27 November 2026): the list in Settings shrinks as each one is saved,
         // which moved this on to the next song before the last was finished and showed the wrong song's file.
         val items = remember { items0 }
@@ -153,6 +165,7 @@ object ReviewUi {
                     Ui.Button("Done", modifier = Modifier.fillMaxWidth(), onClick = onClose)
                 } else key(at, items[at].songs.first().id) {
                     One(items[at]) { result ->
+                        onResult(items[at], result)
                         when (result) { "saved" -> saved++; "left" -> left++; else -> skipped++ }
                         at++
                     }
@@ -182,7 +195,7 @@ object ReviewUi {
             val read = withContext(Dispatchers.IO) { runCatching { Fixer.readFile(context.applicationContext, t) }.getOrNull() }
             val known = read?.known ?: mapOf(FieldKey.TITLE to t.title, FieldKey.ARTIST to t.artist, FieldKey.ALBUM to t.album, FieldKey.YEAR to if (t.year > 0) t.year.toString() else "")
             now = known
-            answer = withContext(Dispatchers.IO) { propose(item, known) { finding = it } }
+            answer = item.ready ?: withContext(Dispatchers.IO) { propose(item, known) { finding = it } }
             nothing = answer == null
             finding = ""
         }

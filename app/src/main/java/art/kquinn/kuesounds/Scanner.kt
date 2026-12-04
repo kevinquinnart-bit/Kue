@@ -472,6 +472,13 @@ object Scanner {
                             save()
                             note("covers: singles of their own with no cover to be looked for again, each song's outcome in the report")
                         }
+                        if (data.version < 24) {
+                            // Asked again once, so songs settled by hand get their better home kept for review.
+                            data = data.copy(coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 24)
+                            save()
+                            note("covers: albums of songs settled by hand asked again, better homes kept for review")
+                        }
                         // The steps of Fix your music files (Kevin, 26 November 2026):
                         // 1 by name in the music catalogue, 2 by sound, 3 the closest artist, then the files are written.
                         stage = 3
@@ -1010,7 +1017,14 @@ object Scanner {
                     // release"). Before, with Discogs not answering, the shops' greatest hits was taken.
                     if (Catalogue.looksLikeHits(hit.album)) { why += t.title + ": only found on " + hit.album + ", a greatest hits or collection, so left"; continue }
                     // A song Kevin settled by hand is never moved (Kevin, 27 November 2026).
-                    if (t.settled) { why += t.title + ": found on " + hit.album + ", but settled by hand, so not moved"; continue }
+                    // Settled by hand: kept for Kevin to look at, before and after, in Fix your music files.
+                    if (t.settled) {
+                        if (Library.sortName(Library.withoutRemaster(hit.album)) != Library.sortName(t.album)) {
+                            data = data.copy(betterHomes = data.betterHomes + (t.id to BetterHome(Library.withoutRemaster(hit.album), hit.artist, hit.cover, hit.from, hit.year)))
+                        }
+                        why += t.title + ": found on " + hit.album + ", settled by hand, so it waits for you to review"
+                        continue
+                    }
                     val moved = t.copy(album = Library.withoutRemaster(hit.album), albumArtist = hit.artist, checked = true, ownLook = true, fixed = false)
                     val key = keyOf(moved)
                     if (key !in data.catalogueCovers) {
@@ -1672,6 +1686,11 @@ object Scanner {
         save()
         note("songs settled by hand that had been made singles of their own: " + back.size + ", " + put + " put back on their album")
         return true
+    }
+
+    /** Done with a better home: accepted, or kept as it is. Either way not shown again. */
+    fun betterHomeDone(id: String) = synchronized(this) {
+        if (id in data.betterHomes) { data = data.copy(betterHomes = data.betterHomes - id); save() }
     }
 
     /** The picture inside one song's file, or null when it has none or the Drive couldn't be read. */

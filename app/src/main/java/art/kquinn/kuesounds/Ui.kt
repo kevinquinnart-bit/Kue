@@ -4198,6 +4198,12 @@ object Ui {
                         var lowList by remember { mutableStateOf(false) }
                         if (low.isNotEmpty()) Button("Songs below " + Library.LOW_KBPS + " kbps: " + n(low.size), main = false, icon = KueSettings.Icons.EQUALISER, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { lowList = true }
                         if (lowList) LowQualityList(low) { lowList = false }
+                        // Better homes found for songs settled by hand, before and after, to accept or keep (Kevin, 4
+                        // December 2026: "Show before and after for review and accept").
+                        val better = remember(data) { ReviewUi.betterHomeItems(data) }
+                        var betterOpen by remember { mutableStateOf(false) }
+                        if (better.isNotEmpty()) Button("Better albums found: " + n(better.size) + " · review", main = false, icon = KueSettings.Icons.TICK, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { betterOpen = true }
+                        if (betterOpen) ReviewUi.Review(better, onResult = { item, _ -> Scanner.betterHomeDone(item.songs.first().id) }) { betterOpen = false }
                     }
                 }
             }
