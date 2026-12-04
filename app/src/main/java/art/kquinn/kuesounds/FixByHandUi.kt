@@ -337,6 +337,16 @@ object FixByHandUi {
                     readProblem.isNotEmpty() -> Ui.Words(readProblem, 14, K.Accent)
                     all == null -> Busy("Reading the file…")
                     else -> {
+                        // The sound's true quality, read from inside the file (Kevin, 4 December 2026).
+                        if (!isAlbum) Tagger.qualitySaid(all).takeIf { it.isNotEmpty() }?.let { q ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Ui.Words("Sound quality", 15, K.Soft, modifier = Modifier.weight(0.42f))
+                                Ui.Words(q, 15, if (all.lossless || all.kbps >= Library.LOW_KBPS) K.Ink else K.Accent, modifier = Modifier.weight(0.58f))
+                            }
+                        }
                         val keys = if (isAlbum) albumKeys
                         // Every detail a file can hold, always (Kevin, 27 November 2026: the Show every detail button struck out).
                         else Tagger.named.map { it.first }

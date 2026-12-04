@@ -124,7 +124,27 @@ object Tagger {
      * the file"). [known] are the details every kind of file can hold, by name; [other] are any other text details the
      * file holds, by the file's own code for them; [picture] is the first picture inside.
      */
-    data class All(val known: Map<FieldKey, String>, val other: List<Pair<String, String>>, val picture: ByteArray?, val lengthSeconds: Int)
+    data class All(
+        val known: Map<FieldKey, String>, val other: List<Pair<String, String>>, val picture: ByteArray?, val lengthSeconds: Int,
+        /**
+         * The sound's quality as the file itself says, in kbps (0 when it doesn't say), whether it changes through the song
+         * (variable rate, the number then being its average), whether nothing was lost making it (lossless), and how it was
+         * made (MP3, AAC…). Read from the sound's own header, not worked out from the file's size (Kevin, 4 December 2026:
+         * the true quality, to prove the Low-quality songs list).
+         */
+        val kbps: Int = 0, val variable: Boolean = false, val lossless: Boolean = false, val encoding: String = "",
+    )
+
+    /** "128 kbps, fixed rate · MPEG-1 Layer 3", said from what the file's own header holds; blank when it holds nothing. */
+    fun qualitySaid(a: All): String {
+        if (a.kbps <= 0 && !a.lossless) return ""
+        val rate = when {
+            a.lossless -> "Lossless" + if (a.kbps > 0) " (" + a.kbps + " kbps)" else ""
+            a.variable -> "About " + a.kbps + " kbps, variable rate"
+            else -> a.kbps.toString() + " kbps, fixed rate"
+        }
+        return if (a.encoding.isBlank()) rate else rate + " · " + a.encoding
+    }
 
     /** The details shown by name, in this order, with the words used for them. */
     val named: List<Pair<FieldKey, String>> = listOf(
@@ -152,7 +172,14 @@ object Tagger {
             val text = (f as? org.jaudiotagger.tag.TagTextField)?.content ?: f.toString()
             if (text.isNotBlank() && text.length < 2000) other += f.id to text
         }
-        return All(known, other, runCatching { tag?.firstArtwork?.binaryData }.getOrNull(), audio.audioHeader?.trackLength ?: 0)
+        val head = audio.audioHeader
+        return All(
+            known, other, runCatching { tag?.firstArtwork?.binaryData }.getOrNull(), head?.trackLength ?: 0,
+            kbps = runCatching { head?.bitRateAsNumber?.toInt() ?: 0 }.getOrDefault(0),
+            variable = runCatching { head?.isVariableBitRate ?: false }.getOrDefault(false),
+            lossless = runCatching { head?.isLossless ?: false }.getOrDefault(false),
+            encoding = runCatching { head?.encodingType.orEmpty() }.getOrDefault("").trim(),
+        )
     }
 
     /**
