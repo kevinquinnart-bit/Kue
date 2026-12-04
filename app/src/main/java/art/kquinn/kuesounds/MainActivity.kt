@@ -124,10 +124,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         signedIn = Google.signedIn
-        // Unfinished: song details or album lookups still to do, or (on Wi-Fi) singles still to look for.
+        // Unfinished: song details or album lookups still to do, or (on Wi-Fi) singles still to look for. Also (on Wi-Fi)
+        // the once-only step of 0.1.234, hand choices put back and singles of their own asked again, which only runs in a
+        // look at the library (Kevin's report, 4 December 2026, 13:45: 0.1.234 opened and nothing looked).
         val wifi = PlayPrefs.mayUseData(this)
         val unfinished = Scanner.data.tracks.any { !it.tagged || !it.checked || (wifi && !it.singleChecked) }
-        if (signedIn && Net.online(this) && (Scanner.data.tracks.isEmpty() || unfinished || Scanner.coversMissing() || System.currentTimeMillis() - Scanner.data.scannedAt > 6 * 60 * 60 * 1000L)) {
+        if (signedIn && Net.online(this) && (Scanner.data.tracks.isEmpty() || unfinished || Scanner.coversMissing() || (wifi && Scanner.data.version < 23) || System.currentTimeMillis() - Scanner.data.scannedAt > 6 * 60 * 60 * 1000L)) {
             Scanner.scan()
         } else if (signedIn && PlayPrefs.mayUseData(this) && PlayPrefs.autoFix && Google.canEdit && !Fixer.running) {
             // Files left to fix when the phone went off Wi-Fi (fixing waits for Wi-Fi): carried on now it is back.
