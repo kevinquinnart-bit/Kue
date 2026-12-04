@@ -479,6 +479,14 @@ object Scanner {
                             save()
                             note("covers: albums of songs settled by hand asked again, better homes kept for review")
                         }
+                        if (data.version < 27 && PlayPrefs.discogsToken.isNotBlank()) {
+                            // A Discogs key put in: every single of its own and song settled by hand asked again, now with
+                            // Discogs for each, and the better homes found again (Kevin, 4 December 2026).
+                            data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 27)
+                            save()
+                            note("covers: Discogs key in, so every single of its own and song settled by hand asked again, Discogs for each")
+                        }
                         // 26: again, in case 0.1.237 (which counted a soundtrack with many artists as a compilation) ran it.
                         if (data.version < 26) {
                             // Asked again once now the shops are asked whether an album is a compilation: the better
@@ -1011,10 +1019,18 @@ object Scanner {
                     // Nothing, or only a greatest hits or collection: Discogs, which knows the first release (Kevin, 29
                     // November 2026: Apple gave Shallow Grave as "A Final Hit - The Best of Leftfield", 2005; it first
                     // came out on the film's soundtrack, 1995).
-                    if (hit == null || hit.compilation || Catalogue.looksLikeHits(hit.album)) {
-                        val dg = runCatching { Covers.discogsSong(t.artist, t.title) { Thread.sleep(2_500) } }.getOrNull()
-                        if (dg != null) hit = Covers.Hit(dg.album, dg.albumArtist.ifBlank { dg.artist }, dg.big, dg.from)
-                        Thread.sleep(2_500)
+                    // With Kevin's own Discogs key, Discogs is asked for every song: the shops' first find isn't the first
+                    // release (Kevin, 4 December 2026: Molly Malone offered Deezer's "The Dubliners"; it first came out on
+                    // 15 Years On, 1977, a record Deezer and Apple don't sell). Its album, else single, else the earliest
+                    // collection; a collection isn't taken.
+                    val keyed = PlayPrefs.discogsToken.isNotBlank()
+                    val weak = hit == null || hit.compilation || Catalogue.looksLikeHits(hit.album)
+                    if (weak || keyed) {
+                        val dg = runCatching { Covers.discogsSong(t.artist, t.title) { Thread.sleep(if (keyed) 1_100 else 2_500) } }.getOrNull()
+                        if (dg != null && (weak || dg.kind != "compilation")) {
+                            hit = Covers.Hit(dg.album, dg.albumArtist.ifBlank { dg.artist }, dg.big, dg.from, dg.year, compilation = dg.kind == "compilation")
+                        }
+                        Thread.sleep(if (keyed) 1_100 else 2_500)
                     }
                     // What each song's search found, for the report (Kevin's report, 4 December 2026: 84 asked, nothing
                     // said about any song).
