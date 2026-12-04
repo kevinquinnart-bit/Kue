@@ -1099,6 +1099,15 @@ object Scanner {
     fun coversMissing(): Boolean = data.art.values.any { !File(it).exists() }
 
     /**
+     * Albums the cover search hasn't asked about yet (the same albums it takes), so opening KueSounds starts it rather
+     * than waiting up to six hours for the next look (Kevin, 4 December 2026: 67 singles of their own put back to be
+     * looked for at 11:22, and nothing looked by 11:31). From the album list already on screen; false before it's built.
+     */
+    fun coversToFind(): Boolean = view.albums.any { al ->
+        al.key !in data.catalogueCovers && al.key !in data.coverTried && Library.sortName(al.title) != Library.sortName(Library.UNKNOWN_ALBUM) && al.tracks.all { it.checked }
+    }
+
+    /**
      * Covers listed for albums whose picture isn't on the phone are fetched again. The backup doesn't carry the pictures
      * (too big to send every day), so bringing one back left about 1,100 albums listed as having a catalogue cover with
      * no picture, and nothing fetched them again (Kevin, 1 December 2026: 442 with a cover after Monday's backup came
