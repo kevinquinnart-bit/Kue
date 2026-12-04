@@ -390,6 +390,18 @@ object Scanner {
             save()
             note("covers: albums with no cover to be looked for again, now that Wikipedia can be read on the phone")
         }
+        if (data.version < 22) {
+            // 4 December 2026 (Kevin: "If the song is not from an original album then it's the first single release"):
+            // the look in the files for covers (0.1.222) gave 5 singles of their own the greatest hits picture inside
+            // their files. Those pictures are taken off, and singles of their own with no catalogue cover are looked for
+            // again, by the song's own name.
+            val own = data.ownSingles
+            val fromFiles = data.art.filter { (key, path) -> key in own && key !in data.catalogueCovers && File(path).name == pictureName(key + "\u0002file") }.keys
+            fromFiles.forEach { key -> data.art[key]?.let { runCatching { File(it).delete() } } }
+            data = data.copy(art = data.art - fromFiles, coverTried = data.coverTried - own.filter { it !in data.catalogueCovers }.toSet(), version = 22)
+            save()
+            note("covers: " + fromFiles.size + " greatest hits pictures taken off singles of their own; singles of their own with no cover to be looked for again")
+        }
         read = data.tracks.count { it.tagged }
     }
 
@@ -606,7 +618,9 @@ object Scanner {
             )
             val albumKey = Library.albumKey(Library.albumArtistOf(updated), updated.album)
             var art: Pair<String, String>? = null
-            if (albumKey !in data.art && (updated.folderId == null || updated.folderId !in data.folderCovers)) {
+            // Not for a single of its own: the picture in its file is the greatest hits or collection it came off, and its
+            // cover is its first single's (Kevin, 4 December 2026).
+            if (albumKey !in data.art && albumKey !in data.ownSingles && (updated.folderId == null || updated.folderId !in data.folderCovers)) {
                 retriever.embeddedPicture?.let { bytes ->
                     keepPicture(bytes, albumKey)?.let { art = albumKey to it }
                 }
@@ -1563,7 +1577,9 @@ object Scanner {
         var found = 0
         albums.forEachIndexed { i, al ->
             step(i, albums.size)
-            if (artFor(al) != null) return@forEachIndexed
+            // A single of its own is left to the search for its first single's cover: the picture in its file is the
+            // greatest hits it came off (Kevin, 4 December 2026).
+            if (artFor(al) != null || al.key in data.ownSingles) return@forEachIndexed
             val bytes = al.tracks.take(3).firstNotNullOfOrNull { filePicture(it, token) } ?: return@forEachIndexed
             val path = keepPicture(bytes, al.key + "\u0002file") ?: return@forEachIndexed
             synchronized(this) { data = data.copy(art = data.art + (al.key to path)) }
