@@ -184,12 +184,19 @@ object Covers {
     private fun deezerKind(h: Hit): Hit {
         val json = get("https://api.deezer.com/album/".toHttpUrl().newBuilder().addPathSegment(h.albumId).build()) ?: return h
         val o = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return h
-        return h.copy(compilation = compilationAlbum(o.get("record_type")?.takeIf { !it.isJsonNull }?.asString.orEmpty(), o.getAsJsonObject("artist")?.get("name")?.asString.orEmpty()))
+        return h.copy(compilation = compilationAlbum(o.get("record_type")?.takeIf { !it.isJsonNull }?.asString.orEmpty(), o.getAsJsonObject("artist")?.get("name")?.asString.orEmpty(), h.album))
     }
 
-    /** Deezer's kind "compile", or an album artist of Various Artists. */
-    fun compilationAlbum(kind: String, albumArtist: String): Boolean =
-        kind.equals("compile", true) || Regex("^various( artists)?$", RegexOption.IGNORE_CASE).matches(albumArtist.trim())
+    /**
+     * Deezer's kind "compile", or an album artist of Various Artists; never a film's or show's soundtrack, which counts
+     * as the song's first album (Kevin, 2 December 2026) though it has many artists (the probe of 4 December 2026 gave
+     * Shakedown's Beverly Hills Cop II as Various Artists on Apple).
+     */
+    fun compilationAlbum(kind: String, albumArtist: String, title: String = ""): Boolean =
+        !soundtrack.containsMatchIn(title) &&
+            (kind.equals("compile", true) || Regex("^various( artists)?$", RegexOption.IGNORE_CASE).matches(albumArtist.trim()))
+
+    private val soundtrack = Regex("""\b(soundtrack|motion picture|original score|music from|original cast|ost)\b""", RegexOption.IGNORE_CASE)
 
     fun parseDeezerAlbums(json: String?): List<Hit> = runCatching {
         JsonParser.parseString(json ?: return emptyList()).asJsonObject.getAsJsonArray("data").mapNotNull { e ->
@@ -278,7 +285,7 @@ object Covers {
             o.get("trackName")?.asString.orEmpty() to Hit(
                 o.get("collectionName")?.asString.orEmpty().removeSuffix(" - Single").removeSuffix(" - EP"),
                 o.get("artistName")?.asString.orEmpty(), art.replace("100x100bb", "1000x1000bb"), "Apple Music",
-                compilation = compilationAlbum("", o.get("collectionArtistName")?.takeIf { !it.isJsonNull }?.asString.orEmpty()),
+                compilation = compilationAlbum("", o.get("collectionArtistName")?.takeIf { !it.isJsonNull }?.asString.orEmpty(), o.get("collectionName")?.asString.orEmpty()),
             )
         }
     }.getOrDefault(emptyList())

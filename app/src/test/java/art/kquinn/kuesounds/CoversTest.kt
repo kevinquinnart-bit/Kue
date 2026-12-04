@@ -246,6 +246,10 @@ class CoversTest {
         assertTrue(Covers.compilationAlbum("", "Various"))
         assertFalse(Covers.compilationAlbum("album", "The Killers"))
         assertFalse(Covers.compilationAlbum("single", "Bob Seger"))
+        // A soundtrack is the song's first album, many artists or not.
+        assertFalse(Covers.compilationAlbum("", "Various Artists", "Beverly Hills Cop II (The Motion Picture Soundtrack Album)"))
+        assertFalse(Covers.compilationAlbum("compile", "Various Artists", "Braveheart (Soundtrack from the Motion Picture)"))
+        assertTrue(Covers.compilationAlbum("compile", "Various Artists", "Essential Irish Rebel Songs"))
         val deezer = """{"data":[{"title":"Grace","artist":{"name":"Barleycorn"},"album":{"id":12345,"title":"Essential Irish Rebel Songs","cover_xl":"https://x/c.jpg"}}]}"""
         assertEquals("12345", Covers.parseDeezerSongs(deezer).single().second.albumId)
         val apple = """{"results":[{"trackName":"Grace","artistName":"Barleycorn","collectionName":"Irish Folk Favourites","collectionArtistName":"Various Artists","artworkUrl100":"https://x/100x100bb.jpg"},
