@@ -466,6 +466,12 @@ object Scanner {
                         if (Google.email.isBlank()) runCatching { Google.keepEmail(Drive.whoAmI()) }
                         stage = 2
                         readDetails()
+                        if (data.version < 23 && handAlbumsBack()) {
+                            // Asked again with every song's outcome in the report, greatest hits no longer taken.
+                            data = data.copy(coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet(), version = 23)
+                            save()
+                            note("covers: singles of their own with no cover to be looked for again, each song's outcome in the report")
+                        }
                         // The steps of Fix your music files (Kevin, 26 November 2026):
                         // 1 by name in the music catalogue, 2 by sound, 3 the closest artist, then the files are written.
                         stage = 3
@@ -983,6 +989,7 @@ object Scanner {
                     // Deezer and Apple first; then Discogs, which has records they don't sell (Kevin, 29 November 2026:
                     // The Pogues' Hot Asphalt, out only on the 2008 box set).
                     var hit = runCatching { Covers.song(t.artist, t.title) }.getOrNull()
+                    val shops = hit
                     Thread.sleep(250)
                     // Nothing, or only a greatest hits or collection: Discogs, which knows the first release (Kevin, 29
                     // November 2026: Apple gave Shallow Grave as "A Final Hit - The Best of Leftfield", 2005; it first
@@ -992,13 +999,23 @@ object Scanner {
                         if (dg != null) hit = Covers.Hit(dg.album, dg.albumArtist.ifBlank { dg.artist }, dg.big, dg.from)
                         Thread.sleep(2_500)
                     }
-                    if (hit == null) continue
+                    // What each song's search found, for the report (Kevin's report, 4 December 2026: 84 asked, nothing
+                    // said about any song).
+                    if (hit == null) {
+                        why += t.title + ": " + (if (shops != null) "Deezer and Apple only had it on " + shops.album + " (a greatest hits or collection), and Discogs had nothing" else "Deezer and Apple had nothing, nor Discogs")
+                        continue
+                    }
+                    // A greatest hits or collection is never a song's home: its first album, else its first single
+                    // (Kevin, 4 December 2026: "If the song is not from an original album then it's the first single
+                    // release"). Before, with Discogs not answering, the shops' greatest hits was taken.
+                    if (Catalogue.looksLikeHits(hit.album)) { why += t.title + ": only found on " + hit.album + ", a greatest hits or collection, so left"; continue }
                     // A song Kevin settled by hand is never moved (Kevin, 27 November 2026).
-                    if (t.settled) continue
+                    if (t.settled) { why += t.title + ": found on " + hit.album + ", but settled by hand, so not moved"; continue }
                     val moved = t.copy(album = Library.withoutRemaster(hit.album), albumArtist = hit.artist, checked = true, ownLook = true, fixed = false)
                     val key = keyOf(moved)
                     if (key !in data.catalogueCovers) {
-                        val path = Covers.download(hit.cover)?.let { keepPicture(it, key + "\u0002" + hit.from) } ?: continue
+                        val path = Covers.download(hit.cover)?.let { keepPicture(it, key + "\u0002" + hit.from) }
+                        if (path == null) { why += t.title + ": found on " + hit.album + ", but its picture didn't download"; continue }
                         data = data.copy(art = data.art + (key to path), catalogueCovers = data.catalogueCovers + key)
                     }
                     // Kept there: the next scan must not make it a single of its own again.
@@ -1261,14 +1278,16 @@ object Scanner {
     private fun makeOwnSingles(loose: Set<String>) {
         val left = Library.albums(data.tracks).flatMap { al ->
             // Not a song finding covers put on its only release (a box set or collection that is all there is).
-            al.tracks.filter { t -> t.ownLook && keyOf(t) !in data.releases && keyOf(t) !in data.ownSingles && keyOf(t) !in data.onlyReleases && fromCollection(t, al, loose) }
+            // Nor a song Kevin settled by hand (Kevin's report, 4 December 2026: five Christy Moore songs he put on The Box
+            // Set by hand overnight were made singles of their own at 08:07, losing the cover he picked).
+            al.tracks.filter { t -> !t.settled && t.ownLook && keyOf(t) !in data.releases && keyOf(t) !in data.ownSingles && keyOf(t) !in data.onlyReleases && fromCollection(t, al, loose) }
         }
         if (left.isEmpty()) return
         val ids = left.map { it.id }.toSet()
         data = data.copy(tracks = data.tracks.map { if (it.id in ids) Library.asOwnSingle(it) else it })
         data = data.copy(ownSingles = data.ownSingles + data.tracks.filter { it.id in ids }.map { keyOf(it) })
         save()
-        note(left.size.toString() + " songs off greatest hits or compilations had no album or single in the catalogue: each is now a single of its own")
+        note(left.size.toString() + " songs off greatest hits or compilations had no album or single in the catalogue: each is now a single of its own: " + left.take(20).joinToString(", ") { it.artist + " / " + it.title })
     }
 
     /**
@@ -1629,6 +1648,30 @@ object Scanner {
                 coverLook = null
             }
         }
+    }
+
+    /**
+     * Songs Kevin put on an album by hand that a scan then made singles of their own (it didn't leave hand-settled songs
+     * alone until 0.1.234): each one's album is read back from its file, where saving by hand wrote it, so his choice
+     * and the cover he picked for it come back. False when the Drive couldn't be reached, to be tried next time.
+     */
+    private fun handAlbumsBack(): Boolean {
+        val back = data.tracks.filter { it.settled && keyOf(it) in data.ownSingles }
+        if (back.isEmpty()) return true
+        val token = Google.tokenBlocking() ?: return false
+        var put = 0
+        for (t in back) {
+            val read = readOne(t, token)?.first ?: continue
+            if (read.album.isBlank() || Library.sortName(read.album) == Library.sortName(t.album)) continue
+            data = data.copy(tracks = data.tracks.map {
+                if (it.id == t.id) it.copy(album = read.album, albumArtist = read.albumArtist, year = if (read.year > 0) read.year else it.year, trackNo = read.trackNo) else it
+            })
+            note("put back on the album chosen by hand: " + t.artist + " / " + t.title + " → " + read.album)
+            put++
+        }
+        save()
+        note("songs settled by hand that had been made singles of their own: " + back.size + ", " + put + " put back on their album")
+        return true
     }
 
     /** The picture inside one song's file, or null when it has none or the Drive couldn't be read. */
