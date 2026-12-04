@@ -2,6 +2,7 @@ package art.kquinn.kuesounds
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -119,4 +120,27 @@ class TaggerTest {
     @Test fun m4aByHand() = editsByHand("song.m4a")
 
     @Test fun flacByHand() = editsByHand("song.flac")
+
+    // Kevin, 4 December 2026: the true quality read from inside the file, to prove the Low-quality songs list.
+    @Test
+    fun theFilesOwnQualityIsRead() {
+        // A 128 kbps fixed-rate MP3 with a 500 by 500 cover inside: its header says 128, while its size, cover and all,
+        // works out higher, which is the gap the list's note speaks of.
+        val cbr = copyOf("quality_cbr128.mp3")
+        val a = Tagger.readAll(cbr)
+        assertEquals(128, a.kbps)
+        assertFalse(a.variable)
+        assertFalse(a.lossless)
+        assertEquals("128 kbps, fixed rate", Tagger.qualitySaid(a).substringBefore(" \u00b7 "))
+        assertTrue((cbr.length() * 8 / (a.lengthSeconds.coerceAtLeast(1).toDouble()) / 1000) > 128)
+        // A variable-rate MP3.
+        val vbr = Tagger.readAll(copyOf("quality_vbr.mp3"))
+        assertTrue(vbr.variable)
+        assertTrue(vbr.kbps > 0)
+        assertTrue(Tagger.qualitySaid(vbr).startsWith("About "))
+        // A FLAC: lossless.
+        val flac = Tagger.readAll(copyOf("song.flac"))
+        assertTrue(flac.lossless)
+        assertTrue(Tagger.qualitySaid(flac).startsWith("Lossless"))
+    }
 }
