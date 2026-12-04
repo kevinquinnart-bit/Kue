@@ -3789,7 +3789,11 @@ object Ui {
                 Words(n(songs.size) + (if (songs.size == 1) " song is" else " songs are") + " below " + Library.LOW_KBPS + " kbps, worst first.", 14)
                 Words("Sound lost when a file was made smaller can't be put back. A better copy (from a CD, or bought as 256 kbps or more, or lossless) put in your Drive in its place is the way to improve one.", 13, K.Soft)
                 Words("Worked out from each file's size and length, so a file with a big cover picture inside reads a little higher than it is.", 13, K.Soft)
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // A scroll bar to drag through thousands of songs (Kevin, 4 December 2026: "Need a scroll bar in that,
+                // never ending otherwise").
+                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(songs, key = { it.id }) { t ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).clickable(onClickLabel = "Open it") { open = t }.padding(10.dp),
@@ -3803,10 +3807,49 @@ object Ui {
                         }
                     }
                 }
+                ListScrollBar(listState, songs.size)
+                }
             }
         }
     }
 
+    /**
+     * A scroll bar for a long list: a yellow handle on a track down the right. Drag the handle, or tap or drag anywhere
+     * on the track, to go straight to that point in the list. The handle sits where the list is now.
+     */
+    @Composable
+    internal fun ListScrollBar(state: androidx.compose.foundation.lazy.LazyListState, count: Int, modifier: Modifier = Modifier) {
+        if (count < 2) return
+        val scope = rememberCoroutineScope()
+        var dragging by remember { mutableStateOf(false) }
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.width(28.dp).fillMaxHeight()) {
+            val trackPx = constraints.maxHeight.toFloat()
+            val thumbPx = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
+            val visible = state.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+            val room = (count - visible).coerceAtLeast(1)
+            val frac = (state.firstVisibleItemIndex.toFloat() / room).coerceIn(0f, 1f)
+            val top = ((trackPx - thumbPx) * frac).coerceAtLeast(0f)
+            fun jump(y: Float) {
+                val f = if (trackPx > thumbPx) ((y - thumbPx / 2) / (trackPx - thumbPx)).coerceIn(0f, 1f) else 0f
+                scope.launch { state.scrollToItem(kotlin.math.round(f * room).toInt().coerceIn(0, count - 1)) }
+            }
+            Box(
+                Modifier.fillMaxSize()
+                    .pointerInput(count) {
+                        detectVerticalDragGestures(
+                            onDragStart = { dragging = true; jump(it.y) },
+                            onDragEnd = { dragging = false }, onDragCancel = { dragging = false },
+                        ) { change, _ -> change.consume(); jump(change.position.y) }
+                    }
+                    .pointerInput(count) { androidx.compose.foundation.gestures.detectTapGestures { jump(it.y) } },
+            )
+            Box(Modifier.align(Alignment.TopCenter).width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(K.Raised))
+            Box(
+                Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, top.toInt()) }
+                    .width(if (dragging) 12.dp else 8.dp).height(48.dp).clip(RoundedCornerShape(6.dp)).background(K.Accent),
+            )
+        }
+    }
     /**
      * The look in the files for covers, in yellow with its spinner and bar while it runs (the same as the other work in
      * Fix your music files), then what it found. Shown in Settings and in the list (Kevin, 3 December 2026: "counting
