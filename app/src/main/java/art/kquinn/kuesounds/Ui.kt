@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -3841,7 +3842,7 @@ object Ui {
                             onDragEnd = { dragging = false }, onDragCancel = { dragging = false },
                         ) { change, _ -> change.consume(); jump(change.position.y) }
                     }
-                    .pointerInput(count) { androidx.compose.foundation.gestures.detectTapGestures { jump(it.y) } },
+                    .pointerInput(count) { detectTapGestures { jump(it.y) } },
             )
             Box(Modifier.align(Alignment.TopCenter).width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(K.Raised))
             Box(
