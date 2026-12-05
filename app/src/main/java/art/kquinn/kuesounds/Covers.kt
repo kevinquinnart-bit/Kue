@@ -58,10 +58,18 @@ object Covers {
         if (first) Scanner.note("Discogs refused: $what from $host$path")
     }
 
+    /**
+     * A tune's name without the kind of tune before it: "Jig: Graham's Flat" is "Graham's Flat" (Kevin, 5 December 2026:
+     * Graham's Flat was offered Irish Pipe Music, 1974, because the Fureys' 1968 debut lists it as "Jig: Graham's Flat"
+     * and that didn't match). Also reels, hornpipes, set dances, slip jigs, polkas, slides, airs, marches and the like.
+     */
+    fun withoutTuneKind(s: String): String = s.replace(tuneKind, "")
+    private val tuneKind = Regex("""^\s*(?:(?:slip|double|single)\s+)?(?:jigs?|reels?|hornpipes?|set\s+dances?|polkas?|slides?|airs?|marches|march|waltz(?:es)?|strathspeys?|barn\s*dances?|mazurkas?)\s*[:\-–—]\s*""", RegexOption.IGNORE_CASE)
+
     /** Whether two names are the same: equal once spaces, signs and "the" are left out, or a letter or two off in a long one. */
     fun same(a: String, b: String): Boolean {
-        val x = Catalogue.compact(Library.withoutBrackets(a)).removePrefix("the")
-        val y = Catalogue.compact(Library.withoutBrackets(b)).removePrefix("the")
+        val x = Catalogue.compact(Library.withoutBrackets(withoutTuneKind(a))).removePrefix("the")
+        val y = Catalogue.compact(Library.withoutBrackets(withoutTuneKind(b))).removePrefix("the")
         if (x.isEmpty() || y.isEmpty()) return false
         if (x == y) return true
         val n = maxOf(x.length, y.length)

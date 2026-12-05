@@ -4495,16 +4495,15 @@ object Ui {
                         if (sorting) AiSortPanel(ReviewUi.items(leftNow), onByHand = { sorting = false; checking = true }) { sorting = false }
                         if (looking) ReviewUi.AiAnswers(ReviewUi.items(leftNow)) { looking = false }
                         if (reviewing) ReviewUi.ReviewChanges(toReview) { reviewing = false }
-                        if (left > 0 || toReview.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (left > 0) {
-                                // One tile to fix the files, by hand or with AI, on one page (Kevin, 3 December 2026: "combine
-                                // into 1 fix area").
-                                ActionTile(KueSettings.Icons.FIX, if (answersWaiting > 0) "Fix these files: $answersWaiting AI answers to look over" else "Fix these files: by hand or with AI",
-                                    if (answersWaiting > 0) n(answersWaiting) else n(left), true, Modifier.weight(1f)) { sorting = true }
-                                ActionTile(KueSettings.Icons.VIEW_LIST, if (showList) "Hide the list" else "Show the list", "", showList, Modifier.weight(1f)) { showList = !showList }
-                            }
-                            if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review the changes", n(toReview.size), false, Modifier.weight(1f)) { reviewing = true }
+                        // What's left, as a list like the steps under it (Kevin, 5 December 2026: "give as a list like"), not
+                        // big buttons: an icon, a name, a line under it, how many, and an arrow.
+                        if (left > 0) {
+                            // One place to fix the files, by hand or with AI (Kevin, 3 December 2026: "combine into 1 fix area").
+                            FixRow(KueSettings.Icons.FIX, "Fix these files", if (answersWaiting > 0) "$answersWaiting AI answers to look over" else "By hand or with AI",
+                                if (answersWaiting > 0) n(answersWaiting) else n(left), lit = true) { sorting = true }
+                            FixRow(KueSettings.Icons.VIEW_LIST, if (showList) "Hide the list" else "Show the list", "The songs still to check") { showList = !showList }
                         }
+                        if (toReview.isNotEmpty()) FixRow(KueSettings.Icons.BOX_TICK, "Review the changes", "What KueSounds changed, to keep or undo", n(toReview.size)) { reviewing = true }
                         if (left > 0) when {
                             AiSort.running -> Words(AiSort.status, 14, K.Accent)
                             AiSort.lastResult.isNotEmpty() -> Words(AiSort.lastResult, 13, K.Soft)
@@ -4517,19 +4516,19 @@ object Ui {
                         // Every album still with no cover, to give each one (Kevin, 3 December 2026: "where fix album covers?").
                         val coverless = remember(data, view) { view.albums.filter { Scanner.artFor(it) == null && Library.sortName(it.title) != Library.sortName(Library.UNKNOWN_ALBUM) } }
                         var coverList by remember { mutableStateOf(false) }
-                        if (coverless.isNotEmpty()) Button("Albums with no cover: " + n(coverless.size), main = false, icon = KueSettings.Icons.PHOTO, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { coverList = true }
+                        if (coverless.isNotEmpty()) FixRow(KueSettings.Icons.PHOTO, "Albums with no cover", "Give each one a picture", n(coverless.size)) { coverList = true }
                         CoverLook()
                         if (coverList) NoCoverList(coverless) { coverList = false }
                         // Songs in low quality, worst first, to replace with better copies (Kevin, 4 December 2026).
                         val low = remember(data, view) { Library.lowQuality(view.songs) }
                         var lowList by remember { mutableStateOf(false) }
-                        if (low.isNotEmpty()) Button("Songs below " + Library.LOW_KBPS + " kbps: " + n(low.size), main = false, icon = KueSettings.Icons.EQUALISER, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { lowList = true }
+                        if (low.isNotEmpty()) FixRow(KueSettings.Icons.EQUALISER, "Songs below " + Library.LOW_KBPS + " kbps", "Worst first, to replace with better copies", n(low.size)) { lowList = true }
                         if (lowList) LowQualityList(low) { lowList = false }
                         // Better homes found for songs settled by hand, before and after, to accept or keep (Kevin, 4
                         // December 2026: "Show before and after for review and accept").
                         val better = remember(data) { ReviewUi.betterHomeItems(data) }
                         var betterOpen by remember { mutableStateOf(false) }
-                        if (better.isNotEmpty()) Button("Better albums found: " + n(better.size) + " · review", main = false, icon = KueSettings.Icons.TICK, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { betterOpen = true }
+                        if (better.isNotEmpty()) FixRow(KueSettings.Icons.TICK, "Better albums found", "Before and after, to accept or keep", n(better.size)) { betterOpen = true }
                         if (betterOpen) ReviewUi.Review(better, onResult = { item, _ -> Scanner.betterHomeDone(item.songs.first().id) }) { betterOpen = false }
                     }
                 }
@@ -4636,6 +4635,28 @@ object Ui {
     private const val DONE = 2
     private const val NOW = 1
     private const val WAITING = 0
+
+    /**
+     * One line in Fix your music files' list, laid out like the steps under it (Kevin, 5 December 2026: "give as a list
+     * like"): a round icon, a bold name, a line under it, how many in a yellow tag, and an arrow.
+     */
+    @Composable
+    private fun FixRow(icon: String, name: String, below: String, count: String = "", lit: Boolean = false, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = name, onClick = onClick).padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.padding(start = 5.dp).size(28.dp).clip(CircleShape).background(if (lit) K.Accent else K.Raised), contentAlignment = Alignment.Center) {
+                KueSettings.Icon(icon, 16.dp, if (lit) K.Page else K.Ink, SongIcons.lineFor(icon, 2f))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Words(name, 16, bold = true)
+                if (below.isNotEmpty()) Words(below, 14, K.Soft)
+            }
+            if (count.isNotEmpty()) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(K.Accent).padding(horizontal = 8.dp, vertical = 2.dp)) { Words(count, 13, K.Page, bold = true) }
+            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f)
+        }
+    }
 
     /** One step: its number (a tick once done), its name, how far it has got, and the bar while it works. */
     @Composable
