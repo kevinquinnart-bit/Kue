@@ -322,4 +322,10 @@ class LibraryTest {
         assertEquals("Billy Ocean Caribbean Queen album and year", Library.webSearchWords("Billy Ocean", "Caribbean Queen", Library.UNKNOWN_ALBUM))
         assertEquals("Caribbean Queen album and year", Library.webSearchWords(Library.UNKNOWN_ARTIST, "Caribbean Queen", "Caribbean Queen - Single"))
     }
+
+    // Kevin, 5 December 2026: Molly Malone's search named Celebration, the album Discogs suggested. With the file's own
+    // album (the song's name, a single of its own), the question asks which album, naming none.
+    @Test fun webSearchForASingleOfItsOwnNamesNoAlbum() {
+        assertEquals("The Dubliners Molly Malone album and year", Library.webSearchWords("The Dubliners", "Molly Malone", "Molly Malone"))
+    }
 }
