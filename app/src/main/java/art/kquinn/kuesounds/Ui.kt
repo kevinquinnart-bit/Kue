@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -351,6 +352,98 @@ object Ui {
                 .clickable(onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { Sign(glyph, size * 0.5f, K.Ink) }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Phone-first page parts (Kevin, 5 December 2026: "really designed with a TV in mind, big block buttons ... Instead of
+    // back buttons use pull down and minimise or close, big text buttons should be icons ... Drop down menus that you can
+    // see over the existing page").
+
+    /**
+     * A page opened over another, with no Back or close button: [content] puts the handle at its top and the modifier on
+     * the box round its list. Pulling the handle down moves the page with the finger and closes it past a short way;
+     * pulling the list down when it is already at its top closes it too. Let go early and it springs back.
+     */
+    @Composable
+    internal fun PullPage(back: () -> Unit, content: @Composable (handle: @Composable () -> Unit, listBox: Modifier) -> Unit) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val scope = rememberCoroutineScope()
+        val pull = remember { androidx.compose.animation.core.Animatable(0f) }
+        val closeAt = with(density) { 120.dp.toPx() }
+        val listBox = Modifier.nestedScroll(KueSettings.rememberPullToClose(back))
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull.value; alpha = 1f - (pull.value / (closeAt * 4f)).coerceIn(0f, 0.4f) }) {
+            content({
+                Box(
+                    Modifier.fillMaxWidth().height(36.dp).draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { d -> scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } },
+                        onDragStopped = { v -> if (pull.value > closeAt || v > 1_500f) back() else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) },
+                    ).semantics { contentDescription = "Pull down to close" },
+                    contentAlignment = Alignment.Center,
+                ) { Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Soft.copy(alpha = 0.6f))) }
+            }, listBox)
+        }
+    }
+
+    /** A round icon button that dips a little while pressed (a spring), lit yellow when [lit]. */
+    @Composable
+    internal fun IconCircle(label: String, size: Dp = 52.dp, glyph: Glyph? = null, icon: String? = null, lit: Boolean = false, onClick: () -> Unit) {
+        val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val down by press.collectIsPressedAsState()
+        val k by androidx.compose.animation.core.animateFloatAsState(if (down && !Motion.still()) 0.9f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f), label = "press")
+        val ink = if (lit) K.Page else K.Ink
+        Box(
+            Modifier.size(size).graphicsLayer { scaleX = k; scaleY = k }.clip(CircleShape).background(if (lit) K.Accent else K.Raised).border(1.dp, if (lit) K.Accent else K.Edge, CircleShape)
+                .clickable(interactionSource = press, indication = androidx.compose.material3.ripple(), onClickLabel = label, onClick = onClick)
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (icon != null) KueSettings.Icon(icon, size * 0.44f, ink, SongIcons.lineFor(icon, 2f)) else if (glyph != null) Sign(glyph, size * 0.44f, ink)
+        }
+    }
+
+    /** The lines of a ⋮ menu; each arrives just after the one above as the menu drops (the motion library's no. 13). */
+    class MenuLines(val since: Long, val close: () -> Unit) {
+        private var n = 0
+
+        @Composable
+        fun Line(label: String, icon: String? = null, glyph: Glyph? = null, below: String = "", lit: Boolean = false, keepOpen: Boolean = false, act: () -> Unit) {
+            val c = if (lit) K.Accent else K.Ink
+            val at = n++
+            androidx.compose.material3.DropdownMenuItem(
+                modifier = with(Motion) { Modifier.arriving(at, since) },
+                text = { Column { Words(label, 15, c, bold = lit); if (below.isNotEmpty()) Words(below, 12, K.Soft) } },
+                leadingIcon = { if (icon != null) KueSettings.Icon(icon, 20.dp, c, SongIcons.lineFor(icon, 2f)) else if (glyph != null) Sign(glyph, 20.dp, c) },
+                onClick = { if (!keepOpen) close(); act() },
+            )
+        }
+
+        /** A small grey heading between groups of lines. */
+        @Composable
+        fun Heading(text: String) {
+            Words(text, 13, K.Soft, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
+        }
+    }
+
+    /**
+     * A page's actions: one main button (Play), Shuffle as an icon, and everything else in ⋮, a menu that drops down over
+     * the page. [since] is when the page opened, so the three arrive in turn. No Play when [onPlay] is null.
+     */
+    @Composable
+    internal fun ActionRow(since: Long, onPlay: (() -> Unit)?, onShuffle: (() -> Unit)?, playLabel: String = "Play", menu: @Composable MenuLines.() -> Unit) {
+        var open by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onPlay != null) Box(with(Motion) { Modifier.weight(1f).arriving(0, since) }) { Button(playLabel, glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth(), onClick = onPlay) }
+            else Spacer(Modifier.weight(1f))
+            if (onShuffle != null) Box(with(Motion) { Modifier.arriving(1, since) }) { IconCircle("Shuffle", glyph = Glyph.SHUFFLE, onClick = onShuffle) }
+            Box(with(Motion) { Modifier.arriving(2, since) }) {
+                IconCircle("More", icon = KueSettings.Icons.MORE, lit = open) { open = true }
+                androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(K.Panel)) {
+                    val opened = remember(open) { System.currentTimeMillis() }
+                    MenuLines(opened) { open = false }.menu()
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -768,19 +861,11 @@ object Ui {
                         Tab.SPOTIFY -> KueSettings.Icons.MUSIC to if (SpotifyLink.connected) "Connected" else "Not linked yet"
                         Tab.YOUTUBE -> KueSettings.Icons.VIDEO to "Music videos"
                     }
-                    Front.SectionTop(head.first, tab.label, head.second, back = { landing = true }, header = true, right = {
-                        // Shuffle where the cross was (Kevin, 2 December 2026): lit while shuffle is on, when a tap turns
-                        // it off; off, a tap plays this list shuffled.
-                        val here = shuffleHere
-                        if (here != null || Playing.shuffle) Box(
-                            Modifier.size(38.dp).clip(CircleShape).background(if (Playing.shuffle) K.Accent else K.Raised).border(1.dp, K.Accent, CircleShape)
-                                .clickable(onClickLabel = if (Playing.shuffle) "Turn shuffle off" else "Shuffle this list") { if (Playing.shuffle) Playing.flipShuffle() else here?.invoke() },
-                            contentAlignment = Alignment.Center,
-                        ) { Sign(Glyph.SHUFFLE, 20.dp, if (Playing.shuffle) K.Page else K.Accent) }
-                    }, extra = {
-                        // Search, how it is shown, picking and sorting, all in one ⋯ in the header (Kevin, 1 December 2026:
+                    // Shuffle is in the ⋮ menu now, a group of its own above Show as and Sort by (Kevin, 5 December 2026).
+                    Front.SectionTop(head.first, tab.label, head.second, back = { landing = true }, header = true, extra = {
+                        // Search, how it is shown, picking and sorting, all in one ⋮ in the header (Kevin, 1 December 2026:
                         // "search icon to within more, and move up to bar"). Parts with nothing else keep the search icon.
-                        if (tab in Views.defaults || sortsFor(tab) != null) HeaderMenu(tab) { searching = true }
+                        if (tab in Views.defaults || sortsFor(tab) != null || shuffleHere != null || Playing.shuffle) HeaderMenu(tab) { searching = true }
                         else TopIcon(KueSettings.Icons.SEARCH, "Search everything") { searching = true }
                         Spacer(Modifier.width(6.dp))
                     })
@@ -1349,6 +1434,20 @@ object Ui {
                 val since = remember(menu) { System.currentTimeMillis() }
                 var n = 0
                 val arrive = { with(Motion) { Modifier.arriving(n++, since) } }
+                // Shuffle, a group of its own (Kevin, 5 December 2026: "the shuffle button should go onto the drop down as
+                // well, separate category than view or sort"). Lit while shuffle is on, when a tap turns it off.
+                val here = shuffleHere
+                if (here != null || Playing.shuffle) {
+                    Words("Play", 13, K.Soft, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
+                    androidx.compose.material3.DropdownMenuItem(
+                        modifier = arrive(),
+                        text = { Words(if (Playing.shuffle) "Shuffle is on" else "Shuffle this list", 15, if (Playing.shuffle) K.Accent else K.Ink, bold = Playing.shuffle) },
+                        leadingIcon = { Sign(Glyph.SHUFFLE, 20.dp, if (Playing.shuffle) K.Accent else K.Ink) },
+                        trailingIcon = { if (Playing.shuffle) Words("Turn off", 12, K.Soft) },
+                        onClick = { menu = false; if (Playing.shuffle) Playing.flipShuffle() else here?.invoke() },
+                    )
+                    androidx.compose.material3.HorizontalDivider(color = K.Edge)
+                }
                 if (tab == Tab.PLAYLISTS) {
                     // Were buttons on the page (Kevin, 5 December 2026: "options from here", as a drop down).
                     val all = Scanner.data.tracks
@@ -2584,25 +2683,28 @@ object Ui {
         val still = Motion.still()
         val scrolled by remember { androidx.compose.runtime.derivedStateOf { if (listState.firstVisibleItemIndex > 0) 10_000 else listState.firstVisibleItemScrollOffset } }
         val density = androidx.compose.ui.platform.LocalDensity.current
-        // Pull down to close (Kevin, 5 December 2026, marked screenshots: no Back or close buttons, a handle at the top, and
-        // pulling down from above the cover closes the page). The page follows the finger and springs back if let go early.
         val scope = rememberCoroutineScope()
-        val pull = remember { androidx.compose.animation.core.Animatable(0f) }
-        val closeAt = with(density) { 120.dp.toPx() }
-        // Buttons arrive one after another (the motion library's no. 13), each just after the one above.
+        // The actions arrive one after another as the page opens (the motion library's no. 13).
         val since = remember(al.key) { System.currentTimeMillis() }
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull.value; alpha = 1f - (pull.value / (closeAt * 4f)).coerceIn(0f, 0.4f) }) {
-        LazyColumn(Modifier.fillMaxSize().nestedScroll(KueSettings.rememberPullToClose(back)), state = listState, contentPadding = PaddingValues(bottom = 20.dp)) {
+        // What the ⋮ menu opened.
+        var info by remember { mutableStateOf(false) }
+        var picking by remember { mutableStateOf(false) }
+        var adding by remember { mutableStateOf(false) }
+        var editingAlbum by remember { mutableStateOf(false) }
+        var matchingAlbum by remember { mutableStateOf(false) }
+        var fixing by remember { mutableStateOf(false) }
+        if (info) AlbumInfo(al) { info = false }
+        if (picking) CoverPicker(al) { picking = false }
+        if (adding) ListUi.AddBox("the album", al.tracks.map { it.id }) { adding = false }
+        if (editingAlbum) FixByHandUi.Page(al.tracks, if (al.tracks.size == 1) null else al.title, "") { editingAlbum = false }
+        if (matchingAlbum) MatchBox(al.tracks) { matchingAlbum = false }
+        // No Back or close: a handle, and pull down to close (Kevin, 5 December 2026, marked screenshots).
+        PullPage(back) { handle, listBox ->
+        Box(Modifier.fillMaxSize().then(listBox)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier.fillMaxWidth().height(44.dp).draggable(
-                            orientation = Orientation.Vertical,
-                            state = rememberDraggableState { d -> scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } },
-                            onDragStopped = { v -> if (pull.value > closeAt || v > 1_500f) back() else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) },
-                        ).semantics { contentDescription = "Pull down to close" },
-                        contentAlignment = Alignment.Center,
-                    ) { Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Soft.copy(alpha = 0.6f))) }
+                    handle()
                     val k = if (still) 0f else (scrolled / with(density) { 260.dp.toPx() }).coerceIn(0f, 1f)
                     // Tap the cover to turn it over for the album's details (the motion library's flip card, 2 December 2026).
                     Motion.FlipCard(
@@ -2628,36 +2730,33 @@ object Ui {
                     val bits = listOfNotNull(al.artist, al.year.takeIf { it > 0 }?.toString(), count(al.tracks.size, "song"))
                     Words(bits.joinToString(" · "), 15, K.Soft, lines = 2, centre = true, modifier = Modifier.clickable { go(Screen.ArtistPage(al.artist)) })
                     Spacer(Modifier.height(16.dp))
-                    Row(with(Motion) { Modifier.arriving(0, since) }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button("Play", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(al.tracks, 0); go(Screen.NowPlaying) }
-                        Button("Shuffle", main = false, glyph = Glyph.SHUFFLE, modifier = Modifier.weight(1f)) { Playing.play(al.tracks, 0, shuffled = true); go(Screen.NowPlaying) }
+                    // One main button, Shuffle as an icon, the rest in ⋮ over the page (Kevin, 5 December 2026: "big text
+                    // buttons should be icons", "drop down menus that you can see over the existing page").
+                    val ctx = LocalContext.current
+                    val allSaved = al.tracks.all { it.id in Offline.saved }
+                    val saving = !allSaved && (Offline.isWaiting(al) || Offline.status.contains(al.tracks.firstOrNull { it.id !in Offline.saved }?.title ?: "\u0000"))
+                    ActionRow(since, onPlay = { Playing.play(al.tracks, 0); go(Screen.NowPlaying) }, onShuffle = { Playing.play(al.tracks, 0, shuffled = true); go(Screen.NowPlaying) }) {
+                        Line("Album info", KueSettings.Icons.INFO) { info = true }
+                        Line("Choose the cover", KueSettings.Icons.DISC) { picking = true }
+                        Line("Add to a playlist", KueSettings.Icons.PLAYLIST) { adding = true }
+                        Line(if (al.tracks.size == 1) "Edit the file" else "Edit the files", KueSettings.Icons.EDIT) { editingAlbum = true }
+                        // Only this album's songs are listened to (Kevin, 2 December 2026: "every song" read as the whole library).
+                        Line(if (al.tracks.size == 1) "Match this song by sound" else "Match these songs by sound", KueSettings.Icons.EQUALISER) { matchingAlbum = true }
+                        when {
+                            allSaved -> Line("Take off this phone", KueSettings.Icons.BIN, below = "Saved on this phone") { Offline.remove(al.tracks) }
+                            saving -> Line("Saving to phone", KueSettings.Icons.PHONE, below = al.tracks.count { it.id in Offline.saved }.toString() + " of " + al.tracks.size, lit = true, keepOpen = true) {}
+                            else -> Line("Save to phone", KueSettings.Icons.PHONE) { Offline.save(ctx, al.tracks) }
+                        }
+                        if (Fixer.canFix(al)) Line("Fix the files", KueSettings.Icons.TICK) { fixing = true }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    var info by remember { mutableStateOf(false) }
-                    Button("Album info", main = false, icon = KueSettings.Icons.INFO, modifier = with(Motion) { Modifier.fillMaxWidth().arriving(1, since) }) { info = true }
-                    if (info) AlbumInfo(al) { info = false }
-                    Spacer(Modifier.height(12.dp))
-                    var picking by remember { mutableStateOf(false) }
-                    Button("Choose the cover", main = false, icon = KueSettings.Icons.DISC, modifier = with(Motion) { Modifier.fillMaxWidth().arriving(2, since) }) { picking = true }
-                    if (picking) CoverPicker(al) { picking = false }
-                    Spacer(Modifier.height(12.dp))
-                    var adding by remember { mutableStateOf(false) }
-                    Button("Add to a playlist", main = false, icon = KueSettings.Icons.PLAYLIST, modifier = with(Motion) { Modifier.fillMaxWidth().arriving(3, since) }) { adding = true }
-                    if (adding) ListUi.AddBox("the album", al.tracks.map { it.id }) { adding = false }
-                    Spacer(Modifier.height(12.dp))
-                    var editingAlbum by remember { mutableStateOf(false) }
-                    Button("Edit file", main = false, icon = KueSettings.Icons.EDIT, modifier = with(Motion) { Modifier.fillMaxWidth().arriving(4, since) }) { editingAlbum = true }
-                    if (editingAlbum) FixByHandUi.Page(al.tracks, if (al.tracks.size == 1) null else al.title, "") { editingAlbum = false }
-                    Spacer(Modifier.height(12.dp))
-                    var matchingAlbum by remember { mutableStateOf(false) }
-                    // Only this album's songs are listened to (Kevin, 2 December 2026: "every song" read as the whole library).
-                    Button(if (al.tracks.size == 1) "Match this song by sound" else "Match this album's songs by sound", main = false, icon = KueSettings.Icons.EQUALISER, modifier = with(Motion) { Modifier.fillMaxWidth().arriving(5, since) }) { matchingAlbum = true }
-                    if (matchingAlbum) MatchBox(al.tracks) { matchingAlbum = false }
-                    Spacer(Modifier.height(12.dp))
-                    SaveToPhone(al)
-                    if (Fixer.canFix(al)) {
+                    if (saving) {
+                        Spacer(Modifier.height(10.dp))
+                        Words("Saving to phone · " + al.tracks.count { it.id in Offline.saved } + " of " + al.tracks.size, 14, K.Accent, centre = true)
+                    }
+                    val fixRunning = Fixer.running && (Fixer.isWaiting(al) || Fixer.status.contains(al.title))
+                    if (fixing || fixRunning) {
                         Spacer(Modifier.height(12.dp))
-                        FixFiles(listOf(al))
+                        FixFiles(listOf(al), startSure = true) { fixing = false }
                     }
                 }
             }
@@ -2674,20 +2773,21 @@ object Ui {
                 }
             }
         }
-        // The slim bar: back, a small cover and the album's name, fading in once the big header has mostly gone.
+        // The slim bar: a small cover and the album's name, fading in once the big header has mostly gone. No Back (Kevin,
+        // 5 December 2026); a tap on it goes back to the top, where the handle is.
         val bar = if (still) (if (scrolled > with(density) { 380.dp.toPx() }) 1f else 0f) else ((scrolled - with(density) { 300.dp.toPx() }) / with(density) { 120.dp.toPx() }).coerceIn(0f, 1f)
         if (bar > 0f) Row(
             // Solid from the start, sliding down from the top (Kevin, 2 December 2026: half see-through over the buttons).
             Modifier.fillMaxWidth().graphicsLayer { translationY = -size.height * (1f - bar) }.background(K.Page)
                 .drawBehind { drawLine(K.Edge, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }
+                .clickable(onClickLabel = "Back to the top") { scope.launch { listState.animateScrollToItem(0) } }
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RoundButton(Glyph.BACK, "Back", onClick = back)
-            Spacer(Modifier.width(12.dp))
             Cover(Scanner.artFor(al), Modifier.size(40.dp), corner = 8.dp, glyphSize = 20.dp)
             Spacer(Modifier.width(12.dp))
             Words(al.title, 16, bold = true, lines = 2, modifier = Modifier.weight(1f))
+        }
         }
         }
     }
@@ -2953,9 +3053,10 @@ object Ui {
      * details into the files in the Drive.
      */
     @Composable
-    private fun FixFiles(albums: List<Album>, label: String = "Fix the files", main: Boolean = false) {
+    private fun FixFiles(albums: List<Album>, label: String = "Fix the files", main: Boolean = false, startSure: Boolean = false, onDone: () -> Unit = {}) {
         val context = LocalContext.current
-        var sure by remember { mutableStateOf(false) }
+        // Started from a ⋮ menu, it opens at "are you sure" (5 December 2026).
+        var sure by remember { mutableStateOf(startSure) }
         val todo = albums.filter { Fixer.hasWork(it) }
         val songs = todo.sumOf { al -> Fixer.toDo(al).size }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2972,8 +3073,9 @@ object Ui {
                         Button("Fix them", modifier = Modifier.weight(1f)) {
                             sure = false
                             Fixer.fix(context, todo)
+                            onDone()
                         }
-                        Button("Cancel", main = false, modifier = Modifier.weight(1f)) { sure = false }
+                        Button("Cancel", main = false, modifier = Modifier.weight(1f)) { sure = false; onDone() }
                     }
                 }
             }
@@ -3105,10 +3207,16 @@ object Ui {
         val scrolled by remember { androidx.compose.runtime.derivedStateOf { if (gridState.firstVisibleItemIndex > 0) 10_000 else gridState.firstVisibleItemScrollOffset } }
         val density = androidx.compose.ui.platform.LocalDensity.current
         val photo = Scanner.artistPicture(a.name) ?: a.albums.firstNotNullOfOrNull { Scanner.artFor(it) }
-        Box(Modifier.fillMaxSize()) {
+        val scope = rememberCoroutineScope()
+        val since = remember(a.name) { System.currentTimeMillis() }
+        var adding by remember { mutableStateOf(false) }
+        if (adding) ListUi.AddBox(a.name, all.map { it.id }) { adding = false }
+        // No Back or close: a handle, and pull down to close (Kevin, 5 December 2026).
+        PullPage(back) { handle, listBox ->
+        Box(Modifier.fillMaxSize().then(listBox)) {
         AlbumGrid(a.albums, go, state = gridState) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TopBack(back)
+                handle()
                 // Their photo when one was found (Kevin, 25 November 2026), round, beside their name.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val k = if (still) 0f else (scrolled / with(density) { 160.dp.toPx() }).coerceIn(0f, 1f)
@@ -3119,41 +3227,44 @@ object Ui {
                         Words(count(a.albums.size, "album") + " · " + count(a.songCount, "song"), 15, K.Soft)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(all, 0); go(Screen.NowPlaying) }
-                    Button("Shuffle", main = false, glyph = Glyph.SHUFFLE, modifier = Modifier.weight(1f)) { Playing.play(all, 0, shuffled = true); go(Screen.NowPlaying) }
+                // Play, Shuffle as an icon, the rest in ⋮ (Kevin, 5 December 2026).
+                val ctx = LocalContext.current
+                ActionRow(since, onPlay = { Playing.play(all, 0); go(Screen.NowPlaying) }, onShuffle = { Playing.play(all, 0, shuffled = true); go(Screen.NowPlaying) }, playLabel = "Play all") {
+                    Line("Add all to a playlist", KueSettings.Icons.PLAYLIST) { adding = true }
+                    val kept = all.isNotEmpty() && all.all { it.id in Offline.saved }
+                    if (kept) Line("Take off this phone", KueSettings.Icons.BIN, below = "All saved on this phone") { Offline.remove(all) }
+                    else Line("Save all to phone", KueSettings.Icons.PHONE, below = all.count { it.id in Offline.saved }.toString() + " of " + all.size + " on this phone") { Offline.save(ctx, all) }
                 }
                 Spacer(Modifier.height(4.dp))
             }
         }
-        // The slim bar: back, their small photo and name, once the big header has mostly gone.
+        // The slim bar: their small photo and name, once the big header has mostly gone; a tap goes back to the top.
         val bar = if (still) (if (scrolled > with(density) { 240.dp.toPx() }) 1f else 0f) else ((scrolled - with(density) { 180.dp.toPx() }) / with(density) { 100.dp.toPx() }).coerceIn(0f, 1f)
         if (bar > 0f) Row(
             // Solid from the start, sliding down from the top (Kevin, 2 December 2026: half see-through over the buttons).
             Modifier.fillMaxWidth().graphicsLayer { translationY = -size.height * (1f - bar) }.background(K.Page)
                 .drawBehind { drawLine(K.Edge, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }
+                .clickable(onClickLabel = "Back to the top") { scope.launch { gridState.animateScrollToItem(0) } }
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RoundButton(Glyph.BACK, "Back", onClick = back)
-            Spacer(Modifier.width(12.dp))
             Cover(photo, Modifier.size(40.dp), glyphSize = 20.dp, glyph = Glyph.PERSON, round = true)
             Spacer(Modifier.width(12.dp))
             Words(a.name, 16, bold = true, lines = 2, modifier = Modifier.weight(1f))
+        }
         }
         }
     }
 
     @Composable
     private fun FolderPage(s: Screen.FolderPage, data: LibraryData, back: () -> Unit, go: (Screen) -> Unit) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundButton(Glyph.BACK, "Back", onClick = back)
-                Spacer(Modifier.width(14.dp))
-                Words(s.name, 20, bold = true, modifier = Modifier.weight(1f))
-                CloseAll()
+        // No Back or close: a handle, and pull down to close (Kevin, 5 December 2026).
+        PullPage(back) { handle, listBox ->
+            Column(Modifier.fillMaxSize()) {
+                handle()
+                Words(s.name, 20, bold = true, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp))
+                Box(Modifier.weight(1f).then(listBox)) { FolderList(s.id, data, go) }
             }
-            Box(Modifier.weight(1f)) { FolderList(s.id, data, go) }
         }
     }
 

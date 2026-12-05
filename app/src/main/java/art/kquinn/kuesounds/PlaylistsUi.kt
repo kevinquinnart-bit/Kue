@@ -309,9 +309,11 @@ object ListUi {
         val scope = rememberCoroutineScope()
         val p = remember(Sync.entries, id) { Playlists.get(id) }
         if (p == null) {
-            Column(Modifier.fillMaxSize().padding(20.dp)) {
-                Ui.RoundButton(Glyph.BACK, "Back", onClick = back)
-                Ui.Words("This playlist has been deleted.", 17, K.Soft)
+            Ui.PullPage(back) { handle, _ ->
+                Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                    handle()
+                    Ui.Words("This playlist has been deleted.", 17, K.Soft)
+                }
             }
             return
         }
@@ -330,37 +332,43 @@ object ListUi {
                 saved = if (ok) "Saved as a playlist file." else "The file couldn't be written."
             }
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val since = remember(id) { System.currentTimeMillis() }
+        // No Back or close: a handle, and pull down to close (Kevin, 5 December 2026).
+        Ui.PullPage(back) { handle, listBox ->
+        LazyColumn(Modifier.fillMaxSize().then(listBox), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
                 Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Ui.TopBack(back)
+                    handle()
                     Ui.Words(p.name, 24, bold = true, lines = 2, modifier = Modifier.clickable { renaming = p.name })
-                    Ui.Words(songs.size.toString() + (if (songs.size == 1) " song" else " songs") + " · tap the name to rename · hold a song to move or remove it", 13, K.Soft, lines = 2)
-                    if (songs.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Ui.Button("Play", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(songs, 0); go?.invoke(Screen.NowPlaying) }
-                        Ui.Button("Shuffle", main = false, glyph = Glyph.SHUFFLE, modifier = Modifier.weight(1f)) { Playing.play(songs, 0, shuffled = true); go?.invoke(Screen.NowPlaying) }
-                    }
-                    // Keep this playlist on the phone; songs added later are saved too (Kevin, 26 November 2026).
-                    if (songs.isNotEmpty()) {
-                        val kept = id in Offline.keepLists
-                        val onPhone = songs.count { it.id in Offline.saved }
-                        Ui.Button(
-                            if (kept) "Kept on this device · $onPhone of ${songs.size}" else "Keep on this device",
-                            main = false, icon = if (kept) KueSettings.Icons.TICK else KueSettings.Icons.PHONE, modifier = Modifier.fillMaxWidth(),
-                        ) { Offline.setKeepList(context, id, !kept) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Ui.Button("Save as a file", main = false, modifier = Modifier.weight(1f)) { sendOut.launch(p.name + ".m3u8") }
-                        Ui.Button(if (sure) "Yes, delete it" else "Delete", main = false, modifier = Modifier.weight(1f)) {
-                            if (sure) { Playlists.delete(id); back() } else sure = true
+                    Ui.Words(songs.size.toString() + (if (songs.size == 1) " song" else " songs") + " · hold a song to move or remove it", 13, K.Soft, lines = 2)
+                    // Play, Shuffle as an icon, everything else in ⋮ over the page (Kevin, 5 December 2026).
+                    val repeats = remember(p, byId) { Smart.withoutRepeats(p.ids, byId) }
+                    val has = songs.isNotEmpty()
+                    Ui.ActionRow(
+                        since,
+                        onPlay = if (has) ({ Playing.play(songs, 0); go?.invoke(Screen.NowPlaying) }) else null,
+                        onShuffle = if (has) ({ Playing.play(songs, 0, shuffled = true); go?.invoke(Screen.NowPlaying) }) else null,
+                    ) {
+                        Line("Rename", KueSettings.Icons.EDIT) { renaming = p.name }
+                        // Keep this playlist on the phone; songs added later are saved too (Kevin, 26 November 2026).
+                        if (has) {
+                            val kept = id in Offline.keepLists
+                            val onPhone = songs.count { it.id in Offline.saved }
+                            Line(if (kept) "Kept on this device" else "Keep on this device", if (kept) KueSettings.Icons.TICK else KueSettings.Icons.PHONE, below = "$onPhone of ${songs.size} on this phone", lit = kept) { Offline.setKeepList(context, id, !kept) }
                         }
+                        Line("Save as a file", KueSettings.Icons.OPEN) { sendOut.launch(p.name + ".m3u8") }
+                        // The same song in it more than once (Kevin, 26 November 2026: duplicates within playlists too).
+                        if (repeats.second > 0) Line("Take out " + repeats.second + (if (repeats.second == 1) " repeat" else " repeats"), KueSettings.Icons.CROSS) {
+                            Playlists.save(p.copy(ids = repeats.first)); saved = "Each song is in it once now."
+                        }
+                        Line("Delete the playlist", KueSettings.Icons.BIN) { sure = true }
+                    }
+                    // Asked once more on the page before it goes.
+                    if (sure) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Ui.Button("Yes, delete it", modifier = Modifier.weight(1f)) { Playlists.delete(id); back() }
+                        Ui.Button("Keep it", main = false, modifier = Modifier.weight(1f)) { sure = false }
                     }
                     if (saved.isNotEmpty()) Ui.Words(saved, 14, K.Accent)
-                    // The same song in it more than once (Kevin, 26 November 2026: duplicates within playlists too).
-                    val repeats = remember(p, byId) { Smart.withoutRepeats(p.ids, byId) }
-                    if (repeats.second > 0) Ui.Button(
-                        "Take out " + repeats.second + (if (repeats.second == 1) " repeat" else " repeats"), main = false, icon = KueSettings.Icons.CROSS, modifier = Modifier.fillMaxWidth(),
-                    ) { Playlists.save(p.copy(ids = repeats.first)); saved = "Each song is in it once now." }
                     if (missing.isNotEmpty()) {
                         Ui.Words(missing.size.toString() + " songs in the file aren't in your music, so were left out:", 15, K.Accent, lines = 2)
                         Ui.Words(missing.take(40).joinToString("\n") + if (missing.size > 40) "\n…and " + (missing.size - 40) + " more" else "", 14, K.Soft, lines = 45)
@@ -414,6 +422,7 @@ object ListUi {
                     }
                 }
             }
+        }
         }
         if (holding >= 0) {
             val at = holding
