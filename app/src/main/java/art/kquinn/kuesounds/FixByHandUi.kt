@@ -245,9 +245,12 @@ object FixByHandUi {
             if (Google.canEdit) go() else Fixer.askPermission { go() }
         }
 
-        // A suggestion (Check one at a time) is put in as soon as the file has been read, to keep or change.
+        // A suggestion (Check one at a time) is put in as soon as the file has been read, to keep or change. Keyed on the
+        // suggestion too: the page opens before the suggestion arrives, and when the file was read first the suggestion
+        // was never put in (Kevin, 5 December 2026: Boys From The County Mayo said "found on Heart Strings, the changes are
+        // in yellow" with nothing in yellow, the old album and year, and "Tap the cover to change it.").
         var suggested by remember { mutableStateOf(false) }
-        LaunchedEffect(read != null) {
+        LaunchedEffect(read != null, suggest) {
             if (read != null && suggest != null && !suggested) {
                 suggested = true
                 use(suggest)
