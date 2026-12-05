@@ -1345,8 +1345,40 @@ object Ui {
         Box {
             TopIcon(KueSettings.Icons.MORE, "Search, view, select and sort", on = menu) { menu = true }
             androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(K.Panel)) {
+                // Each line arrives just after the one above as the menu drops (the motion library's no. 13).
+                val since = remember(menu) { System.currentTimeMillis() }
+                var n = 0
+                val arrive = { with(Motion) { Modifier.arriving(n++, since) } }
+                if (tab == Tab.PLAYLISTS) {
+                    // Were buttons on the page (Kevin, 5 December 2026: "options from here", as a drop down).
+                    val all = Scanner.data.tracks
+                    val ctx = LocalContext.current
+                    androidx.compose.material3.DropdownMenuItem(
+                        modifier = arrive(), text = { Words("New playlist", 15) },
+                        leadingIcon = { KueSettings.Icon(KueSettings.Icons.PLAYLIST, 20.dp, K.Accent, SongIcons.lineFor(KueSettings.Icons.PLAYLIST, 2f)) },
+                        onClick = { menu = false; ListUi.asked = "new" },
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        modifier = arrive(), text = { Words(if (ListUi.busy) "Reading…" else "Import playlist", 15) },
+                        leadingIcon = { KueSettings.Icon(KueSettings.Icons.OPEN, 20.dp, K.Ink, 2f) },
+                        onClick = { menu = false; ListUi.asked = "import" },
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        modifier = arrive(), text = { Column { Words("Shuffle all my music", 15); Words(String.format("%,d", all.size) + " songs", 12, K.Soft) } },
+                        leadingIcon = { Sign(Glyph.SHUFFLE, 20.dp, K.Ink) },
+                        onClick = { menu = false; Playing.play(all, 0, shuffled = true) },
+                    )
+                    val kept = Offline.keepAll
+                    androidx.compose.material3.DropdownMenuItem(
+                        modifier = arrive(),
+                        text = { Column { Words(if (kept) "Kept on device" else "Keep all on device", 15, if (kept) K.Accent else K.Ink); Words(String.format("%,d", all.count { it.id in Offline.saved }) + " on this phone", 12, K.Soft) } },
+                        leadingIcon = { KueSettings.Icon(if (kept) KueSettings.Icons.TICK else KueSettings.Icons.PHONE, 20.dp, if (kept) K.Accent else K.Ink, 2f) },
+                        onClick = { menu = false; Offline.setKeepAll(ctx, !kept) },
+                    )
+                    androidx.compose.material3.HorizontalDivider(color = K.Edge)
+                }
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Words("Search", 15) },
+                    modifier = arrive(), text = { Words("Search", 15) },
                     leadingIcon = { KueSettings.Icon(KueSettings.Icons.SEARCH, 20.dp, K.Ink, 2f) },
                     onClick = { menu = false; onSearch() },
                 )
@@ -3231,12 +3263,12 @@ object Ui {
             }.graphicsLayer { translationY = pull.coerceAtLeast(0f) },
         ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RoundButton(Glyph.DOWN, "Close", onClick = close)
-                Words(if (Playing.album.isNotEmpty()) "Playing from " + Playing.album else "", 14, K.Soft, modifier = Modifier.weight(1f).padding(horizontal = 12.dp), centre = true)
-                // The cross stops the music and closes the player, like swiping the mini player away (Kevin, 29 November
-                // 2026: "remove i and replace with cancel X"). Song info is in the row of icons under the song's name.
-                RoundButton(Glyph.CLOSE, "Stop and close") { Playing.stopAll(); close() }
+            // A handle in place of the close and stop buttons (Kevin, 5 December 2026, marked screenshot: "pull down to
+            // minimise"). Pulling down anywhere already shrinks the player to the mini player; Stop and close is in ⋯.
+            Column(Modifier.fillMaxWidth().semantics { contentDescription = "Pull down to make the player small" }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Soft.copy(alpha = 0.6f)))
+                Spacer(Modifier.height(10.dp))
+                Words(if (Playing.album.isNotEmpty()) "Playing from " + Playing.album else "", 14, K.Soft, modifier = Modifier.padding(horizontal = 12.dp), centre = true)
             }
             // The cover as big as the space allows and never bigger, so it can't cover "Playing from" above it or the
             // song's name below (Kevin, 25 November 2026: the square ran over both on a shorter screen). A swipe left
@@ -3357,6 +3389,8 @@ object Ui {
                                 androidx.media3.cast.MediaRouteButton(Modifier.matchParentSize().alpha(0f))
                             }
                             line(if (soundOn) "Sound: on" else "Sound", KueSettings.Icons.EQUALISER, null, soundOn, false) { tool = "sound" }
+                            // Was the cross at the top right (Kevin, 5 December 2026: crossed out on the screenshot).
+                            line("Stop and close", null, Glyph.CLOSE, false, false) { Playing.stopAll(); close() }
                             // Sleep goes round off, timers and end of song with each tap, so the list stays open.
                             val sleepWords = when {
                                 Playing.sleepAtEnd -> "Sleep: at the end of this song"

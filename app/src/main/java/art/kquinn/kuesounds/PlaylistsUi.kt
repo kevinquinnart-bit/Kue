@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,12 @@ import kotlinx.coroutines.withContext
 
 /** The playlist screens: the Playlists tab, a playlist, and the box for adding songs to one. */
 object ListUi {
+    /** "new" or "import", asked from the header's ⋯ menu; the Playlists tab acts on it. */
+    var asked by mutableStateOf<String?>(null)
+
+    /** A playlist file being read in. */
+    var busy by mutableStateOf(false)
+
     /** What a playlist brought in from another player left out, for its page to say. Kept until KueSounds closes. */
     private val leftOut = HashMap<String, List<String>>()
 
@@ -74,8 +81,15 @@ object ListUi {
         val lists = remember(Sync.entries) { Playlists.all() }
         var naming by remember { mutableStateOf<String?>(null) }
         var note by remember { mutableStateOf("") }
-        var busy by remember { mutableStateOf(false) }
         var choosing by remember { mutableStateOf(false) }
+        // Asked from the header's ⋯ (Kevin, 5 December 2026: New playlist and Import playlist moved into it).
+        LaunchedEffect(asked) {
+            when (asked) {
+                "new" -> naming = ""
+                "import" -> if (!busy) choosing = true
+            }
+            asked = null
+        }
         val bringIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
             busy = true
@@ -108,31 +122,9 @@ object ListUi {
             modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item(span = full) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Ui.Button("New playlist", modifier = Modifier.weight(1f)) { naming = "" }
-                    Ui.Button(if (busy) "Reading…" else "Bring one in", main = false, modifier = Modifier.weight(1f)) { if (!busy) choosing = true }
-                }
-            }
-            // All my music, as one list to play or to keep on the phone whole (Kevin, 26 November 2026).
-            item(span = full) {
-                val all = Scanner.data.tracks
-                val onPhone = all.count { it.id in Offline.saved }
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Ui.Words("All my music", 18, bold = true)
-                    Ui.Words(String.format("%,d", all.size) + " songs · " + String.format("%,d", onPhone) + " on this phone", 13, K.Soft)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Ui.Button("Shuffle", glyph = Glyph.SHUFFLE, modifier = Modifier.weight(1f)) { Playing.play(all, 0, shuffled = true) }
-                        val ctx = LocalContext.current
-                        Ui.Button(if (Offline.keepAll) "Kept on device" else "Keep on device", main = false, icon = if (Offline.keepAll) KueSettings.Icons.TICK else KueSettings.Icons.PHONE, modifier = Modifier.weight(1f)) {
-                            Offline.setKeepAll(ctx, !Offline.keepAll)
-                        }
-                    }
-                }
-            }
+            // New playlist, Import playlist, Shuffle all my music and Keep on device are in the header's ⋯ (Kevin, 5
+            // December 2026: "options from here", "options as motion drop down").
+            if (busy) item(span = full) { Ui.Words("Reading the playlist…", 14, K.Soft) }
             // Made for you: mixes KueSounds makes from your music by itself (Kevin, 26 November 2026: "auto create").
             item(span = full) {
                 val favs = remember(Sync.entries) { Sync.favouriteIds() }
