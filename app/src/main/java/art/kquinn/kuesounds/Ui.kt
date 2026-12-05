@@ -1628,7 +1628,7 @@ object Ui {
             LaunchedEffect(selectAskedFor) { if (selectAskedFor == tab) { chosen = emptySet(); selectAskedFor = null } }
             if (now == null) ListTools(tab) { Playing.play(sorted, 0, shuffled = true) }
             else SelectBar(sorted, now) { chosen = it }
-            Box(Modifier.weight(1f)) { SongList(sorted, go, Views.layout(tab), chosen) { id -> chosen = chosen?.let { if (id in it) it - id else it + id } } }
+            Box(Modifier.weight(1f)) { SongList(sorted, go, Views.layout(tab), chosen, Views.sortOf(tab)) { id -> chosen = chosen?.let { if (id in it) it - id else it + id } } }
         }
     }
 
@@ -1849,16 +1849,24 @@ object Ui {
     private fun count(n: Int, word: String): String = String.format("%,d", n) + " " + word + if (n == 1) "" else "s"
 
     @Composable
-    private fun SongList(songs: List<Track>, go: (Screen) -> Unit, layout: Views.Layout = Views.Layout.LIST, chosen: Set<String>? = null, onChoose: (String) -> Unit = {}) {
+    private fun SongList(songs: List<Track>, go: (Screen) -> Unit, layout: Views.Layout = Views.Layout.LIST, chosen: Set<String>? = null, sortedBy: Int = 0, onChoose: (String) -> Unit = {}) {
         // A tap plays and opens the full player (Kevin, 29 November 2026: "tap opens full player"); a hold or the ⋮ gives the song's every action (see SongBox).
         var held by remember { mutableStateOf<Track?>(null) }
         val playing = Playing.currentId
-        val things = remember(songs, playing) {
+        val things = remember(songs, playing, sortedBy) {
             songs.mapIndexed { i, t ->
                 // A song that came out as a single shows its single's cover and says so; the rest show their album's
                 // (Kevin, 25 November 2026: Singles is part of Songs now).
                 val single = t.id in Scanner.data.singleTitles
-                Item(t.id, t.title, listOf(t.artist, if (single) "single" else t.album).filter { it.isNotBlank() }.joinToString(" · "), Glyph.NOTE,
+                // The line under each song shows what the list is sorted by (Kevin, 5 December 2026: sorted by album
+                // didn't look sorted, as a song from a single said "single" in place of the album it's sorted by).
+                val second = when (sortedBy) {
+                    2 -> t.album
+                    3 -> if (t.year > 0) t.year.toString() else "Year not known"
+                    4 -> if (t.durationMs > 0) Library.clock(t.durationMs) else "Length not known"
+                    else -> if (single) "single" else t.album
+                }
+                Item(t.id, t.title, listOf(t.artist, second).filter { it.isNotBlank() }.joinToString(" · "), Glyph.NOTE,
                     { (if (single) Scanner.singleArtFor(t) else null) ?: Scanner.artForTrack(t) ?: Scanner.singleArtFor(t) }, highlight = t.id == playing, onHold = { held = t }) { Playing.play(songs, i); go(Screen.NowPlaying) }
             }
         }
@@ -1867,28 +1875,97 @@ object Ui {
     }
 
     /**
-     * A hold menu: the name of what was held and a line under it, with the one close cross on the right, then its
-     * choices. Scrolls on a small phone. No Cancel button at the foot (Kevin, 29 November 2026: "condense"): the cross,
-     * a tap outside or a pull down closes it.
+     * A sheet that slides up from the bottom of the screen over the page (Kevin, 5 December 2026: a song's ⋮ "in another
+     * app ... I expect our app to be a lot more polished"). It rises with a spring, the page behind dims, and a tap above
+     * it, a pull down on its handle or a pull down past the top of what's in it sends it back down. [content] is given the
+     * way to close it with the sheet sliding away. Scrolls when taller than nine tenths of the screen.
+     */
+    @Composable
+    internal fun Sheet(onClose: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.(close: () -> Unit) -> Unit) {
+        val scope = rememberCoroutineScope()
+        val still = Motion.still()
+        val drop = remember { androidx.compose.animation.core.Animatable(if (still) 0f else 2400f) }
+        var closing by remember { mutableStateOf(false) }
+        val close: () -> Unit = {
+            if (!closing) {
+                closing = true
+                scope.launch {
+                    if (!still) drop.animateTo(2400f, androidx.compose.animation.core.tween(200))
+                    onClose()
+                }
+            }
+        }
+        LaunchedEffect(Unit) { if (!still) drop.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f)) }
+        val tallest = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp
+        Dialog(onDismissRequest = close, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(
+                Modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = close),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = tallest).graphicsLayer { translationY = drop.value }
+                        .clip(shape).background(K.Panel.copy(alpha = 1f)).border(1.dp, K.Edge, shape)
+                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
+                        .nestedScroll(KueSettings.rememberPullToClose(close))
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                        .padding(start = 18.dp, end = 18.dp, bottom = 22.dp),
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth().height(30.dp).draggable(
+                            orientation = Orientation.Vertical,
+                            state = rememberDraggableState { d -> scope.launch { drop.snapTo((drop.value + d).coerceAtLeast(0f)) } },
+                            onDragStopped = { v -> if (drop.value > 160f || v > 1_500f) close() else drop.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) },
+                        ).semantics { contentDescription = "Pull down to close" },
+                        contentAlignment = Alignment.Center,
+                    ) { Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Soft.copy(alpha = 0.6f))) }
+                    content(close)
+                }
+            }
+        }
+    }
+
+    /** One line on a sheet: an icon and its name, arriving just after the line above (the motion library's no. 13). */
+    @Composable
+    private fun SheetLine(label: String, at: Int, since: Long, icon: String? = null, glyph: Glyph? = null, below: String = "", lit: Boolean = false, onClick: () -> Unit) {
+        val c = if (lit) K.Accent else K.Ink
+        Row(
+            with(Motion) { Modifier.arriving(at, since) }.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                if (icon != null) KueSettings.Icon(icon, 22.dp, c, SongIcons.lineFor(icon, 2f)) else if (glyph != null) Sign(glyph, 22.dp, c)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Words(label, 16, c)
+                if (below.isNotEmpty()) Words(below, 12, K.Soft)
+            }
+        }
+    }
+
+    /** One of a sheet's quick actions: a round icon with a short word under it. */
+    @Composable
+    private fun QuickAction(label: String, at: Int, since: Long, icon: String? = null, glyph: Glyph? = null, lit: Boolean = false, onClick: () -> Unit) {
+        Column(with(Motion) { Modifier.arriving(at, since) }.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            IconCircle(label, 52.dp, glyph = glyph, icon = icon, lit = lit, onClick = onClick)
+            Words(label, 12, if (lit) K.Accent else K.Soft, centre = true, lines = 1)
+        }
+    }
+
+    /**
+     * A hold menu: a sheet from the bottom with the name of what was held and a line under it, then its choices. No
+     * close cross (Kevin, 5 December 2026): a tap above it or a pull down closes it.
      */
     @Composable
     internal fun HoldBox(title: String, below: String, onClose: () -> Unit, choices: @Composable () -> Unit) {
-        Dialog(onDismissRequest = onClose) {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                PullBar(onClose)
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Words(title, 18, bold = true, lines = 2)
-                        if (below.isNotEmpty()) Words(below, 14, K.Soft)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    RoundButton(Glyph.CLOSE, "Close", 40.dp, onClose)
-                }
-                choices()
+        Sheet(onClose) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Words(title, 18, bold = true, lines = 2)
+                if (below.isNotEmpty()) Words(below, 14, K.Soft, lines = 2)
             }
+            Spacer(Modifier.height(14.dp))
+            choices()
         }
     }
 
@@ -1961,30 +2038,52 @@ object Ui {
             "delete" -> DeleteFiles(listOf(t), t.title, onClose)
             "ring" -> RingtoneBox(t, onClose)
             "cover" -> Scanner.albumOf(t)?.let { CoverPicker(it, onClose) } ?: onClose()
-            else -> HoldBox(t.title, listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), onClose) {
-                // One row of icon squares, the same as on albums (Kevin, 29 November 2026: "condense"). Song info and
-                // edit is the yellow one: everything about the song and its file.
+            // A sheet from the bottom (Kevin, 5 December 2026, showing another app's song menu: "I expect our app to be a lot
+            // more polished"): the song with its cover and a heart, four quick actions as round icons, then the rest as
+            // lines, each arriving just after the one above.
+            else -> Sheet(onClose) { close ->
                 val context = LocalContext.current
+                val since = remember { System.currentTimeMillis() }
                 val fav = Sync.isFavourite(t.id)
+                val kept = t.id in Offline.saved
                 val album = if (go != null) Scanner.view.albums.firstOrNull { al -> al.tracks.any { it.id == t.id } } else null
                 val artist = album?.artist ?: t.artist
                 val hasArtist = go != null && Scanner.view.artists.any { it.name == artist }
-                Tiles(buildList {
-                    add(Tile("Song info and edit", KueSettings.Icons.INFO, main = true, short = "Info") { doing = "info" })
-                    addAll(commonTiles(context, listOf(t), { doing = "add" }, onClose))
-                    add(Tile(if (fav) "Take out of favourites" else "Favourite", glyph = if (fav) Glyph.HEART_FULL else Glyph.HEART, on = fav, short = "Favourite") { Sync.flipFavourite(t.id); onClose() })
-                    if (album != null && go != null) add(Tile("Album", SongIcons.ALBUM) { onClose(); go(Screen.AlbumPage(album.key)) })
-                    if (hasArtist && go != null) add(Tile("Artist", KueSettings.Icons.PERSON) { onClose(); go(Screen.ArtistPage(artist)) })
-                    // This song, then songs from your music that go with it.
-                    add(Tile("Mix: this song, then ones like it", KueSettings.Icons.SHUFFLE, short = "Mix") {
-                        Playing.play(listOf(t) + Smart.suggest(listOf(t), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
-                        onClose()
-                        // The player opens full screen with it (Kevin, 3 December 2026).
-                        go?.invoke(Screen.NowPlaying)
-                    })
-                    add(Tile("Ringtone", KueSettings.Icons.RING) { doing = "ring" })
-                    add(Tile("Delete file", KueSettings.Icons.BIN, short = "Delete") { doing = "delete" })
-                })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Cover(Scanner.artForTrack(t) ?: Scanner.singleArtFor(t), Modifier.size(60.dp), corner = 10.dp, glyphSize = 26.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Words(t.title, 17, bold = true, lines = 2)
+                        Words(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 13, K.Soft, lines = 2)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    IconCircle(if (fav) "Take out of favourites" else "Add to favourites", 44.dp, glyph = if (fav) Glyph.HEART_FULL else Glyph.HEART, lit = fav) { Sync.flipFavourite(t.id) }
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    QuickAction("Play next", 0, since, icon = KueSettings.Icons.PLAY_NEXT) { Playing.playNext(listOf(t)); upNextSaid(context, "Plays after this song."); close() }
+                    QuickAction("Up next", 1, since, icon = KueSettings.Icons.QUEUE) { Playing.addToQueue(listOf(t)); upNextSaid(context, "Added to the end of Up next."); close() }
+                    QuickAction("Playlist", 2, since, icon = KueSettings.Icons.PLAYLIST) { doing = "add" }
+                    QuickAction(if (kept) "On phone" else "Keep", 3, since, icon = KueSettings.Icons.PHONE, lit = kept) {
+                        if (kept) { Offline.remove(listOf(t)); upNextSaid(context, "Taken off this device.") } else { Offline.save(context, listOf(t)); upNextSaid(context, "Being kept on this device.") }
+                        close()
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                androidx.compose.material3.HorizontalDivider(color = K.Edge)
+                Spacer(Modifier.height(6.dp))
+                var n = 4
+                SheetLine("Song info and edit", n++, since, icon = KueSettings.Icons.INFO, below = "Everything in the file, to change") { doing = "info" }
+                if (album != null && go != null) SheetLine("Go to the album", n++, since, icon = SongIcons.ALBUM, below = album.title) { onClose(); go(Screen.AlbumPage(album.key)) }
+                if (hasArtist && go != null) SheetLine("Go to the artist", n++, since, icon = KueSettings.Icons.PERSON, below = artist) { onClose(); go(Screen.ArtistPage(artist)) }
+                // This song, then songs from your music that go with it; the player opens full screen (3 December 2026).
+                SheetLine("Mix: this song, then ones like it", n++, since, icon = KueSettings.Icons.SHUFFLE) {
+                    Playing.play(listOf(t) + Smart.suggest(listOf(t), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
+                    onClose()
+                    go?.invoke(Screen.NowPlaying)
+                }
+                SheetLine("Set as ringtone", n++, since, icon = KueSettings.Icons.RING) { doing = "ring" }
+                SheetLine("Delete the file", n++, since, icon = KueSettings.Icons.BIN) { doing = "delete" }
             }
         }
     }
