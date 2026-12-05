@@ -67,6 +67,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -2549,12 +2552,25 @@ object Ui {
         val still = Motion.still()
         val scrolled by remember { androidx.compose.runtime.derivedStateOf { if (listState.firstVisibleItemIndex > 0) 10_000 else listState.firstVisibleItemScrollOffset } }
         val density = androidx.compose.ui.platform.LocalDensity.current
-        Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 20.dp)) {
+        // Pull down to close (Kevin, 5 December 2026, marked screenshots: no Back or close buttons, a handle at the top, and
+        // pulling down from above the cover closes the page). The page follows the finger and springs back if let go early.
+        val scope = rememberCoroutineScope()
+        val pull = remember { androidx.compose.animation.core.Animatable(0f) }
+        val closeAt = with(density) { 120.dp.toPx() }
+        // Buttons arrive one after another (the motion library's no. 13), each just after the one above.
+        val since = remember(al.key) { System.currentTimeMillis() }
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull.value; alpha = 1f - (pull.value / (closeAt * 4f)).coerceIn(0f, 0.4f) }) {
+        LazyColumn(Modifier.fillMaxSize().nestedScroll(KueSettings.rememberPullToClose(back)), state = listState, contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
-                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    TopBack(back)
-                    Spacer(Modifier.height(12.dp))
+                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.fillMaxWidth().height(44.dp).draggable(
+                            orientation = Orientation.Vertical,
+                            state = rememberDraggableState { d -> scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } },
+                            onDragStopped = { v -> if (pull.value > closeAt || v > 1_500f) back() else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) },
+                        ).semantics { contentDescription = "Pull down to close" },
+                        contentAlignment = Alignment.Center,
+                    ) { Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Soft.copy(alpha = 0.6f))) }
                     val k = if (still) 0f else (scrolled / with(density) { 260.dp.toPx() }).coerceIn(0f, 1f)
                     // Tap the cover to turn it over for the album's details (the motion library's flip card, 2 December 2026).
                     Motion.FlipCard(
@@ -2580,30 +2596,30 @@ object Ui {
                     val bits = listOfNotNull(al.artist, al.year.takeIf { it > 0 }?.toString(), count(al.tracks.size, "song"))
                     Words(bits.joinToString(" · "), 15, K.Soft, lines = 2, centre = true, modifier = Modifier.clickable { go(Screen.ArtistPage(al.artist)) })
                     Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(with(Motion) { Modifier.arriving(0, since) }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button("Play", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(al.tracks, 0); go(Screen.NowPlaying) }
                         Button("Shuffle", main = false, glyph = Glyph.SHUFFLE, modifier = Modifier.weight(1f)) { Playing.play(al.tracks, 0, shuffled = true); go(Screen.NowPlaying) }
                     }
                     Spacer(Modifier.height(12.dp))
                     var info by remember { mutableStateOf(false) }
-                    Button("Album info", main = false, icon = KueSettings.Icons.INFO, modifier = Modifier.fillMaxWidth()) { info = true }
+                    Button("Album info", main = false, icon = KueSettings.Icons.INFO, modifier = with(Motion) { Modifier.fillMaxWidth().arriving(1, since) }) { info = true }
                     if (info) AlbumInfo(al) { info = false }
                     Spacer(Modifier.height(12.dp))
                     var picking by remember { mutableStateOf(false) }
-                    Button("Choose the cover", main = false, icon = KueSettings.Icons.DISC, modifier = Modifier.fillMaxWidth()) { picking = true }
+                    Button("Choose the cover", main = false, icon = KueSettings.Icons.DISC, modifier = with(Motion) { Modifier.fillMaxWidth().arriving(2, since) }) { picking = true }
                     if (picking) CoverPicker(al) { picking = false }
                     Spacer(Modifier.height(12.dp))
                     var adding by remember { mutableStateOf(false) }
-                    Button("Add to a playlist", main = false, icon = KueSettings.Icons.PLAYLIST, modifier = Modifier.fillMaxWidth()) { adding = true }
+                    Button("Add to a playlist", main = false, icon = KueSettings.Icons.PLAYLIST, modifier = with(Motion) { Modifier.fillMaxWidth().arriving(3, since) }) { adding = true }
                     if (adding) ListUi.AddBox("the album", al.tracks.map { it.id }) { adding = false }
                     Spacer(Modifier.height(12.dp))
                     var editingAlbum by remember { mutableStateOf(false) }
-                    Button("Edit file", main = false, icon = KueSettings.Icons.EDIT, modifier = Modifier.fillMaxWidth()) { editingAlbum = true }
+                    Button("Edit file", main = false, icon = KueSettings.Icons.EDIT, modifier = with(Motion) { Modifier.fillMaxWidth().arriving(4, since) }) { editingAlbum = true }
                     if (editingAlbum) FixByHandUi.Page(al.tracks, if (al.tracks.size == 1) null else al.title, "") { editingAlbum = false }
                     Spacer(Modifier.height(12.dp))
                     var matchingAlbum by remember { mutableStateOf(false) }
                     // Only this album's songs are listened to (Kevin, 2 December 2026: "every song" read as the whole library).
-                    Button(if (al.tracks.size == 1) "Match this song by sound" else "Match this album's songs by sound", main = false, icon = KueSettings.Icons.EQUALISER, modifier = Modifier.fillMaxWidth()) { matchingAlbum = true }
+                    Button(if (al.tracks.size == 1) "Match this song by sound" else "Match this album's songs by sound", main = false, icon = KueSettings.Icons.EQUALISER, modifier = with(Motion) { Modifier.fillMaxWidth().arriving(5, since) }) { matchingAlbum = true }
                     if (matchingAlbum) MatchBox(al.tracks) { matchingAlbum = false }
                     Spacer(Modifier.height(12.dp))
                     SaveToPhone(al)
