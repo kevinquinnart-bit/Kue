@@ -172,8 +172,9 @@ object Scanner {
             "Now: " + status.ifEmpty { "idle" } + (if (problem.isNotEmpty()) " / problem: $problem" else ""),
             "",
         )
-        synchronized(notes) { lines += notes }
-        return lines.joinToString("\n")
+        // Newest first and under 20,000 characters (Kevin, 5 December 2026: a paste cut at 20,000 lost the newest).
+        val record = synchronized(notes) { notes.toList() }
+        return ReportText.build(lines, record)
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
