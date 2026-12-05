@@ -4416,7 +4416,7 @@ object Ui {
         KueSettings.Place("privacy", "Privacy and storage", "Space on this phone", "Room for saved songs"),
         KueSettings.Place("privacy", "Privacy and storage", "What leaves this phone", "What leaves this phone"),
         KueSettings.Place("privacy", "Privacy and storage", null, "Device permissions"),
-        KueSettings.Place("app", "Music and playback", "Fix your music files", "Fix files by itself"),
+        KueSettings.Place("app", "Music and playback", "Fix your music files", "Auto fix files"),
         KueSettings.Place("app", "Music and playback", "Fix your music files", "Use mobile data"),
         KueSettings.Place("kue", "Your Kue apps", null, "KueTV"),
         KueSettings.Place("kue", "Your Kue apps", null, "KueVault"),
@@ -4556,7 +4556,8 @@ object Ui {
                 // Its counts roll to their new figures (motion 7, Kevin 2 December 2026).
                 KueSettings.Section("Fix your music files", sectionOpen("app|Fix your music files"), look, { flip("app|Fix your music files") }, note = Motion.rolling(fixNote)) {
                     var auto by remember { mutableStateOf(PlayPrefs.autoFix) }
-                    KueSettings.Toggle("Fix files by itself", if (auto) "What KueSounds finds is written into your files as it goes." else "Nothing is written until you choose it: Check by hand, or tick the AI's answers.", auto, look) { auto = it; PlayPrefs.autoFix = it }
+                    // Named by Kevin (5 December 2026, marked on a screenshot: "AUTO FIX FILES").
+                    KueSettings.Toggle("Auto fix files", if (auto) "What KueSounds finds is written into your files as it goes." else "Nothing is written until you choose it: Check by hand, or tick the AI's answers.", auto, look) { auto = it; PlayPrefs.autoFix = it }
                     var mobile by remember { mutableStateOf(PlayPrefs.fixOnMobile) }
                     KueSettings.Toggle(
                         "Use mobile data",
