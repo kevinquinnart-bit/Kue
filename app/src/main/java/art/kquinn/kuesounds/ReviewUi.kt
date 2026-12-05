@@ -150,7 +150,7 @@ object ReviewUi {
         var left by remember { mutableIntStateOf(0) }
         var skipped by remember { mutableIntStateOf(0) }
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader(if (at < items.size) "Check " + (at + 1) + " of " + items.size else "All checked", Ui.look, onClose = onClose)
                 androidx.compose.material3.LinearProgressIndicator(
                     progress = { if (items.isEmpty()) 1f else at.toFloat() / items.size }, color = K.Accent, trackColor = K.Raised,
@@ -305,7 +305,7 @@ object ReviewUi {
     @Composable
     fun FinalCheck(t: Track, songs: Int, onChangeAgain: () -> Unit, onDone: () -> Unit) {
         Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Saved", Ui.look, onClose = onDone)
                 FileNow(t, songs, Modifier.weight(1f))
                 Ui.Button("All good", icon = KueSettings.Icons.TICK, modifier = Modifier.fillMaxWidth(), onClick = onDone)
@@ -391,7 +391,7 @@ object ReviewUi {
         var open by remember { mutableStateOf<Track?>(null) }
         open?.let { t -> Ui.SongInfo(t) { open = null } }
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader(title, Ui.look, onClose = onClose)
                 if (songs.isEmpty()) Ui.Words(empty, 15, K.Soft)
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -434,7 +434,7 @@ object ReviewUi {
         var open by remember { mutableStateOf<Track?>(null) }
         open?.let { t -> Ui.SongInfo(t) { open = null } }
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Changes to review", Ui.look, onClose = onClose)
                 if (shown.isEmpty()) Ui.Words("All reviewed.", 15, K.Soft)
                 else {
@@ -501,7 +501,7 @@ object ReviewUi {
     @Composable
     fun AiAnswers(items: List<Item>, onClose: () -> Unit) {
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("The AI's answers", Ui.look, onClose = onClose)
                 AiAnswersBody(items, showEmpty = true, onSaved = onClose)
             }

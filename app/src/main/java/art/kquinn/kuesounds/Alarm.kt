@@ -221,7 +221,7 @@ class WakeActivity : ComponentActivity() {
             var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
             LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); now = System.currentTimeMillis() } }
             Column(
-                Modifier.fillMaxSize().background(K.Page).padding(28.dp),
+                Modifier.fillMaxSize().background(K.Back).padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

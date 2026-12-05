@@ -119,7 +119,7 @@ object CarUi {
             val words = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
             if (words.isNotBlank()) heard = Voice.play(words)
         }
-        Column(Modifier.fillMaxSize().background(K.Page).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().background(K.Back).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Ui.RoundButton(Glyph.BACK, "Leave car mode", 56.dp, onClick = back)
                 Spacer(Modifier.width(14.dp))

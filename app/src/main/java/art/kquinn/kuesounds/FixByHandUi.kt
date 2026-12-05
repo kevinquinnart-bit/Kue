@@ -86,7 +86,7 @@ object FixByHandUi {
         var finalCheck by remember { mutableStateOf(false) }
         if (finalCheck) ReviewUi.FinalCheck(songs.first(), songs.size, onChangeAgain = { finalCheck = false }) { finalCheck = false; onClose() }
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(horizontal = 18.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(horizontal = 18.dp)) {
                 KueSettings.PanelHeader("Edit", Ui.look, scrolled = scroll.value > 0, onClose = onClose)
                 Editor(songs, albumTitle, why, scroll, onSaved = { finalCheck = true }, onClose = onClose)
             }
@@ -460,7 +460,7 @@ object FixByHandUi {
             scope.launch { onPicture(withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() }, "the file") }
         }
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Change the cover", Ui.look, onClose = onClose)
                 Line("Upload a picture file on your phone", KueSettings.Icons.PHONE) { fromFile.launch(arrayOf("image/*")) }
                 Line("Upload a picture from a link you copied", KueSettings.Icons.OPEN) {

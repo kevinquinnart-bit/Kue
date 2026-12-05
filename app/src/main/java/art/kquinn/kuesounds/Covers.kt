@@ -580,7 +580,9 @@ object Covers {
             told?.add(f.album + " (" + f.year.ifBlank { "no year" } + "): " + when {
                 json == null -> "didn't answer"
                 got == null -> "song not on it, another artist's, or no picture"
-                else -> got.kind.ifBlank { "kind not given" }
+                // Who the record is credited to, so a record of many artists let through as a soundtrack shows
+                // (Kevin's report, 5 December 2026: Riverdance offered "Pure Celtic Moods", called an album).
+                else -> got.kind.ifBlank { "kind not given" } + ", by " + got.albumArtist.ifBlank { got.artist } + (if (got.genre.isNotBlank()) ", " + got.genre else "")
             })
         }
         if (told != null && toOpen.isEmpty()) told += "no records found"

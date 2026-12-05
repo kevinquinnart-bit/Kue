@@ -159,10 +159,18 @@ object PlayPrefs {
         get() = flag("black", false)
         set(v) = set("black", v)
 
-    /** KueSounds stays upright when the phone is turned. */
+    /** Lock to portrait: KueSounds stays upright when the phone is turned (Kevin's name for it, 5 December 2026). */
     var portraitLock: Boolean
         get() = flag("portraitLock", false)
         set(v) = set("portraitLock", v)
+
+    /**
+     * The glass look (Kevin, 5 December 2026: "Add in glass effect"), as KueTV has it: 0 off, 1 soft, 2 strong.
+     * See-through boxes on a soft glow of the yellow from the top left of the page.
+     */
+    var glass: Int
+        get() = number("glass", 0).coerceIn(0, 2)
+        set(v) = set("glass", v.coerceIn(0, 2))
 
     /** Large covers across the screen: 0 lets the screen's width decide. */
     var coverColumns: Int

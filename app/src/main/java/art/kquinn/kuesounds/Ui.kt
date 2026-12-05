@@ -108,8 +108,28 @@ import java.io.File
 object K {
     /** The page: dark blue, or black when chosen in Settings › Look and feel (CloudPlayer's black theme). */
     val Page: Color get() = if (PlayPrefs.changes >= 0 && PlayPrefs.black) Color.Black else Color(0xFF0E1626)
-    val Panel = Color(0xFF16213A)
-    val Raised = Color(0xFF263A63)
+    /** Boxes on the page; see-through with the glass look (Settings › Look and feel), as in KueTV. */
+    val Panel: Color get() = glassy(Color(0xFF16213A), 0.62f, 0.4f)
+    val Raised: Color get() = glassy(Color(0xFF263A63), 0.7f, 0.5f)
+    private val glassStep: Int get() = if (PlayPrefs.changes >= 0) PlayPrefs.glass else 0
+    private fun glassy(solid: Color, soft: Float, strong: Float): Color = when (glassStep) {
+        1 -> solid.copy(alpha = soft)
+        2 -> solid.copy(alpha = strong)
+        else -> solid
+    }
+
+    /**
+     * Behind a whole screen: the page colour, or with the glass look a soft glow of the yellow from the top left fading to
+     * a deeper page at the far corner, as KueTV's (Looks.backdrop), so the see-through boxes have something to show.
+     */
+    val Back: androidx.compose.ui.graphics.Brush
+        get() = when (val g = glassStep) {
+            0 -> androidx.compose.ui.graphics.SolidColor(Page)
+            else -> androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(androidx.compose.ui.graphics.lerp(Page, Accent, if (g == 2) 0.28f else 0.16f), Page, androidx.compose.ui.graphics.lerp(Page, Color.Black, 0.35f)),
+                center = Offset(0f, 0f), radius = 2400f,
+            )
+        }
     /** The thin edge on fields, drop-downs and second-choice buttons, the same in every Kue app. */
     val Edge: Color get() = Soft.copy(alpha = 0.45f)
     val Accent = Color(0xFFFFD23F)
@@ -217,7 +237,7 @@ object Ui {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale * KueSettings.textScale),
         ) {
-            Box(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding()) {
+            Box(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding()) {
                 // Opens without signing in (Kevin, 1 December 2026: not "dictating Google"): the welcome screen the first
                 // time, then Home, where Add your music picks where the music is.
                 @Suppress("UNUSED_VARIABLE") val seen = PlayPrefs.changes
@@ -1849,7 +1869,7 @@ object Ui {
         val pullClose = KueSettings.rememberPullToClose { if (busy.isEmpty()) onClose() }
         Dialog(onDismissRequest = { if (busy.isEmpty()) onClose() }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
           // The one Kue header: the title in the middle, one close on the right, rolling up as the page scrolls.
-          Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(horizontal = 18.dp)) {
+          Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(horizontal = 18.dp)) {
             KueSettings.PanelHeader("Song info", look, scrolled = infoScroll.value > 0) { if (busy.isEmpty()) onClose() }
             Column(
                 Modifier.weight(1f).fillMaxWidth().nestedScroll(pullClose).verticalScroll(infoScroll).padding(bottom = 18.dp),
@@ -2332,7 +2352,7 @@ object Ui {
             Unit
         }
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
                 KueSettings.PanelHeader("Fix these files", look, onClose = onClose)
                 // One place to fix the files, by hand or with AI (Kevin, 3 December 2026: two tiles, a pencil and the AI,
                 // were unclear; "combine into 1 fix area"). By hand first: it needs no key.
@@ -2687,7 +2707,7 @@ object Ui {
             scope.launch { keep(withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() }) }
         }
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Choose the cover", look, onClose = onClose)
                 Words(al.title + " · " + al.artist, 14, K.Soft, lines = 2)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2753,7 +2773,7 @@ object Ui {
         var sure by remember { mutableStateOf<String?>(null) }
         var busy by remember { mutableStateOf("") }
         Dialog(onDismissRequest = { if (busy.isEmpty()) onClose() }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader(if (groups.isEmpty()) "No duplicates" else count(groups.size, "song") + " held more than once", look) { if (busy.isEmpty()) onClose() }
                 if (busy.isNotEmpty()) Working(busy)
                 if (groups.isEmpty()) Words("Every song is in your music once.", 15, K.Soft)
@@ -3435,7 +3455,7 @@ object Ui {
         }
         var singAlong by remember { mutableStateOf(SingAlong.on) }
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RoundButton(Glyph.DOWN, "Close", onClick = onClose)
                     Spacer(Modifier.width(12.dp))
@@ -3627,7 +3647,7 @@ object Ui {
         LaunchedEffect(Playing.currentId, Playing.addedWaiting, Playing.shuffle) { lined = Playing.queue() }
         // The whole screen, the song playing at the top and what plays after it, in the order it plays.
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Icons at the top, not buttons at the foot (Kevin, 29 November 2026: "icons not button"): save as a
                 // playlist, clear (asked first), and the one close cross. Hold an icon to see its name.
                 val ctxU = LocalContext.current
@@ -3752,7 +3772,7 @@ object Ui {
         // After the look in the files, so opening an album doesn't stop it halfway.
         open?.let { al -> FixByHandUi.Page(al.tracks, if (al.tracks.size == 1) null else al.title, "", onClose = { open = null }); return }
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Albums with no cover", look, onClose = onClose)
                 CoverLook()
                 Words(if (left.isEmpty()) "Every album has a cover." else count(left.size, "album") + ". Tap one to give it a cover: search the web, upload a picture or paste a link.", 14, K.Soft)
@@ -3785,7 +3805,7 @@ object Ui {
         open?.let { t -> FixByHandUi.Page(listOf(t), null, "", onClose = { open = null }); return }
         val n = { x: Int -> String.format("%,d", x) }
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Page).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Low-quality songs", look, onClose = onClose)
                 Words(n(songs.size) + (if (songs.size == 1) " song is" else " songs are") + " below " + Library.LOW_KBPS + " kbps, worst first.", 14)
                 Words("Sound lost when a file was made smaller can't be put back. A better copy (from a CD, or bought as 256 kbps or more, or lossless) put in your Drive in its place is the way to improve one.", 13, K.Soft)
@@ -4356,7 +4376,7 @@ object Ui {
 
 
     /** Every Kue app's settings in the same eight groups (see KueSettings). One group open at a time. */
-    internal val look = KueSettings.Look(
+    internal val look get() = KueSettings.Look(
         page = K.Page, panel = K.Panel, raised = K.Raised, accent = K.Accent, onAccent = K.Page, ink = K.Ink,
         soft = { K.Soft }, font = K.Poppins,
     )
@@ -4395,7 +4415,8 @@ object Ui {
         KueSettings.Place("app", "Music and playback", "Playback", "Even loudness"),
         KueSettings.Place("app", "Music and playback", "Playback", "Songs kept to play again"),
         KueSettings.Place("look", "Look and feel", null, "Black background"),
-        KueSettings.Place("look", "Look and feel", null, "Keep upright"),
+        KueSettings.Place("look", "Look and feel", null, "Lock to portrait"),
+        KueSettings.Place("look", "Look and feel", null, "Glass look"),
         KueSettings.Place("look", "Look and feel", null, "Large covers across"),
         KueSettings.Place("look", "Look and feel", null, "Opens on"),
         KueSettings.Place("look", "Look and feel", null, "Parts shown under Music"),
@@ -4621,14 +4642,18 @@ object Ui {
             // 3. Look and feel
             KueSettings.Group(
                 KueSettings.Icons.LOOK, "Look and feel",
-                "Text size " + (KueSettings.textStep + 1) + " of 5" + if (KueSettings.contrast) " · stronger contrast" else "",
+                "Text size " + (KueSettings.textStep + 1) + " of 5" + (if (KueSettings.contrast) " · stronger contrast" else "") + (if (PlayPrefs.glass > 0) " · glass look" else ""),
                 open == "look", look, { toggle("look") },
             ) {
+                // Kevin, 5 December 2026: "Add in glass effect", marked at the top of Look and feel. KueTV's three steps.
+                @Suppress("UNUSED_VARIABLE") val seenGlass = PlayPrefs.changes
+                KueSettings.Choices("Glass look", listOf("Off", "Soft", "Strong"), PlayPrefs.glass, look) { PlayPrefs.glass = it }
+                KueSettings.Note("See-through boxes on a soft glow of yellow.", look)
                 KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                 KueSettings.Toggle("Stronger contrast", "Grey writing drawn nearly white, easier to read.", KueSettings.contrast, look) { KueSettings.chooseContrast(it) }
                 @Suppress("UNUSED_VARIABLE") val seenLook = PlayPrefs.changes
                 KueSettings.Toggle("Black background", "Black in place of the dark blue. Saves battery on most phones.", PlayPrefs.black, look) { PlayPrefs.black = it }
-                KueSettings.Toggle("Keep upright", "KueSounds stays upright when the phone is turned.", PlayPrefs.portraitLock, look) { on ->
+                KueSettings.Toggle("Lock to portrait", "KueSounds stays upright when the phone is turned.", PlayPrefs.portraitLock, look) { on ->
                     PlayPrefs.portraitLock = on
                     (context as? android.app.Activity)?.requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 }
