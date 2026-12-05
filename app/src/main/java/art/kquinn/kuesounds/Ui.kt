@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -402,6 +403,52 @@ object Ui {
         }
     }
 
+    /**
+     * A ⋮ menu that drops down over the page, against the right-hand side of the screen (Kevin, 5 December 2026: "Drop
+     * down needs to go to the right hand side"), just under the button that opened it. It grows from its top right corner
+     * as it fades in (0.18s) and shrinks back the same way; it scrolls when it is taller than the room. Solid, even with
+     * the glass look, so the page under it doesn't show through the words.
+     */
+    @Composable
+    internal fun DropMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+        val shown = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+        shown.targetState = expanded
+        if (!shown.currentState && !shown.targetState) return
+        val margin = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
+        val place = remember(margin) {
+            object : androidx.compose.ui.window.PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize,
+                    layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize,
+                ): androidx.compose.ui.unit.IntOffset {
+                    val x = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
+                    val below = anchorBounds.bottom + margin / 2
+                    val y = if (below + popupContentSize.height <= windowSize.height - margin) below
+                        else (windowSize.height - margin - popupContentSize.height).coerceAtLeast(margin)
+                    return androidx.compose.ui.unit.IntOffset(x, y)
+                }
+            }
+        }
+        androidx.compose.ui.window.Popup(popupPositionProvider = place, onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
+            val still = Motion.still()
+            val corner = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)
+            androidx.compose.animation.AnimatedVisibility(
+                visibleState = shown,
+                enter = if (still) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) +
+                    androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(180), initialScale = 0.85f, transformOrigin = corner),
+                exit = if (still) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) +
+                    androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(120), targetScale = 0.9f, transformOrigin = corner),
+            ) {
+                val shape = RoundedCornerShape(16.dp)
+                Column(
+                    Modifier.widthIn(min = 220.dp, max = 320.dp).shadow(12.dp, shape).clip(shape).background(K.Panel.copy(alpha = 1f)).border(1.dp, K.Edge, shape)
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 8.dp),
+                    content = content,
+                )
+            }
+        }
+    }
+
     /** The lines of a ⋮ menu; each arrives just after the one above as the menu drops (the motion library's no. 13). */
     class MenuLines(val since: Long, val close: () -> Unit) {
         private var n = 0
@@ -438,7 +485,7 @@ object Ui {
             if (onShuffle != null) Box(with(Motion) { Modifier.arriving(1, since) }) { IconCircle("Shuffle", glyph = Glyph.SHUFFLE, onClick = onShuffle) }
             Box(with(Motion) { Modifier.arriving(2, since) }) {
                 IconCircle("More", icon = KueSettings.Icons.MORE, lit = open) { open = true }
-                androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(K.Panel)) {
+                DropMenu(expanded = open, onDismiss = { open = false }) {
                     val opened = remember(open) { System.currentTimeMillis() }
                     MenuLines(opened) { open = false }.menu()
                 }
@@ -1429,7 +1476,7 @@ object Ui {
         var menu by remember { mutableStateOf(false) }
         Box {
             TopIcon(KueSettings.Icons.MORE, "Search, view, select and sort", on = menu) { menu = true }
-            androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(K.Panel)) {
+            DropMenu(expanded = menu, onDismiss = { menu = false }) {
                 // Each line arrives just after the one above as the menu drops (the motion library's no. 13).
                 val since = remember(menu) { System.currentTimeMillis() }
                 var n = 0
@@ -1553,7 +1600,7 @@ object Ui {
                 HeadIcon(KueSettings.Icons.BIN, "Delete the files", false, ctx) { deleting = true }
                 Box {
                     HeadIcon(KueSettings.Icons.MORE, "More", more, ctx) { more = true }
-                    androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, modifier = Modifier.background(K.Panel)) {
+                    DropMenu(expanded = more, onDismiss = { more = false }) {
                         val item = @Composable { label: String, icon: String, go: () -> Unit ->
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Words(label, 15) }, leadingIcon = { KueSettings.Icon(icon, 20.dp, K.Ink, SongIcons.lineFor(icon, 2f)) },
@@ -3482,7 +3529,7 @@ object Ui {
                     var more by remember { mutableStateOf(false) }
                     Box {
                         SmallIcon(KueSettings.Icons.MORE, "More for this song", more) { more = true }
-                        androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }, modifier = Modifier.background(K.Panel)) {
+                        DropMenu(expanded = more, onDismiss = { more = false }) {
                             val line = @Composable { label: String, icon: String?, glyph: Glyph?, lit: Boolean, keepOpen: Boolean, act: () -> Unit ->
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = { Words(label, 15, if (lit) K.Accent else K.Ink) },
