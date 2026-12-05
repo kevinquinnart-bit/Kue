@@ -498,6 +498,15 @@ object Scanner {
                             save()
                             note("covers: better homes found again, compilations now refused by what the shops say")
                         }
+                        if (data.version < 28 && PlayPrefs.discogsToken.isNotBlank()) {
+                            // Asked again once now Discogs' samplers, remix records and records of many artists count as
+                            // collections, and its soundtracks as albums (Kevin, 5 December 2026: Riverdance offered
+                            // "Pure Celtic Moods"). The better homes found so far are dropped and found again.
+                            data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 28)
+                            save()
+                            note("covers: better homes found again, Discogs samplers, remix records and records of many artists refused")
+                        }
                         // The steps of Fix your music files (Kevin, 26 November 2026):
                         // 1 by name in the music catalogue, 2 by sound, 3 the closest artist, then the files are written.
                         stage = 3
@@ -1027,7 +1036,10 @@ object Scanner {
                     val keyed = PlayPrefs.discogsToken.isNotBlank()
                     val weak = hit == null || hit.compilation || Catalogue.looksLikeHits(hit.album)
                     if (weak || keyed) {
-                        val dg = runCatching { Covers.discogsSong(t.artist, t.title) { Thread.sleep(if (keyed) 1_100 else 2_500) } }.getOrNull()
+                        val told = mutableListOf<String>()
+                        val dg = runCatching { Covers.chooseDiscogs(Covers.discogsRecords(t.artist, listOf(t.title), { Thread.sleep(if (keyed) 1_100 else 2_500) }, told)) }.getOrNull()
+                        // Each record Discogs gave and what it is (Kevin, 5 December 2026), so a wrong offer can be traced.
+                        if (told.isNotEmpty()) why += t.title + ", Discogs: " + told.joinToString("; ")
                         if (dg != null && (weak || dg.kind != "compilation")) {
                             hit = Covers.Hit(dg.album, dg.albumArtist.ifBlank { dg.artist }, dg.big, dg.from, dg.year, compilation = dg.kind == "compilation")
                         }
@@ -1042,7 +1054,7 @@ object Scanner {
                     // A greatest hits or collection is never a song's home: its first album, else its first single
                     // (Kevin, 4 December 2026: "If the song is not from an original album then it's the first single
                     // release"). Before, with Discogs not answering, the shops' greatest hits was taken.
-                    if (hit.compilation || Catalogue.looksLikeHits(hit.album)) { why += t.title + ": only found on " + hit.album + ", a greatest hits or compilation, so left"; continue }
+                    if (hit.compilation || Catalogue.looksLikeHits(hit.album)) { why += t.title + ": only found on " + hit.album + ", a greatest hits, compilation, sampler or remix record, so left"; continue }
                     // A song Kevin settled by hand is never moved (Kevin, 27 November 2026).
                     // Settled by hand: kept for Kevin to look at, before and after, in Fix your music files.
                     if (t.settled) {

@@ -504,10 +504,33 @@ object Covers {
             year = o.get("year")?.asInt?.takeIf { it > 0 }?.toString().orEmpty(), trackNo = if (at >= 0) at + 1 else 0, discNo = 0,
             genre = styles.firstOrNull() ?: genres.firstOrNull().orEmpty(),
             small = img.get("uri150")?.asString ?: big, big = big, from = "Discogs",
-            kind = o.getAsJsonArray("formats")?.flatMap { f -> f.asJsonObject.getAsJsonArray("descriptions")?.map { it.asString }.orEmpty() }.orEmpty()
-                .let { d -> when { d.any { it.equals("Compilation", true) } -> "compilation"; d.any { it.equals("Single", true) } -> "single"; d.any { it.equals("Album", true) || it.equals("LP", true) } -> "album"; else -> "" } },
+            kind = discogsKind(o.get("title")?.asString.orEmpty(), various, described, genres, styles),
         )
     }.getOrNull()
+
+    /**
+     * What kind of record a Discogs release is. Kevin's rule: a song's home is the first album it came out on (a film's
+     * soundtrack counts), else its first single; a collection never. Kevin's report, 5 December 2026, with his Discogs key:
+     * Riverdance offered "Pure Celtic Moods", Mná na hÉireann "Common Ground Sampler", Stop! "Crackers International Part
+     * II (Re-mix)", none of them called a compilation, because only Discogs' own word "Compilation" counted. So a sampler,
+     * a record of many artists that isn't a soundtrack, and a remix record count as collections too ("compilation"). A
+     * soundtrack is an album, though Discogs calls it a compilation (Shallow Grave, saved 29 November 2026: "Album,
+     * Compilation", Various, Stage & Screen).
+     */
+    fun discogsKind(title: String, various: Boolean, described: List<String>, genres: List<String>, styles: List<String>): String {
+        fun says(w: String) = described.any { it.equals(w, true) }
+        val soundtrack = styles.any { it.equals("Soundtrack", true) } || genres.any { it.equals("Stage & Screen", true) } || soundtrackTitle.containsMatchIn(title)
+        return when {
+            soundtrack -> "album"
+            says("Compilation") || says("Sampler") || various || remixTitle.containsMatchIn(title) -> "compilation"
+            says("Single") -> "single"
+            says("Album") || says("LP") -> "album"
+            else -> ""
+        }
+    }
+
+    private val soundtrackTitle = Regex("""\b(soundtrack|motion picture|original score|original cast)\b""", RegexOption.IGNORE_CASE)
+    private val remixTitle = Regex("""\bre-?mix(es|ed)?\b""", RegexOption.IGNORE_CASE)
 
     /**
      * The record a song came out on, from Discogs, with its cover (Kevin, 29 November 2026: Hot Asphalt by The Pogues had
@@ -527,7 +550,7 @@ object Covers {
     fun discogsSong(artist: String, titles: List<String>, pause: () -> Unit = {}): Lookup? = chooseDiscogs(discogsRecords(artist, titles, pause))
 
     /** Every record opened that holds the song, for [discogsSong]. */
-    fun discogsRecords(artist: String, titles: List<String>, pause: () -> Unit = {}): List<Lookup> {
+    fun discogsRecords(artist: String, titles: List<String>, pause: () -> Unit = {}, told: MutableList<String>? = null): List<Lookup> {
         if (artist.isBlank() || artist == Library.UNKNOWN_ARTIST) return emptyList()
         val names = titles.map { Library.withoutBrackets(it).trim() }.filter { it.isNotBlank() }.distinctBy { Library.sortName(it) }
         if (names.isEmpty()) return emptyList()
@@ -543,14 +566,24 @@ object Covers {
             for (f in pickDiscogsReleases(byArtist + byWords, artist)) if (toOpen.none { it.first.id == f.id }) toOpen += f to name
         }
         val opened = ArrayList<Lookup>()
+        if (told != null && toOpen.size > 5) told += (toOpen.size - 5).toString() + " more not opened: " + toOpen.drop(5).joinToString(", ") { it.first.album + " (" + it.first.year + ")" }
         for ((f, name) in toOpen.take(5)) {
             val json = get(("https://api.discogs.com/releases/" + f.id).toHttpUrl())
             pause()
             // The record holds the song under any of its names.
-            names.sortedBy { if (it == name) 0 else 1 }.firstNotNullOfOrNull { n ->
+            val got = names.sortedBy { if (it == name) 0 else 1 }.firstNotNullOfOrNull { n ->
                 parseDiscogsRelease(json, n)?.takeIf { it.title.isNotBlank() && sameArtist(it.artist, artist) }
-            }?.let { opened += it }
+            }
+            got?.let { opened += it }
+            // Every record looked at and what came of it, for the report (Kevin, 5 December 2026: Molly Malone offered
+            // Celebration (25 Years), 1987, not 15 Years On, 1977, and nothing said why).
+            told?.add(f.album + " (" + f.year.ifBlank { "no year" } + "): " + when {
+                json == null -> "didn't answer"
+                got == null -> "song not on it, another artist's, or no picture"
+                else -> got.kind.ifBlank { "kind not given" }
+            })
         }
+        if (told != null && toOpen.isEmpty()) told += "no records found"
         return opened
     }
 
