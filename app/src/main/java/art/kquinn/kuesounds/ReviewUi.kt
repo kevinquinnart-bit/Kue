@@ -63,7 +63,7 @@ object ReviewUi {
         val t = d.tracks.firstOrNull { it.id == id } ?: return@mapNotNull null
         Item(
             listOf(t), null, "Found on " + h.album + " (" + h.from + "). You put this song where it is by hand, so it waits for you.",
-            Covers.Lookup(t.title, t.artist, h.album, h.albumArtist, h.year, 0, 0, "", h.cover, h.cover, h.from),
+            Covers.Lookup(t.title, t.artist, h.album, h.albumArtist, h.year, h.trackNo, h.discNo, h.genre, h.cover, h.cover, h.from, composer = h.composer, trackTotal = h.trackTotal),
         )
     }.sortedWith(compareBy({ Library.sortName(it.songs.first().artist) }, { Library.sortName(it.songs.first().title) }))
 

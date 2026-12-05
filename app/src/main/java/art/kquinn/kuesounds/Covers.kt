@@ -336,6 +336,8 @@ object Covers {
         val composer: String = "",
         /** Where each place asked for the year answered, shown on the find (Kevin, 3 December 2026: no more guessing). */
         val why: String = "",
+        /** How many songs are on the record (its disc, for a set of discs), when the source says (Discogs). */
+        val trackTotal: Int = 0,
     )
 
     fun parseItunesLookups(json: String?): List<Lookup> = runCatching {
@@ -498,13 +500,33 @@ object Covers {
         val various = Catalogue.isVarious(credited)
         val ownArtist = if (at >= 0) tracks[at].getAsJsonArray("artists")?.firstOrNull()?.asJsonObject?.get("name")?.asString?.let { discogsName(it) } else null
         val artist = if (various) ownArtist ?: credited else credited
+        // Everything else Discogs knows of the song (Kevin, 5 December 2026: "Can't the Discogs key now pull all the other
+        // data for the song too", after Heart Strings came with no year and no track number). Its place: "1-7" is disc 1,
+        // song 7 (a set of discs); "5" is song 5; a record's side ("B4") is counted down the list.
+        val pos = if (at >= 0) tracks[at].get("position")?.asString.orEmpty().trim() else ""
+        val onDisc = Regex("""^(\d+)[-.](\d+)$""").find(pos)
+        val discNo = onDisc?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val trackNo = when { at < 0 -> 0; onDisc != null -> onDisc.groupValues[2].toInt(); pos.toIntOrNull() != null -> pos.toInt(); else -> at + 1 }
+        val trackTotal = when {
+            at < 0 -> 0
+            onDisc != null -> tracks.count { Regex("""^$discNo[-.]\d+$""").matches(it.get("position")?.asString.orEmpty().trim()) }
+            else -> tracks.size
+        }
+        // The year, else the year of its release date ("2001-05-00").
+        val year = o.get("year")?.takeIf { !it.isJsonNull }?.asInt?.takeIf { it > 0 }?.toString()
+            ?: o.get("released")?.takeIf { !it.isJsonNull }?.asString?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) && it != "0000" }.orEmpty()
+        // Who wrote it: the song's own "Written-By", "Composed By" or "Music By" (not the words alone).
+        val writers = if (at < 0) emptyList() else tracks[at].getAsJsonArray("extraartists")?.map { it.asJsonObject }.orEmpty()
+            .filter { a -> val r = a.get("role")?.asString.orEmpty(); (r.startsWith("Written-By") && !r.contains("[Words]")) || r.startsWith("Composed By") || r.startsWith("Music By") }
+            .mapNotNull { it.get("name")?.asString?.let { n -> discogsName(n) } }.distinct()
         Lookup(
             title = if (at >= 0) tracks[at].get("title")?.asString.orEmpty() else "", artist = artist,
             album = o.get("title")?.asString.orEmpty(), albumArtist = if (various) "Various Artists" else credited,
-            year = o.get("year")?.asInt?.takeIf { it > 0 }?.toString().orEmpty(), trackNo = if (at >= 0) at + 1 else 0, discNo = 0,
+            year = year, trackNo = trackNo, discNo = discNo,
             genre = styles.firstOrNull() ?: genres.firstOrNull().orEmpty(),
             small = img.get("uri150")?.asString ?: big, big = big, from = "Discogs",
             kind = discogsKind(o.get("title")?.asString.orEmpty(), various, described, genres, styles),
+            composer = writers.joinToString(", "), trackTotal = trackTotal,
         )
     }.getOrNull()
 
@@ -528,6 +550,16 @@ object Covers {
             else -> ""
         }
     }
+
+    /** The id of the page for all of a Discogs record's versions, or 0. */
+    fun discogsMasterId(json: String?): Long = runCatching {
+        JsonParser.parseString(json ?: return 0L).asJsonObject.get("master_id")?.takeIf { !it.isJsonNull }?.asLong ?: 0L
+    }.getOrDefault(0L)
+
+    /** The year on a Discogs page for all of a record's versions, or null. */
+    fun discogsYear(json: String?): String? = runCatching {
+        JsonParser.parseString(json ?: return null).asJsonObject.get("year")?.takeIf { !it.isJsonNull }?.asInt?.takeIf { it > 0 }?.toString()
+    }.getOrNull()
 
     private val soundtrackTitle = Regex("""\b(soundtrack|motion picture|original score|original cast)\b""", RegexOption.IGNORE_CASE)
     private val remixTitle = Regex("""\bre-?mix(es|ed)?\b""", RegexOption.IGNORE_CASE)
@@ -571,8 +603,17 @@ object Covers {
             val json = get(("https://api.discogs.com/releases/" + f.id).toHttpUrl())
             pause()
             // The record holds the song under any of its names.
-            val got = names.sortedBy { if (it == name) 0 else 1 }.firstNotNullOfOrNull { n ->
+            var got = names.sortedBy { if (it == name) 0 else 1 }.firstNotNullOfOrNull { n ->
                 parseDiscogsRelease(json, n)?.takeIf { it.title.isNotBlank() && sameArtist(it.artist, artist) }
+            }
+            // No year on the record: the year of its first release, from Discogs' page for all its versions (Kevin, 5
+            // December 2026: Heart Strings came with no year, and the year in the file was cleared).
+            if (got != null && got.year.isBlank()) {
+                val master = discogsMasterId(json)
+                if (master > 0) {
+                    discogsYear(get(("https://api.discogs.com/masters/" + master).toHttpUrl()))?.let { got = got!!.copy(year = it) }
+                    pause()
+                }
             }
             got?.let { opened += it }
             // Every record looked at and what came of it, for the report (Kevin, 5 December 2026: Molly Malone offered

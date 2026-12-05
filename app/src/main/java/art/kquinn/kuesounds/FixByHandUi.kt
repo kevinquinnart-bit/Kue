@@ -178,7 +178,9 @@ object FixByHandUi {
                 // Away" moved to its 1983 album still said 1994, track 3, from the collection). Left empty when the find
                 // doesn't know them; nothing is lost until Save.
                 val moved = f.album.isNotBlank() && !Covers.same(Library.withoutRemaster(f.album), Library.withoutRemaster(now[FieldKey.ALBUM].orEmpty()))
-                if (moved) {
+                // A song settled by hand keeps what the find doesn't know (Kevin, 5 December 2026: Boys From The County
+                // Mayo's year and track number, which he'd set, were cleared when Heart Strings came without them).
+                if (moved && !songs.all { it.settled }) {
                     if (f.year.isBlank()) now[FieldKey.YEAR] = ""
                     if (!isAlbum) {
                         if (f.trackNo <= 0) { now[FieldKey.TRACK] = ""; now[FieldKey.TRACK_TOTAL] = "" }
@@ -192,6 +194,7 @@ object FixByHandUi {
                     // Davey Arthur").
                     if (f.artist.isNotBlank() && !fuller(now[FieldKey.ARTIST].orEmpty(), f.artist)) now[FieldKey.ARTIST] = f.artist
                     if (f.trackNo > 0) now[FieldKey.TRACK] = f.trackNo.toString()
+                    if (f.trackTotal > 0) now[FieldKey.TRACK_TOTAL] = f.trackTotal.toString()
                     if (f.discNo > 0) now[FieldKey.DISC_NO] = f.discNo.toString()
                 }
                 if (f.album.isNotBlank()) now[FieldKey.ALBUM] = Library.withoutSingleMark(Library.withoutRemaster(f.album))

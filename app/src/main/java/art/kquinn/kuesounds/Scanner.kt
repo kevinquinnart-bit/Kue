@@ -498,12 +498,20 @@ object Scanner {
                             save()
                             note("covers: better homes found again, compilations now refused by what the shops say")
                         }
+                        if (data.version < 29 && data.version >= 28 && PlayPrefs.discogsToken.isNotBlank()) {
+                            // Found again once so each better album waiting comes with its year, place on the record and
+                            // writers from Discogs (Kevin, 5 December 2026: Heart Strings came with none of them).
+                            data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 29)
+                            save()
+                            note("covers: better albums found again, with the year, track number and writers Discogs has")
+                        }
                         if (data.version < 28 && PlayPrefs.discogsToken.isNotBlank()) {
                             // Asked again once now Discogs' samplers, remix records and records of many artists count as
                             // collections, and its soundtracks as albums (Kevin, 5 December 2026: Riverdance offered
                             // "Pure Celtic Moods"). The better homes found so far are dropped and found again.
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 28)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 29)
                             save()
                             note("covers: better homes found again, Discogs samplers, remix records and records of many artists refused")
                         }
@@ -1024,6 +1032,8 @@ object Scanner {
                     // Deezer and Apple first; then Discogs, which has records they don't sell (Kevin, 29 November 2026:
                     // The Pogues' Hot Asphalt, out only on the 2008 box set).
                     var hit = runCatching { Covers.song(t.artist, t.title) }.getOrNull()
+                    // The Discogs find, when it is the answer: its year, place on the record and writers go with it.
+                    var found: Covers.Lookup? = null
                     val shops = hit
                     Thread.sleep(250)
                     // Nothing, or only a greatest hits or collection: Discogs, which knows the first release (Kevin, 29
@@ -1042,6 +1052,7 @@ object Scanner {
                         if (told.isNotEmpty()) why += t.title + ", Discogs: " + told.joinToString("; ")
                         if (dg != null && (weak || dg.kind != "compilation")) {
                             hit = Covers.Hit(dg.album, dg.albumArtist.ifBlank { dg.artist }, dg.big, dg.from, dg.year, compilation = dg.kind == "compilation")
+                            found = dg
                         }
                         Thread.sleep(if (keyed) 1_100 else 2_500)
                     }
@@ -1059,7 +1070,11 @@ object Scanner {
                     // Settled by hand: kept for Kevin to look at, before and after, in Fix your music files.
                     if (t.settled) {
                         if (Library.sortName(Library.withoutRemaster(hit.album)) != Library.sortName(t.album)) {
-                            data = data.copy(betterHomes = data.betterHomes + (t.id to BetterHome(Library.withoutRemaster(hit.album), hit.artist, hit.cover, hit.from, hit.year)))
+                            val f = found
+                            data = data.copy(betterHomes = data.betterHomes + (t.id to BetterHome(
+                                Library.withoutRemaster(hit.album), hit.artist, hit.cover, hit.from, hit.year,
+                                trackNo = f?.trackNo ?: 0, discNo = f?.discNo ?: 0, trackTotal = f?.trackTotal ?: 0, genre = f?.genre.orEmpty(), composer = f?.composer.orEmpty(),
+                            )))
                         }
                         why += t.title + ": found on " + hit.album + ", settled by hand, so it waits for you to review"
                         continue

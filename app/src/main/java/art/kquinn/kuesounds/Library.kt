@@ -155,7 +155,11 @@ data class LibraryData(
 )
 
 /** An album the cover search found a song on, with its cover's address and where it was found. */
-data class BetterHome(val album: String, val albumArtist: String, val cover: String, val from: String, val year: String = "")
+/** A better album found for a song settled by hand, with everything the find knew of the song there (5 December 2026). */
+data class BetterHome(
+    val album: String, val albumArtist: String, val cover: String, val from: String, val year: String = "",
+    val trackNo: Int = 0, val discNo: Int = 0, val trackTotal: Int = 0, val genre: String = "", val composer: String = "",
+)
 
 object Library {
     /**
@@ -840,7 +844,7 @@ object Library {
             kindFromWeb = d.kindFromWeb ?: emptySet(), kindWritten = d.kindWritten ?: emptySet(), kindTried = d.kindTried ?: emptySet(),
             reviewed = d.reviewed ?: emptySet(), aiWritten = d.aiWritten ?: emptySet(), onlyReleases = d.onlyReleases ?: emptySet(),
             betterHomes = (d.betterHomes ?: emptyMap()).filter { (k, v) -> k != null && v != null && v.album != null && v.cover != null }
-                .mapValues { (_, v) -> v.copy(albumArtist = v.albumArtist ?: "", from = v.from ?: "", year = v.year ?: "") },
+                .mapValues { (_, v) -> v.copy(albumArtist = v.albumArtist ?: "", from = v.from ?: "", year = v.year ?: "", genre = v.genre ?: "", composer = v.composer ?: "") },
         )
     }
 
