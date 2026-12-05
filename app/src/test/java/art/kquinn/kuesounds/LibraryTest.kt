@@ -328,4 +328,10 @@ class LibraryTest {
     @Test fun webSearchForASingleOfItsOwnNamesNoAlbum() {
         assertEquals("The Dubliners Molly Malone album and year", Library.webSearchWords("The Dubliners", "Molly Malone", "Molly Malone"))
     }
+
+    // Kevin, 5 December 2026: Graham's Flat searched with The Farewell Album, the album in the file being checked. With
+    // no album typed in by hand, the question names none.
+    @Test fun webSearchWithNoAlbumTypedNamesNone() {
+        assertEquals("Finbar & Eddie Furey Graham's Flat album and year", Library.webSearchWords("Finbar & Eddie Furey", "Graham's Flat", ""))
+    }
 }

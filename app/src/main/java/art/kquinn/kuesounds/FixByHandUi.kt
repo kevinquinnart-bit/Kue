@@ -175,9 +175,11 @@ object FixByHandUi {
         // Molly Malone searched "The Dubliners Molly Malone Celebration album and year", naming the wrong album Discogs
         // suggested; the question is which album, not a check on the suggested one).
         var foundAlbum by remember { mutableStateOf<String?>(null) }
+        var foundArtist by remember { mutableStateOf<String?>(null) }
         // A find (by sound or by search) put into the table and as the cover; nothing is written until Save.
         val use: (Covers.Lookup) -> Unit = { f ->
             if (!f.coverOnly && f.album.isNotBlank()) foundAlbum = f.album
+            if (!f.coverOnly && f.artist.isNotBlank()) foundArtist = f.artist
             if (!f.coverOnly) {
                 // A different record: the old one's year and place on it don't carry over (Kevin, 3 December 2026: "Steal
                 // Away" moved to its 1983 album still said 1994, track 3, from the collection). Left empty when the find
@@ -337,11 +339,17 @@ object FixByHandUi {
                     // What the table says now, so a search follows what was put in by hand (2 December 2026: The Jewel of
                     // the Nile). An album a find suggested is not put in the question: the file's own album is used in its
                     // place (5 December 2026).
+                    // Kevin, 5 December 2026, twice: the question is which album, so it names no album, neither one a
+                    // find suggested (Celebration) nor the one in the file (The Farewell Album: the album being checked).
+                    // Only an album typed in by hand on this page goes in (2 December 2026: The Jewel of the Nile). The
+                    // artist is the file's, unless typed in by hand.
                     start = run {
                         val nowAlbum = now[FieldKey.ALBUM].orEmpty()
-                        val album = if (foundAlbum != null && nowAlbum == foundAlbum) was[FieldKey.ALBUM].orEmpty() else nowAlbum
-                        if (isAlbum) Library.webSearchWords(now[FieldKey.ALBUM_ARTIST].orEmpty().ifBlank { now[FieldKey.ARTIST].orEmpty() }.ifBlank { first.artist }, album.ifBlank { albumTitle.orEmpty() }, "")
-                        else Library.webSearchWords(now[FieldKey.ARTIST].orEmpty().ifBlank { first.artist }, now[FieldKey.TITLE].orEmpty().ifBlank { first.title }, album.ifBlank { first.album })
+                        val typedAlbum = nowAlbum.takeIf { it != was[FieldKey.ALBUM].orEmpty() && it != foundAlbum }.orEmpty()
+                        val nowArtist = now[FieldKey.ARTIST].orEmpty()
+                        val artist = (if (foundArtist != null && nowArtist == foundArtist) was[FieldKey.ARTIST].orEmpty() else nowArtist).ifBlank { first.artist }
+                        if (isAlbum) Library.webSearchWords(now[FieldKey.ALBUM_ARTIST].orEmpty().ifBlank { artist }, typedAlbum.ifBlank { was[FieldKey.ALBUM].orEmpty() }.ifBlank { albumTitle.orEmpty() }, "")
+                        else Library.webSearchWords(artist, was[FieldKey.TITLE].orEmpty().ifBlank { first.title }, typedAlbum)
                     },
                     songs = !isAlbum, song = if (isAlbum) null else Library.withoutBrackets(was[FieldKey.TITLE].orEmpty().ifBlank { first.title }), onUse = { f -> use(f); pictureSaying = if (f.coverOnly) "Fetching the picture…" else "Put in from " + f.from + ". Check below, then Save." },
                     onPicture = takePicture,
