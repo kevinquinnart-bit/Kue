@@ -547,10 +547,10 @@ object Covers {
      * the Sid & Nancy soundtrack and "Junk Theme" on the B side of the Haunted single). Each name is searched; at most
      * five records are opened in all; the best by [chooseDiscogs].
      */
-    fun discogsSong(artist: String, titles: List<String>, pause: () -> Unit = {}): Lookup? = chooseDiscogs(discogsRecords(artist, titles, pause))
+    fun discogsSong(artist: String, titles: List<String>, pause: () -> Unit = {}): Lookup? = chooseDiscogs(discogsRecords(artist, titles, pause = pause))
 
     /** Every record opened that holds the song, for [discogsSong]. */
-    fun discogsRecords(artist: String, titles: List<String>, pause: () -> Unit = {}, told: MutableList<String>? = null): List<Lookup> {
+    fun discogsRecords(artist: String, titles: List<String>, told: MutableList<String>? = null, pause: () -> Unit = {}): List<Lookup> {
         if (artist.isBlank() || artist == Library.UNKNOWN_ARTIST) return emptyList()
         val names = titles.map { Library.withoutBrackets(it).trim() }.filter { it.isNotBlank() }.distinctBy { Library.sortName(it) }
         if (names.isEmpty()) return emptyList()

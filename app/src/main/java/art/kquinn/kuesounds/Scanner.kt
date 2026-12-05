@@ -1037,7 +1037,7 @@ object Scanner {
                     val weak = hit == null || hit.compilation || Catalogue.looksLikeHits(hit.album)
                     if (weak || keyed) {
                         val told = mutableListOf<String>()
-                        val dg = runCatching { Covers.chooseDiscogs(Covers.discogsRecords(t.artist, listOf(t.title), { Thread.sleep(if (keyed) 1_100 else 2_500) }, told)) }.getOrNull()
+                        val dg = runCatching { Covers.chooseDiscogs(Covers.discogsRecords(t.artist, listOf(t.title), told) { Thread.sleep(if (keyed) 1_100 else 2_500) }) }.getOrNull()
                         // Each record Discogs gave and what it is (Kevin, 5 December 2026), so a wrong offer can be traced.
                         if (told.isNotEmpty()) why += t.title + ", Discogs: " + told.joinToString("; ")
                         if (dg != null && (weak || dg.kind != "compilation")) {
