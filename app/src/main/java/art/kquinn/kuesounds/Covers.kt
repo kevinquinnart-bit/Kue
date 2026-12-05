@@ -627,7 +627,29 @@ object Covers {
             })
         }
         if (told != null && toOpen.isEmpty()) told += "no records found"
+        // A record Discogs calls a compilation that Wikipedia calls a studio album is an album (Kevin, 5 December 2026:
+        // Molly Malone first came out on The Dubliners' 15 Years On, 1977. Discogs and MusicBrainz call it a compilation;
+        // Wikipedia: "Studio album by The Dubliners", nine of its 24 songs new, "still regarded as an original album").
+        // The two oldest such records are asked about, each once.
+        val asked = opened.withIndex().filter { it.value.kind == "compilation" }.sortedBy { it.value.year.ifBlank { "9999" } }.take(2)
+        for ((i, c) in asked) {
+            val wiki = runCatching { wikiRecords(c.artist + " " + c.album + " album", song = titles.firstOrNull()) }.getOrDefault(emptyList())
+            pause()
+            val studio = wikiStudio(c, wiki) ?: continue
+            opened[i] = c.copy(kind = "album", year = c.year.ifBlank { studio.year })
+            told?.add(c.album + ": Discogs calls it a compilation, Wikipedia a studio album (" + studio.album + "), so it counts")
+        }
         return opened
+    }
+
+    /**
+     * The Wikipedia page that shows [c], a record Discogs calls a compilation, is a studio album: a studio album by the
+     * same artist with the song on it, and the same year or the same name. Names can differ: Discogs' "Fifteen Years On"
+     * is Wikipedia's "15 Years On".
+     */
+    fun wikiStudio(c: Lookup, wiki: List<Lookup>): Lookup? = wiki.firstOrNull { w ->
+        w.kind == "studio album" && sameArtist(w.artist, c.artist) &&
+            ((w.year.isNotBlank() && w.year == c.year) || same(w.album, c.album))
     }
 
     /**
