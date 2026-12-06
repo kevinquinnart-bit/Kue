@@ -126,7 +126,7 @@ internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable
             IconButton(KueSettings.Icons.BACK, "Back", onClick = onBack)
             Spacer(Modifier.width(12.dp))
         }
-        Words(text, KueSettings.TITLE_SP, bold = true, lines = 1, modifier = Modifier.weight(1f))
+        Words(text, KueSettings.TITLE_SP, bold = true, modifier = Modifier.weight(1f))
         end?.invoke()
     }
 }
