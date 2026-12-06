@@ -502,7 +502,13 @@ object Covers {
         val styles = o.getAsJsonArray("styles")?.map { it.asString }.orEmpty()
         val genres = o.getAsJsonArray("genres")?.map { it.asString }.orEmpty()
         val tracks = o.getAsJsonArray("tracklist")?.map { it.asJsonObject }.orEmpty().filter { it.get("type_")?.asString != "heading" }
-        val at = if (song.isNullOrBlank()) -1 else tracks.indexOfFirst { same(Library.withoutBrackets(it.get("title")?.asString.orEmpty()), Library.withoutBrackets(song)) }
+        // A track marked live is another recording than a song not marked live (Kevin, 6 December 2026: his Maggie May is
+        // the Pogues' studio take, first out on the 2008 box set; "Maggie May (Recorded Live)" on White City, 1989, is
+        // the Barrowlands concert).
+        val at = if (song.isNullOrBlank()) -1 else tracks.indexOfFirst {
+            val name = it.get("title")?.asString.orEmpty()
+            same(Library.withoutBrackets(name), Library.withoutBrackets(song)) && (!isLive(name) || isLive(song))
+        }
         // A record of many artists (a film's soundtrack, credited to "Various"): the song's own artist is on its track
         // (Kevin, 29 November 2026: Leftfield's Shallow Grave first came out on the Shallow Grave soundtrack, 1995).
         val various = Catalogue.isVarious(credited)
@@ -562,6 +568,10 @@ object Covers {
             else -> ""
         }
     }
+
+    /** Whether a track's name says it is a live recording: "(Live)", "(Recorded Live)", "Live at …", "[Live]". */
+    fun isLive(name: String): Boolean = liveMark.containsMatchIn(name)
+    private val liveMark = Regex("""[(\[]\s*(?:recorded\s+)?live\b|\blive\s+(?:at|in|from|version|recording)\b|-\s*live\b""", RegexOption.IGNORE_CASE)
 
     /** The id of the page for all of a Discogs record's versions, or 0. */
     fun discogsMasterId(json: String?): Long = runCatching {

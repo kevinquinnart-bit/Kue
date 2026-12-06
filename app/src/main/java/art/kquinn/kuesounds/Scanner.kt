@@ -498,11 +498,19 @@ object Scanner {
                             save()
                             note("covers: better homes found again, compilations now refused by what the shops say")
                         }
+                        if (data.version == 32 && PlayPrefs.discogsToken.isNotBlank()) {
+                            // Found again once now a live track is another recording, and a box set that is the only
+                            // record with a song settled by hand is offered (Kevin, 6 December 2026: Maggie May).
+                            data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 33)
+                            save()
+                            note("covers: better albums found again, live tracks kept apart from studio ones")
+                        }
                         if (data.version == 31 && PlayPrefs.discogsToken.isNotBlank()) {
                             // Found again once now a 12-inch that doesn't say "Single" counts as one, and the oldest single
                             // wins (Kevin, 6 December 2026: Maggie May, White City 1989, not Fairytale of New York 1991).
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 32)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 33)
                             save()
                             note("covers: better albums found again, the oldest single winning")
                         }
@@ -510,7 +518,7 @@ object Scanner {
                             // Found again once now a tune listed as "Jig: Graham's Flat" matches Graham's Flat (Kevin, 5
                             // December 2026: offered Irish Pipe Music, 1974, in place of the Fureys' 1968 debut).
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 32)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 33)
                             save()
                             note("covers: better albums found again, with tunes matched without Jig:, Reel: and the like")
                         }
@@ -518,7 +526,7 @@ object Scanner {
                             // Found again once now a record Discogs calls a compilation counts as an album when Wikipedia
                             // calls it a studio album (Kevin, 5 December 2026: Molly Malone, 15 Years On, 1977).
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 32)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 33)
                             save()
                             note("covers: better albums found again, with Wikipedia asked about records Discogs calls compilations")
                         }
@@ -526,7 +534,7 @@ object Scanner {
                             // Found again once so each better album waiting comes with its year, place on the record and
                             // writers from Discogs (Kevin, 5 December 2026: Heart Strings came with none of them).
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 32)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 33)
                             save()
                             note("covers: better albums found again, with the year, track number and writers Discogs has")
                         }
@@ -535,7 +543,7 @@ object Scanner {
                             // collections, and its soundtracks as albums (Kevin, 5 December 2026: Riverdance offered
                             // "Pure Celtic Moods"). The better homes found so far are dropped and found again.
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 32)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 33)
                             save()
                             note("covers: better homes found again, Discogs samplers, remix records and records of many artists refused")
                         }
@@ -1089,7 +1097,12 @@ object Scanner {
                     // A greatest hits or collection is never a song's home: its first album, else its first single
                     // (Kevin, 4 December 2026: "If the song is not from an original album then it's the first single
                     // release"). Before, with Discogs not answering, the shops' greatest hits was taken.
-                    if (hit.compilation || Catalogue.looksLikeHits(hit.album)) { why += t.title + ": only found on " + hit.album + ", a greatest hits, compilation, sampler or remix record, so left"; continue }
+                    // Except a box set or collection that is the only record on Discogs with this recording, for a song
+                    // settled by hand: offered for review, never moved by itself (Kevin, 6 December 2026: his Maggie May,
+                    // the studio take, first came out on the 2008 box set "Just Look Them Straight in the Eye and Say...
+                    // Pogue Mahone!!").
+                    val firstOnCollection = t.settled && found?.kind == "compilation"
+                    if (!firstOnCollection && (hit.compilation || Catalogue.looksLikeHits(hit.album))) { why += t.title + ": only found on " + hit.album + ", a greatest hits, compilation, sampler or remix record, so left"; continue }
                     // A song Kevin settled by hand is never moved (Kevin, 27 November 2026).
                     // Settled by hand: kept for Kevin to look at, before and after, in Fix your music files.
                     if (t.settled) {

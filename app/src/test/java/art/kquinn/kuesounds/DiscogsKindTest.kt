@@ -65,4 +65,24 @@ class DiscogsKindTest {
         val album = fairytale.copy(album = "Some Album", year = "1995", kind = "album")
         assertEquals("Some Album", Covers.chooseDiscogs(listOf(fairytale, whiteCity, album))?.album)
     }
+
+    // Kevin, 6 December 2026: his Maggie May is the studio take (first out on the 2008 box set), not the live one on White
+    // City (1989). A track marked live doesn't match a song not marked live; a song marked live still matches it.
+    @Test fun aLiveTrackIsAnotherRecording() {
+        val whiteCity = """{"title":"White City","year":1989,"artists":[{"name":"The Pogues"}],
+            "images":[{"type":"primary","uri":"https://i.discogs.com/a.jpg"}],"formats":[{"descriptions":["12\"","45 RPM"]}],
+            "tracklist":[{"position":"A","title":"White City"},{"position":"B1","title":"Maggie May (Recorded Live)"},{"position":"B2","title":"Star Of The County Down"}]}"""
+        assertEquals("", Covers.parseDiscogsRelease(whiteCity, "Maggie May")!!.title)
+        assertEquals("Maggie May (Recorded Live)", Covers.parseDiscogsRelease(whiteCity, "Maggie May (Live)")!!.title)
+        val box = """{"title":"Just Look Them Straight In The Eye And Say... Poguemahone!!","year":2008,"artists":[{"name":"The Pogues"}],
+            "images":[{"type":"primary","uri":"https://i.discogs.com/b.jpg"}],"formats":[{"descriptions":["Box Set","Compilation"]}],
+            "tracklist":[{"position":"1-10","title":"Maggie May"}]}"""
+        val b = Covers.parseDiscogsRelease(box, "Maggie May")!!
+        assertEquals("Maggie May", b.title)
+        assertEquals("compilation", b.kind)
+        assertEquals(true, Covers.isLive("Maggie May (Live)"))
+        assertEquals(true, Covers.isLive("Maggie May - Live At Barrowlands"))
+        assertEquals(false, Covers.isLive("Live Forever"))
+        assertEquals(false, Covers.isLive("Maggie May"))
+    }
 }
