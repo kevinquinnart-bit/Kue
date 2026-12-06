@@ -232,7 +232,7 @@ object ReviewUi {
         if (finding.isNotEmpty()) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val title = item.album ?: t.title
-                Ui.Words(title + " · " + t.artist, 16, bold = true)
+                Ui.Words(title + " · " + t.artist, 16, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 Ui.Words(item.why, 13, K.Accent)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     androidx.compose.material3.CircularProgressIndicator(color = K.Accent, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
@@ -276,7 +276,7 @@ object ReviewUi {
         }
         DisposableEffect(t.id) { onDispose { Fixer.dropCopy(context.applicationContext, t) } }
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Ui.Words("Saved. This is in the file now:", 16, bold = true)
+            Ui.Words("Saved. This is in the file now:", 16, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
             val g = got
             when {
                 problem.isNotEmpty() -> Ui.Words(problem, 14, K.Accent)

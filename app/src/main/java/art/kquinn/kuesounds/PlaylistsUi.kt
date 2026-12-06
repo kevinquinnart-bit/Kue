@@ -289,7 +289,7 @@ object ListUi {
     private fun NameBox(title: String, value: String, onChange: (String) -> Unit, onCancel: () -> Unit, onDone: () -> Unit) {
         Dialog(onDismissRequest = onCancel) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Ui.Words(title, 19, bold = true)
+                Ui.Words(title, 19, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 Field("Its name", value, onChange)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Ui.Button("Cancel", main = false, modifier = Modifier.weight(1f), onClick = onCancel)
@@ -395,7 +395,7 @@ object ListUi {
                 if (ideas.isNotEmpty()) {
                     item(key = "ideas") {
                         Column(Modifier.padding(start = 8.dp, top = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Ui.Words("Suggested for this playlist", 19, bold = true)
+                            Ui.Words("Suggested for this playlist", 19, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                             Ui.Words("From your music: the same artists and genres.", 13, K.Soft)
                         }
                     }

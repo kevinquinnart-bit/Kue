@@ -315,7 +315,7 @@ object FixByHandUi {
                 }
                 Ui.Words(if (pictureSaying.isNotEmpty()) pictureSaying else "Tap the cover to change it.", 13, if (pictureSaying.isNotEmpty()) K.Accent else K.Soft, centre = true, modifier = Modifier.fillMaxWidth())
                 // 1. Listen.
-                Ui.Words("1. Listen to it", 17, bold = true)
+                Ui.Words("1. Listen to it", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 Line(if (listening.isNotEmpty()) listening else "Name it by its sound", KueSettings.Icons.MIC) {
                     if (listening.isNotEmpty()) return@Line
                     listening = "Listening…"
@@ -340,7 +340,7 @@ object FixByHandUi {
                 if (heardSaying.isNotEmpty()) Ui.Words(heardSaying, 14, K.Accent)
 
                 // 2. Look it up.
-                Ui.Words("2. Search the web", 17, bold = true)
+                Ui.Words("2. Search the web", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 Search(
                     // What the table says now, so a search follows what was put in by hand (2 December 2026: The Jewel of
                     // the Nile). An album a find suggested is not put in the question: the file's own album is used in its
@@ -362,7 +362,7 @@ object FixByHandUi {
                 )
 
                 // 3. Every detail in the file.
-                Ui.Words(if (isAlbum) "3. The album's details, for all " + songs.size + " songs" else "3. Everything in the file", 17, bold = true)
+                Ui.Words(if (isAlbum) "3. The album's details, for all " + songs.size + " songs" else "3. Everything in the file", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 val all = read
                 when {
                     readProblem.isNotEmpty() -> Ui.Words(readProblem, 14, K.Accent)
@@ -419,7 +419,7 @@ object FixByHandUi {
                         }
                         // Anything else the file holds, by its own code (encoder, ratings, old tags): each can be taken out.
                         if (!isAlbum && all.other.isNotEmpty()) {
-                            Ui.Words("Also in the file", 15, bold = true)
+                            Ui.Words("Also in the file", 15, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 6.dp)) {
                                 for ((id, text) in all.other.distinctBy { it.first }) {
                                     val out = removed[id] == true
@@ -437,7 +437,7 @@ object FixByHandUi {
                     }
                 }
                 if (isAlbum) {
-                    Ui.Words("Its songs: tap one to fix it on its own", 17, bold = true)
+                    Ui.Words("Its songs: tap one to fix it on its own", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                     for (t in songs.sortedWith(compareBy({ it.discNo }, { it.trackNo }, { it.title }))) {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).clickable { opened = t }.padding(12.dp),
@@ -506,7 +506,7 @@ object FixByHandUi {
                     } }
                 }
                 if (fetching) Busy("Fetching the picture…")
-                Ui.Words("Or tap one found for it:", 15, bold = true)
+                Ui.Words("Or tap one found for it:", 15, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 val list = found
                 when {
                     list == null -> Busy("Looking in Apple Music, Deezer and Discogs…")

@@ -2222,7 +2222,7 @@ object Ui {
                 ReviewTick(t)
 
                 // 1. What is written in the file, each line tapped to change.
-                Words("In the file", 17, bold = true)
+                Words("In the file", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(horizontal = 14.dp, vertical = 6.dp)) {
                     labels.forEachIndexed { i, label ->
                         if (editing == i) {
@@ -2292,12 +2292,12 @@ object Ui {
                     Scanner.data.singleTitles[t.id]?.let { add("Came out as a single" to it) }
                 }
                 if (about.isNotEmpty()) {
-                    Words("About it", 17, bold = true)
+                    Words("About it", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                     FactTable(about)
                 }
 
                 // 3. The file itself.
-                Words("The file", 17, bold = true)
+                Words("The file", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 FactTable(buildList {
                     add("File" to t.fileName)
                     add("Type" to Library.ending(Library.realName(t)).uppercase())
@@ -2382,7 +2382,7 @@ object Ui {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Words("Match by sound", 19, bold = true)
+                Words("Match by sound", 19, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 if (listening > 0) Working("Listening to " + (if (songs.size == 1) "the song" else "song $listening of ${songs.size}") + "…")
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(songs, key = { it.id }) { t ->
@@ -2636,7 +2636,7 @@ object Ui {
         var saying by remember { mutableStateOf("") }
         Dialog(onDismissRequest = onClose) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Words("Edit the album", 18, bold = true)
+                Words("Edit the album", 18, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 Words("Album name", 13, K.Soft)
                 EditField(title) { title = it }
                 Words("Artist", 13, K.Soft)
@@ -2671,7 +2671,7 @@ object Ui {
         var busy by remember { mutableStateOf(false) }
         Dialog(onDismissRequest = { if (!busy) onClose() }) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Words("Edit the song", 18, bold = true)
+                Words("Edit the song", 18, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 Words("Song name", 13, K.Soft)
                 EditField(title) { title = it }
                 val plain = Library.withoutBrackets(title)
@@ -2742,12 +2742,12 @@ object Ui {
                     // words only while the key is being set up.
                     if (changing) {
                         Words("AI looks up each song and puts its details right. The ones it is sure of are written into the files; you look over the rest.", 15)
-                        Words("1. Get a free key", 17, bold = true)
+                        Words("1. Get a free key", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                         Button("Get a free Google key", icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) { open("https://aistudio.google.com/apikey") }
                         Words("Sign in with your Google account, tap Create API key, then copy it. Free, no card needed.", 13, K.Soft)
                         Button("Or an OpenRouter key", main = false, icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) { open("https://openrouter.ai/keys") }
                         Words("OpenRouter: only its free models are used, so it costs nothing.", 13, K.Soft)
-                        Words("2. Paste it here", 17, bold = true)
+                        Words("2. Paste it here", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.weight(1f)) { EditField(typed) { typed = it.trim() } }
                             Button("Paste", main = false, modifier = Modifier.height(52.dp)) {
@@ -4184,7 +4184,9 @@ object Ui {
                 KueSettings.PanelHeader("Better albums found", look, onClose = onClose)
                 // No separate button (Kevin, 6 December 2026: it did the same as a tap on a song): a tap checks that song,
                 // then carries on through the rest.
-                Words(if (left.isEmpty()) "Nothing left to check." else count(left.size, "song") + ". Tap one to check it, then the rest follow.", 14, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
+                // Nothing left: the tick pop-up in the middle, then the page closes (Kevin, 6 December 2026: "motion pop up").
+                if (left.isEmpty()) DonePop("All checked", "No better albums left to look at.", onClose)
+                else Words(count(left.size, "song") + ". Tap one to check it, then the rest follow.", 14, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(left, key = { _, it -> it.songs.first().id }) { i, item ->
                         val t = item.songs.first()
@@ -4237,7 +4239,10 @@ object Ui {
                 // What the look in the files found is from when the list opened; once an album is done here it no longer
                 // matches the count, so it goes (Kevin, 6 December 2026: 21 albums looked in, 18 listed).
                 CoverLook(showResult = done.isEmpty())
-                Words(
+                // Every one done: the tick pop-up in the middle, then the page closes (Kevin, 6 December 2026: "centre &
+                // give motion").
+                if (left.isEmpty()) DonePop("Every album has a cover", if (done.isEmpty()) "" else count(done.size, "album") + " done.", onClose)
+                if (left.isNotEmpty()) Words(
                     when {
                         left.isEmpty() -> "Every album has a cover."
                         done.isEmpty() -> count(left.size, "album") + ". Tap one to give it a cover: search the web, upload a picture or paste a link."
