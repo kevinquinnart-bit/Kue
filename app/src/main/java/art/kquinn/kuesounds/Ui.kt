@@ -2430,52 +2430,89 @@ object Ui {
         var done by remember { mutableIntStateOf(0) }
         var saying by remember { mutableStateOf("") }
         val many = songs.size > 1
-        HoldBox("Delete \"" + name + "\"?", if (many) count(songs.size, "song") + " · " + count(songs.size, "file") else songs.firstOrNull()?.artist.orEmpty(), { if (!busy) onClose() }) {
-            Words((if (many) "Their files go" else "Its file goes") + " to your Google Drive's bin. Google keeps " + (if (many) "them" else "it") + " there for 30 days, so " + (if (many) "they" else "it") + " can be put back from drive.google.com.", 14, K.Soft, lines = 4)
-            if (busy && many) Working("Deleting " + (done + 1).coerceAtMost(songs.size) + " of " + songs.size + "…")
-            if (saying.isNotEmpty()) Words(saying, 14, K.Accent, lines = 3)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(if (busy) "Deleting…" else "Delete", icon = KueSettings.Icons.BIN, modifier = Modifier.weight(1f)) {
-                    if (busy) return@Button
-                    val go = {
-                        busy = true
-                        done = 0
-                        scope.launch {
-                            val gone = mutableSetOf<String>()
-                            var failed: Throwable? = null
-                            withContext(Dispatchers.IO) {
-                                for (t in songs) {
-                                    val r = runCatching { Drive.trash(t.id, Google.editToken() ?: throw Drive.SignedOut()) }
-                                    if (r.isSuccess) {
-                                        gone += t.id
-                                        Scanner.note("deleted by hand (to the Drive's bin): " + t.fileName)
-                                    } else {
-                                        failed = r.exceptionOrNull()
-                                        if (failed is Drive.SignedOut) break
-                                    }
-                                    done++
+        // A smarter ask (Kevin, 6 December 2026: "smarten up"): a red bin in a soft red ring, the question, the song with
+        // its cover, one short line, then a red Delete across the sheet and Cancel under it. Each part arrives in turn.
+        val danger = Color(0xFFE5484D)
+        val first = songs.firstOrNull()
+        val act: () -> Unit = act@{
+                if (busy) return@act
+                val go = {
+                    busy = true
+                    done = 0
+                    scope.launch {
+                        val gone = mutableSetOf<String>()
+                        var failed: Throwable? = null
+                        withContext(Dispatchers.IO) {
+                            for (t in songs) {
+                                val r = runCatching { Drive.trash(t.id, Google.editToken() ?: throw Drive.SignedOut()) }
+                                if (r.isSuccess) {
+                                    gone += t.id
+                                    Scanner.note("deleted by hand (to the Drive's bin): " + t.fileName)
+                                } else {
+                                    failed = r.exceptionOrNull()
+                                    if (failed is Drive.SignedOut) break
                                 }
-                                val goneSongs = songs.filter { it.id in gone }
-                                if (goneSongs.isNotEmpty()) {
-                                    Offline.remove(goneSongs)
-                                    Scanner.removeTracks(gone)
-                                }
+                                done++
                             }
-                            busy = false
-                            val f = failed
-                            if (f == null) {
-                                android.widget.Toast.makeText(context, (if (many) "Deleted " + songs.size + " files." else "Deleted.") + " They're in your Drive's bin for 30 days.", android.widget.Toast.LENGTH_SHORT).show()
-                                onClose()
-                            } else {
-                                val why = if (f is Drive.SignedOut) "Google needs the edit permission. Try again." else (f.message ?: "it didn't work")
-                                saying = (if (gone.isEmpty()) "Not deleted: " else "Deleted " + gone.size + " of " + songs.size + ". The rest weren't: ") + why
+                            val goneSongs = songs.filter { it.id in gone }
+                            if (goneSongs.isNotEmpty()) {
+                                Offline.remove(goneSongs)
+                                Scanner.removeTracks(gone)
                             }
                         }
-                        Unit
+                        busy = false
+                        val f = failed
+                        if (f == null) {
+                            android.widget.Toast.makeText(context, (if (many) "Deleted " + songs.size + " files." else "Deleted.") + " They're in your Drive's bin for 30 days.", android.widget.Toast.LENGTH_SHORT).show()
+                            onClose()
+                        } else {
+                            val why = if (f is Drive.SignedOut) "Google needs the edit permission. Try again." else (f.message ?: "it didn't work")
+                            saying = (if (gone.isEmpty()) "Not deleted: " else "Deleted " + gone.size + " of " + songs.size + ". The rest weren't: ") + why
+                        }
                     }
-                    if (Google.canEdit) go() else Fixer.askPermission { go() }
+                    Unit
                 }
-                Button("Not now", main = false, modifier = Modifier.weight(1f)) { if (!busy) onClose() }
+                if (Google.canEdit) go() else Fixer.askPermission { go() }
+        }
+        Sheet({ if (!busy) onClose() }) { close ->
+            val since = remember { System.currentTimeMillis() }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(with(Motion) { Modifier.arriving(0, since) }.size(60.dp).clip(CircleShape).background(danger.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    KueSettings.Icon(KueSettings.Icons.BIN, 28.dp, danger, SongIcons.lineFor(KueSettings.Icons.BIN, 2f))
+                }
+                Words(if (many) "Delete these " + songs.size + " songs?" else "Delete this song?", 20, bold = true, centre = true, modifier = with(Motion) { Modifier.arriving(1, since) })
+                Row(
+                    with(Motion) { Modifier.arriving(2, since) }.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Raised).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(first?.let { Scanner.artForTrack(it) ?: Scanner.singleArtFor(it) }, Modifier.size(48.dp), corner = 8.dp, glyphSize = 22.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Words(name, 16, bold = true, lines = 2)
+                        Words(if (many) count(songs.size, "song") else first?.artist.orEmpty(), 13, K.Soft, lines = 1)
+                    }
+                }
+                Words(
+                    "It goes to your Google Drive bin. You can get " + (if (many) "them" else "it") + " back from there for 30 days.",
+                    14, K.Soft, centre = true, lines = 3, modifier = with(Motion) { Modifier.arriving(3, since) },
+                )
+                if (busy && many) Working("Deleting " + (done + 1).coerceAtMost(songs.size) + " of " + songs.size + "…")
+                if (saying.isNotEmpty()) Words(saying, 14, K.Accent, centre = true, lines = 3)
+                Box(
+                    with(Motion) { Modifier.arriving(4, since) }.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(27.dp)).background(if (busy) danger.copy(alpha = 0.6f) else danger)
+                        .clickable(onClickLabel = "Delete", onClick = act),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        KueSettings.Icon(KueSettings.Icons.BIN, 20.dp, Color.White, SongIcons.lineFor(KueSettings.Icons.BIN, 2f))
+                        Spacer(Modifier.width(10.dp))
+                        Words(if (busy) "Deleting…" else "Delete", 17, Color.White, bold = true)
+                    }
+                }
+                Box(
+                    with(Motion) { Modifier.arriving(5, since) }.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).clickable(onClickLabel = "Cancel") { if (!busy) close() },
+                    contentAlignment = Alignment.Center,
+                ) { Words("Cancel", 16, K.Ink) }
             }
         }
     }
