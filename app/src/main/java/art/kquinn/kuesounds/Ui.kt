@@ -75,6 +75,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -371,7 +372,7 @@ object Ui {
         val scope = rememberCoroutineScope()
         val pull = remember { androidx.compose.animation.core.Animatable(0f) }
         val closeAt = with(density) { 120.dp.toPx() }
-        val listBox = Modifier.nestedScroll(KueSettings.rememberPullToClose(back))
+        val listBox = Modifier.pullToClose(back)
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull.value; alpha = 1f - (pull.value / (closeAt * 4f)).coerceIn(0f, 0.4f) }) {
             content({
                 Box(
@@ -414,7 +415,14 @@ object Ui {
         val shown = remember { androidx.compose.animation.core.MutableTransitionState(false) }
         shown.targetState = expanded
         if (!shown.currentState && !shown.targetState) return
-        val margin = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val margin = with(density) { 12.dp.roundToPx() }
+        // Where the button is, so the menu stops above the bar along the bottom (Kevin, 6 December 2026: "overlaps").
+        var anchorTop by remember { mutableFloatStateOf(0f) }
+        Spacer(Modifier.size(1.dp).onGloballyPositioned { anchorTop = it.positionInWindow().y })
+        val screenH = with(density) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
+        val roomPx = (screenH - anchorTop - with(density) { (56 + 12 + if (Front.Nav.bar) 76 else 12).dp.toPx() }).coerceAtLeast(with(density) { 200.dp.toPx() })
+        val room = with(density) { roomPx.toDp() }
         val place = remember(margin) {
             object : androidx.compose.ui.window.PopupPositionProvider {
                 override fun calculatePosition(
@@ -440,11 +448,15 @@ object Ui {
                     androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(120), targetScale = 0.9f, transformOrigin = corner),
             ) {
                 val shape = RoundedCornerShape(16.dp)
-                Column(
-                    Modifier.widthIn(min = 220.dp, max = 320.dp).shadow(12.dp, shape).clip(shape).background(K.Panel.copy(alpha = 1f)).border(1.dp, K.Edge, shape)
-                        .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 8.dp),
-                    content = content,
-                )
+                Column(Modifier.widthIn(min = 220.dp, max = 320.dp).heightIn(max = room).shadow(12.dp, shape).clip(shape).background(K.Panel.copy(alpha = 1f)).border(1.dp, K.Edge, shape)) {
+                    // The closer: a handle at the top; tap it or push it up to close (Kevin, 6 December 2026: "need a closer").
+                    Box(
+                        Modifier.fillMaxWidth().height(24.dp).clickable(onClickLabel = "Close", onClick = onDismiss)
+                            .draggable(orientation = Orientation.Vertical, state = rememberDraggableState { d -> if (d < -6f) onDismiss() }),
+                        contentAlignment = Alignment.Center,
+                    ) { Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Soft.copy(alpha = 0.6f))) }
+                    Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 8.dp), content = content)
+                }
             }
         }
     }
@@ -784,7 +796,8 @@ object Ui {
             }
             if (stack.last() != Screen.NowPlaying && stack.last() !is Screen.Reader && stack.last() != Screen.Car && Playing.active) MiniPlayer { go(Screen.NowPlaying) }
             // Home, Library, Search and Favourites along the bottom, under the small player (Kevin, 6 December 2026).
-            if (stack.last() == Screen.Home) Front.BottomBar()
+            Front.Nav.bar = stack.last() == Screen.Home
+            if (stack.last() == Screen.Home) Front.BottomBar(go)
         }
     }
 
@@ -801,6 +814,52 @@ object Ui {
     @Composable
     internal fun Grab(content: @Composable () -> Unit) {
         if (textGrabOn) androidx.compose.foundation.text.selection.SelectionContainer { content() } else content()
+    }
+
+    /**
+     * Pull anywhere on a page down from its top to close it, the whole page following the finger (Kevin, 6 December
+     * 2026, on Settings: "whole area pull downable"). Put before the page's own scrolling, so it gets what the page
+     * can't use: a pull down once the page is at its top. Let go past the line, or flick, and it closes; else it springs
+     * back.
+     */
+    @Composable
+    internal fun Modifier.pullToClose(back: () -> Unit): Modifier {
+        val page = LocalPagePull.current ?: return this.nestedScroll(KueSettings.rememberPullToClose(back))
+        val scope = rememberCoroutineScope()
+        val closeAt = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
+        val close = androidx.compose.runtime.rememberUpdatedState(back)
+        val conn = remember(page) {
+            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                var at = 0f
+                override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                    // Pulled down a bit and now pushing back up: the page goes up first, before the list scrolls.
+                    if (available.y < 0f && at > 0f) {
+                        val use = kotlin.math.max(available.y, -at)
+                        at += use
+                        scope.launch { page.snapTo(at) }
+                        return androidx.compose.ui.geometry.Offset(0f, use)
+                    }
+                    return androidx.compose.ui.geometry.Offset.Zero
+                }
+                override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                    if (available.y > 0f && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                        at += available.y * 0.7f
+                        scope.launch { page.snapTo(at) }
+                        return androidx.compose.ui.geometry.Offset(0f, available.y)
+                    }
+                    return androidx.compose.ui.geometry.Offset.Zero
+                }
+                override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                    if (at <= 0f) return androidx.compose.ui.unit.Velocity.Zero
+                    val far = at > closeAt || available.y > 1_500f
+                    at = 0f
+                    if (far) { Scanner.note("page closed by pulling down"); page.snapTo(0f); close.value() }
+                    else page.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f))
+                    return available
+                }
+            }
+        }
+        return this.nestedScroll(conn)
     }
 
     /** How far the page on screen is pulled down by its handle, so the whole page follows the finger. */
@@ -891,7 +950,6 @@ object Ui {
             when (Front.Nav.want) {
                 "home" -> { landing = true; query = ""; searching = false; trail.clear() }
                 "library" -> { landing = false; query = ""; searching = false; if (tab !in musicViews || tab == Tab.FAVOURITES) enter(PlayPrefs.musicOrder().first { it != Tab.FAVOURITES }) }
-                "search" -> searching = true
                 "favourites" -> enter(Tab.FAVOURITES)
             }
             Front.Nav.want = null
@@ -957,8 +1015,7 @@ object Ui {
                             }
                         }
                     }
-                    Spacer(Modifier.width(6.dp))
-                    RoundButton(Glyph.GEAR, "Settings", 40.dp) { go(Screen.Settings) }
+
                 }
                 // The spanner's choices drop down from the top bar, over nothing below (Kevin, 30 November 2026: "drop down").
                 androidx.compose.animation.AnimatedVisibility(
@@ -5082,7 +5139,7 @@ object Ui {
                 else -> open = ""
             }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxSize().pullToClose(back).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // The standard header for every page in every Kue app (Kevin, 6 December 2026: "reduce the height of the header
             // bar in settings ... make that the standard"): the handle strip and one title line, KueSettings.HEADER tall.
             Column {

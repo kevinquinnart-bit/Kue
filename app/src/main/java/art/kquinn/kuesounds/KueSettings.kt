@@ -157,8 +157,9 @@ object KueSettings {
      * The standard page header in every Kue app (Kevin, 6 December 2026: the Settings header made shorter so the page
      * doesn't scroll, "make that the standard then for all kue apps"): a handle strip, then one title line.
      */
-    val HANDLE_STRIP = 22.dp
-    val TITLE_ROW = 40.dp
+    val HANDLE_STRIP = 26.dp
+    // A little taller than 40 (Kevin, 6 December 2026: "slightly taller").
+    val TITLE_ROW = 48.dp
     const val TITLE_SP = 20
 
     @Composable

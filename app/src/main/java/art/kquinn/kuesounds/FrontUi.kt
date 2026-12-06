@@ -198,20 +198,23 @@ object Front {
 
     /** Which of the bar's four places the home page shows, and a place asked for from the bar. */
     object Nav {
+        /** Whether the bar is on screen, so menus stop above it. */
+        var bar by mutableStateOf(false)
         var at by mutableStateOf("home")
         var want by mutableStateOf<String?>(null)
     }
 
     /**
-     * The bar along the bottom (Kevin, 6 December 2026, from his draft): Home, Library, Search and Favourites, the one
-     * showing lit in yellow with a line under it that slides between them.
+     * The bar along the bottom (Kevin, 6 December 2026, from his draft): Home, Library, Favourites and Settings, the one
+     * showing lit in yellow with a line under it that slides between them. Search is only at the top (Kevin: "search in
+     * one place only"), and Settings moved down here from the top.
      */
     @Composable
-    fun BottomBar() {
+    fun BottomBar(go: (Screen) -> Unit) {
         val places = listOf(Triple("home", "Home", KueSettings.Icons.HOME), Triple("library", "Library", KueSettings.Icons.LIBRARY),
-            Triple("search", "Search", KueSettings.Icons.SEARCH), Triple("favourites", "Favourites", KueSettings.Icons.STAR))
-        val at = places.indexOfFirst { it.first == Nav.at }.coerceAtLeast(0)
-        val slide by androidx.compose.animation.core.animateFloatAsState(at.toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f), label = "barLine")
+            Triple("favourites", "Favourites", KueSettings.Icons.STAR), Triple("settings", "Settings", KueSettings.Icons.GEAR))
+        val at = places.indexOfFirst { it.first == Nav.at }
+        val slide by androidx.compose.animation.core.animateFloatAsState(at.coerceAtLeast(0).toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f), label = "barLine")
         androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier.fillMaxWidth().background(K.Panel).border(1.dp, K.Edge),
         ) {
@@ -220,7 +223,7 @@ object Front {
                 for ((i, p) in places.withIndex()) {
                     val on = i == at
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = p.second) { Nav.want = p.first },
+                        Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = p.second) { if (p.first == "settings") go(Screen.Settings) else Nav.want = p.first },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         KueSettings.Icon(p.third, 22.dp, if (on) K.Accent else K.Soft, SongIcons.lineFor(p.third, 2f))
@@ -229,7 +232,8 @@ object Front {
                     }
                 }
             }
-            Box(Modifier.offset(x = each * slide + each * 0.2f).width(each * 0.6f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(K.Accent))
+            // No line while searching: none of the four is showing then.
+            if (at >= 0) Box(Modifier.offset(x = each * slide + each * 0.2f).width(each * 0.6f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(K.Accent))
         }
     }
 
