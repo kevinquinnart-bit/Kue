@@ -154,6 +154,14 @@ object KueSettings {
      * smaller and the space round it closes up.
      */
     @Composable
+    /**
+     * The standard page header in every Kue app (Kevin, 6 December 2026: the Settings header made shorter so the page
+     * doesn't scroll, "make that the standard then for all kue apps"): a handle strip, then one title line.
+     */
+    val HANDLE_STRIP = 22.dp
+    val TITLE_ROW = 40.dp
+    const val TITLE_SP = 20
+
     fun PanelHeader(title: String, look: Look, scrolled: Boolean = false, onClose: () -> Unit) {
         // Pulling the header down moves the whole pop-up with the finger, not the header on its own (Kevin, 28 November
         // 2026: "header still coming down", the header left the page behind); far enough and it closes, else it springs
@@ -163,8 +171,7 @@ object KueSettings {
             ((view as? androidx.compose.ui.window.DialogWindowProvider) ?: (view.parent as? androidx.compose.ui.window.DialogWindowProvider))?.window
         }
         val close = androidx.compose.runtime.rememberUpdatedState(onClose)
-        val textSize by animateFloatAsState(if (scrolled) 16f else 20f, tween(220), label = "headerText")
-        val gap by animateFloatAsState(if (scrolled) 2f else 10f, tween(220), label = "headerGap")
+        val textSize by animateFloatAsState(if (scrolled) 16f else TITLE_SP.toFloat(), tween(220), label = "headerText")
         val closeSize by animateFloatAsState(if (scrolled) 36f else 44f, tween(220), label = "headerClose")
         androidx.compose.runtime.DisposableEffect(window) { onDispose { window?.decorView?.animate()?.cancel(); window?.decorView?.translationY = 0f } }
         Column(
@@ -195,10 +202,10 @@ object KueSettings {
                     }
                 },
         ) {
-            Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(HANDLE_STRIP), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(look.soft().copy(alpha = 0.6f)))
             }
-            Box(Modifier.fillMaxWidth().padding(vertical = gap.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().heightIn(min = TITLE_ROW), contentAlignment = Alignment.Center) {
                 Text(
                     title, color = look.ink, fontSize = textSize.sp, fontFamily = look.font, fontWeight = FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 56.dp),
@@ -408,11 +415,11 @@ object KueSettings {
      */
     @Composable
     @Suppress("UNUSED_PARAMETER")
-    private fun Say(text: String, size: Int, colour: Color, look: Look, bold: Boolean = false, lines: Int = 1, modifier: Modifier = Modifier) {
+    private fun Say(text: String, size: Int, colour: Color, look: Look, bold: Boolean = false, lines: Int = Int.MAX_VALUE, modifier: Modifier = Modifier) {
         Text(
             text, modifier = modifier, color = colour, fontSize = size.sp, fontFamily = look.font,
             fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
-            lineHeight = (size * 1.3f).sp,
+            lineHeight = (size * 1.3f).sp, maxLines = lines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 
@@ -475,7 +482,7 @@ object KueSettings {
                 .border(1.dp, look.accent.copy(alpha = 0.35f * lit), groupShape),
         ) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 68.dp)
+                Modifier.fillMaxWidth().heightIn(min = 60.dp)
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(look.raised.copy(alpha = lit), look.panel)))
                     .clickable(role = Role.Button, onClickLabel = title, onClick = onToggle)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -486,8 +493,9 @@ object KueSettings {
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Say(title, 17, look.ink, look, bold = true)
-                    Say(summary, 13, look.soft(), look)
+                    // One line each, so every group fits on the page without scrolling (Kevin, 6 December 2026).
+                    Say(title, 17, look.ink, look, bold = true, lines = 1)
+                    Say(summary, 13, look.soft(), look, lines = 1)
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.rotate(turn)) { Icon(Icons.CHEVRON, 18.dp, look.soft(), 2.2f) }
@@ -619,7 +627,7 @@ object KueSettings {
     @Composable
     fun SearchButton(on: Boolean, look: Look, onClick: () -> Unit) {
         Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) look.accent else look.raised).kueEdge(look, RoundedCornerShape(12.dp))
+            Modifier.size(TITLE_ROW).clip(RoundedCornerShape(12.dp)).background(if (on) look.accent else look.raised).kueEdge(look, RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button, onClickLabel = "Search all settings", onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.SEARCH, 20.dp, if (on) look.onAccent else look.ink, 2.2f) }

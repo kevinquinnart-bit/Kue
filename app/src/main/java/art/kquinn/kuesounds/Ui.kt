@@ -831,7 +831,7 @@ object Ui {
         val pull = page ?: own
         val closeAt = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
         Box(
-            modifier.fillMaxWidth().height(32.dp)
+            modifier.fillMaxWidth().height(KueSettings.HANDLE_STRIP)
                 .draggable(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { d -> scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } },
@@ -3422,7 +3422,60 @@ object Ui {
                 FixByHandUi.Page(listOf(cur), null, why, others.size, onNext = others.firstOrNull()?.let { n -> { reviewing = n } }) { reviewing = null }
             }
         }
-        if (review.isNotEmpty()) FixRow(KueSettings.Icons.EDIT, "Genre suggestions", "Set by hand, outside the short list", String.format("%,d", review.size)) { reviewing = review.first() }
+        // A list to pick from and accept together (Kevin, 6 December 2026: "genre suggestions need a bulk select ... all
+        // accepted in one go"); a song tapped opens on its own as before.
+        var listing by remember { mutableStateOf(false) }
+        if (listing) GenreList(review, onOpen = { reviewing = it }) { listing = false }
+        if (review.isNotEmpty()) FixRow(KueSettings.Icons.EDIT, "Genre suggestions", "Set by hand, outside the short list", String.format("%,d", review.size)) { listing = true }
+    }
+
+    /** Genre suggestions: each song with its genre now and the one suggested; pick some or all and accept them together. */
+    @Composable
+    private fun GenreList(songs: List<Track>, onOpen: (Track) -> Unit, onClose: () -> Unit) {
+        val ctx = LocalContext.current
+        val data = Scanner.data
+        val suggested = remember(data, songs) { songs.associate { it.id to Library.suggestedGenre(it, data) } }
+        val shown = songs.filter { suggested[it.id].orEmpty().isNotBlank() }
+        val picked = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                KueSettings.PanelHeader("Genre suggestions", look, onClose = onClose)
+                Words(Motion.rolling(count(shown.size, "song")) + " set by hand with a genre outside the short list. Tick to accept the suggestion.", 14, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
+                if (shown.isEmpty()) DonePop("All done", "No genre suggestions left.", onClose)
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(shown, key = { it.id }) { t ->
+                        val on = t.id in picked
+                        Row(
+                            Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent.copy(alpha = 0.18f) else K.Raised)
+                                .clickable(onClickLabel = "Open it") { onOpen(t) }.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = if (on) "Unpick" else "Pick") { if (on) picked.remove(t.id) else picked.add(t.id) }, contentAlignment = Alignment.Center) {
+                                KueSettings.Icon(if (on) KueSettings.Icons.BOX_TICK else KueSettings.Icons.BOX, 24.dp, if (on) K.Accent else K.Soft, 2f)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Words(t.title + " · " + t.artist, 15, bold = true, lines = 2)
+                                Words(t.genre.trim() + "  →  " + suggested[t.id].orEmpty(), 13, K.Accent)
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (picked.isEmpty()) Button("Pick all", main = false, icon = KueSettings.Icons.BOX_TICK, modifier = Modifier.weight(1f)) { picked.addAll(shown.map { it.id }) }
+                    else {
+                        Button("Accept " + String.format("%,d", picked.size), icon = KueSettings.Icons.TICK, modifier = Modifier.weight(1.4f)) {
+                            // Each song takes its suggestion, then the genre goes into the files (on Wi-Fi, as the genre check).
+                            val ids = picked.toSet()
+                            Scanner.changeTracks(ids) { tr -> suggested[tr.id]?.takeIf { it.isNotBlank() }?.let { tr.copy(genre = it) } ?: tr }
+                            Scanner.note("genre suggestions accepted: " + ids.size)
+                            Kinds.queue(ctx, Scanner.data.tracks.filter { it.id in ids })
+                            picked.clear()
+                        }
+                        Button("Clear", main = false, modifier = Modifier.weight(1f)) { picked.clear() }
+                    }
+                }
+            }
+        } }
     }
 
     /**
@@ -5011,12 +5064,16 @@ object Ui {
                 else -> open = ""
             }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PullHandle(back)
-            // The title in the middle, search on the right (Kevin, 6 December 2026: "not centred").
-            Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
-                Words("Settings", 22, bold = true, centre = true)
-                Box(Modifier.align(Alignment.CenterEnd)) { KueSettings.SearchButton(searching, look) { searching = !searching; if (!searching) query = "" } }
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // The standard header for every page in every Kue app (Kevin, 6 December 2026: "reduce the height of the header
+            // bar in settings ... make that the standard"): the handle strip and one title line, KueSettings.HEADER tall.
+            Column {
+                PullHandle(back)
+                // The title in the middle, search on the right (Kevin, 6 December 2026: "not centred").
+                Box(Modifier.fillMaxWidth().height(KueSettings.TITLE_ROW), contentAlignment = Alignment.Center) {
+                    Words("Settings", KueSettings.TITLE_SP, bold = true, centre = true)
+                    Box(Modifier.align(Alignment.CenterEnd)) { KueSettings.SearchButton(searching, look) { searching = !searching; if (!searching) query = "" } }
+                }
             }
             if (searching) KueSettings.Search(query, settingsPlaces, look, { query = it }, focus = true) { p ->
                 query = ""
@@ -5111,17 +5168,9 @@ object Ui {
                 // Every library tool in one place, fixing the files first (Kevin, 6 December 2026: "all library tools";
                 // before, 27 November 2026, Fix your music files was its own section).
                 KueSettings.Section("Library tools", sectionOpen("app|Library tools"), look, { flip("app|Library tools") }, note = Motion.rolling(fixNote)) {
-                    // The two switches behind an icon on the heading, in a sheet (Kevin, 6 December 2026: "an awful lot going on
-                    // in expanded view all the time"); said under the heading only when one is on.
-                    var options by remember { mutableStateOf(false) }
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Words("Fix your music files", 16, bold = true, centre = true)
-                        Box(Modifier.align(Alignment.CenterEnd)) { IconCircle("Fixing options", 40.dp, icon = KueSettings.Icons.GEAR) { options = true } }
-                    }
-                    val onNote = listOfNotNull("Auto fix on".takeIf { PlayPrefs.autoFix }, "Uses mobile data".takeIf { PlayPrefs.fixOnMobile })
-                    if (onNote.isNotEmpty()) Words(onNote.joinToString(" · "), 13, K.Accent, modifier = Modifier.fillMaxWidth(), centre = true)
-                    if (options) Sheet({ options = false }) { _ ->
-                        Words("Fixing options", 18, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
+                    // The two switches on the page again (Kevin, 6 December 2026, on the sheet behind a gear: "this don't work,
+                    // revert").
+                    Words("Fix your music files", 16, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                             var auto by remember { mutableStateOf(PlayPrefs.autoFix) }
                             // Named by Kevin (5 December 2026, marked on a screenshot: "AUTO FIX FILES").
                             KueSettings.Toggle("Auto fix files", if (auto) "What KueSounds finds is written into your files as it goes." else "Nothing is written until you choose it: Check by hand, or tick the AI's answers.", auto, look) { auto = it; PlayPrefs.autoFix = it }
@@ -5132,7 +5181,6 @@ object Ui {
                                 else "Fixing files, matching by sound and finding singles wait for Wi-Fi.",
                                 mobile, look,
                             ) { mobile = it; PlayPrefs.fixOnMobile = it }
-                    }
                     MusicSteps(view, go)
                     Words("More tools", 16, bold = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), centre = true)
                     if (!Scanner.running) FixRow(KueSettings.Icons.SEARCH, "Look for new music", "") { Scanner.scan() }
