@@ -389,35 +389,36 @@ object Front {
      */
     @Composable
     fun SectionTop(icon: String, title: String, line: String, back: () -> Unit, header: Boolean = true, right: (@Composable () -> Unit)? = null, extra: @Composable () -> Unit = {}) {
-        if (!header) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Ui.RoundButton(Glyph.BACK, "Back", 40.dp, onClick = back)
-                Spacer(Modifier.width(12.dp))
-                Ui.Words(title, 22, bold = true, modifier = Modifier.weight(1f))
-                extra()
-                right?.invoke()
+        // A handle above, pulled down, goes back, in place of the Back button (Kevin, 6 December 2026: "remove [back] +
+        // pull down for all pages"). Pulling the list itself down still looks for new music (2 December 2026).
+        Column(Modifier.fillMaxWidth()) {
+            Ui.PullHandle(back)
+            if (!header) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Ui.Words(title, 22, bold = true, modifier = Modifier.weight(1f))
+                    extra()
+                    right?.invoke()
+                }
+            } else {
+                // One box: the icon, name and what is in it, then the ⋮ on the right. The name is not said twice and
+                // everything under it moves up (Kevin, 1 December 2026, on Albums).
+                Row(
+                    Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueHero(look) }).padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Spacer(Modifier.width(4.dp))
+                    KueSettings.Icon(icon, 34.dp, K.Accent, SongIcons.lineFor(icon, 2f))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Ui.Words(title, 18, bold = true, lines = 2)
+                        if (line.isNotEmpty()) Ui.Words(line, 13, K.Soft, lines = 2)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    extra()
+                    // A page may put its own button here.
+                    right?.invoke()
+                }
             }
-            return
-        }
-        // One box: back on the left, then the icon, name and what is in it, then search and close on the right. The name
-        // is not said twice and everything under it moves up (Kevin, 1 December 2026, on Albums).
-        Row(
-            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueHero(look) }).padding(horizontal = 10.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Ui.RoundButton(Glyph.BACK, "Back", 38.dp, onClick = back)
-            Spacer(Modifier.width(10.dp))
-            KueSettings.Icon(icon, 34.dp, K.Accent, SongIcons.lineFor(icon, 2f))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Ui.Words(title, 18, bold = true, lines = 2)
-                if (line.isNotEmpty()) Ui.Words(line, 13, K.Soft, lines = 2)
-            }
-            Spacer(Modifier.width(6.dp))
-            extra()
-            // No cross: Back on the left did the same (Kevin, 2 December 2026). A page may put its own button here,
-            // like Shuffle on the music lists.
-            right?.invoke()
         }
     }
 

@@ -245,12 +245,8 @@ object PodUi {
             }
         }
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Ui.RoundButton(Glyph.BACK, "Back", onClick = back)
-                Spacer(Modifier.width(12.dp))
-                Ui.Words("Find a podcast", 22, bold = true, modifier = Modifier.weight(1f))
-                Ui.CloseAll()
-            }
+            Ui.PullHandle(back)
+            Ui.Words("Find a podcast", 22, bold = true)
             Row(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -376,7 +372,7 @@ object PodUi {
         val e = remember(id, Podcasts.episodes) { Podcasts.find(id) }
         if (e == null) {
             Column(Modifier.fillMaxSize().padding(20.dp)) {
-                Ui.RoundButton(Glyph.BACK, "Back", onClick = back)
+                Ui.PullHandle(back)
                 Ui.Words("This episode is no longer in the show's feed.", 17, K.Soft)
             }
             return

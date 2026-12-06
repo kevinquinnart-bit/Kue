@@ -794,17 +794,43 @@ object Ui {
     /** A page's top row with only the back arrow: back on the left, and the close cross on the right when deep in. */
     @Composable
     internal fun TopBack(back: () -> Unit) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(Glyph.BACK, "Back", onClick = back)
-            Spacer(Modifier.weight(1f))
-            CloseAll()
+        // A handle in place of the Back button (Kevin, 6 December 2026: "remove [back] + pull down for all pages").
+        PullHandle(back)
+    }
+
+    /**
+     * The handle at the top of a page, in place of a Back button (Kevin, 6 December 2026: "remove [back] + pull down for
+     * all pages"). Pull it down and the page goes back; it follows the finger and springs back if let go early. A tap on
+     * it goes back too, for anyone who can't drag.
+     */
+    @Composable
+    internal fun PullHandle(back: () -> Unit, modifier: Modifier = Modifier) {
+        val scope = rememberCoroutineScope()
+        val pull = remember { androidx.compose.animation.core.Animatable(0f) }
+        val closeAt = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
+        Box(
+            modifier.fillMaxWidth().height(32.dp)
+                .draggable(
+                    orientation = Orientation.Vertical,
+                    state = rememberDraggableState { d -> scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } },
+                    onDragStopped = { v -> if (pull.value > closeAt || v > 1_500f) { pull.snapTo(0f); back() } else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f)) },
+                )
+                .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClickLabel = "Back", onClick = back)
+                .semantics { contentDescription = "Pull down to go back" },
+            contentAlignment = Alignment.Center,
+        ) {
+            val stretch = (pull.value / closeAt).coerceIn(0f, 1f)
+            Box(
+                Modifier.graphicsLayer { translationY = pull.value * 0.4f }.size(width = (44 + 20 * stretch).dp, height = 5.dp).clip(RoundedCornerShape(3.dp))
+                    .background(if (stretch >= 1f) K.Accent else K.Soft.copy(alpha = 0.6f)),
+            )
         }
     }
 
     @Composable
     private fun Gone(back: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(20.dp)) {
-            RoundButton(Glyph.BACK, "Back", onClick = back)
+            PullHandle(back)
             Spacer(Modifier.height(20.dp))
             Words("This is no longer in your music.", 17, K.Soft)
         }
@@ -1830,11 +1856,9 @@ object Ui {
         val songs = remember(Scanner.data.tracks, name) { Library.composers(Scanner.data.tracks).firstOrNull { it.first == name }?.second.orEmpty() }
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PullHandle(back)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RoundButton(Glyph.BACK, "Back", onClick = back)
-                    Spacer(Modifier.width(14.dp))
                     Words(name, 20, bold = true, lines = 2, modifier = Modifier.weight(1f))
-                    CloseAll()
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(songs, 0); go(Screen.NowPlaying) }
@@ -4918,9 +4942,8 @@ object Ui {
             }
         }
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PullHandle(back)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
-                RoundButton(Glyph.BACK, "Back", onClick = back)
-                Spacer(Modifier.width(14.dp))
                 Words("Settings", 22, bold = true, modifier = Modifier.weight(1f))
                 KueSettings.SearchButton(searching, look) { searching = !searching; if (!searching) query = "" }
                 Spacer(Modifier.width(8.dp))

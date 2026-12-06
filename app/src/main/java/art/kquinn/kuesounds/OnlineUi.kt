@@ -283,12 +283,8 @@ object OnlineUi {
             }
         }
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Ui.RoundButton(Glyph.BACK, "Back", onClick = back)
-                Spacer(Modifier.width(12.dp))
-                Ui.Words(title, 17, bold = true, lines = 2, modifier = Modifier.weight(1f))
-                Ui.CloseAll()
-            }
+            Ui.PullHandle(back)
+            Ui.Words(title, 17, bold = true, lines = 2)
             if (link == null) Ui.Words("That isn't a YouTube link.", 16, K.Soft)
             else {
                 var view by remember { mutableStateOf<android.webkit.WebView?>(null) }
@@ -389,10 +385,9 @@ object OnlineUi {
                 val o = opened
                 if (o != null) {
                     item {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Ui.RoundButton(Glyph.BACK, "Back") { opened = null }
-                            Spacer(Modifier.width(12.dp))
-                            Ui.Words(o.title, 20, bold = true, lines = 2, modifier = Modifier.weight(1f))
+                        Column {
+                            Ui.PullHandle({ opened = null })
+                            Ui.Words(o.title, 20, bold = true, lines = 2)
                         }
                     }
                     if (o.playable) item { Ui.Button(if (SpotifyLink.canChoose) "Play" else "Shuffle play", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { SpotifyLink.play(o) } }

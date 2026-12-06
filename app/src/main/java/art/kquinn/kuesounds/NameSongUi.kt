@@ -71,12 +71,8 @@ object NameUi {
 
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Ui.RoundButton(Glyph.BACK, "Back", onClick = back)
-                    Spacer(Modifier.width(12.dp))
-                    Ui.Words("Name that song", 22, bold = true, modifier = Modifier.weight(1f))
-                    Ui.CloseAll()
-                }
+                Ui.PullHandle(back)
+                Ui.Words("Name that song", 22, bold = true)
             }
             if (Listen.listening) item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(K.Raised).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

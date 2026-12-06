@@ -607,9 +607,8 @@ object BookUi {
         LaunchedEffect(b.id) { if (aloud) BookVoice.carryOn = true }
         BackHandler(enabled = tools.isNotEmpty()) { tools = "" }
         Column(Modifier.fillMaxSize().background(Color(android.graphics.Color.parseColor(bg)))) {
-            Row(Modifier.fillMaxWidth().background(K.Page).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Ui.RoundButton(Glyph.BACK, "Back", 40.dp) { BookVoice.stop(); back() }
-                Spacer(Modifier.width(10.dp))
+            Ui.PullHandle({ BookVoice.stop(); back() }, Modifier.background(K.Page))
+            Row(Modifier.fillMaxWidth().background(K.Page).padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Ui.Words(b.title, 14, bold = true)
                     Ui.Words(e.nameOf(chapter) + " · " + (chapter + 1) + " of " + e.chapters.size, 11, K.Soft)
@@ -774,9 +773,8 @@ object BookUi {
         }
         val ctx = LocalContext.current
         Column(Modifier.fillMaxSize().background(Color(0xFF0B111D))) {
-            Row(Modifier.fillMaxWidth().background(K.Page).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Ui.RoundButton(Glyph.BACK, "Back", 40.dp, onClick = back)
-                Spacer(Modifier.width(10.dp))
+            Ui.PullHandle(back, Modifier.background(K.Page))
+            Row(Modifier.fillMaxWidth().background(K.Page).padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Ui.Words(b.title, 14, bold = true)
                     Ui.Words("Page " + (list.firstVisibleItemIndex + 1) + " of " + count, 11, K.Soft)
