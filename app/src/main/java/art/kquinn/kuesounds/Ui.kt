@@ -4229,7 +4229,9 @@ object Ui {
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Albums with no cover", look, onClose = onClose)
-                CoverLook()
+                // What the look in the files found is from when the list opened; once an album is done here it no longer
+                // matches the count, so it goes (Kevin, 6 December 2026: 21 albums looked in, 18 listed).
+                CoverLook(showResult = done.isEmpty())
                 Words(
                     when {
                         left.isEmpty() -> "Every album has a cover."
@@ -4344,7 +4346,7 @@ object Ui {
      * down and checking when opened but not highlighted so doesn't look like it").
      */
     @Composable
-    private fun CoverLook() {
+    private fun CoverLook(showResult: Boolean = true) {
         val now = Scanner.coverLook
         val found = Scanner.coverLookFound
         val n = { x: Int -> String.format("%,d", x) }
@@ -4352,7 +4354,7 @@ object Ui {
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).border(1.dp, K.Accent, RoundedCornerShape(12.dp)).padding(12.dp)) {
                 Doing("Looking in the song files for covers already there: " + n(now.first) + " of " + n(now.second) + " albums", if (now.second > 0) now.first.toFloat() / now.second else -1f)
             }
-        } else if (found != null) {
+        } else if (found != null && showResult) {
             Words(if (found.first == 0) "Looked in the files of " + count(found.second, "album") + ": no covers there." else "Found " + count(found.first, "cover") + " in the files of " + count(found.second, "album") + ". Those albums left the list.", 14, K.Accent)
         }
     }
