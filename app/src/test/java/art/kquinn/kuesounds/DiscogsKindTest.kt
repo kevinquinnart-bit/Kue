@@ -92,4 +92,14 @@ class DiscogsKindTest {
         assertEquals("Jay-Z", Covers.withoutFeatured("Jay-Z feat. Alicia Keys"))
         assertEquals("Finbar & Eddie Furey", Covers.withoutFeatured("Finbar & Eddie Furey"))
     }
+
+    // Kevin, 6 December 2026: The Fureys' Piper in the Meadow Straying first came out on Finbar and Eddie Furey (1968).
+    @Test fun aBandNamedForAFamilyIsItsMembers() {
+        assertEquals("Furey", Covers.familyName("The Fureys"))
+        assertEquals(null, Covers.familyName("Finbar & Eddie Furey"))
+        assertEquals(true, Covers.sameArtist("Finbar & Eddie Furey", "The Fureys"))
+        assertEquals(true, Covers.sameArtist("The Fureys", "Eddie Furey & Finbar Furey"))
+        assertEquals(false, Covers.sameArtist("The Dubliners", "The Fureys"))
+        assertEquals(false, Covers.sameArtist("Fureyfolk", "The Fureys"))
+    }
 }

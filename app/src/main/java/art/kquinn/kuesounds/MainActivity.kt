@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
         // look at the library (Kevin's report, 4 December 2026, 13:45: 0.1.234 opened and nothing looked).
         val wifi = PlayPrefs.mayUseData(this)
         val unfinished = Scanner.data.tracks.any { !it.tagged || !it.checked || (wifi && !it.singleChecked) }
-        if (signedIn && Net.online(this) && (Scanner.data.tracks.isEmpty() || unfinished || Scanner.coversMissing() || (wifi && (Scanner.data.version < 26 || (Scanner.data.version < 34 && PlayPrefs.discogsToken.isNotBlank()))) || System.currentTimeMillis() - Scanner.data.scannedAt > 6 * 60 * 60 * 1000L)) {
+        if (signedIn && Net.online(this) && (Scanner.data.tracks.isEmpty() || unfinished || Scanner.coversMissing() || (wifi && (Scanner.data.version < 26 || (Scanner.data.version < 35 && PlayPrefs.discogsToken.isNotBlank()))) || System.currentTimeMillis() - Scanner.data.scannedAt > 6 * 60 * 60 * 1000L)) {
             Scanner.scan()
         } else if (signedIn && PlayPrefs.mayUseData(this) && PlayPrefs.autoFix && Google.canEdit && !Fixer.running) {
             // Files left to fix when the phone went off Wi-Fi (fixing waits for Wi-Fi): carried on now it is back.

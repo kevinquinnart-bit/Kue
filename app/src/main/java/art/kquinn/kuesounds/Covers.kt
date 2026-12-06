@@ -79,6 +79,11 @@ object Covers {
     /** Whether [found] is by [artist]: the same, or one holds the other ("Shane MacGowan" in "Shane MacGowan & Sinead O'Connor"). */
     fun sameArtist(found: String, artist: String): Boolean {
         if (same(found, artist)) return true
+        // A band named for a family is its members: "The Fureys" is "Finbar & Eddie Furey" (Kevin, 6 December 2026:
+        // Piper in the Meadow Straying first came out on Finbar and Eddie Furey, 1968, which was taken for another
+        // artist's record, so a 1996 best-of was offered).
+        val fam = familyName(artist)?.let { it to found } ?: familyName(found)?.let { it to artist }
+        if (fam != null && Regex("\\b" + Regex.escape(fam.first) + "\\b", RegexOption.IGNORE_CASE).containsMatchIn(fam.second)) return true
         // Each named artist on its own: "The Pogues & Sinead O'Connor" shares Sinead O'Connor with
         // "Shane MacGowan & Sinead O'Connor".
         val split = Regex("\\s*(?:&|,|/|\\+|\\band\\b|\\bfeat\\.?|\\bft\\.?|\\bfeaturing\\b|\\bwith\\b|\\bx\\b)\\s*", RegexOption.IGNORE_CASE)
@@ -569,6 +574,10 @@ object Covers {
         }
     }
 
+    /** The family a band is named for: "The Fureys" is "Furey", "The Corrs" is "Corr". Null for any other name. */
+    fun familyName(artist: String): String? =
+        Regex("""^the\s+([A-Za-z'’-]{3,})s$""", RegexOption.IGNORE_CASE).matchEntire(artist.trim())?.groupValues?.get(1)
+
     /** An artist without who is featured: "The Band of Dubs featuring Paul Brady, Mary Black" is "The Band of Dubs". */
     fun withoutFeatured(artist: String): String =
         artist.split(Regex("""\s+(?:feat\.?|ft\.?|featuring)\s+""", RegexOption.IGNORE_CASE)).first().trim().ifBlank { artist }
@@ -621,7 +630,13 @@ object Covers {
             val byWords = parseDiscogsSearch(get("https://api.discogs.com/database/search".toHttpUrl().newBuilder()
                 .addQueryParameter("q", searchName(artist) + " " + name).addQueryParameter("type", "release").addQueryParameter("per_page", "15").build()))
             pause()
-            for (f in pickDiscogsReleases(byArtist + byWords, artist)) if (toOpen.none { it.first.id == f.id }) toOpen += f to name
+            // A band named for a family, by the family name too: "Furey" finds Finbar & Eddie Furey's records.
+            val byFamily = familyName(artist)?.let { fam ->
+                parseDiscogsSearch(get("https://api.discogs.com/database/search".toHttpUrl().newBuilder()
+                    .addQueryParameter("artist", fam).addQueryParameter("track", name).addQueryParameter("type", "release").addQueryParameter("per_page", "15").build()))
+                    .also { pause() }
+            }.orEmpty()
+            for (f in pickDiscogsReleases(byArtist + byWords + byFamily, artist)) if (toOpen.none { it.first.id == f.id }) toOpen += f to name
         }
         val opened = ArrayList<Lookup>()
         if (told != null && toOpen.size > 5) told += (toOpen.size - 5).toString() + " more not opened: " + toOpen.drop(5).joinToString(", ") { it.first.album + " (" + it.first.year + ")" }
