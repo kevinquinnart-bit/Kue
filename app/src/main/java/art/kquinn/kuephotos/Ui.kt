@@ -1,5 +1,7 @@
 package art.kquinn.kuephotos
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.draggable
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -120,14 +122,37 @@ internal fun IconButton(icon: String, label: String, on: Boolean = false, modifi
 /** A page's title row: the back square on the left, the name, and anything else on the right. */
 @Composable
 internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
-    // The standard header height in every Kue app (Kevin, 6 December 2026): one title line, KueSettings.TITLE_ROW tall.
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-            IconButton(KueSettings.Icons.BACK, "Back", onClick = onBack)
-            Spacer(Modifier.width(12.dp))
+    // THE Kue page header, as in KueSounds (Kevin, 6 December 2026: "a consistent approach ... one big pullable area"):
+    // the handle strip, the name in the middle, buttons on the right; no Back button. The whole of it is the pull area:
+    // pull it down past the line and the page goes back, else it springs back; a tap on the handle goes back too.
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pull = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val closeAt = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
+    val drag = if (onBack == null) Modifier else Modifier.draggable(
+        orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+        state = androidx.compose.foundation.gestures.rememberDraggableState { d -> scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } },
+        onDragStopped = { v ->
+            if (pull.value > closeAt || v > 1_500f) { pull.snapTo(0f); onBack() }
+            else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f))
+        },
+    )
+    Column(Modifier.fillMaxWidth().graphicsLayer { translationY = pull.value * 0.5f }.then(drag).padding(horizontal = 16.dp)) {
+        val stretch = (pull.value / closeAt).coerceIn(0f, 1f)
+        Box(
+            Modifier.fillMaxWidth().height(KueSettings.HANDLE_STRIP)
+                .then(if (onBack != null) Modifier.clickable(onClickLabel = "Back", onClick = onBack) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (onBack != null) Box(Modifier.size(width = (44 + 20 * stretch).dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(if (stretch >= 1f) K.Accent else K.Soft.copy(alpha = 0.6f)))
         }
-        Words(text, KueSettings.TITLE_SP, bold = true, modifier = Modifier.weight(1f))
-        end?.invoke()
+        Box(Modifier.fillMaxWidth().height(KueSettings.TITLE_ROW), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Text(
+                text, modifier = Modifier.padding(horizontal = 56.dp), color = K.Ink, fontSize = KueSettings.TITLE_SP.sp, fontFamily = K.Poppins,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            if (end != null) Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { end() }
+        }
     }
 }
 
