@@ -193,7 +193,7 @@ class MainActivity : ComponentActivity() {
                     LocalPhone provides !tv,
                     LocalTextScale provides scale,
                     androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * scale),
-                ) { App() }
+                ) { Grab { App() } }
             }
         }
     }
@@ -1539,7 +1539,7 @@ private fun ListingChips(watchedToo: Boolean) {
     }
     if (choosing) {
         val first = remember { FocusRequester() }
-        androidx.compose.ui.window.Dialog(onDismissRequest = { choosing = false }) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { choosing = false }) { Grab {
             LaunchedEffect(Unit) {
                 withFrameNanos { }
                 runCatching { first.requestFocus() }
@@ -1554,7 +1554,7 @@ private fun ListingChips(watchedToo: Boolean) {
                     )
                 }
             }
-        }
+        } }
     }
 }
 
@@ -1583,7 +1583,7 @@ private fun TitleMenu(
         if (value == null && askTrailer != null) value = withContext(Dispatchers.IO) { runCatching { askTrailer() }.getOrNull() }
     }
     val first = remember { FocusRequester() }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) { Grab {
         LaunchedEffect(Unit) {
             withFrameNanos { }
             runCatching { first.requestFocus() }
@@ -1623,7 +1623,7 @@ private fun TitleMenu(
             }
             FocusRow("Close", onClose, look = Look.OTHER, textSize = 17.sp, padV = 8.dp)
         }
-    }
+    } }
 }
 
 /** Where the browsing screen is: the section, the category in each, how far each list is scrolled. */
@@ -8043,7 +8043,7 @@ private fun YourThingsPage(fold: @Composable (String, @Composable () -> Unit) ->
 @Composable
 private fun OptionsBox(title: String, options: List<Pair<String, () -> Unit>>, onClose: () -> Unit) {
     val first = remember { FocusRequester() }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) { Grab {
         LaunchedEffect(Unit) {
             withFrameNanos { }
             runCatching { first.requestFocus() }
@@ -8065,14 +8065,14 @@ private fun OptionsBox(title: String, options: List<Pair<String, () -> Unit>>, o
             }
             FocusRow("Close", onClose, look = Look.OTHER, textSize = 17.sp, padV = 8.dp)
         }
-    }
+    } }
 }
 
 /** A short question with two answers: the first is where the remote starts. A held OK that opened it doesn't count as an answer. */
 @Composable
 private fun AskBox(question: String, below: String, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) {
     val first = remember { FocusRequester() }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onNo) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onNo) { Grab {
         LaunchedEffect(Unit) {
             withFrameNanos { }
             runCatching { first.requestFocus() }
@@ -8091,7 +8091,7 @@ private fun AskBox(question: String, below: String, yes: String, no: String, onY
             FocusRow(no, onNo, Modifier.focusRequester(first), look = Look.OTHER, textSize = 17.sp, padV = 8.dp)
             FocusRow(yes, onYes, look = Look.OTHER, textSize = 17.sp, padV = 8.dp)
         }
-    }
+    } }
 }
 
 /**
@@ -8177,7 +8177,7 @@ private fun ChannelMenu(
     // Matching this channel to a channel in the free TV guides, by hand.
     var matching by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) { Grab {
         LaunchedEffect(naming, matching) {
             withFrameNanos { }
             runCatching { first.requestFocus() }
@@ -8270,7 +8270,7 @@ private fun ChannelMenu(
                 }
             }
         }
-    }
+    } }
 }
 
 /**
@@ -8553,4 +8553,14 @@ private fun RowsToTop(content: @Composable () -> Unit) {
 private object TopOfGrid : androidx.compose.foundation.gestures.BringIntoViewSpec {
     // The poster's top edge to the top of the grid; the grid stops by itself at its first and last rows.
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset
+}
+
+/**
+ * Words on screen can be held to select and copy, on the phone (Kevin, 6 December 2026: "enable text grab in all kue apps
+ * until completion then they can be disabled"). A pop-up is a window of its own, so each one is wrapped too. Not on the
+ * TV: no touch there, and the remote's buttons stay as they are.
+ */
+@androidx.compose.runtime.Composable
+fun Grab(content: @androidx.compose.runtime.Composable () -> Unit) {
+    if (LocalPhone.current) androidx.compose.foundation.text.selection.SelectionContainer { content() } else content()
 }
