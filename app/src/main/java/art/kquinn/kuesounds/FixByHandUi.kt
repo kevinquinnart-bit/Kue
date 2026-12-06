@@ -399,10 +399,12 @@ object FixByHandUi {
                                 if (editing == k) {
                                     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Ui.Words(label, 13, K.Soft)
+                                        // What was in it when opened, so the choices narrow only once typing starts.
+                                        val opened = remember(k) { v }
                                         Field(v) { now[k] = it; fixed = false }
                                         if (k == FieldKey.GENRE) {
                                             Ui.Words("Tap one, or type your own", 13, K.Soft)
-                                            GenrePills(suggest) { now[k] = it; fixed = false; editing = null }
+                                            GenrePills(suggest, if (v == opened) "" else v) { now[k] = it; fixed = false; editing = null }
                                         }
                                     }
                                 } else {
@@ -672,8 +674,12 @@ object FixByHandUi {
     /** The 18 short genres to tap, the suggested one first and lit. */
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     @Composable
-    private fun GenrePills(suggest: String, onPick: (String) -> Unit) {
+    private fun GenrePills(suggest: String, typed: String, onPick: (String) -> Unit) {
+        // Narrowed to the ones holding what is typed, as it is typed (Kevin, 6 December 2026: "as type it starts narrowing
+        // down"); any word of a choice can match ("folk" finds Irish folk).
+        val t = typed.trim()
         val all = (listOf(suggest).filter { it.isNotBlank() } + Library.FAMILIES).distinct()
+            .filter { g -> t.isEmpty() || g.contains(t, ignoreCase = true) }
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (g in all) Pill(g, lit = g == suggest) { onPick(g) }
         }

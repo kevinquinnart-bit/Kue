@@ -205,7 +205,7 @@ enum class Tab(val label: String) {
 }
 
 object Ui {
-    /** Where Settings opens next: a group and section ("app|Fix your music files"), set by tapping the message on the main screen. */
+    /** Where Settings opens next: a group and section ("app|Library tools"), set by tapping the message on the main screen. */
     var settingsAt by mutableStateOf<String?>(null)
 
     /** A link shared to KueSounds from another app, to open. */
@@ -1239,7 +1239,7 @@ object Ui {
                 ActionTile(KueSettings.Icons.FIX, if (answersWaiting > 0) "Fix these files: $answersWaiting AI answers to look over" else "Fix these files: by hand or with AI",
                     if (answersWaiting > 0) n(answersWaiting) else n(leftNow.total), true, Modifier.weight(1f)) { doing = "ai" }
                 if (toReview.isNotEmpty()) ActionTile(KueSettings.Icons.BOX_TICK, "Review the changes", n(toReview.size), false, Modifier.weight(1f)) { doing = "review" }
-                ActionTile(KueSettings.Icons.GEAR, "Fix your music files, in Settings", "", false, Modifier.weight(1f)) { onClose(); settingsAt = "app|Fix your music files"; go(Screen.Settings) }
+                ActionTile(KueSettings.Icons.GEAR, "Library tools, in Settings", "", false, Modifier.weight(1f)) { onClose(); settingsAt = "app|Library tools"; go(Screen.Settings) }
             }
         }
     }
@@ -1331,8 +1331,8 @@ object Ui {
         if (status.isNotEmpty()) {
             // Tapped, it opens the part of Settings that shows it in full (Kevin, 25 November 2026).
             val where = when {
-                Scanner.status.isNotEmpty() -> "app|Fix your music files"
-                Fixer.status.isNotEmpty() -> "app|Fix your music files"
+                Scanner.status.isNotEmpty() -> "app|Library tools"
+                Fixer.status.isNotEmpty() -> "app|Library tools"
                 Offline.status.isNotEmpty() -> "privacy|Space on this phone"
                 else -> "help|Version and updates"
             }
@@ -4911,12 +4911,12 @@ object Ui {
         KueSettings.Place("account", "Account", "AcoustID", "AcoustID key"),
         KueSettings.Place("account", "Account", "Discogs", "Discogs key for covers"),
         KueSettings.Place("account", "Account", "AI key", "AI key for Fix with AI (Google or OpenRouter)"),
-        KueSettings.Place("app", "Music and playback", "Fix your music files", "Match by name"),
-        KueSettings.Place("app", "Music and playback", "Fix your music files", "Match by sound, like Shazam"),
-        KueSettings.Place("app", "Music and playback", "Fix your music files", "Closest artist"),
-        KueSettings.Place("app", "Music and playback", "Fix your music files", "Write to the files"),
-        KueSettings.Place("app", "Music and playback", "Fix your music files", "Covers"),
-        KueSettings.Place("app", "Music and playback", "Fix your music files", "Not fixed"),
+        KueSettings.Place("app", "Music and playback", "Library tools", "Match by name"),
+        KueSettings.Place("app", "Music and playback", "Library tools", "Match by sound, like Shazam"),
+        KueSettings.Place("app", "Music and playback", "Library tools", "Closest artist"),
+        KueSettings.Place("app", "Music and playback", "Library tools", "Write to the files"),
+        KueSettings.Place("app", "Music and playback", "Library tools", "Covers"),
+        KueSettings.Place("app", "Music and playback", "Library tools", "Not fixed"),
         KueSettings.Place("app", "Music and playback", "Library tools", "Look for new music"),
         KueSettings.Place("app", "Music and playback", "Library tools", "Find and write the genres"),
         KueSettings.Place("app", "Music and playback", "Library tools", "Find duplicate songs"),
@@ -4959,8 +4959,8 @@ object Ui {
         KueSettings.Place("privacy", "Privacy and storage", "Space on this phone", "Room for saved songs"),
         KueSettings.Place("privacy", "Privacy and storage", "What leaves this phone", "What leaves this phone"),
         KueSettings.Place("privacy", "Privacy and storage", null, "Device permissions"),
-        KueSettings.Place("app", "Music and playback", "Fix your music files", "Auto fix files"),
-        KueSettings.Place("app", "Music and playback", "Fix your music files", "Use mobile data"),
+        KueSettings.Place("app", "Music and playback", "Library tools", "Auto fix files"),
+        KueSettings.Place("app", "Music and playback", "Library tools", "Use mobile data"),
         KueSettings.Place("kue", "Your Kue apps", null, "KueTV"),
         KueSettings.Place("kue", "Your Kue apps", null, "KueVault"),
         KueSettings.Place("help", "Help and about", "Version and updates", "Version"),
@@ -4982,7 +4982,7 @@ object Ui {
         val stamp = { at: Long -> java.text.SimpleDateFormat("HH:mm, d MMM", java.util.Locale.UK).format(java.util.Date(at)) }
         // Sections inside a group fold away too (Kevin, 25 November 2026); Search all settings opens the right one.
         var sections by rememberSaveable { mutableStateOf(askedFor?.let { "\n" + it } ?: "") }
-        // One open section a line. Not "|" between them: a section's own id has a "|" in it ("app|Fix your music files"),
+        // One open section a line. Not "|" between them: a section's own id has a "|" in it ("app|Library tools"),
         // so split on "|" no section ever counted as open and none could be opened (Kevin, 25 November 2026).
         val sectionOpen = { id: String -> id in sections.split("\n") }
         // One section open at a time: opening one closes the other (Kevin, 27 November 2026).
@@ -5097,7 +5097,10 @@ object Ui {
                     else -> ""
                 }
                 // Its counts roll to their new figures (motion 7, Kevin 2 December 2026).
-                KueSettings.Section("Fix your music files", sectionOpen("app|Fix your music files"), look, { flip("app|Fix your music files") }, note = Motion.rolling(fixNote)) {
+                // Every library tool in one place, fixing the files first (Kevin, 6 December 2026: "all library tools";
+                // before, 27 November 2026, Fix your music files was its own section).
+                KueSettings.Section("Library tools", sectionOpen("app|Library tools"), look, { flip("app|Library tools") }, note = Motion.rolling(fixNote)) {
+                    Words("Fix your music files", 16, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                     var auto by remember { mutableStateOf(PlayPrefs.autoFix) }
                     // Named by Kevin (5 December 2026, marked on a screenshot: "AUTO FIX FILES").
                     KueSettings.Toggle("Auto fix files", if (auto) "What KueSounds finds is written into your files as it goes." else "Nothing is written until you choose it: Check by hand, or tick the AI's answers.", auto, look) { auto = it; PlayPrefs.autoFix = it }
@@ -5109,9 +5112,7 @@ object Ui {
                         mobile, look,
                     ) { mobile = it; PlayPrefs.fixOnMobile = it }
                     MusicSteps(view, go)
-                }
-                // The tools apart from the fixing steps (Kevin, 27 November 2026: "separate library tools").
-                KueSettings.Section("Library tools", sectionOpen("app|Library tools"), look, { flip("app|Library tools") }) {
+                    Words("More tools", 16, bold = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), centre = true)
                     if (!Scanner.running) Button("Look for new music", main = false, icon = KueSettings.Icons.SEARCH, modifier = Modifier.fillMaxWidth()) { Scanner.scan() }
                     GenreTool()
                     var dupes by remember { mutableStateOf(false) }
