@@ -85,4 +85,11 @@ class DiscogsKindTest {
         assertEquals(false, Covers.isLive("Live Forever"))
         assertEquals(false, Covers.isLive("Maggie May"))
     }
+
+    // Kevin, 6 December 2026: the Band of Dubs' Molly Malone, credited with everyone featured, found only a 1999 collection.
+    @Test fun theMainArtistIsAskedWithoutWhoIsFeatured() {
+        assertEquals("The Band of Dubs", Covers.withoutFeatured("The Band of Dubs featuring Paul Brady, Mary Black, Johnny Logan, Finbarr Furey"))
+        assertEquals("Jay-Z", Covers.withoutFeatured("Jay-Z feat. Alicia Keys"))
+        assertEquals("Finbar & Eddie Furey", Covers.withoutFeatured("Finbar & Eddie Furey"))
+    }
 }
