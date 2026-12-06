@@ -745,9 +745,13 @@ object Ui {
         val artists = view.artists
         val songs = view.songs
 
+        // The whole page moves down with a pull on its handle (Kevin, 6 December 2026: on Songs only the little bar slid
+        // down over the page), and springs back if let go early.
+        val pagePull = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(stack.size, stack.last()) { pagePull.snapTo(0f) }
         Column(Modifier.fillMaxSize().imePadding()) {
-            Box(Modifier.weight(1f)) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalCloseAll provides closeAll) {
+            Box(Modifier.weight(1f).graphicsLayer { translationY = pagePull.value; alpha = 1f - (pagePull.value / 2400f).coerceIn(0f, 0.35f) }) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalCloseAll provides closeAll, LocalPagePull provides pagePull) {
                 val top = stack.last()
                 kept.SaveableStateProvider(keyAt(stack.lastIndex, top)) {
                 when (val s = top) {
@@ -785,6 +789,9 @@ object Ui {
     /** Back to the start, when two or more pages in (see Main). Null on the first page down. */
     val LocalCloseAll = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
+    /** How far the page on screen is pulled down by its handle, so the whole page follows the finger. */
+    val LocalPagePull = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>?> { null }
+
     /** The cross on the right of a page's top row that goes back to the start; nothing when only one page in. */
     @Composable
     internal fun CloseAll() {
@@ -806,8 +813,11 @@ object Ui {
     @Composable
     internal fun PullHandle(back: () -> Unit, modifier: Modifier = Modifier) {
         val scope = rememberCoroutineScope()
-        val pull = remember { androidx.compose.animation.core.Animatable(0f) }
-        val closeAt = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
+        // The page itself when it can move (every page shown in the app's page area); else just this bar.
+        val page = LocalPagePull.current
+        val own = remember { androidx.compose.animation.core.Animatable(0f) }
+        val pull = page ?: own
+        val closeAt = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
         Box(
             modifier.fillMaxWidth().height(32.dp)
                 .draggable(
@@ -821,7 +831,7 @@ object Ui {
         ) {
             val stretch = (pull.value / closeAt).coerceIn(0f, 1f)
             Box(
-                Modifier.graphicsLayer { translationY = pull.value * 0.4f }.size(width = (44 + 20 * stretch).dp, height = 5.dp).clip(RoundedCornerShape(3.dp))
+                Modifier.graphicsLayer { translationY = if (page != null) 0f else pull.value * 0.4f }.size(width = (44 + 20 * stretch).dp, height = 5.dp).clip(RoundedCornerShape(3.dp))
                     .background(if (stretch >= 1f) K.Accent else K.Soft.copy(alpha = 0.6f)),
             )
         }
@@ -4205,7 +4215,12 @@ object Ui {
     @Composable
     private fun NoCoverList(albums: List<Album>, onClose: () -> Unit) {
         var open by remember { mutableStateOf<Album?>(null) }
-        val left = albums.filter { Scanner.artFor(it) == null }
+        // Each album is marked off as it gets a cover and the count goes down (Kevin, 6 December 2026: "should count
+        // down as marked off"). Looked for under the album its first song is on now, as a save can rename the album.
+        val now = remember(Scanner.data) { Library.albums(Scanner.data.tracks).flatMap { al -> al.tracks.map { it.id to al } }.toMap() }
+        val hasCover = { al: Album -> Scanner.artFor(al) != null || now[al.tracks.first().id]?.let { Scanner.artFor(it) } != null }
+        val done = albums.filter(hasCover)
+        val left = albums.filterNot(hasCover)
         // First, each one's song files are looked in: a cover saved by hand before went into the file but not always into
         // KueSounds, so the album was listed with its cover showing on its Edit page (Kevin, 3 December 2026: "Sleigh Ride").
         LaunchedEffect(Unit) { Scanner.lookForFileCovers(albums) }
@@ -4215,8 +4230,27 @@ object Ui {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Albums with no cover", look, onClose = onClose)
                 CoverLook()
-                Words(if (left.isEmpty()) "Every album has a cover." else count(left.size, "album") + ". Tap one to give it a cover: search the web, upload a picture or paste a link.", 14, K.Soft)
+                Words(
+                    when {
+                        left.isEmpty() -> "Every album has a cover."
+                        done.isEmpty() -> count(left.size, "album") + ". Tap one to give it a cover: search the web, upload a picture or paste a link."
+                        else -> Motion.rolling(left.size.toString() + " left of " + albums.size + " · " + done.size + " done. Tap one to give it a cover.")
+                    }, 14, if (done.isNotEmpty()) K.Accent else K.Soft,
+                )
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Done ones stay, ticked off, under the ones still to do.
+                    items(done, key = { "done" + it.key }) { al ->
+                        Row(
+                            Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised.copy(alpha = 0.5f)).clickable(onClickLabel = "Look at it again") { open = al }.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(K.Accent), contentAlignment = Alignment.Center) { Motion.DrawnTick(26.dp, K.Page, 3.dp) }
+                            Column(Modifier.weight(1f)) {
+                                Words(al.title, 15, bold = true, colour = K.Soft)
+                                Words("Cover added", 13, K.Accent)
+                            }
+                        }
+                    }
                     items(left, key = { it.key }) { al ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).clickable(onClickLabel = "Give it a cover") { open = al }.padding(10.dp),
