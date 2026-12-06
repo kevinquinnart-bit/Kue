@@ -823,7 +823,7 @@ object Ui {
                 .draggable(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { d -> scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } },
-                    onDragStopped = { v -> if (pull.value > closeAt || v > 1_500f) { pull.snapTo(0f); back() } else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f)) },
+                    onDragStopped = { v -> if (pull.value > closeAt || v > 1_500f) { Scanner.note("page closed by pulling down" + if (page != null) "" else " (bar only)"); pull.snapTo(0f); back() } else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f)) },
                 )
                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClickLabel = "Back", onClick = back)
                 .semantics { contentDescription = "Pull down to go back" },
@@ -4219,8 +4219,11 @@ object Ui {
         // down as marked off"). Looked for under the album its first song is on now, as a save can rename the album.
         val now = remember(Scanner.data) { Library.albums(Scanner.data.tracks).flatMap { al -> al.tracks.map { it.id to al } }.toMap() }
         val hasCover = { al: Album -> Scanner.artFor(al) != null || now[al.tracks.first().id]?.let { Scanner.artFor(it) } != null }
-        val done = albums.filter(hasCover)
-        val left = albums.filterNot(hasCover)
+        // Counted against the albums listed when it opened: the list handed in is worked out again after each save and
+        // holds only albums still with no cover, so measured against it nothing was ever "done" (0.1.270).
+        val start = remember { albums }
+        val done = start.filter(hasCover)
+        val left = (start + albums.filter { a -> start.none { it.key == a.key } }).filterNot(hasCover)
         // First, each one's song files are looked in: a cover saved by hand before went into the file but not always into
         // KueSounds, so the album was listed with its cover showing on its Edit page (Kevin, 3 December 2026: "Sleigh Ride").
         LaunchedEffect(Unit) { Scanner.lookForFileCovers(albums) }
