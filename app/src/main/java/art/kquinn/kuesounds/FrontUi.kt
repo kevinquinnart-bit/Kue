@@ -513,37 +513,9 @@ object Front {
      */
     @Composable
     fun SectionTop(icon: String, title: String, line: String, back: () -> Unit, header: Boolean = true, right: (@Composable () -> Unit)? = null, extra: @Composable () -> Unit = {}) {
-        // A handle above, pulled down, goes back, in place of the Back button (Kevin, 6 December 2026: "remove [back] +
-        // pull down for all pages"). Pulling the list itself down still looks for new music (2 December 2026).
-        Column(Modifier.fillMaxWidth()) {
-            Ui.PullHandle(back)
-            if (!header) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Ui.Words(title, 22, bold = true, modifier = Modifier.weight(1f))
-                    extra()
-                    right?.invoke()
-                }
-            } else {
-                // One box: the icon, name and what is in it, then the ⋮ on the right. The name is not said twice and
-                // everything under it moves up (Kevin, 1 December 2026, on Albums).
-                Row(
-                    Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueHero(look) }).padding(horizontal = 10.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Spacer(Modifier.width(4.dp))
-                    KueSettings.Icon(icon, 34.dp, K.Accent, SongIcons.lineFor(icon, 2f))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Ui.Words(title, 18, bold = true, lines = 2)
-                        if (line.isNotEmpty()) Ui.Words(line, 13, K.Soft, lines = 2)
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    extra()
-                    // A page may put its own button here.
-                    right?.invoke()
-                }
-            }
-        }
+        // The one Kue page header (Kevin, 6 December 2026: "the headers are all over the place"): the big box with its
+        // icon is gone; the name sits in the middle with its line under it, buttons on the right, all one pull area.
+        Ui.PageTop(title, line, back) { extra(); right?.invoke() }
     }
 
     /** The header box alone: big icon, name, and the line under it. */

@@ -71,8 +71,7 @@ object NameUi {
 
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
-                Ui.PullHandle(back)
-                Ui.Words("Name that song", 22, bold = true)
+                Ui.PageTop("Name that song", "", back)
             }
             if (Listen.listening) item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(K.Raised).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

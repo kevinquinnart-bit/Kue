@@ -120,20 +120,18 @@ object CarUi {
             if (words.isNotBlank()) heard = Voice.play(words)
         }
         Column(Modifier.fillMaxSize().background(K.Back).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Ui.RoundButton(Glyph.BACK, "Leave car mode", 56.dp, onClick = back)
-                Spacer(Modifier.width(14.dp))
-                Ui.Words("Car mode", 26, bold = true, modifier = Modifier.weight(1f))
-                Box(
-                    Modifier.size(64.dp).clip(CircleShape).background(K.KueBlue).clickable(onClickLabel = "Say what to play") {
-                        runCatching {
-                            say.launch(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Say a song, artist, album, playlist or book"))
-                        }.onFailure { heard = "This phone has no speech service." }
-                    },
-                    contentAlignment = Alignment.Center,
-                ) { KueSettings.Icon(KueSettings.Icons.MIC, 32.dp, K.Page, 2.4f) }
+            // The one Kue page header, the voice button on its right (Kevin, 6 December 2026: "centre").
+            Ui.PageTop("Car mode", "", back) {
+                    Box(
+                        Modifier.size(KueSettings.TITLE_ROW).clip(CircleShape).background(K.KueBlue).clickable(onClickLabel = "Say what to play") {
+                            runCatching {
+                                say.launch(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Say a song, artist, album, playlist or book"))
+                            }.onFailure { heard = "This phone has no speech service." }
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) { KueSettings.Icon(KueSettings.Icons.MIC, 24.dp, K.Page, 2.4f) }
             }
             if (heard.isNotEmpty()) Ui.Words(heard, 16, K.KueBlue, lines = 2)
             // What is playing, large.
@@ -197,13 +195,15 @@ object CarUi {
 
     @Composable
     private fun Tile(name: String, icon: String, modifier: Modifier, onClick: () -> Unit) {
-        Row(
-            modifier.height(84.dp).then(with(KueSettings) { Modifier.kueBox(Ui.look) }).clickable(onClickLabel = name, onClick = onClick).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        // The icon above the name, both in the middle, so a long name has the whole width and isn't broken mid-word
+        // (Kevin, 6 December 2026: "Favourit / es").
+        Column(
+            modifier.height(96.dp).then(with(KueSettings) { Modifier.kueBox(Ui.look) }).clickable(onClickLabel = name, onClick = onClick).padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            KueSettings.Icon(icon, 32.dp, K.Accent, SongIcons.lineFor(icon, 2.2f))
-            Spacer(Modifier.width(12.dp))
-            Ui.Words(name, 18, bold = true, lines = 2)
+            KueSettings.Icon(icon, 28.dp, K.Accent, SongIcons.lineFor(icon, 2.2f))
+            Spacer(Modifier.height(6.dp))
+            Ui.Words(name, 16, bold = true, lines = 2, centre = true)
         }
     }
 }

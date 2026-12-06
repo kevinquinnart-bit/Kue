@@ -245,8 +245,7 @@ object PodUi {
             }
         }
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Ui.PullHandle(back)
-            Ui.Words("Find a podcast", 22, bold = true)
+            Ui.PageTop("Find a podcast", "", back)
             Row(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,

@@ -910,6 +910,51 @@ object Ui {
         }
     }
 
+    /**
+     * THE page header, the same on every page of KueSounds and every Kue app (Kevin, 6 December 2026: "a consistent
+     * approach ... one big pullable area"): the handle strip, then the name in the middle with one line under it, and at
+     * most a button or two on the right. The whole of it is the pull area: pull anywhere on it and the page follows the
+     * finger; past the line it closes, else it springs back. A tap on the handle goes back too. Same sizes as the pop-ups'
+     * header (KueSettings.PanelHeader), so a page and a pop-up look alike.
+     */
+    @Composable
+    internal fun PageTop(title: String, line: String = "", back: () -> Unit, right: (@Composable () -> Unit)? = null) {
+        val scope = rememberCoroutineScope()
+        val page = LocalPagePull.current
+        val own = remember { androidx.compose.animation.core.Animatable(0f) }
+        val pull = page ?: own
+        val closeAt = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
+        Column(
+            Modifier.fillMaxWidth()
+                .graphicsLayer { translationY = if (page != null) 0f else own.value * 0.5f }
+                .draggable(
+                    orientation = Orientation.Vertical,
+                    state = rememberDraggableState { d -> scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } },
+                    onDragStopped = { v ->
+                        if (pull.value > closeAt || v > 1_500f) { Scanner.note("page closed by pulling down"); pull.snapTo(0f); back() }
+                        else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f))
+                    },
+                )
+                .semantics { contentDescription = "$title. Pull down to go back" },
+        ) {
+            val stretch = (pull.value / closeAt).coerceIn(0f, 1f)
+            Box(
+                Modifier.fillMaxWidth().height(KueSettings.HANDLE_STRIP)
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClickLabel = "Back", onClick = back),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(width = (44 + 20 * stretch).dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(if (stretch >= 1f) K.Accent else K.Soft.copy(alpha = 0.6f)))
+            }
+            Box(Modifier.fillMaxWidth().heightIn(min = KueSettings.TITLE_ROW), contentAlignment = Alignment.Center) {
+                Column(Modifier.padding(horizontal = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Words(title, KueSettings.TITLE_SP, bold = true, lines = 1, centre = true)
+                    if (line.isNotEmpty()) Words(line, 13, K.Soft, lines = 1, centre = true)
+                }
+                if (right != null) Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { right() }
+            }
+        }
+    }
+
     @Composable
     private fun Gone(back: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(20.dp)) {
@@ -1912,9 +1957,7 @@ object Ui {
         val songs = remember(list, shownPick) { list.flatMap { al -> al.tracks.filter(fits) } }
         AlbumGrid(list, go, itemLook = swapLook) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TopBack(back)
-                Words(pick.ifEmpty { name }, 24, bold = true, lines = 2)
-                Words(Motion.rolling(count(list.size, "album") + " · " + count(songs.size, "song")), 15, K.Soft)
+                PageTop(pick.ifEmpty { name }, Motion.rolling(count(list.size, "album") + " · " + count(songs.size, "song")), back)
                 // Its genres as names in a row, with a line under the one picked that travels to the next (motion 2).
                 if (kinds.size > 1) {
                     val names = remember(kinds) { listOf("All") + kinds }
@@ -1953,10 +1996,7 @@ object Ui {
         val songs = remember(Scanner.data.tracks, name) { Library.composers(Scanner.data.tracks).firstOrNull { it.first == name }?.second.orEmpty() }
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PullHandle(back)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Words(name, 20, bold = true, lines = 2, modifier = Modifier.weight(1f))
-                }
+                PageTop(name, count(songs.size, "song"), back)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(songs, 0); go(Screen.NowPlaying) }
                     Button("Shuffle", main = false, glyph = Glyph.SHUFFLE, modifier = Modifier.weight(1f)) { Playing.play(songs, 0, shuffled = true); go(Screen.NowPlaying) }
@@ -5142,14 +5182,7 @@ object Ui {
         Column(Modifier.fillMaxSize().pullToClose(back).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // The standard header for every page in every Kue app (Kevin, 6 December 2026: "reduce the height of the header
             // bar in settings ... make that the standard"): the handle strip and one title line, KueSettings.HEADER tall.
-            Column {
-                PullHandle(back)
-                // The title in the middle, search on the right (Kevin, 6 December 2026: "not centred").
-                Box(Modifier.fillMaxWidth().height(KueSettings.TITLE_ROW), contentAlignment = Alignment.Center) {
-                    Words("Settings", KueSettings.TITLE_SP, bold = true, centre = true)
-                    Box(Modifier.align(Alignment.CenterEnd)) { KueSettings.SearchButton(searching, look) { searching = !searching; if (!searching) query = "" } }
-                }
-            }
+            PageTop("Settings", "", back) { KueSettings.SearchButton(searching, look) { searching = !searching; if (!searching) query = "" } }
             if (searching) KueSettings.Search(query, settingsPlaces, look, { query = it }, focus = true) { p ->
                 query = ""
                 searching = false

@@ -283,8 +283,7 @@ object OnlineUi {
             }
         }
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Ui.PullHandle(back)
-            Ui.Words(title, 17, bold = true, lines = 2)
+            Ui.PageTop(title, "", back)
             if (link == null) Ui.Words("That isn't a YouTube link.", 16, K.Soft)
             else {
                 var view by remember { mutableStateOf<android.webkit.WebView?>(null) }
