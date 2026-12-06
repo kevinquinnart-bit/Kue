@@ -416,3 +416,12 @@ class UpdatedReceiver : android.content.BroadcastReceiver() {
 fun androidx.core.app.NotificationCompat.Builder.kueLook(context: Context): androidx.core.app.NotificationCompat.Builder =
     setLargeIcon(androidx.core.content.ContextCompat.getDrawable(context, R.drawable.kue_app_sounds)?.toBitmap(192, 192))
         .setColor(0xFFFFD23F.toInt())
+        // A tap on any KueSounds notice opens KueSounds (Kevin, 6 December 2026, on the genre-writing notice: "tap
+        // notifications to open app"). A notice that goes somewhere of its own sets that after this.
+        .setContentIntent(
+            android.app.PendingIntent.getActivity(
+                context, 70,
+                android.content.Intent(context, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        )
