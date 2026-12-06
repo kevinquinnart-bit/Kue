@@ -151,12 +151,13 @@ internal fun Meter(fraction: Float, colour: Color, height: Int = 6) {
 
 @Composable
 internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The standard header height in every Kue app (Kevin, 6 December 2026): one title line, KueSettings.TITLE_ROW tall.
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(K.Raised).border(1.dp, K.Edge, RoundedCornerShape(12.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { KueSettings.Icon(KueSettings.Icons.BACK, 22.dp, K.Ink, 2.2f) }
+            Box(Modifier.size(KueSettings.TITLE_ROW).clip(RoundedCornerShape(12.dp)).background(K.Raised).border(1.dp, K.Edge, RoundedCornerShape(12.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { KueSettings.Icon(KueSettings.Icons.BACK, 22.dp, K.Ink, 2.2f) }
             Spacer(Modifier.width(12.dp))
         }
-        Words(text, 24, bold = true, lines = 1, modifier = Modifier.weight(1f))
+        Words(text, KueSettings.TITLE_SP, bold = true, lines = 1, modifier = Modifier.weight(1f))
         end?.invoke()
     }
 }
@@ -292,7 +293,7 @@ object Ui {
     @Composable
     private fun Hub(onOpen: (Section) -> Unit, onSettings: () -> Unit, onHome: () -> Unit = {}) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
                 // The K and the name: home, the same in every Kue app (Kevin, 25 November 2026).
                 Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Home", onClick = onHome), verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
@@ -303,7 +304,7 @@ object Ui {
                         color = K.Ink, fontSize = 20.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold,
                     )
                 }
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable(onClick = onSettings), contentAlignment = Alignment.Center) { KueSettings.Icon(KueSettings.Icons.GEAR, 24.dp, K.Ink) }
+                Box(Modifier.size(KueSettings.TITLE_ROW).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable(onClick = onSettings), contentAlignment = Alignment.Center) { KueSettings.Icon(KueSettings.Icons.GEAR, 24.dp, K.Ink) }
             }
             val known = Vault.places.mapNotNull { Vault.quotas[it.id] }
             val used = known.sumOf { it.used }
