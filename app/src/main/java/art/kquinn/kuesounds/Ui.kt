@@ -788,8 +788,7 @@ object Ui {
     /** The cross on the right of a page's top row that goes back to the start; nothing when only one page in. */
     @Composable
     internal fun CloseAll() {
-        val c = LocalCloseAll.current ?: return
-        RoundButton(Glyph.CLOSE, "Close, back to the start", onClick = c)
+        // No cross on pages (Kevin, 6 December 2026: "remove X on pages"): pages close by pulling down.
     }
 
     /** A page's top row with only the back arrow: back on the left, and the close cross on the right when deep in. */
@@ -3991,9 +3990,12 @@ object Ui {
         LaunchedEffect(Playing.currentId, Playing.addedWaiting, Playing.shuffle) { lined = Playing.queue() }
         // The whole screen, the song playing at the top and what plays after it, in the order it plays.
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // A handle and pull down to close, no cross (Kevin, 6 December 2026: "remove X on pages").
+            PullPage(onClose) { handle, listBox ->
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp).then(listBox), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                handle()
                 // Icons at the top, not buttons at the foot (Kevin, 29 November 2026: "icons not button"): save as a
-                // playlist, clear (asked first), and the one close cross. Hold an icon to see its name.
+                // playlist and clear (asked first). Hold an icon to see its name.
                 val ctxU = LocalContext.current
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -4005,7 +4007,6 @@ object Ui {
                         HeadIcon(KueSettings.Icons.PLAYLIST, "Save as a playlist", saving, ctxU) { saving = !saving }
                         HeadIcon(SongIcons.CLEAR, "Clear Up next", false, ctxU) { sureClear = true }
                     }
-                    RoundButton(Glyph.CLOSE, "Close", 40.dp, onClose)
                 }
                 if (sureClear) HoldBox("Clear Up next?", count(lined.size, "song"), { sureClear = false }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4099,6 +4100,7 @@ object Ui {
                     }
                 }
             }
+            }
         }
     }
 
@@ -4106,6 +4108,48 @@ object Ui {
      * Albums with no cover, each one tap from its Edit page, where a picture can be found on the web, uploaded or linked
      * (Kevin, 3 December 2026: "where fix album covers?"). One given a cover leaves the list.
      */
+    /**
+     * Better albums found, as a list (Kevin, 6 December 2026: "provide as a list as well"): each song with the album it
+     * is on now and the one found (in yellow), with its year and cover. Tap one to check it; or check them one at a time.
+     */
+    @Composable
+    private fun BetterList(items: List<ReviewUi.Item>, onClose: () -> Unit) {
+        var open by remember { mutableStateOf<List<ReviewUi.Item>?>(null) }
+        open?.let { list -> ReviewUi.Review(list, onResult = { item, _ -> Scanner.betterHomeDone(item.songs.first().id) }) { open = null }; return }
+        val left = items.filter { it.songs.first().id in Scanner.data.betterHomes }
+        val since = remember { System.currentTimeMillis() }
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                KueSettings.PanelHeader("Better albums found", look, onClose = onClose)
+                Words(if (left.isEmpty()) "Nothing left to check." else count(left.size, "song") + ". Tap one to check it, before and after.", 14, K.Soft)
+                if (left.size > 1) Button("Check them one at a time", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { open = left }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    itemsIndexed(left, key = { _, it -> it.songs.first().id }) { i, item ->
+                        val t = item.songs.first()
+                        val f = item.ready
+                        Row(
+                            with(Motion) { Modifier.arriving(i, since) }.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised)
+                                .clickable(onClickLabel = "Check it") { open = listOf(item) }.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
+                                // The found cover fades in (the motion library's picture).
+                                if (!f?.big.isNullOrBlank()) Motion.Picture(f!!.big, Modifier.fillMaxSize()) else Sign(Glyph.DISC, 22.dp, K.Soft)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Words(t.title, 15, bold = true, lines = 2)
+                                Words(t.artist, 13, K.Soft, lines = 1)
+                                Words("Now: " + t.album.ifBlank { "no album" }, 13, K.Soft, lines = 2)
+                                if (f != null) Words("Found: " + f.album + (if (f.year.isNotBlank()) " · " + f.year else ""), 13, K.Accent, lines = 2)
+                            }
+                            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Composable
     private fun NoCoverList(albums: List<Album>, onClose: () -> Unit) {
         var open by remember { mutableStateOf<Album?>(null) }
@@ -4260,8 +4304,8 @@ object Ui {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // No cross (6 December 2026): a tap outside closes it.
                     Words("Sound profile: " + kind.label.lowercase(), 19, bold = true, modifier = Modifier.weight(1f))
-                    RoundButton(Glyph.CLOSE, "Close", 40.dp, onClose)
                 }
                 SoundPanel(kind)
             }
@@ -4566,7 +4610,9 @@ object Ui {
                         val better = remember(data) { ReviewUi.betterHomeItems(data) }
                         var betterOpen by remember { mutableStateOf(false) }
                         if (better.isNotEmpty()) FixRow(KueSettings.Icons.TICK, "Better albums found", "Before and after, to accept or keep", n(better.size)) { betterOpen = true }
-                        if (betterOpen) ReviewUi.Review(better, onResult = { item, _ -> Scanner.betterHomeDone(item.songs.first().id) }) { betterOpen = false }
+                        // A list first (Kevin, 6 December 2026: "provide as a list as well"): each song with its album now
+                        // and the one found; tap one to check it, or check them all one at a time.
+                        if (betterOpen) BetterList(better) { betterOpen = false }
                     }
                 }
             }

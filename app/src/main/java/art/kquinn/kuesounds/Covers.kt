@@ -569,6 +569,10 @@ object Covers {
         }
     }
 
+    /** An artist without who is featured: "The Band of Dubs featuring Paul Brady, Mary Black" is "The Band of Dubs". */
+    fun withoutFeatured(artist: String): String =
+        artist.split(Regex("""\s+(?:feat\.?|ft\.?|featuring)\s+""", RegexOption.IGNORE_CASE)).first().trim().ifBlank { artist }
+
     /** Whether a track's name says it is a live recording: "(Live)", "(Recorded Live)", "Live at …", "[Live]". */
     fun isLive(name: String): Boolean = liveMark.containsMatchIn(name)
     private val liveMark = Regex("""[(\[]\s*(?:recorded\s+)?live\b|\blive\s+(?:at|in|from|version|recording)\b|-\s*live\b""", RegexOption.IGNORE_CASE)

@@ -1079,7 +1079,12 @@ object Scanner {
                     val weak = hit == null || hit.compilation || Catalogue.looksLikeHits(hit.album)
                     if (weak || keyed) {
                         val told = mutableListOf<String>()
-                        val dg = runCatching { Covers.chooseDiscogs(Covers.discogsRecords(t.artist, listOf(t.title), told) { Thread.sleep(if (keyed) 1_100 else 2_500) }) }.getOrNull()
+                        // Asked as the main artist, without who is featured, and by the song's first name too (Kevin, 6
+                        // December 2026: "The Band of Dubs featuring Paul Brady, Mary Black, Johnny Logan, Finbarr Furey" /
+                        // "Molly Malone/In Dublin's Fair City" found only a 1999 collection; it first came out in 1988).
+                        val asked = Covers.withoutFeatured(t.artist)
+                        val names = listOf(t.title, t.title.substringBefore("/").trim()).filter { it.isNotBlank() }.distinct()
+                        val dg = runCatching { Covers.chooseDiscogs(Covers.discogsRecords(asked, names, told) { Thread.sleep(if (keyed) 1_100 else 2_500) }) }.getOrNull()
                         // Each record Discogs gave and what it is (Kevin, 5 December 2026), so a wrong offer can be traced.
                         if (told.isNotEmpty()) why += t.title + ", Discogs: " + told.joinToString("; ")
                         if (dg != null && (weak || dg.kind != "compilation")) {

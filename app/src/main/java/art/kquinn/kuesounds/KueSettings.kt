@@ -203,7 +203,7 @@ object KueSettings {
                     title, color = look.ink, fontSize = textSize.sp, fontFamily = look.font, fontWeight = FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 56.dp),
                 )
-                Box(Modifier.align(Alignment.CenterEnd)) { CloseButton(look, size = closeSize.dp, onClick = onClose) }
+                // No cross (Kevin, 6 December 2026: "remove X on pages"): the handle above, pulled down, closes it.
             }
         }
     }
