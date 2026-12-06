@@ -3100,7 +3100,7 @@ object Ui {
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Choose the cover", look, onClose = onClose)
-                Words(al.title + " · " + al.artist, 14, K.Soft, lines = 2)
+                Words(al.title + " · " + al.artist, 14, K.Soft, lines = 2, modifier = Modifier.fillMaxWidth(), centre = true)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f)) { EditField(words) { words = it } }
                     Button("Search", modifier = Modifier.height(52.dp), onClick = search)
@@ -3167,7 +3167,7 @@ object Ui {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader(if (groups.isEmpty()) "No duplicates" else count(groups.size, "song") + " held more than once", look) { if (busy.isEmpty()) onClose() }
                 if (busy.isNotEmpty()) Working(busy)
-                if (groups.isEmpty()) Words("Every song is in your music once.", 15, K.Soft)
+                if (groups.isEmpty()) Words("Every song is in your music once.", 15, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(groups, key = { g -> g.joinToString { it.id } }) { g ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4184,7 +4184,7 @@ object Ui {
                 KueSettings.PanelHeader("Better albums found", look, onClose = onClose)
                 // No separate button (Kevin, 6 December 2026: it did the same as a tap on a song): a tap checks that song,
                 // then carries on through the rest.
-                Words(if (left.isEmpty()) "Nothing left to check." else count(left.size, "song") + ". Tap one to check it, then the rest follow.", 14, K.Soft)
+                Words(if (left.isEmpty()) "Nothing left to check." else count(left.size, "song") + ". Tap one to check it, then the rest follow.", 14, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(left, key = { _, it -> it.songs.first().id }) { i, item ->
                         val t = item.songs.first()
@@ -4242,7 +4242,7 @@ object Ui {
                         left.isEmpty() -> "Every album has a cover."
                         done.isEmpty() -> count(left.size, "album") + ". Tap one to give it a cover: search the web, upload a picture or paste a link."
                         else -> Motion.rolling(left.size.toString() + " left · " + done.size + " done. Tap one to give it a cover.")
-                    }, 14, if (done.isNotEmpty()) K.Accent else K.Soft,
+                    }, 14, if (done.isNotEmpty()) K.Accent else K.Soft, modifier = Modifier.fillMaxWidth(), centre = true,
                 )
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // An album with a cover now leaves the list, sliding out (Kevin, 6 December 2026: "not going from the
@@ -4277,7 +4277,7 @@ object Ui {
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Low-quality songs", look, onClose = onClose)
-                Words(n(songs.size) + (if (songs.size == 1) " song is" else " songs are") + " below " + Library.LOW_KBPS + " kbps, worst first.", 14)
+                Words(n(songs.size) + (if (songs.size == 1) " song is" else " songs are") + " below " + Library.LOW_KBPS + " kbps, worst first.", 14, modifier = Modifier.fillMaxWidth(), centre = true)
                 Words("Sound lost when a file was made smaller can't be put back. A better copy (from a CD, or bought as 256 kbps or more, or lossless) put in your Drive in its place is the way to improve one.", 13, K.Soft)
                 Words("Worked out from each file's size and length, so a file with a big cover picture inside reads a little higher than it is.", 13, K.Soft)
                 // A scroll bar to drag through thousands of songs (Kevin, 4 December 2026: "Need a scroll bar in that,
@@ -4360,7 +4360,7 @@ object Ui {
                 Doing("Looking in the song files for covers already there: " + n(now.first) + " of " + n(now.second) + " albums", if (now.second > 0) now.first.toFloat() / now.second else -1f)
             }
         } else if (found != null && showResult) {
-            Words(if (found.first == 0) "Looked in the files of " + count(found.second, "album") + ": no covers there." else "Found " + count(found.first, "cover") + " in the files of " + count(found.second, "album") + ". Those albums left the list.", 14, K.Accent)
+            Words(if (found.first == 0) "Looked in the files of " + count(found.second, "album") + ": no covers there." else "Found " + count(found.first, "cover") + " in the files of " + count(found.second, "album") + ". Those albums left the list.", 14, K.Accent, modifier = Modifier.fillMaxWidth(), centre = true)
         }
     }
 

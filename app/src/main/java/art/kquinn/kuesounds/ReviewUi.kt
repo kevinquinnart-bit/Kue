@@ -401,7 +401,7 @@ object ReviewUi {
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader(title, Ui.look, onClose = onClose)
-                if (songs.isEmpty()) Ui.Words(empty, 15, K.Soft)
+                if (songs.isEmpty()) Ui.Words(empty, 15, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(songs.size) { i ->
                         val t = songs[i]
@@ -444,7 +444,7 @@ object ReviewUi {
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Changes to review", Ui.look, onClose = onClose)
-                if (shown.isEmpty()) Ui.Words("All reviewed.", 15, K.Soft)
+                if (shown.isEmpty()) Ui.Words("All reviewed.", 15, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
                 else {
                     val count = ticked.count { it.value }
                     val all = count == shown.size

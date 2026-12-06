@@ -233,7 +233,7 @@ object ListUi {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
                 KueSettings.PanelHeader("Bring a playlist in", Ui.look, onClose = onClose)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Ui.Words("Each song is matched to the same song in your music.", 14, K.Soft)
+                    Ui.Words("Each song is matched to the same song in your music.", 14, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
                     Ui.Button("A file from another player", main = way == "", icon = KueSettings.Icons.DOCUMENT, modifier = Modifier.fillMaxWidth()) { onFile() }
                     Ui.Words("M3U, PLS, XSPF, WPL, or CSV (as Spotify and TuneMyMusic export them).", 12, K.Soft)
                     Ui.Button("A link to a playlist", main = way == "link", icon = KueSettings.Icons.WEB, modifier = Modifier.fillMaxWidth()) { way = "link"; typed = ""; said = "" }

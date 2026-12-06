@@ -276,7 +276,8 @@ object FixByHandUi {
                 // The names as they are now in the file, not as they were when the list was made.
                 val title = if (isAlbum) was[FieldKey.ALBUM].orEmpty().ifBlank { albumTitle.orEmpty() } else was[FieldKey.TITLE].orEmpty().ifBlank { first.title }
                 val who = if (isAlbum) was[FieldKey.ALBUM_ARTIST].orEmpty().ifBlank { first.albumArtist.ifBlank { first.artist } } else was[FieldKey.ARTIST].orEmpty().ifBlank { first.artist }
-                Ui.Words("$title · $who", 15, bold = true)
+                // Under the page title, centred like it (Kevin, 6 December 2026: "centre on every page").
+                Ui.Words("$title · $who", 15, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 // "No cover found anywhere" goes once a picture shows, picked here or already in the file (Kevin,
                 // 2 December 2026: the line stayed above the cover).
                 val coverShown = cover != null || read?.picture != null || (Scanner.artForTrack(Scanner.data.tracks.firstOrNull { it.id == first.id } ?: first) ?: Scanner.singleArtFor(first)) != null
