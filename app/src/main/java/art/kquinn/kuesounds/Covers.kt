@@ -553,8 +553,12 @@ object Covers {
         return when {
             soundtrack -> "album"
             says("Compilation") || says("Sampler") || various || remixTitle.containsMatchIn(title) -> "compilation"
-            says("Single") -> "single"
+            says("Single") || says("Maxi-Single") -> "single"
             says("Album") || says("LP") -> "album"
+            // A 7-inch or 12-inch at 45, or an EP, with no word for what it is: a single (Kevin, 6 December 2026: Maggie
+            // May first came out live on the 12-inch of White City, 1989, which Discogs gives as "12\"", "45 RPM" only;
+            // it lost to the 1991 Fairytale of New York single, which says "Single").
+            says("7\"") || says("12\"") || says("10\"") || says("45 RPM") || says("EP") || says("Mini") -> "single"
             else -> ""
         }
     }
@@ -749,7 +753,9 @@ object Covers {
     // out (the soundtrack of 1995 before the greatest hits of 2005); the oldest of each kind.
     fun chooseDiscogs(opened: List<Lookup>): Lookup? = opened.minWithOrNull(compareBy({ rank(it.kind) }, { it.year.toIntOrNull() ?: 9999 }))
 
-    private fun rank(kind: String): Int = when (kind) { "album" -> 0; "single" -> 1; "compilation" -> 3; else -> 2 }
+    // A record whose kind isn't given counts with the singles, so the older one wins (6 December 2026: White City, 1989,
+    // lost to a 1991 single because it didn't say what it was). Albums still come first.
+    private fun rank(kind: String): Int = when (kind) { "album" -> 0; "compilation" -> 3; else -> 1 }
 
     /** A song's genre from Discogs' search (its style, else its genre), for the genre check. Off the main thread. */
     fun discogsGenre(artist: String, title: String): String? {

@@ -50,4 +50,19 @@ class DiscogsKindTest {
         val sampler = album.copy(album = "Irish Sampler", year = "1975", kind = Covers.discogsKind("Irish Sampler", true, listOf("Sampler"), emptyList(), emptyList()))
         assertEquals(album, Covers.chooseDiscogs(listOf(sampler, album)))
     }
+
+    // Kevin, 6 December 2026: Maggie May (live) first came out on the 12-inch of White City (1989), which doesn't say
+    // "Single"; the 1991 Fairytale of New York single, which does, won. Now a 12-inch at 45 is a single and the older wins.
+    @Test fun aTwelveInchIsASingleAndTheOlderSingleWins() {
+        assertEquals("single", Covers.discogsKind("White City", false, listOf("12\"", "45 RPM"), listOf("Rock"), listOf("Folk Rock")))
+        assertEquals("single", Covers.discogsKind("White City", false, listOf("12\"", "Maxi-Single"), emptyList(), emptyList()))
+        assertEquals("album", Covers.discogsKind("Peace And Love", false, listOf("LP", "Album"), emptyList(), emptyList()))
+        assertEquals("album", Covers.discogsKind("Peace And Love", false, listOf("12\"", "LP"), emptyList(), emptyList()))
+        val fairytale = Covers.Lookup("Maggie May", "The Pogues", "Fairytale Of New York", "The Pogues", "1991", 4, 0, "Rock", "", "", "Discogs", kind = "single")
+        val whiteCity = fairytale.copy(album = "White City", year = "1989", trackNo = 2, kind = "")
+        assertEquals("White City", Covers.chooseDiscogs(listOf(fairytale, whiteCity))?.album)
+        // An album still comes before any single.
+        val album = fairytale.copy(album = "Some Album", year = "1995", kind = "album")
+        assertEquals("Some Album", Covers.chooseDiscogs(listOf(fairytale, whiteCity, album))?.album)
+    }
 }

@@ -498,11 +498,19 @@ object Scanner {
                             save()
                             note("covers: better homes found again, compilations now refused by what the shops say")
                         }
+                        if (data.version == 31 && PlayPrefs.discogsToken.isNotBlank()) {
+                            // Found again once now a 12-inch that doesn't say "Single" counts as one, and the oldest single
+                            // wins (Kevin, 6 December 2026: Maggie May, White City 1989, not Fairytale of New York 1991).
+                            data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 32)
+                            save()
+                            note("covers: better albums found again, the oldest single winning")
+                        }
                         if (data.version == 30 && PlayPrefs.discogsToken.isNotBlank()) {
                             // Found again once now a tune listed as "Jig: Graham's Flat" matches Graham's Flat (Kevin, 5
                             // December 2026: offered Irish Pipe Music, 1974, in place of the Fureys' 1968 debut).
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 31)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 32)
                             save()
                             note("covers: better albums found again, with tunes matched without Jig:, Reel: and the like")
                         }
@@ -510,7 +518,7 @@ object Scanner {
                             // Found again once now a record Discogs calls a compilation counts as an album when Wikipedia
                             // calls it a studio album (Kevin, 5 December 2026: Molly Malone, 15 Years On, 1977).
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 31)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 32)
                             save()
                             note("covers: better albums found again, with Wikipedia asked about records Discogs calls compilations")
                         }
@@ -518,7 +526,7 @@ object Scanner {
                             // Found again once so each better album waiting comes with its year, place on the record and
                             // writers from Discogs (Kevin, 5 December 2026: Heart Strings came with none of them).
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 31)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 32)
                             save()
                             note("covers: better albums found again, with the year, track number and writers Discogs has")
                         }
@@ -527,7 +535,7 @@ object Scanner {
                             // collections, and its soundtracks as albums (Kevin, 5 December 2026: Riverdance offered
                             // "Pure Celtic Moods"). The better homes found so far are dropped and found again.
                             data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried - data.ownSingles.filter { it !in data.catalogueCovers }.toSet() -
-                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 31)
+                                data.tracks.filter { it.settled }.map { keyOf(it) }.filter { it !in data.catalogueCovers }.toSet(), version = 32)
                             save()
                             note("covers: better homes found again, Discogs samplers, remix records and records of many artists refused")
                         }
