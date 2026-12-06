@@ -1924,6 +1924,33 @@ object Ui {
         }
     }
 
+    /**
+     * A short "done" pop-up in the middle of the screen: a yellow ring whose tick draws itself (the motion library's
+     * no. 60), the words under it, and it goes by itself after a moment or at a tap (Kevin, 6 December 2026: "pop up with
+     * tick motion instead").
+     */
+    @Composable
+    internal fun DonePop(title: String, below: String, onClose: () -> Unit) {
+        val still = Motion.still()
+        val grow = remember { androidx.compose.animation.core.Animatable(if (still) 1f else 0.7f) }
+        LaunchedEffect(Unit) {
+            if (!still) grow.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 500f))
+            kotlinx.coroutines.delay(1_600)
+            onClose()
+        }
+        Dialog(onDismissRequest = onClose) {
+            Column(
+                Modifier.graphicsLayer { scaleX = grow.value; scaleY = grow.value }.clip(RoundedCornerShape(24.dp)).background(K.Panel.copy(alpha = 1f))
+                    .border(1.dp, K.Edge, RoundedCornerShape(24.dp)).clickable(onClickLabel = "Close", onClick = onClose).padding(horizontal = 36.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(72.dp).clip(CircleShape).background(K.Accent), contentAlignment = Alignment.Center) { Motion.DrawnTick(40.dp, K.Page, 4.dp) }
+                Words(title, 20, bold = true, centre = true)
+                if (below.isNotEmpty()) Words(below, 15, K.Soft, centre = true)
+            }
+        }
+    }
+
     /** One line on a sheet: an icon and its name, arriving just after the line above (the motion library's no. 13). */
     @Composable
     private fun SheetLine(label: String, at: Int, since: Long, icon: String? = null, glyph: Glyph? = null, below: String = "", lit: Boolean = false, onClick: () -> Unit) {
@@ -4121,15 +4148,16 @@ object Ui {
         Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Better albums found", look, onClose = onClose)
-                Words(if (left.isEmpty()) "Nothing left to check." else count(left.size, "song") + ". Tap one to check it, before and after.", 14, K.Soft)
-                if (left.size > 1) Button("Check them one at a time", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { open = left }
+                // No separate button (Kevin, 6 December 2026: it did the same as a tap on a song): a tap checks that song,
+                // then carries on through the rest.
+                Words(if (left.isEmpty()) "Nothing left to check." else count(left.size, "song") + ". Tap one to check it, then the rest follow.", 14, K.Soft)
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(left, key = { _, it -> it.songs.first().id }) { i, item ->
                         val t = item.songs.first()
                         val f = item.ready
                         Row(
                             with(Motion) { Modifier.arriving(i, since) }.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised)
-                                .clickable(onClickLabel = "Check it") { open = listOf(item) }.padding(10.dp),
+                                .clickable(onClickLabel = "Check it") { open = left.drop(i) + left.take(i) }.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(K.Panel), contentAlignment = Alignment.Center) {

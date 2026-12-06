@@ -149,6 +149,14 @@ object ReviewUi {
         var saved by remember { mutableIntStateOf(0) }
         var left by remember { mutableIntStateOf(0) }
         var skipped by remember { mutableIntStateOf(0) }
+        // All checked: a pop-up with a tick that draws itself, which goes by itself (Kevin, 6 December 2026: "pop up with
+        // tick motion instead" of a page with a Done button).
+        if (items.isNotEmpty() && at >= items.size) {
+            val said = listOf(if (saved > 0) "$saved saved" else "", if (left > 0) "$left right as they were" else "", if (skipped > 0) "$skipped for next time" else "")
+                .filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "Nothing changed." }
+            Ui.DonePop("All checked", said, onClose)
+            return
+        }
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader(if (at < items.size) "Check " + (at + 1) + " of " + items.size else "All checked", Ui.look, onClose = onClose)
