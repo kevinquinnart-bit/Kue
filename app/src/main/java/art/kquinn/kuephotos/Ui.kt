@@ -111,7 +111,7 @@ internal fun Button(text: String, main: Boolean = false, modifier: Modifier = Mo
 @Composable
 internal fun IconButton(icon: String, label: String, on: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Raised).border(1.dp, K.Edge, RoundedCornerShape(12.dp))
+        modifier.size(KueSettings.TITLE_ROW).clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Raised).border(1.dp, K.Edge, RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { KueSettings.Icon(icon, 22.dp, if (on) K.Dark else K.Ink) }
@@ -120,12 +120,13 @@ internal fun IconButton(icon: String, label: String, on: Boolean = false, modifi
 /** A page's title row: the back square on the left, the name, and anything else on the right. */
 @Composable
 internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The standard header height in every Kue app (Kevin, 6 December 2026): one title line, KueSettings.TITLE_ROW tall.
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
             IconButton(KueSettings.Icons.BACK, "Back", onClick = onBack)
             Spacer(Modifier.width(12.dp))
         }
-        Words(text, 22, bold = true, modifier = Modifier.weight(1f))
+        Words(text, KueSettings.TITLE_SP, bold = true, lines = 1, modifier = Modifier.weight(1f))
         end?.invoke()
     }
 }
@@ -133,7 +134,7 @@ internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable
 /** The top of every main page: the Kue K and KuePhotos (home), then the gear. */
 @Composable
 internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Home", onClick = onHome), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
