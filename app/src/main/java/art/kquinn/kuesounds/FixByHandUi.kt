@@ -338,6 +338,14 @@ object FixByHandUi {
                 // Said as it is: Shazam's answer, or AcoustID's when Shazam didn't know it (Kevin, 27 November 2026).
                 heard?.let { f -> Found(f, f.from + " says") { use(f); heard = null; pictureSaying = "Put in from " + f.from + ". Check below, then Save." + if (f.big.isBlank()) " " + f.from + " gives no picture: tap the cover for one." else "" } }
                 if (heardSaying.isNotEmpty()) Ui.Words(heardSaying, 14, K.Accent)
+                // Delete it, after hearing it (Kevin, 6 December 2026, marked under Listen to it: "need delete file"). The
+                // same red ask as the song's menu; once gone from the Drive this page closes.
+                var deleting by remember { mutableStateOf(false) }
+                Line(if (isAlbum) "Delete all " + songs.size + " files" else "Delete the file", KueSettings.Icons.BIN, androidx.compose.ui.graphics.Color(0xFFE5484D)) { deleting = true }
+                if (deleting) Ui.DeleteFiles(songs, if (isAlbum) albumTitle ?: first.album else first.title) {
+                    deleting = false
+                    if (songs.none { s -> Scanner.data.tracks.any { it.id == s.id } }) onClose()
+                }
 
                 // 2. Look it up.
                 Ui.Words("2. Search the web", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
@@ -561,15 +569,15 @@ object FixByHandUi {
      * November 2026: "align straight"). Used for every choice on this page, one under the other.
      */
     @Composable
-    private fun Line(label: String, icon: String, onClick: () -> Unit) {
+    private fun Line(label: String, icon: String, colour: androidx.compose.ui.graphics.Color = K.Ink, onClick: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(K.Raised).border(1.dp, K.Edge, RoundedCornerShape(14.dp))
+            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(K.Raised).border(1.dp, if (colour == K.Ink) K.Edge else colour.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
                 .clickable(onClick = onClick).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KueSettings.Icon(icon, 20.dp, K.Ink, SongIcons.lineFor(icon, 2f))
+            KueSettings.Icon(icon, 20.dp, colour, SongIcons.lineFor(icon, 2f))
             Spacer(Modifier.width(14.dp))
-            Ui.Words(label, 16, modifier = Modifier.weight(1f))
+            Ui.Words(label, 16, colour, modifier = Modifier.weight(1f))
         }
     }
 

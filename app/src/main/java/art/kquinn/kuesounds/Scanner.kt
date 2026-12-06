@@ -879,6 +879,22 @@ object Scanner {
      * details, covers and lookups are dropped and found again. Favourites, playlists and songs saved on the phone are
      * kept elsewhere and stay.
      */
+    /**
+     * Every check run again, keeping everything done by hand (Kevin, 6 December 2026: "how to run all the checks
+     * again?"): covers and better albums are looked for again, the files are looked over, and the songs settled by
+     * hand stay as they are (better albums found for them wait for review). Nothing is written to a file unless Auto fix
+     * files is on.
+     */
+    fun checkAllAgain() {
+        if (job?.isActive == true || Fixer.running) return
+        synchronized(this) {
+            data = data.copy(betterHomes = emptyMap(), coverTried = data.coverTried.filter { it in data.catalogueCovers }.toSet())
+            save()
+        }
+        note("every check run again by hand")
+        scan()
+    }
+
     fun startAgain() {
         if (job?.isActive == true || Fixer.running) return
         synchronized(this) {

@@ -244,6 +244,8 @@ object KueSettings {
 
     /** The eight groups' drawn icons, as lines on a 24 by 24 grid. Drawn for Kue, never stock icons. */
     object Icons {
+        /** Round again: a circle with an arrow head, for Check everything again (6 December 2026). */
+        const val REFRESH = "M20 12a8 8 0 1 1-2.3-5.7M20 4.5v4.8h-4.8"
         const val ACCOUNT = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"
         const val APP = "M5 4h14v16H5zM9.5 9v6M9.5 12l4-3M11 12l3 3"
         /** Look and feel: an artist's palette with four dabs of paint (Kevin, 29 November 2026: better than the frame). */

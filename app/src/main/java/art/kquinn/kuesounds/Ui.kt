@@ -2483,7 +2483,7 @@ object Ui {
      * album menu). Asked first. Each file goes to the Drive's bin (kept 30 days there) and leaves KueSounds.
      */
     @Composable
-    private fun DeleteFiles(songs: List<Track>, name: String, onClose: () -> Unit) {
+    internal fun DeleteFiles(songs: List<Track>, name: String, onClose: () -> Unit) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         var busy by remember { mutableStateOf(false) }
@@ -4642,6 +4642,9 @@ object Ui {
                         val at = Scanner.finishedAt
                         val fixedSongs = remember(data) { data.tracks.count { (it.fixed && it.fixedFully) || it.settled } }
                         val left = leftNow.total
+                        // Every check run again, keeping what was done by hand (Kevin, 6 December 2026: "how to run all the
+                        // checks again?").
+                        FixRow(KueSettings.Icons.REFRESH, "Check everything again", "Covers, better albums and the files. What you settled by hand stays.") { Scanner.checkAllAgain() }
                         Words(
                             Motion.rolling("Finished" + (if (at > 0) " " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) else "") +
                                 " · " + n(fixedSongs) + " fixed" + (if (left > 0) " · " + n(left) + " to check" else "")),
