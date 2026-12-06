@@ -301,7 +301,12 @@ object FixByHandUi {
                             cover != null -> AsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = m)
                             // The picture saved in the file itself (Kevin, 27 November 2026: "currently saved pic not shown").
                             read?.picture != null -> AsyncImage(model = read?.picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = m)
-                            else -> Ui.Cover(Scanner.artForTrack(Scanner.data.tracks.firstOrNull { it.id == first.id } ?: first) ?: Scanner.singleArtFor(first), m, corner = 16.dp, glyphSize = 64.dp)
+                            // No picture: the disc sits in the middle of the part above the play bar, not of the whole box,
+                            // where the bar hid its lower half (Kevin, 6 December 2026: "empty logo is not centre").
+                            else -> {
+                                val art = Scanner.artForTrack(Scanner.data.tracks.firstOrNull { it.id == first.id } ?: first) ?: Scanner.singleArtFor(first)
+                                Ui.Cover(art, if (art == null) m.padding(bottom = 48.dp) else m, corner = 16.dp, glyphSize = 64.dp)
+                            }
                         }
                         // The song's player on its picture, not a bar at the foot (Kevin, 27 November 2026: "player here").
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f))) { ReviewUi.Hear(first) }
