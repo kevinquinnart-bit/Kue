@@ -98,6 +98,8 @@ data class LibraryData(
     val catalogueCovers: Set<String> = emptySet(),
     /** Songs Kevin left as they are by hand: their album is marked off the no-cover list (6 December 2026). */
     val keptBare: Set<String> = emptySet(),
+    /** Copies Kevin said are different songs, each set as its song ids joined by "|": never shown as duplicates again. */
+    val notSame: Set<String> = emptySet(),
     /** Which way the kept library is laid out, so an older one can be brought up to date. */
     val version: Int = 0,
     /** Song id to the name of the single it came out as. */
@@ -838,7 +840,7 @@ object Library {
         @Suppress("USELESS_ELVIS")
         return d.copy(
             tracks = tracks, folders = d.folders ?: emptyList(), art = d.art ?: emptyMap(), folderCovers = d.folderCovers ?: emptyMap(),
-            releases = d.releases ?: emptyMap(), catalogueCovers = d.catalogueCovers ?: emptySet(), keptBare = d.keptBare ?: emptySet(),
+            releases = d.releases ?: emptyMap(), catalogueCovers = d.catalogueCovers ?: emptySet(), keptBare = d.keptBare ?: emptySet(), notSame = d.notSame ?: emptySet(),
             singleTitles = d.singleTitles ?: emptyMap(), singleArt = d.singleArt ?: emptyMap(), collections = d.collections ?: emptySet(),
             ownSingles = d.ownSingles ?: emptySet(), fixFailures = d.fixFailures ?: emptyMap(), fixProblems = d.fixProblems ?: emptyMap(),
             soundChecked = d.soundChecked ?: emptySet(), facts = d.facts ?: emptyMap(), soundMatched = d.soundMatched ?: emptySet(),

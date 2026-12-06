@@ -3158,9 +3158,11 @@ object Ui {
     private fun DuplicatesBox(go: (Screen) -> Unit, onClose: () -> Unit) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
-        val groups = remember(Scanner.data.tracks) { Smart.duplicates(Scanner.data.tracks) }
+        val groups = remember(Scanner.data.tracks, Scanner.data.notSame) { Smart.duplicates(Scanner.data.tracks).filterNot { g -> Scanner.keptAsDifferent(g.map { it.id }) } }
         var held by remember { mutableStateOf<Track?>(null) }
         held?.let { t -> SongBox(t, go) { held = null } }
+        var editing by remember { mutableStateOf<Track?>(null) }
+        editing?.let { t -> FixByHandUi.Page(listOf(t), null, "", onClose = { editing = null }); return }
         var sure by remember { mutableStateOf<String?>(null) }
         var busy by remember { mutableStateOf("") }
         Dialog(onDismissRequest = { if (busy.isEmpty()) onClose() }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
@@ -3171,7 +3173,11 @@ object Ui {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(groups, key = { g -> g.joinToString { it.id } }) { g ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Words(g.first().title + " · " + g.first().artist, 16, bold = true, lines = 2)
+                            Words(g.first().title + " · " + g.first().artist, 16, bold = true, lines = 2, modifier = Modifier.fillMaxWidth(), centre = true)
+                            // Not the same song after all (a live take, a remix): all kept, and the set leaves this list for
+                            // good (Kevin, 6 December 2026: "keep both as different").
+                            Button(if (g.size == 2) "Keep both, they're different" else "Keep all " + g.size + ", they're different", main = false, icon = KueSettings.Icons.TICK,
+                                modifier = Modifier.fillMaxWidth()) { Scanner.keepAsDifferent(g.map { it.id }) }
                             for (t in g) {
                                 val folder = Scanner.data.folders.firstOrNull { it.id == t.folderId }?.name.orEmpty()
                                 val kbps = if (t.size > 0 && t.durationMs > 0) ((t.size * 8 / (t.durationMs / 1000.0)) / 1000).toInt().toString() + " kbps" else ""
@@ -3206,7 +3212,11 @@ object Ui {
                                             if (Google.canEdit) go2() else Fixer.askPermission { go2() }
                                         }
                                         Button("Cancel", main = false, modifier = Modifier.weight(1f)) { sure = null }
-                                    } else Words("Keep this one", 13, K.Accent, bold = true, modifier = Modifier.padding(top = 4.dp).clickable { sure = key })
+                                    } else Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                                        Words("Keep this one", 13, K.Accent, bold = true, modifier = Modifier.clickable { sure = key })
+                                        // Its Edit page, to put its details right (Kevin, 6 December 2026, marked on a copy: "edit").
+                                        Words("Edit", 13, K.Accent, bold = true, modifier = Modifier.clickable { editing = t })
+                                    }
                                 }
                             }
                         }

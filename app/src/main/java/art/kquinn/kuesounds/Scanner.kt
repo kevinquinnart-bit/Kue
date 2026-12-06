@@ -433,6 +433,16 @@ object Scanner {
         save()
     }
 
+    /** Copies kept as different songs (Kevin, 6 December 2026: "keep both as different"), so they leave the duplicates. */
+    fun keepAsDifferent(ids: List<String>) = synchronized(this) {
+        data = data.copy(notSame = data.notSame + ids.sorted().joinToString("|"))
+        save()
+        note("kept as different songs, not duplicates: " + ids.size + " copies")
+    }
+
+    /** Whether every copy in [ids] was kept as different, together. */
+    fun keptAsDifferent(ids: List<String>): Boolean = data.notSame.any { s -> s.split("|").toSet().containsAll(ids) }
+
     /** An album marked off the no-cover list: every song in it was left as it is by hand. */
     fun keptBare(al: Album): Boolean = al.tracks.isNotEmpty() && al.tracks.all { it.id in data.keptBare }
 
