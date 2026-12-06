@@ -376,7 +376,7 @@ object Ui {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull.value; alpha = 1f - (pull.value / (closeAt * 4f)).coerceIn(0f, 0.4f) }) {
             content({
                 Box(
-                    Modifier.fillMaxWidth().height(36.dp).draggable(
+                    Modifier.fillMaxWidth().height(KueSettings.HANDLE_STRIP).draggable(
                         orientation = Orientation.Vertical,
                         state = rememberDraggableState { d -> scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } },
                         onDragStopped = { v -> if (pull.value > closeAt || v > 1_500f) back() else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f)) },
