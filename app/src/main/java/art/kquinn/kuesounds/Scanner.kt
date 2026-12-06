@@ -1162,7 +1162,8 @@ object Scanner {
                     // A song Kevin settled by hand is never moved (Kevin, 27 November 2026).
                     // Settled by hand: kept for Kevin to look at, before and after, in Fix your music files.
                     if (t.settled) {
-                        if (Library.sortName(Library.withoutRemaster(hit.album)) != Library.sortName(t.album)) {
+                        if (Library.sortName(Library.withoutRemaster(hit.album)) != Library.sortName(t.album) &&
+                            (t.id + "|" + Library.sortName(Library.withoutRemaster(hit.album))) !in data.betterSeen) {
                             val f = found
                             data = data.copy(betterHomes = data.betterHomes + (t.id to BetterHome(
                                 Library.withoutRemaster(hit.album), hit.artist, hit.cover, hit.from, hit.year,
@@ -1837,7 +1838,10 @@ object Scanner {
 
     /** Done with a better home: accepted, or kept as it is. Either way not shown again. */
     fun betterHomeDone(id: String) = synchronized(this) {
-        if (id in data.betterHomes) { data = data.copy(betterHomes = data.betterHomes - id); save() }
+        val h = data.betterHomes[id] ?: return@synchronized
+        // Remembered, so Check everything again doesn't offer it again (Kevin, 6 December 2026: "keep coming back").
+        data = data.copy(betterHomes = data.betterHomes - id, betterSeen = data.betterSeen + (id + "|" + Library.sortName(h.album)))
+        save()
     }
 
     /** The picture inside one song's file, or null when it has none or the Drive couldn't be read. */

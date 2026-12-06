@@ -3360,11 +3360,22 @@ object Ui {
         // Only what there is to do; "done" and the count are on the step itself (Kevin, 27 November 2026: out of line).
         when {
             toWrite > 0 -> {
-                // Which songs, not just how many (Kevin, 29 November 2026: "Write 1 song to the files", "what song?").
-                Words(
-                    waiting.take(3).joinToString("\n") { t -> t.title + " · " + t.artist } + if (toWrite > 3) "\nand " + String.format("%,d", toWrite - 3) + " more" else "",
-                    14, K.Soft, lines = 5,
-                )
+                // Which songs, not just how many (Kevin, 29 November 2026: "Write 1 song to the files", "what song?"). Each one
+                // opens its Edit page, to look, listen and change it before it is written (Kevin, 6 December 2026: "error?
+                // allow look, edit"). Not an error: found by KueSounds, waiting to be written.
+                var looking by remember { mutableStateOf<Track?>(null) }
+                looking?.let { t -> FixByHandUi.Page(listOf(t), null, "", onClose = { looking = null }) }
+                Words("Ready to write. Tap one to look at it or change it first.", 13, K.Soft)
+                waiting.take(3).forEach { t ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Look at it") { looking = t }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Words(t.title + " · " + t.artist, 14, modifier = Modifier.weight(1f), lines = 2)
+                        KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f)
+                    }
+                }
+                if (toWrite > 3) Words("and " + String.format("%,d", toWrite - 3) + " more", 13, K.Soft)
                 FixFiles(view.matched, if (toWrite == 1) "Write it to the file" else "Write " + count(toWrite, "song") + " to the files", main = true)
             }
             names > 0 -> {
@@ -4991,11 +5002,10 @@ object Ui {
         }
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PullHandle(back)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
-                Words("Settings", 22, bold = true, modifier = Modifier.weight(1f))
-                KueSettings.SearchButton(searching, look) { searching = !searching; if (!searching) query = "" }
-                Spacer(Modifier.width(8.dp))
-                CloseAll()
+            // The title in the middle, search on the right (Kevin, 6 December 2026: "not centred").
+            Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
+                Words("Settings", 22, bold = true, centre = true)
+                Box(Modifier.align(Alignment.CenterEnd)) { KueSettings.SearchButton(searching, look) { searching = !searching; if (!searching) query = "" } }
             }
             if (searching) KueSettings.Search(query, settingsPlaces, look, { query = it }, focus = true) { p ->
                 query = ""
@@ -5062,7 +5072,9 @@ object Ui {
             val view = Scanner.view
             // Albums still with no cover count as not fixed, the same albums the "Albums with no cover" button lists
             // (Kevin, 4 December 2026: "All fixed" shown with 31 albums with no cover: "Not all fixed").
-            val noCoverCount = remember(data, view) { view.albums.count { Scanner.artFor(it) == null && Library.sortName(it.title) != Library.sortName(Library.UNKNOWN_ALBUM) } }
+            // Counted as the Albums with no cover list counts: albums left as they are by hand are not (Kevin, 6 December
+            // 2026: "6 albums with no cover" over "6 albums kept as they are, with no picture").
+            val noCoverCount = remember(data, view) { view.albums.count { Scanner.artFor(it) == null && !Scanner.keptBare(it) && Library.sortName(it.title) != Library.sortName(Library.UNKNOWN_ALBUM) } }
             KueSettings.Group(
                 // Named for what is in it: fixing the files, library tools, playback, sound profiles, sync (Kevin, 1
                 // December 2026: "KueSounds" didn't say what the section does).
