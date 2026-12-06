@@ -24,7 +24,16 @@ object Notices {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "KueTV at work", NotificationManager.IMPORTANCE_LOW))
         return Notification.Builder(context, CHANNEL)
-            .setContentTitle("KueTV").setContentText(text).setSmallIcon(R.drawable.kuetv_mark).setOngoing(true).build()
+            .setContentTitle("KueTV").setContentText(text).setSmallIcon(R.drawable.kuetv_mark).setOngoing(true)
+            // A tap opens KueTV, as every Kue app's notices (Kevin, 6 December 2026: "tap notifications to open app").
+            .setContentIntent(
+                android.app.PendingIntent.getActivity(
+                    context, 71,
+                    android.content.Intent(context, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+            .build()
     }
 
     /** Tells Android this service is doing something the user asked for, so it is left running. */
