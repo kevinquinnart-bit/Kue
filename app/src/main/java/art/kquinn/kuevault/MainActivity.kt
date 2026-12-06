@@ -84,7 +84,9 @@ class MainActivity : ComponentActivity() {
         }
         Reminders.start(this)
         Incoming.take(intent)
-        setContent {
+        // Words on screen can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue apps until
+        // completion then they can be disabled").
+        setContent { androidx.compose.foundation.text.selection.SelectionContainer {
             Ui.App(
                 Asks(
                     addGoogle = { section -> addingFor = section; runCatching { accountChooser.launch(Google.chooser()) }.onFailure { Work.problem = "This phone has no list of Google accounts to choose from." } },
@@ -92,7 +94,7 @@ class MainActivity : ComponentActivity() {
                     pickFiles = { section -> pickingFor = section; filePicker.launch(arrayOf("*/*")) },
                 ),
             )
-        }
+        } }
     }
 
     /** Something shared with KueVault while it was already open. */
