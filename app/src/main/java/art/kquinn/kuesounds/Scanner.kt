@@ -427,6 +427,15 @@ object Scanner {
         private set
 
     /** Changes some songs and keeps the library at once. Used by the file fixing. */
+    /** Marks songs as left as they are, so their album leaves the no-cover list (Kevin, 6 December 2026). */
+    fun keepBare(ids: Set<String>) = synchronized(this) {
+        data = data.copy(keptBare = data.keptBare + ids)
+        save()
+    }
+
+    /** An album marked off the no-cover list: every song in it was left as it is by hand. */
+    fun keptBare(al: Album): Boolean = al.tracks.isNotEmpty() && al.tracks.all { it.id in data.keptBare }
+
     fun changeTracks(ids: Set<String>, change: (Track) -> Track) = synchronized(this) {
         data = data.copy(tracks = data.tracks.map { if (it.id in ids) change(it) else it })
         save()

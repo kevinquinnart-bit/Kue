@@ -461,6 +461,7 @@ object Fixer {
     fun leaveAsItIs(tracks: List<Track>) {
         val ids = tracks.map { it.id }.toSet()
         Scanner.changeTracks(ids) { it.copy(settled = true) }
+        Scanner.keepBare(ids)
         ids.forEach { Scanner.fixTried(it, null) }
         Scanner.note("left as they are, by hand: " + tracks.joinToString(", ") { it.fileName })
     }

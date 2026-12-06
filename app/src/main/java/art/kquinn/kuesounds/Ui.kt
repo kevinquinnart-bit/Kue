@@ -4218,7 +4218,9 @@ object Ui {
         // Each album is marked off as it gets a cover and the count goes down (Kevin, 6 December 2026: "should count
         // down as marked off"). Looked for under the album its first song is on now, as a save can rename the album.
         val now = remember(Scanner.data) { Library.albums(Scanner.data.tracks).flatMap { al -> al.tracks.map { it.id to al } }.toMap() }
-        val hasCover = { al: Album -> Scanner.artFor(al) != null || now[al.tracks.first().id]?.let { Scanner.artFor(it) } != null }
+        // Done: given a cover, or left as it is (Kevin, 6 December 2026: "should count down as marked off"; he marks one
+        // off with Leave as it is).
+        val hasCover = { al: Album -> Scanner.keptBare(al) || Scanner.artFor(al) != null || now[al.tracks.first().id]?.let { Scanner.artFor(it) } != null }
         // Counted against the albums listed when it opened: the list handed in is worked out again after each save and
         // holds only albums still with no cover, so measured against it nothing was ever "done" (0.1.270).
         val start = remember { albums }
@@ -4675,7 +4677,7 @@ object Ui {
                             Words(if (bare == 0) "Every song has its right name and cover." else "Every song has its right name. " + count(bare, "album") + " kept as they are, with no picture.", 14)
                         }
                         // Every album still with no cover, to give each one (Kevin, 3 December 2026: "where fix album covers?").
-                        val coverless = remember(data, view) { view.albums.filter { Scanner.artFor(it) == null && Library.sortName(it.title) != Library.sortName(Library.UNKNOWN_ALBUM) } }
+                        val coverless = remember(data, view) { view.albums.filter { Scanner.artFor(it) == null && !Scanner.keptBare(it) && Library.sortName(it.title) != Library.sortName(Library.UNKNOWN_ALBUM) } }
                         var coverList by remember { mutableStateOf(false) }
                         if (coverless.isNotEmpty()) FixRow(KueSettings.Icons.PHOTO, "Albums with no cover", "Give each one a picture", n(coverless.size)) { coverList = true }
                         CoverLook()
