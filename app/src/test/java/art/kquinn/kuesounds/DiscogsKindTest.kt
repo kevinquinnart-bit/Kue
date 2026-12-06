@@ -41,8 +41,8 @@ class DiscogsKindTest {
     @Test fun aRemixRecordIsACollection() {
         assertEquals("compilation", Covers.discogsKind("Crackers International Part II (Re-mix)", false, listOf("EP"), listOf("Electronic"), listOf("Synth-pop")))
         assertEquals("compilation", Covers.discogsKind("The Remixes", false, listOf("Album"), emptyList(), emptyList()))
-        // The record itself, not a remix of it, is not refused.
-        assertEquals("", Covers.discogsKind("Crackers International", false, listOf("EP"), listOf("Electronic"), listOf("Synth-pop")))
+        // The record itself, not a remix of it, is not refused: an EP counts as a single (6 December 2026).
+        assertEquals("single", Covers.discogsKind("Crackers International", false, listOf("EP"), listOf("Electronic"), listOf("Synth-pop")))
     }
 
     @Test fun theAlbumBeatsTheCollection() {
