@@ -783,6 +783,8 @@ object Ui {
                 }
             }
             if (stack.last() != Screen.NowPlaying && stack.last() !is Screen.Reader && stack.last() != Screen.Car && Playing.active) MiniPlayer { go(Screen.NowPlaying) }
+            // Home, Library, Search and Favourites along the bottom, under the small player (Kevin, 6 December 2026).
+            if (stack.last() == Screen.Home) Front.BottomBar()
         }
     }
 
@@ -884,6 +886,22 @@ object Ui {
         // opens on it; the K and the name, or Back, come back to it.
         var landing by rememberSaveable { mutableStateOf(true) }
         val enter = { t: Tab -> trail.clear(); tab = t; shownTab = t; landing = false; query = ""; searching = false }
+        // The bar along the bottom: a place asked for, and which one is showing now.
+        LaunchedEffect(Front.Nav.want) {
+            when (Front.Nav.want) {
+                "home" -> { landing = true; query = ""; searching = false; trail.clear() }
+                "library" -> { landing = false; query = ""; searching = false; if (tab !in musicViews || tab == Tab.FAVOURITES) enter(PlayPrefs.musicOrder().first { it != Tab.FAVOURITES }) }
+                "search" -> searching = true
+                "favourites" -> enter(Tab.FAVOURITES)
+            }
+            Front.Nav.want = null
+        }
+        Front.Nav.at = when {
+            searching || query.isNotBlank() -> "search"
+            landing -> "home"
+            tab == Tab.FAVOURITES -> "favourites"
+            else -> "library"
+        }
         BackHandler(enabled = searching || query.isNotBlank() || trail.isNotEmpty() || !landing) {
             if (searching || query.isNotBlank()) { query = ""; searching = false }
             else if (trail.isNotEmpty()) { stepping = true; tab = trail.removeAt(trail.lastIndex) }
@@ -916,8 +934,29 @@ object Ui {
                         if (searching || query.isNotBlank()) { searching = false; query = "" } else searching = true
                     }
                     Spacer(Modifier.width(6.dp))
-                    // Name that song, beside Settings (Kevin, 26 November 2026).
-                    TopIcon(SongIcons.WAVE, "Name that song") { go(Screen.NameSong) }
+                    // The tools used now and then, in one ⋮ that drops down on the right (Kevin, 6 December 2026, from his draft:
+                    // Car mode, Sound, Wake-up and the rest were big boxes on the front page).
+                    var tools by remember { mutableStateOf(false) }
+                    Box {
+                        TopIcon(KueSettings.Icons.MORE, "More", on = tools) { tools = true }
+                        DropMenu(expanded = tools, onDismiss = { tools = false }) {
+                            val opened = remember(tools) { System.currentTimeMillis() }
+                            with(MenuLines(opened) { tools = false }) {
+                                Heading("Find music")
+                                Line("Name that song", icon = SongIcons.WAVE) { go(Screen.NameSong) }
+                                Line("Say what to play", icon = KueSettings.Icons.MIC) { askVoice = true }
+                                Line("Find by the words", icon = MoreIcons.FIND_WORDS) { go(Screen.LyricsFind) }
+                                Line("Most played", icon = MoreIcons.CHART) { go(Screen.Stats) }
+                                Heading("Elsewhere")
+                                Line("Spotify", icon = KueSettings.Icons.MUSIC) { enter(Tab.SPOTIFY) }
+                                Line("YouTube", icon = KueSettings.Icons.VIDEO) { enter(Tab.YOUTUBE) }
+                                Heading("Tools")
+                                Line("Car mode", icon = MoreIcons.CAR) { go(Screen.Car) }
+                                Line("Wake-up music", icon = MoreIcons.ALARM, below = Alarm.summary()) { go(Screen.WakeUp) }
+                                Line("Sound", icon = KueSettings.Icons.EQUALISER) { settingsAt = "app|Sound profiles"; go(Screen.Settings) }
+                            }
+                        }
+                    }
                     Spacer(Modifier.width(6.dp))
                     RoundButton(Glyph.GEAR, "Settings", 40.dp) { go(Screen.Settings) }
                 }
@@ -1043,57 +1082,36 @@ object Ui {
         @Suppress("UNUSED_VARIABLE") val seenBooks = Books.changes
         val books = Books.books
         val music = Tab.entries.firstOrNull { it.name == PlayPrefs.startPart && it in musicViews && it != Tab.PLAYLISTS && it != Tab.FAVOURITES && it != Tab.ALBUMS } ?: Tab.SONGS
-        // The pictures behind the boxes, all from your own things (Kevin's mock-up, 30 November 2026).
-        val newestCovers = remember(view) {
-            view.albums.sortedByDescending { al -> al.tracks.maxOfOrNull { it.modified }.orEmpty() }.asSequence().mapNotNull { Scanner.artFor(it) }.take(3).toList()
+        fun S(name: String, icon: String, line: String, warn: Boolean = false, go: () -> Unit) = Front.Spot(name, icon, line, warn, emptyList(), go)
+        // The parts as small pills with how many (Kevin, 6 December 2026, from his draft: pills, not big boxes).
+        val pills = listOf(
+            S("Songs", KueSettings.Icons.MUSIC, if (songs == 0) "" else n(songs)) { open(Tab.SONGS) },
+            S("Albums", SongIcons.ALBUM, if (view.albums.isEmpty()) "" else n(view.albums.size)) { open(Tab.ALBUMS) },
+            S("Artists", KueSettings.Icons.PERSON, if (view.artists.isEmpty()) "" else n(view.artists.size)) { open(Tab.ARTISTS) },
+            S("Playlists", KueSettings.Icons.PLAYLIST, if (lists == 0) "" else n(lists)) { open(Tab.PLAYLISTS) },
+            S("Podcasts", KueSettings.Icons.MIC, if (newEpisodes > 0) n(newEpisodes) + " new" else "", newEpisodes > 0) { open(Tab.PODCASTS) },
+            S("Books", MoreIcons.BOOK, if (books.isEmpty()) "" else n(books.size)) { go(Screen.Books) },
+            S("Radio", KueSettings.Icons.RADIO, "") { open(Tab.RADIO) },
+            S("Genres", KueSettings.Icons.GENRE, "") { open(Tab.GENRES) },
+            S("On phone", KueSettings.Icons.PHONE, "") { open(Tab.ON_PHONE) },
+        ) + (if (toCheck > 0) listOf(S("To check", KueSettings.Icons.FIX, n(toCheck), true) { go(Screen.Settings) }) else emptyList())
+        // The songs played last, newest first.
+        val recent = remember(data, Playing.currentId) {
+            data.tracks.asSequence().filter { Smart.playsOf(it.id).second > 0 }.sortedByDescending { Smart.playsOf(it.id).second }.take(12).toList()
         }
-        val musicArt = remember(view, data) { listOfNotNull(Stats.lastPlayed()?.let { Scanner.artForTrack(it) } ?: newestCovers.getOrNull(1)) }
-        val listArt = remember(Sync.entries, view) {
-            val byId = view.songs.associateBy { it.id }
-            listOfNotNull(Playlists.all().asSequence().flatMap { it.ids.asSequence() }.mapNotNull { byId[it]?.let { t -> Scanner.artForTrack(t) } }.firstOrNull())
+        // Mixes made from your music.
+        val mixes by androidx.compose.runtime.produceState(emptyList<Smart.Mix>(), view.songs.size) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { Smart.mixes(view.songs, Scanner.data, Sync.favouriteIds()).filter { it.songs.size >= 5 }.take(10) }.getOrDefault(emptyList())
+            }
         }
-        val favArt = remember(Sync.entries, view) {
-            val ids = Sync.favouriteIds()
-            listOfNotNull(view.songs.asSequence().filter { it.id in ids }.mapNotNull { Scanner.artForTrack(it) }.firstOrNull())
-        }
-        val podArt = remember(Podcasts.shows) { listOfNotNull(Podcasts.shows.firstOrNull { it.art.isNotEmpty() }?.art) }
-        val bookArt = remember(books) { books.mapNotNull { Books.coverOf(it) }.take(3) }
-        fun S(name: String, icon: String, line: String, warn: Boolean = false, art: List<Any> = emptyList(), go: () -> Unit) = Front.Spot(name, icon, line, warn, art, go)
-        val listen = listOf(
-            S("Music", KueSettings.Icons.MUSIC, if (songs == 0) "Looking in your Drive" else n(songs) + " songs", false, musicArt) { open(music) },
-            S("Albums", SongIcons.ALBUM, if (view.albums.isEmpty()) "Browse your albums" else n(view.albums.size) + " albums", false, newestCovers) { open(Tab.ALBUMS) },
-            S("Playlists", KueSettings.Icons.PLAYLIST, if (lists == 0) "Make your first" else n(lists) + if (lists == 1) " playlist" else " playlists", false, listArt) { open(Tab.PLAYLISTS) },
-            S("Favourites", KueSettings.Icons.STAR, if (favs == 0) "Tap the heart on a song" else n(favs) + if (favs == 1) " song" else " songs", false, favArt) { open(Tab.FAVOURITES) },
-            S("Podcasts", KueSettings.Icons.MIC, when {
-                Podcasts.shows.isEmpty() -> "Find a show"
-                newEpisodes > 0 -> n(newEpisodes) + " new episodes"
-                else -> n(Podcasts.shows.size) + " shows, all heard"
-            }, false, podArt) { open(Tab.PODCASTS) },
-            S("Radio", KueSettings.Icons.RADIO, "Live stations", false) { open(Tab.RADIO) },
-            S("Books", MoreIcons.BOOK, when {
-                books.isEmpty() -> "Audiobooks and ebooks"
-                else -> n(books.count { it.audio }) + " audiobooks · " + n(books.count { !it.audio }) + " to read"
-            }, false, bookArt) { go(Screen.Books) },
+        val relax = listOf(
+            S("Sleep", MoreIcons.MOON, "Fall asleep") { go(Screen.Relax("sleep")) },
+            S("Relax", SongIcons.RELAX, "Rain, sea, noise") { go(Screen.Relax("relax")) },
+            S("Focus", MoreIcons.FOCUS, "Work to sound") { go(Screen.Relax("focus")) },
+            S("Meditation", SongIcons.MEDITATE, "Timer with bells") { go(Screen.Relax("meditate")) },
         )
-        val discover = listOf(
-            S("Say what to play", KueSettings.Icons.MIC, "A song, a playlist, a book", false) { askVoice = true },
-            S("Name that song", SongIcons.WAVE, "Listen, or what's playing", false) { go(Screen.NameSong) },
-            S("Find by the words", MoreIcons.FIND_WORDS, "Songs from words you remember", false) { go(Screen.LyricsFind) },
-            S("Most played", MoreIcons.CHART, "Your top songs, artists, genres", false) { go(Screen.Stats) },
-            S("Spotify", KueSettings.Icons.MUSIC, if (SpotifyLink.connected) "Connected" else "Not linked yet", false) { open(Tab.SPOTIFY) },
-            S("YouTube", KueSettings.Icons.VIDEO, "Music videos", false) { open(Tab.YOUTUBE) },
-        )
-        val experience = listOf(
-            S("Sleep", MoreIcons.MOON, "Sounds to fall asleep to", false) { go(Screen.Relax("sleep")) },
-            S("Relax", SongIcons.RELAX, "Nature, rain, sea, noise", false) { go(Screen.Relax("relax")) },
-            S("Focus", MoreIcons.FOCUS, "Sounds to work to, with a timer", false) { go(Screen.Relax("focus")) },
-            S("Meditation", SongIcons.MEDITATE, "A timer with bells", false) { go(Screen.Relax("meditate")) },
-            S("Sound", KueSettings.Icons.EQUALISER, "Equaliser and sound profiles", false) { settingsAt = "app|Sound profiles"; go(Screen.Settings) },
-            S("Wake-up music", MoreIcons.ALARM, Alarm.summary(), false) { go(Screen.WakeUp) },
-            S("Car mode", MoreIcons.CAR, "Big buttons for driving", false) { go(Screen.Car) },
-        )
-        val settings = S("Settings", KueSettings.Icons.GEAR, if (toCheck > 0) n(toCheck) + " music files to check" else "Version " + BuildConfig.VERSION_NAME, toCheck > 0) { go(Screen.Settings) }
-        Front.Page(listen, discover, experience, settings, go)
+        Front.Page(pills, recent, mixes, relax, go)
     }
 
     @Composable

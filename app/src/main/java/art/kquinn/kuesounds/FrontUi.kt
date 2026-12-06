@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -92,24 +95,141 @@ object Front {
 
     private val look get() = Ui.look
 
+    /**
+     * The front page, phone first (Kevin, 6 December 2026, from his draft): the carry-on card large at the top, a row of
+     * small pills for the parts of KueSounds (not big boxes), then rows that scroll sideways, two and a half covers
+     * showing so it is plain they scroll: what you played lately, mixes made from your music, and sounds to relax to.
+     * The tools used now and then (Name that song, Car mode, Wake-up music and the rest) are in the ⋮ at the top.
+     */
     @Composable
-    fun Page(listen: List<Spot>, discover: List<Spot>, experience: List<Spot>, settings: Spot, go: (Screen) -> Unit) {
+    fun Page(pills: List<Spot>, recent: List<Track>, mixes: List<Smart.Mix>, relax: List<Spot>, go: (Screen) -> Unit) {
+        val since = remember { System.currentTimeMillis() }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Not signed in to anything: where to bring music in from, first thing (Kevin, 1 December 2026).
-            if (!Ui.signedIn) Ui.AddMusic()
-            CarryOn(go)
-            // Listen three to a row where they fit with their words whole, the rest two to a row (Kevin's mock-up).
-            for ((label, spots, most) in listOf(Triple("Listen", listen, 3), Triple("Discover", discover, 2), Triple("Experience", experience, 2))) {
-                if (spots.isEmpty()) continue
-                Spacer(Modifier.height(4.dp))
-                KueSettings.GroupLabel(label, look)
-                Boxes(spots, most)
+            if (!Ui.signedIn) Box(Modifier.padding(horizontal = 16.dp)) { Ui.AddMusic() }
+            Box(with(Motion) { Modifier.arriving(0, since) }) { CarryOn(go) }
+            Pills(pills, since)
+            if (recent.isNotEmpty()) {
+                Row(with(Motion) { Modifier.arriving(2, since) }.padding(horizontal = 16.dp)) { KueSettings.GroupLabel("Recently played", look) }
+                CoverRow(recent.size, since) { i, w ->
+                    val t = recent[i]
+                    Cover(Scanner.artForTrack(t), t.title, t.artist, w, KueSettings.Icons.MUSIC) {
+                        Playing.play(recent, i)
+                        go(Screen.NowPlaying)
+                    }
+                }
             }
-            Spacer(Modifier.height(4.dp))
-            WideBox(settings)
+            if (mixes.isNotEmpty()) {
+                Row(with(Motion) { Modifier.arriving(4, since) }.padding(horizontal = 16.dp)) { KueSettings.GroupLabel("Made from your music", look) }
+                CoverRow(mixes.size, since) { i, w ->
+                    val m = mixes[i]
+                    Cover(m.songs.firstNotNullOfOrNull { Scanner.artForTrack(it) }, m.name, m.below, w, KueSettings.Icons.PLAYLIST) {
+                        Playing.play(m.songs, 0, shuffled = true)
+                        go(Screen.NowPlaying)
+                    }
+                }
+            }
+            if (relax.isNotEmpty()) {
+                Row(with(Motion) { Modifier.arriving(6, since) }.padding(horizontal = 16.dp)) { KueSettings.GroupLabel("Relax and unwind", look) }
+                CoverRow(relax.size, since) { i, w -> val sp = relax[i]; Cover(null, sp.name, sp.line, w, sp.icon, short = true, onClick = sp.go) }
+            }
+        }
+    }
+
+    /** The parts of KueSounds as small pills in one row that scrolls sideways: an icon, the name and how many. */
+    @Composable
+    private fun Pills(pills: List<Spot>, since: Long) {
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(pills.size) { i ->
+                val sp = pills[i]
+                Row(
+                    with(Motion) { Modifier.arriving(1 + i, since) }.clip(CircleShape).background(K.Raised).border(1.dp, K.Edge, CircleShape)
+                        .clickable(onClickLabel = sp.name, onClick = sp.go).padding(start = 12.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    KueSettings.Icon(sp.icon, 18.dp, if (sp.warn) K.Accent else K.KueBlue, SongIcons.lineFor(sp.icon, 2f))
+                    Spacer(Modifier.width(8.dp))
+                    Ui.Words(sp.name, 14, bold = true)
+                    if (sp.line.isNotEmpty()) { Spacer(Modifier.width(6.dp)); Ui.Words(sp.line, 13, K.Soft) }
+                }
+            }
+        }
+    }
+
+    /** A row of [n] cards that scrolls sideways, each two-fifths of the width, so two and a half show. */
+    @Composable
+    private fun CoverRow(n: Int, since: Long, card: @Composable (Int, Dp) -> Unit) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val w = (maxWidth - 32.dp - 16.dp) / 2.5f
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(n) { i -> Box(with(Motion) { Modifier.arriving(3 + i, since) }) { card(i, w) } }
+            }
+        }
+    }
+
+    /** One card: the cover square, the name in bold and the line under it. [short] cards have no picture, just the icon. */
+    @Composable
+    private fun Cover(art: Any?, title: String, below: String, w: Dp, icon: String, short: Boolean = false, onClick: () -> Unit) {
+        Column(
+            Modifier.width(w).clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).clickable(onClickLabel = title, onClick = onClick),
+        ) {
+            Box(Modifier.fillMaxWidth().aspectRatio(if (short) 1.6f else 1f).background(K.Raised), contentAlignment = Alignment.Center) {
+                if (art != null) AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else KueSettings.Icon(icon, if (short) 34.dp else 44.dp, K.KueBlue, SongIcons.lineFor(icon, 1.8f))
+                if (!short) Box(Modifier.align(Alignment.BottomStart).padding(8.dp).size(32.dp).clip(CircleShape).background(K.Page.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+                    Sign(Glyph.PLAY, 14.dp, K.Ink)
+                }
+            }
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Ui.Words(title, 14, bold = true, lines = 2)
+                if (below.isNotEmpty()) Ui.Words(below, 12, K.Soft, lines = 1)
+            }
+        }
+    }
+
+    /** Which of the bar's four places the home page shows, and a place asked for from the bar. */
+    object Nav {
+        var at by mutableStateOf("home")
+        var want by mutableStateOf<String?>(null)
+    }
+
+    /**
+     * The bar along the bottom (Kevin, 6 December 2026, from his draft): Home, Library, Search and Favourites, the one
+     * showing lit in yellow with a line under it that slides between them.
+     */
+    @Composable
+    fun BottomBar() {
+        val places = listOf(Triple("home", "Home", KueSettings.Icons.HOME), Triple("library", "Library", KueSettings.Icons.LIBRARY),
+            Triple("search", "Search", KueSettings.Icons.SEARCH), Triple("favourites", "Favourites", KueSettings.Icons.STAR))
+        val at = places.indexOfFirst { it.first == Nav.at }.coerceAtLeast(0)
+        val slide by androidx.compose.animation.core.animateFloatAsState(at.toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f), label = "barLine")
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            Modifier.fillMaxWidth().background(K.Panel).border(1.dp, K.Edge),
+        ) {
+            val each = maxWidth / places.size
+            Row(Modifier.fillMaxWidth().height(60.dp)) {
+                for ((i, p) in places.withIndex()) {
+                    val on = i == at
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = p.second) { Nav.want = p.first },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        KueSettings.Icon(p.third, 22.dp, if (on) K.Accent else K.Soft, SongIcons.lineFor(p.third, 2f))
+                        Spacer(Modifier.height(3.dp))
+                        Ui.Words(p.second, 12, if (on) K.Accent else K.Soft, bold = on)
+                    }
+                }
+            }
+            Box(Modifier.offset(x = each * slide + each * 0.2f).width(each * 0.6f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(K.Accent))
         }
     }
 

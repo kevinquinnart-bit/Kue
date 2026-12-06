@@ -251,6 +251,10 @@ object KueSettings {
 
     /** The eight groups' drawn icons, as lines on a 24 by 24 grid. Drawn for Kue, never stock icons. */
     object Icons {
+        /** A house, for Home on the bar along the bottom (6 December 2026). */
+        const val HOME = "M4 11l8-6.5 8 6.5v8.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"
+        /** Three upright bars of different heights, for Library on the bar along the bottom. */
+        const val LIBRARY = "M6 20V10M12 20V4M18 20V13"
         /** Round again: a circle with an arrow head, for Check everything again (6 December 2026). */
         const val REFRESH = "M20 12a8 8 0 1 1-2.3-5.7M20 4.5v4.8h-4.8"
         const val ACCOUNT = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"
