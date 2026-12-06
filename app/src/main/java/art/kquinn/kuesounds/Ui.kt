@@ -4234,26 +4234,15 @@ object Ui {
                     when {
                         left.isEmpty() -> "Every album has a cover."
                         done.isEmpty() -> count(left.size, "album") + ". Tap one to give it a cover: search the web, upload a picture or paste a link."
-                        else -> Motion.rolling(left.size.toString() + " left of " + albums.size + " · " + done.size + " done. Tap one to give it a cover.")
+                        else -> Motion.rolling(left.size.toString() + " left · " + done.size + " done. Tap one to give it a cover.")
                     }, 14, if (done.isNotEmpty()) K.Accent else K.Soft,
                 )
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // Done ones stay, ticked off, under the ones still to do.
-                    items(done, key = { "done" + it.key }) { al ->
-                        Row(
-                            Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised.copy(alpha = 0.5f)).clickable(onClickLabel = "Look at it again") { open = al }.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(K.Accent), contentAlignment = Alignment.Center) { Motion.DrawnTick(26.dp, K.Page, 3.dp) }
-                            Column(Modifier.weight(1f)) {
-                                Words(al.title, 15, bold = true, colour = K.Soft)
-                                Words("Cover added", 13, K.Accent)
-                            }
-                        }
-                    }
+                    // An album with a cover now leaves the list, sliding out (Kevin, 6 December 2026: "not going from the
+                    // list once completed").
                     items(left, key = { it.key }) { al ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).clickable(onClickLabel = "Give it a cover") { open = al }.padding(10.dp),
+                            Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).clickable(onClickLabel = "Give it a cover") { open = al }.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Cover(null, Modifier.size(48.dp), corner = 8.dp, glyphSize = 22.dp, glyph = Glyph.DISC)
