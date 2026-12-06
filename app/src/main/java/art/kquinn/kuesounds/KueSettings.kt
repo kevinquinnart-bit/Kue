@@ -153,7 +153,6 @@ object KueSettings {
      * arrow). Pull the header down to close. When the page under it is scrolled, the header rolls up: the title gets
      * smaller and the space round it closes up.
      */
-    @Composable
     /**
      * The standard page header in every Kue app (Kevin, 6 December 2026: the Settings header made shorter so the page
      * doesn't scroll, "make that the standard then for all kue apps"): a handle strip, then one title line.
@@ -162,6 +161,7 @@ object KueSettings {
     val TITLE_ROW = 40.dp
     const val TITLE_SP = 20
 
+    @Composable
     fun PanelHeader(title: String, look: Look, scrolled: Boolean = false, onClose: () -> Unit) {
         // Pulling the header down moves the whole pop-up with the finger, not the header on its own (Kevin, 28 November
         // 2026: "header still coming down", the header left the page behind); far enough and it closes, else it springs
