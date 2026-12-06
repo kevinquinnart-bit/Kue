@@ -419,7 +419,13 @@ object ReviewUi {
                                 Ui.Words(t.title, 15, bold = true)
                                 Ui.Words(t.artist + (if (t.album.isNotBlank()) " · " + t.album else ""), 13, K.Soft)
                             }
-                            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f)
+                            // Turn down what was found: the file is left as it is and never written by KueSounds, the same
+                            // as Leave as it is (Kevin, 6 December 2026: "no way to reject suggestions").
+                            Box(
+                                Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, K.Soft.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                    .clickable(onClickLabel = "Reject, leave the file as it is") { Fixer.leaveAsItIs(listOf(t)); Scanner.note("suggestion rejected, left as it is: " + t.fileName) }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                            ) { Ui.Words("Reject", 13, K.Ink, bold = true) }
                         }
                     }
                     if (pinned.isNotEmpty() && songs.isNotEmpty()) item { Ui.Words("Written · " + songs.size, 15, K.Soft, bold = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), centre = true) }
