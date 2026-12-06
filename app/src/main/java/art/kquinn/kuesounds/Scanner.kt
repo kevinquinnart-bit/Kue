@@ -440,6 +440,14 @@ object Scanner {
         note("kept as different songs, not duplicates: " + ids.size + " copies")
     }
 
+    /** Low-quality songs marked done (Kevin, 6 December 2026: "select and mark done"): they leave that list. */
+    fun lowDone(ids: Collection<String>) = synchronized(this) {
+        if (ids.isEmpty()) return@synchronized
+        data = data.copy(lowDone = data.lowDone + ids)
+        save()
+        note("low-quality songs marked done: " + ids.size)
+    }
+
     /** Whether every copy in [ids] was kept as different, together. */
     fun keptAsDifferent(ids: List<String>): Boolean = data.notSame.any { s -> s.split("|").toSet().containsAll(ids) }
 

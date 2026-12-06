@@ -160,6 +160,11 @@ object PlayPrefs {
         set(v) = set("black", v)
 
     /** Lock to portrait: KueSounds stays upright when the phone is turned (Kevin's name for it, 5 December 2026). */
+    /** Text on screen can be held to select and copy (Kevin, 6 December 2026: on in every Kue app until it is finished). */
+    var textGrab: Boolean
+        get() = flag("textGrab", true)
+        set(v) = set("textGrab", v)
+
     var portraitLock: Boolean
         get() = flag("portraitLock", false)
         set(v) = set("portraitLock", v)

@@ -157,7 +157,7 @@ object ReviewUi {
             Ui.DonePop("All checked", said, onClose)
             return
         }
-        Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader(if (at < items.size) "Check " + (at + 1) + " of " + items.size else "All checked", Ui.look, onClose = onClose)
                 androidx.compose.material3.LinearProgressIndicator(
@@ -179,7 +179,7 @@ object ReviewUi {
                     }
                 }
             }
-        }
+        } }
     }
 
     @Composable
@@ -312,7 +312,7 @@ object ReviewUi {
     /** The final check as its own pop-up, after a save from Fix it by hand: the file as it is now, then All good closes. */
     @Composable
     fun FinalCheck(t: Track, songs: Int, onChangeAgain: () -> Unit, onDone: () -> Unit) {
-        Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Saved", Ui.look, onClose = onDone)
                 FileNow(t, songs, Modifier.weight(1f))
@@ -321,7 +321,7 @@ object ReviewUi {
                     Ui.Words("Change it again", 15, K.Accent, bold = true, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onChangeAgain).padding(8.dp))
                 }
             }
-        }
+        } }
     }
 
     /**
@@ -395,14 +395,34 @@ object ReviewUi {
 
     /** A list in a pop-up: what a step did (Kevin, 27 November 2026: "lists of match sound, closest artist"). Tap a song for its info. */
     @Composable
-    fun SongList(title: String, songs: List<Track>, empty: String, ticks: Boolean = false, onClose: () -> Unit) {
+    fun SongList(title: String, songs: List<Track>, empty: String, ticks: Boolean = false, pinned: List<Track> = emptyList(), onClose: () -> Unit) {
         var open by remember { mutableStateOf<Track?>(null) }
         open?.let { t -> Ui.SongInfo(t) { open = null } }
-        Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // Songs ready to write, at the top, each opening its Edit page (Kevin, 6 December 2026: "put songs to fix at top").
+        var editing by remember { mutableStateOf<Track?>(null) }
+        editing?.let { t -> FixByHandUi.Page(listOf(t), null, "", onClose = { editing = null }); return }
+        Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader(title, Ui.look, onClose = onClose)
-                if (songs.isEmpty()) Ui.Words(empty, 15, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
+                if (songs.isEmpty() && pinned.isEmpty()) Ui.Words(empty, 15, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (pinned.isNotEmpty()) item { Ui.Words("Ready to write · " + pinned.size, 15, K.Accent, bold = true, modifier = Modifier.fillMaxWidth(), centre = true) }
+                    items(pinned.size) { i ->
+                        val t = pinned[i]
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).border(1.dp, K.Accent, RoundedCornerShape(12.dp)).clickable(onClickLabel = "Look at it") { editing = t }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            KueSettings.Icon(KueSettings.Icons.EDIT, 18.dp, K.Accent, 2f)
+                            Spacer(Modifier.width(18.dp))
+                            Column(Modifier.weight(1f)) {
+                                Ui.Words(t.title, 15, bold = true)
+                                Ui.Words(t.artist + (if (t.album.isNotBlank()) " · " + t.album else ""), 13, K.Soft)
+                            }
+                            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f)
+                        }
+                    }
+                    if (pinned.isNotEmpty() && songs.isNotEmpty()) item { Ui.Words("Written · " + songs.size, 15, K.Soft, bold = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), centre = true) }
                     items(songs.size) { i ->
                         val t = songs[i]
                         Row(
@@ -426,7 +446,7 @@ object ReviewUi {
                     }
                 }
             }
-        }
+        } }
     }
 
     /**
@@ -441,7 +461,7 @@ object ReviewUi {
         val ticked = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
         var open by remember { mutableStateOf<Track?>(null) }
         open?.let { t -> Ui.SongInfo(t) { open = null } }
-        Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Changes to review", Ui.look, onClose = onClose)
                 if (shown.isEmpty()) Ui.Words("All reviewed.", 15, K.Soft, modifier = Modifier.fillMaxWidth(), centre = true)
@@ -487,7 +507,7 @@ object ReviewUi {
                     }
                 }
             }
-        }
+        } }
     }
 
     /** A square icon button, yellow when [on]. */
@@ -508,12 +528,12 @@ object ReviewUi {
      */
     @Composable
     fun AiAnswers(items: List<Item>, onClose: () -> Unit) {
-        Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("The AI's answers", Ui.look, onClose = onClose)
                 AiAnswersBody(items, showEmpty = true, onSaved = onClose)
             }
-        }
+        } }
     }
 
     /**

@@ -151,14 +151,15 @@ class MainActivity : ComponentActivity() {
             Thread.sleep(60_000)
             kotlinx.coroutines.runBlocking { Backup.ifDue() }
         }, "kuesounds-backup").start()
+        Ui.textGrabOn = PlayPrefs.textGrab
         setContent {
-            Ui.App(
+            Ui.Grab { Ui.App(
                 // Google can take a sign-in back (a changed password, access removed): then it's asked for again.
                 signedIn = signedIn && !Scanner.signedOut,
                 signingIn = signingIn,
                 signInProblem = signInProblem,
                 onSignIn = ::signIn,
-            )
+            ) }
         }
     }
 

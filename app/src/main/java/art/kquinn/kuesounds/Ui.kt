@@ -639,7 +639,7 @@ object Ui {
      */
     @Composable
     private fun AddMusicBox(onClose: () -> Unit) {
-        androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = onClose) { Ui.Grab {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(K.Panel).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -658,7 +658,7 @@ object Ui {
                 if (signInTrouble.isNotBlank()) Words(signInTrouble, 14, K.Accent, lines = 6)
                 Button("Not now", main = false, modifier = Modifier.fillMaxWidth(), onClick = onClose)
             }
-        }
+        } }
     }
 
     /** On Home and in Music while not signed in: a box that opens the choice of where the music is. */
@@ -788,6 +788,18 @@ object Ui {
 
     /** Back to the start, when two or more pages in (see Main). Null on the first page down. */
     val LocalCloseAll = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
+    /** Whether words on screen can be held to select and copy; read by [Grab]. */
+    var textGrabOn by mutableStateOf(true)
+
+    /**
+     * Every page and pop-up's words can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue
+     * apps until completion"). A pop-up is a window of its own, so each one is wrapped as well as the app.
+     */
+    @Composable
+    internal fun Grab(content: @Composable () -> Unit) {
+        if (textGrabOn) androidx.compose.foundation.text.selection.SelectionContainer { content() } else content()
+    }
 
     /** How far the page on screen is pulled down by its handle, so the whole page follows the finger. */
     val LocalPagePull = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>?> { null }
@@ -1930,7 +1942,7 @@ object Ui {
         }
         LaunchedEffect(Unit) { if (!still) drop.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f)) }
         val tallest = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.9f).dp
-        Dialog(onDismissRequest = close, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = close, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Box(
                 Modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = close),
                 contentAlignment = Alignment.BottomCenter,
@@ -1955,7 +1967,7 @@ object Ui {
                     content(close)
                 }
             }
-        }
+        } }
     }
 
     /**
@@ -1972,7 +1984,7 @@ object Ui {
             kotlinx.coroutines.delay(1_600)
             onClose()
         }
-        Dialog(onDismissRequest = onClose) {
+        Dialog(onDismissRequest = onClose) { Ui.Grab {
             Column(
                 Modifier.graphicsLayer { scaleX = grow.value; scaleY = grow.value }.clip(RoundedCornerShape(24.dp)).background(K.Panel.copy(alpha = 1f))
                     .border(1.dp, K.Edge, RoundedCornerShape(24.dp)).clickable(onClickLabel = "Close", onClick = onClose).padding(horizontal = 36.dp, vertical = 28.dp),
@@ -1982,7 +1994,7 @@ object Ui {
                 Words(title, 20, bold = true, centre = true)
                 if (below.isNotEmpty()) Words(below, 15, K.Soft, centre = true)
             }
-        }
+        } }
     }
 
     /** One line on a sheet: an icon and its name, arriving just after the line above (the motion library's no. 13). */
@@ -2207,7 +2219,7 @@ object Ui {
         if (checkAfter) ReviewUi.FinalCheck(t, 1, onChangeAgain = { checkAfter = false }) { checkAfter = false; onClose() }
         val infoScroll = androidx.compose.foundation.rememberScrollState()
         val pullClose = KueSettings.rememberPullToClose { if (busy.isEmpty()) onClose() }
-        Dialog(onDismissRequest = { if (busy.isEmpty()) onClose() }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = { if (busy.isEmpty()) onClose() }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
           // The one Kue header: the title in the middle, one close on the right, rolling up as the page scrolls.
           Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(horizontal = 18.dp)) {
             KueSettings.PanelHeader("Song info", look, scrolled = infoScroll.value > 0) { if (busy.isEmpty()) onClose() }
@@ -2317,7 +2329,7 @@ object Ui {
                 }
             }
           }
-        }
+        } }
     }
 
     /**
@@ -2377,7 +2389,7 @@ object Ui {
         val album = remember(found.size) {
             found.values.mapNotNull { it.firstOrNull()?.albums }.flatten().groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
         }
-        Dialog(onDismissRequest = { if (saving.isEmpty()) onClose() }) {
+        Dialog(onDismissRequest = { if (saving.isEmpty()) onClose() }) { Ui.Grab {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2450,7 +2462,7 @@ object Ui {
                 if (done) Words("Saved. The albums are looked up again with the right names.", 14, K.Accent, lines = 2)
                 Button("Close", main = false, icon = KueSettings.Icons.CROSS, modifier = Modifier.fillMaxWidth()) { if (saving.isEmpty()) onClose() }
             }
-        }
+        } }
     }
 
     /** Set as ringtone: asked first, then done, saying how it went. */
@@ -2634,7 +2646,7 @@ object Ui {
         var title by remember { mutableStateOf(al.title) }
         var artist by remember { mutableStateOf(al.artist) }
         var saying by remember { mutableStateOf("") }
-        Dialog(onDismissRequest = onClose) {
+        Dialog(onDismissRequest = onClose) { Ui.Grab {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Words("Edit the album", 18, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 Words("Album name", 13, K.Soft)
@@ -2654,7 +2666,7 @@ object Ui {
                     Button("Cancel", main = false, modifier = Modifier.weight(1f), onClick = onClose)
                 }
             }
-        }
+        } }
     }
 
     /**
@@ -2669,7 +2681,7 @@ object Ui {
         var artist by remember { mutableStateOf(t.artist) }
         var saying by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
-        Dialog(onDismissRequest = { if (!busy) onClose() }) {
+        Dialog(onDismissRequest = { if (!busy) onClose() }) { Ui.Grab {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Words("Edit the song", 18, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 Words("Song name", 13, K.Soft)
@@ -2708,7 +2720,7 @@ object Ui {
                     Button("Cancel", main = false, modifier = Modifier.weight(1f)) { if (!busy) onClose() }
                 }
             }
-        }
+        } }
     }
 
     /**
@@ -2728,7 +2740,7 @@ object Ui {
             runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             Unit
         }
-        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
                 KueSettings.PanelHeader("Fix these files", look, onClose = onClose)
                 // One place to fix the files, by hand or with AI (Kevin, 3 December 2026: two tiles, a pencil and the AI,
@@ -2804,7 +2816,7 @@ object Ui {
                     with(ReviewUi) { AiAnswersBody(items, showEmpty = !asking, onSaved = onClose) }
                 }
             }
-        }
+        } }
     }
 
     /**
@@ -3097,7 +3109,7 @@ object Ui {
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch { keep(withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() }) }
         }
-        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Choose the cover", look, onClose = onClose)
                 Words(al.title + " · " + al.artist, 14, K.Soft, lines = 2, modifier = Modifier.fillMaxWidth(), centre = true)
@@ -3147,7 +3159,7 @@ object Ui {
                 }
                 Words("Or in your browser: Share a picture or the page, then pick KueSounds. It comes straight here.", 12, K.Soft)
             }
-        }
+        } }
     }
 
     /**
@@ -3165,7 +3177,7 @@ object Ui {
         editing?.let { t -> FixByHandUi.Page(listOf(t), null, "", onClose = { editing = null }); return }
         var sure by remember { mutableStateOf<String?>(null) }
         var busy by remember { mutableStateOf("") }
-        Dialog(onDismissRequest = { if (busy.isEmpty()) onClose() }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = { if (busy.isEmpty()) onClose() }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader(if (groups.isEmpty()) "No duplicates" else count(groups.size, "song") + " held more than once", look) { if (busy.isEmpty()) onClose() }
                 if (busy.isNotEmpty()) Working(busy)
@@ -3223,7 +3235,7 @@ object Ui {
                     }
                 }
             }
-        }
+        } }
     }
 
     /**
@@ -3237,7 +3249,7 @@ object Ui {
             if (value?.detailed != true) value = withContext(Dispatchers.IO) { runCatching { Scanner.detailsFor(al) }.getOrNull() } ?: value
         }
         val release = Scanner.data.releases[al.key]?.split('|')?.firstOrNull()?.takeIf { it.isNotEmpty() }
-        Dialog(onDismissRequest = onClose) {
+        Dialog(onDismissRequest = onClose) { Ui.Grab {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -3276,7 +3288,7 @@ object Ui {
                 }
                 Button("Close", main = false, icon = KueSettings.Icons.CROSS, modifier = Modifier.fillMaxWidth(), onClick = onClose)
             }
-        }
+        } }
     }
 
     /** "Save to phone": keeps the album's songs on the phone to play with no internet. */
@@ -3360,22 +3372,9 @@ object Ui {
         // Only what there is to do; "done" and the count are on the step itself (Kevin, 27 November 2026: out of line).
         when {
             toWrite > 0 -> {
-                // Which songs, not just how many (Kevin, 29 November 2026: "Write 1 song to the files", "what song?"). Each one
-                // opens its Edit page, to look, listen and change it before it is written (Kevin, 6 December 2026: "error?
-                // allow look, edit"). Not an error: found by KueSounds, waiting to be written.
-                var looking by remember { mutableStateOf<Track?>(null) }
-                looking?.let { t -> FixByHandUi.Page(listOf(t), null, "", onClose = { looking = null }) }
-                Words("Ready to write. Tap one to look at it or change it first.", 13, K.Soft)
-                waiting.take(3).forEach { t ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Look at it") { looking = t }.padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Words(t.title + " · " + t.artist, 14, modifier = Modifier.weight(1f), lines = 2)
-                        KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f)
-                    }
-                }
-                if (toWrite > 3) Words("and " + String.format("%,d", toWrite - 3) + " more", 13, K.Soft)
+                // Just a notice here; the songs are at the top of this step's list, to look at first (Kevin, 6 December
+                // 2026: "put songs to fix at top, just notify on previous screen").
+                Words(count(toWrite, "song") + " ready to write · at the top of the list", 13, K.Soft)
                 FixFiles(view.matched, if (toWrite == 1) "Write it to the file" else "Write " + count(toWrite, "song") + " to the files", main = true)
             }
             names > 0 -> {
@@ -3385,6 +3384,15 @@ object Ui {
         }
         if (Fixer.permissionProblem.isNotEmpty()) Words(Fixer.permissionProblem, 14, K.Accent)
         // The kind of music into the files that don't hold it (Kevin, 27 November 2026).
+    }
+
+    /** Step 4's list: the songs ready to write first, each opening its Edit page, then every song written. */
+    @Composable
+    private fun WriteList(view: Scanner.LibraryView, onClose: () -> Unit) {
+        val data = Scanner.data
+        val waiting = remember(data, view) { view.matched.filter { Fixer.hasWork(it, data) }.flatMap { Fixer.toDo(it, data) } }
+        val done = remember(data) { data.tracks.filter { (it.fixed && it.fixedFully) || it.settled }.sortedBy { it.title.lowercase() } }
+        ReviewUi.SongList("Fixed", done.filter { d -> waiting.none { it.id == d.id } }, "Nothing written yet.", pinned = waiting, onClose = onClose)
     }
 
     /** The genre check for all the music, in Library tools (Kevin, 27 November 2026). */
@@ -3399,11 +3407,9 @@ object Ui {
         when {
             Kinds.status.isNotEmpty() -> Words(Kinds.status, 14, K.Accent)
             // Shown during a look too (Kevin, 2 December 2026: the line was hidden while the look ran); the button waits.
-            (known.size + unknown.size) > 0 -> {
-                Words("Genre: " + String.format("%,d", known.size + unknown.size) + " songs don't have it in their file yet.", 14)
-                if (Scanner.running) Words("The button to write them appears when the look through your music finishes.", 13, K.Soft)
-                else Button("Find and write the genres, on Wi-Fi", main = false, icon = KueSettings.Icons.EDIT, modifier = Modifier.fillMaxWidth()) { Kinds.queue(ctx, known + unknown) }
-            }
+            (known.size + unknown.size) > 0 ->
+                FixRow(KueSettings.Icons.EDIT, "Write the genres", if (Scanner.running) "After the look through your music" else "Songs without one in the file · on Wi-Fi",
+                    String.format("%,d", known.size + unknown.size)) { if (!Scanner.running) Kinds.queue(ctx, known + unknown) }
         }
         if (Kinds.lastResult.isNotEmpty() && Kinds.status.isEmpty()) Words(Kinds.lastResult, 14, K.Soft)
         // Genres set by hand are never changed by themselves: flagged here with a suggestion each (Kevin, 2 December 2026).
@@ -3416,10 +3422,7 @@ object Ui {
                 FixByHandUi.Page(listOf(cur), null, why, others.size, onNext = others.firstOrNull()?.let { n -> { reviewing = n } }) { reviewing = null }
             }
         }
-        if (review.isNotEmpty()) {
-            Words(count(review.size, "song") + " you set by hand " + (if (review.size == 1) "has" else "have") + " a genre outside the short list. Each has a suggestion.", 14)
-            Button("Look at the suggestions", main = false, icon = KueSettings.Icons.EDIT, modifier = Modifier.fillMaxWidth()) { reviewing = review.first() }
-        }
+        if (review.isNotEmpty()) FixRow(KueSettings.Icons.EDIT, "Genre suggestions", "Set by hand, outside the short list", String.format("%,d", review.size)) { reviewing = review.first() }
     }
 
     /**
@@ -3879,7 +3882,7 @@ object Ui {
             }
         }
         var singAlong by remember { mutableStateOf(SingAlong.on) }
-        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RoundButton(Glyph.DOWN, "Close", onClick = onClose)
@@ -3928,7 +3931,7 @@ object Ui {
                 }
                 Words("Words from LRCLIB, the free lyrics library.", 12, K.Soft)
             }
-        }
+        } }
     }
 
     /**
@@ -4071,7 +4074,7 @@ object Ui {
         // Kept up to date as songs change (Kevin, 3 December 2026: Up next "does not work or flow properly").
         LaunchedEffect(Playing.currentId, Playing.addedWaiting, Playing.shuffle) { lined = Playing.queue() }
         // The whole screen, the song playing at the top and what plays after it, in the order it plays.
-        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             // A handle and pull down to close, no cross (Kevin, 6 December 2026: "remove X on pages").
             PullPage(onClose) { handle, listBox ->
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp).then(listBox), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -4183,7 +4186,7 @@ object Ui {
                 }
             }
             }
-        }
+        } }
     }
 
     /**
@@ -4200,7 +4203,7 @@ object Ui {
         open?.let { list -> ReviewUi.Review(list, onResult = { item, _ -> Scanner.betterHomeDone(item.songs.first().id) }) { open = null }; return }
         val left = items.filter { it.songs.first().id in Scanner.data.betterHomes }
         val since = remember { System.currentTimeMillis() }
-        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Better albums found", look, onClose = onClose)
                 // No separate button (Kevin, 6 December 2026: it did the same as a tap on a song): a tap checks that song,
@@ -4232,7 +4235,7 @@ object Ui {
                     }
                 }
             }
-        }
+        } }
     }
 
     @Composable
@@ -4254,7 +4257,7 @@ object Ui {
         LaunchedEffect(Unit) { Scanner.lookForFileCovers(albums) }
         // After the look in the files, so opening an album doesn't stop it halfway.
         open?.let { al -> FixByHandUi.Page(al.tracks, if (al.tracks.size == 1) null else al.title, "", onClose = { open = null }); return }
-        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Albums with no cover", look, onClose = onClose)
                 // What the look in the files found is from when the list opened; once an album is done here it no longer
@@ -4288,7 +4291,7 @@ object Ui {
                     }
                 }
             }
-        }
+        } }
     }
 
     /**
@@ -4296,14 +4299,19 @@ object Ui {
      * Edit page, where it can be heard. A better copy put in the Drive in its place takes it off the list.
      */
     @Composable
-    private fun LowQualityList(songs: List<Track>, onClose: () -> Unit) {
+    private fun LowQualityList(all: List<Track>, onClose: () -> Unit) {
         var open by remember { mutableStateOf<Track?>(null) }
         open?.let { t -> FixByHandUi.Page(listOf(t), null, "", onClose = { open = null }); return }
         val n = { x: Int -> String.format("%,d", x) }
-        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        // Pick songs and mark them done: they leave the list and the count goes down (Kevin, 6 December 2026: "select and
+        // mark done"). Tap the box to pick; tap the song to open it.
+        val songs = all.filter { it.id !in Scanner.data.lowDone }
+        val picked = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KueSettings.PanelHeader("Low-quality songs", look, onClose = onClose)
-                Words(n(songs.size) + (if (songs.size == 1) " song is" else " songs are") + " below " + Library.LOW_KBPS + " kbps, worst first.", 14, modifier = Modifier.fillMaxWidth(), centre = true)
+                Words(Motion.rolling(n(songs.size)) + (if (songs.size == 1) " song is" else " songs are") + " below " + Library.LOW_KBPS + " kbps, worst first.", 14, modifier = Modifier.fillMaxWidth(), centre = true)
+                if (songs.isEmpty()) DonePop("All done", "No low-quality songs left to look at.", onClose)
                 Words("Sound lost when a file was made smaller can't be put back. A better copy (from a CD, or bought as 256 kbps or more, or lossless) put in your Drive in its place is the way to improve one.", 13, K.Soft)
                 Words("Worked out from each file's size and length, so a file with a big cover picture inside reads a little higher than it is.", 13, K.Soft)
                 // A scroll bar to drag through thousands of songs (Kevin, 4 December 2026: "Need a scroll bar in that,
@@ -4312,10 +4320,14 @@ object Ui {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(songs, key = { it.id }) { t ->
+                        val on = t.id in picked
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).clickable(onClickLabel = "Open it") { open = t }.padding(10.dp),
+                            Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent.copy(alpha = 0.18f) else K.Raised).clickable(onClickLabel = "Open it") { open = t }.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = if (on) "Unpick" else "Pick") { if (on) picked.remove(t.id) else picked.add(t.id) }, contentAlignment = Alignment.Center) {
+                                KueSettings.Icon(if (on) KueSettings.Icons.BOX_TICK else KueSettings.Icons.BOX, 24.dp, if (on) K.Accent else K.Soft, 2f)
+                            }
                             Words(Library.kbps(t).toString(), 18, K.Accent, bold = true)
                             Column(Modifier.weight(1f)) {
                                 Words(t.title + " · " + t.artist, 15, bold = true, lines = 2)
@@ -4326,8 +4338,16 @@ object Ui {
                 }
                 ListScrollBar(listState, songs.size)
                 }
+                // The picked ones marked done together.
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (picked.isEmpty()) Button("Pick all", main = false, icon = KueSettings.Icons.BOX_TICK, modifier = Modifier.weight(1f)) { picked.addAll(songs.map { it.id }) }
+                    else {
+                        Button("Mark " + n(picked.size) + " done", icon = KueSettings.Icons.TICK, modifier = Modifier.weight(1.4f)) { Scanner.lowDone(picked.toList()); picked.clear() }
+                        Button("Clear", main = false, modifier = Modifier.weight(1f)) { picked.clear() }
+                    }
+                }
             }
-        }
+        } }
     }
 
     /**
@@ -4406,7 +4426,7 @@ object Ui {
     /** The sound settings for music or for podcasts, in a box over Now playing. */
     @Composable
     private fun SoundBox(kind: Sound.Kind, onClose: () -> Unit) {
-        Dialog(onDismissRequest = onClose) {
+        Dialog(onDismissRequest = onClose) { Ui.Grab {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -4417,7 +4437,7 @@ object Ui {
                 }
                 SoundPanel(kind)
             }
-        }
+        } }
     }
 
     /**
@@ -4643,10 +4663,8 @@ object Ui {
             // 2026: "not knowing if the process is complete or what to do next").
             val leftNow = remember(data, view, running) { Scanner.left(view, data) }
             var showList by remember { mutableStateOf(false) }
-            val noCovers = leftNow.albums.size
             val notFixedNow = leftNow.songs
             val retrying = notFixedNow.count { (t, _) -> t.id in data.fixProblems && !Fixer.stuck(t, data) }
-            val stuckNow = notFixedNow.size - retrying
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (running || Fixer.running) K.Raised else K.Page)
                     .border(1.dp, if (running || Fixer.running) K.Accent else K.Raised, RoundedCornerShape(14.dp)).padding(14.dp),
@@ -4658,78 +4676,72 @@ object Ui {
                     }
                     Scanner.waitingForWifi || Fixer.waitingForWifi -> Words("Paused: carries on when the phone is on Wi-Fi.", 15, K.Accent, bold = true)
                     else -> {
-                        // Finished: one line, and one button for what is left (Kevin, 27 November 2026: less on the
-                        // screen, pop-ups to confirm; the rest is checked one at a time, each with KueSounds' answer).
+                        // Finished, condensed (Kevin, 6 December 2026: "condense and smarten up library tools ... check for
+                        // repetition and duplication"): one heading with the round-again icon on it, then a row only for
+                        // what has something in it, each with a count. The fixed count is on step 4, not here as well.
                         val at = Scanner.finishedAt
-                        val fixedSongs = remember(data) { data.tracks.count { (it.fixed && it.fixedFully) || it.settled } }
                         val left = leftNow.total
-                        // Every check run again, keeping what was done by hand (Kevin, 6 December 2026: "how to run all the
-                        // checks again?").
-                        FixRow(KueSettings.Icons.REFRESH, "Check everything again", "Covers, better albums and the files. What you settled by hand stays.") { Scanner.checkAllAgain() }
-                        Words(
-                            Motion.rolling("Finished" + (if (at > 0) " " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) else "") +
-                                " · " + n(fixedSongs) + " fixed" + (if (left > 0) " · " + n(left) + " to check" else "")),
-                            16, bold = true,
-                        )
-                        if (retrying > 0) {
-                            Words(count(retrying, "song") + " to try again.", 14, K.Accent)
-                            Button("Try them again", main = false, modifier = Modifier.fillMaxWidth()) { Scanner.scan() }
-                        }
-                        // What can be done, as one row of small icons with a word each, not a stack of big buttons
-                        // (Kevin, 29 November 2026: "confusing UI, needs optimisation"). A number on an icon says how many.
                         val toReview = remember(data) { Scanner.toReview(data) }
                         val answersWaiting = if (left > 0) remember(leftNow, AiSort.lastResult, AiSort.running) { AiSort.answersFor(ReviewUi.items(leftNow)).count { it.second != null } } else 0
+                        val toWrite = remember(data, view) { view.matched.filter { Fixer.hasWork(it, data) }.flatMap { Fixer.toDo(it, data) } }
+                        val coverless = remember(data, view) { view.albums.filter { Scanner.artFor(it) == null && !Scanner.keptBare(it) && Library.sortName(it.title) != Library.sortName(Library.UNKNOWN_ALBUM) } }
+                        val low = remember(data, view, data.lowDone) { Library.lowQuality(view.songs).filter { it.id !in data.lowDone } }
+                        val better = remember(data) { ReviewUi.betterHomeItems(data) }
                         var checking by remember { mutableStateOf(false) }
                         var sorting by remember { mutableStateOf(false) }
                         var looking by remember { mutableStateOf(false) }
                         var reviewing by remember { mutableStateOf(false) }
+                        var coverList by remember { mutableStateOf(false) }
+                        var lowList by remember { mutableStateOf(false) }
+                        var betterOpen by remember { mutableStateOf(false) }
+                        var writeList by remember { mutableStateOf(false) }
                         if (checking) ReviewUi.Review(ReviewUi.items(leftNow)) { checking = false }
                         if (sorting) AiSortPanel(ReviewUi.items(leftNow), onByHand = { sorting = false; checking = true }) { sorting = false }
                         if (looking) ReviewUi.AiAnswers(ReviewUi.items(leftNow)) { looking = false }
                         if (reviewing) ReviewUi.ReviewChanges(toReview) { reviewing = false }
-                        // What's left, as a list like the steps under it (Kevin, 5 December 2026: "give as a list like"), not
-                        // big buttons: an icon, a name, a line under it, how many, and an arrow.
-                        if (left > 0) {
-                            // One place to fix the files, by hand or with AI (Kevin, 3 December 2026: "combine into 1 fix area").
-                            FixRow(KueSettings.Icons.FIX, "Fix these files", if (answersWaiting > 0) "$answersWaiting AI answers to look over" else "By hand or with AI",
-                                if (answersWaiting > 0) n(answersWaiting) else n(left), lit = true) { sorting = true }
-                            FixRow(KueSettings.Icons.VIEW_LIST, if (showList) "Hide the list" else "Show the list", "The songs still to check") { showList = !showList }
+                        if (coverList) NoCoverList(coverless) { coverList = false }
+                        if (lowList) LowQualityList(low) { lowList = false }
+                        if (betterOpen) BetterList(better) { betterOpen = false }
+                        if (writeList) WriteList(view) { writeList = false }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Words(
+                                Motion.rolling("Finished" + (if (at > 0) " " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) else "")),
+                                16, bold = true, modifier = Modifier.weight(1f),
+                            )
+                            // Every check run again, keeping what was done by hand (Kevin, 6 December 2026: "how to run all
+                            // the checks again?"): an icon on the heading, not a row of its own.
+                            IconCircle("Check everything again", 40.dp, icon = KueSettings.Icons.REFRESH) { Scanner.checkAllAgain() }
                         }
-                        if (toReview.isNotEmpty()) FixRow(KueSettings.Icons.BOX_TICK, "Review the changes", "What KueSounds changed, to keep or undo", n(toReview.size)) { reviewing = true }
+                        if (retrying > 0) FixRow(KueSettings.Icons.REFRESH, "Try again", "", n(retrying)) { Scanner.scan() }
+                        // One place to fix the files, by hand or with AI (Kevin, 3 December 2026: "combine into 1 fix area").
+                        if (left > 0) FixRow(KueSettings.Icons.FIX, "Fix these files", if (answersWaiting > 0) "AI answers to look over" else "By hand or with AI",
+                            if (answersWaiting > 0) n(answersWaiting) else n(left), lit = true) { sorting = true }
+                        if (left > 0) FixRow(KueSettings.Icons.VIEW_LIST, if (showList) "Hide the songs to fix" else "See the songs to fix", "") { showList = !showList }
+                        // Waiting to be written: said here, listed at the top of the list (Kevin, 6 December 2026: "put songs
+                        // to fix at top, just notify on previous screen").
+                        if (toWrite.isNotEmpty()) FixRow(KueSettings.Icons.EDIT, "Ready to write", "Look first, or write them", n(toWrite.size), lit = true) { writeList = true }
+                        if (toReview.isNotEmpty()) FixRow(KueSettings.Icons.BOX_TICK, "Review the changes", "Keep or undo", n(toReview.size)) { reviewing = true }
+                        if (better.isNotEmpty()) FixRow(KueSettings.Icons.TICK, "Better albums found", "Before and after", n(better.size)) { betterOpen = true }
+                        if (coverless.isNotEmpty()) FixRow(KueSettings.Icons.PHOTO, "Albums with no cover", "", n(coverless.size)) { coverList = true }
+                        if (low.isNotEmpty()) FixRow(KueSettings.Icons.EQUALISER, "Below " + Library.LOW_KBPS + " kbps", "Worst first", n(low.size)) { lowList = true }
                         if (left > 0) when {
                             AiSort.running -> Words(AiSort.status, 14, K.Accent)
                             AiSort.lastResult.isNotEmpty() -> Words(AiSort.lastResult, 13, K.Soft)
                         }
-                        if (left == 0 && retrying == 0) {
-                            // Said only when it is true: albums settled by hand without a picture are counted, not hidden.
+                        val nothing = left == 0 && retrying == 0 && toWrite.isEmpty() && toReview.isEmpty() && better.isEmpty() && coverless.isEmpty()
+                        if (nothing) {
+                            // Said only when it is true: albums kept with no picture are counted, not hidden.
                             val bare = remember(data, view) { view.albums.count { Scanner.artFor(it) == null && it.tracks.all { t -> t.settled } } }
-                            Words(if (bare == 0) "Every song has its right name and cover." else "Every song has its right name. " + count(bare, "album") + " kept as they are, with no picture.", 14)
+                            Words(if (bare == 0) "All right: names and covers." else "All right · " + count(bare, "album") + " kept with no picture", 14, K.Soft)
                         }
-                        // Every album still with no cover, to give each one (Kevin, 3 December 2026: "where fix album covers?").
-                        val coverless = remember(data, view) { view.albums.filter { Scanner.artFor(it) == null && !Scanner.keptBare(it) && Library.sortName(it.title) != Library.sortName(Library.UNKNOWN_ALBUM) } }
-                        var coverList by remember { mutableStateOf(false) }
-                        if (coverless.isNotEmpty()) FixRow(KueSettings.Icons.PHOTO, "Albums with no cover", "Give each one a picture", n(coverless.size)) { coverList = true }
-                        CoverLook()
-                        if (coverList) NoCoverList(coverless) { coverList = false }
-                        // Songs in low quality, worst first, to replace with better copies (Kevin, 4 December 2026).
-                        val low = remember(data, view) { Library.lowQuality(view.songs) }
-                        var lowList by remember { mutableStateOf(false) }
-                        if (low.isNotEmpty()) FixRow(KueSettings.Icons.EQUALISER, "Songs below " + Library.LOW_KBPS + " kbps", "Worst first, to replace with better copies", n(low.size)) { lowList = true }
-                        if (lowList) LowQualityList(low) { lowList = false }
-                        // Better homes found for songs settled by hand, before and after, to accept or keep (Kevin, 4
-                        // December 2026: "Show before and after for review and accept").
-                        val better = remember(data) { ReviewUi.betterHomeItems(data) }
-                        var betterOpen by remember { mutableStateOf(false) }
-                        if (better.isNotEmpty()) FixRow(KueSettings.Icons.TICK, "Better albums found", "Before and after, to accept or keep", n(better.size)) { betterOpen = true }
-                        // A list first (Kevin, 6 December 2026: "provide as a list as well"): each song with its album now
-                        // and the one found; tap one to check it, or check them all one at a time.
-                        if (betterOpen) BetterList(better) { betterOpen = false }
+                        // Only while it looks, or when it found some (a "no covers there" line every time was noise).
+                        CoverLook(showResult = Scanner.coverLookFound?.first?.let { it > 0 } == true)
                     }
                 }
             }
             if (showList && leftNow.total > 0 && !running && !Fixer.running) FinalList(view, go)
+            // The song count is on step 1 now; this shows only while the Drive is read.
             if (running && stage in 1..2) Doing(Scanner.status.ifBlank { "Reading your Drive" }, Scanner.progress)
-            else Words(n(songs) + " songs in your Drive" + (if (read < songs) " · " + n(read) + " read" else ""), 14, K.Soft)
 
             val singlesChecked = data.tracks.count { it.singleChecked }
             val nameDone = albums > 0 && view.lookedUp >= albums && singlesChecked >= songs
@@ -4739,11 +4751,12 @@ object Ui {
                 1 -> ReviewUi.SongList("Not found by name", remember(view, data) { Scanner.notFound(view, data).flatMap { it.tracks } }, "Every album was found by its name.") { listing = 0 }
                 2 -> ReviewUi.SongList("Named by their sound", remember(data) { data.tracks.filter { it.id in data.soundMatched } }, "No songs named by their sound yet.") { listing = 0 }
                 3 -> ReviewUi.SongList("Given their closest artist", remember(data) { data.tracks.filter { it.id in data.artistSwept } }, "No songs given their closest artist yet.") { listing = 0 }
-                4 -> ReviewUi.SongList("Fixed", remember(data) { data.tracks.filter { (it.fixed && it.fixedFully) || it.settled }.sortedBy { it.title.lowercase() } }, "Nothing written yet.") { listing = 0 }
+                4 -> WriteList(view) { listing = 0 }
             }
             Step(
                 1, "Match by name", state = if (stage == 3) NOW else if (nameDone) DONE else WAITING, onTap = { listing = 1 },
-                progress = n(view.lookedUp) + " of " + n(albums) + " albums looked up · " + n(view.withCover) + " with a cover" +
+                progress = n(songs) + " songs" + (if (read < songs) " (" + n(read) + " read)" else "") + " · " +
+                    (if (view.lookedUp >= albums) n(albums) + " albums" else n(view.lookedUp) + " of " + n(albums) + " albums") + " · " + n(view.withCover) + " with a cover" +
                     (if (!running && albums > view.lookedUp) "\nThe music catalogue didn't answer for " + n(albums - view.lookedUp) + ". Asked again at the next look." else "") +
                     (if (!running && Scanner.problem.isNotEmpty()) "\n" + Scanner.problem else ""),
             )
@@ -4755,7 +4768,7 @@ object Ui {
             val listened = soundTodo.count { it.id in data.soundChecked }
             Step(
                 2, "Match by sound", state = if (stage == 4) NOW else if (nameDone && listened >= soundTodo.size) DONE else WAITING, onTap = { listing = 2 },
-                progress = count(data.soundMatched.size, "song") + " named by their sound" +
+                progress = count(data.soundMatched.size, "song") + " named" +
                     (if (listened < soundTodo.size) " · " + n(listened) + " of " + n(soundTodo.size) + " listened to" else "") +
                     (if (!running && Scanner.waitingForWifi) "\nCarries on when the phone is on Wi-Fi." else ""),
             )
@@ -4763,13 +4776,13 @@ object Ui {
             val artistTodo = missed.count { it.id !in data.artistSwept && it.id in data.soundChecked && Library.sortName(it.artist) != Library.sortName(Library.UNKNOWN_ARTIST) }
             Step(
                 3, "Closest artist", state = if (stage == 5) NOW else if (nameDone && listened >= soundTodo.size && artistTodo == 0) DONE else WAITING, onTap = { listing = 3 },
-                progress = count(data.artistSwept.size, "song") + " given their artist and made a single" + (if (artistTodo > 0) " · " + n(artistTodo) + " to do" else ""),
+                progress = count(data.artistSwept.size, "song") + " given one" + (if (artistTodo > 0) " · " + n(artistTodo) + " to do" else ""),
             )
 
             val leftToWrite = view.leftToFix
             Step(
                 4, "Write to the files", state = if (Fixer.running) NOW else if (view.matched.isNotEmpty() && leftToWrite == 0) DONE else WAITING, onTap = { listing = 4 },
-                progress = n(remember(data) { data.tracks.count { (it.fixed && it.fixedFully) || it.settled } }) + " written, with names and cover",
+                progress = n(remember(data) { data.tracks.count { (it.fixed && it.fixedFully) || it.settled } }) + " written",
                 working = Fixer.running, doing = Fixer.status, fraction = Fixer.progress,
             )
             Column(Modifier.padding(start = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { FixPanel(view) }
@@ -4779,10 +4792,8 @@ object Ui {
             val matchedAlbums = view.albums.count { it.key in data.releases }
             if (running && stage == 6) Doing(Scanner.status.ifBlank { "Adding genres, dates and artist pictures" }, Scanner.progress)
             else if (matchedAlbums > 0 && withFacts < matchedAlbums) Words("Genres and dates: " + n(withFacts) + " of " + n(matchedAlbums) + " albums", 14, K.Soft)
-            if (running) Words(
-                if (KueApp.mayRunLocked(LocalContext.current)) "Carries on with the screen off." else "Carries on in the background once the phone lets it: see Notifications.",
-                13, K.Soft,
-            )
+            // Said once, in the box at the top (it was said there and again here).
+            if (running && !KueApp.mayRunLocked(LocalContext.current)) Words("Carries on in the background once the phone lets it: see Notifications.", 13, K.Soft)
         }
     }
 
@@ -4804,7 +4815,7 @@ object Ui {
     /** A list of albums in a box: tapping one opens it. */
     @Composable
     private fun AlbumListBox(title: String, below: String, albums: List<Album>, onClose: () -> Unit, action: Pair<String, () -> Unit>? = null, onPick: (Album) -> Unit) {
-        Dialog(onDismissRequest = onClose) {
+        Dialog(onDismissRequest = onClose) { Ui.Grab {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Words(title, 19, bold = true, lines = 2)
                 Words(below, 14, K.Soft, lines = 3)
@@ -4823,7 +4834,7 @@ object Ui {
                 }
                 Button("Close", main = false, icon = KueSettings.Icons.CROSS, modifier = Modifier.fillMaxWidth(), onClick = onClose)
             }
-        }
+        } }
     }
 
     private const val DONE = 2
@@ -5100,30 +5111,41 @@ object Ui {
                 // Every library tool in one place, fixing the files first (Kevin, 6 December 2026: "all library tools";
                 // before, 27 November 2026, Fix your music files was its own section).
                 KueSettings.Section("Library tools", sectionOpen("app|Library tools"), look, { flip("app|Library tools") }, note = Motion.rolling(fixNote)) {
-                    Words("Fix your music files", 16, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
-                    var auto by remember { mutableStateOf(PlayPrefs.autoFix) }
-                    // Named by Kevin (5 December 2026, marked on a screenshot: "AUTO FIX FILES").
-                    KueSettings.Toggle("Auto fix files", if (auto) "What KueSounds finds is written into your files as it goes." else "Nothing is written until you choose it: Check by hand, or tick the AI's answers.", auto, look) { auto = it; PlayPrefs.autoFix = it }
-                    var mobile by remember { mutableStateOf(PlayPrefs.fixOnMobile) }
-                    KueSettings.Toggle(
-                        "Use mobile data",
-                        if (mobile) "Fixing files, matching by sound and finding singles go ahead away from Wi-Fi. Fixing a song moves the whole song down and back up."
-                        else "Fixing files, matching by sound and finding singles wait for Wi-Fi.",
-                        mobile, look,
-                    ) { mobile = it; PlayPrefs.fixOnMobile = it }
+                    // The two switches behind an icon on the heading, in a sheet (Kevin, 6 December 2026: "an awful lot going on
+                    // in expanded view all the time"); said under the heading only when one is on.
+                    var options by remember { mutableStateOf(false) }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Words("Fix your music files", 16, bold = true, centre = true)
+                        Box(Modifier.align(Alignment.CenterEnd)) { IconCircle("Fixing options", 40.dp, icon = KueSettings.Icons.GEAR) { options = true } }
+                    }
+                    val onNote = listOfNotNull("Auto fix on".takeIf { PlayPrefs.autoFix }, "Uses mobile data".takeIf { PlayPrefs.fixOnMobile })
+                    if (onNote.isNotEmpty()) Words(onNote.joinToString(" · "), 13, K.Accent, modifier = Modifier.fillMaxWidth(), centre = true)
+                    if (options) Sheet({ options = false }) { _ ->
+                        Words("Fixing options", 18, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
+                            var auto by remember { mutableStateOf(PlayPrefs.autoFix) }
+                            // Named by Kevin (5 December 2026, marked on a screenshot: "AUTO FIX FILES").
+                            KueSettings.Toggle("Auto fix files", if (auto) "What KueSounds finds is written into your files as it goes." else "Nothing is written until you choose it: Check by hand, or tick the AI's answers.", auto, look) { auto = it; PlayPrefs.autoFix = it }
+                            var mobile by remember { mutableStateOf(PlayPrefs.fixOnMobile) }
+                            KueSettings.Toggle(
+                                "Use mobile data",
+                                if (mobile) "Fixing files, matching by sound and finding singles go ahead away from Wi-Fi. Fixing a song moves the whole song down and back up."
+                                else "Fixing files, matching by sound and finding singles wait for Wi-Fi.",
+                                mobile, look,
+                            ) { mobile = it; PlayPrefs.fixOnMobile = it }
+                    }
                     MusicSteps(view, go)
                     Words("More tools", 16, bold = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), centre = true)
-                    if (!Scanner.running) Button("Look for new music", main = false, icon = KueSettings.Icons.SEARCH, modifier = Modifier.fillMaxWidth()) { Scanner.scan() }
+                    if (!Scanner.running) FixRow(KueSettings.Icons.SEARCH, "Look for new music", "") { Scanner.scan() }
                     GenreTool()
                     var dupes by remember { mutableStateOf(false) }
-                    Button("Find duplicate songs", main = false, icon = KueSettings.Icons.SEARCH, modifier = Modifier.fillMaxWidth()) { dupes = true }
+                    FixRow(KueSettings.Icons.VIEW_LIST, "Find duplicate songs", "") { dupes = true }
                     if (dupes) DuplicatesBox(go) { dupes = false }
                     // CloudPlayer's "library cleanup" and "reset": starts the whole library again from the Drive, keeping
                     // favourites, playlists and saved songs.
                     // Can't be taken back, so it is held, not tapped (motion library no. 48, Kevin 2 December 2026).
                     if (!Scanner.running && !Fixer.running) {
                         Motion.HoldButton("Hold to start the library again") { Scanner.startAgain() }
-                        Words("Every song's details, covers and lookups are read again from your Drive, which takes hours. Favourites, playlists and songs on the phone stay.", 13, K.Soft)
+                        Words("Reads everything again from your Drive (hours). Favourites, playlists and downloads stay.", 13, K.Soft)
                     }
                 }
                 // How songs play (Kevin, 25 November 2026: CloudPlayer's settings as the least).
@@ -5176,6 +5198,8 @@ object Ui {
                 KueSettings.Toggle("Stronger contrast", "Grey writing drawn nearly white, easier to read.", KueSettings.contrast, look) { KueSettings.chooseContrast(it) }
                 @Suppress("UNUSED_VARIABLE") val seenLook = PlayPrefs.changes
                 KueSettings.Toggle("Black background", "Black in place of the dark blue. Saves battery on most phones.", PlayPrefs.black, look) { PlayPrefs.black = it }
+                var grab by remember { mutableStateOf(PlayPrefs.textGrab) }
+                KueSettings.Toggle("Copy text on screen", "Hold any words to select and copy them. On while KueSounds is being built.", grab, look) { grab = it; PlayPrefs.textGrab = it; textGrabOn = it }
                 KueSettings.Toggle("Lock to portrait", "KueSounds stays upright when the phone is turned.", PlayPrefs.portraitLock, look) { on ->
                     PlayPrefs.portraitLock = on
                     (context as? android.app.Activity)?.requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

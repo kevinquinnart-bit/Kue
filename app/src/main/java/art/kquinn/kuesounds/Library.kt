@@ -102,6 +102,8 @@ data class LibraryData(
     val notSame: Set<String> = emptySet(),
     /** Better albums Kevin has looked at ("song id|album"): never offered for that song again, even after a check again. */
     val betterSeen: Set<String> = emptySet(),
+    /** Low-quality songs Kevin marked done: they leave that list (6 December 2026). */
+    val lowDone: Set<String> = emptySet(),
     /** Which way the kept library is laid out, so an older one can be brought up to date. */
     val version: Int = 0,
     /** Song id to the name of the single it came out as. */
@@ -842,7 +844,7 @@ object Library {
         @Suppress("USELESS_ELVIS")
         return d.copy(
             tracks = tracks, folders = d.folders ?: emptyList(), art = d.art ?: emptyMap(), folderCovers = d.folderCovers ?: emptyMap(),
-            releases = d.releases ?: emptyMap(), catalogueCovers = d.catalogueCovers ?: emptySet(), keptBare = d.keptBare ?: emptySet(), notSame = d.notSame ?: emptySet(), betterSeen = d.betterSeen ?: emptySet(),
+            releases = d.releases ?: emptyMap(), catalogueCovers = d.catalogueCovers ?: emptySet(), keptBare = d.keptBare ?: emptySet(), notSame = d.notSame ?: emptySet(), betterSeen = d.betterSeen ?: emptySet(), lowDone = d.lowDone ?: emptySet(),
             singleTitles = d.singleTitles ?: emptyMap(), singleArt = d.singleArt ?: emptyMap(), collections = d.collections ?: emptySet(),
             ownSingles = d.ownSingles ?: emptySet(), fixFailures = d.fixFailures ?: emptyMap(), fixProblems = d.fixProblems ?: emptyMap(),
             soundChecked = d.soundChecked ?: emptySet(), facts = d.facts ?: emptyMap(), soundMatched = d.soundMatched ?: emptySet(),

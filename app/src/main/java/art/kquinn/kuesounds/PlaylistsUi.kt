@@ -147,7 +147,7 @@ object ListUi {
                                 Ui.Words(m.name, 15, bold = true)
                                 Ui.Words(m.below, 12, K.Soft, lines = 2)
                             }
-                            if (holding) Dialog(onDismissRequest = { holding = false }) {
+                            if (holding) Dialog(onDismissRequest = { holding = false }) { Ui.Grab {
                                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Ui.Words(m.name, 18, bold = true)
                                     Ui.Words(m.songs.size.toString() + " songs · " + m.below, 14, K.Soft, lines = 2)
@@ -159,7 +159,7 @@ object ListUi {
                                     }
                                     Ui.Button("Cancel", main = false, modifier = Modifier.fillMaxWidth()) { holding = false }
                                 }
-                            }
+                            } }
                         }
                     }
                     Ui.Words("Tap a mix to play it. Hold it to keep it as a playlist.", 13, K.Soft)
@@ -229,7 +229,7 @@ object ListUi {
             typed = (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)
                 ?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
         }
-        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { Ui.Grab {
             Column(Modifier.fillMaxSize().background(K.Back).safeDrawingPadding().padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
                 KueSettings.PanelHeader("Bring a playlist in", Ui.look, onClose = onClose)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -282,12 +282,12 @@ object ListUi {
                     }
                 }
             }
-        }
+        } }
     }
 
     @Composable
     private fun NameBox(title: String, value: String, onChange: (String) -> Unit, onCancel: () -> Unit, onDone: () -> Unit) {
-        Dialog(onDismissRequest = onCancel) {
+        Dialog(onDismissRequest = onCancel) { Ui.Grab {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Ui.Words(title, 19, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                 Field("Its name", value, onChange)
@@ -296,7 +296,7 @@ object ListUi {
                     Ui.Button("Done", modifier = Modifier.weight(1f), onClick = onDone)
                 }
             }
-        }
+        } }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -426,7 +426,7 @@ object ListUi {
         }
         if (holding >= 0) {
             val at = holding
-            Dialog(onDismissRequest = { holding = -1 }) {
+            Dialog(onDismissRequest = { holding = -1 }) { Ui.Grab {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Ui.Words(songs.getOrNull(at)?.title.orEmpty(), 18, bold = true, lines = 2)
                     if (at > 0) Ui.Button("Move up", main = false, modifier = Modifier.fillMaxWidth()) { Playlists.move(id, at, at - 1); holding = at - 1 }
@@ -435,7 +435,7 @@ object ListUi {
                     Ui.Button("Take out of this playlist", main = false, modifier = Modifier.fillMaxWidth()) { Playlists.removeAt(id, at); holding = -1 }
                     Ui.Button("Done", modifier = Modifier.fillMaxWidth()) { holding = -1 }
                 }
-            }
+            } }
         }
         renaming?.let { typed ->
             NameBox("Rename", typed, onChange = { renaming = it }, onCancel = { renaming = null }) {
@@ -453,7 +453,7 @@ object ListUi {
     fun AddBox(label: String, ids: List<String>, onAdded: (String) -> Unit = {}, onClose: () -> Unit) {
         val lists = remember(Sync.entries) { Playlists.all() }
         var naming by remember { mutableStateOf<String?>(null) }
-        Dialog(onDismissRequest = onClose) {
+        Dialog(onDismissRequest = onClose) { Ui.Grab {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Ui.Words("Add $label to a playlist", 18, bold = true, lines = 2)
                 val typed = naming
@@ -470,6 +470,6 @@ object ListUi {
                 }
                 Ui.Button("Cancel", main = false, modifier = Modifier.fillMaxWidth(), onClick = onClose)
             }
-        }
+        } }
     }
 }
