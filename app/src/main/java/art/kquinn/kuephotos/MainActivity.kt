@@ -22,7 +22,9 @@ class MainActivity : ComponentActivity() {
         // The notices question is asked after the photos question, not beside it: Android takes one question at a
         // time and answers a second one asked at the same moment as "no" without showing it (that left KuePhotos on
         // "Allow in the phone's settings" on Kevin's first open, 1 December 2026). See Ui.App.
-        setContent { Ui.App() }
+        // Words on screen can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue apps until
+        // completion then they can be disabled").
+        setContent { androidx.compose.foundation.text.selection.SelectionContainer { Ui.App() } }
     }
 
     override fun onResume() {
