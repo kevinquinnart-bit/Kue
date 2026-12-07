@@ -459,6 +459,22 @@ object BookUi {
         val ctx = LocalContext.current
         val b = Books.get(Playing.bookId)
         var chapters by remember { mutableStateOf(false) }
+        // A bookmark with a note of your own (the spec's "bookmarks with notes"): where it was, and the words typed.
+        var marking by remember { mutableStateOf<Books.Mark?>(null) }
+        var note by remember { mutableStateOf("") }
+        marking?.let { m ->
+            Ui.HoldBox("Bookmark", "A note to go with it, if you want one", { marking = null }) {
+                Ui.EditField(note) { note = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Ui.Button("Keep it", modifier = Modifier.weight(1f)) {
+                        Books.addMark(Playing.bookId, m.copy(note = note.trim()))
+                        android.widget.Toast.makeText(ctx, "Bookmarked", android.widget.Toast.LENGTH_SHORT).show()
+                        marking = null
+                    }
+                    Ui.Button("Cancel", main = false, modifier = Modifier.weight(1f)) { marking = null }
+                }
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(bottom = 12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Previous chapter") { Playing.previous() }, contentAlignment = Alignment.Center) { Sign(Glyph.PREVIOUS, 22.dp, K.Ink) }
@@ -486,8 +502,8 @@ object BookUi {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Ui.PlayTile(MoreIcons.CHAPTERS, (Playing.bookPart + 1).toString() + " of " + (b?.parts?.size ?: 1), "Chapters", chapters, Modifier.weight(1f)) { chapters = true }
                 Ui.PlayTile(MoreIcons.BOOKMARK, "Mark", "Bookmark here", false, Modifier.weight(1f)) {
-                    Books.addMark(Playing.bookId, Books.Mark(Playing.bookPart, Playing.positionMs(), 0f, "", System.currentTimeMillis()))
-                    android.widget.Toast.makeText(ctx, "Bookmarked", android.widget.Toast.LENGTH_SHORT).show()
+                    note = ""
+                    marking = Books.Mark(Playing.bookPart, Playing.positionMs(), 0f, "", System.currentTimeMillis())
                 }
             }
         }

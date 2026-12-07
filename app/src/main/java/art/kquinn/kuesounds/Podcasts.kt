@@ -53,7 +53,7 @@ object Podcasts {
     var touches by mutableStateOf(0)
         private set
 
-    const val SPEEDS = "0.8,1,1.2,1.5,1.75,2,2.5,3"
+    const val SPEEDS = "0.5,0.8,1,1.2,1.5,1.75,2,2.5,3,3.5"
     private const val PREFIX = "pod:"
 
     private lateinit var app: Context

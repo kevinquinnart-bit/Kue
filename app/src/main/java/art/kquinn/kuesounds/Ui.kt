@@ -2997,7 +2997,7 @@ object Ui {
     }
 
     @Composable
-    private fun EditField(value: String, onChange: (String) -> Unit) {
+    internal fun EditField(value: String, onChange: (String) -> Unit) {
         Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
             BasicTextField(
                 value = value, onValueChange = onChange,
@@ -3993,6 +3993,13 @@ object Ui {
                                     Playing.play(listOf(songHere) + Smart.suggest(listOf(songHere), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
                                     say("Mix: this song, then ones like it")
                                 }
+                                // Stars 1 to 5, a tap moving one on and round to none; kept in step across devices.
+                                val stars = Sync.rating(songHere.id)
+                                line(if (stars == 0) "Rate this song" else "Rated $stars of 5", KueSettings.Icons.STAR, null, stars > 0, true) {
+                                    val n = (stars + 1) % 6
+                                    Sync.rate(songHere.id, n)
+                                    say(if (n == 0) "Rating taken off" else "Rated $n of 5")
+                                }
                                 line("Song info and edit", KueSettings.Icons.INFO, null, false, false) { action = "info" }
                                 line("Ringtone", KueSettings.Icons.RING, null, false, false) { action = "ring" }
                                 line("Delete file", KueSettings.Icons.BIN, null, false, false) { action = "delete" }
@@ -4314,6 +4321,7 @@ object Ui {
         val seenInLine = remember { lined.map { it.id + "|" + it.title }.toMutableSet() }
         val lineOpened = remember { System.currentTimeMillis() }
         var saving by remember { mutableStateOf(false) }
+        var picking by remember { mutableStateOf(false) }
         var name by remember { mutableStateOf("") }
         var sureClear by remember { mutableStateOf(false) }
         val rowHeight = 64.dp
@@ -4337,8 +4345,10 @@ object Ui {
                         val toCome = lined.count { !it.now }
                         Words(if (toCome == 0) "Nothing after this song" else count(toCome, "song") + " to come" + (lined.count { it.added }.takeIf { it > 0 }?.let { ", $it added by you" } ?: ""), 13, K.Soft)
                     }
+                    // Queues kept by name, songs, episodes and books together (the spec's "multiple named queues").
+                    if (Sync.queueNames().isNotEmpty()) HeadIcon(SongIcons.UP_NEXT, "Your saved queues", picking, ctxU) { picking = !picking }
                     if (lined.isNotEmpty()) {
-                        HeadIcon(KueSettings.Icons.PLAYLIST, "Save as a playlist", saving, ctxU) { saving = !saving }
+                        HeadIcon(KueSettings.Icons.PLAYLIST, "Save as a playlist or a queue", saving, ctxU) { saving = !saving }
                         HeadIcon(SongIcons.CLEAR, "Clear Up next", false, ctxU) { sureClear = true }
                     }
                 }
@@ -4429,14 +4439,42 @@ object Ui {
                     }
                 }
                 if (saving) {
-                    Words("The playlist's name", 13, K.Soft)
+                    Words("Its name", 13, K.Soft)
                     EditField(name) { name = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button("Save it", modifier = Modifier.weight(1f)) {
+                        // A playlist holds songs; a queue holds songs, episodes and books, in this order, from this one on.
+                        Button("Playlist", modifier = Modifier.weight(1f)) {
                             val ids = Playing.queueIds()
                             if (name.isNotBlank() && ids.isNotEmpty()) { Playlists.create(name.trim(), ids); saving = false; name = "" }
                         }
+                        Button("Queue", modifier = Modifier.weight(1f)) {
+                            val ids = Playing.queueForKeeping()
+                            if (name.isNotBlank() && ids.isNotEmpty()) {
+                                Sync.keepQueue(name, ids)
+                                android.widget.Toast.makeText(ctxU, "Kept as the queue \"" + name.trim() + "\"", android.widget.Toast.LENGTH_SHORT).show()
+                                saving = false; name = ""
+                            }
+                        }
                         Button("Cancel", main = false, modifier = Modifier.weight(1f)) { saving = false }
+                    }
+                }
+                if (picking) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Words("Your saved queues", 13, K.Soft)
+                    for (q in Sync.queueNames()) Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel)
+                            .clickable(onClickLabel = "Play the queue " + q) {
+                                if (Playing.playQueue(q)) { picking = false; lined = Playing.queue() }
+                                else android.widget.Toast.makeText(ctxU, "Nothing in that queue can be found now", android.widget.Toast.LENGTH_SHORT).show()
+                            }.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Words(q, 15, bold = true)
+                            Words(count(Sync.queueIds(q).size, "item"), 12, K.Soft)
+                        }
+                        Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Forget the queue " + q) { Sync.forgetQueue(q) }, contentAlignment = Alignment.Center) {
+                            KueSettings.Icon(KueSettings.Icons.BIN, 18.dp, K.Soft, 2f)
+                        }
                     }
                 }
             }
@@ -5193,6 +5231,9 @@ object Ui {
         KueSettings.Place("privacy", "Privacy and storage", "Space on this phone", "Light downloads"),
         KueSettings.Place("app", "Music and playback", "Playback", "Play over mobile data"),
         KueSettings.Place("app", "Music and playback", "Playback", "Carry on long songs where you left off"),
+        KueSettings.Place("app", "Music and playback", "Playback", "Go back on playing again"),
+        KueSettings.Place("app", "Music and playback", "Playback", "Sleep timer fades over"),
+        KueSettings.Place("app", "Music and playback", "Playback", "Your own sleep time"),
         KueSettings.Place("app", "Music and playback", "Playback", "Karaoke"),
         KueSettings.Place("app", "Music and playback", "Sound profiles", "Follow the genre"),
         KueSettings.Place("app", "Music and playback", "Playback", "Remember shuffle"),
@@ -5411,6 +5452,19 @@ object Ui {
                     KueSettings.Toggle("Play when headphones are plugged in", "Carries on with what was playing.", PlayPrefs.headsetPlay, look) { PlayPrefs.headsetPlay = it }
                     KueSettings.Toggle("Play when Bluetooth connects", "Headphones, a speaker or the car. Carries on with what was playing.", PlayPrefs.bluetoothPlay, look) { PlayPrefs.bluetoothPlay = it }
                     KueSettings.Toggle("Even loudness", "Quiet songs brought up and loud ones down to the same level.", PlayPrefs.evenLoudness, look) { PlayPrefs.evenLoudness = it }
+                    // The spec's "short rewind on resume", "long fade-out" and "custom time" for the sleep timer.
+                    KueSettings.Choices("Go back on playing again", listOf("Off", "5 s", "10 s", "30 s"), listOf(0, 5, 10, 30).indexOf(PlayPrefs.rewindSec).coerceAtLeast(0), look) { PlayPrefs.rewindSec = listOf(0, 5, 10, 30)[it] }
+                    KueSettings.Note("Podcasts and books go back this much when played again after a pause of half a minute or more.", look)
+                    KueSettings.Choices("Sleep timer fades over", listOf("30 s", "2 min", "5 min", "10 min"), listOf(30, 120, 300, 600).indexOf(PlayPrefs.sleepFadeSec).coerceAtLeast(0), look) { PlayPrefs.sleepFadeSec = listOf(30, 120, 300, 600)[it] }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Words("Your own sleep time", 15, bold = true)
+                            Words(if (PlayPrefs.ownSleepMin == 0) "Off. Added to the timer's steps when set." else PlayPrefs.ownSleepMin.toString() + " minutes, added to the timer's steps", 13, K.Soft, lines = 2)
+                        }
+                        IconCircle("Shorter", 40.dp, icon = KueSettings.Icons.MINUS) { PlayPrefs.ownSleepMin = (PlayPrefs.ownSleepMin - 5).coerceAtLeast(0) }
+                        Spacer(Modifier.width(8.dp))
+                        IconCircle("Longer", 40.dp, icon = KueSettings.Icons.PLUS) { PlayPrefs.ownSleepMin = (PlayPrefs.ownSleepMin + 5).coerceAtMost(480) }
+                    }
                     KueSettings.Choices("Songs kept to play again", listOf("200 MB", "500 MB", "1 GB", "2 GB"), listOf(200, 500, 1000, 2000).indexOf(PlayPrefs.cacheMb).coerceAtLeast(1), look) { PlayPrefs.cacheMb = listOf(200, 500, 1000, 2000)[it] }
                     KueSettings.Note("Songs play one into the next with no gap when the files allow it. The space kept changes the next time KueSounds starts.", look)
                 }

@@ -131,6 +131,21 @@ object PlayPrefs {
         get() = number("cacheMb", 500)
         set(v) = set("cacheMb", v)
 
+    /** Seconds a podcast or book goes back when played again after a pause of half a minute or more (0: none). */
+    var rewindSec: Int
+        get() = number("rewindSec", 10)
+        set(v) = set("rewindSec", v)
+
+    /** How long the sleep timer takes to fade the sound away at its end, in seconds. */
+    var sleepFadeSec: Int
+        get() = number("sleepFadeSec", 30)
+        set(v) = set("sleepFadeSec", v)
+
+    /** Your own sleep timer length in minutes, added to the timer's steps (0: none). */
+    var ownSleepMin: Int
+        get() = number("ownSleepMin", 0)
+        set(v) = set("ownSleepMin", v)
+
     /**
      * How songs saved to the phone are kept (Kevin, 26 November 2026: "ultra minimal storage"): 0 the file as it is,
      * 1 small (96 kbps, about a third of a usual MP3), 2 smallest (48 kbps, about a sixth; fine on headphones on the move).

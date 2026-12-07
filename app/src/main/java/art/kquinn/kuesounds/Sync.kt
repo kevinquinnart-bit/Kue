@@ -100,6 +100,20 @@ object Sync {
 
     fun flipFavourite(id: String) = set("fav:$id", if (isFavourite(id)) "" else "1")
 
+    /** A song's stars, 0 (none) to 5, kept in step across devices. */
+    fun rating(id: String): Int = get("rate:$id")?.toIntOrNull()?.coerceIn(0, 5) ?: 0
+
+    fun rate(id: String, stars: Int) = set("rate:$id", if (stars <= 0) "" else stars.coerceAtMost(5).toString())
+
+    /** Queues kept by name (songs, episodes and books, in order), kept in step across devices. */
+    fun queueNames(): List<String> = entries.filter { it.key.startsWith("queue:") && it.value.value.isNotEmpty() }.keys.map { it.removePrefix("queue:") }.sorted()
+
+    fun queueIds(name: String): List<String> = get("queue:$name")?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+
+    fun keepQueue(name: String, ids: List<String>) = set("queue:" + name.trim(), ids.joinToString("\n"))
+
+    fun forgetQueue(name: String) = set("queue:$name", "")
+
     fun favouriteIds(): Set<String> = entries.filter { it.key.startsWith("fav:") && it.value.value == "1" }.keys.map { it.removePrefix("fav:") }.toSet()
 
     // With the Drive --------------------------------------------------------------------------

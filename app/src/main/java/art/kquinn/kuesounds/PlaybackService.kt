@@ -79,10 +79,21 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(object : Player.Listener {
             // Sleep at the end of a chapter, episode or song: the player stopped right at the end, so the next play
             // carries on into the next one instead of stopping again (Kevin, 7 December 2026: sleep at chapter end).
+            // A podcast or book played again after a pause of half a minute or more goes back a little first, so the
+            // thread is picked up (Settings › Playback, 10 seconds unless changed; the spec's "short rewind on resume").
+            private var pausedAt = 0L
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
                     player.pauseAtEndOfMediaItems = false
                     Scanner.note("sleep: stopped at the end of " + (player.mediaMetadata.title ?: "it"))
+                }
+                if (!playWhenReady) { pausedAt = System.currentTimeMillis(); return }
+                val away = if (pausedAt > 0) System.currentTimeMillis() - pausedAt else 0L
+                pausedAt = 0L
+                val id = player.currentMediaItem?.mediaId.orEmpty()
+                val back = PlayPrefs.rewindSec * 1000L
+                if (back > 0 && away >= 30_000 && (id.startsWith("pod:") || id.startsWith(Books.PREFIX))) {
+                    player.seekTo((player.currentPosition - back).coerceAtLeast(0L))
                 }
             }
             override fun onPlayerError(error: PlaybackException) {

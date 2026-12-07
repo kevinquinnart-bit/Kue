@@ -293,6 +293,8 @@ object KueSettings {
         const val FILM = "M4 5h16v14H4zM8 5v14M16 5v14M4 9.5h4M4 14.5h4M16 9.5h4M16 14.5h4"
         const val DOCUMENT = "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"
         const val PLUS = "M12 5v14M5 12h14"
+        /** A minus, for making something shorter or less. */
+        const val MINUS = "M5 12h14"
         const val DOT = "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"
         const val PLAY_NEXT = "M4 6h11M4 11h11M4 16h6M14 13.5l6 3.5-6 3.5z"
         const val QUEUE = "M4 6h14M4 11h14M4 16h7M17 13.5v7M13.5 17h7"

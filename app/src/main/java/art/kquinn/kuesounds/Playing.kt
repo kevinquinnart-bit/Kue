@@ -76,9 +76,11 @@ object Playing {
                 return
             }
             // The last half minute fades away rather than stopping dead (30 November 2026).
+            // How long the fade takes is set in Settings › Playback (30 seconds to 10 minutes).
             if (sleepAt > 0 && c != null) {
                 val left = sleepAt - System.currentTimeMillis()
-                c.volume = if (left < 30_000) (left / 30_000f).coerceIn(0.05f, 1f) else 1f
+                val fade = PlayPrefs.sleepFadeSec.coerceAtLeast(5) * 1000f
+                c.volume = if (left < fade) (left / fade).coerceIn(0.05f, 1f) else 1f
             }
             // The end of a chapter, episode or song is the player's own job now (see endWatch): this checked once a
             // second and stopped a second and a half early, which a sped-up book could jump past into the next chapter.
@@ -383,6 +385,7 @@ object Playing {
 
     /** Sets the sleep timer to [minutes] from now (0: off). */
     fun sleepIn(minutes: Int) {
+        sleepStep = 0
         if (sleepAtEnd) { sleepAtEnd = false; endWatch(false) }
         sleepAt = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
         controller?.volume = 1f
@@ -481,18 +484,28 @@ object Playing {
         }, MoreExecutors.directExecutor())
     }
 
-    /** The sleep timer, along: off, 15, 30, 45, 60 minutes, the end of this episode, then off again. */
-    fun nextSleep() {
+    /** The sleep timer, along: off, 15, 30, 45, 60 minutes (and your own length), the end of this episode, then off. */
+    fun nextSleep() = stepSleep(false)
+
+    /** The step the sleep timer was last set to, so each tap moves to the next one. */
+    private var sleepStep = 0
+
+    /**
+     * Moves the sleep timer on one step: off, then each length in turn (90 minutes too for music, and your own length
+     * from Settings › Playback where set), then the end of what is playing, then off again.
+     */
+    private fun stepSleep(music: Boolean) {
         val now = System.currentTimeMillis()
-        val minutesLeft = if (sleepAt > 0) ((sleepAt - now) / 60_000 + 1).toInt() else 0
+        val steps = (listOf(15, 30, 45, 60) + (if (music) listOf(90) else emptyList()) + listOfNotNull(PlayPrefs.ownSleepMin.takeIf { it > 0 })).distinct().sorted()
         when {
-            sleepAtEnd -> { sleepAtEnd = false; sleepAt = 0 }
-            sleepAt == 0L -> sleepAt = now + 15 * 60_000L
-            minutesLeft <= 15 -> sleepAt = now + 30 * 60_000L
-            minutesLeft <= 30 -> sleepAt = now + 45 * 60_000L
-            minutesLeft <= 45 -> sleepAt = now + 60 * 60_000L
-            else -> { sleepAt = 0; sleepAtEnd = true }
+            sleepAtEnd -> { sleepAtEnd = false; sleepAt = 0; sleepStep = 0 }
+            sleepAt == 0L -> { sleepStep = steps.first(); sleepAt = now + sleepStep * 60_000L }
+            else -> {
+                val next = steps.firstOrNull { it > sleepStep }
+                if (next != null) { sleepStep = next; sleepAt = now + next * 60_000L } else { sleepAt = 0; sleepStep = 0; sleepAtEnd = true }
+            }
         }
+        controller?.volume = 1f
         clock.removeCallbacks(sleepCheck)
         if (sleepAt > 0) clock.post(sleepCheck)
         endWatch(sleepAtEnd)
@@ -524,22 +537,43 @@ object Playing {
         if (index in 0 until c.mediaItemCount && index != c.currentMediaItemIndex) c.removeMediaItem(index)
     }
 
-    /** The sleep timer for music, along: off, 15, 30, 45, 60, 90 minutes, the end of this song, then off again. */
-    fun nextMusicSleep() {
-        val now = System.currentTimeMillis()
-        val minutesLeft = if (sleepAt > 0) ((sleepAt - now) / 60_000 + 1).toInt() else 0
-        when {
-            sleepAtEnd -> { sleepAtEnd = false; sleepAt = 0 }
-            sleepAt == 0L -> sleepAt = now + 15 * 60_000L
-            minutesLeft <= 15 -> sleepAt = now + 30 * 60_000L
-            minutesLeft <= 30 -> sleepAt = now + 45 * 60_000L
-            minutesLeft <= 45 -> sleepAt = now + 60 * 60_000L
-            minutesLeft <= 60 -> sleepAt = now + 90 * 60_000L
-            else -> { sleepAt = 0; sleepAtEnd = true }
+    /** The sleep timer for music, along: off, 15, 30, 45, 60, 90 minutes (and your own), the end of this song, then off. */
+    fun nextMusicSleep() = stepSleep(true)
+
+    /**
+     * Puts the queue kept as [name] in to play: songs, episodes and book chapters, in its order. Ones no longer here
+     * (a song gone from the Drive, an episode gone from its feed) are left out. False when none are left.
+     */
+    fun playQueue(name: String): Boolean {
+        val c = controller ?: return false
+        val byId = Scanner.data.tracks.associateBy { it.id }
+        val items = Sync.queueIds(name).mapNotNull { id ->
+            when {
+                id.startsWith("pod:") -> Podcasts.find(id.removePrefix("pod:"))?.let { episodeItem(it) }
+                id.startsWith(Books.PREFIX) -> {
+                    val b = Books.get(id.removePrefix(Books.PREFIX).substringBeforeLast('|'))
+                    val part = id.substringAfterLast('|').toIntOrNull() ?: 0
+                    if (b != null && part in b.parts.indices) bookItem(b, part) else null
+                }
+                else -> byId[id]?.let { item(it) }
+            }
         }
-        clock.removeCallbacks(sleepCheck)
-        if (sleepAt > 0) clock.post(sleepCheck)
-        endWatch(sleepAtEnd)
+        if (items.isEmpty()) return false
+        if (relaxRepeat >= 0) { c.repeatMode = relaxRepeat; relaxRepeat = -1 }
+        c.shuffleModeEnabled = false
+        shuffle = false
+        addedIds.clear()
+        c.setMediaItems(items, 0, 0L)
+        c.prepare()
+        c.play()
+        return true
+    }
+
+    /** Everything lined up, from the one playing on, for keeping as a named queue (radio and sounds left out). */
+    fun queueForKeeping(): List<String> {
+        val c = controller ?: return emptyList()
+        val from = c.currentMediaItemIndex.coerceAtLeast(0)
+        return (from until c.mediaItemCount).map { c.getMediaItemAt(it).mediaId }.filter { id -> !id.startsWith("radio:") && !id.startsWith("relax") }
     }
 
     fun toggle() {
