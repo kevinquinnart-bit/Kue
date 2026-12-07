@@ -113,8 +113,10 @@ class PlaybackService : MediaLibraryService() {
                 mediaItem?.mediaId?.let { Smart.played(it) }
             }
         })
+        // A tap on the player's notice opens KueSounds on Now Playing, the player full size (Kevin, 7 December 2026:
+        // "should show in the notifications so that it can be restored fully or closed").
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            this, 0, Intent(this, MainActivity::class.java).setAction(CarLibrary.OPEN_PLAYER).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         // A library the car's screen can browse (Android Auto), as well as the player (Kevin, 26 November 2026).
@@ -126,6 +128,15 @@ class PlaybackService : MediaLibraryService() {
             androidx.media3.cast.CastPlayer.Builder(this).setLocalPlayer(player).setRemotePlayer(remote).build()
         }.getOrElse { Scanner.note("casting not ready: " + it.javaClass.simpleName + " " + it.message); player }
         session = MediaLibraryService.MediaLibrarySession.Builder(this, both, CarLibrary(this)).setSessionActivity(open).build()
+        // A Close button on the notice: stops the music and takes the notice away.
+        runCatching {
+            @Suppress("DEPRECATION")
+            session?.setCustomLayout(listOf(
+                androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_UNDEFINED)
+                    .setCustomIconResId(R.drawable.kue_close).setDisplayName("Close")
+                    .setSessionCommand(androidx.media3.session.SessionCommand(CarLibrary.CLOSE, android.os.Bundle.EMPTY)).build(),
+            ))
+        }.onFailure { Scanner.note("close button on the notice: " + it.message) }
         // Why the music stopped, in the report (Kevin, 30 November 2026: "music stops when put app in the background").
         both.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {

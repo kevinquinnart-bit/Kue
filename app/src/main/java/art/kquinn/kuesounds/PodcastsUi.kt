@@ -48,6 +48,9 @@ import kotlinx.coroutines.withContext
 
 /** The podcast screens: your shows and their newest episodes, finding shows, a show, an episode, and the player's buttons. */
 object PodUi {
+    /** Which podcast list is showing, picked on the bar along the bottom: shows, unplayed, upnext or downloaded. */
+    var view by androidx.compose.runtime.mutableStateOf("shows")
+
 
     @Composable
     private fun Art(url: String, size: Int) {
@@ -105,6 +108,8 @@ object PodUi {
                 moved = if (ok) "Your shows are saved in that file." else "The file couldn't be written."
             }
         }
+        // The podcast lists of their own (Kevin, 7 December 2026: "bespoke playlists there, unplayed, up next downloaded").
+        if (view != "shows" && followed.isNotEmpty()) { Lists(view, go); return }
         val going = remember(touched, Podcasts.episodes, Sync.entries) { Podcasts.inProgress().take(10) }
         val latest = remember(touched, Podcasts.episodes, Sync.entries) { Podcasts.latest() }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -158,6 +163,39 @@ object PodUi {
             }
             item { Heading("Newest episodes") }
             items(latest, key = { "new:" + it.id }) { e -> EpisodeRow(e, showName = true, list = latest, go = go) }
+            item { Spacer(Modifier.height(20.dp)) }
+        }
+    }
+
+    /**
+     * A podcast list: Unplayed (every followed show's episodes not yet started, newest first), Up next (the episodes
+     * lined up to play after the one playing) or Downloaded (the episodes on this phone).
+     */
+    @Composable
+    private fun Lists(which: String, go: (Screen) -> Unit) {
+        val touched = Podcasts.touches
+        val list = remember(which, touched, Podcasts.episodes, Podcasts.saved, Sync.entries, Playing.currentId) {
+            val followedFeeds = Podcasts.followed().map { it.feed }.toSet()
+            when (which) {
+                "unplayed" -> Podcasts.episodes.filterKeys { it in followedFeeds }.values.flatten()
+                    .filter { !Podcasts.isPlayed(it.id) && Podcasts.position(it.id) == 0L }.sortedByDescending { it.published }.take(200)
+                "upnext" -> Playing.queue().filter { !it.now && it.id.startsWith("pod:") }.mapNotNull { Podcasts.find(it.id.removePrefix("pod:")) }
+                "downloaded" -> Podcasts.saved.mapNotNull { Podcasts.find(it) }.sortedByDescending { it.published }
+                else -> emptyList()
+            }
+        }
+        val (title, empty) = when (which) {
+            "unplayed" -> "Unplayed" to "Every episode has been started or played."
+            "upnext" -> "Up next" to "Play an episode from a list and the ones after it line up here."
+            else -> "Downloaded" to "Nothing on the phone yet. Open an episode and tap Save to phone."
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { Heading(title + if (list.isEmpty()) "" else " · " + String.format("%,d", list.size)) }
+            if (list.isEmpty()) item { Ui.Words(empty, 16, K.Soft, lines = 3) }
+            if (list.isNotEmpty() && which != "upnext") item {
+                Ui.Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { Playing.playEpisodes(list, 0) }
+            }
+            items(list, key = { which + ":" + it.id }) { e -> EpisodeRow(e, showName = true, list = list, go = go) }
             item { Spacer(Modifier.height(20.dp)) }
         }
     }

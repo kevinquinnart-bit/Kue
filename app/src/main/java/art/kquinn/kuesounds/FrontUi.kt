@@ -105,7 +105,10 @@ object Front {
     fun Page(pills: List<Spot>, recent: List<Track>, mixes: List<Smart.Mix>, relax: List<Spot>, go: (Screen) -> Unit) {
         val since = remember { System.currentTimeMillis() }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 20.dp),
+            // A fresh scroll each time, so coming back from a song, mix or sound lands at the top (Kevin, 7 December 2026:
+            // closing what was opened from these rows "should return to home at the top"); room at the bottom so the last
+            // row's boxes are never under anything.
+            Modifier.fillMaxSize().verticalScroll(remember { androidx.compose.foundation.ScrollState(0) }).padding(top = 4.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Not signed in to anything: where to bring music in from, first thing (Kevin, 1 December 2026).
@@ -196,34 +199,51 @@ object Front {
         }
     }
 
-    /** Which of the bar's four places the home page shows, and a place asked for from the bar. */
+    /**
+     * The bar along the bottom belongs to the part you are in (Kevin, 7 December 2026: "if you are in podcasts the
+     * selections should only be about podcasts so you would exit to home to go to music"): in Music, Music's own parts;
+     * in Podcasts, the podcast lists; on the front page and elsewhere, no bar. [area] is the part, [at] what is showing,
+     * [want] what was tapped.
+     */
     object Nav {
         /** Whether the bar is on screen, so menus stop above it. */
         var bar by mutableStateOf(false)
-        var at by mutableStateOf("home")
+        var area by mutableStateOf("")
+        var at by mutableStateOf("")
         var want by mutableStateOf<String?>(null)
     }
 
-    /**
-     * The bar along the bottom (Kevin, 6 December 2026, from his draft): Home, Library, Favourites and Settings, the one
-     * showing lit in yellow with a line under it that slides between them. Search is only at the top (Kevin: "search in
-     * one place only"), and Settings moved down here from the top.
-     */
+    /** The bar's places for each part: (what it asks for, its name, its icon). */
+    private fun places(area: String): List<Triple<String, String, String>> = when (area) {
+        "music" -> listOf(
+            Triple("tab:SONGS", "Songs", KueSettings.Icons.MUSIC), Triple("tab:ALBUMS", "Albums", SongIcons.ALBUM),
+            Triple("tab:ARTISTS", "Artists", KueSettings.Icons.PERSON), Triple("tab:PLAYLISTS", "Playlists", KueSettings.Icons.PLAYLIST),
+            Triple("tab:FAVOURITES", "Favourites", KueSettings.Icons.STAR),
+        )
+        "podcasts" -> listOf(
+            Triple("pod:shows", "Shows", KueSettings.Icons.MIC), Triple("pod:unplayed", "Unplayed", KueSettings.Icons.BOX),
+            Triple("pod:upnext", "Up next", KueSettings.Icons.PLAYLIST), Triple("pod:downloaded", "Downloaded", KueSettings.Icons.PHONE),
+        )
+        else -> emptyList()
+    }
+
+    /** The music parts on the bar, so the row of parts at the top of Music leaves them out. */
+    val barParts = setOf(Tab.SONGS, Tab.ALBUMS, Tab.ARTISTS, Tab.PLAYLISTS, Tab.FAVOURITES)
+
+    /** The bar along the bottom for the part showing: the one showing lit in yellow, with a line under it that slides. */
     @Composable
-    fun BottomBar(go: (Screen) -> Unit) {
-        val places = listOf(Triple("home", "Home", KueSettings.Icons.HOME), Triple("library", "Library", KueSettings.Icons.LIBRARY),
-            Triple("favourites", "Favourites", KueSettings.Icons.STAR), Triple("settings", "Settings", KueSettings.Icons.GEAR))
+    fun BottomBar() {
+        val places = places(Nav.area)
+        if (places.isEmpty()) return
         val at = places.indexOfFirst { it.first == Nav.at }
         val slide by androidx.compose.animation.core.animateFloatAsState(at.coerceAtLeast(0).toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f), label = "barLine")
-        androidx.compose.foundation.layout.BoxWithConstraints(
-            Modifier.fillMaxWidth().background(K.Panel).border(1.dp, K.Edge),
-        ) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().background(K.Panel).border(1.dp, K.Edge)) {
             val each = maxWidth / places.size
             Row(Modifier.fillMaxWidth().height(60.dp)) {
                 for ((i, p) in places.withIndex()) {
                     val on = i == at
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = p.second) { if (p.first == "settings") go(Screen.Settings) else Nav.want = p.first },
+                        Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = p.second) { Nav.want = p.first },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         KueSettings.Icon(p.third, 22.dp, if (on) K.Accent else K.Soft, SongIcons.lineFor(p.third, 2f))
@@ -232,7 +252,6 @@ object Front {
                     }
                 }
             }
-            // No line while searching: none of the four is showing then.
             if (at >= 0) Box(Modifier.offset(x = each * slide + each * 0.2f).width(each * 0.6f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(K.Accent))
         }
     }

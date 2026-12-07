@@ -216,6 +216,9 @@ object Ui {
     var askVoice by mutableStateOf(false)
     var voiceSaid by mutableStateOf("")
 
+    /** The player's notice was tapped: open Now Playing. */
+    var openPlayer by mutableStateOf(false)
+
     /** A book opened with KueSounds from another app, to open. */
     var openBook by mutableStateOf<String?>(null)
 
@@ -421,7 +424,10 @@ object Ui {
         var anchorTop by remember { mutableFloatStateOf(0f) }
         Spacer(Modifier.size(1.dp).onGloballyPositioned { anchorTop = it.positionInWindow().y })
         val screenH = with(density) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
-        val roomPx = (screenH - anchorTop - with(density) { (56 + 12 + if (Front.Nav.bar) 76 else 12).dp.toPx() }).coerceAtLeast(with(density) { 200.dp.toPx() })
+        // The whole screen less the bar along the bottom: the menu moves up to fit rather than being cut short (Kevin,
+        // 7 December 2026, on Now Playing's ⋮: "open up (full)").
+        @Suppress("UNUSED_VARIABLE") val at = anchorTop
+        val roomPx = (screenH - with(density) { (48 + if (Front.Nav.bar) 76 else 12).dp.toPx() }).coerceAtLeast(with(density) { 200.dp.toPx() })
         val room = with(density) { roomPx.toDp() }
         val place = remember(margin) {
             object : androidx.compose.ui.window.PopupPositionProvider {
@@ -736,6 +742,13 @@ object Ui {
             android.widget.Toast.makeText(ctxVoice, voiceSaid, android.widget.Toast.LENGTH_LONG).show()
             voiceSaid = ""
         }
+        // The player's notice tapped: Now Playing, full size.
+        val playerAsked = openPlayer
+        LaunchedEffect(playerAsked) {
+            if (!playerAsked) return@LaunchedEffect
+            openPlayer = false
+            if (Playing.active && stack.lastOrNull() != Screen.NowPlaying) go(Screen.NowPlaying)
+        }
         // A book opened with KueSounds from another app: straight into it.
         val bookAsked = openBook
         LaunchedEffect(bookAsked) {
@@ -796,8 +809,8 @@ object Ui {
             }
             if (stack.last() != Screen.NowPlaying && stack.last() !is Screen.Reader && stack.last() != Screen.Car && Playing.active) MiniPlayer { go(Screen.NowPlaying) }
             // Home, Library, Search and Favourites along the bottom, under the small player (Kevin, 6 December 2026).
-            Front.Nav.bar = stack.last() == Screen.Home
-            if (stack.last() == Screen.Home) Front.BottomBar(go)
+            Front.Nav.bar = stack.last() == Screen.Home && Front.Nav.area.isNotEmpty()
+            if (stack.last() == Screen.Home) Front.BottomBar()
         }
     }
 
@@ -992,20 +1005,25 @@ object Ui {
         // opens on it; the K and the name, or Back, come back to it.
         var landing by rememberSaveable { mutableStateOf(true) }
         val enter = { t: Tab -> trail.clear(); tab = t; shownTab = t; landing = false; query = ""; searching = false }
-        // The bar along the bottom: a place asked for, and which one is showing now.
+        // The bar along the bottom, for the part showing (Kevin, 7 December 2026): a place asked for, and which is showing.
         LaunchedEffect(Front.Nav.want) {
-            when (Front.Nav.want) {
-                "home" -> { landing = true; query = ""; searching = false; trail.clear() }
-                "library" -> { landing = false; query = ""; searching = false; if (tab !in musicViews || tab == Tab.FAVOURITES) enter(PlayPrefs.musicOrder().first { it != Tab.FAVOURITES }) }
-                "favourites" -> enter(Tab.FAVOURITES)
+            val w = Front.Nav.want ?: return@LaunchedEffect
+            when {
+                w.startsWith("tab:") -> Tab.entries.firstOrNull { it.name == w.removePrefix("tab:") }?.let { enter(it) }
+                w.startsWith("pod:") -> PodUi.view = w.removePrefix("pod:")
             }
             Front.Nav.want = null
         }
-        Front.Nav.at = when {
-            searching || query.isNotBlank() -> "search"
-            landing -> "home"
-            tab == Tab.FAVOURITES -> "favourites"
-            else -> "library"
+        Front.Nav.area = when {
+            landing || searching || query.isNotBlank() -> ""
+            tab in musicViews -> "music"
+            tab == Tab.PODCASTS -> "podcasts"
+            else -> ""
+        }
+        Front.Nav.at = when (Front.Nav.area) {
+            "music" -> "tab:" + tab.name
+            "podcasts" -> "pod:" + PodUi.view
+            else -> ""
         }
         BackHandler(enabled = searching || query.isNotBlank() || trail.isNotEmpty() || !landing) {
             if (searching || query.isNotBlank()) { query = ""; searching = false }
@@ -1062,6 +1080,9 @@ object Ui {
                             }
                         }
                     }
+                    // Settings back up here: the front page has no bar along the bottom now (Kevin, 7 December 2026).
+                    Spacer(Modifier.width(6.dp))
+                    RoundButton(Glyph.GEAR, "Settings", 40.dp) { go(Screen.Settings) }
 
                 }
                 // The spanner's choices drop down from the top bar, over nothing below (Kevin, 30 November 2026: "drop down").
@@ -1110,7 +1131,8 @@ object Ui {
                     if (inMusic) Row(verticalAlignment = Alignment.CenterVertically) {
                         // The parts chosen in Settings (CloudPlayer's "navigation drawer: show or hide items"), in his order.
                         val hidden = PlayPrefs.changes.let { PlayPrefs.hiddenParts }
-                        MusicParts(tab, hidden, Modifier.weight(1f)) { tab = it }
+                        // The parts on the bar along the bottom aren't repeated here.
+                        MusicParts(tab, hidden + Front.barParts.map { it.name }, Modifier.weight(1f)) { tab = it }
                     }
                 }
                 Status(go)
@@ -1187,17 +1209,13 @@ object Ui {
         val books = Books.books
         val music = Tab.entries.firstOrNull { it.name == PlayPrefs.startPart && it in musicViews && it != Tab.PLAYLISTS && it != Tab.FAVOURITES && it != Tab.ALBUMS } ?: Tab.SONGS
         fun S(name: String, icon: String, line: String, warn: Boolean = false, go: () -> Unit) = Front.Spot(name, icon, line, warn, emptyList(), go)
-        // The parts as small pills with how many (Kevin, 6 December 2026, from his draft: pills, not big boxes).
+        // The parts as small pills (Kevin, 6 December 2026, from his draft): Music holds songs, albums, artists, playlists
+        // and the rest, picked inside it (Kevin, 7 December 2026: "this should all be put under music").
         val pills = listOf(
-            S("Songs", KueSettings.Icons.MUSIC, if (songs == 0) "" else n(songs)) { open(Tab.SONGS) },
-            S("Albums", SongIcons.ALBUM, if (view.albums.isEmpty()) "" else n(view.albums.size)) { open(Tab.ALBUMS) },
-            S("Artists", KueSettings.Icons.PERSON, if (view.artists.isEmpty()) "" else n(view.artists.size)) { open(Tab.ARTISTS) },
-            S("Playlists", KueSettings.Icons.PLAYLIST, if (lists == 0) "" else n(lists)) { open(Tab.PLAYLISTS) },
+            S("Music", KueSettings.Icons.MUSIC, if (songs == 0) "" else n(songs) + " songs") { open(PlayPrefs.musicOrder().first { it != Tab.FAVOURITES }) },
             S("Podcasts", KueSettings.Icons.MIC, if (newEpisodes > 0) n(newEpisodes) + " new" else "", newEpisodes > 0) { open(Tab.PODCASTS) },
             S("Books", MoreIcons.BOOK, if (books.isEmpty()) "" else n(books.size)) { go(Screen.Books) },
             S("Radio", KueSettings.Icons.RADIO, "") { open(Tab.RADIO) },
-            S("Genres", KueSettings.Icons.GENRE, "") { open(Tab.GENRES) },
-            S("On phone", KueSettings.Icons.PHONE, "") { open(Tab.ON_PHONE) },
         ) + (if (toCheck > 0) listOf(S("To check", KueSettings.Icons.FIX, n(toCheck), true) { go(Screen.Settings) }) else emptyList())
         // The songs played last, newest first.
         val recent = remember(data, Playing.currentId) {
@@ -4329,19 +4347,25 @@ object Ui {
                 // The song playing as a small player, fixed at the bottom with its cover and controls (Kevin, 3 December
                 // 2026: "mini player on here", then "fix mini player to bottom").
                 lined.firstOrNull { it.now }?.let { q ->
-                    Row(
+                    // The words have the whole width and the controls go under them, so a long episode name isn't squeezed
+                    // into a narrow column (Kevin, 7 December 2026: "podcasts this display wrong").
+                    Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Cover(byId[q.id]?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) }, Modifier.size(56.dp), corner = 10.dp, glyphSize = 24.dp, glyph = Glyph.NOTE)
-                        Column(Modifier.weight(1f)) {
-                            Words("Playing now", 12, K.Accent, bold = true)
-                            Words(q.title, 15, K.Ink, bold = true)
-                            if (q.artist.isNotEmpty()) Words(q.artist, 13, K.Soft)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Cover(byId[q.id]?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) } ?: Playing.artwork, Modifier.size(56.dp), corner = 10.dp, glyphSize = 24.dp, glyph = Glyph.NOTE)
+                            Column(Modifier.weight(1f)) {
+                                Words("Playing now", 12, K.Accent, bold = true)
+                                Words(q.title, 15, K.Ink, bold = true)
+                                if (q.artist.isNotEmpty()) Words(q.artist, 13, K.Soft)
+                            }
                         }
-                        Control(Glyph.PREVIOUS, "Previous", 40.dp, K.Ink) { Playing.previous() }
-                        Control(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, if (Playing.isPlaying) "Pause" else "Play", 40.dp, K.Ink) { Playing.toggle() }
-                        Control(Glyph.NEXT, "Next", 40.dp, K.Ink) { Playing.next() }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                            Control(Glyph.PREVIOUS, "Previous", 44.dp, K.Ink) { Playing.previous() }
+                            Control(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, if (Playing.isPlaying) "Pause" else "Play", 44.dp, K.Ink) { Playing.toggle() }
+                            Control(Glyph.NEXT, "Next", 44.dp, K.Ink) { Playing.next() }
+                        }
                     }
                 }
                 if (saving) {
@@ -4602,10 +4626,9 @@ object Ui {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // No cross (6 December 2026): a tap outside closes it.
-                    Words("Sound profile: " + kind.label.lowercase(), 19, bold = true, modifier = Modifier.weight(1f))
-                }
+                // The standard header, with its handle to pull it closed (Kevin, 7 December 2026: "needs app header with
+                // closer").
+                KueSettings.PanelHeader("Sound: " + kind.label.lowercase(), look, onClose = onClose)
                 SoundPanel(kind)
             }
         } }

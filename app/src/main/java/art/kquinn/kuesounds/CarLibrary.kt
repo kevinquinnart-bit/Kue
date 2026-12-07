@@ -117,6 +117,32 @@ class CarLibrary(private val context: Context) : MediaLibraryService.MediaLibrar
             songs.filter { Library.matchName(it.album).contains(q) }).distinctBy { it.id }.take(200)
     }
 
+    /** The Close button on the player's notice, and the open-the-player tap (Kevin, 7 December 2026). */
+    companion object {
+        const val CLOSE = "art.kquinn.kuesounds.CLOSE"
+        const val OPEN_PLAYER = "art.kquinn.kuesounds.PLAYER"
+    }
+
+    override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+        val base = super.onConnect(session, controller)
+        if (!base.isAccepted) return base
+        val commands = androidx.media3.session.SessionCommands.Builder()
+            .addSessionCommands(base.availableSessionCommands.commands)
+            .add(androidx.media3.session.SessionCommand(CLOSE, android.os.Bundle.EMPTY))
+            .build()
+        return MediaSession.ConnectionResult.accept(commands, base.availablePlayerCommands)
+    }
+
+    override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: androidx.media3.session.SessionCommand, args: android.os.Bundle): ListenableFuture<androidx.media3.session.SessionResult> {
+        if (customCommand.customAction == CLOSE) {
+            Scanner.note("player closed from its notice")
+            session.player.stop()
+            session.player.clearMediaItems()
+            return com.google.common.util.concurrent.Futures.immediateFuture(androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS))
+        }
+        return super.onCustomCommand(session, controller, customCommand, args)
+    }
+
     override fun onGetLibraryRoot(session: MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo, params: MediaLibraryService.LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
         Futures.immediateFuture(LibraryResult.ofItem(folder(root, "KueSounds"), params))
 
