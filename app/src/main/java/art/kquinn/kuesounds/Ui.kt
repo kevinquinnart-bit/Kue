@@ -3303,10 +3303,6 @@ object Ui {
                     items(groups, key = { g -> g.joinToString { it.id } }) { g ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Words(g.first().title + " · " + g.first().artist, 16, bold = true, lines = 2, modifier = Modifier.fillMaxWidth(), centre = true)
-                            // Not the same song after all (a live take, a remix): all kept, and the set leaves this list for
-                            // good (Kevin, 6 December 2026: "keep both as different").
-                            Button(if (g.size == 2) "Keep both, they're different" else "Keep all " + g.size + ", they're different", main = false, icon = KueSettings.Icons.TICK,
-                                modifier = Modifier.fillMaxWidth()) { Scanner.keepAsDifferent(g.map { it.id }) }
                             for (t in g) {
                                 val folder = Scanner.data.folders.firstOrNull { it.id == t.folderId }?.name.orEmpty()
                                 val kbps = if (t.size > 0 && t.durationMs > 0) ((t.size * 8 / (t.durationMs / 1000.0)) / 1000).toInt().toString() + " kbps" else ""
@@ -3348,6 +3344,11 @@ object Ui {
                                     }
                                 }
                             }
+                            // Under the copies, once they've been heard (Kevin, 7 December 2026, arrow from the top to the
+                            // bottom). Not the same song after all (a live take, a remix): all kept, and the set leaves this list for
+                            // good (Kevin, 6 December 2026: "keep both as different").
+                            Button(if (g.size == 2) "Keep both, they're different" else "Keep all " + g.size + ", they're different", main = false, icon = KueSettings.Icons.TICK,
+                                modifier = Modifier.fillMaxWidth()) { Scanner.keepAsDifferent(g.map { it.id }) }
                         }
                     }
                 }
