@@ -473,16 +473,19 @@ object BookUi {
                 Box(Modifier.size(60.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "On 30 seconds") { Playing.skip(30_000) }, contentAlignment = Alignment.Center) { Ui.Words("+30", 16, bold = true) }
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Next chapter") { Playing.next() }, contentAlignment = Alignment.Center) { Sign(Glyph.NEXT, 22.dp, K.Ink) }
             }
+            // Two boxes a row (the spec's Now Playing picture, 7 December 2026): speed and sleep, chapters and bookmark.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KueSettings.SubChip("Chapters", chapters, look, Modifier.weight(1f)) { chapters = true }
-                KueSettings.SubChip(speedWords(Playing.speed), Playing.speed != 1f, look, Modifier.weight(0.8f)) { Playing.nextSpeed() }
+                Ui.PlayTile(MoreIcons.SPEED, speedWords(Playing.speed), "Speed", Playing.speed != 1f, Modifier.weight(1f)) { Playing.nextSpeed() }
                 val sleepWords = when {
-                    Playing.sleepAtEnd -> "Sleep: chapter end"
-                    Playing.sleepAt > 0 -> "Sleep " + ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1) + " min"
-                    else -> "Sleep"
+                    Playing.sleepAtEnd -> "Chapter end"
+                    Playing.sleepAt > 0 -> ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1).toString() + " min"
+                    else -> "Off"
                 }
-                KueSettings.SubChip(sleepWords, Playing.sleepAt > 0 || Playing.sleepAtEnd, look, Modifier.weight(1.2f)) { Playing.nextSleep() }
-                KueSettings.SubChip("Mark", false, look, Modifier.weight(0.8f)) {
+                Ui.PlayTile(KueSettings.Icons.SLEEP, sleepWords, "Sleep timer", Playing.sleepAt > 0 || Playing.sleepAtEnd, Modifier.weight(1f)) { Playing.nextSleep() }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Ui.PlayTile(MoreIcons.CHAPTERS, (Playing.bookPart + 1).toString() + " of " + (b?.parts?.size ?: 1), "Chapters", chapters, Modifier.weight(1f)) { chapters = true }
+                Ui.PlayTile(MoreIcons.BOOKMARK, "Mark", "Bookmark here", false, Modifier.weight(1f)) {
                     Books.addMark(Playing.bookId, Books.Mark(Playing.bookPart, Playing.positionMs(), 0f, "", System.currentTimeMillis()))
                     android.widget.Toast.makeText(ctx, "Bookmarked", android.widget.Toast.LENGTH_SHORT).show()
                 }

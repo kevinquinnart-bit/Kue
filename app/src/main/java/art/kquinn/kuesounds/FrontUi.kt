@@ -93,6 +93,9 @@ object Front {
      */
     class Spot(val name: String, val icon: String, val line: String, val warn: Boolean = false, val art: List<Any> = emptyList(), val go: () -> Unit)
 
+    /** One card in Recently played: a song, an episode or a book, what it is ([tag], with its icon), and when it was played. */
+    class Recent(val art: Any?, val title: String, val below: String, val tagIcon: String, val tag: String, val at: Long, val play: () -> Unit)
+
     private val look get() = Ui.look
 
     /**
@@ -102,7 +105,7 @@ object Front {
      * The tools used now and then (Name that song, Car mode, Wake-up music and the rest) are in the ⋮ at the top.
      */
     @Composable
-    fun Page(pills: List<Spot>, recent: List<Track>, mixes: List<Smart.Mix>, relax: List<Spot>, go: (Screen) -> Unit) {
+    fun Page(pills: List<Spot>, recent: List<Recent>, mixes: List<Smart.Mix>, relax: List<Spot>, go: (Screen) -> Unit) {
         val since = remember { System.currentTimeMillis() }
         Column(
             // A fresh scroll each time, so coming back from a song, mix or sound lands at the top (Kevin, 7 December 2026:
@@ -118,26 +121,34 @@ object Front {
             if (recent.isNotEmpty()) {
                 Row(with(Motion) { Modifier.arriving(2, since) }.padding(horizontal = 16.dp)) { KueSettings.GroupLabel("Recently played", look) }
                 CoverRow(recent.size, since) { i, w ->
-                    val t = recent[i]
-                    Cover(Scanner.artForTrack(t), t.title, t.artist, w, KueSettings.Icons.MUSIC) {
-                        Playing.play(recent, i)
-                        go(Screen.NowPlaying)
-                    }
+                    val r = recent[i]
+                    Cover(r.art, r.title, r.below, w, r.tagIcon, tag = r.tag, onClick = r.play)
                 }
             }
             if (mixes.isNotEmpty()) {
                 Row(with(Motion) { Modifier.arriving(4, since) }.padding(horizontal = 16.dp)) { KueSettings.GroupLabel("Made from your music", look) }
                 CoverRow(mixes.size, since) { i, w ->
                     val m = mixes[i]
-                    Cover(m.songs.firstNotNullOfOrNull { Scanner.artForTrack(it) }, m.name, m.below, w, KueSettings.Icons.PLAYLIST) {
+                    Cover(m.songs.firstNotNullOfOrNull { Scanner.artForTrack(it) }, m.name, m.below, w, KueSettings.Icons.PLAYLIST, tag = "Mix") {
                         Playing.play(m.songs, 0, shuffled = true)
                         go(Screen.NowPlaying)
                     }
                 }
             }
+            // The four ways to relax side by side, none hidden off the edge (the spec's Home picture).
             if (relax.isNotEmpty()) {
                 Row(with(Motion) { Modifier.arriving(6, since) }.padding(horizontal = 16.dp)) { KueSettings.GroupLabel("Relax and unwind", look) }
-                CoverRow(relax.size, since) { i, w -> val sp = relax[i]; Cover(null, sp.name, sp.line, w, sp.icon, short = true, onClick = sp.go) }
+                Row(with(Motion) { Modifier.arriving(7, since) }.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (sp in relax) Column(
+                        Modifier.weight(1f).height(122.dp).then(with(KueSettings) { Modifier.kueBox(look, 16.dp) })
+                            .clickable(onClickLabel = sp.name, onClick = sp.go).padding(horizontal = 4.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    ) {
+                        KueSettings.Icon(sp.icon, 34.dp, K.KueBlue, SongIcons.lineFor(sp.icon, 1.8f))
+                        Ui.Words(sp.name, 13, bold = true, centre = true)
+                        Ui.Words(sp.line, 10, K.Soft, lines = 2, centre = true)
+                    }
+                }
             }
         }
     }
@@ -181,20 +192,28 @@ object Front {
 
     /** One card: the cover square, the name in bold and the line under it. [short] cards have no picture, just the icon. */
     @Composable
-    private fun Cover(art: Any?, title: String, below: String, w: Dp, icon: String, short: Boolean = false, onClick: () -> Unit) {
+    private fun Cover(art: Any?, title: String, below: String, w: Dp, icon: String, short: Boolean = false, tag: String = "", onClick: () -> Unit) {
         Column(
             Modifier.width(w).clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).clickable(onClickLabel = title, onClick = onClick),
         ) {
             Box(Modifier.fillMaxWidth().aspectRatio(if (short) 1.6f else 1f).background(K.Raised), contentAlignment = Alignment.Center) {
                 if (art != null) AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 else KueSettings.Icon(icon, if (short) 34.dp else 44.dp, K.KueBlue, SongIcons.lineFor(icon, 1.8f))
-                if (!short) Box(Modifier.align(Alignment.BottomStart).padding(8.dp).size(32.dp).clip(CircleShape).background(K.Page.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
-                    Sign(Glyph.PLAY, 14.dp, K.Ink)
-                }
+                // The play button in the cover's bottom right corner, a ring round it (the spec's Home picture).
+                if (!short) Box(
+                    Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp).clip(CircleShape).background(K.Page.copy(alpha = 0.7f)).border(1.dp, K.Ink.copy(alpha = 0.6f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Sign(Glyph.PLAY, 14.dp, K.Ink) }
             }
             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 Ui.Words(title, 14, bold = true, lines = 2)
                 if (below.isNotEmpty()) Ui.Words(below, 12, K.Soft, lines = 1)
+                // What it is: Song, Podcast, Audiobook, Mix, with its icon.
+                if (tag.isNotEmpty()) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    KueSettings.Icon(icon, 13.dp, if (icon == KueSettings.Icons.MUSIC || icon == KueSettings.Icons.PLAYLIST) K.Accent else K.KueBlue, SongIcons.lineFor(icon, 2f))
+                    Spacer(Modifier.width(5.dp))
+                    Ui.Words(tag, 11, K.Soft)
+                }
             }
         }
     }
@@ -348,6 +367,8 @@ object Front {
         val label: String, val title: String, val below: String, val art: Any?, val progress: () -> Float, val icon: String,
         /** The yellow button on the card, where it does something other than a tap on the card: play or pause, play the album. */
         val play: (() -> Unit)? = null, val playGlyph: Glyph = Glyph.PLAY,
+        /** What is playing now: back and on buttons either side of the play button, and the times under the bar. */
+        val now: Boolean = false,
         val go: () -> Unit,
     )
 
@@ -365,7 +386,7 @@ object Front {
         if (Playing.active) {
             cards += Card(if (Playing.isPlaying) "Playing now" else "Paused", Playing.title, Playing.artist, Playing.artwork, {
                 if (Playing.durationMs > 0) (Playing.positionMs().toFloat() / Playing.durationMs).coerceIn(0f, 1f) else 0f
-            }, KueSettings.Icons.MUSIC, play = { Playing.toggle() }, playGlyph = if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY) { go(Screen.NowPlaying) }
+            }, KueSettings.Icons.MUSIC, play = { Playing.toggle() }, playGlyph = if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, now = true) { go(Screen.NowPlaying) }
         }
         for (b in Books.inProgress().take(2)) {
             if (Playing.currentId.startsWith(Books.PREFIX + b.id)) continue
@@ -454,43 +475,54 @@ object Front {
             ) { i ->
                 val c = cards.getOrNull(i) ?: return@HorizontalPager
                 val away = kotlin.math.abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
-                Box(
-                    Modifier.fillMaxWidth().height(172.dp).graphicsLayer { scaleY = 1f - away * 0.08f; alpha = 1f - away * 0.35f }
-                        .then(with(KueSettings) { Modifier.kueHero(look) }).clickable(onClickLabel = c.title, onClick = c.go),
+                // Laid out as the spec's Home picture (7 December 2026): the card's name and a chevron along the top; the
+                // cover on the left; on the right the name, who it is by, a yellow bar with its times, and the buttons.
+                Column(
+                    Modifier.fillMaxWidth().height(212.dp).graphicsLayer { scaleY = 1f - away * 0.08f; alpha = 1f - away * 0.35f }
+                        .then(with(KueSettings) { Modifier.kueHero(look) }).clickable(onClickLabel = c.title, onClick = c.go)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // The words in the middle of the card, top to bottom, on the left; the cover small and whole on the right,
-                    // with the play button on it (Kevin, 1 December 2026: the cover behind the words was "too big", twice, and
-                    // the words "centre align").
-                    if (c.art == null) Box(Modifier.fillMaxSize().padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
-                        KueSettings.Icon(c.icon, 96.dp, K.KueBlue.copy(alpha = 0.22f), SongIcons.lineFor(c.icon, 1.6f))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Ui.Words(c.label, 16, bold = true, modifier = Modifier.weight(1f))
+                        KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Accent, 2.2f)
                     }
-                    Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Ui.Words(c.label.uppercase(), 11, K.KueBlue, bold = true)
-                            Ui.Words(c.title, 19, bold = true, lines = 2)
-                            if (c.below.isNotEmpty()) Ui.Words(c.below, 13, K.Soft)
-                            val f = c.progress()
-                            if (f > 0f) {
-                                Spacer(Modifier.height(4.dp))
-                                Progress(f)
-                            }
+                    Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(132.dp).clip(RoundedCornerShape(12.dp)).background(K.Raised), contentAlignment = Alignment.Center) {
+                            if (c.art != null) AsyncImage(model = c.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            else KueSettings.Icon(c.icon, 60.dp, K.KueBlue, SongIcons.lineFor(c.icon, 1.6f))
                         }
-                        val play = c.play
-                        val playButton = @Composable { size: androidx.compose.ui.unit.Dp ->
-                            if (play != null) Box(
-                                Modifier.size(size).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (c.playGlyph == Glyph.PAUSE) "Pause" else "Play", onClick = play),
-                                contentAlignment = Alignment.Center,
-                            ) { Sign(c.playGlyph, size * 0.46f, K.Page) }
-                        }
-                        if (c.art != null) {
-                            Spacer(Modifier.width(12.dp))
-                            Box(Modifier.size(116.dp).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                                AsyncImage(model = c.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                playButton(48.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Ui.Words(c.title, 17, bold = true, lines = 2)
+                                if (c.below.isNotEmpty()) Ui.Words(c.below, 13, K.Soft)
                             }
-                        } else if (play != null) {
-                            Spacer(Modifier.width(12.dp))
-                            playButton(52.dp)
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val f = c.progress()
+                                if (f > 0f || c.now) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Progress(f, colour = K.Accent)
+                                        if (c.now && Playing.durationMs > 0) Row {
+                                            Ui.Words(clock(Playing.positionMs()), 11, K.Soft, modifier = Modifier.weight(1f))
+                                            Ui.Words(clock(Playing.durationMs), 11, K.Soft)
+                                        }
+                                    }
+                                }
+                                val tap = c.play ?: c.go
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (c.now) Arrangement.SpaceEvenly else Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                    if (c.now) Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Previous") { Playing.previous() }, contentAlignment = Alignment.Center) {
+                                        Sign(Glyph.PREVIOUS, 20.dp, K.Ink)
+                                    }
+                                    Box(
+                                        Modifier.size(50.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (c.playGlyph == Glyph.PAUSE) "Pause" else "Play", onClick = tap),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Sign(c.playGlyph, 23.dp, K.Page) }
+                                    if (c.now) Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Next") { Playing.next() }, contentAlignment = Alignment.Center) {
+                                        Sign(Glyph.NEXT, 20.dp, K.Ink)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -504,12 +536,17 @@ object Front {
         }
     }
 
-    /** How far through: a thin cyan bar on a dark track. */
+    /** How far through: a thin bar on a dark track, cyan unless [colour] says otherwise. */
     @Composable
-    fun Progress(f: Float, modifier: Modifier = Modifier) {
+    fun Progress(f: Float, modifier: Modifier = Modifier, colour: Color = K.KueBlue) {
         Box(modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(K.Page.copy(alpha = 0.6f))) {
-            Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(K.KueBlue))
+            Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(colour))
         }
+    }
+
+    private fun clock(ms: Long): String {
+        val sec = (ms / 1000).coerceAtLeast(0)
+        return if (sec >= 3600) String.format("%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60) else String.format("%d:%02d", sec / 60, sec % 60)
     }
 
     @Composable

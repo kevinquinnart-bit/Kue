@@ -86,22 +86,24 @@ object RelaxUi {
             item { Spacer(Modifier.height(6.dp)); Front.SectionTop(p.icon, p.title, p.line, back) }
             // What is playing now, with its timer.
             if (Playing.isRelax) item { NowCard(part) }
+            // The timer, as pills in one box, cyan when picked (the spec's Sleep picture, 7 December 2026).
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KueSettings.GroupLabel(p.timerName, look)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (m in p.minutes) KueSettings.SubChip(if (m == 0) "Keep playing" else if (m >= 60 && m % 60 == 0) (m / 60).toString() + " hour" + (if (m > 60) "s" else "") else "$m min", minutes == m, look) {
+                Column(
+                    Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 18.dp) }).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (m in p.minutes) KueSettings.SubChip(if (m == 0) "Off" else if (m >= 60 && m % 60 == 0) (m / 60).toString() + " hour" + (if (m > 60) "s" else "") else "$m min", minutes == m, look) {
                             minutes = m
                             if (Playing.isRelax && part != "meditate") Playing.sleepIn(m)
                         }
                     }
-                    if (part == "meditate") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Ui.Words("Bells", 14, K.Soft, modifier = Modifier.padding(top = 8.dp))
+                    if (part == "meditate") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Ui.Words("Bells", 13, K.Soft, modifier = Modifier.padding(horizontal = 6.dp))
                         for (b in listOf(0, 1, 2, 5)) KueSettings.SubChip(if (b == 0) "Start and end" else "Every $b min", bellsEvery == b, look) { bellsEvery = b }
                     }
                 }
             }
-            item { KueSettings.GroupLabel(if (part == "meditate") "Sound while you sit" else "Sounds", look) }
             for (m in p.mixes) item(key = "mix:" + m.name) { MixRow(m, making == m.name) { play(m.name, m.below, m.parts, m.pans) } }
             if (own.isNotEmpty()) {
                 item { KueSettings.GroupLabel("Your mixes", look) }
@@ -113,12 +115,8 @@ object RelaxUi {
                     ) { play(m.name, m.below, m.parts, m.pans) }
                 }
             }
-            // The mixer has a page of its own (Kevin, 7 December 2026: your own relaxing-sound mixes first).
-            item {
-                Front.LinkRow(KueSettings.Icons.EQUALISER, "Make your own mix", "Layer any of " + Relax.sounds.size + " sounds, each as loud as you like, left or right") {
-                    go(Screen.RelaxMix(part, ""))
-                }
-            }
+            // The mixer, as the spec's picture has it: a card of its own under the sounds, yellow edge and a yellow +.
+            item { MakeCard { go(Screen.RelaxMix(part, "")) } }
             if (part == "relax" || part == "focus") {
                 item { KueSettings.GroupLabel("Ambient radio · SomaFM", look) }
                 for ((name, below, url) in Relax.stations) item(key = "radio:$name") {
@@ -232,41 +230,47 @@ object RelaxUi {
             for (key in order.toList()) {
                 val s = Relax.sound(key) ?: continue
                 item(key = "layer:$key") {
-                    Column(
-                        Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 16.dp) }).padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                    // As the spec's mixer picture: a round sign, the name, Volume with its % in cyan, and Pan from L to R.
+                    val level = levels[key] ?: 0.6f
+                    Row(
+                        Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 16.dp) }).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            KueSettings.Icon(s.icon, 22.dp, K.KueBlue, 2f)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Ui.Words(s.name, 15, bold = true)
-                                if (s.note.isNotEmpty()) Ui.Words(s.note, 11, K.Soft, lines = 2)
+                        Box(
+                            Modifier.size(52.dp).clip(CircleShape).background(K.KueBlue.copy(alpha = 0.10f)).border(1.5.dp, K.KueBlue, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) { KueSettings.Icon(s.icon, 26.dp, K.KueBlue, 1.8f) }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Ui.Words(s.name, 15, bold = true, modifier = Modifier.weight(1f))
+                                Ui.Words((level * 100).toInt().toString() + "%", 13, K.KueBlue, bold = true)
+                                Box(
+                                    Modifier.size(36.dp).clickable(onClickLabel = "Take " + s.name + " out") {
+                                        order.remove(key); levels.remove(key); pans.remove(key); retune()
+                                    },
+                                    contentAlignment = Alignment.Center,
+                                ) { KueSettings.Icon(KueSettings.Icons.BIN, 16.dp, K.Soft, 2f) }
                             }
-                            Box(
-                                Modifier.size(40.dp).clickable(onClickLabel = "Take " + s.name + " out") {
-                                    order.remove(key); levels.remove(key); pans.remove(key); retune()
-                                },
-                                contentAlignment = Alignment.Center,
-                            ) { KueSettings.Icon(KueSettings.Icons.BIN, 18.dp, K.Soft, 2f) }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Ui.Words("Quiet", 11, K.Soft, modifier = Modifier.width(40.dp))
-                            Slider(
-                                value = levels[key] ?: 0.6f, onValueChange = { levels[key] = it }, onValueChangeFinished = { retune() },
-                                valueRange = 0.05f..1f, modifier = Modifier.weight(1f),
-                                colors = SliderDefaults.colors(thumbColor = K.KueBlue, activeTrackColor = K.KueBlue, inactiveTrackColor = K.Raised),
-                            )
-                            Ui.Words("Loud", 11, K.Soft, modifier = Modifier.width(40.dp).padding(start = 6.dp))
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Ui.Words("Left", 11, K.Soft, modifier = Modifier.width(40.dp))
-                            // Near the middle it settles in the middle, so the middle is easy to find again.
-                            Slider(
-                                value = pans[key] ?: 0f, onValueChange = { pans[key] = if (kotlin.math.abs(it) < 0.08f) 0f else it }, onValueChangeFinished = { retune() },
-                                valueRange = -1f..1f, modifier = Modifier.weight(1f),
-                                colors = SliderDefaults.colors(thumbColor = K.Accent, activeTrackColor = K.Raised, inactiveTrackColor = K.Raised),
-                            )
-                            Ui.Words("Right", 11, K.Soft, modifier = Modifier.width(40.dp).padding(start = 6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Ui.Words("Volume", 11, K.KueBlue, modifier = Modifier.width(48.dp))
+                                Slider(
+                                    value = level, onValueChange = { levels[key] = it }, onValueChangeFinished = { retune() },
+                                    valueRange = 0.05f..1f, modifier = Modifier.weight(1f).height(32.dp),
+                                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.KueBlue, inactiveTrackColor = K.Raised),
+                                )
+                                Spacer(Modifier.width(30.dp))
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Ui.Words("Pan  L", 11, K.Soft, modifier = Modifier.width(48.dp))
+                                // Near the middle it settles in the middle, so the middle is easy to find again.
+                                Slider(
+                                    value = pans[key] ?: 0f, onValueChange = { pans[key] = if (kotlin.math.abs(it) < 0.08f) 0f else it }, onValueChangeFinished = { retune() },
+                                    valueRange = -1f..1f, modifier = Modifier.weight(1f).height(32.dp),
+                                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Raised, inactiveTrackColor = K.Raised),
+                                )
+                                Ui.Words("R", 11, K.Soft, modifier = Modifier.width(30.dp).padding(start = 8.dp))
+                            }
                         }
                     }
                 }
@@ -283,35 +287,41 @@ object RelaxUi {
                     }
                 }
             }
-            // Keep it by name under Your mixes.
+            // Name it, then the big yellow Save mix button (the spec's mixer picture).
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KueSettings.GroupLabel("Keep it", look)
-                    Row(
+                val can = name.isNotBlank() && order.isNotEmpty()
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
                         Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel)
-                            .border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.CenterStart,
                     ) {
-                        Box(Modifier.weight(1f)) {
-                            if (name.isEmpty()) Ui.Words("Name this mix", 15, K.Soft)
-                            androidx.compose.foundation.text.BasicTextField(
-                                value = name, onValueChange = { name = it }, singleLine = true,
-                                textStyle = androidx.compose.ui.text.TextStyle(color = K.Ink, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp), fontFamily = K.Poppins),
-                                cursorBrush = androidx.compose.ui.graphics.SolidColor(K.Accent),
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { keep() }),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        val can = name.isNotBlank() && order.isNotEmpty()
-                        Box(
-                            Modifier.size(42.dp).clip(CircleShape).background(if (can) K.Accent else K.Raised).clickable(enabled = can, onClickLabel = "Keep this mix") { keep() },
-                            contentAlignment = Alignment.Center,
-                        ) { KueSettings.Icon(KueSettings.Icons.TICK, 22.dp, if (can) K.Page else K.Soft, 2.4f) }
+                        if (name.isEmpty()) Ui.Words("Name this mix", 15, K.Soft)
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = name, onValueChange = { name = it }, singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(color = K.Ink, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp), fontFamily = K.Poppins),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(K.Accent),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { keep() }),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(18.dp)).background(if (can) K.Accent else K.Raised)
+                            .clickable(enabled = can, onClickLabel = "Save mix") { keep() },
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        KueSettings.Icon(KueSettings.Icons.TICK, 22.dp, if (can) K.Page else K.Soft, 2.4f)
+                        Spacer(Modifier.width(10.dp))
+                        Ui.Words(if (editing.isNotBlank()) "Save changes" else "Save mix", 18, if (can) K.Page else K.Soft, bold = true)
                     }
                     Ui.Words(
-                        if (order.isEmpty()) "Add a sound first." else "It goes under Your mixes on Sleep, Relax, Focus and Meditation.",
-                        12, K.Soft, lines = 2,
+                        when {
+                            order.isEmpty() -> "Add a sound first."
+                            name.isBlank() -> "Give it a name to save it."
+                            else -> "Kept on this phone, under Your mixes on Sleep, Relax, Focus and Meditation."
+                        },
+                        12, K.Soft, lines = 2, modifier = Modifier.fillMaxWidth(), centre = true,
                     )
                 }
             }
@@ -329,7 +339,7 @@ object RelaxUi {
                 .clickable(onClickLabel = "Play " + m.name, onClick = onPlay).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KueSettings.Icon(m.icon, 26.dp, if (now) K.KueBlue else K.Accent, 2f)
+            KueSettings.Icon(m.icon, 34.dp, if (now) K.KueBlue else K.Accent, 1.8f)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Ui.Words(m.name, 16, bold = true)
@@ -341,9 +351,35 @@ object RelaxUi {
             if (onForget != null) Box(Modifier.size(36.dp).clickable(onClickLabel = "Forget this mix", onClick = onForget), contentAlignment = Alignment.Center) {
                 KueSettings.Icon(KueSettings.Icons.BIN, 18.dp, K.Soft, 2f)
             }
-            if (making) CircularProgressIndicator(color = K.KueBlue, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-            else if (now && Playing.isPlaying) Ui.Words("Playing", 12, K.KueBlue, bold = true)
-            else Sign(Glyph.PLAY, 22.dp, K.Ink)
+            Spacer(Modifier.width(6.dp))
+            // A round play button with a yellow edge; cyan with a pause sign while this one plays.
+            val ring = if (now) K.KueBlue else K.Accent
+            Box(Modifier.size(44.dp).clip(CircleShape).border(1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
+                if (making) CircularProgressIndicator(color = K.KueBlue, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                else Sign(if (now && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 20.dp, ring)
+            }
+        }
+    }
+
+    /** "Make your own mix": a card with a yellow edge, the sliders sign, and a round yellow + (the spec's Sleep picture). */
+    @Composable
+    private fun MakeCard(onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 18.dp) })
+                .border(1.5.dp, K.Accent.copy(alpha = 0.8f), RoundedCornerShape(18.dp))
+                .clickable(onClickLabel = "Make your own mix", onClick = onClick).padding(horizontal = 14.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.Icon(KueSettings.Icons.EQUALISER, 34.dp, K.Accent, 1.8f)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Ui.Words("Make your own mix", 16, bold = true)
+                Ui.Words("Layer any of " + Relax.sounds.size + " sounds, each as loud as you like, left or right", 12, K.Soft, lines = 2)
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.size(48.dp).clip(CircleShape).background(K.Accent), contentAlignment = Alignment.Center) {
+                KueSettings.Icon(KueSettings.Icons.PLUS, 24.dp, K.Page, 2.6f)
+            }
         }
     }
 

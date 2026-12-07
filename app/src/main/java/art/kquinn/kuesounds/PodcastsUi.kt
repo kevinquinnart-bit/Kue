@@ -1,6 +1,7 @@
 package art.kquinn.kuesounds
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -112,19 +114,19 @@ object PodUi {
         if (view != "shows" && followed.isNotEmpty()) { Lists(view, go); return }
         val going = remember(touched, Podcasts.episodes, Sync.entries) { Podcasts.inProgress().take(10) }
         val latest = remember(touched, Podcasts.episodes, Sync.entries) { Podcasts.latest() }
+        // Laid out as the spec's Podcasts picture (7 December 2026): a yellow Find a podcast, Your shows as a grid with
+        // their new-episode counts, one big Carry on listening card, then the newest episodes.
+        var allShows by rememberSaveable { mutableStateOf(false) }
+        var allGoing by rememberSaveable { mutableStateOf(false) }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Ui.Button("Find a podcast", glyph = Glyph.SEARCH, modifier = Modifier.weight(1f)) { go(Screen.PodcastFind) }
-                    Ui.Button(if (Podcasts.refreshing) "Checking…" else "Check for new", main = false, modifier = Modifier.weight(1f)) {
+                    if (Podcasts.refreshing) Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = K.KueBlue, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                    } else Ui.IconCircle("Check for new episodes", icon = KueSettings.Icons.REFRESH) {
                         scope.launch { withContext(Dispatchers.IO) { Podcasts.refresh() } }
                     }
-                }
-            }
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { Chip("Bring in shows from another app") { bringIn.launch(arrayOf("*/*")) } }
-                    if (followed.isNotEmpty()) item { Chip("Save shows as a file") { sendOut.launch("KueSounds podcasts.opml") } }
                 }
             }
             if (Podcasts.importing.isNotEmpty()) item { Ui.Words(Podcasts.importing, 15, K.Accent) }
@@ -137,33 +139,104 @@ object PodUi {
                         16, K.Soft, lines = 5,
                     )
                 }
+                item { Chip("Bring in shows from another app") { bringIn.launch(arrayOf("*/*")) } }
                 return@LazyColumn
             }
-            item { Heading("Your shows") }
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(followed, key = { it.feed }) { s ->
+            item { SeeAllHeading("Your shows", if (followed.size > 4) (if (allShows) "Fewer" else "See all") else "") { allShows = !allShows } }
+            // Two shows a row, each picture filling its half, with its count of new episodes in a yellow circle.
+            val shown = if (allShows) followed else followed.take(4)
+            items(shown.chunked(2), key = { "shows:" + it.first().feed }) { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (s in pair) {
                         val fresh = remember(touched, Podcasts.episodes, Sync.entries) { Podcasts.unplayedCount(s.feed) }
-                        Column(Modifier.width(120.dp).clickable { go(Screen.ShowPage(s.feed)) }) {
-                            Box {
-                                Art(s.art, 120)
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { go(Screen.ShowPage(s.feed)) }) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                                if (s.art.isNotEmpty()) AsyncImage(model = s.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                else Sign(Glyph.NOTE, 40.dp, K.Soft)
                                 if (fresh > 0) Box(
-                                    Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(10.dp)).background(K.Accent).padding(horizontal = 8.dp, vertical = 2.dp),
-                                ) { Ui.Words(if (fresh > 49) "50+" else fresh.toString(), 13, K.Page, bold = true) }
+                                    Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp).clip(CircleShape).background(K.Accent),
+                                    contentAlignment = Alignment.Center,
+                                ) { Ui.Words(if (fresh > 49) "50+" else fresh.toString(), if (fresh > 49) 10 else 13, K.Page, bold = true) }
                             }
                             Spacer(Modifier.height(6.dp))
-                            Ui.Words(s.title, 14, lines = 2)
+                            Ui.Words(s.title, 14, bold = true, lines = 2)
+                            if (s.author.isNotBlank()) Ui.Words(s.author, 12, K.Soft)
                         }
                     }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             if (going.isNotEmpty()) {
-                item { Heading("Carry on listening") }
-                items(going, key = { "go:" + it.id }) { e -> EpisodeRow(e, showName = true, list = going, go = go) }
+                item { SeeAllHeading("Carry on listening", if (going.size > 1) (if (allGoing) "Fewer" else "See all") else "") { allGoing = !allGoing } }
+                item(key = "going:" + going.first().id) { CarryOnCard(going.first(), going) }
+                if (allGoing) items(going.drop(1), key = { "go:" + it.id }) { e -> EpisodeRow(e, showName = true, list = going, go = go) }
             }
             item { Heading("Newest episodes") }
             items(latest, key = { "new:" + it.id }) { e -> EpisodeRow(e, showName = true, list = latest, go = go) }
+            // Moving shows between apps, at the foot of the page.
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    item { Chip("Bring in shows from another app") { bringIn.launch(arrayOf("*/*")) } }
+                    item { Chip("Save shows as a file") { sendOut.launch("KueSounds podcasts.opml") } }
+                }
+            }
             item { Spacer(Modifier.height(20.dp)) }
+        }
+    }
+
+    /** A heading with "See all" in yellow on the right (the spec's pictures); [more] blank for none. */
+    @Composable
+    private fun SeeAllHeading(text: String, more: String, onMore: () -> Unit) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Ui.Words(text, 19, bold = true, modifier = Modifier.weight(1f))
+            if (more.isNotEmpty()) Ui.Words(more, 14, K.Accent, bold = true, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onMore).padding(horizontal = 6.dp, vertical = 4.dp))
+        }
+    }
+
+    /**
+     * The episode to carry on with, big (the spec's Podcasts picture): its picture, the show and episode name, a line
+     * about it, how far it has got and how long it is, and a big yellow play button.
+     */
+    @Composable
+    private fun CarryOnCard(e: Podcasts.Episode, list: List<Podcasts.Episode>) {
+        val touched = Podcasts.touches
+        val show = Podcasts.showOf(e)
+        val at = remember(touched, Sync.entries, e.id) { Podcasts.position(e.id) }
+        val playingThis = Playing.currentId == "pod:" + e.id
+        val clock = { ms: Long -> val sec = ms / 1000; if (sec >= 3600) String.format("%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60) else String.format("%d:%02d", sec / 60, sec % 60) }
+        Column(
+            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(Ui.look, 18.dp) }).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
+                Art(e.art.ifEmpty { show?.art.orEmpty() }, 96)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Ui.Words(show?.title.orEmpty(), 12, K.KueBlue)
+                    Ui.Words(e.title, 16, bold = true, lines = 3)
+                    if (e.about.isNotBlank()) Ui.Words(e.about.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim().take(110) + if (e.about.length > 110) "…" else "", 12, K.Soft, lines = 2)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LinearProgressIndicator(
+                        progress = { if (e.durationSec > 0) (at / 1000f / e.durationSec).coerceIn(0f, 1f) else 0f },
+                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                        color = K.Accent, trackColor = K.Raised,
+                    )
+                    Row {
+                        Ui.Words(clock(at) + " played", 12, K.Accent, bold = true, modifier = Modifier.weight(1f))
+                        if (e.durationSec > 0) Ui.Words(clock(e.durationSec * 1000) + " total", 12, K.Soft)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier.size(60.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (playingThis && Playing.isPlaying) "Pause" else "Play") {
+                        if (playingThis) Playing.toggle() else Playing.playEpisodes(list, list.indexOf(e).coerceAtLeast(0))
+                    },
+                    contentAlignment = Alignment.Center,
+                ) { Sign(if (playingThis && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 28.dp, K.Page) }
+            }
         }
     }
 
@@ -480,17 +553,18 @@ object PodUi {
                 }
                 Jump("+30") { Playing.skip(30_000) }
             }
+            // Boxes as the spec's Now Playing picture (7 December 2026): speed and sleep, then the next episode.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val s = Playing.speed
-                Box(Modifier.weight(1f)) { Chip("Speed " + (if (s % 1f == 0f) s.toInt().toString() else s.toString()) + "×", s != 1f) { Playing.nextSpeed() } }
+                Ui.PlayTile(MoreIcons.SPEED, (if (s % 1f == 0f) s.toInt().toString() else s.toString()) + "×", "Speed", s != 1f, Modifier.weight(1f)) { Playing.nextSpeed() }
                 val sleepWords = when {
-                    Playing.sleepAtEnd -> "Sleep: end of episode"
-                    Playing.sleepAt > 0 -> "Sleep in " + ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1) + " min"
-                    else -> "Sleep timer"
+                    Playing.sleepAtEnd -> "Episode end"
+                    Playing.sleepAt > 0 -> ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1).toString() + " min"
+                    else -> "Off"
                 }
-                Box(Modifier.weight(1.4f)) { Chip(sleepWords, Playing.sleepAt > 0 || Playing.sleepAtEnd) { Playing.nextSleep() } }
-                Box(Modifier.weight(1f)) { Chip("Next") { Playing.next() } }
+                Ui.PlayTile(KueSettings.Icons.SLEEP, sleepWords, "Sleep timer", Playing.sleepAt > 0 || Playing.sleepAtEnd, Modifier.weight(1f)) { Playing.nextSleep() }
             }
+            Ui.PlayTile(KueSettings.Icons.CHEVRON, "Next episode", "", false, Modifier.fillMaxWidth()) { Playing.next() }
         }
     }
 

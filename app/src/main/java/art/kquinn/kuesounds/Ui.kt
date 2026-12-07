@@ -1220,9 +1220,26 @@ object Ui {
             S("Books", MoreIcons.BOOK, if (books.isEmpty()) "" else n(books.size)) { go(Screen.Books) },
             S("Radio", KueSettings.Icons.RADIO, "") { open(Tab.RADIO) },
         ) + (if (toCheck > 0) listOf(S("To check", KueSettings.Icons.FIX, n(toCheck), true) { go(Screen.Settings) }) else emptyList())
-        // The songs played last, newest first.
-        val recent = remember(data, Playing.currentId) {
-            data.tracks.asSequence().filter { Smart.playsOf(it.id).second > 0 }.sortedByDescending { Smart.playsOf(it.id).second }.take(12).toList()
+        // What was played last, newest first: songs, podcast episodes and books together, each with what it is (the
+        // spec's Home picture, 7 December 2026).
+        val recent = remember(data, Playing.currentId, Podcasts.episodes, Books.changes) {
+            val songs = data.tracks.asSequence().filter { Smart.playsOf(it.id).second > 0 }.sortedByDescending { Smart.playsOf(it.id).second }.take(12).toList()
+            val songCards = songs.mapIndexed { i, t ->
+                Front.Recent(Scanner.artForTrack(t), t.title, t.artist, KueSettings.Icons.MUSIC, "Song", Smart.playsOf(t.id).second) {
+                    Playing.play(songs, i); go(Screen.NowPlaying)
+                }
+            }
+            val eps = Podcasts.inProgress().take(4)
+            val epCards = eps.map { e ->
+                val show = Podcasts.showOf(e)
+                Front.Recent(e.art.ifEmpty { show?.art.orEmpty() }.ifEmpty { null }, e.title, show?.title.orEmpty(), KueSettings.Icons.MIC, "Podcast", Podcasts.lastHeard(e.id)) {
+                    Playing.playEpisodes(eps, eps.indexOf(e)); go(Screen.NowPlaying)
+                }
+            }
+            val bookCards = Books.inProgress().take(4).map { b ->
+                Front.Recent(Books.coverOf(b), b.title, b.author, MoreIcons.BOOK, if (b.audio) "Audiobook" else "Book", Books.place(b.id).at) { go(Screen.BookPage(b.id)) }
+            }
+            (songCards + epCards + bookCards).sortedByDescending { it.at }.take(14)
         }
         // Mixes made from your music.
         val mixes by androidx.compose.runtime.produceState(emptyList<Smart.Mix>(), view.songs.size) {
@@ -3891,9 +3908,10 @@ object Ui {
             // Smaller, so the cover and karaoke get the room (Kevin, 27 November 2026: "takes up too much space"): the name
             // and artist, then one row of small icons with no words (sound, up next, sleep, playlist, karaoke,
             // favourite), the slider, and the play controls.
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                Words(Playing.title, 19, bold = true)
-                Words(Playing.artist, 14, K.Soft)
+            // The name big and on the left, who it is by under it (the spec's Now Playing picture, 7 December 2026).
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Words(Playing.title, 26, bold = true)
+                Words(Playing.artist, 15, K.Soft)
                 if (Playing.problem.isNotEmpty()) Words(Playing.problem, 14, K.Accent, lines = 2)
             }
             var tool by remember { mutableStateOf("") }
@@ -3909,40 +3927,34 @@ object Ui {
                 val fav = Sync.isFavourite(Playing.currentId)
                 var adding by remember { mutableStateOf(false) }
                 if (adding) ListUi.AddBox("this song", listOf(Playing.currentId), onAdded = { say("Added to " + it) }) { adding = false }
+                // Round buttons with their names under them (the spec's Now Playing picture, 7 December 2026).
                 if (!songNow) {
-                    CastButton(44.dp, round = true)
-                    SmallIcon(KueSettings.Icons.EQUALISER, "Sound", soundOn) { tool = "sound" }
-                    if (!Playing.isRadio) SmallIcon(SongIcons.UP_NEXT, "Up next", false) { tool = "queue" }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CastButton(54.dp, round = true)
+                        Spacer(Modifier.height(4.dp))
+                        Words("Cast", 12, K.Soft)
+                    }
+                    NamedAction(KueSettings.Icons.EQUALISER, null, "Sound", soundOn) { tool = "sound" }
+                    if (!Playing.isRadio) NamedAction(SongIcons.UP_NEXT, null, "Queue", false) { tool = "queue" }
                 } else {
-                    SmallIcon(SongIcons.UP_NEXT, "Up next", false) { tool = "queue" }
-                    SmallIcon(KueSettings.Icons.PLAYLIST, "Add to a playlist", false) { adding = true }
+                    NamedAction(SongIcons.UP_NEXT, null, "Queue", false) { tool = "queue" }
+                    NamedAction(KueSettings.Icons.PLUS, null, "Add", false) { adding = true }
                     @Suppress("UNUSED_VARIABLE") val seenKaraokeButton = PlayPrefs.changes
                     val on = PlayPrefs.lyricsOnCover
-                    SmallIcon(SongIcons.KARAOKE, "Karaoke", on) {
+                    NamedAction(SongIcons.KARAOKE, null, "Karaoke", on) {
                         PlayPrefs.lyricsOnCover = !on
                         say(if (!on) "Karaoke on" else "Karaoke off")
                     }
-                    // Favourite stays on the row for one tap (Kevin, 1 December 2026). Its colour, heart and glow swap
-                    // over in 0.15s when tapped (motion 5 of the samples, Kevin 2 December 2026).
-                    val stillHeart = Motion.still()
-                    val heartSpec = if (stillHeart) androidx.compose.animation.core.snap<androidx.compose.ui.graphics.Color>() else androidx.compose.animation.core.tween(150)
-                    val heartBack by androidx.compose.animation.animateColorAsState(if (fav) K.Accent.copy(alpha = 0.16f) else K.Panel, heartSpec, label = "heartBack")
-                    val heartInk by androidx.compose.animation.animateColorAsState(if (fav) K.Accent else K.Soft, heartSpec, label = "heartInk")
-                    val heartGlow by androidx.compose.animation.core.animateFloatAsState(if (fav) 1f else 0f, if (stillHeart) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(150), label = "heartGlow")
-                    Box(
-                        Modifier.size(44.dp).border(3.dp, K.Accent.copy(alpha = 0.3f * heartGlow), CircleShape).clip(CircleShape).background(heartBack)
-                            .clickable(onClickLabel = if (fav) "Take out of favourites" else "Add to favourites") {
-                                Sync.flipFavourite(Playing.currentId)
-                                say(if (fav) "Taken out of favourites" else "Added to favourites")
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) { Sign(if (fav) Glyph.HEART_FULL else Glyph.HEART, 22.dp, heartInk) }
+                    // Favourite stays on the row for one tap (Kevin, 1 December 2026); its colours swap over in 0.15s.
+                    NamedAction(null, if (fav) Glyph.HEART_FULL else Glyph.HEART, if (fav) "Liked" else "Like", fav) {
+                        Sync.flipFavourite(Playing.currentId)
+                        say(if (fav) "Taken out of favourites" else "Added to favourites")
+                    }
                     val ctxP = LocalContext.current
                     var more by remember { mutableStateOf(false) }
                     Box {
-                        SmallIcon(KueSettings.Icons.MORE, "More for this song", more) { more = true }
-                        // The same lines as a drop-down on the right or as a sheet from the bottom, to compare (Kevin, 7
-                        // December 2026: "I'd like to see both to evaluate myself"); the last line switches between them.
+                        NamedAction(KueSettings.Icons.MORE, null, "More", more) { more = true }
+                        // The rest for this song, in a sheet up from the bottom.
                         val lines: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
                             val line = @Composable { label: String, icon: String?, glyph: Glyph?, lit: Boolean, keepOpen: Boolean, act: () -> Unit ->
                                 androidx.compose.material3.DropdownMenuItem(
@@ -4000,7 +4012,7 @@ object Ui {
                         position = (dragAt * duration).toLong()
                         dragging = false
                     },
-                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Raised),
+                    colors = SliderDefaults.colors(thumbColor = K.Accent, activeTrackColor = K.Accent, inactiveTrackColor = K.Raised),
                 )
                 Row {
                     Words(Library.clock(if (dragging) (dragAt * duration).toLong() else position), 12, K.Soft, modifier = Modifier.weight(1f))
@@ -4205,6 +4217,48 @@ object Ui {
     }
 
     /** A small round icon with no words (its name is read out by the phone's screen reader); yellow when on. */
+    @Composable
+    /**
+     * A round button with its name under it, for the player (the spec's Now Playing picture, 7 December 2026): a yellow
+     * ring and a yellow sign when on. Its colours swap over in 0.15s (motion 5 of the samples).
+     */
+    @Composable
+    internal fun NamedAction(icon: String?, glyph: Glyph?, label: String, on: Boolean, onClick: () -> Unit) {
+        val still = Motion.still()
+        val spec = if (still) androidx.compose.animation.core.snap<Color>() else androidx.compose.animation.core.tween(150)
+        val ring by androidx.compose.animation.animateColorAsState(if (on) K.Accent else K.Edge, spec, label = "ring")
+        val ink by androidx.compose.animation.animateColorAsState(if (on) K.Accent else K.Ink, spec, label = "ink")
+        val back by androidx.compose.animation.animateColorAsState(if (on) K.Accent.copy(alpha = 0.14f) else K.Panel, spec, label = "back")
+        Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = label, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(54.dp).clip(CircleShape).background(back).border(1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
+                if (icon != null) KueSettings.Icon(icon, 24.dp, ink, SongIcons.lineFor(icon, 2f)) else if (glyph != null) Sign(glyph, 24.dp, ink)
+            }
+            Spacer(Modifier.height(4.dp))
+            Words(label, 12, if (on) K.Accent else K.Soft)
+        }
+    }
+
+    /**
+     * A box for the player's settings while a book or episode plays (the spec's Now Playing picture): a sign, the
+     * setting's value in bold, and its name under it. A cyan edge when it is doing something.
+     */
+    @Composable
+    internal fun PlayTile(icon: String, value: String, label: String, lit: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+        Row(
+            modifier.height(62.dp).then(with(KueSettings) { Modifier.kueBox(look, 14.dp) })
+                .then(if (lit) Modifier.border(1.dp, K.KueBlue.copy(alpha = 0.7f), RoundedCornerShape(14.dp)) else Modifier)
+                .clickable(onClickLabel = label, onClick = onClick).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.Icon(icon, 26.dp, if (lit) K.KueBlue else K.Accent, SongIcons.lineFor(icon, 2f))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Words(value, 15, bold = true)
+                if (label.isNotEmpty()) Words(label, 11, K.Soft)
+            }
+        }
+    }
+
     @Composable
     private fun SmallIcon(icon: String, label: String, on: Boolean, size: Dp = 44.dp, onClick: () -> Unit) {
         Box(

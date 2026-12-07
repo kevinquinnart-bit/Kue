@@ -372,6 +372,9 @@ object Podcasts {
             .sortedByDescending { Sync.entries[PREFIX + "pos:" + it.id]?.at ?: 0L }
     }
 
+    /** When an episode was last listened to (0: never), so it can sit among songs and books by time. */
+    fun lastHeard(id: String): Long = Sync.entries[PREFIX + "pos:" + id]?.at ?: 0L
+
     /** The newest episodes of every followed show, newest first. */
     fun latest(limit: Int = 60): List<Episode> {
         val followedFeeds = followed().map { it.feed }.toSet()
