@@ -4216,8 +4216,6 @@ object Ui {
         }
     }
 
-    /** A small round icon with no words (its name is read out by the phone's screen reader); yellow when on. */
-    @Composable
     /**
      * A round button with its name under it, for the player (the spec's Now Playing picture, 7 December 2026): a yellow
      * ring and a yellow sign when on. Its colours swap over in 0.15s (motion 5 of the samples).
@@ -4259,6 +4257,7 @@ object Ui {
         }
     }
 
+    /** A small round icon with no words (its name is read out by the phone's screen reader); yellow when on. */
     @Composable
     private fun SmallIcon(icon: String, label: String, on: Boolean, size: Dp = 44.dp, onClick: () -> Unit) {
         Box(
