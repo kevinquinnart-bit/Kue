@@ -91,14 +91,39 @@ object BookUi {
                 else -> String.format("%,d", audio) + (if (audio == 1) " audiobook · " else " audiobooks · ") + String.format("%,d", all.size - audio) + " to read"
             }, back)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (p in listOf("Continue", "Library", "Browse")) KueSettings.SubChip(p, part == p, look, Modifier.weight(1f)) { part = p }
+                for (p in listOf("Continue", "Library", "Series", "Browse")) KueSettings.SubChip(p, part == p, look, Modifier.weight(1f)) { part = p }
             }
             if (Books.looking) Ui.Words(Books.lookingWords + "…", 13, K.KueBlue)
             Box(Modifier.weight(1f)) {
                 when (part) {
                     "Continue" -> ContinuePart(go) { scope.launch { Books.findInDrive() } }
                     "Library" -> LibraryPart(go) { scope.launch { Books.findInDrive() } }
+                    "Series" -> SeriesPart(go)
                     else -> BrowsePart(go)
+                }
+            }
+        }
+    }
+
+    /**
+     * Books by series (the spec's series support, 7 December 2026): each series with its books in order and how many
+     * are finished; a tap on a book opens it.
+     */
+    @Composable
+    private fun SeriesPart(go: (Screen) -> Unit) {
+        @Suppress("UNUSED_VARIABLE") val seen = Books.changes
+        val all = Books.allSeries()
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (all.isEmpty()) Ui.Words("No series found yet. A series is found from a book's name (\"Dune, Book 2\") or the folder its folder is in (Author › Series › Book).", 15, K.Soft, lines = 4)
+            for ((name, list) in all) {
+                val done = Books.seriesDone(list)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Ui.Words(name, 17, bold = true, modifier = Modifier.weight(1f))
+                        Ui.Words("$done of " + list.size + " finished", 12, if (done == list.size) K.KueBlue else K.Soft)
+                    }
+                    Front.Progress(if (list.isEmpty()) 0f else done.toFloat() / list.size)
+                    for (b in list) BookRow(b, go)
                 }
             }
         }
@@ -178,6 +203,12 @@ object BookUi {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Ui.Words(b.title, 15, bold = true, lines = 2)
                 Ui.Words(listOf(b.author, if (b.audio) lengthWords(b.lengthMs).ifEmpty { "Audiobook" } else kindWords(b.kind)).filter { it.isNotEmpty() }.joinToString(" · "), 12, K.Soft)
+                // The series and its number, and who reads it, when known.
+                val extra = listOfNotNull(
+                    b.series?.takeIf { it.isNotBlank() }?.let { s -> s + (b.seriesNo?.let { " #$it" } ?: "") },
+                    b.narrator?.takeIf { it.isNotBlank() }?.let { "Read by $it" },
+                )
+                if (extra.isNotEmpty()) Ui.Words(extra.joinToString(" · "), 12, K.KueBlue)
                 if (f > 0f) { Spacer(Modifier.height(4.dp)); Front.Progress(f) }
             }
             if (showPlay) {

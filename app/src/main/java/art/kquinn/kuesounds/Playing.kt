@@ -322,6 +322,14 @@ object Playing {
             .build()
     }
 
+    /** Lines episodes up after what is playing now (the Inbox's "Up next"); plays them when nothing is. */
+    fun addEpisodes(list: List<Podcasts.Episode>) {
+        val c = controller ?: return
+        if (list.isEmpty()) return
+        if (c.mediaItemCount == 0) { playEpisodes(list, 0); return }
+        c.addMediaItems(list.map { episodeItem(it) })
+    }
+
     /** Plays [list] from [start], each episode from where it was left, at the podcast speed. */
     fun playEpisodes(list: List<Podcasts.Episode>, start: Int) {
         val c = controller ?: return

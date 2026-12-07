@@ -3034,7 +3034,7 @@ object Ui {
         val shows = Podcasts.shows.associateBy { it.feed }
         Podcasts.episodes.values.asSequence().flatten().filter { Library.matches(query, it.title) }.take(30).toList()
             .forEach { e -> out += Found("Podcast episodes", e.title, shows[e.feed]?.title.orEmpty(), Glyph.PLAY, "e:" + e.id) { go(Screen.EpisodePage(e.id)) } }
-        Books.books.filter { Library.matches(query, it.title, it.author) }.take(20)
+        Books.books.filter { Library.matches(query, it.title, it.author) || Library.matches(query, it.narrator.orEmpty(), it.series.orEmpty()) }.take(20)
             .forEach { b -> out += Found("Books", b.title, b.author, Glyph.FOLDER, "b:" + b.id) { go(Screen.BookPage(b.id)) } }
         Relax.sounds.filter { Library.matches(query, it.name, it.note) }
             .forEach { so -> out += Found("Sounds", so.name, so.note.ifBlank { "Sound to relax or sleep to" }, Glyph.NOTE, "r:" + so.key) { go(Screen.Relax("relax")) } }

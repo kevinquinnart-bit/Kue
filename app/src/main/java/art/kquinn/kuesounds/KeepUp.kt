@@ -85,6 +85,8 @@ object KeepUp {
         runCatching { Sync.now() }.onFailure { Scanner.note("regular sync didn't finish: " + it.message) }
         catchUp(app, start = false)
         runCatching { Backup.ifDue() }
+        // New podcast episodes are looked for here too, so per-show downloads and notices happen with the app shut.
+        runCatching { if (Podcasts.refreshIfStale()) Podcasts.refresh() }
         if (!mayDownload(app)) return
         // Songs, then episodes, then audiobooks, within Android's ten minutes for a run.
         val until = System.currentTimeMillis() + 9 * 60_000L

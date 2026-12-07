@@ -254,21 +254,34 @@ object PodUi {
                     .filter { !Podcasts.isPlayed(it.id) && Podcasts.position(it.id) == 0L }.sortedByDescending { it.published }.take(200)
                 "upnext" -> Playing.queue().filter { !it.now && it.id.startsWith("pod:") }.mapNotNull { Podcasts.find(it.id.removePrefix("pod:")) }
                 "downloaded" -> Podcasts.saved.mapNotNull { Podcasts.find(it) }.sortedByDescending { it.published }
+                "inbox" -> Podcasts.inbox()
                 else -> emptyList()
             }
         }
         val (title, empty) = when (which) {
             "unplayed" -> "Unplayed" to "Every episode has been started or played."
             "upnext" -> "Up next" to "Play an episode from a list and the ones after it line up here."
+            "inbox" -> "Inbox" to "Nothing new in the last fortnight that hasn't been dealt with."
             else -> "Downloaded" to "Nothing on the phone yet. Open an episode and tap Save to phone."
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Heading(title + if (list.isEmpty()) "" else " · " + String.format("%,d", list.size)) }
             if (list.isEmpty()) item { Ui.Words(empty, 16, K.Soft, lines = 3) }
-            if (list.isNotEmpty() && which != "upnext") item {
+            if (list.isNotEmpty() && which != "upnext" && which != "inbox") item {
                 Ui.Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { Playing.playEpisodes(list, 0) }
             }
-            items(list, key = { which + ":" + it.id }) { e -> EpisodeRow(e, showName = true, list = list, go = go) }
+            if (which == "inbox" && list.isNotEmpty()) item { Ui.Words("New episodes to deal with: line each up, save it, or set it aside.", 13, K.Soft, lines = 2) }
+            items(list, key = { which + ":" + it.id }) { e ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EpisodeRow(e, showName = true, list = list, go = go)
+                    // The Inbox's three ways to deal with each new episode.
+                    if (which == "inbox") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) { Chip("Up next") { Playing.addEpisodes(listOf(e)); Podcasts.setAside(e.id) } }
+                        Box(Modifier.weight(1f)) { Chip(if (e.id in Podcasts.saved) "On phone" else "Save") { if (e.id !in Podcasts.saved) Podcasts.save(e) } }
+                        Box(Modifier.weight(1f)) { Chip("Set aside") { Podcasts.setAside(e.id) } }
+                    }
+                }
+            }
             item { Spacer(Modifier.height(20.dp)) }
         }
     }
@@ -459,6 +472,14 @@ object PodUi {
                     }
                 }
             }
+            // This show's own settings (the spec's per-show settings), kept in step across devices.
+            if (following) item {
+                @Suppress("UNUSED_VARIABLE") val seen = Podcasts.touches
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    KueSettings.Toggle("Save new episodes to the phone", "The newest ones, as they come out, on Wi-Fi unless changed in Settings.", Podcasts.autoSave(feed), Ui.look) { Podcasts.autoSave(feed, it) }
+                    KueSettings.Toggle("Tell me about new episodes", "A notice when a new one comes out.", Podcasts.tellNew(feed), Ui.look) { Podcasts.tellNew(feed, it) }
+                }
+            }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { Chip("All", filter == 0) { filter = 0 } }
@@ -564,7 +585,56 @@ object PodUi {
                 }
                 Ui.PlayTile(KueSettings.Icons.SLEEP, sleepWords, "Sleep timer", Playing.sleepAt > 0 || Playing.sleepAtEnd, Modifier.weight(1f)) { Playing.nextSleep() }
             }
+            // The episode's chapters and its words, when the show gives them (the spec's chapters and transcripts).
+            val e = Podcasts.find(Playing.currentId.removePrefix("pod:"))
+            val chapters by androidx.compose.runtime.produceState(emptyList<Podcasts.Chapter>(), e?.id) {
+                value = if (e == null) emptyList() else withContext(Dispatchers.IO) { Podcasts.chaptersOf(e) }
+            }
+            val words by androidx.compose.runtime.produceState(emptyList<Podcasts.Line>(), e?.id) {
+                value = if (e == null) emptyList() else withContext(Dispatchers.IO) { Podcasts.wordsOf(e) }
+            }
+            var showing by remember { mutableStateOf("") }
+            if (chapters.isNotEmpty() || words.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (chapters.isNotEmpty()) Ui.PlayTile(MoreIcons.CHAPTERS, chapters.size.toString() + " chapters", "Chapters", false, Modifier.weight(1f)) { showing = "chapters" }
+                if (words.isNotEmpty()) Ui.PlayTile(MoreIcons.TEXT, "Words", "Transcript", false, Modifier.weight(1f)) { showing = "words" }
+            }
             Ui.PlayTile(KueSettings.Icons.CHEVRON, "Next episode", "", false, Modifier.fillMaxWidth()) { Playing.next() }
+            if (showing == "chapters") Ui.HoldBox("Chapters", e?.title.orEmpty(), { showing = "" }) {
+                for (c in chapters) Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable(onClickLabel = c.title) { Playing.seekTo(c.startMs); showing = "" }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Ui.Words(c.title, 14, modifier = Modifier.weight(1f), lines = 2)
+                    Ui.Words(Library.clock(c.startMs), 12, K.Soft)
+                }
+            }
+            if (showing == "words") WordsBox(words, e?.title.orEmpty()) { showing = "" }
+        }
+    }
+
+    /**
+     * The episode's words as it plays (the spec's transcripts with tappable lines): the line being said in yellow and
+     * kept in view, a tap on any line going to it.
+     */
+    @Composable
+    private fun WordsBox(words: List<Podcasts.Line>, title: String, onClose: () -> Unit) {
+        var at by remember { androidx.compose.runtime.mutableLongStateOf(Playing.positionMs()) }
+        LaunchedEffect(Unit) { while (true) { at = Playing.positionMs(); kotlinx.coroutines.delay(400) } }
+        val now = words.indexOfLast { it.startMs <= at }.coerceAtLeast(0)
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(now) { if (words.size > 1) list.animateScrollToItem((now - 2).coerceAtLeast(0)) }
+        Ui.HoldBox("Transcript", title, onClose) {
+            LazyColumn(Modifier.fillMaxWidth().height(420.dp), state = list, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(words.size) { i ->
+                    val w = words[i]
+                    val on = i == now && words.size > 1
+                    Ui.Words(
+                        w.text, if (on) 17 else 15, if (on) K.Accent else K.Ink, bold = on, lines = 20,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Go to this line") { Playing.seekTo(w.startMs) }.padding(horizontal = 6.dp, vertical = 4.dp),
+                    )
+                }
+            }
         }
     }
 

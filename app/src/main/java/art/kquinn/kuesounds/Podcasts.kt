@@ -31,7 +31,16 @@ object Podcasts {
     data class Episode(
         val id: String, val feed: String, val title: String, val url: String, val published: Long,
         val durationSec: Long, val about: String, val art: String, val bytes: Long,
+        // Where the episode's chapters and its words are kept, when the show gives them (Podcasting 2.0's
+        // podcast:chapters and podcast:transcript). Null in episodes read before these were looked for.
+        val chapters: String? = null, val transcript: String? = null,
     )
+
+    /** One chapter of an episode: where it starts (milliseconds) and its name. */
+    data class Chapter(val startMs: Long, val title: String)
+
+    /** One line of an episode's words: when it starts and ends (milliseconds), and the words. */
+    data class Line(val startMs: Long, val endMs: Long, val text: String)
 
     /** A show found in the directory, not necessarily followed. */
     data class Found(val title: String, val author: String, val feed: String, val art: String, val genre: String)
@@ -121,13 +130,126 @@ object Podcasts {
         var failed = 0
         try {
             for (s in followed()) {
-                runCatching { read(s.feed) }.onSuccess { (show, eps) -> keep(show, eps) }.onFailure { failed++ }
+                val before = episodes[s.feed].orEmpty().map { it.id }.toSet()
+                runCatching { read(s.feed) }.onSuccess { (show, eps) ->
+                    keep(show, eps)
+                    // Episodes new since the last look (none counted the first time a show is read).
+                    val fresh = if (before.isEmpty()) emptyList() else eps.filter { it.id !in before }
+                    if (fresh.isNotEmpty()) {
+                        if (autoSave(show.feed)) fresh.take(3).forEach { save(it) }
+                        if (tellNew(show.feed)) noticeNew(show, fresh)
+                    }
+                }.onFailure { failed++ }
             }
             prefs().edit().putLong("refreshedAt", System.currentTimeMillis()).apply()
             if (failed > 0) problem = if (failed == 1) "One show couldn't be checked just now." else "$failed shows couldn't be checked just now."
         } finally {
             refreshing = false
         }
+    }
+
+    // Each show's own settings (the spec's per-show settings), kept in step across devices.
+
+    /** New episodes of this show saved to the phone as they come out. */
+    fun autoSave(feed: String): Boolean = Sync.get(PREFIX + "auto:" + feed) == "1"
+    fun autoSave(feed: String, on: Boolean) { Sync.put(PREFIX + "auto:" + feed, if (on) "1" else ""); touches++ }
+
+    /** A notice when this show has a new episode. */
+    fun tellNew(feed: String): Boolean = Sync.get(PREFIX + "tell:" + feed) == "1"
+    fun tellNew(feed: String, on: Boolean) { Sync.put(PREFIX + "tell:" + feed, if (on) "1" else ""); touches++ }
+
+    private fun noticeNew(show: Show, fresh: List<Episode>) {
+        runCatching {
+            val manager = app.getSystemService(android.app.NotificationManager::class.java) ?: return
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                manager.createNotificationChannel(android.app.NotificationChannel("episodes", "New podcast episodes", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+            }
+            val open = android.app.PendingIntent.getActivity(
+                app, show.feed.hashCode(),
+                android.content.Intent(app, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val notice = androidx.core.app.NotificationCompat.Builder(app, "episodes")
+                .setSmallIcon(R.drawable.kue_status)
+                .setColor(0xFFFFD23F.toInt())
+                .setContentTitle(show.title)
+                .setContentText(if (fresh.size == 1) fresh[0].title else fresh.size.toString() + " new episodes: " + fresh[0].title)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            manager.notify(("ep:" + show.feed).hashCode(), notice)
+        }
+    }
+
+    // The Inbox (the spec's "inbox-style triage"): new episodes of the last fortnight, not started, not played and not
+    // set aside, newest first. Each is either lined up to play, saved, or set aside.
+
+    fun inbox(): List<Episode> {
+        val followedFeeds = followed().map { it.feed }.toSet()
+        val since = System.currentTimeMillis() - 14L * 86_400_000
+        return episodes.filterKeys { it in followedFeeds }.values.flatten()
+            .filter { it.published >= since && !isPlayed(it.id) && position(it.id) == 0L && Sync.get(PREFIX + "out:" + it.id) != "1" }
+            .sortedByDescending { it.published }
+    }
+
+    fun setAside(id: String) { Sync.put(PREFIX + "out:" + id, "1"); touches++ }
+
+    // Chapters and words ------------------------------------------------------------------------
+
+    private val chapterCache = HashMap<String, List<Chapter>>()
+    private val wordsCache = HashMap<String, List<Line>>()
+
+    /** The episode's chapters from the show's chapters file (JSON). Off the main thread; empty when there are none. */
+    fun chaptersOf(e: Episode): List<Chapter> {
+        val url = e.chapters ?: return emptyList()
+        chapterCache[url]?.let { return it }
+        val list = runCatching {
+            val o = JsonParser.parseString(http.newCall(request(url, e.feed)).execute().use { it.body.string() }).asJsonObject
+            o.getAsJsonArray("chapters").mapNotNull { c ->
+                val j = c.asJsonObject
+                if (j.get("toc")?.takeIf { it.isJsonPrimitive }?.asBoolean == false) return@mapNotNull null
+                val start = j.get("startTime")?.asDouble ?: return@mapNotNull null
+                Chapter((start * 1000).toLong(), j.get("title")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty().ifEmpty { "Chapter" })
+            }.sortedBy { it.startMs }
+        }.getOrDefault(emptyList())
+        chapterCache[url] = list
+        return list
+    }
+
+    /** The episode's words, line by line with their times (WebVTT, SubRip or JSON). Off the main thread. */
+    fun wordsOf(e: Episode): List<Line> {
+        val url = e.transcript ?: return emptyList()
+        wordsCache[url]?.let { return it }
+        val text = runCatching { http.newCall(request(url, e.feed)).execute().use { it.body.string() } }.getOrDefault("")
+        val list = parseWords(text)
+        wordsCache[url] = list
+        return list
+    }
+
+    /** Reads WebVTT or SubRip cues, or a Podcasting 2.0 JSON transcript; plain text comes back as one line. */
+    fun parseWords(text: String): List<Line> {
+        val t = text.trim()
+        if (t.isEmpty()) return emptyList()
+        if (t.startsWith("{")) return runCatching {
+            JsonParser.parseString(t).asJsonObject.getAsJsonArray("segments").map { s ->
+                val o = s.asJsonObject
+                val sp = o.get("speaker")?.takeIf { it.isJsonPrimitive }?.asString
+                Line((o.get("startTime").asDouble * 1000).toLong(), (o.get("endTime").asDouble * 1000).toLong(), (if (sp.isNullOrBlank()) "" else "$sp: ") + o.get("body").asString)
+            }
+        }.getOrDefault(emptyList())
+        val time = Regex("(?:(\\d+):)?(\\d{1,2}):(\\d{2})[.,](\\d{3})\\s*-->\\s*(?:(\\d+):)?(\\d{1,2}):(\\d{2})[.,](\\d{3})")
+        fun ms(h: String, m: String, s: String, f: String) = ((h.toLongOrNull() ?: 0) * 3600 + m.toLong() * 60 + s.toLong()) * 1000 + f.toLong()
+        val out = ArrayList<Line>()
+        val blocks = t.replace("\r", "").split(Regex("\n\\s*\n"))
+        for (b in blocks) {
+            val lines = b.lines()
+            val at = lines.indexOfFirst { time.containsMatchIn(it) }
+            if (at < 0) continue
+            val g = time.find(lines[at])!!.groupValues
+            val words = lines.drop(at + 1).joinToString(" ").replace(Regex("<[^>]*>"), "").trim()
+            if (words.isNotEmpty()) out += Line(ms(g[1], g[2], g[3], g[4]), ms(g[5], g[6], g[7], g[8]), words)
+        }
+        return if (out.isEmpty()) listOf(Line(0, Long.MAX_VALUE, plain(t))) else out
     }
 
     /** Checks for new episodes when it hasn't been done for a while. */
@@ -213,8 +335,24 @@ object Podcasts {
             )
         }
 
+    /**
+     * A request for [url]. A private feed's address may carry its name and password ("https://name:password@host/...");
+     * they are sent the way private feeds ask for them (Basic sign-in), and also for the episodes on the same site.
+     */
+    fun request(url: String, feed: String = url): Request {
+        val b = Request.Builder().url(url).header("User-Agent", "KueSounds/1.0 (Android podcast player)")
+        val f = runCatching { java.net.URI(feed) }.getOrNull()
+        val u = runCatching { java.net.URI(url) }.getOrNull()
+        val info = (u?.rawUserInfo ?: f?.takeIf { it.host == u?.host }?.rawUserInfo)
+        if (!info.isNullOrEmpty()) {
+            val plain = java.net.URLDecoder.decode(info, "UTF-8")
+            b.header("Authorization", okhttp3.Credentials.basic(plain.substringBefore(':'), plain.substringAfter(':', "")))
+        }
+        return b.build()
+    }
+
     private fun get(url: String): String {
-        val req = Request.Builder().url(url).header("User-Agent", "KueSounds/1.0 (Android podcast player)").build()
+        val req = request(url)
         http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw java.io.IOException("HTTP " + r.code)
             return r.body.string()
@@ -240,6 +378,7 @@ object Podcasts {
         var inImage = false
         // The episode being read.
         var eTitle = ""; var eGuid = ""; var eUrl = ""; var eDate = 0L; var eDur = 0L; var eAbout = ""; var eArt = ""; var eBytes = 0L
+        var eChapters = ""; var eWords = ""; var eWordsRank = 0
         var event = p.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             if (event == XmlPullParser.START_TAG) {
@@ -248,6 +387,15 @@ object Podcasts {
                     name == "item" -> {
                         inItem = true
                         eTitle = ""; eGuid = ""; eUrl = ""; eDate = 0L; eDur = 0L; eAbout = ""; eArt = ""; eBytes = 0L
+                        eChapters = ""; eWords = ""; eWordsRank = 0
+                    }
+                    name == "podcast:chapters" && inItem -> eChapters = p.getAttributeValue(null, "url").orEmpty()
+                    // Several kinds may be given; timed ones (WebVTT, SubRip, JSON) are taken before plain text.
+                    name == "podcast:transcript" && inItem -> {
+                        val type = p.getAttributeValue(null, "type").orEmpty().lowercase(Locale.ROOT)
+                        val rank = when { "vtt" in type -> 4; "srt" in type || "subrip" in type -> 3; "json" in type -> 2; else -> 1 }
+                        val url = p.getAttributeValue(null, "url").orEmpty()
+                        if (url.isNotEmpty() && rank > eWordsRank) { eWords = url; eWordsRank = rank }
                     }
                     name == "image" && !inItem && p.getAttributeValue(null, "href") == null -> inImage = true
                     name == "enclosure" && inItem -> {
@@ -279,7 +427,7 @@ object Podcasts {
                     inItem = false
                     if (eUrl.isNotEmpty()) {
                         val key = eGuid.ifEmpty { eUrl }
-                        eps += Episode(hash(feed + "\n" + key), feed, eTitle.ifEmpty { "Episode" }, eUrl, eDate, eDur, plain(eAbout), eArt, eBytes)
+                        eps += Episode(hash(feed + "\n" + key), feed, eTitle.ifEmpty { "Episode" }, eUrl, eDate, eDur, plain(eAbout), eArt, eBytes, eChapters.ifEmpty { null }, eWords.ifEmpty { null })
                     }
                 }
             }
@@ -405,7 +553,7 @@ object Podcasts {
         Thread({
             val part = File(folder, e.id + ".part")
             try {
-                val req = Request.Builder().url(e.url).header("User-Agent", "KueSounds/1.0 (Android podcast player)").build()
+                val req = request(e.url, e.feed)
                 http.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) throw java.io.IOException("HTTP " + r.code)
                     val total = r.body.contentLength().takeIf { it > 0 } ?: e.bytes

@@ -38,6 +38,9 @@ object Books {
         val id: String = "", val title: String = "", val author: String = "", val kind: String = "audio", val src: String = "",
         val parts: List<Part> = emptyList(), val cover: String = "", val about: String = "", val year: String = "",
         val from: String = "", val added: Long = 0, val looked: Boolean = false,
+        // The series the book is in and its place in it, and who reads it (the spec's series and narrator, 7 December
+        // 2026). Can be missing in books kept before these were added, so they may be null.
+        val series: String? = null, val seriesNo: String? = null, val narrator: String? = null,
     ) {
         val audio: Boolean get() = kind == "audio"
         val lengthMs: Long get() = parts.sumOf { it.ms }
@@ -260,8 +263,11 @@ object Books {
             val (single, inFolders) = audio.partition { it.fileName.lowercase().endsWith(".m4b") && audio.count { o -> o.folderId == it.folderId } == 1 || it.fileName.lowercase().endsWith(".m4b") && it.durationMs > 3 * 3_600_000L }
             for (t in single) {
                 val (a, ti) = split(t.fileName)
+                val singleTitle = t.album.ifBlank { t.title }.ifBlank { ti }
+                val singleSeries = seriesFrom(singleTitle, "", "", "")
                 found += Book(
-                    id = "f:" + t.id, title = t.album.ifBlank { t.title }.ifBlank { ti }, author = t.albumArtist.ifBlank { t.artist }.ifBlank { a },
+                    series = singleSeries?.first, seriesNo = singleSeries?.second, narrator = t.composer?.trim()?.ifEmpty { null },
+                    id = "f:" + t.id, title = singleTitle, author = t.albumArtist.ifBlank { t.artist }.ifBlank { a },
                     kind = "audio", parts = listOf(Part(t.title.ifBlank { ti }, "drive:" + t.id, t.durationMs)), from = "Drive",
                     cover = Scanner.artForTrack(t)?.path.orEmpty(), year = if (t.year > 0) t.year.toString() else "",
                 )
@@ -278,8 +284,13 @@ object Books {
                 val (fa, ft) = split(f?.name.orEmpty())
                 val parentName = f?.parent?.let { byId[it] }?.name.orEmpty()
                 val author = artistTag.ifEmpty { fa }.ifEmpty { if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else "" }
+                val bookTitle = albumTag.ifEmpty { ft }.ifEmpty { "Audiobook" }
+                val ser = seriesFrom(bookTitle, f?.name.orEmpty(), parentName, author)
+                // Audiobooks usually carry the reader's name as the composer.
+                val reader = files.mapNotNull { it.composer?.trim()?.takeIf { c -> c.isNotEmpty() } }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
                 found += Book(
-                    id = "d:$folderId", title = albumTag.ifEmpty { ft }.ifEmpty { "Audiobook" }, author = author, kind = "audio",
+                    series = ser?.first, seriesNo = ser?.second?.ifEmpty { null }, narrator = reader,
+                    id = "d:$folderId", title = bookTitle, author = author, kind = "audio",
                     parts = sorted.mapIndexed { i, t -> Part(t.title.ifBlank { split(t.fileName).second }.ifBlank { "Part " + (i + 1) }, "drive:" + t.id, t.durationMs) },
                     from = "Drive", cover = sorted.firstNotNullOfOrNull { Scanner.artForTrack(it)?.path }.orEmpty(),
                     year = files.firstOrNull { it.year > 0 }?.year?.toString().orEmpty(),
@@ -299,7 +310,8 @@ object Books {
                 }
                 if ((kind == "pdf" || kind == "txt") && (fi.parent == null || fi.parent !in inBooks)) continue
                 val (a, ti) = split(fi.name)
-                found += Book(id = "e:" + fi.id, title = ti, author = a, kind = kind, src = "drive:" + fi.id, from = "Drive")
+                val ebookSeries = seriesFrom(ti, "", byId[fi.parent ?: ""]?.name.orEmpty(), a)
+                found += Book(id = "e:" + fi.id, title = ti, author = a, kind = kind, src = "drive:" + fi.id, from = "Drive", series = ebookSeries?.first, seriesNo = ebookSeries?.second?.ifEmpty { null })
             }
             // Keep what was found before (looked-up covers and details), drop Drive books no longer there.
             val before = books.associateBy { it.id }
@@ -319,6 +331,34 @@ object Books {
             lookingWords = ""
         }
     }
+
+    /**
+     * The series a book is in, and its number in it: from the title ("Dune, Book 2", "Dune #2", "Dune 2 - Messiah")
+     * or, failing that, the folder the book's folder sits in ("Author/Series/02 - Title"), when that folder isn't the
+     * author's name or a books folder. Its number from the title or the folder's own name ("02 - Title", "Book 2").
+     */
+    fun seriesFrom(title: String, folderName: String, parentName: String, author: String): Pair<String, String>? {
+        Regex("^(.+?)[,:]?\\s*(?:\\(|\\[)?\\s*(?:book|vol\\.?|volume|part|#)\\s*(\\d+)", RegexOption.IGNORE_CASE).find(title)?.let { m ->
+            val name = m.groupValues[1].trim().trimEnd(',', '-', ':', '(', '[').trim()
+            if (name.length >= 2) return name to m.groupValues[2].trimStart('0').ifEmpty { "0" }
+        }
+        Regex("\\((.+?)\\s*(?:#|,\\s*book)\\s*(\\d+)\\)", RegexOption.IGNORE_CASE).find(title)?.let { m ->
+            return m.groupValues[1].trim() to m.groupValues[2].trimStart('0').ifEmpty { "0" }
+        }
+        val parent = parentName.trim()
+        if (parent.isEmpty() || isBookFolderName(parent) || Catalogue.compact(parent) == Catalogue.compact(author)) return null
+        val no = Regex("^(?:book\\s*)?(\\d{1,3})\\b", RegexOption.IGNORE_CASE).find(folderName.trim())?.groupValues?.get(1)?.trimStart('0').orEmpty()
+        return parent to no
+    }
+
+    /** Every series with its books in order (by their number, then their year). */
+    fun allSeries(): List<Pair<String, List<Book>>> =
+        books.filter { !it.series.isNullOrBlank() }.groupBy { it.series!!.trim() }
+            .map { (name, list) -> name to list.sortedWith(compareBy({ it.seriesNo?.toIntOrNull() ?: 999 }, { it.year }, { natural(it.title) })) }
+            .sortedBy { Library.sortName(it.first) }
+
+    /** How far through a series: books finished, and how many there are. */
+    fun seriesDone(list: List<Book>): Int = list.count { place(it.id).done }
 
     /** Sorts "Chapter 2" before "Chapter 10". */
     fun natural(s: String): String = s.lowercase().replace(Regex("\\d+")) { it.value.padStart(8, '0') }

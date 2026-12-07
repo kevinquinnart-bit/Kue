@@ -240,7 +240,7 @@ object Front {
             Triple("tab:FAVOURITES", "Favourites", KueSettings.Icons.STAR),
         )
         "podcasts" -> listOf(
-            Triple("pod:shows", "Shows", KueSettings.Icons.MIC), Triple("pod:unplayed", "Unplayed", KueSettings.Icons.BOX),
+            Triple("pod:shows", "Shows", KueSettings.Icons.MIC), Triple("pod:inbox", "Inbox", MoreIcons.BELL), Triple("pod:unplayed", "Unplayed", KueSettings.Icons.BOX),
             Triple("pod:upnext", "Up next", KueSettings.Icons.PLAYLIST), Triple("pod:downloaded", "Downloaded", KueSettings.Icons.PHONE),
         )
         else -> emptyList()
