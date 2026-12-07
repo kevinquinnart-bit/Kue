@@ -82,6 +82,13 @@ class PlaybackService : MediaLibraryService() {
             // A podcast or book played again after a pause of half a minute or more goes back a little first, so the
             // thread is picked up (Settings › Playback, 10 seconds unless changed; the spec's "short rewind on resume").
             private var pausedAt = 0L
+            // The home-screen widget follows what is playing.
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                runCatching { KueWidget.show(this@PlaybackService, player.mediaMetadata.title?.toString().orEmpty(), player.mediaMetadata.artist?.toString().orEmpty(), isPlaying) }
+            }
+            override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+                runCatching { KueWidget.show(this@PlaybackService, mediaMetadata.title?.toString().orEmpty(), mediaMetadata.artist?.toString().orEmpty(), player.isPlaying) }
+            }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
                     player.pauseAtEndOfMediaItems = false

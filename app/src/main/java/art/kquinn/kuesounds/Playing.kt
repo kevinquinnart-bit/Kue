@@ -113,6 +113,7 @@ object Playing {
         c.prepare()
         c.play()
         Radio.counted(s)
+        Radio.played(s)
     }
 
     /** Stops whatever KueSounds is playing (YouTube's player is about to start). */

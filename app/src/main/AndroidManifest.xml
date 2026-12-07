@@ -131,6 +131,13 @@
 
         <!-- Hears back from the phone's installer when a newer KueSounds is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- The home-screen widget (the spec's widgets, 7 December 2026). -->
+        <receiver android:name=".KueWidget" android:exported="true" android:label="KueSounds">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/kue_widget_info" />
+        </receiver>
         <!-- Wake-up music: the screen over the lock screen, and Android's alarm, Stop, Snooze and restarts. -->
         <activity
             android:name=".WakeActivity"

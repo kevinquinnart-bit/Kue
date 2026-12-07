@@ -98,7 +98,7 @@ object OnlineUi {
         var problem by remember { mutableStateOf("") }
         val favs = remember(Sync.entries) { Radio.favourites() }
         LaunchedEffect(showing) {
-            if (showing == "FAV" || showing == "SEARCH" || showing == "MUSIC") return@LaunchedEffect
+            if (showing == "FAV" || showing == "RECENT" || showing == "SEARCH" || showing == "MUSIC") return@LaunchedEffect
             list = null
             groups = null
             problem = ""
@@ -134,7 +134,8 @@ object OnlineUi {
                 }
             }
         }
-        val shown = if (showing == "FAV") favs else list
+        val recentStations = remember(Sync.entries) { Radio.recent() }
+        val shown = if (showing == "FAV") favs else if (showing == "RECENT") recentStations else list
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Field("A station's name, or a genre", words, onDone = find) { words = it } }
             item {
@@ -142,6 +143,7 @@ object OnlineUi {
                     item { Chip("UK", showing == "GB") { showing = "GB" } }
                     item { Chip("Ireland", showing == "IE") { showing = "IE" } }
                     item { Chip("Favourites", showing == "FAV") { showing = "FAV" } }
+                    if (recentStations.isNotEmpty()) item { Chip("Played lately", showing == "RECENT") { showing = "RECENT" } }
                     item { Chip("Music", showing == "MUSIC" || showing.startsWith("T:")) { showing = "MUSIC" } }
                     item { Chip("Talk and news", showing == "TALK") { showing = "TALK" } }
                     item { Chip("Sport", showing == "SPORT") { showing = "SPORT" } }
@@ -215,6 +217,7 @@ object OnlineUi {
                 KueSettings.Icon(KueSettings.Icons.DOT, 12.dp, K.Accent, filled = true)
                 Spacer(Modifier.width(6.dp))
                 Ui.Words("Live radio", 15, K.Accent, bold = true)
+                if (RadioRecorder.busy) { Spacer(Modifier.width(10.dp)); Ui.Words("· Recording", 15, K.KueBlue, bold = true) }
             }
             Box(
                 Modifier.size(80.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (Playing.isPlaying) "Stop" else "Play") { Playing.toggle() },
@@ -223,6 +226,19 @@ object OnlineUi {
                 if (Playing.buffering) CircularProgressIndicator(color = K.Page, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
                 else Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 34.dp, K.Page)
             }
+            // Record this station, for your own listening; tap again to stop and save.
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            var tick by remember { mutableStateOf(0L) }
+            LaunchedEffect(RadioRecorder.busy) { while (RadioRecorder.busy) { tick = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+            val station = Sync.entries.let { Radio.recent().firstOrNull { "radio:" + it.id == Playing.currentId } }
+            val secs = if (RadioRecorder.busy) ((tick.coerceAtLeast(RadioRecorder.startedAt) - RadioRecorder.startedAt) / 1000) else 0
+            Ui.PlayTile(
+                KueSettings.Icons.DOT,
+                if (RadioRecorder.busy) String.format("Recording %d:%02d", secs / 60, secs % 60) else "Record",
+                if (RadioRecorder.busy) "Tap to stop and save" else "For your own listening",
+                RadioRecorder.busy, Modifier.fillMaxWidth(),
+            ) { if (RadioRecorder.busy) RadioRecorder.stop() else if (station != null) RadioRecorder.start(ctx, station) else RadioRecorder.said = "Play the station again from the list, then record." }
+            if (RadioRecorder.said.isNotEmpty()) Ui.Words(RadioRecorder.said, 13, K.Soft, lines = 3, centre = true)
         }
     }
 

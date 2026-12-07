@@ -99,6 +99,12 @@ object Radio {
     fun isFavourite(id: String): Boolean = Sync.get("radio:$id") != null
 
     fun flipFavourite(s: Station) = Sync.put("radio:" + s.id, if (isFavourite(s.id)) "" else gson.toJson(s))
+
+    /** The stations played lately, newest first (the spec's "recently played stations"), kept in step across devices. */
+    fun recent(): List<Station> = runCatching { gson.fromJson(Sync.get("radio-recent"), Array<Station>::class.java).toList() }.getOrDefault(emptyList())
+
+    fun played(s: Station) = runCatching { Sync.put("radio-recent", gson.toJson((listOf(s) + recent().filter { it.id != s.id }).take(20))) }
+
 }
 
 /**
@@ -447,4 +453,87 @@ object SpotifyLink {
     fun toggle() { remote?.playerApi?.let { if (paused) it.resume() else it.pause() } }
     fun next() { remote?.playerApi?.skipNext() }
     fun previous() { remote?.playerApi?.skipPrevious() }
+}
+
+
+/**
+ * Recording the radio station playing, for your own listening (the spec's "optional recording, where the law allows"):
+ * the station's own sound saved as it comes, in Music › KueSounds Recordings, until stopped. Stations that send their
+ * sound in pieces (HLS) can't be recorded this way and say so.
+ */
+object RadioRecorder {
+    var station by mutableStateOf("")
+        private set
+    var startedAt by mutableStateOf(0L)
+        private set
+    var said by mutableStateOf("")
+    @Volatile private var stopping = false
+    private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+
+    val busy: Boolean get() = station.isNotEmpty()
+
+    fun stop() { stopping = true }
+
+    fun start(context: Context, s: Radio.Station) {
+        if (busy) return
+        val app = context.applicationContext
+        stopping = false
+        station = s.name
+        startedAt = System.currentTimeMillis()
+        said = ""
+        Thread({
+            var written = 0L
+            var where = ""
+            try {
+                http.newCall(Request.Builder().url(s.url).header("User-Agent", "KueSounds/1.0").build()).execute().use { r ->
+                    if (!r.isSuccessful) throw java.io.IOException("HTTP " + r.code)
+                    val type = r.header("Content-Type").orEmpty().lowercase()
+                    if ("mpegurl" in type || s.url.contains(".m3u8")) throw java.io.IOException("this station sends its sound in pieces, so it can't be recorded")
+                    val ext = when { "aac" in type || "aacp" in type -> "aac"; "ogg" in type -> "ogg"; else -> "mp3" }
+                    val mime = when (ext) { "aac" -> "audio/aac"; "ogg" -> "audio/ogg"; else -> "audio/mpeg" }
+                    val name = s.name.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifEmpty { "Radio" } + " " +
+                        java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.UK).format(java.util.Date()) + "." + ext
+                    // Android 10 and later: the phone's Music folder. Before that: KueSounds' own music folder.
+                    val (out, finish) = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        val values = android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Music/KueSounds Recordings")
+                            put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                        }
+                        val uri = app.contentResolver.insert(android.provider.MediaStore.Audio.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
+                            ?: throw java.io.IOException("the phone wouldn't make the file")
+                        where = "Music › KueSounds Recordings"
+                        (app.contentResolver.openOutputStream(uri) ?: throw java.io.IOException("the file couldn't be opened")) to {
+                            app.contentResolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                            Unit
+                        }
+                    } else {
+                        val dir = java.io.File(app.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC), "KueSounds Recordings").apply { mkdirs() }
+                        where = "KueSounds' music folder"
+                        java.io.FileOutputStream(java.io.File(dir, name)) to { Unit }
+                    }
+                    out.use { o ->
+                        r.body.byteStream().use { input ->
+                            val buf = ByteArray(32 * 1024)
+                            while (!stopping) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                o.write(buf, 0, n)
+                                written += n
+                            }
+                        }
+                    }
+                    finish()
+                    said = "Saved in $where: $name"
+                    Scanner.note("radio recorded: " + written / 1024 + " KB of " + s.name)
+                }
+            } catch (x: Exception) {
+                said = "The recording stopped: " + (x.message ?: "the connection dropped")
+            } finally {
+                station = ""
+                startedAt = 0L
+            }
+        }, "kuesounds-radio-record").start()
+    }
 }

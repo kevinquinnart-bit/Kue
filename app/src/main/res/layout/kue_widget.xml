@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KueSounds' home-screen widget (the spec's widgets): what is playing or was last, play/pause, next, the sleep timer and a way into the sleep sounds. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical" android:padding="12dp" android:background="@drawable/kue_w_back">
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/w_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="CONTINUE LISTENING" android:textColor="#43D6F5" android:textSize="10sp" android:textStyle="bold" />
+        <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="KueSounds" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:maxLines="2" />
+        <TextView android:id="@+id/w_below" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="" android:textColor="#AAB4C8" android:textSize="12sp" android:maxLines="1" />
+    </LinearLayout>
+    <ImageButton android:id="@+id/w_sleep" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="6dp"
+        android:background="@drawable/kue_w_ring" android:src="@drawable/kue_w_moon" android:contentDescription="Sleep timer" />
+    <ImageButton android:id="@+id/w_play" android:layout_width="48dp" android:layout_height="48dp" android:layout_marginStart="6dp"
+        android:background="@drawable/kue_w_round" android:src="@drawable/kue_w_play" android:contentDescription="Play or pause" />
+    <ImageButton android:id="@+id/w_next" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="6dp"
+        android:background="@drawable/kue_w_ring" android:src="@drawable/kue_w_next" android:contentDescription="Next" />
+</LinearLayout>
