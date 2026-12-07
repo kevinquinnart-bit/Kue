@@ -3938,7 +3938,9 @@ object Ui {
                     var more by remember { mutableStateOf(false) }
                     Box {
                         SmallIcon(KueSettings.Icons.MORE, "More for this song", more) { more = true }
-                        DropMenu(expanded = more, onDismiss = { more = false }) {
+                        // The same lines as a drop-down on the right or as a sheet from the bottom, to compare (Kevin, 7
+                        // December 2026: "I'd like to see both to evaluate myself"); the last line switches between them.
+                        val lines: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
                             val line = @Composable { label: String, icon: String?, glyph: Glyph?, lit: Boolean, keepOpen: Boolean, act: () -> Unit ->
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = { Words(label, 15, if (lit) K.Accent else K.Ink) },
@@ -3980,7 +3982,12 @@ object Ui {
                                 line("Ringtone", KueSettings.Icons.RING, null, false, false) { action = "ring" }
                                 line("Delete file", KueSettings.Icons.BIN, null, false, false) { action = "delete" }
                             }
+                            line(if (PlayPrefs.playerMenuSheet) "Show this as a drop-down" else "Show this as a sheet from the bottom", KueSettings.Icons.MORE, null, false, false) {
+                                PlayPrefs.playerMenuSheet = !PlayPrefs.playerMenuSheet
+                            }
                         }
+                        if (PlayPrefs.changes >= 0 && PlayPrefs.playerMenuSheet) { if (more) Sheet({ more = false }) { _ -> lines() } }
+                        else DropMenu(expanded = more, onDismiss = { more = false }, content = lines)
                     }
                 }
             }

@@ -161,6 +161,11 @@ object PlayPrefs {
 
     /** Lock to portrait: KueSounds stays upright when the phone is turned (Kevin's name for it, 5 December 2026). */
     /** Text on screen can be held to select and copy (Kevin, 6 December 2026: on in every Kue app until it is finished). */
+    /** Now Playing's ⋮ as a sheet from the bottom instead of a drop-down on the right (Kevin comparing both, 7 December 2026). */
+    var playerMenuSheet: Boolean
+        get() = flag("playerMenuSheet", false)
+        set(v) = set("playerMenuSheet", v)
+
     var textGrab: Boolean
         get() = flag("textGrab", true)
         set(v) = set("textGrab", v)
