@@ -80,12 +80,9 @@ object Playing {
                 val left = sleepAt - System.currentTimeMillis()
                 c.volume = if (left < 30_000) (left / 30_000f).coerceIn(0.05f, 1f) else 1f
             }
-            if (sleepAtEnd && c != null && c.duration > 0 && c.duration - c.currentPosition < 1_500) {
-                c.pause()
-                sleepAtEnd = false
-                return
-            }
-            if (sleepAt > 0 || sleepAtEnd) clock.postDelayed(this, 1_000)
+            // The end of a chapter, episode or song is the player's own job now (see endWatch): this checked once a
+            // second and stopped a second and a half early, which a sped-up book could jump past into the next chapter.
+            if (sleepAt > 0) clock.postDelayed(this, 1_000)
         }
     }
 
@@ -147,6 +144,9 @@ object Playing {
             controller = c
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh(player)
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && sleepAtEnd) sleepAtEnd = false
+                }
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     problem = "That song won't play."
                 }
@@ -383,7 +383,7 @@ object Playing {
 
     /** Sets the sleep timer to [minutes] from now (0: off). */
     fun sleepIn(minutes: Int) {
-        sleepAtEnd = false
+        if (sleepAtEnd) { sleepAtEnd = false; endWatch(false) }
         sleepAt = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
         controller?.volume = 1f
         clock.removeCallbacks(sleepCheck)
@@ -465,6 +465,22 @@ object Playing {
         if (part in 0 until c.mediaItemCount) { c.seekTo(part, 0L); c.play() }
     }
 
+    /**
+     * Tells the player to stop at the very end of what is playing, or not. Done by the player itself, so it stops
+     * exactly at the end of the chapter, episode or song at any speed, and the next play carries on from the next one.
+     */
+    private fun endWatch(on: Boolean) {
+        val c = controller ?: return
+        val done = c.sendCustomCommand(
+            androidx.media3.session.SessionCommand(CarLibrary.SLEEP_END, android.os.Bundle.EMPTY),
+            android.os.Bundle().apply { putBoolean("on", on) },
+        )
+        done.addListener({
+            val ok = runCatching { done.get().resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS }.getOrDefault(false)
+            if (!ok) { Scanner.note("sleep at the end: the player didn't take it"); if (on) sleepAtEnd = false }
+        }, MoreExecutors.directExecutor())
+    }
+
     /** The sleep timer, along: off, 15, 30, 45, 60 minutes, the end of this episode, then off again. */
     fun nextSleep() {
         val now = System.currentTimeMillis()
@@ -478,7 +494,8 @@ object Playing {
             else -> { sleepAt = 0; sleepAtEnd = true }
         }
         clock.removeCallbacks(sleepCheck)
-        if (sleepAt > 0 || sleepAtEnd) clock.post(sleepCheck)
+        if (sleepAt > 0) clock.post(sleepCheck)
+        endWatch(sleepAtEnd)
     }
 
     /** What is lined up to play: each item's place, name and artist, and which one is playing (Up next). */
@@ -521,7 +538,8 @@ object Playing {
             else -> { sleepAt = 0; sleepAtEnd = true }
         }
         clock.removeCallbacks(sleepCheck)
-        if (sleepAt > 0 || sleepAtEnd) clock.post(sleepCheck)
+        if (sleepAt > 0) clock.post(sleepCheck)
+        endWatch(sleepAtEnd)
     }
 
     fun toggle() {

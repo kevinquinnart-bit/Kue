@@ -26,6 +26,11 @@ import kotlinx.coroutines.withContext
  * headphones are pulled out. Each song plays straight from the Drive with the current sign-in.
  */
 class PlaybackService : MediaLibraryService() {
+    companion object {
+        /** The phone's own player, for "sleep at the end of this" (CarLibrary's SLEEP_END); null when closed. */
+        @Volatile var local: ExoPlayer? = null
+    }
+
     private var session: MediaLibraryService.MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var retried = ""
@@ -70,7 +75,16 @@ class PlaybackService : MediaLibraryService() {
         // Gapless (Kevin, 30 November 2026): the next song is fetched and readied while this one plays, so it starts the
         // moment this one ends even when it comes from the Drive.
         runCatching { player.preloadConfiguration = ExoPlayer.PreloadConfiguration(30_000_000L) }
+        local = player
         player.addListener(object : Player.Listener {
+            // Sleep at the end of a chapter, episode or song: the player stopped right at the end, so the next play
+            // carries on into the next one instead of stopping again (Kevin, 7 December 2026: sleep at chapter end).
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                    player.pauseAtEndOfMediaItems = false
+                    Scanner.note("sleep: stopped at the end of " + (player.mediaMetadata.title ?: "it"))
+                }
+            }
             override fun onPlayerError(error: PlaybackException) {
                 val cause = error.cause
                 val id = player.currentMediaItem?.mediaId.orEmpty()
@@ -397,6 +411,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         Scanner.note("player closed" + (if (session?.player?.playWhenReady == true) " while playing" else ""))
         tick.removeCallbacksAndMessages(null)
+        local = null
         Sound.onChange = null
         PlayPrefs.onChange = null
         devices?.let { d -> runCatching { getSystemService(android.media.AudioManager::class.java)?.unregisterAudioDeviceCallback(d) } }

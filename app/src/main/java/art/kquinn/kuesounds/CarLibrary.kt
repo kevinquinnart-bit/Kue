@@ -121,6 +121,8 @@ class CarLibrary(private val context: Context) : MediaLibraryService.MediaLibrar
     companion object {
         const val CLOSE = "art.kquinn.kuesounds.CLOSE"
         const val OPEN_PLAYER = "art.kquinn.kuesounds.PLAYER"
+        /** Stop at the end of what is playing ("on": true) or not; KueSounds' own screen sends it. */
+        const val SLEEP_END = "art.kquinn.kuesounds.SLEEP_END"
     }
 
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
@@ -133,6 +135,7 @@ class CarLibrary(private val context: Context) : MediaLibraryService.MediaLibrar
         val commands = androidx.media3.session.SessionCommands.Builder()
             .addSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.commands)
             .add(androidx.media3.session.SessionCommand(CLOSE, android.os.Bundle.EMPTY))
+            .add(androidx.media3.session.SessionCommand(SLEEP_END, android.os.Bundle.EMPTY))
             .build()
         return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
             .setAvailableSessionCommands(commands)
@@ -146,6 +149,16 @@ class CarLibrary(private val context: Context) : MediaLibraryService.MediaLibrar
             session.player.stop()
             session.player.clearMediaItems()
             return com.google.common.util.concurrent.Futures.immediateFuture(androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS))
+        }
+        if (customCommand.customAction == SLEEP_END) {
+            // The player itself stops at the very end of the chapter, episode or song, whatever the speed, and with
+            // no part of the next one heard. Not while casting: the TV plays on.
+            val on = args.getBoolean("on")
+            val p = PlaybackService.local
+            p?.pauseAtEndOfMediaItems = on
+            return com.google.common.util.concurrent.Futures.immediateFuture(
+                androidx.media3.session.SessionResult(if (p != null) androidx.media3.session.SessionResult.RESULT_SUCCESS else androidx.media3.session.SessionResult.RESULT_ERROR_UNKNOWN),
+            )
         }
         return super.onCustomCommand(session, controller, customCommand, args)
     }
