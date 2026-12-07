@@ -176,8 +176,10 @@ object KueSettings {
         val gap = 0f
         val closeSize by animateFloatAsState(if (scrolled) 36f else 44f, tween(220), label = "headerClose")
         androidx.compose.runtime.DisposableEffect(window) { onDispose { window?.decorView?.animate()?.cancel(); window?.decorView?.translationY = 0f } }
+        // In the same box as the bar along the bottom: its colour and its edge (Kevin, 7 December 2026: "match box style").
         Column(
             Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp)).background(look.panel).border(1.dp, edgeColour(look), RoundedCornerShape(16.dp))
                 .pointerInput(window) {
                     val page = window?.decorView
                     val closeAt = 120.dp.toPx()
@@ -207,7 +209,7 @@ object KueSettings {
             Box(Modifier.fillMaxWidth().height(HANDLE_STRIP), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(look.soft().copy(alpha = 0.6f)))
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = TITLE_ROW).padding(vertical = gap.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().heightIn(min = TITLE_ROW).padding(start = 8.dp, end = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
                 Text(
                     title, color = look.ink, fontSize = textSize.sp, fontFamily = look.font, fontWeight = FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 56.dp),

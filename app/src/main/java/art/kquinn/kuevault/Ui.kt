@@ -167,7 +167,11 @@ internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable
             else pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f))
         },
     )
-    Column(Modifier.fillMaxWidth().graphicsLayer { translationY = pull.value * 0.5f }.then(drag).padding(horizontal = 16.dp)) {
+    // In one box, the same on every Kue page (Kevin, 7 December 2026: "match box style").
+    Column(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp).graphicsLayer { translationY = pull.value * 0.5f }
+            .clip(RoundedCornerShape(16.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(16.dp)).then(drag).padding(horizontal = 8.dp, vertical = 0.dp),
+    ) {
         val stretch = (pull.value / closeAt).coerceIn(0f, 1f)
         Box(
             Modifier.fillMaxWidth().height(KueSettings.HANDLE_STRIP)
@@ -176,7 +180,7 @@ internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable
         ) {
             if (onBack != null) Box(Modifier.size(width = (44 + 20 * stretch).dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(if (stretch >= 1f) K.Accent else K.Soft.copy(alpha = 0.6f)))
         }
-        Box(Modifier.fillMaxWidth().height(KueSettings.TITLE_ROW), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(KueSettings.TITLE_ROW).padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Text(
                 text, modifier = Modifier.padding(horizontal = 56.dp), color = K.Ink, fontSize = KueSettings.TITLE_SP.sp, fontFamily = K.Poppins,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
