@@ -4354,7 +4354,7 @@ object Ui {
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Cover(byId[q.id]?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) } ?: Playing.artwork, Modifier.size(56.dp), corner = 10.dp, glyphSize = 24.dp, glyph = Glyph.NOTE)
+                            Cover(byId[q.id]?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) }, Modifier.size(56.dp), corner = 10.dp, glyphSize = 24.dp, glyph = Glyph.NOTE)
                             Column(Modifier.weight(1f)) {
                                 Words("Playing now", 12, K.Accent, bold = true)
                                 Words(q.title, 15, K.Ink, bold = true)
