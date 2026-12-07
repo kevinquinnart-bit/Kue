@@ -44,8 +44,11 @@ object Relax {
 
     fun sound(key: String) = sounds.firstOrNull { it.key == key }
 
-    /** A ready mix: its name, the line under it, and each sound's loudness (0 to 1). */
-    class Mix(val name: String, val below: String, val icon: String, val parts: Map<String, Float>)
+    /**
+     * A mix: its name, the line under it, each sound's loudness (0 to 1) and, for your own mixes, where each sits from
+     * left (-1) to right (1); a sound not in [pans] sits in the middle.
+     */
+    class Mix(val name: String, val below: String, val icon: String, val parts: Map<String, Float>, val pans: Map<String, Float> = emptyMap())
 
     val sleepMixes = listOf(
         Mix("Rain on the window", "Steady rain", MoreIcons.RAIN, mapOf("rain" to 0.8f, "brown" to 0.25f)),
@@ -93,17 +96,21 @@ object Relax {
     fun init(context: Context) { if (!::app.isInitialized) app = context.applicationContext }
     private fun prefs() = app.getSharedPreferences("relax", Context.MODE_PRIVATE)
 
+    // Kept as "name|rain=0.8@-0.3,wind=0.25@0", the number after @ being left (-1) to right (1). Mixes kept before
+    // there was a left and right have no @, and sit in the middle.
     fun ownMixes(): List<Mix> {
         if (!::app.isInitialized) return emptyList()
         return prefs().getStringSet("mixes", emptySet()).orEmpty().mapNotNull { line ->
             val name = line.substringBefore('|')
-            val parts = line.substringAfter('|').split(',').mapNotNull { p -> p.substringBefore('=').takeIf { it.isNotEmpty() }?.let { it to (p.substringAfter('=').toFloatOrNull() ?: 0f) } }.toMap()
-            if (parts.isEmpty()) null else Mix(name, parts.keys.mapNotNull { sound(it)?.name }.joinToString(" · "), MoreIcons.HEADPHONES, parts)
+            val bits = line.substringAfter('|').split(',').filter { it.substringBefore('=').isNotEmpty() }
+            val parts = bits.associate { p -> p.substringBefore('=') to (p.substringAfter('=').substringBefore('@').toFloatOrNull() ?: 0f) }
+            val pans = bits.associate { p -> p.substringBefore('=') to (p.substringAfter('@', "0").toFloatOrNull() ?: 0f) }
+            if (parts.isEmpty()) null else Mix(name, parts.keys.mapNotNull { sound(it)?.name }.joinToString(" · "), MoreIcons.HEADPHONES, parts, pans)
         }.sortedBy { it.name }
     }
 
-    fun saveMix(name: String, parts: Map<String, Float>) {
-        val line = name.replace('|', ' ') + "|" + parts.filterValues { it > 0f }.entries.joinToString(",") { it.key + "=" + it.value }
+    fun saveMix(name: String, parts: Map<String, Float>, pans: Map<String, Float> = emptyMap()) {
+        val line = name.replace('|', ' ') + "|" + parts.filterValues { it > 0f }.entries.joinToString(",") { it.key + "=" + it.value + "@" + (pans[it.key] ?: 0f) }
         val set = prefs().getStringSet("mixes", emptySet()).orEmpty().filter { it.substringBefore('|') != name }.toSet() + line
         prefs().edit().putStringSet("mixes", set).apply()
     }
@@ -119,26 +126,31 @@ object Relax {
     private const val FADE = 2
 
     /** The loop file for a mix, drawn the first time it is wanted (a second or two), then kept. */
-    fun fileFor(parts: Map<String, Float>): File {
+    fun fileFor(parts: Map<String, Float>, pans: Map<String, Float> = emptyMap()): File {
         val keep = parts.filterValues { it > 0.01f }.toSortedMap()
-        val name = keep.entries.joinToString("_") { it.key + (it.value * 100).toInt() }.ifEmpty { "quiet100" }
+        val side = keep.keys.associateWith { (((pans[it] ?: 0f).coerceIn(-1f, 1f)) * 100).toInt() }
+        val name = keep.entries.joinToString("_") { it.key + (it.value * 100).toInt() + (side[it.key]?.takeIf { s -> s != 0 }?.let { s -> "p$s" } ?: "") }.ifEmpty { "quiet100" }
         val dir = File(app.filesDir, "relax").apply { mkdirs() }
         val f = File(dir, "$name.wav")
         if (f.exists() && f.length() > 44) return f
         // Only the last 8 mixes kept, about 10 MB each.
         dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(7)?.forEach { it.delete() }
-        render(keep, f)
+        render(keep, side.mapValues { it.value / 100f }, f)
         return f
     }
 
-    private fun render(parts: Map<String, Float>, out: File) {
+    private fun render(parts: Map<String, Float>, pans: Map<String, Float>, out: File) {
         val n = RATE * (SECONDS + FADE)
         val left = FloatArray(n)
         val right = FloatArray(n)
         for ((key, level) in parts) {
             if (level <= 0f || key == "quiet") continue
             val (l, r) = layer(key, n, Random(key.hashCode()))
-            for (i in 0 until n) { left[i] += l[i] * level; right[i] += r[i] * level }
+            // Moved to the left turns the right side down, and the other way round; the middle leaves both as they are.
+            val pan = pans[key] ?: 0f
+            val lg = level * (if (pan > 0f) 1f - pan else 1f)
+            val rg = level * (if (pan < 0f) 1f + pan else 1f)
+            for (i in 0 until n) { left[i] += l[i] * lg; right[i] += r[i] * rg }
         }
         // The last two seconds blended into the first two, so the minute loops with no seam.
         val loop = RATE * SECONDS

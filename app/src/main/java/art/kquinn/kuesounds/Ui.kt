@@ -184,6 +184,8 @@ sealed class Screen {
     data object Stats : Screen()
     /** Sleep, Relax, Focus or Meditation ([part]). */
     data class Relax(val part: String) : Screen()
+    /** Making your own mix of sounds; [name]: one of your mixes to change, or blank for a new one. */
+    data class RelaxMix(val part: String, val name: String) : Screen()
     data object WakeUp : Screen()
     data object Car : Screen()
     /** Find a song by words remembered from it. */
@@ -800,6 +802,7 @@ object Ui {
                     is Screen.Reader -> BookUi.Reader(s.id, s.aloud, back)
                     Screen.Stats -> StatsUi.Page(back, go)
                     is Screen.Relax -> RelaxUi.Page(s.part, back, go)
+                    is Screen.RelaxMix -> RelaxUi.MixPage(s.part, s.name, back)
                     Screen.WakeUp -> AlarmUi.Page(back)
                     Screen.Car -> CarUi.Page(back, go)
                     Screen.LyricsFind -> LyricsFindUi.Page(back, go)
@@ -3982,12 +3985,9 @@ object Ui {
                                 line("Ringtone", KueSettings.Icons.RING, null, false, false) { action = "ring" }
                                 line("Delete file", KueSettings.Icons.BIN, null, false, false) { action = "delete" }
                             }
-                            line(if (PlayPrefs.playerMenuSheet) "Show this as a drop-down" else "Show this as a sheet from the bottom", KueSettings.Icons.MORE, null, false, false) {
-                                PlayPrefs.playerMenuSheet = !PlayPrefs.playerMenuSheet
-                            }
                         }
-                        if (PlayPrefs.changes >= 0 && PlayPrefs.playerMenuSheet) { if (more) Sheet({ more = false }) { _ -> lines() } }
-                        else DropMenu(expanded = more, onDismiss = { more = false }, content = lines)
+                        // A sheet up from the bottom (Kevin, 7 December 2026, after trying both: "Bottom up is better").
+                        if (more) Sheet({ more = false }) { _ -> lines() }
                     }
                 }
             }
@@ -5225,7 +5225,7 @@ object Ui {
 
             // 1. Account
             // Sign-ins and keys for outside services live here, apart from the everyday settings (Kevin, 26 November 2026).
-            KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", Google.email.ifBlank { "Signed in" } + " · Spotify · AI key · Discogs · AcoustID", open == "account", look, { toggle("account") }) {
+            KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", Google.email.ifBlank { "Signed in" }, open == "account", look, { toggle("account") }) {
                 KueSettings.Fact("Google account", Google.email.ifBlank { "Signed in" }, look)
                 KueSettings.Note("Your password and sign-in are kept by Google, not KueSounds.", look)
                 KueSettings.Section("Spotify", sectionOpen("account|Spotify"), look, { flip("account|Spotify") }) {
@@ -5289,8 +5289,8 @@ object Ui {
                 // December 2026: "KueSounds" didn't say what the section does).
                 KueSettings.Icons.MUSIC, "Music and playback",
                 count(data.tracks.size, "song") + " · " + when {
-                    view.leftToFix > 0 || noCoverCount == 0 -> String.format("%,d", view.leftToFix) + " albums to fix"
-                    else -> String.format("%,d", noCoverCount) + if (noCoverCount == 1) " album with no cover" else " albums with no cover"
+                    view.leftToFix > 0 || noCoverCount == 0 -> String.format("%,d", view.leftToFix) + " to fix"
+                    else -> String.format("%,d", noCoverCount) + " with no cover"
                 },
                 open == "app", look, { toggle("app") },
             ) {
@@ -5376,7 +5376,7 @@ object Ui {
             // 3. Look and feel
             KueSettings.Group(
                 KueSettings.Icons.LOOK, "Look and feel",
-                "Text size " + (KueSettings.textStep + 1) + " of 5" + (if (KueSettings.contrast) " · stronger contrast" else "") + (if (PlayPrefs.glass > 0) " · glass look" else ""),
+                "Text " + (KueSettings.textStep + 1) + " of 5" + (if (KueSettings.contrast) " · contrast" else "") + (if (PlayPrefs.glass > 0) " · glass" else ""),
                 open == "look", look, { toggle("look") },
             ) {
                 // Kevin, 5 December 2026: "Add in glass effect", marked at the top of Look and feel. KueTV's three steps.
@@ -5408,7 +5408,7 @@ object Ui {
 
             // 4. Notifications
             val on = Fixer.noticesOn
-            KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Progress in the pull-down: " + if (on) "on" else "off", open == "notices", look, { toggle("notices") }) {
+            KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Progress: " + if (on) "on" else "off", open == "notices", look, { toggle("notices") }) {
                 KueSettings.Toggle(
                     "Progress in the pull-down",
                     "Shows how looking through your music, saving to the phone and fixing the files are going, while KueSounds is closed.",
