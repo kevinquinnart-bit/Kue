@@ -924,9 +924,11 @@ object Ui {
         val own = remember { androidx.compose.animation.core.Animatable(0f) }
         val pull = page ?: own
         val closeAt = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
+        // In the same box as the bar along the bottom: its colour and its edge (Kevin, 7 December 2026: "match box style").
         Column(
             Modifier.fillMaxWidth()
                 .graphicsLayer { translationY = if (page != null) 0f else own.value * 0.5f }
+                .clip(RoundedCornerShape(16.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(16.dp))
                 .draggable(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { d -> scope.launch { pull.snapTo((pull.value + d).coerceAtLeast(0f)) } },
@@ -945,7 +947,7 @@ object Ui {
             ) {
                 Box(Modifier.size(width = (44 + 20 * stretch).dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(if (stretch >= 1f) K.Accent else K.Soft.copy(alpha = 0.6f)))
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = KueSettings.TITLE_ROW), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().heightIn(min = KueSettings.TITLE_ROW).padding(start = 8.dp, end = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
                 Column(Modifier.padding(horizontal = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Words(title, KueSettings.TITLE_SP, bold = true, lines = 1, centre = true)
                     if (line.isNotEmpty()) Words(line, 13, K.Soft, lines = 1, centre = true)
@@ -1660,7 +1662,7 @@ object Ui {
                         trailingIcon = { if (Playing.shuffle) Words("Turn off", 12, K.Soft) },
                         onClick = { menu = false; if (Playing.shuffle) Playing.flipShuffle() else here?.invoke() },
                     )
-                    androidx.compose.material3.HorizontalDivider(color = K.Edge)
+                    // No lines in a drop-down (Kevin, 7 December 2026); the headings part the groups.
                 }
                 if (tab == Tab.PLAYLISTS) {
                     // Were buttons on the page (Kevin, 5 December 2026: "options from here", as a drop down).
@@ -1688,7 +1690,7 @@ object Ui {
                         leadingIcon = { KueSettings.Icon(if (kept) KueSettings.Icons.TICK else KueSettings.Icons.PHONE, 20.dp, if (kept) K.Accent else K.Ink, 2f) },
                         onClick = { menu = false; Offline.setKeepAll(ctx, !kept) },
                     )
-                    androidx.compose.material3.HorizontalDivider(color = K.Edge)
+                    // No lines in a drop-down (Kevin, 7 December 2026); the headings part the groups.
                 }
                 androidx.compose.material3.DropdownMenuItem(
                     modifier = arrive(), text = { Words("Search", 15) },
