@@ -142,7 +142,8 @@ object Playing {
             .buildAsync()
         future.addListener({
             connecting = false
-            val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+            // A link that fails is written in the report, so a player that won't start can be seen there.
+            val c = runCatching { future.get() }.onFailure { Scanner.note("player link failed: " + it.javaClass.simpleName + " " + (it.message ?: "")) }.getOrNull() ?: return@addListener
             controller = c
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh(player)

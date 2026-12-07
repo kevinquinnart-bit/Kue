@@ -124,13 +124,20 @@ class CarLibrary(private val context: Context) : MediaLibraryService.MediaLibrar
     }
 
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-        val base = super.onConnect(session, controller)
-        if (!base.isAccepted) return base
+        // Since Media3 1.11 an app that answers connections itself is given read-only access by the default answer, so
+        // 0.1.291 (which answered to add the notice's Close button) left KueSounds' own screen unable to play or move on
+        // (Kevin, 7 December 2026: "can't open player"). KueSounds itself and the notice get full use, plus Close; anyone
+        // else gets what they had before.
+        val own = controller.packageName == context.packageName || session.isMediaNotificationController(controller)
+        if (!own) return super.onConnect(session, controller)
         val commands = androidx.media3.session.SessionCommands.Builder()
-            .addSessionCommands(base.availableSessionCommands.commands)
+            .addSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.commands)
             .add(androidx.media3.session.SessionCommand(CLOSE, android.os.Bundle.EMPTY))
             .build()
-        return MediaSession.ConnectionResult.accept(commands, base.availablePlayerCommands)
+        return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            .setAvailableSessionCommands(commands)
+            .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+            .build()
     }
 
     override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: androidx.media3.session.SessionCommand, args: android.os.Bundle): ListenableFuture<androidx.media3.session.SessionResult> {
