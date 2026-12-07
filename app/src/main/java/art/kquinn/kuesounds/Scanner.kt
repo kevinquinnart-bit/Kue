@@ -52,6 +52,8 @@ object Scanner {
         val lookedUp: Int = 0,
     ) {
         val byKey: Map<String, Album> by lazy { albums.associateBy { it.key } }
+        /** The album each song is on, by the song's id. */
+        val albumOfSong: Map<String, Album> by lazy { albums.flatMap { al -> al.tracks.map { it.id to al } }.toMap() }
     }
 
     /**
@@ -1866,6 +1868,10 @@ object Scanner {
     }
 
     fun artForTrack(t: Track): File? = data.art[Library.albumKey(Library.albumArtistOf(t), t.album)]?.let { File(it) }?.takeIf { it.exists() }
+        // A song on an album of several artists (a soundtrack with no album artist) is grouped under "Various artists",
+        // and its album's cover is kept under that name, not the song's own artist: so a song row showed no cover while
+        // its album had one (Kevin, 7 December 2026: A Million Dreams, from The Greatest Showman).
+        ?: view.albumOfSong[t.id]?.let { data.art[it.key] }?.let { File(it) }?.takeIf { it.exists() }
 
     /**
      * A song file read in pieces straight from the Drive, for the phone's own details reader. Pieces of
