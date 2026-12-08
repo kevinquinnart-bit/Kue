@@ -144,12 +144,24 @@ object Sound {
         /** The parametric equaliser instead of the bars: [peaks] shape the sound. */
         val parametric: Boolean = false,
         val peaks: List<Peak> = startPeaks,
+        /**
+         * Voice boost, 0 to 100 (the spec's "voice boost made for speech", 8 December 2026): voices lifted where the
+         * ear picks out words, low rumble taken down, and loud and quiet stretches evened out.
+         */
+        val voiceBoost: Int = 0,
     ) {
+        /** Whether anything shapes the sound: the equaliser, or voice boost. */
+        val shaping: Boolean get() = eqOn || voiceBoost > 0
         /** The ten bands as they play now. */
         val levels: List<Float> get() = if (!eqOn) List(10) { 0f } else if (parametric) bands.map { peaksAt(it.toDouble(), peaks) } else if (preset == OWN) own else spread(presets[preset].db.toList())
 
         /** The gain at [hz] as it plays now, in decibels. */
-        fun gain(hz: Double): Float = if (!eqOn) 0f else if (parametric) peaksAt(hz, peaks) else gainAt(hz, levels)
+        fun gain(hz: Double): Float {
+            val eq = if (!eqOn) 0f else if (parametric) peaksAt(hz, peaks) else gainAt(hz, levels)
+            if (voiceBoost <= 0) return eq
+            val v = voiceBoost.coerceIn(0, 100) / 100f
+            return (eq + peaksAt(hz, listOf(Peak(2_500, 6f * v, 2f), Peak(70, -6f * v, 1.6f)))).coerceIn(-RANGE, RANGE)
+        }
     }
 
     private lateinit var app: Context
@@ -184,6 +196,7 @@ object Sound {
             skipSilence = p.getBoolean(k + "skip", false),
             followKind = p.getBoolean(k + "follow", false),
             parametric = p.getBoolean(k + "param", false),
+            voiceBoost = p.getInt(k + "voice", 0),
             peaks = peaksFrom(p.getString(k + "peaks", null)) ?: startPeaks,
         )
     }
@@ -200,6 +213,7 @@ object Sound {
             putBoolean(k + "skip", profile.skipSilence)
             putBoolean(k + "follow", profile.followKind)
             putBoolean(k + "param", profile.parametric)
+            putInt(k + "voice", profile.voiceBoost)
             putString(k + "peaks", peaksText(profile.peaks))
             putBoolean(k + "presets2", true)
         }.apply()
@@ -268,10 +282,10 @@ object Sound {
                             val top = if (b == pitches.lastIndex) 20_000f else kotlin.math.sqrt(pitches[b].toFloat() * pitches[b + 1])
                             eqs.setBand(b, android.media.audiofx.DynamicsProcessing.EqBand(true, top, p.gain(pitches[b].toDouble())))
                         }
-                        eqs.isEnabled = p.eqOn
+                        eqs.isEnabled = p.shaping
                         d.setPreEqByChannelIndex(ch, eqs)
                     }
-                    d.enabled = p.eqOn
+                    d.enabled = p.shaping
                 }
             }
             eq?.let { e ->
@@ -282,7 +296,7 @@ object Sound {
                         val mb = (p.gain(hz) * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt())
                         e.setBandLevel(b.toShort(), mb.toShort())
                     }
-                    e.enabled = p.eqOn
+                    e.enabled = p.shaping
                 }
             }
             bass?.let { b -> runCatching { if (b.strengthSupported) b.setStrength((p.bass * 10).toShort()); b.enabled = p.bass > 0 } }

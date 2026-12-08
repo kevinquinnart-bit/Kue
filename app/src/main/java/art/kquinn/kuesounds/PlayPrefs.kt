@@ -144,6 +144,14 @@ object PlayPrefs {
         get() = number("crossfadeSec", 0)
         set(v) = set("crossfadeSec", v)
 
+    /**
+     * 3D sound (the spec's "surround, binaural and 3D sound", 8 December 2026): on phones that have spatial audio, the
+     * sound is placed around the head in headphones. On unless turned off; the phone's own setting must be on too.
+     */
+    var spatial: Boolean
+        get() = flag("spatial", true)
+        set(v) = set("spatial", v)
+
     /** Crossfade between two songs of the same album too (off: an album plays straight through, as made). */
     var crossfadeAlbum: Boolean
         get() = flag("crossfadeAlbum", false)

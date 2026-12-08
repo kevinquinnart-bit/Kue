@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
  * Smart playlists with rules (the spec's feature list, 8 December 2026): a list of songs that keeps itself up to date
@@ -42,8 +43,49 @@ object SmartLists {
      *  genre, artist, yearFrom, yearTo, tag, longerMin, shorterMin. */
     data class Rule(val kind: String = "", val value: String = "")
 
-    /** A smart playlist: its rules (all must fit, or any when [any]), how it's ordered and how many at most. */
-    data class List(val id: String = "", val name: String = "", val rules: kotlin.collections.List<Rule> = emptyList(), val any: Boolean = false, val order: String = "random", val most: Int = 100)
+    /**
+     * A smart playlist: of songs, podcast episodes or books ([kind]: "songs", "episodes", "books"; 8 December 2026,
+     * the spec's "smart playlists and filters across types"), its rules (all must fit, or any when [any]), how it's
+     * ordered and how many at most.
+     */
+    data class List(val id: String = "", val name: String = "", val rules: kotlin.collections.List<Rule> = emptyList(), val any: Boolean = false, val order: String = "random", val most: Int = 100, val kind: String = "songs")
+
+    val TYPES = listOf("songs" to "Songs", "episodes" to "Podcast episodes", "books" to "Books")
+
+    /** Rules that need no value: they are either true of a thing or not. */
+    val NO_VALUE = setOf("favourite", "notPlayed", "onPhone", "started", "notFinished", "audiobook", "ebook")
+
+    val EPISODE_KINDS = listOf(
+        "show" to "Show's name has the words",
+        "words" to "Episode's name has the words",
+        "notPlayed" to "Not played",
+        "started" to "Started, not finished",
+        "onPhone" to "Saved on the phone",
+        "newDays" to "Out in the last (days)",
+        "longerMin" to "Longer than (minutes)",
+        "shorterMin" to "Shorter than (minutes)",
+        "tag" to "Tagged",
+    )
+
+    val BOOK_KINDS = listOf(
+        "author" to "Author has the words",
+        "narrator" to "Read by",
+        "series" to "Series has the words",
+        "started" to "Started, not finished",
+        "notFinished" to "Not finished",
+        "audiobook" to "Audiobooks only",
+        "ebook" to "Ebooks only",
+        "addedDays" to "Added in the last (days)",
+        "tag" to "Tagged",
+    )
+
+    fun kindsFor(type: String) = when (type) { "episodes" -> EPISODE_KINDS; "books" -> BOOK_KINDS; else -> KINDS }
+
+    fun ordersFor(type: String) = when (type) {
+        "episodes" -> listOf("newest" to "Newest first", "oldest" to "Oldest first", "random" to "Shuffled", "name" to "By name")
+        "books" -> listOf("lastPlayed" to "Played last", "newest" to "Added last", "name" to "By name", "random" to "Shuffled")
+        else -> ORDERS
+    }
 
     private const val PREFIX = "smart:"
     private val gson = Gson()
@@ -69,7 +111,7 @@ object SmartLists {
 
     fun all(): kotlin.collections.List<List> = Sync.entries.filter { it.key.startsWith(PREFIX) && it.value.value.isNotEmpty() }
         .mapNotNull { runCatching { gson.fromJson(it.value.value, List::class.java) }.getOrNull() }
-        .map { it.copy(rules = it.rules ?: emptyList(), name = it.name ?: "", order = it.order ?: "random") }
+        .map { it.copy(rules = it.rules ?: emptyList(), name = it.name ?: "", order = it.order ?: "random", kind = it.kind ?: "songs") }
         .sortedBy { it.name.lowercase(Locale.ROOT) }
 
     fun get(id: String): List? = all().firstOrNull { it.id == id }
@@ -122,10 +164,85 @@ object SmartLists {
         return ordered.take(l.most.coerceIn(1, 5000))
     }
 
+    private fun has(text: String?, r: Rule) = r.value.isNotBlank() && text.orEmpty().contains(r.value.trim(), ignoreCase = true)
+
+    private fun fitsEpisode(e: Podcasts.Episode, r: Rule, now: Long): Boolean {
+        val n = r.value.trim().toLongOrNull() ?: 0L
+        return when (r.kind) {
+            "show" -> has(Podcasts.showOf(e)?.title, r)
+            "words" -> has(e.title, r)
+            "notPlayed" -> !Podcasts.isPlayed(e.id)
+            "started" -> !Podcasts.isPlayed(e.id) && Podcasts.position(e.id) > 0
+            "onPhone" -> e.id in Podcasts.saved
+            // Feeds give the time out in milliseconds.
+            "newDays" -> now - e.published <= n * 86_400_000L
+            "longerMin" -> e.durationSec > n * 60
+            "shorterMin" -> e.durationSec in 1 until n * 60
+            "tag" -> r.value.isNotBlank() && Tags.of("pod:" + e.id).any { it.equals(r.value.trim(), ignoreCase = true) }
+            else -> true
+        }
+    }
+
+    /** The episodes [l] holds now, from the shows followed, in its order. */
+    fun episodes(l: List): kotlin.collections.List<Podcasts.Episode> {
+        val now = System.currentTimeMillis()
+        val picked = Podcasts.episodes.values.flatten().distinctBy { it.id }.filter { e ->
+            if (l.rules.isEmpty()) true else if (l.any) l.rules.any { fitsEpisode(e, it, now) } else l.rules.all { fitsEpisode(e, it, now) }
+        }
+        val ordered = when (l.order) {
+            "oldest" -> picked.sortedBy { it.published }
+            "random" -> picked.shuffled(java.util.Random(l.id.hashCode().toLong() + now / 3_600_000L))
+            "name" -> picked.sortedBy { it.title.lowercase(Locale.ROOT) }
+            else -> picked.sortedByDescending { it.published }
+        }
+        return ordered.take(l.most.coerceIn(1, 5000))
+    }
+
+    private fun fitsBook(b: Books.Book, r: Rule, now: Long): Boolean {
+        val n = r.value.trim().toLongOrNull() ?: 0L
+        val p = Books.place(b.id)
+        return when (r.kind) {
+            "author" -> has(b.author, r)
+            "narrator" -> has(b.narrator, r)
+            "series" -> has(b.series, r)
+            "started" -> p.at > 0 && !p.done
+            "notFinished" -> !p.done
+            "audiobook" -> b.audio
+            "ebook" -> !b.audio
+            "addedDays" -> b.added > 0 && now - b.added <= n * 86_400_000L
+            "tag" -> r.value.isNotBlank() && Tags.of("book:" + b.id).any { it.equals(r.value.trim(), ignoreCase = true) }
+            else -> true
+        }
+    }
+
+    /** The books [l] holds now, in its order. */
+    fun books(l: List): kotlin.collections.List<Books.Book> {
+        val now = System.currentTimeMillis()
+        val picked = Books.books.filter { b ->
+            if (l.rules.isEmpty()) true else if (l.any) l.rules.any { fitsBook(b, it, now) } else l.rules.all { fitsBook(b, it, now) }
+        }
+        val ordered = when (l.order) {
+            "lastPlayed" -> picked.sortedByDescending { Books.place(it.id).at }
+            "newest" -> picked.sortedByDescending { it.added }
+            "random" -> picked.shuffled(java.util.Random(l.id.hashCode().toLong() + now / 3_600_000L))
+            else -> picked.sortedBy { Library.sortName(it.title) }
+        }
+        return ordered.take(l.most.coerceIn(1, 5000))
+    }
+
+    /** How many things [l] holds now, whatever its kind. */
+    fun count(l: List): Int = when (l.kind) { "episodes" -> episodes(l).size; "books" -> books(l).size; else -> songs(l).size }
+
+    fun unit(l: List, n: Int): String = n.toString() + " " + when (l.kind) {
+        "episodes" -> if (n == 1) "episode" else "episodes"
+        "books" -> if (n == 1) "book" else "books"
+        else -> if (n == 1) "song" else "songs"
+    }
+
     /** The rules in a line, for under its name. */
-    fun words(l: List): String = if (l.rules.isEmpty()) "Every song" else l.rules.joinToString(if (l.any) " or " else " · ") { r ->
-        val k = KINDS.firstOrNull { it.first == r.kind }?.second?.substringBefore(" (") ?: r.kind
-        if (r.kind == "favourite") k else "$k " + r.value
+    fun words(l: List): String = if (l.rules.isEmpty()) "Every " + (if (l.kind == "songs") "song" else if (l.kind == "books") "book" else "episode") else l.rules.joinToString(if (l.any) " or " else " · ") { r ->
+        val k = kindsFor(l.kind).firstOrNull { it.first == r.kind }?.second?.substringBefore(" (") ?: r.kind
+        if (r.kind in NO_VALUE) k else "$k " + r.value
     }
 }
 
@@ -184,6 +301,57 @@ object Clips {
             (if (link.isNotBlank()) "\n" + link else "")
     }
 
+    /**
+     * The clip as a sound file of its own (8 December 2026, the spec's "making and sharing clips"): cut from the
+     * episode, from the copy on the phone when there is one, else from the show's own address, and made into an AAC
+     * (.m4a) file that plays anywhere. Waits until done; throws when it can't be made.
+     */
+    suspend fun soundFile(context: android.content.Context, c: Clip, e: Podcasts.Episode): java.io.File {
+        val dir = java.io.File(context.cacheDir, "clips").apply { mkdirs() }
+        val safe = c.title.filter { it.isLetterOrDigit() || it == ' ' || it == '-' }.trim().take(60).ifEmpty { "Clip" }
+        val out = java.io.File(dir, safe + " " + clock(c.startMs).replace(':', '.') + ".m4a")
+        if (out.exists() && out.length() > 0) return out
+        val source = Podcasts.fileFor(e)?.let { android.net.Uri.fromFile(it) } ?: android.net.Uri.parse(e.url)
+        val thread = android.os.HandlerThread("clip").apply { start() }
+        try {
+            val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+            android.os.Handler(thread.looper).post {
+                val transformer = androidx.media3.transformer.Transformer.Builder(context.applicationContext)
+                    .setLooper(thread.looper)
+                    .setAudioMimeType(androidx.media3.common.MimeTypes.AUDIO_AAC)
+                    .addListener(object : androidx.media3.transformer.Transformer.Listener {
+                        override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult) { done.complete(Unit) }
+                        override fun onError(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult, exportException: androidx.media3.transformer.ExportException) {
+                            done.completeExceptionally(exportException)
+                        }
+                    })
+                    .build()
+                val item = androidx.media3.common.MediaItem.Builder().setUri(source)
+                    .setClippingConfiguration(androidx.media3.common.MediaItem.ClippingConfiguration.Builder().setStartPositionMs(c.startMs).setEndPositionMs(c.endMs).build())
+                    .build()
+                runCatching { transformer.start(androidx.media3.transformer.EditedMediaItem.Builder(item).setRemoveVideo(true).build(), out.path) }
+                    .onFailure { done.completeExceptionally(it) }
+            }
+            done.await()
+            if (!out.exists() || out.length() == 0L) throw java.io.IOException("the clip came out empty")
+            return out
+        } catch (t: Throwable) {
+            out.delete()
+            throw t
+        } finally {
+            thread.quitSafely()
+        }
+    }
+
+    /** Sends the clip's sound file to the app chosen. */
+    fun shareFile(context: android.content.Context, c: Clip, file: java.io.File) {
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("audio/mp4")
+            .putExtra(android.content.Intent.EXTRA_STREAM, uri).putExtra(android.content.Intent.EXTRA_TEXT, shareText(c))
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(android.content.Intent.createChooser(send, "Share this clip").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     fun share(context: android.content.Context, c: Clip) {
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, shareText(c))
         context.startActivity(android.content.Intent.createChooser(send, "Share this clip").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -203,7 +371,7 @@ object ExtrasUi {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             KueSettings.GroupLabel("Smart playlists", look)
             for (l in lists) Front.LinkRow(KueSettings.Icons.PLAYLIST, l.name.ifBlank { "Smart playlist" }, SmartLists.words(l)) { go(Screen.SmartList(l.id)) }
-            Front.LinkRow(KueSettings.Icons.PLUS, "Make a smart playlist", "Songs picked by rules: stars, plays, kind, year, tags…") { go(Screen.SmartEdit("")) }
+            Front.LinkRow(KueSettings.Icons.PLUS, "Make a smart playlist", "Songs, episodes or books picked by rules") { go(Screen.SmartEdit("")) }
         }
     }
 
@@ -212,16 +380,59 @@ object ExtrasUi {
     fun SmartPage(id: String, back: () -> Unit, go: (Screen) -> Unit) {
         @Suppress("UNUSED_VARIABLE") val seen = Sync.entries
         val l = SmartLists.get(id)
-        val songs = remember(l, Scanner.data) { if (l == null) emptyList() else SmartLists.songs(l) }
+        val songs = remember(l, Scanner.data) { if (l == null || l.kind != "songs") emptyList() else SmartLists.songs(l) }
+        val eps = remember(l, Podcasts.episodes, Podcasts.saved) { if (l == null || l.kind != "episodes") emptyList() else SmartLists.episodes(l) }
+        val bks = remember(l, Books.books) { if (l == null || l.kind != "books") emptyList() else SmartLists.books(l) }
+        val n = songs.size + eps.size + bks.size
         LazyColumn(with(Ui) { Modifier.fillMaxSize().pullToClose(back) }.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 Spacer(Modifier.height(6.dp))
-                Ui.PageTop(l?.name ?: "Smart playlist", songs.size.toString() + if (songs.size == 1) " song" else " songs", back) {
+                Ui.PageTop(l?.name ?: "Smart playlist", if (l == null) "" else SmartLists.unit(l, n), back) {
                     Ui.IconCircle("Change the rules", 44.dp, icon = KueSettings.Icons.EDIT) { go(Screen.SmartEdit(id)) }
                 }
             }
             if (l == null) { item { Ui.Words("This smart playlist isn't here any more.", 15, K.Soft) }; return@LazyColumn }
             item { Ui.Words(SmartLists.words(l), 13, K.Soft, lines = 4) }
+            // Podcast episodes: play them in order, or one.
+            if (l.kind == "episodes") {
+                if (eps.isNotEmpty()) item { Ui.Button("Play", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { Playing.playEpisodes(eps, 0); go(Screen.NowPlaying) } }
+                else item { Ui.Words("No episodes fit these rules yet.", 15, K.Soft) }
+                items(eps.size) { i ->
+                    val e = eps[i]
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable { Playing.playEpisodes(eps, i); go(Screen.NowPlaying) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Ui.Words(e.title, 15, bold = true, lines = 2)
+                            Ui.Words(Podcasts.showOf(e)?.title.orEmpty(), 12, K.Soft)
+                        }
+                        if (e.id in Podcasts.saved) Ui.Words("On phone", 11, K.Accent)
+                    }
+                }
+                item { Spacer(Modifier.height(90.dp)) }
+                return@LazyColumn
+            }
+            // Books: each opens its page.
+            if (l.kind == "books") {
+                if (bks.isEmpty()) item { Ui.Words("No books fit these rules yet.", 15, K.Soft) }
+                items(bks.size) { i ->
+                    val b = bks[i]
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable { go(Screen.BookPage(b.id)) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Ui.Words(b.title, 15, bold = true, lines = 2)
+                            Ui.Words(b.author, 12, K.Soft)
+                        }
+                        val p = Books.place(b.id)
+                        if (p.done) Ui.Words("Finished", 11, K.Soft) else if (p.at > 0) Ui.Words("Started", 11, K.Accent)
+                    }
+                }
+                item { Spacer(Modifier.height(90.dp)) }
+                return@LazyColumn
+            }
             if (songs.isNotEmpty()) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Ui.Button("Play", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(songs, 0); go(Screen.NowPlaying) }
@@ -249,24 +460,34 @@ object ExtrasUi {
     /** Making or changing a smart playlist: its name, its rules, all or any, the order and how many. */
     @Composable
     fun SmartEditPage(id: String, back: () -> Unit, go: (Screen) -> Unit) {
-        val old = remember(id) { if (id.isBlank()) null else SmartLists.get(id) }
+        // A blank id, or "new:" and a kind ("new:episodes", from Podcasts), makes a new one.
+        val old = remember(id) { if (id.isBlank() || id.startsWith("new:")) null else SmartLists.get(id) }
+        var type by remember(id) { mutableStateOf(old?.kind ?: id.removePrefix("new:").takeIf { t -> SmartLists.TYPES.any { it.first == t } } ?: "songs") }
         var name by remember(id) { mutableStateOf(old?.name.orEmpty()) }
         val rules = remember(id) { mutableStateListOf<SmartLists.Rule>().apply { old?.rules?.let { addAll(it) } } }
         var any by remember(id) { mutableStateOf(old?.any ?: false) }
-        var order by remember(id) { mutableStateOf(old?.order ?: "random") }
+        var order by remember(id) { mutableStateOf(old?.order ?: SmartLists.ordersFor(type).first().first) }
         var most by remember(id) { mutableStateOf(old?.most ?: 100) }
         var adding by remember { mutableStateOf(false) }
-        val draft = SmartLists.List(old?.id ?: "", name, rules.toList(), any, order, most)
-        val count = remember(rules.toList(), any, order, most, Scanner.data) { SmartLists.songs(draft.copy(id = draft.id.ifEmpty { "draft" })).size }
+        val draft = SmartLists.List(old?.id ?: "", name, rules.toList(), any, order, most, type)
+        val count = remember(rules.toList(), any, order, most, type, Scanner.data, Podcasts.episodes, Books.books) { SmartLists.count(draft.copy(id = draft.id.ifEmpty { "draft" })) }
         LazyColumn(with(Ui) { Modifier.fillMaxSize().pullToClose(back) }.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Spacer(Modifier.height(6.dp)); Ui.PageTop(if (old == null) "New smart playlist" else "Change smart playlist", "$count songs fit now", back) }
+            item { Spacer(Modifier.height(6.dp)); Ui.PageTop(if (old == null) "New smart playlist" else "Change smart playlist", SmartLists.unit(draft, count) + " fit now", back) }
+            // What it holds: chosen when it is made.
+            if (old == null) item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((k, w) in SmartLists.TYPES) KueSettings.SubChip(w, type == k, look) {
+                        if (type != k) { type = k; rules.clear(); order = SmartLists.ordersFor(k).first().first }
+                    }
+                }
+            }
             item { Ui.Words("Its name", 13, K.Soft); Ui.EditField(name) { name = it } }
             item { KueSettings.GroupLabel("Rules", look) }
             for ((i, r) in rules.withIndex()) item(key = "rule$i") {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Ui.Words(SmartLists.KINDS.firstOrNull { it.first == r.kind }?.second ?: r.kind, 14, bold = true)
-                        if (r.kind != "favourite") Ui.EditField(r.value) { v -> rules[i] = r.copy(value = v) }
+                        Ui.Words(SmartLists.kindsFor(type).firstOrNull { it.first == r.kind }?.second ?: r.kind, 14, bold = true)
+                        if (r.kind !in SmartLists.NO_VALUE) Ui.EditField(r.value) { v -> rules[i] = r.copy(value = v) }
                     }
                     Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Take this rule out") { rules.removeAt(i) }, contentAlignment = Alignment.Center) {
                         KueSettings.Icon(KueSettings.Icons.BIN, 18.dp, K.Soft, 2f)
@@ -276,7 +497,7 @@ object ExtrasUi {
             item {
                 if (!adding) Ui.Button("Add a rule", main = false, modifier = Modifier.fillMaxWidth()) { adding = true }
                 else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((k, words) in SmartLists.KINDS) Row(
+                    for ((k, words) in SmartLists.kindsFor(type)) Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(K.Raised).clickable { rules += SmartLists.Rule(k, ""); adding = false }.padding(12.dp),
                     ) { Ui.Words(words, 14) }
                 }
@@ -290,7 +511,7 @@ object ExtrasUi {
             item { KueSettings.GroupLabel("Order", look) }
             item {
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(SmartLists.ORDERS) { (k, w) -> KueSettings.SubChip(w, order == k, look) { order = k } }
+                    items(SmartLists.ordersFor(type)) { (k, w) -> KueSettings.SubChip(w, order == k, look) { order = k } }
                 }
             }
             item {
@@ -409,7 +630,21 @@ object ExtrasUi {
                 Ui.Button("Save", modifier = Modifier.weight(1f)) { Clips.save(clip()); said = "Saved to Your clips, on Podcasts." }
                 Ui.Button("Share", main = false, modifier = Modifier.weight(1f)) { Clips.share(ctx, clip()) }
             }
-            if (said.isNotEmpty()) Ui.Words(said, 13, K.Accent)
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            var making by remember { mutableStateOf(false) }
+            Ui.Button(if (making) "Making the sound file…" else "Share as a sound file", main = false, modifier = Modifier.fillMaxWidth()) {
+                if (making) return@Button
+                making = true
+                said = ""
+                val c = clip()
+                scope.launch {
+                    runCatching { Clips.soundFile(ctx, c, e) }
+                        .onSuccess { Clips.shareFile(ctx, c, it) }
+                        .onFailure { said = "The sound file couldn't be made: " + (it.message ?: it.javaClass.simpleName) }
+                    making = false
+                }
+            }
+            if (said.isNotEmpty()) Ui.Words(said, 13, K.Accent, lines = 3)
         }
     }
 
@@ -419,8 +654,12 @@ object ExtrasUi {
         @Suppress("UNUSED_VARIABLE") val seen = Sync.entries
         val ctx = LocalContext.current
         val list = Clips.all()
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        var making by remember { mutableStateOf("") }
+        var problem by remember { mutableStateOf("") }
         LazyColumn(with(Ui) { Modifier.fillMaxSize().pullToClose(back) }.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Spacer(Modifier.height(6.dp)); Ui.PageTop("Your clips", list.size.toString() + if (list.size == 1) " clip" else " clips", back) }
+            if (problem.isNotEmpty()) item { Ui.Words(problem, 13, K.Accent, lines = 3) }
             if (list.isEmpty()) item { Ui.Words("No clips yet. While an episode plays, tap Make a clip under the player.", 15, K.Soft, lines = 3) }
             items(list, key = { it.id }) { c ->
                 val e = Podcasts.find(c.episode)
@@ -431,6 +670,17 @@ object ExtrasUi {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (e != null) Box(Modifier.weight(1f)) { KueSettings.SubChip("Play", true, look) { Playing.playClip(e, c.startMs, c.endMs); go(Screen.NowPlaying) } }
                         Box(Modifier.weight(1f)) { KueSettings.SubChip("Share", false, look) { Clips.share(ctx, c) } }
+                        if (e != null) Box(Modifier.weight(1f)) {
+                            KueSettings.SubChip(if (making == c.id) "Making…" else "Sound file", false, look) {
+                                if (making.isNotEmpty()) return@SubChip
+                                making = c.id
+                                scope.launch {
+                                    runCatching { Clips.soundFile(ctx, c, e) }.onSuccess { Clips.shareFile(ctx, c, it) }
+                                        .onFailure { problem = "The sound file couldn't be made: " + (it.message ?: it.javaClass.simpleName) }
+                                    making = ""
+                                }
+                            }
+                        }
                         Box(Modifier.weight(1f)) { KueSettings.SubChip("Delete", false, look) { Clips.forget(c.id) } }
                     }
                 }

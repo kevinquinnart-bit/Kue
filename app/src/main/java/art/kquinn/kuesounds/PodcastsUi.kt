@@ -179,6 +179,7 @@ object PodUi {
                     item { Chip("Bring in shows from another app") { bringIn.launch(arrayOf("*/*")) } }
                     item { Chip("Save shows as a file") { sendOut.launch("KueSounds podcasts.opml") } }
                     item { Chip("Your clips") { go(Screen.Clips) } }
+                    item { Chip("Make a smart list") { go(Screen.SmartEdit("new:episodes")) } }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }

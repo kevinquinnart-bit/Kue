@@ -146,8 +146,12 @@ class PlaybackService : MediaLibraryService() {
         listenForCrossfade(player, sources)
         // Settings › KueSounds › Playing: pausing for other apps, even loudness (Kevin, 25 November 2026).
         val prefsApply = {
-            player.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), PlayPrefs.audioFocus)
-            Leveller.on = PlayPrefs.evenLoudness && Sound.kindOf(player.currentMediaItem?.mediaId.orEmpty()) == Sound.Kind.MUSIC
+            player.setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .setSpatializationBehavior(if (PlayPrefs.spatial) C.SPATIALIZATION_BEHAVIOR_AUTO else C.SPATIALIZATION_BEHAVIOR_NEVER).build(),
+                PlayPrefs.audioFocus,
+            )
+            Leveller.on = levelling(player.currentMediaItem?.mediaId.orEmpty())
         }
         prefsApply()
         PlayPrefs.onChange = { prefsApply() }
@@ -204,6 +208,10 @@ class PlaybackService : MediaLibraryService() {
         })
     }
 
+    /** Evening out loud and quiet: songs with Even loudness on; episodes, books and radio with voice boost on. */
+    private fun levelling(id: String): Boolean =
+        if (Sound.kindOf(id) == Sound.Kind.MUSIC) PlayPrefs.evenLoudness else Sound.profile(Sound.Kind.PODCASTS).voiceBoost > 0
+
     private var effects: Sound.Effects? = null
     /** Puts the sound settings on again (after a song's kind of music is found). */
     private var soundAgain: (() -> Unit)? = null
@@ -248,6 +256,7 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
             effects?.apply(p)
+            Leveller.on = levelling(id)
             player.skipSilenceEnabled = kind == Sound.Kind.PODCASTS && p.skipSilence
         }
         val make = { session: Int ->

@@ -4815,7 +4815,25 @@ object Ui {
             KueSettings.Toggle("Even loudness", "Quiet songs brought up and loud ones down to the same level, so the volume needn't be touched between them.", PlayPrefs.evenLoudness, look) { PlayPrefs.evenLoudness = it }
         }
         if (kind == Sound.Kind.PODCASTS) {
+            // Voice boost (the spec's feature list, 8 December 2026).
+            extra("Voice boost", p.voiceBoost) { p.copy(voiceBoost = it) }
+            KueSettings.Note("Voices clearer, rumble down, loud and quiet evened out. For episodes, books and radio.", look)
             KueSettings.Toggle("Skip silences", "Gaps in an episode are skipped over, so it takes less time.", p.skipSilence, look) { on -> Sound.change(kind) { it.copy(skipSilence = on) } }
+        }
+        // 3D sound (the spec's "surround, binaural and 3D sound", 8 December 2026): the phone's own spatial audio.
+        if (kind == Sound.Kind.MUSIC) {
+            @Suppress("UNUSED_VARIABLE") val seen3d = PlayPrefs.changes
+            val ctx3d = LocalContext.current
+            val has3d = remember {
+                android.os.Build.VERSION.SDK_INT >= 32 && runCatching {
+                    ctx3d.getSystemService(android.media.AudioManager::class.java).spatializer.immersiveAudioLevel != android.media.Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE
+                }.getOrDefault(false)
+            }
+            KueSettings.Toggle(
+                "3D sound in headphones",
+                if (has3d) "Places the sound around your head. The phone's own Spatial audio setting must be on too." else "This phone doesn't have 3D sound, so this changes nothing on it.",
+                PlayPrefs.spatial, look,
+            ) { PlayPrefs.spatial = it }
         }
         Button("Reset", main = false, modifier = Modifier.fillMaxWidth()) { Sound.save(kind, Sound.Profile()) }
         if (Sound.missing.isNotEmpty()) KueSettings.Note("This phone doesn't have " + Sound.missing.joinToString(", ") + ", so those don't change anything.", look)
