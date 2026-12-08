@@ -82,7 +82,7 @@ object BookUi {
     fun Home(back: () -> Unit, go: (Screen) -> Unit) {
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) { if (Books.books.none { it.from == "Drive" } && Scanner.data.tracks.isNotEmpty()) Books.findInDrive() }
-        val all = Books.books
+        val all = Books.shelf
         val audio = all.count { it.audio }
         var part by rememberSaveable { mutableStateOf(if (Books.inProgress().isEmpty()) "Library" else "Continue") }
         Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -148,9 +148,9 @@ object BookUi {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (going.isEmpty()) Ui.Words("Nothing started yet. Pick a book from Library or Browse.", 15, K.Soft, lines = 3)
             for (b in going) BookRow(b, go, showPlay = true)
-            val markCount = Books.books.sumOf { Books.marksOf(it.id).size }
+            val markCount = Books.shelf.sumOf { Books.marksOf(it.id).size }
             Front.LinkRow(MoreIcons.BOOKMARK, "My bookmarks", if (markCount == 0) "None yet" else String.format("%,d", markCount)) { showMarks = !showMarks }
-            if (showMarks) for (b in Books.books) for (m in Books.marksOf(b.id)) MarkRow(b, m, go)
+            if (showMarks) for (b in Books.shelf) for (m in Books.marksOf(b.id)) MarkRow(b, m, go)
             val done = Books.finishedBooks()
             Front.LinkRow(MoreIcons.HISTORY, "Finished", if (done.isEmpty()) "None yet" else String.format("%,d", done.size)) { showDone = !showDone }
             if (showDone) for (b in done) BookRow(b, go)
@@ -162,7 +162,7 @@ object BookUi {
     @Composable
     private fun LibraryPart(go: (Screen) -> Unit, again: () -> Unit) {
         var show by rememberSaveable { mutableStateOf("All") }
-        val list = Books.books.filter { show == "All" || (show == "Audiobooks") == it.audio }.sortedBy { Library.sortName(it.title) }
+        val list = Books.shelf.filter { show == "All" || (show == "Audiobooks") == it.audio }.sortedBy { Library.sortName(it.title) }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (p in listOf("All", "Audiobooks", "Ebooks")) KueSettings.SubChip(p, show == p, look) { show = p }

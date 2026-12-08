@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
             if ("music" in Google.partsOf(who)) Scanner.scan()
             if ("books" in Google.partsOf(who)) runCatching { Books.findInDrive() }
             if ("podcasts" in Google.partsOf(who)) runCatching { Podcasts.fromDrive() }
+            if ("recordings" in Google.partsOf(who)) runCatching { Recordings.fromAccounts() }
         }
     }
 

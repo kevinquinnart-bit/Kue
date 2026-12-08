@@ -175,7 +175,7 @@ object Google {
     // found in one are remembered with their account, so playing, saving and reading them uses that account's pass.
 
     /** The parts of KueSounds another account can be used for. */
-    val PARTS = listOf("music" to "Music", "books" to "Books", "podcasts" to "Podcasts")
+    val PARTS = listOf("music" to "Music", "books" to "Books", "podcasts" to "Podcasts", "recordings" to "Recordings")
 
     private val others = HashMap<String, Pass>()
 

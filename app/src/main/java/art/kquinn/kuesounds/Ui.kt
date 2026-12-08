@@ -1223,7 +1223,7 @@ object Ui {
         val newEpisodes = remember(Podcasts.shows, Podcasts.episodes) { Podcasts.shows.sumOf { Podcasts.unplayedCount(it.feed) } }
         val toCheck = remember(data, view) { Scanner.left(view, data).total }
         @Suppress("UNUSED_VARIABLE") val seenBooks = Books.changes
-        val books = Books.books
+        val books = Books.shelf
         val music = Tab.entries.firstOrNull { it.name == PlayPrefs.startPart && it in musicViews && it != Tab.PLAYLISTS && it != Tab.FAVOURITES && it != Tab.ALBUMS } ?: Tab.SONGS
         fun S(name: String, icon: String, line: String, warn: Boolean = false, go: () -> Unit) = Front.Spot(name, icon, line, warn, emptyList(), go)
         // The parts as small pills (Kevin, 6 December 2026, from his draft): Music holds songs, albums, artists, playlists
@@ -5449,7 +5449,7 @@ object Ui {
                     val lookScope = rememberCoroutineScope()
                     Button("Look through every account again", main = false, modifier = Modifier.fillMaxWidth()) {
                         Scanner.scan()
-                        lookScope.launch(Dispatchers.IO) { runCatching { Books.findInDrive() }; runCatching { Podcasts.refresh() } }
+                        lookScope.launch(Dispatchers.IO) { runCatching { Books.findInDrive() }; runCatching { Recordings.fromAccounts() }; runCatching { Podcasts.refresh() } }
                     }
                 }
                 // Other Google accounts, each for the parts ticked for it (Books for now), read only.
@@ -5477,6 +5477,7 @@ object Ui {
                                             when (key) {
                                                 "music" -> Scanner.scan()
                                                 "books" -> Books.findInDrive()
+                                                "recordings" -> Recordings.fromAccounts()
                                                 else -> { Podcasts.fromDrive() }
                                             }
                                         }
@@ -5509,6 +5510,7 @@ object Ui {
                                             when (key) {
                                                 "music" -> Scanner.scan()
                                                 "books" -> Books.findInDrive()
+                                                "recordings" -> Recordings.fromAccounts()
                                                 else -> { Podcasts.fromDrive() }
                                             }
                                         }
@@ -5542,6 +5544,7 @@ object Ui {
                                             when (key) {
                                                 "music" -> Scanner.scan()
                                                 "books" -> Books.findInDrive()
+                                                "recordings" -> Recordings.fromAccounts()
                                                 else -> { Podcasts.fromDrive() }
                                             }
                                         }
@@ -5578,6 +5581,7 @@ object Ui {
                                             when (key) {
                                                 "music" -> Scanner.scan()
                                                 "books" -> Books.findInDrive()
+                                                "recordings" -> Recordings.fromAccounts()
                                                 else -> { Podcasts.fromDrive() }
                                             }
                                         }

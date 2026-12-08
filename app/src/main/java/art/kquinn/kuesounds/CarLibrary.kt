@@ -74,7 +74,7 @@ class CarLibrary(private val context: Context) : MediaLibraryService.MediaLibrar
             )
             parent == "fav" -> favourites().map { song("fav", it) }
             // Audiobooks, the one being listened to first; each carries on where it was left (30 November 2026).
-            parent == "books" -> (Books.inProgress().filter { it.audio } + Books.books.filter { it.audio }.sortedBy { Library.sortName(it.title) }).distinctBy { it.id }.map { b ->
+            parent == "books" -> (Books.inProgress().filter { it.audio } + Books.shelf.filter { it.audio }.sortedBy { Library.sortName(it.title) }).distinctBy { it.id }.map { b ->
                 MediaItem.Builder().setMediaId("carbook|" + b.id).setMediaMetadata(
                     MediaMetadata.Builder().setTitle(b.title).setArtist(b.author).setSubtitle((Books.progress(b) * 100).toInt().toString() + "% heard")
                         .setArtworkUri((Books.coverOf(b) as? File)?.let { shared(it) } ?: (Books.coverOf(b) as? String)?.let { Uri.parse(it) })
