@@ -35,6 +35,40 @@ object Sound {
     /** The most each band goes up or down, in decibels. */
     const val RANGE = 12f
 
+    /**
+     * One point of the parametric equaliser (the spec's "parametric equaliser", 8 December 2026): the pitch it is
+     * centred on in hertz, how far up or down in decibels, and how wide in octaves (the width at half its height).
+     */
+    data class Peak(val hz: Int = 1_000, val gain: Float = 0f, val width: Float = 1f)
+
+    /** The points a parametric equaliser starts with: low, low middle, middle, presence and air, all flat. */
+    val startPeaks = listOf(Peak(80, 0f, 1.5f), Peak(300, 0f, 1.5f), Peak(1_000, 0f, 1.5f), Peak(3_500, 0f, 1.5f), Peak(10_000, 0f, 1.5f))
+
+    /** The lowest and highest pitch a point can be set to. */
+    const val LOW_HZ = 20
+    const val HIGH_HZ = 20_000
+
+    /** The gain the parametric points give at [hz]: each point a bell on the ear's scale, added together. */
+    fun peaksAt(hz: Double, peaks: List<Peak>): Float {
+        var sum = 0.0
+        for (k in peaks) {
+            if (k.gain == 0f) continue
+            val octaves = kotlin.math.ln(hz / k.hz) / kotlin.math.ln(2.0)
+            val sigma = (k.width.coerceIn(0.1f, 6f) / 2.355).toDouble()
+            sum += k.gain * kotlin.math.exp(-0.5 * (octaves / sigma) * (octaves / sigma))
+        }
+        return sum.toFloat().coerceIn(-RANGE, RANGE)
+    }
+
+    /** Third-octave pitches the sound is shaped at on Android 9 and later, fine enough for a narrow parametric point. */
+    val fine = intArrayOf(20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1_000, 1_250, 1_600, 2_000, 2_500, 3_150, 4_000, 5_000, 6_300, 8_000, 10_000, 12_500, 16_000)
+
+    private fun peaksText(peaks: List<Peak>) = peaks.joinToString(";") { it.hz.toString() + ":" + it.gain + ":" + it.width }
+    private fun peaksFrom(text: String?): List<Peak>? = text?.takeIf { it.isNotBlank() }?.split(';')?.mapNotNull { one ->
+        val f = one.split(':')
+        if (f.size != 3) null else runCatching { Peak(f[0].toInt().coerceIn(LOW_HZ, HIGH_HZ), f[1].toFloat().coerceIn(-RANGE, RANGE), f[2].toFloat().coerceIn(0.1f, 6f)) }.getOrNull()
+    }
+
     class Preset(val name: String, val db: FloatArray)
 
     val presets = listOf(
@@ -86,7 +120,7 @@ object Sound {
     fun forKind(p: Profile, kind: String): Profile {
         if (!p.followKind) return p
         val preset = presetFor(kind) ?: return p
-        return p.copy(eqOn = true, preset = preset)
+        return p.copy(eqOn = true, preset = preset, parametric = false)
     }
 
     /** The setting the playing song took by its kind, for the screen ("Soul and R&B, for Soul"); "" when none. */
@@ -107,9 +141,15 @@ object Sound {
         val skipSilence: Boolean = false,
         /** Music: each song takes the setting made for its kind of music as it comes on. */
         val followKind: Boolean = false,
+        /** The parametric equaliser instead of the bars: [peaks] shape the sound. */
+        val parametric: Boolean = false,
+        val peaks: List<Peak> = startPeaks,
     ) {
         /** The ten bands as they play now. */
-        val levels: List<Float> get() = if (!eqOn) List(10) { 0f } else if (preset == OWN) own else spread(presets[preset].db.toList())
+        val levels: List<Float> get() = if (!eqOn) List(10) { 0f } else if (parametric) bands.map { peaksAt(it.toDouble(), peaks) } else if (preset == OWN) own else spread(presets[preset].db.toList())
+
+        /** The gain at [hz] as it plays now, in decibels. */
+        fun gain(hz: Double): Float = if (!eqOn) 0f else if (parametric) peaksAt(hz, peaks) else gainAt(hz, levels)
     }
 
     private lateinit var app: Context
@@ -143,6 +183,8 @@ object Sound {
             louder = p.getInt(k + "louder", 0),
             skipSilence = p.getBoolean(k + "skip", false),
             followKind = p.getBoolean(k + "follow", false),
+            parametric = p.getBoolean(k + "param", false),
+            peaks = peaksFrom(p.getString(k + "peaks", null)) ?: startPeaks,
         )
     }
 
@@ -157,6 +199,8 @@ object Sound {
             putInt(k + "louder", profile.louder)
             putBoolean(k + "skip", profile.skipSilence)
             putBoolean(k + "follow", profile.followKind)
+            putBoolean(k + "param", profile.parametric)
+            putString(k + "peaks", peaksText(profile.peaks))
             putBoolean(k + "presets2", true)
         }.apply()
         changes++
@@ -187,14 +231,22 @@ object Sound {
 
     /** The phone's own sound effects on the player's sound, made again when the player's sound changes. */
     class Effects(session: Int) {
-        // Android 9 and later: the ten bands exactly, as a graphic equaliser of KueSounds' own on the phone's sound.
-        private val exact: android.media.audiofx.DynamicsProcessing? = if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
+        // Android 9 and later: an equaliser of KueSounds' own on the phone's sound, shaped at thirty pitches a third of
+        // an octave apart (8 December 2026, for the parametric equaliser's narrow points); a phone that won't take
+        // thirty gets the ten bands as before.
+        private fun dynamics(session: Int, count: Int): android.media.audiofx.DynamicsProcessing? = if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
             val config = android.media.audiofx.DynamicsProcessing.Config.Builder(
                 android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
-                true, bands.size, false, 0, false, 0, false,
+                true, count, false, 0, false, 0, false,
             ).build()
             android.media.audiofx.DynamicsProcessing(0, session, config)
         }.getOrNull() else null
+        private val pitches: IntArray
+        private val exact: android.media.audiofx.DynamicsProcessing?
+        init {
+            val many = dynamics(session, fine.size)
+            if (many != null) { exact = many; pitches = fine } else { exact = dynamics(session, bands.size); pitches = bands }
+        }
         private val eq = if (exact != null) null else runCatching { Equalizer(0, session) }.getOrNull()
         private val bass = runCatching { BassBoost(0, session) }.getOrNull()
         private val surround = runCatching { Virtualizer(0, session) }.getOrNull()
@@ -209,13 +261,12 @@ object Sound {
         fun apply(p: Profile) {
             exact?.let { d ->
                 runCatching {
-                    val levels = p.levels
                     for (ch in 0 until 2) {
                         val eqs = d.getPreEqByChannelIndex(ch)
-                        for (b in bands.indices) {
+                        for (b in pitches.indices) {
                             // Each band reaches up to halfway (on the ear's scale) to the next one.
-                            val top = if (b == bands.lastIndex) 20_000f else kotlin.math.sqrt(bands[b].toFloat() * bands[b + 1])
-                            eqs.setBand(b, android.media.audiofx.DynamicsProcessing.EqBand(true, top, levels[b]))
+                            val top = if (b == pitches.lastIndex) 20_000f else kotlin.math.sqrt(pitches[b].toFloat() * pitches[b + 1])
+                            eqs.setBand(b, android.media.audiofx.DynamicsProcessing.EqBand(true, top, p.gain(pitches[b].toDouble())))
                         }
                         eqs.isEnabled = p.eqOn
                         d.setPreEqByChannelIndex(ch, eqs)
@@ -228,7 +279,7 @@ object Sound {
                     val range = e.bandLevelRange
                     for (b in 0 until e.numberOfBands) {
                         val hz = e.getCenterFreq(b.toShort()) / 1000.0
-                        val mb = (gainAt(hz, p.levels) * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt())
+                        val mb = (p.gain(hz) * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt())
                         e.setBandLevel(b.toShort(), mb.toShort())
                     }
                     e.enabled = p.eqOn

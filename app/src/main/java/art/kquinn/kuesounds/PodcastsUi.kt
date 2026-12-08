@@ -178,6 +178,7 @@ object PodUi {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     item { Chip("Bring in shows from another app") { bringIn.launch(arrayOf("*/*")) } }
                     item { Chip("Save shows as a file") { sendOut.launch("KueSounds podcasts.opml") } }
+                    item { Chip("Your clips") { go(Screen.Clips) } }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }
@@ -614,8 +615,13 @@ object PodUi {
             if (e != null) {
                 @Suppress("UNUSED_VARIABLE") val seenTags = Sync.entries
                 val tags = Tags.of("pod:" + e.id)
-                Ui.PlayTile(KueSettings.Icons.PLAYLIST, if (tags.isEmpty()) "Tag" else tags.joinToString(", "), "Tags", tags.isNotEmpty(), Modifier.fillMaxWidth()) { showing = "tags" }
+                // A clip of the last half minute, to keep and share (the spec's "podcast clips"), beside the tags.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Ui.PlayTile(MoreIcons.TEXT, "Make a clip", "Clip", false, Modifier.weight(1f)) { showing = "clip" }
+                    Ui.PlayTile(KueSettings.Icons.PLAYLIST, if (tags.isEmpty()) "Tag" else tags.joinToString(", "), "Tags", tags.isNotEmpty(), Modifier.weight(1f)) { showing = "tags" }
+                }
                 if (showing == "tags") ExtrasUi.TagBox("pod:" + e.id, e.title) { showing = "" }
+                if (showing == "clip") ExtrasUi.ClipBox(e) { showing = "" }
             }
         }
     }

@@ -351,6 +351,44 @@ object Playing {
         c.play()
     }
 
+    /**
+     * Plays a podcast clip (the spec's "podcast clips", 8 December 2026): the episode from [startMs], paused at
+     * [endMs]. Where the episode had got to is put back afterwards, so hearing a clip doesn't lose your place.
+     */
+    fun playClip(e: Podcasts.Episode, startMs: Long, endMs: Long) {
+        val c = controller ?: return
+        if (!Net.online(appContext) && Podcasts.fileFor(e) == null) { problem = "No internet, and this episode isn't kept on this device."; return }
+        val place = Podcasts.position(e.id)
+        c.shuffleModeEnabled = false
+        c.repeatMode = Player.REPEAT_MODE_OFF
+        c.setMediaItems(listOf(episodeItem(e)), 0, startMs)
+        c.setPlaybackSpeed(1f)
+        c.prepare()
+        c.play()
+        clipEnd = endMs
+        clipOf = "pod:" + e.id
+        clipPlace = place
+        clock.removeCallbacks(clipCheck)
+        clock.postDelayed(clipCheck, 300)
+    }
+
+    private var clipEnd = 0L
+    private var clipOf = ""
+    private var clipPlace = 0L
+    private val clipCheck = object : Runnable {
+        override fun run() {
+            val c = controller ?: return
+            if (c.currentMediaItem?.mediaId != clipOf) { clipOf = ""; return }
+            if (c.currentPosition >= clipEnd) {
+                c.pause()
+                Podcasts.keepPosition(clipOf.removePrefix("pod:"), clipPlace, true)
+                clipOf = ""
+                return
+            }
+            clock.postDelayed(this, 200)
+        }
+    }
+
     /** Forward (or back, below 0) by [ms]. */
     fun skip(ms: Long) {
         val c = controller ?: return

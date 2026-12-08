@@ -76,9 +76,10 @@ class PlaybackService : MediaLibraryService() {
                 androidx.media3.exoplayer.metadata.MetadataRenderer(metadataOutput, handler.looper),
             )
         }
+        // Songs saved on the phone are read from there; the rest come from the Drive with the pass.
+        val sources = DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(this, keptAsPlayed(withPass)))
         val player = ExoPlayer.Builder(this, renderers)
-            // Songs saved on the phone are read from there; the rest come from the Drive with the pass.
-            .setMediaSourceFactory(DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(this, keptAsPlayed(withPass))))
+            .setMediaSourceFactory(sources)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -142,6 +143,7 @@ class PlaybackService : MediaLibraryService() {
         listenForSound(player)
         listenForPlaces(player)
         listenForHeadphones(player)
+        listenForCrossfade(player, sources)
         // Settings › KueSounds › Playing: pausing for other apps, even loudness (Kevin, 25 November 2026).
         val prefsApply = {
             player.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), PlayPrefs.audioFocus)
@@ -323,6 +325,104 @@ class PlaybackService : MediaLibraryService() {
         })
     }
 
+    /**
+     * Crossfade (Settings › Playback; the spec's feature list, 8 December 2026). A second, quiet player of its own
+     * readies the end of the playing song a quarter of a minute early. When the fade begins, the main player moves on to
+     * the next song from silence while the second plays out the end of the old one: one comes up as the other goes down,
+     * over the seconds chosen. Songs only: not podcasts, books or radio, not with the sleep timer counting down or a song
+     * on repeat, and not between two songs of the same album unless chosen.
+     */
+    private fun listenForCrossfade(player: ExoPlayer, sources: androidx.media3.exoplayer.source.MediaSource.Factory) {
+        var tail: ExoPlayer? = null
+        var tailOf = ""
+        var fadeFrom = 0L
+        var fadeMs = 0L
+        var ours = false
+        fun music(id: String) = id.isNotEmpty() && Sound.kindOf(id) == Sound.Kind.MUSIC && !id.startsWith("relax:")
+        fun drop() {
+            tail?.let { runCatching { it.release() } }
+            tail = null
+            tailOf = ""
+            if (fadeFrom > 0) { fadeFrom = 0; player.volume = 1f }
+        }
+        fun sameAlbum(a: String, b: String): Boolean {
+            val ta = Scanner.data.tracks.firstOrNull { it.id == a } ?: return false
+            val tb = Scanner.data.tracks.firstOrNull { it.id == b } ?: return false
+            return ta.album.isNotBlank() && ta.album.equals(tb.album, ignoreCase = true)
+        }
+        val step = object : Runnable {
+            override fun run() {
+                val sec = PlayPrefs.crossfadeSec
+                tick.postDelayed(this, if (fadeFrom > 0 || tail != null) 50L else 500L)
+                // Fading now: the new song up, the old one down, at the same overall loudness.
+                if (fadeFrom > 0) {
+                    val t = ((System.currentTimeMillis() - fadeFrom).toFloat() / fadeMs).coerceIn(0f, 1f)
+                    player.volume = kotlin.math.sin(t * Math.PI / 2).toFloat()
+                    tail?.volume = kotlin.math.cos(t * Math.PI / 2).toFloat()
+                    if (t >= 1f || !player.playWhenReady) drop()
+                    return
+                }
+                val id = player.currentMediaItem?.mediaId.orEmpty()
+                val dur = player.duration
+                val ms = sec * 1000L
+                val nextId = if (player.hasNextMediaItem()) player.getMediaItemAt(player.nextMediaItemIndex).mediaId else ""
+                val fits = sec > 0 && player.isPlaying && music(id) && music(nextId) && dur != C.TIME_UNSET && dur > ms * 3 &&
+                    player.repeatMode != Player.REPEAT_MODE_ONE && !player.pauseAtEndOfMediaItems && Playing.sleepAt == 0L &&
+                    player.volume > 0.99f && (PlayPrefs.crossfadeAlbum || !sameAlbum(id, nextId))
+                if (!fits) { if (tail != null) drop(); return }
+                val pos = player.currentPosition
+                // A quarter of a minute before: the end of this song readied, quiet, on the same sound settings.
+                if (tailOf != id && pos >= dur - ms - 15_000) {
+                    drop()
+                    val made = runCatching {
+                        ExoPlayer.Builder(this@PlaybackService).setMediaSourceFactory(sources).build().also { t ->
+                            // Same sound session: the equaliser and the rest are on the old song's end too.
+                            runCatching { t.setAudioSessionId(player.audioSessionId) }
+                            t.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
+                            t.volume = 0f
+                            t.playWhenReady = false
+                            t.setMediaItem(player.currentMediaItem!!, (dur - ms).coerceAtLeast(0))
+                            t.prepare()
+                        }
+                    }.onFailure { Scanner.note("crossfade not readied: " + it.message) }.getOrNull()
+                    tail = made
+                    tailOf = id
+                }
+                val t = tail ?: return
+                if (pos < dur - ms) return
+                // Not readied in time (a slow file): this song ends as usual instead.
+                if (t.playbackState != Player.STATE_READY) { drop(); tailOf = id; return }
+                t.seekTo(player.currentPosition)
+                t.volume = 1f
+                t.setPlaybackParameters(player.playbackParameters)
+                t.play()
+                // The song before has played out: its kept place goes, as at a song's own end.
+                PlayPrefs.keepPlaceOf(id, 0)
+                ours = true
+                player.volume = 0f
+                player.seekToNextMediaItem()
+                ours = false
+                fadeMs = (dur - pos).coerceIn(1_000L, ms)
+                fadeFrom = System.currentTimeMillis()
+                Scanner.note("crossfade into the next song over " + fadeMs / 1000 + " s")
+            }
+        }
+        tick.post(step)
+        player.addListener(object : Player.Listener {
+            // Skipped, or a new list played, while fading or readied: the old song's end stops at once.
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                if (!ours && (fadeFrom > 0 || tail != null)) drop()
+            }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) drop()
+            }
+        })
+        dropCrossfade = { drop() }
+    }
+
+    /** Lets go of crossfade's second player when KueSounds' player closes. */
+    private var dropCrossfade: (() -> Unit)? = null
+
     private var devices: android.media.AudioDeviceCallback? = null
 
     /**
@@ -440,6 +540,8 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         Scanner.note("player closed" + (if (session?.player?.playWhenReady == true) " while playing" else ""))
         tick.removeCallbacksAndMessages(null)
+        dropCrossfade?.invoke()
+        dropCrossfade = null
         local = null
         Sound.onChange = null
         PlayPrefs.onChange = null

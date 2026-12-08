@@ -136,6 +136,19 @@ object PlayPrefs {
         get() = number("rewindSec", 10)
         set(v) = set("rewindSec", v)
 
+    /**
+     * Crossfade (the spec's feature list, 8 December 2026): seconds over which one song fades out as the next fades in
+     * (0: off, songs play one into the next with no gap).
+     */
+    var crossfadeSec: Int
+        get() = number("crossfadeSec", 0)
+        set(v) = set("crossfadeSec", v)
+
+    /** Crossfade between two songs of the same album too (off: an album plays straight through, as made). */
+    var crossfadeAlbum: Boolean
+        get() = flag("crossfadeAlbum", false)
+        set(v) = set("crossfadeAlbum", v)
+
     /** How long the sleep timer takes to fade the sound away at its end, in seconds. */
     var sleepFadeSec: Int
         get() = number("sleepFadeSec", 30)

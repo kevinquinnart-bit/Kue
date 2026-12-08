@@ -169,6 +169,43 @@ object Recordings {
     }
 }
 
+/**
+ * Podcast clips (the spec's "podcast clips", 8 December 2026): a stretch of an episode kept by its start and end, to
+ * hear again or share. Kept in step across devices. A clip is a place in the episode, not a sound file of its own.
+ */
+object Clips {
+    data class Clip(val id: String = "", val episode: String = "", val startMs: Long = 0, val endMs: Long = 0, val title: String = "", val show: String = "", val made: Long = 0)
+
+    private const val PREFIX = "clip:"
+    private val gson = Gson()
+
+    fun all(): kotlin.collections.List<Clip> = Sync.entries.filter { it.key.startsWith(PREFIX) && it.value.value.isNotEmpty() }
+        .mapNotNull { runCatching { gson.fromJson(it.value.value, Clip::class.java) }.getOrNull() }
+        .sortedByDescending { it.made }
+
+    fun save(c: Clip) = Sync.put(PREFIX + c.id, gson.toJson(c))
+
+    fun forget(id: String) = Sync.put(PREFIX + id, "")
+
+    fun clock(ms: Long): String {
+        val s = ms / 1000
+        return if (s >= 3600) String.format(Locale.UK, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) else String.format(Locale.UK, "%d:%02d", s / 60, s % 60)
+    }
+
+    /** The words sent when a clip is shared: what it is, where in the episode, and the episode's address. */
+    fun shareText(c: Clip): String {
+        val e = Podcasts.find(c.episode)
+        val link = e?.let { Podcasts.showOf(it)?.link }?.takeIf { it.isNotBlank() } ?: e?.url.orEmpty()
+        return "\u201C" + c.title + "\u201D" + (if (c.show.isNotBlank()) ", " + c.show else "") + "\nListen from " + clock(c.startMs) + " to " + clock(c.endMs) +
+            (if (link.isNotBlank()) "\n" + link else "")
+    }
+
+    fun share(context: android.content.Context, c: Clip) {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, shareText(c))
+        context.startActivity(android.content.Intent.createChooser(send, "Share this clip").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
 object ExtrasUi {
     private val look get() = Ui.look
 
@@ -353,6 +390,64 @@ object ExtrasUi {
                                 }
                             }.padding(12.dp),
                         ) { Column { Ui.Words(line1, 14, bold = true); Ui.Words(line2, 12, K.Soft) } }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(90.dp)) }
+        }
+    }
+
+    // ---- Podcast clips ------------------------------------------------------------------------------------------
+
+    /** Making a clip of the episode playing: the last half minute to start with, each end moved 5 seconds a tap. */
+    @Composable
+    fun ClipBox(e: Podcasts.Episode, onClose: () -> Unit) {
+        val ctx = LocalContext.current
+        val now = remember { Playing.positionMs() }
+        var start by remember { mutableStateOf((now - 30_000).coerceAtLeast(0)) }
+        var end by remember { mutableStateOf(now.coerceAtLeast(5_000)) }
+        var said by remember { mutableStateOf("") }
+        val clip = { Clips.Clip(SmartLists.newId(), e.id, start, end, e.title, Podcasts.showOf(e)?.title.orEmpty(), System.currentTimeMillis()) }
+        Ui.HoldBox("Make a clip", e.title, onClose) {
+            Ui.Words("From " + Clips.clock(start) + " to " + Clips.clock(end) + " (" + (end - start) / 1000 + " seconds)", 16, bold = true)
+            val mover: @Composable (String, Long, (Long) -> Unit) -> Unit = { label, value, set ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Ui.Words(label + ": " + Clips.clock(value), 15, modifier = Modifier.weight(1f))
+                    Ui.IconCircle("5 seconds earlier", 40.dp, icon = KueSettings.Icons.MINUS) { set(value - 5_000) }
+                    Spacer(Modifier.width(8.dp))
+                    Ui.IconCircle("5 seconds later", 40.dp, icon = KueSettings.Icons.PLUS) { set(value + 5_000) }
+                }
+            }
+            mover("Starts", start) { v -> start = v.coerceIn(0, end - 5_000) }
+            mover("Ends", end) { v -> end = v.coerceAtLeast(start + 5_000) }
+            Ui.Button("Hear it", main = false, modifier = Modifier.fillMaxWidth()) { Playing.playClip(e, start, end) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Ui.Button("Save", modifier = Modifier.weight(1f)) { Clips.save(clip()); said = "Saved to Your clips, on Podcasts." }
+                Ui.Button("Share", main = false, modifier = Modifier.weight(1f)) { Clips.share(ctx, clip()) }
+            }
+            if (said.isNotEmpty()) Ui.Words(said, 13, K.Accent)
+        }
+    }
+
+    /** Your clips: each to hear, share or take away. */
+    @Composable
+    fun ClipsPage(back: () -> Unit, go: (Screen) -> Unit) {
+        @Suppress("UNUSED_VARIABLE") val seen = Sync.entries
+        val ctx = LocalContext.current
+        val list = Clips.all()
+        LazyColumn(with(Ui) { Modifier.fillMaxSize().pullToClose(back) }.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Spacer(Modifier.height(6.dp)); Ui.PageTop("Your clips", list.size.toString() + if (list.size == 1) " clip" else " clips", back) }
+            if (list.isEmpty()) item { Ui.Words("No clips yet. While an episode plays, tap Make a clip under the player.", 15, K.Soft, lines = 3) }
+            items(list, key = { it.id }) { c ->
+                val e = Podcasts.find(c.episode)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Ui.Words(c.title, 15, bold = true, lines = 2)
+                    Ui.Words(c.show + " · " + Clips.clock(c.startMs) + " to " + Clips.clock(c.endMs), 12, K.Soft)
+                    if (e == null) Ui.Words("This episode isn't in your podcasts any more, so the clip can't play.", 12, K.Soft, lines = 2)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (e != null) Box(Modifier.weight(1f)) { KueSettings.SubChip("Play", true, look) { Playing.playClip(e, c.startMs, c.endMs); go(Screen.NowPlaying) } }
+                        Box(Modifier.weight(1f)) { KueSettings.SubChip("Share", false, look) { Clips.share(ctx, c) } }
+                        Box(Modifier.weight(1f)) { KueSettings.SubChip("Delete", false, look) { Clips.forget(c.id) } }
                     }
                 }
             }

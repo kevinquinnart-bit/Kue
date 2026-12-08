@@ -193,6 +193,8 @@ sealed class Screen {
     data object Tags : Screen()
     /** Your own recordings. */
     data object Recordings : Screen()
+    /** Your podcast clips. */
+    data object Clips : Screen()
     data object WakeUp : Screen()
     data object Car : Screen()
     /** Find a song by words remembered from it. */
@@ -814,6 +816,7 @@ object Ui {
                     is Screen.SmartEdit -> ExtrasUi.SmartEditPage(s.id, back, go)
                     Screen.Tags -> ExtrasUi.TagsPage(back, go)
                     Screen.Recordings -> ExtrasUi.RecordingsPage(back, go)
+                    Screen.Clips -> ExtrasUi.ClipsPage(back, go)
                     Screen.WakeUp -> AlarmUi.Page(back)
                     Screen.Car -> CarUi.Page(back, go)
                     Screen.LyricsFind -> LyricsFindUi.Page(back, go)
@@ -4774,9 +4777,15 @@ object Ui {
         // other songs (Kevin, 27 November 2026: "Playing now: Country and folk" above a setting reading Flat). Choosing
         // a setting or moving a bar by hand takes over from following.
         val followed = kind == Sound.Kind.MUSIC && p.followKind && Sound.followingPreset >= 0
-        val shown = if (followed) p.copy(eqOn = true, preset = Sound.followingPreset) else p
+        val shown = if (followed) p.copy(eqOn = true, preset = Sound.followingPreset, parametric = false) else p
         val ctxEq = LocalContext.current
         val tookOver = { if (followed) android.widget.Toast.makeText(ctxEq, "Your choice now: Follow the genre is off.", android.widget.Toast.LENGTH_LONG).show() }
+        // Bars, or the parametric equaliser: points you place, each with its pitch, level and width (8 December 2026).
+        KueSettings.Choices("Kind of equaliser", listOf("Ten bars", "Parametric"), if (shown.parametric) 1 else 0, look) { i ->
+            tookOver()
+            Sound.change(kind) { it.copy(eqOn = true, parametric = i == 1, followKind = if (i == 1) false else it.followKind) }
+        }
+        if (shown.parametric) ParametricEq(kind, shown) else {
         KueSettings.FanOut("Setting", Sound.presets.map { it.name }, shown.preset, presetsOpen, look, { presetsOpen = it }) { i ->
             presetsOpen = false
             tookOver()
@@ -4787,6 +4796,7 @@ object Ui {
         GraphicEq(shown.levels) { band, v ->
             tookOver()
             Sound.change(kind) { it.copy(eqOn = true, followKind = false, preset = Sound.OWN, own = (if (shown.preset == Sound.OWN) it.own else shown.levels).toMutableList().also { l -> l[band] = v }) }
+        }
         }
         val extra: @Composable (String, Int, (Int) -> Sound.Profile) -> Unit = { label, value, set ->
             Column {
@@ -4813,6 +4823,74 @@ object Ui {
         }
         Button("Reset", main = false, modifier = Modifier.fillMaxWidth()) { Sound.save(kind, Sound.Profile()) }
         if (Sound.missing.isNotEmpty()) KueSettings.Note("This phone doesn't have " + Sound.missing.joinToString(", ") + ", so those don't change anything.", look)
+    }
+
+    /** A pitch for the screen: "80 Hz", "1.2 kHz". */
+    private fun pitchWords(hz: Int): String = if (hz < 1_000) "$hz Hz" else (if (hz % 1_000 == 0) (hz / 1_000).toString() else String.format(java.util.Locale.UK, "%.1f", hz / 1000f)) + " kHz"
+
+    /**
+     * The parametric equaliser (the spec's feature list, 8 December 2026): the shape of the sound drawn across every
+     * pitch, and each point under it with its pitch (lower or higher), its level and its width. Up to eight points.
+     */
+    @Composable
+    private fun ParametricEq(kind: Sound.Kind, p: Sound.Profile) {
+        val peaks = p.peaks
+        val set: (List<Sound.Peak>) -> Unit = { list -> Sound.change(kind) { it.copy(eqOn = true, parametric = true, followKind = false, peaks = list) } }
+        // The curve: low pitches on the left, high on the right, the middle line flat.
+        Canvas(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(14.dp)).background(K.Page)) {
+            val mid = size.height / 2
+            val lo = kotlin.math.ln(Sound.LOW_HZ.toDouble())
+            val hi = kotlin.math.ln(Sound.HIGH_HZ.toDouble())
+            fun xOf(hz: Double) = ((kotlin.math.ln(hz) - lo) / (hi - lo) * size.width).toFloat()
+            for (g in listOf(100, 1_000, 10_000)) drawLine(K.Raised, Offset(xOf(g.toDouble()), 0f), Offset(xOf(g.toDouble()), size.height), strokeWidth = 2f)
+            drawLine(K.Soft.copy(alpha = 0.4f), Offset(0f, mid), Offset(size.width, mid), strokeWidth = 2f)
+            val path = androidx.compose.ui.graphics.Path()
+            val steps = 120
+            for (i in 0..steps) {
+                val hz = kotlin.math.exp(lo + (hi - lo) * i / steps)
+                val y = mid - Sound.peaksAt(hz, peaks) / Sound.RANGE * (mid - 8f)
+                val x = size.width * i / steps
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, K.Accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f, cap = StrokeCap.Round))
+            for (k in peaks) drawCircle(K.Ink, 9f, Offset(xOf(k.hz.toDouble()), mid - k.gain / Sound.RANGE * (mid - 8f)))
+        }
+        Row {
+            Words("100 Hz", 11, K.Soft, modifier = Modifier.weight(1f))
+            Words("1 kHz", 11, K.Soft, modifier = Modifier.weight(1f))
+            Words("10 kHz", 11, K.Soft)
+        }
+        val sliderLook = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Raised)
+        peaks.forEachIndexed { i, k ->
+            val change: (Sound.Peak) -> Unit = { n -> set(peaks.toMutableList().also { it[i] = n }) }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Words("Point " + (i + 1) + ": " + pitchWords(k.hz), 15, bold = true, modifier = Modifier.weight(1f))
+                    // A sixth of an octave lower or higher a tap.
+                    IconCircle("Lower pitch", 36.dp, icon = KueSettings.Icons.MINUS) { change(k.copy(hz = (k.hz / 1.1225).toInt().coerceAtLeast(Sound.LOW_HZ))) }
+                    Spacer(Modifier.width(6.dp))
+                    IconCircle("Higher pitch", 36.dp, icon = KueSettings.Icons.PLUS) { change(k.copy(hz = (k.hz * 1.1225).toInt().coerceAtMost(Sound.HIGH_HZ))) }
+                    if (peaks.size > 1) {
+                        Spacer(Modifier.width(6.dp))
+                        IconCircle("Take this point out", 36.dp, icon = KueSettings.Icons.BIN) { set(peaks.filterIndexed { j, _ -> j != i }) }
+                    }
+                }
+                Row {
+                    Words("Level", 13, K.Soft, modifier = Modifier.weight(1f))
+                    Words((if (k.gain > 0) "+" else "") + String.format(java.util.Locale.UK, "%.0f", k.gain) + " dB", 13, if (k.gain != 0f) K.Accent else K.Soft)
+                }
+                Slider(value = k.gain, valueRange = -Sound.RANGE..Sound.RANGE, steps = 23, onValueChange = { v -> change(k.copy(gain = Math.round(v).toFloat())) }, colors = sliderLook)
+                Row {
+                    Words("Width", 13, K.Soft, modifier = Modifier.weight(1f))
+                    Words(String.format(java.util.Locale.UK, "%.1f", k.width) + " octaves" + if (k.width < 0.6f) ", narrow" else if (k.width > 2.5f) ", wide" else "", 13, K.Soft)
+                }
+                Slider(value = k.width, valueRange = 0.2f..4f, steps = 18, onValueChange = { v -> change(k.copy(width = Math.round(v * 5) / 5f)) }, colors = sliderLook)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (peaks.size < 8) Button("Add a point", main = false, modifier = Modifier.weight(1f)) { set(peaks + Sound.Peak(1_000, 0f, 1f)) }
+            Button("All flat", main = false, modifier = Modifier.weight(1f)) { set(Sound.startPeaks) }
+        }
     }
 
     /** The ten bars of the graphic equaliser: each shows its level and is set by dragging it up or down. */
@@ -5665,6 +5743,9 @@ object Ui {
                     KueSettings.Toggle("Play when Bluetooth connects", "Headphones, a speaker or the car. Carries on with what was playing.", PlayPrefs.bluetoothPlay, look) { PlayPrefs.bluetoothPlay = it }
                     KueSettings.Toggle("Even loudness", "Quiet songs brought up and loud ones down to the same level.", PlayPrefs.evenLoudness, look) { PlayPrefs.evenLoudness = it }
                     // The spec's "short rewind on resume", "long fade-out" and "custom time" for the sleep timer.
+                    // Crossfade (the spec's feature list, 8 December 2026).
+                    KueSettings.Choices("Crossfade between songs", listOf("Off", "3 s", "6 s", "9 s", "12 s"), listOf(0, 3, 6, 9, 12).indexOf(PlayPrefs.crossfadeSec).coerceAtLeast(0), look) { PlayPrefs.crossfadeSec = listOf(0, 3, 6, 9, 12)[it] }
+                    if (PlayPrefs.crossfadeSec > 0) KueSettings.Toggle("Crossfade within an album too", "Off: an album's songs play straight into each other, as made.", PlayPrefs.crossfadeAlbum, look) { PlayPrefs.crossfadeAlbum = it }
                     KueSettings.Choices("Go back on playing again", listOf("Off", "5 s", "10 s", "30 s"), listOf(0, 5, 10, 30).indexOf(PlayPrefs.rewindSec).coerceAtLeast(0), look) { PlayPrefs.rewindSec = listOf(0, 5, 10, 30)[it] }
                     KueSettings.Note("Podcasts and books go back this much when played again after a pause of half a minute or more.", look)
                     KueSettings.Choices("Sleep timer fades over", listOf("30 s", "2 min", "5 min", "10 min"), listOf(30, 120, 300, 600).indexOf(PlayPrefs.sleepFadeSec).coerceAtLeast(0), look) { PlayPrefs.sleepFadeSec = listOf(30, 120, 300, 600)[it] }
