@@ -165,6 +165,8 @@ object ListUi {
                     Ui.Words("Tap a mix to play it. Hold it to keep it as a playlist.", 13, K.Soft)
                 }
             }
+            // Smart playlists with rules (the spec's feature list, 8 December 2026).
+            item(span = full) { ExtrasUi.SmartRows(go) }
             if (note.isNotEmpty()) item(span = full) { Ui.Words(note, 15, K.Accent, lines = 4) }
             if (lists.isEmpty()) item(span = full) { Ui.Words("No playlists yet. Hold a song to add it to one, or tap + while one is playing.", 16, K.Soft, lines = 3) }
             items(lists.size, key = { lists[it].id }) { n ->

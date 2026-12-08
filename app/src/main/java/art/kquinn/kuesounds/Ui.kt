@@ -186,6 +186,13 @@ sealed class Screen {
     data class Relax(val part: String) : Screen()
     /** Making your own mix of sounds; [name]: one of your mixes to change, or blank for a new one. */
     data class RelaxMix(val part: String, val name: String) : Screen()
+    /** A smart playlist, and making or changing one (blank id: a new one). */
+    data class SmartList(val id: String) : Screen()
+    data class SmartEdit(val id: String) : Screen()
+    /** Every tag and what has it. */
+    data object Tags : Screen()
+    /** Your own recordings. */
+    data object Recordings : Screen()
     data object WakeUp : Screen()
     data object Car : Screen()
     /** Find a song by words remembered from it. */
@@ -803,6 +810,10 @@ object Ui {
                     Screen.Stats -> StatsUi.Page(back, go)
                     is Screen.Relax -> RelaxUi.Page(s.part, back, go)
                     is Screen.RelaxMix -> RelaxUi.MixPage(s.part, s.name, back)
+                    is Screen.SmartList -> ExtrasUi.SmartPage(s.id, back, go)
+                    is Screen.SmartEdit -> ExtrasUi.SmartEditPage(s.id, back, go)
+                    Screen.Tags -> ExtrasUi.TagsPage(back, go)
+                    Screen.Recordings -> ExtrasUi.RecordingsPage(back, go)
                     Screen.WakeUp -> AlarmUi.Page(back)
                     Screen.Car -> CarUi.Page(back, go)
                     Screen.LyricsFind -> LyricsFindUi.Page(back, go)
@@ -1219,6 +1230,8 @@ object Ui {
             S("Podcasts", KueSettings.Icons.MIC, if (newEpisodes > 0) n(newEpisodes) + " new" else "", newEpisodes > 0) { open(Tab.PODCASTS) },
             S("Books", MoreIcons.BOOK, if (books.isEmpty()) "" else n(books.size)) { go(Screen.Books) },
             S("Radio", KueSettings.Icons.RADIO, "") { open(Tab.RADIO) },
+            S("Recordings", KueSettings.Icons.MIC, Recordings.all().size.let { if (it == 0) "" else n(it) }) { go(Screen.Recordings) },
+            S("Tags", KueSettings.Icons.PLAYLIST, "") { go(Screen.Tags) },
         ) + (if (toCheck > 0) listOf(S("To check", KueSettings.Icons.FIX, n(toCheck), true) { go(Screen.Settings) }) else emptyList())
         // What was played last, newest first: songs, podcast episodes and books together, each with what it is (the
         // spec's Home picture, 7 December 2026).
@@ -3923,7 +3936,8 @@ object Ui {
             // song info, ringtone, delete. Podcasts, radio, books and sounds keep cast, sound and up next on the row.
             var action by remember { mutableStateOf("") }
             val songHere = Scanner.data.tracks.firstOrNull { it.id == Playing.currentId }
-            if (action.isNotEmpty() && songHere != null) SongBox(songHere, go, start = action) { action = "" }
+            if (action == "tags" && songHere != null) ExtrasUi.TagBox(songHere.id, songHere.title) { action = "" }
+            else if (action.isNotEmpty() && songHere != null) SongBox(songHere, go, start = action) { action = "" }
             val songNow = !Playing.isPodcast && !Playing.isRadio && !Playing.isBook && !Playing.isRelax
             val soundOn = Sound.profile(Sound.kindOf(Playing.currentId)).let { it.eqOn || it.bass > 0 || it.surround > 0 || it.louder > 0 }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -4003,6 +4017,9 @@ object Ui {
                                     Sync.rate(songHere.id, n)
                                     say(if (n == 0) "Rating taken off" else "Rated $n of 5")
                                 }
+                                // Tags of your own on the song (the spec's collections and tags).
+                                val songTags = Tags.of(songHere.id)
+                                line(if (songTags.isEmpty()) "Tag this song" else "Tags: " + songTags.joinToString(", "), KueSettings.Icons.PLAYLIST, null, songTags.isNotEmpty(), false) { action = "tags" }
                                 line("Song info and edit", KueSettings.Icons.INFO, null, false, false) { action = "info" }
                                 line("Ringtone", KueSettings.Icons.RING, null, false, false) { action = "ring" }
                                 line("Delete file", KueSettings.Icons.BIN, null, false, false) { action = "delete" }

@@ -610,6 +610,13 @@ object PodUi {
                 }
             }
             if (showing == "words") WordsBox(words, e?.title.orEmpty()) { showing = "" }
+            // Tags of your own on the episode (the spec's collections and tags).
+            if (e != null) {
+                @Suppress("UNUSED_VARIABLE") val seenTags = Sync.entries
+                val tags = Tags.of("pod:" + e.id)
+                Ui.PlayTile(KueSettings.Icons.PLAYLIST, if (tags.isEmpty()) "Tag" else tags.joinToString(", "), "Tags", tags.isNotEmpty(), Modifier.fillMaxWidth()) { showing = "tags" }
+                if (showing == "tags") ExtrasUi.TagBox("pod:" + e.id, e.title) { showing = "" }
+            }
         }
     }
 

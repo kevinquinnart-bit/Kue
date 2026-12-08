@@ -453,6 +453,14 @@ object BookUi {
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { for (f in facts) Ui.Words(f, 13, K.Soft, lines = 2) }
             }
+            // Tags of your own on the book (the spec's collections and tags).
+            item {
+                @Suppress("UNUSED_VARIABLE") val seenTags = Sync.entries
+                var tagging by remember { mutableStateOf(false) }
+                val tags = Tags.of("book:" + b.id)
+                KueSettings.SubChip(if (tags.isEmpty()) "Tag this book" else "Tags: " + tags.joinToString(", "), tags.isNotEmpty(), look) { tagging = true }
+                if (tagging) ExtrasUi.TagBox("book:" + b.id, b.title) { tagging = false }
+            }
             // Chapters.
             val chapters: List<Pair<String, Int>> = if (b.audio) b.parts.mapIndexed { i, p -> p.title to i } else toc
             if (chapters.size > 1) {
