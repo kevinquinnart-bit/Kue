@@ -162,7 +162,7 @@ object Google {
     // found in one are remembered with their account, so playing, saving and reading them uses that account's pass.
 
     /** The parts of KueSounds another account can be used for. */
-    val PARTS = listOf("books" to "Books")
+    val PARTS = listOf("music" to "Music", "books" to "Books", "podcasts" to "Podcasts")
 
     private val others = HashMap<String, Pass>()
 
@@ -195,7 +195,7 @@ object Google {
         if (address.equals(email, ignoreCase = true)) return Start.Failed("That's the account KueSounds already uses.")
         val list = otherAccounts()
         if (address !in list) prefs().edit().putString("others", (list + address).joinToString("\n")).apply()
-        setParts(address, partsOf(address) + part)
+        if (part.isNotEmpty()) setParts(address, partsOf(address) + part)
         return begin(context, otherPass(address))
     }
 
@@ -203,6 +203,7 @@ object Google {
 
     fun removeOther(address: String) {
         prefs().edit().putString("others", otherAccounts().filter { it != address }.joinToString("\n")).remove("parts:$address").remove("signedIn:$address").apply()
+        forgetFiles(address)
         synchronized(others) { others.remove(address) }
         changes++
     }
@@ -210,7 +211,7 @@ object Google {
     /** A current pass for [address], or null when it needs signing in again. Blank: the main account. */
     suspend fun tokenOf(address: String?): String? = if (address.isNullOrBlank()) current(read) else current(otherPass(address))
 
-    // Which account each file found in another account belongs to (file id → address), kept on the phone.
+    // Which account each file found in another account belongs to (file id → "address|part"), kept on the phone.
     private val owners: MutableMap<String, String> by lazy {
         runCatching {
             val f = java.io.File(app.filesDir, "owners.json")
@@ -218,13 +219,22 @@ object Google {
         }.getOrNull() ?: HashMap()
     }
 
-    fun remember(address: String, fileIds: Collection<String>) = synchronized(owners) {
-        owners.entries.removeAll { it.value == address && it.key !in fileIds }
-        for (id in fileIds) owners[id] = address
+    /** Remembers the files found in [address] for [part]; ones of that account and part no longer there are forgotten. */
+    fun remember(address: String, fileIds: Collection<String>, part: String) = synchronized(owners) {
+        val tag = "$address|$part"
+        val keep = fileIds.toHashSet()
+        owners.entries.removeAll { it.value == tag && it.key !in keep }
+        for (id in fileIds) owners[id] = tag
         runCatching { java.io.File(app.filesDir, "owners.json").writeText(com.google.gson.Gson().toJson(owners)) }
     }
 
-    fun ownerOf(fileId: String): String? = synchronized(owners) { owners[fileId] }
+    fun ownerOf(fileId: String): String? = synchronized(owners) { owners[fileId]?.substringBefore('|') }
+
+    /** Forgets every file of [address] (when it is taken off, or a part untaken). [part] null: all its parts. */
+    fun forgetFiles(address: String, part: String? = null) = synchronized(owners) {
+        owners.entries.removeAll { it.value.substringBefore('|') == address && (part == null || it.value.substringAfter('|') == part) }
+        runCatching { java.io.File(app.filesDir, "owners.json").writeText(com.google.gson.Gson().toJson(owners)) }
+    }
 
     /** The pass for reading the Drive file [fileId], whichever account it is in. */
     suspend fun tokenFor(fileId: String): String? = tokenOf(ownerOf(fileId))

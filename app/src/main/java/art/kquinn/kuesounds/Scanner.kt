@@ -490,7 +490,26 @@ object Scanner {
                             .filter { Drive.isCoverName(it.name) && it.parent != null && it.size in 1..8_000_000 }
                             .groupBy { it.parent!! }
                             .mapValues { (_, list) -> list.sortedBy { coverRank(it.name) }.first().id }
-                        data = Library.merge(data, files, folders, covers, System.currentTimeMillis())
+                        // Music in the other Google accounts given Music (Settings › Account › Other Google accounts):
+                        // listed the same way, each file remembered with its account so it is read with that one.
+                        val moreFiles = ArrayList<Drive.FileInfo>()
+                        val moreFolders = ArrayList<Folder>()
+                        val moreCovers = HashMap<String, String>()
+                        for (who in Google.accountsFor("music")) {
+                            runCatching {
+                                status = "Finding your music in $who"
+                                val f = Drive.listAll(Drive.MUSIC_QUERY, who)
+                                val fo = Drive.listAll(Drive.FOLDER_QUERY, who)
+                                val co = runCatching { Drive.listAll(Drive.COVER_QUERY, who) }.getOrDefault(emptyList())
+                                    .filter { Drive.isCoverName(it.name) && it.parent != null && it.size in 1..8_000_000 }
+                                Google.remember(who, (f + co).map { it.id } + fo.map { it.id }, "music")
+                                moreFiles += f
+                                moreFolders += fo.map { Folder(it.id, it.name, it.parent) }
+                                moreCovers += co.groupBy { it.parent!! }.mapValues { (_, list) -> list.sortedBy { coverRank(it.name) }.first().id }
+                                note("music: " + f.count { Library.isMusic(it.name, it.mime) } + " songs found in " + who)
+                            }.onFailure { note("music: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                        }
+                        data = Library.merge(data, files + moreFiles, folders + moreFolders, covers + moreCovers, System.currentTimeMillis())
                         save()
                         note("found " + data.tracks.size + " songs in " + folders.size + " folders, " + covers.size + " folder cover pictures")
                         if (Google.email.isBlank()) runCatching { Google.keepEmail(Drive.whoAmI()) }

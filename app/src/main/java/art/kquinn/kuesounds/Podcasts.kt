@@ -129,7 +129,10 @@ object Podcasts {
         problem = ""
         var failed = 0
         try {
+            // Shows kept as folders in other Google accounts are read from those Drives, all in one go.
+            runCatching { fromDrive() }.onFailure { failed++ }
             for (s in followed()) {
+                if (s.feed.startsWith(DRIVE_FEED)) continue
                 val before = episodes[s.feed].orEmpty().map { it.id }.toSet()
                 runCatching { read(s.feed) }.onSuccess { (show, eps) ->
                     keep(show, eps)
@@ -146,6 +149,40 @@ object Podcasts {
         } finally {
             refreshing = false
         }
+    }
+
+    // Podcasts kept as files in other Google accounts (Kevin, 8 December 2026: "music and books and podcasts may use
+    // multiple accounts"). In an account given Podcasts, each folder of sound files is a show and each file an episode,
+    // newest by the Drive's date first. The shows are followed by themselves; a folder no longer there, or an account no
+    // longer given Podcasts, has its show unfollowed.
+
+    const val DRIVE_FEED = "gdrive:"
+
+    fun fromDrive() {
+        val accounts = Google.accountsFor("podcasts")
+        val seen = HashSet<String>()
+        for (who in accounts) {
+            val (folders, audio) = kotlinx.coroutines.runBlocking {
+                Drive.listAll("trashed = false and mimeType = 'application/vnd.google-apps.folder'", who) to
+                    Drive.listAll("trashed = false and (mimeType contains 'audio/' or name contains '.m4a' or name contains '.mp3')", who)
+            }
+            Google.remember(who, audio.map { it.id } + folders.map { it.id }, "podcasts")
+            val names = folders.associate { it.id to it.name }
+            val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+            for ((folder, files) in audio.filter { it.parent != null }.groupBy { it.parent!! }) {
+                val feed = DRIVE_FEED + folder
+                seen += feed
+                val show = Show(feed, names[folder] ?: "Your Drive", who, "", "Sound files in the folder \"" + (names[folder] ?: "") + "\" of $who.")
+                val eps = files.map { f ->
+                    val at = runCatching { stamp.parse(f.modified.take(19))?.time }.getOrNull() ?: 0L
+                    Episode(hash(feed + "\n" + f.id), feed, f.name.substringBeforeLast('.').replace('_', ' '), Drive.mediaUrl(f.id), at, 0L, "", "", f.size)
+                }.sortedByDescending { it.published }
+                keep(show, eps)
+                if (!isFollowed(feed)) Sync.put(PREFIX + "sub:" + feed, "1")
+            }
+        }
+        for (s in followed()) if (s.feed.startsWith(DRIVE_FEED) && s.feed !in seen) unfollow(s.feed)
+        touches++
     }
 
     // Each show's own settings (the spec's per-show settings), kept in step across devices.
@@ -341,6 +378,12 @@ object Podcasts {
      */
     fun request(url: String, feed: String = url): Request {
         val b = Request.Builder().url(url).header("User-Agent", "KueSounds/1.0 (Android podcast player)")
+        // An episode kept in a Google Drive: that account's pass, never a podcast site's.
+        if (url.startsWith(Drive.API)) {
+            val id = url.removePrefix(Drive.API + "/").substringBefore('?')
+            b.header("Authorization", "Bearer " + Google.tokenForBlocking(id).orEmpty())
+            return b.build()
+        }
         val f = runCatching { java.net.URI(feed) }.getOrNull()
         val u = runCatching { java.net.URI(url) }.getOrNull()
         val info = (u?.rawUserInfo ?: f?.takeIf { it.host == u?.host }?.rawUserInfo)

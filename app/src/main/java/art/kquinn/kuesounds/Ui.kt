@@ -5210,7 +5210,7 @@ object Ui {
     private val settingsPlaces = listOf(
         KueSettings.Place("account", "Account", null, "Google account"),
         KueSettings.Place("account", "Account", null, "Sign-in and password"),
-        KueSettings.Place("account", "Account", "Other Google accounts", "Add a Google account for Books"),
+        KueSettings.Place("account", "Account", "Other Google accounts", "Add another Google account"),
         KueSettings.Place("account", "Account", "Spotify", "Spotify Client ID"),
         KueSettings.Place("account", "Account", "AcoustID", "AcoustID key"),
         KueSettings.Place("account", "Account", "Discogs", "Discogs key for covers"),
@@ -5326,7 +5326,7 @@ object Ui {
                 // Other Google accounts, each for the parts ticked for it (Books for now), read only.
                 KueSettings.Section("Other Google accounts", sectionOpen("account|Other"), look, { flip("account|Other") }) {
                     @Suppress("UNUSED_VARIABLE") val seenAccounts = Google.changes
-                    Words("Another Google account's Drive, for books kept there. KueSounds only reads it.", 13, K.Soft, lines = 2)
+                    Words("Other Google accounts' Drives, each for the parts you tick: Music, Books, Podcasts. KueSounds only reads them.", 13, K.Soft, lines = 3)
                     for (who in Google.otherAccounts()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -5339,11 +5339,25 @@ object Ui {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for ((key, label) in Google.PARTS) {
                                 val on = key in Google.partsOf(who)
-                                KueSettings.SubChip(label, on, look) { Google.setParts(who, if (on) Google.partsOf(who) - key else Google.partsOf(who) + key) }
+                                KueSettings.SubChip(label, on, look) {
+                                    Google.setParts(who, if (on) Google.partsOf(who) - key else Google.partsOf(who) + key)
+                                    if (on) Google.forgetFiles(who, key)
+                                    // That part is looked through again straight away, with the account or without it.
+                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                        runCatching {
+                                            when (key) {
+                                                "music" -> Scanner.scan()
+                                                "books" -> Books.findInDrive()
+                                                else -> { Podcasts.fromDrive() }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                    Button("Add a Google account for Books", modifier = Modifier.fillMaxWidth()) { Google.askAdd?.invoke("books") }
+                    Button("Add another Google account", modifier = Modifier.fillMaxWidth()) { Google.askAdd?.invoke("") }
+                    if (Google.otherAccounts().isNotEmpty()) Words("Tick what each account is for. Its music, books or podcasts are then found and listed with the rest.", 12, K.Soft, lines = 2)
                     if (Google.otherProblem.isNotEmpty()) Words(Google.otherProblem, 13, K.Accent, lines = 4)
                 }
                 KueSettings.Section("Spotify", sectionOpen("account|Spotify"), look, { flip("account|Spotify") }) {

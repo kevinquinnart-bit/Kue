@@ -103,9 +103,20 @@ object Drive {
         }
     }
 
+    /**
+     * The pass to use for file [id]: its own account's when it is in one of the other Google accounts (Settings ›
+     * Account › Other Google accounts), else the one given. Every read below goes through this.
+     */
+    private fun passFor(id: String, given: String): String = if (Google.ownerOf(id) != null) Google.tokenForBlocking(id) ?: given else given
+
+    /** Other accounts are only read: changing a file in one is refused in plain words. */
+    private fun mustBeOwn(id: String) {
+        if (Google.ownerOf(id) != null) throw IOException("that file is in another Google account, which KueSounds only reads")
+    }
+
     /** Reads bytes [from] to [to] (both included) of a file. Call off the main thread. */
     fun readRange(id: String, from: Long, to: Long, token: String): ByteArray {
-        val request = Request.Builder().url(mediaUrl(id)).header("Authorization", "Bearer $token").header("Range", "bytes=$from-$to").build()
+        val request = Request.Builder().url(mediaUrl(id)).header("Authorization", "Bearer " + passFor(id, token)).header("Range", "bytes=$from-$to").build()
         http.newCall(request).execute().use { r ->
             if (r.code == 401) {
                 Google.forget()
@@ -133,7 +144,7 @@ object Drive {
 
     /** Downloads a whole song file to [target] with the editing pass. Call off the main thread. */
     fun downloadWhole(id: String, target: File, token: String) {
-        val request = Request.Builder().url(mediaUrl(id)).header("Authorization", "Bearer $token").build()
+        val request = Request.Builder().url(mediaUrl(id)).header("Authorization", "Bearer " + passFor(id, token)).build()
         http.newCall(request).execute().use { r ->
             if (r.code == 401) { Google.forget(); throw SignedOut() }
             if (!r.isSuccessful) throw IOException("Google Drive answered " + r.code + " to the download")
@@ -144,7 +155,7 @@ object Drive {
 
     /** A file's size as the Drive has it now, or -1 when it can't be asked. Call off the main thread. */
     fun sizeNow(id: String, token: String): Long = runCatching {
-        val request = Request.Builder().url("$API/$id?fields=size").header("Authorization", "Bearer $token").build()
+        val request = Request.Builder().url("$API/$id?fields=size").header("Authorization", "Bearer " + passFor(id, token)).build()
         http.newCall(request).execute().use { r ->
             if (!r.isSuccessful) return -1L
             JsonParser.parseString(r.body.string()).asJsonObject.get("size")?.asLong ?: -1L
@@ -172,6 +183,7 @@ object Drive {
      * size and change time. Call off the main thread.
      */
     fun uploadNewVersion(id: String, file: File, mime: String, token: String, name: String? = null): Pair<Long, String> {
+        mustBeOwn(id)
         val type = mime.ifBlank { "application/octet-stream" }
         // A new file name goes with the new version when given (Kevin, 26 November 2026: file name to match the song).
         val meta = com.google.gson.JsonObject().apply { if (!name.isNullOrBlank()) addProperty("name", name) }.toString()
@@ -201,6 +213,7 @@ object Drive {
      * can be brought back from drive.google.com. Needs the edit permission's pass. Call off the main thread.
      */
     fun trash(id: String, token: String) {
+        mustBeOwn(id)
         val request = Request.Builder()
             .url("$API/$id?fields=trashed")
             .header("Authorization", "Bearer $token")
@@ -214,6 +227,7 @@ object Drive {
 
     /** Gives a file a new name, nothing else changed. The answer is its new change time. Call off the main thread. */
     fun setName(id: String, name: String, token: String): String {
+        mustBeOwn(id)
         val body = com.google.gson.JsonObject().apply { addProperty("name", name) }.toString()
         val request = Request.Builder()
             .url("$API/$id?fields=name,modifiedTime")

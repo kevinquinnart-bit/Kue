@@ -69,12 +69,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** An account added: its books are looked for straight away. */
+    /** An account added: ticking what it's for comes next, in Settings › Account › Other Google accounts. */
     private fun afterOther() {
         Google.otherProblem = ""
         Google.changes++
-        Scanner.note("account added for $addingFor: $adding")
-        lifecycleScope.launch { runCatching { Books.findInDrive() } }
+        Scanner.note("account added: $adding")
     }
 
     /** Whether notices are allowed: on Android 13 and later only once the person says yes. */

@@ -346,7 +346,7 @@ object Books {
         val folders = Drive.listAll("trashed = false and mimeType = 'application/vnd.google-apps.folder'", who)
         val audio = Drive.listAll("trashed = false and (mimeType contains 'audio/' or name contains '.m4b')", who)
         val ebooks = Drive.listAll(EBOOK_QUERY, who)
-        Google.remember(who, audio.map { it.id } + ebooks.map { it.id })
+        Google.remember(who, audio.map { it.id } + ebooks.map { it.id }, "books")
         val byId = folders.associateBy { it.id }
         val out = ArrayList<Book>()
         val (single, rest) = audio.partition { it.name.lowercase().endsWith(".m4b") && audio.count { o -> o.parent == it.parent } == 1 }
