@@ -139,14 +139,27 @@ object Google {
         if (address.isNotBlank()) prefs().edit().putString("email", address).apply()
     }
 
+    /** Why an account's pass couldn't be had the last time, in plain words, by address ("" for the main one). */
+    private val why = HashMap<String, String>()
+
+    fun whyNot(address: String): String = synchronized(why) { why[address].orEmpty() }
+
+    private fun because(pass: Pass, words: String) = synchronized(why) { why[pass.account] = words }
+
     private suspend fun current(pass: Pass): String? = pass.lock.withLock {
         val now = System.currentTimeMillis()
         pass.token?.let { if (now - pass.at < 45 * 60 * 1000L) return@withLock it }
-        if (!prefs().getBoolean(pass.flag, false)) return@withLock null
-        val result = runCatching { Identity.getAuthorizationClient(app).authorize(request(pass)).await() }.getOrNull()
-            ?: return@withLock pass.token
-        if (result.hasResolution()) return@withLock null
-        val token = result.accessToken ?: return@withLock null
+        if (!prefs().getBoolean(pass.flag, false)) { because(pass, "not signed in on this phone"); return@withLock null }
+        val asked = runCatching { Identity.getAuthorizationClient(app).authorize(request(pass)).await() }
+        val result = asked.getOrNull() ?: run {
+            val e = asked.exceptionOrNull()
+            because(pass, if (e is ApiException) explain(e) else "Google couldn't be reached: " + (e?.message ?: ""))
+            return@withLock pass.token
+        }
+        // Google wants the person to say yes again (or pick the account) before it gives a pass for it.
+        if (result.hasResolution()) { because(pass, "Google wants you to sign in to this account again"); return@withLock null }
+        val token = result.accessToken ?: run { because(pass, "Google gave no pass"); return@withLock null }
+        because(pass, "")
         pass.token = token
         pass.at = now
         token
@@ -183,6 +196,9 @@ object Google {
 
     /** Opens the phone's account chooser to add an account for a part ("books"); set by the main screen. */
     var askAdd: ((String) -> Unit)? = null
+
+    /** Signs in to an account already added, again (Google's own page); set by the main screen. */
+    var askAgain: ((String) -> Unit)? = null
 
     /** Why adding an account last failed, in plain words; empty when it didn't. */
     var otherProblem by androidx.compose.runtime.mutableStateOf("")

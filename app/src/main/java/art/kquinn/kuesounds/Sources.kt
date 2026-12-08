@@ -32,6 +32,10 @@ object Sources {
     /** The last look through [where] for [part]: [found] of them, or [problem] when it couldn't be read. */
     fun record(where: String, part: String, found: Int, problem: String = "") {
         if (!::app.isInitialized) return
+        // "signed out" from a Google account says why, in Google's terms.
+        val problem = if (problem.contains("signed out", ignoreCase = true) && where.startsWith("Google: ")) {
+            Google.whyNot(where.removePrefix("Google: ").takeIf { it != Google.email }.orEmpty()).ifEmpty { problem }
+        } else problem
         val now = Result(where, part, found, problem, System.currentTimeMillis())
         val list = (results.filter { !(it.where == where && it.part == part) } + now).sortedWith(compareBy({ it.where }, { it.part }))
         results = list

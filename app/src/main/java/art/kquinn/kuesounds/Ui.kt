@@ -5339,6 +5339,11 @@ object Ui {
                     for ((where, rows) in list.groupBy { it.where }) {
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Words(where, 14, bold = true)
+                            // An account Google wants signed in to again: one tap to do it.
+                            val who = where.removePrefix("Google: ")
+                            if (where.startsWith("Google: ") && who in Google.otherAccounts() && rows.any { it.problem.isNotEmpty() }) {
+                                Button("Sign in to this account again", modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Google.askAgain?.invoke(who) }
+                            }
                             for (r in rows) {
                                 val whenWords = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.UK).format(java.util.Date(r.at))
                                 if (r.problem.isNotEmpty()) Words(r.part.replaceFirstChar { it.uppercase() } + ": couldn't be read (" + r.problem.take(120) + ") · " + whenWords, 12, K.Accent, lines = 3)

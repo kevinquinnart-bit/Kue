@@ -58,10 +58,15 @@ class MainActivity : ComponentActivity() {
     private val pickAccount = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val name = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME).orEmpty()
         if (name.isEmpty()) return@registerForActivityResult
+        signInOther(name, addingFor)
+    }
+
+    /** Signs in to another Google account (new, or again); Google's own page opens when it wants a yes. */
+    private fun signInOther(name: String, part: String) {
         adding = name
         Google.otherProblem = ""
         lifecycleScope.launch {
-            when (val s = Google.startOther(this@MainActivity, name, addingFor)) {
+            when (val s = Google.startOther(this@MainActivity, name, part)) {
                 is Google.Start.Ready -> afterOther()
                 is Google.Start.ShowGoogle -> otherPage.launch(IntentSenderRequest.Builder(s.intent.intentSender).build())
                 is Google.Start.Failed -> Google.otherProblem = s.message
@@ -73,7 +78,14 @@ class MainActivity : ComponentActivity() {
     private fun afterOther() {
         Google.otherProblem = ""
         Google.changes++
-        Scanner.note("account added: $adding")
+        Scanner.note("account signed in: $adding")
+        // What it is ticked for is looked through again straight away.
+        val who = adding
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            if ("music" in Google.partsOf(who)) Scanner.scan()
+            if ("books" in Google.partsOf(who)) runCatching { Books.findInDrive() }
+            if ("podcasts" in Google.partsOf(who)) runCatching { Podcasts.fromDrive() }
+        }
     }
 
     /** Whether notices are allowed: on Android 13 and later only once the person says yes. */
@@ -143,6 +155,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         Fixer.askPermission = ::askEdit
+        Google.askAgain = { address -> addingFor = ""; signInOther(address, "") }
         Google.askAdd = { part ->
             addingFor = part
             runCatching {
