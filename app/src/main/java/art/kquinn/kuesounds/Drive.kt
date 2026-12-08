@@ -135,7 +135,7 @@ object Drive {
 
     /** Downloads a whole (small) file, such as a cover picture, to [target]. */
     suspend fun download(id: String, target: File) {
-        if (Dav.isDav(id)) return Dav.download(id, target)
+        if (Dav.isDav(id)) { Dav.download(id, target); return }
         val token = Google.tokenFor(id) ?: throw SignedOut()
         val request = Request.Builder().url(mediaUrl(id)).header("Authorization", "Bearer $token").build()
         http.newCall(request).execute().use { r ->
@@ -148,7 +148,7 @@ object Drive {
 
     /** Downloads a whole song file to [target] with the editing pass. Call off the main thread. */
     fun downloadWhole(id: String, target: File, token: String) {
-        if (Dav.isDav(id)) return Dav.download(id, target)
+        if (Dav.isDav(id)) { Dav.download(id, target); return }
         val request = Request.Builder().url(mediaUrl(id)).header("Authorization", "Bearer " + passFor(id, token)).build()
         http.newCall(request).execute().use { r ->
             if (r.code == 401) { Google.forget(); throw SignedOut() }
