@@ -5213,7 +5213,7 @@ object Ui {
         KueSettings.Place("account", "Account", null, "Google account"),
         KueSettings.Place("account", "Account", null, "Sign-in and password"),
         KueSettings.Place("account", "Account", "Other Google accounts", "Add another Google account"),
-        KueSettings.Place("account", "Account", "Other cloud accounts", "Nextcloud, pCloud, Box, storage boxes (WebDAV)"),
+        KueSettings.Place("account", "Account", "Other cloud accounts", "Nextcloud, pCloud, Koofr, storage boxes (WebDAV)"),
         KueSettings.Place("account", "Account", "Spotify", "Spotify Client ID"),
         KueSettings.Place("account", "Account", "AcoustID", "AcoustID key"),
         KueSettings.Place("account", "Account", "Discogs", "Discogs key for covers"),
@@ -5366,7 +5366,7 @@ object Ui {
                 // Other cloud accounts reached by WebDAV, for whoever uses KueSounds (8 December 2026).
                 KueSettings.Section("Other cloud accounts", sectionOpen("account|Other cloud accounts"), look, { flip("account|Other cloud accounts") }) {
                     @Suppress("UNUSED_VARIABLE") val seenClouds = Dav.changes
-                    Words("Nextcloud, ownCloud, pCloud, Koofr, Box, Yandex Disk, a Synology, QNAP or WD storage box, or any other WebDAV address. KueSounds only reads them; the password stays on this phone.", 13, K.Soft, lines = 4)
+                    Words("Nextcloud, ownCloud, pCloud, Koofr, Yandex Disk, a Synology, QNAP or WD storage box, or any other WebDAV address. KueSounds only reads them; the password stays on this phone.", 13, K.Soft, lines = 4)
                     for (a in Dav.accounts()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {

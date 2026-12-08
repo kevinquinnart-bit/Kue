@@ -21,7 +21,7 @@ import java.util.TimeZone
 
 /**
  * Cloud accounts reached by WebDAV (8 December 2026: "a login for all cloud accounts not just Google", for whoever
- * uses KueSounds): Nextcloud, ownCloud, pCloud, Koofr, Box, Yandex Disk, most home storage boxes (Synology, QNAP, WD)
+ * uses KueSounds): Nextcloud, ownCloud, pCloud, Koofr, Yandex Disk, most home storage boxes (Synology, QNAP, WD)
  * and anything else that speaks WebDAV. Each account is an address, a name and a password, and is used for the parts
  * ticked for it (Music, Books, Podcasts), read only.
  *
