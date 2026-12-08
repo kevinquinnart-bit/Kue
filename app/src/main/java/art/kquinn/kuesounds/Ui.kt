@@ -5210,6 +5210,7 @@ object Ui {
     private val settingsPlaces = listOf(
         KueSettings.Place("account", "Account", null, "Google account"),
         KueSettings.Place("account", "Account", null, "Sign-in and password"),
+        KueSettings.Place("account", "Account", "Other Google accounts", "Add a Google account for Books"),
         KueSettings.Place("account", "Account", "Spotify", "Spotify Client ID"),
         KueSettings.Place("account", "Account", "AcoustID", "AcoustID key"),
         KueSettings.Place("account", "Account", "Discogs", "Discogs key for covers"),
@@ -5322,6 +5323,29 @@ object Ui {
             KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", Google.email.ifBlank { "Signed in" }, open == "account", look, { toggle("account") }) {
                 KueSettings.Fact("Google account", Google.email.ifBlank { "Signed in" }, look)
                 KueSettings.Note("Your password and sign-in are kept by Google, not KueSounds.", look)
+                // Other Google accounts, each for the parts ticked for it (Books for now), read only.
+                KueSettings.Section("Other Google accounts", sectionOpen("account|Other"), look, { flip("account|Other") }) {
+                    @Suppress("UNUSED_VARIABLE") val seenAccounts = Google.changes
+                    Words("Another Google account's Drive, for books kept there. KueSounds only reads it.", 13, K.Soft, lines = 2)
+                    for (who in Google.otherAccounts()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Words(who, 15, bold = true)
+                                val parts = Google.PARTS.filter { it.first in Google.partsOf(who) }.joinToString(", ") { it.second }
+                                Words(if (parts.isEmpty()) "Not used for anything" else "Used for " + parts, 12, K.Soft)
+                            }
+                            IconCircle("Take this account off", 40.dp, icon = KueSettings.Icons.BIN) { Google.removeOther(who) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((key, label) in Google.PARTS) {
+                                val on = key in Google.partsOf(who)
+                                KueSettings.SubChip(label, on, look) { Google.setParts(who, if (on) Google.partsOf(who) - key else Google.partsOf(who) + key) }
+                            }
+                        }
+                    }
+                    Button("Add a Google account for Books", modifier = Modifier.fillMaxWidth()) { Google.askAdd?.invoke("books") }
+                    if (Google.otherProblem.isNotEmpty()) Words(Google.otherProblem, 13, K.Accent, lines = 4)
+                }
                 KueSettings.Section("Spotify", sectionOpen("account|Spotify"), look, { flip("account|Spotify") }) {
                     var spotifyId by remember { mutableStateOf(SpotifyLink.clientId()) }
                     Words("Spotify Client ID", 13, K.Soft)

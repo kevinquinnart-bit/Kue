@@ -62,7 +62,10 @@ object Drive {
     }
 
     /** Lists everything that matches [query], page by page, telling [found] the running count. */
-    suspend fun listAll(query: String, found: (Int) -> Unit = {}): List<FileInfo> {
+    suspend fun listAll(query: String, found: (Int) -> Unit = {}): List<FileInfo> = listAll(query, null, found)
+
+    /** As [listAll], in the Drive of [account] (blank or null: the main account). */
+    suspend fun listAll(query: String, account: String?, found: (Int) -> Unit = {}): List<FileInfo> {
         val all = mutableListOf<FileInfo>()
         var pageToken: String? = null
         do {
@@ -73,7 +76,7 @@ object Drive {
                 .addQueryParameter("fields", "nextPageToken,files(id,name,mimeType,size,parents,modifiedTime)")
                 .apply { pageToken?.let { addQueryParameter("pageToken", it) } }
                 .build()
-            val page = parsePage(get(url.toString()))
+            val page = parsePage(get(url.toString(), account))
             all += page.files
             found(all.size)
             pageToken = page.next
@@ -87,12 +90,12 @@ object Drive {
         return JsonParser.parseString(json).asJsonObject.getAsJsonObject("user")?.get("emailAddress")?.asString.orEmpty()
     }
 
-    private suspend fun get(url: String): String {
-        val token = Google.token() ?: throw SignedOut()
+    private suspend fun get(url: String, account: String? = null): String {
+        val token = Google.tokenOf(account) ?: throw SignedOut()
         val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
         http.newCall(request).execute().use { r ->
             if (r.code == 401) {
-                Google.forget()
+                if (account.isNullOrBlank()) Google.forget()
                 throw SignedOut()
             }
             if (!r.isSuccessful) throw IOException("Google Drive answered " + r.code)
@@ -118,7 +121,7 @@ object Drive {
 
     /** Downloads a whole (small) file, such as a cover picture, to [target]. */
     suspend fun download(id: String, target: File) {
-        val token = Google.token() ?: throw SignedOut()
+        val token = Google.tokenFor(id) ?: throw SignedOut()
         val request = Request.Builder().url(mediaUrl(id)).header("Authorization", "Bearer $token").build()
         http.newCall(request).execute().use { r ->
             if (r.code == 401) { Google.forget(); throw SignedOut() }

@@ -27,8 +27,8 @@ object Google {
     /** Lets KueSounds keep its own one file in the Drive (favourites, synced between phone and TV). */
     const val DRIVE_OWN_FILE = "https://www.googleapis.com/auth/drive.file"
 
-    /** One permission and the pass held for it. */
-    private class Pass(val scopes: List<String>, val flag: String) {
+    /** One permission and the pass held for it; [account] set for one of the other accounts, else the main one. */
+    private class Pass(val scopes: List<String>, val flag: String, val account: String = "") {
         val lock = Mutex()
         var token: String? = null
         var at = 0L
@@ -56,7 +56,7 @@ object Google {
     private fun request(pass: Pass): AuthorizationRequest =
         AuthorizationRequest.builder()
             .setRequestedScopes(pass.scopes.map { Scope(it) })
-            .apply { if (email.isNotBlank()) setAccount(Account(email, "com.google")) }
+            .apply { val who = pass.account.ifBlank { email }; if (who.isNotBlank()) setAccount(Account(who, "com.google")) }
             .build()
 
     /** What starting a sign-in gave: a pass straight away, or Google's own screen to show. */
@@ -152,6 +152,82 @@ object Google {
 
     /** A current pass for reading the Drive, or null when the person needs to sign in again. */
     suspend fun token(): String? = current(read)
+
+    // ---- Other Google accounts (Kevin, 7 December 2026: "For books I have a different Google account so needs to
+    // have capability to pull from multiple Google ... for each sector") -------------------------------------------
+    //
+    // Each other account is read-only, and is used for the parts of KueSounds ticked for it (Books for now). Files
+    // found in one are remembered with their account, so playing, saving and reading them uses that account's pass.
+
+    /** The parts of KueSounds another account can be used for. */
+    val PARTS = listOf("books" to "Books")
+
+    private val others = HashMap<String, Pass>()
+
+    private fun otherPass(address: String): Pass = synchronized(others) {
+        others.getOrPut(address) { Pass(listOf(DRIVE_READ), "signedIn:$address", address) }
+    }
+
+    /** The other accounts added, in the order they were added. */
+    fun otherAccounts(): List<String> = prefs().getString("others", "").orEmpty().split('\n').filter { it.isNotBlank() }
+
+    /** What [address] is used for: a set of [PARTS] keys. */
+    fun partsOf(address: String): Set<String> = prefs().getStringSet("parts:$address", emptySet()).orEmpty()
+
+    fun setParts(address: String, parts: Set<String>) { prefs().edit().putStringSet("parts:$address", parts).apply(); changes++ }
+
+    /** The other accounts used for [part] ("books"). */
+    fun accountsFor(part: String): List<String> = otherAccounts().filter { part in partsOf(it) && prefs().getBoolean("signedIn:$it", false) }
+
+    /** Opens the phone's account chooser to add an account for a part ("books"); set by the main screen. */
+    var askAdd: ((String) -> Unit)? = null
+
+    /** Why adding an account last failed, in plain words; empty when it didn't. */
+    var otherProblem by androidx.compose.runtime.mutableStateOf("")
+
+    /** Changes when an account is added, taken off or given other parts, for screens to follow. */
+    var changes by androidx.compose.runtime.mutableIntStateOf(0)
+
+    /** Starts adding [address] (picked on the phone's account chooser), for [part]. */
+    suspend fun startOther(context: Context, address: String, part: String): Start {
+        if (address.equals(email, ignoreCase = true)) return Start.Failed("That's the account KueSounds already uses.")
+        val list = otherAccounts()
+        if (address !in list) prefs().edit().putString("others", (list + address).joinToString("\n")).apply()
+        setParts(address, partsOf(address) + part)
+        return begin(context, otherPass(address))
+    }
+
+    fun finishOther(context: Context, address: String, data: android.content.Intent?): Start = end(context, data, otherPass(address)).also { changes++ }
+
+    fun removeOther(address: String) {
+        prefs().edit().putString("others", otherAccounts().filter { it != address }.joinToString("\n")).remove("parts:$address").remove("signedIn:$address").apply()
+        synchronized(others) { others.remove(address) }
+        changes++
+    }
+
+    /** A current pass for [address], or null when it needs signing in again. Blank: the main account. */
+    suspend fun tokenOf(address: String?): String? = if (address.isNullOrBlank()) current(read) else current(otherPass(address))
+
+    // Which account each file found in another account belongs to (file id → address), kept on the phone.
+    private val owners: MutableMap<String, String> by lazy {
+        runCatching {
+            val f = java.io.File(app.filesDir, "owners.json")
+            if (f.exists()) com.google.gson.Gson().fromJson<MutableMap<String, String>>(f.readText(), object : com.google.gson.reflect.TypeToken<MutableMap<String, String>>() {}.type) else null
+        }.getOrNull() ?: HashMap()
+    }
+
+    fun remember(address: String, fileIds: Collection<String>) = synchronized(owners) {
+        owners.entries.removeAll { it.value == address && it.key !in fileIds }
+        for (id in fileIds) owners[id] = address
+        runCatching { java.io.File(app.filesDir, "owners.json").writeText(com.google.gson.Gson().toJson(owners)) }
+    }
+
+    fun ownerOf(fileId: String): String? = synchronized(owners) { owners[fileId] }
+
+    /** The pass for reading the Drive file [fileId], whichever account it is in. */
+    suspend fun tokenFor(fileId: String): String? = tokenOf(ownerOf(fileId))
+
+    fun tokenForBlocking(fileId: String): String? = runBlocking { tokenFor(fileId) }
 
     /** A current pass for editing the Drive, or null when permission needs asking for again. */
     suspend fun editToken(): String? = current(edit)

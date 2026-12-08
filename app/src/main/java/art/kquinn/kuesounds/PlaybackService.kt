@@ -52,7 +52,9 @@ class PlaybackService : MediaLibraryService() {
         // Only requests to Google's Drive: a podcast comes from its own website, which must never see the pass.
         val withPass = ResolvingDataSource.Factory(upstream) { spec ->
             if (spec.uri.host?.endsWith("googleapis.com") != true) return@Factory spec
-            val token = Google.tokenBlocking().orEmpty()
+            // The file's own account's pass: a book in another Google account is read with that account's.
+            val fileId = spec.uri.pathSegments.lastOrNull().orEmpty()
+            val token = Google.tokenForBlocking(fileId).orEmpty()
             spec.withAdditionalHeaders(mapOf("Authorization" to "Bearer $token"))
         }
         // The sound goes through Sing along on its way out, so the singer can be turned down (Kevin, 25 November 2026).

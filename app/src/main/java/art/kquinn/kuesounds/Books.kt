@@ -313,6 +313,11 @@ object Books {
                 val ebookSeries = seriesFrom(ti, "", byId[fi.parent ?: ""]?.name.orEmpty(), a)
                 found += Book(id = "e:" + fi.id, title = ti, author = a, kind = kind, src = "drive:" + fi.id, from = "Drive", series = ebookSeries?.first, seriesNo = ebookSeries?.second?.ifEmpty { null })
             }
+            // Books in the other Google accounts ticked for Books (Kevin, 7 December 2026).
+            for (who in Google.accountsFor("books")) {
+                lookingWords = "Looking for books in $who"
+                runCatching { found += booksIn(who) }.onFailure { Scanner.note("books: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+            }
             // Keep what was found before (looked-up covers and details), drop Drive books no longer there.
             val before = books.associateBy { it.id }
             val merged = found.map { n ->
@@ -330,6 +335,63 @@ object Books {
             looking = false
             lookingWords = ""
         }
+    }
+
+    /**
+     * The books in another Google account given to Books: every folder of sound files is a book (CD 1, CD 2... folders
+     * joining their parent's), a lone .m4b file a book of its own, and every ebook. Read from the file names, as these
+     * files aren't in the music scan; lengths come when each is played. Each file is remembered with its account.
+     */
+    private suspend fun booksIn(who: String): List<Book> {
+        val folders = Drive.listAll("trashed = false and mimeType = 'application/vnd.google-apps.folder'", who)
+        val audio = Drive.listAll("trashed = false and (mimeType contains 'audio/' or name contains '.m4b')", who)
+        val ebooks = Drive.listAll(EBOOK_QUERY, who)
+        Google.remember(who, audio.map { it.id } + ebooks.map { it.id })
+        val byId = folders.associateBy { it.id }
+        val out = ArrayList<Book>()
+        val (single, rest) = audio.partition { it.name.lowercase().endsWith(".m4b") && audio.count { o -> o.parent == it.parent } == 1 }
+        for (f in single) {
+            val (a, ti) = split(f.name)
+            val parentName = f.parent?.let { byId[it] }?.name.orEmpty()
+            val ser = seriesFrom(ti, "", parentName, a)
+            out += Book(
+                id = "f:" + f.id, title = ti, author = a.ifEmpty { if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else "" }, kind = "audio",
+                parts = listOf(Part(ti, "drive:" + f.id, 0)), from = "Drive", series = ser?.first, seriesNo = ser?.second?.ifEmpty { null },
+            )
+        }
+        val groups = rest.groupBy { f ->
+            val p = f.parent?.let { byId[it] }
+            if (p != null && partFolder.matches(p.name.trim()) && p.parent != null) p.parent else f.parent ?: "root"
+        }
+        for ((folderId, files) in groups) {
+            val fo = byId[folderId]
+            val sorted = files.sortedWith(compareBy<Drive.FileInfo>({ it.parent?.let { id -> byId[id]?.name }.orEmpty() }, { natural(it.name) }))
+            val (fa, ft) = split(fo?.name.orEmpty())
+            val parentName = fo?.parent?.let { byId[it] }?.name.orEmpty()
+            val author = fa.ifEmpty { if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else "" }
+            val title = ft.ifEmpty { "Audiobook" }
+            val ser = seriesFrom(title, fo?.name.orEmpty(), parentName, author)
+            out += Book(
+                id = "d:$folderId", title = title, author = author, kind = "audio",
+                parts = sorted.mapIndexed { i, f -> Part(split(f.name).second.ifBlank { "Part " + (i + 1) }, "drive:" + f.id, 0) },
+                from = "Drive", series = ser?.first, seriesNo = ser?.second?.ifEmpty { null },
+            )
+        }
+        for (fi in ebooks) {
+            val lower = fi.name.lowercase()
+            val kind = when {
+                lower.endsWith(".epub") || fi.mime == "application/epub+zip" -> "epub"
+                lower.endsWith(".cbz") -> "cbz"
+                lower.endsWith(".pdf") -> "pdf"
+                lower.endsWith(".txt") -> "txt"
+                else -> continue
+            }
+            val (a, ti) = split(fi.name)
+            val ser = seriesFrom(ti, "", fi.parent?.let { byId[it] }?.name.orEmpty(), a)
+            out += Book(id = "e:" + fi.id, title = ti, author = a, kind = kind, src = "drive:" + fi.id, from = "Drive", series = ser?.first, seriesNo = ser?.second?.ifEmpty { null })
+        }
+        Scanner.note("books: " + out.size + " found in " + who)
+        return out
     }
 
     /**
@@ -402,7 +464,7 @@ object Books {
                 if (dir.listFiles()?.any { it.nameWithoutExtension == stem && !it.name.endsWith(".part") } == true) continue
                 val part = File(dir, "$stem.part")
                 if (src.startsWith("drive:")) {
-                    Drive.downloadWhole(src.removePrefix("drive:"), part, Google.token() ?: throw Drive.SignedOut())
+                    Drive.downloadWhole(src.removePrefix("drive:"), part, Google.tokenFor(src.removePrefix("drive:")) ?: throw Drive.SignedOut())
                 } else {
                     Drive.http.newCall(Request.Builder().url(src).header("User-Agent", "KueSounds/1.0").build()).execute().use { r ->
                         if (!r.isSuccessful) throw java.io.IOException("HTTP " + r.code)
@@ -615,7 +677,7 @@ object Books {
             when {
                 src.startsWith("drive:") -> {
                     val id = src.removePrefix("drive:")
-                    val token = Google.tokenBlocking().orEmpty()
+                    val token = Google.tokenForBlocking(id).orEmpty()
                     val size = Drive.sizeNow(id, token)
                     m4bChapters({ at, n -> runCatching { Drive.readRange(id, at, at + n - 1, token) }.getOrNull() }, size)
                 }

@@ -42,6 +42,41 @@ class MainActivity : ComponentActivity() {
 
     private val noticesPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { readNotices() }
 
+    // Adding another Google account (Kevin, 7 December 2026: books are in a different Google account): the phone's
+    // own account chooser, then Google's permission page for reading that account's Drive.
+    private var adding = ""
+    private var addingFor = "books"
+
+    private val otherPage = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        when (val r = Google.finishOther(this, adding, result.data)) {
+            is Google.Start.Ready -> afterOther()
+            is Google.Start.Failed -> Google.otherProblem = r.message
+            is Google.Start.ShowGoogle -> Google.otherProblem = "Permission wasn't given. Try again."
+        }
+    }
+
+    private val pickAccount = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val name = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME).orEmpty()
+        if (name.isEmpty()) return@registerForActivityResult
+        adding = name
+        Google.otherProblem = ""
+        lifecycleScope.launch {
+            when (val s = Google.startOther(this@MainActivity, name, addingFor)) {
+                is Google.Start.Ready -> afterOther()
+                is Google.Start.ShowGoogle -> otherPage.launch(IntentSenderRequest.Builder(s.intent.intentSender).build())
+                is Google.Start.Failed -> Google.otherProblem = s.message
+            }
+        }
+    }
+
+    /** An account added: its books are looked for straight away. */
+    private fun afterOther() {
+        Google.otherProblem = ""
+        Google.changes++
+        Scanner.note("account added for $addingFor: $adding")
+        lifecycleScope.launch { runCatching { Books.findInDrive() } }
+    }
+
     /** Whether notices are allowed: on Android 13 and later only once the person says yes. */
     private fun readNotices() {
         Fixer.noticesOn = androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
@@ -105,6 +140,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         Fixer.askPermission = ::askEdit
+        Google.askAdd = { part ->
+            addingFor = part
+            runCatching {
+                pickAccount.launch(android.accounts.AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null))
+            }.onFailure { Google.otherProblem = "The phone's account chooser didn't open: " + (it.message ?: "") }
+        }
         // Settings › Notifications › Turn on: Android's question the first time; after that (Android won't
         // ask twice), the phone's own notification settings for KueSounds.
         Fixer.askNotices = {

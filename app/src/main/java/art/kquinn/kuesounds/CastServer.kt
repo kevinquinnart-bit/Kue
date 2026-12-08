@@ -96,7 +96,7 @@ object CastServer {
     }
 
     private fun serveDrive(out: OutputStream, url: String, range: String?, headOnly: Boolean) {
-        val token = Google.tokenBlocking().orEmpty()
+        val token = Google.tokenForBlocking(android.net.Uri.parse(url).pathSegments.lastOrNull().orEmpty()).orEmpty()
         val req = okhttp3.Request.Builder().url(url).header("Authorization", "Bearer $token").apply {
             if (range != null) header("Range", range)
             if (headOnly) head()
