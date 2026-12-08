@@ -132,7 +132,7 @@ object Podcasts {
             // Shows kept as folders in other Google accounts are read from those Drives, all in one go.
             runCatching { fromDrive() }.onFailure { failed++ }
             for (s in followed()) {
-                if (s.feed.startsWith(DRIVE_FEED)) continue
+                if (s.feed.startsWith(DRIVE_FEED) || s.feed.startsWith(DAV_FEED)) continue
                 val before = episodes[s.feed].orEmpty().map { it.id }.toSet()
                 runCatching { read(s.feed) }.onSuccess { (show, eps) ->
                     keep(show, eps)
@@ -157,10 +157,29 @@ object Podcasts {
     // longer given Podcasts, has its show unfollowed.
 
     const val DRIVE_FEED = "gdrive:"
+    const val DAV_FEED = "dav:"
 
     fun fromDrive() {
         val accounts = Google.accountsFor("podcasts")
         val seen = HashSet<String>()
+        // WebDAV accounts given Podcasts, the same way: each folder of sound files a show.
+        for (a in Dav.accountsFor("podcasts")) {
+            val all = Dav.listAll(a, "podcasts")
+            val names = all.filter { it.mime == "application/vnd.google-apps.folder" }.associate { it.id to it.name }
+            val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+            val audio = all.filter { it.mime.startsWith("audio/") && it.parent != null }
+            for ((folder, list) in audio.groupBy { it.parent!! }) {
+                val feed = DAV_FEED + folder
+                seen += feed
+                val show = Show(feed, names[folder] ?: a.label, a.label, "", "Sound files in the folder \"" + (names[folder] ?: "") + "\" of " + a.label + ".")
+                val eps = list.map { f ->
+                    val at = runCatching { stamp.parse(f.modified.take(19))?.time }.getOrNull() ?: 0L
+                    Episode(hash(feed + "\n" + f.id), feed, f.name.substringBeforeLast('.').replace('_', ' '), Drive.mediaUrl(f.id), at, 0L, "", "", f.size)
+                }.sortedByDescending { it.published }
+                keep(show, eps)
+                if (!isFollowed(feed)) Sync.put(PREFIX + "sub:" + feed, "1")
+            }
+        }
         for (who in accounts) {
             val (folders, audio) = kotlinx.coroutines.runBlocking {
                 Drive.listAll("trashed = false and mimeType = 'application/vnd.google-apps.folder'", who) to
@@ -181,7 +200,7 @@ object Podcasts {
                 if (!isFollowed(feed)) Sync.put(PREFIX + "sub:" + feed, "1")
             }
         }
-        for (s in followed()) if (s.feed.startsWith(DRIVE_FEED) && s.feed !in seen) unfollow(s.feed)
+        for (s in followed()) if ((s.feed.startsWith(DRIVE_FEED) || s.feed.startsWith(DAV_FEED)) && s.feed !in seen) unfollow(s.feed)
         touches++
     }
 
@@ -378,6 +397,8 @@ object Podcasts {
      */
     fun request(url: String, feed: String = url): Request {
         val b = Request.Builder().url(url).header("User-Agent", "KueSounds/1.0 (Android podcast player)")
+        // An episode kept in a WebDAV account: its name and password.
+        if (feed.startsWith(DAV_FEED)) Dav.signInFor(url)?.let { b.header("Authorization", it); return b.build() }
         // An episode kept in a Google Drive: that account's pass, never a podcast site's.
         if (url.startsWith(Drive.API)) {
             val id = url.removePrefix(Drive.API + "/").substringBefore('?')

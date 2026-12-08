@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Google.init(this)
+        Dav.init(this)
         KueSettings.init(this)
         Scanner.init(this)
         CrashLog.install(this)

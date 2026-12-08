@@ -509,6 +509,19 @@ object Scanner {
                                 note("music: " + f.count { Library.isMusic(it.name, it.mime) } + " songs found in " + who)
                             }.onFailure { note("music: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
                         }
+                        // And in the WebDAV accounts given Music (Nextcloud, pCloud, a home storage box and the like).
+                        for (a in Dav.accountsFor("music")) {
+                            runCatching {
+                                status = "Finding your music in " + a.label
+                                val all = Dav.listAll(a, "music") { n -> status = "Finding your music in " + a.label + " · " + String.format("%,d", n) + " files" }
+                                val f = all.filter { Library.isMusic(it.name, it.mime) }
+                                moreFiles += f
+                                moreFolders += all.filter { it.mime == "application/vnd.google-apps.folder" }.map { Folder(it.id, it.name, it.parent) }
+                                moreCovers += all.filter { Drive.isCoverName(it.name) && it.parent != null && it.size in 1..8_000_000 }
+                                    .groupBy { it.parent!! }.mapValues { (_, list) -> list.sortedBy { coverRank(it.name) }.first().id }
+                                note("music: " + f.size + " songs found in " + a.label)
+                            }.onFailure { note("music: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                        }
                         data = Library.merge(data, files + moreFiles, folders + moreFolders, covers + moreCovers, System.currentTimeMillis())
                         save()
                         note("found " + data.tracks.size + " songs in " + folders.size + " folders, " + covers.size + " folder cover pictures")

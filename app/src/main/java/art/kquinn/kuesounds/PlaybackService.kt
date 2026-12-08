@@ -38,6 +38,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         Google.init(this)
+        Dav.init(this)
         Scanner.init(this)
         Offline.init(this)
         Podcasts.init(this)
@@ -51,6 +52,8 @@ class PlaybackService : MediaLibraryService() {
         // Every request for a song carries the current Drive pass, fetched fresh when the old one has run out.
         // Only requests to Google's Drive: a podcast comes from its own website, which must never see the pass.
         val withPass = ResolvingDataSource.Factory(upstream) { spec ->
+            // A file in a WebDAV account: that account's name and password.
+            Dav.signInFor(spec.uri.toString())?.let { return@Factory spec.withAdditionalHeaders(mapOf("Authorization" to it)) }
             if (spec.uri.host?.endsWith("googleapis.com") != true) return@Factory spec
             // The file's own account's pass: a book in another Google account is read with that account's.
             val fileId = spec.uri.pathSegments.lastOrNull().orEmpty()

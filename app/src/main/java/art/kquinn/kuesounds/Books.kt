@@ -318,6 +318,10 @@ object Books {
                 lookingWords = "Looking for books in $who"
                 runCatching { found += booksIn(who) }.onFailure { Scanner.note("books: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
             }
+            for (a in Dav.accountsFor("books")) {
+                lookingWords = "Looking for books in " + a.label
+                runCatching { found += withContext(Dispatchers.IO) { booksInDav(a) } }.onFailure { Scanner.note("books: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+            }
             // Keep what was found before (looked-up covers and details), drop Drive books no longer there.
             val before = books.associateBy { it.id }
             val merged = found.map { n ->
@@ -347,6 +351,19 @@ object Books {
         val audio = Drive.listAll("trashed = false and (mimeType contains 'audio/' or name contains '.m4b')", who)
         val ebooks = Drive.listAll(EBOOK_QUERY, who)
         Google.remember(who, audio.map { it.id } + ebooks.map { it.id }, "books")
+        return booksFrom(folders, audio, ebooks).also { Scanner.note("books: " + it.size + " found in " + who) }
+    }
+
+    /** The books in a WebDAV account given Books, found the same way. */
+    private fun booksInDav(a: Dav.Account): List<Book> {
+        val all = Dav.listAll(a, "books")
+        val folders = all.filter { it.mime == "application/vnd.google-apps.folder" }
+        val audio = all.filter { it.mime.startsWith("audio/") || it.name.lowercase().endsWith(".m4b") }
+        val ebooks = all.filter { n -> listOf(".epub", ".pdf", ".cbz", ".txt").any { n.name.lowercase().endsWith(it) } }
+        return booksFrom(folders, audio, ebooks).also { Scanner.note("books: " + it.size + " found in " + a.label) }
+    }
+
+    private fun booksFrom(folders: List<Drive.FileInfo>, audio: List<Drive.FileInfo>, ebooks: List<Drive.FileInfo>): List<Book> {
         val byId = folders.associateBy { it.id }
         val out = ArrayList<Book>()
         val (single, rest) = audio.partition { it.name.lowercase().endsWith(".m4b") && audio.count { o -> o.parent == it.parent } == 1 }
@@ -390,7 +407,6 @@ object Books {
             val ser = seriesFrom(ti, "", fi.parent?.let { byId[it] }?.name.orEmpty(), a)
             out += Book(id = "e:" + fi.id, title = ti, author = a, kind = kind, src = "drive:" + fi.id, from = "Drive", series = ser?.first, seriesNo = ser?.second?.ifEmpty { null })
         }
-        Scanner.note("books: " + out.size + " found in " + who)
         return out
     }
 

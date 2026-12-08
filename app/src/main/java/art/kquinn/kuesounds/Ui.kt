@@ -2997,10 +2997,12 @@ object Ui {
     }
 
     @Composable
-    internal fun EditField(value: String, onChange: (String) -> Unit) {
+    internal fun EditField(value: String, secret: Boolean = false, onChange: (String) -> Unit) {
         Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
             BasicTextField(
-                value = value, onValueChange = onChange,
+                value = value, onValueChange = onChange, singleLine = secret,
+                // A password shows as dots.
+                visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
                 textStyle = TextStyle(color = K.Ink, fontSize = 16.sp, fontFamily = K.Poppins),
                 cursorBrush = SolidColor(K.Accent), modifier = Modifier.fillMaxWidth(),
             )
@@ -5211,6 +5213,7 @@ object Ui {
         KueSettings.Place("account", "Account", null, "Google account"),
         KueSettings.Place("account", "Account", null, "Sign-in and password"),
         KueSettings.Place("account", "Account", "Other Google accounts", "Add another Google account"),
+        KueSettings.Place("account", "Account", "Other cloud accounts", "Nextcloud, pCloud, Box, storage boxes (WebDAV)"),
         KueSettings.Place("account", "Account", "Spotify", "Spotify Client ID"),
         KueSettings.Place("account", "Account", "AcoustID", "AcoustID key"),
         KueSettings.Place("account", "Account", "Discogs", "Discogs key for covers"),
@@ -5324,7 +5327,7 @@ object Ui {
                 KueSettings.Fact("Google account", Google.email.ifBlank { "Signed in" }, look)
                 KueSettings.Note("Your password and sign-in are kept by Google, not KueSounds.", look)
                 // Other Google accounts, each for the parts ticked for it (Books for now), read only.
-                KueSettings.Section("Other Google accounts", sectionOpen("account|Other"), look, { flip("account|Other") }) {
+                KueSettings.Section("Other Google accounts", sectionOpen("account|Other Google accounts"), look, { flip("account|Other Google accounts") }) {
                     @Suppress("UNUSED_VARIABLE") val seenAccounts = Google.changes
                     Words("Other Google accounts' Drives, each for the parts you tick: Music, Books, Podcasts. KueSounds only reads them.", 13, K.Soft, lines = 3)
                     for (who in Google.otherAccounts()) {
@@ -5359,6 +5362,63 @@ object Ui {
                     Button("Add another Google account", modifier = Modifier.fillMaxWidth()) { Google.askAdd?.invoke("") }
                     if (Google.otherAccounts().isNotEmpty()) Words("Tick what each account is for. Its music, books or podcasts are then found and listed with the rest.", 12, K.Soft, lines = 2)
                     if (Google.otherProblem.isNotEmpty()) Words(Google.otherProblem, 13, K.Accent, lines = 4)
+                }
+                // Other cloud accounts reached by WebDAV, for whoever uses KueSounds (8 December 2026).
+                KueSettings.Section("Other cloud accounts", sectionOpen("account|Other cloud accounts"), look, { flip("account|Other cloud accounts") }) {
+                    @Suppress("UNUSED_VARIABLE") val seenClouds = Dav.changes
+                    Words("Nextcloud, ownCloud, pCloud, Koofr, Box, Yandex Disk, a Synology, QNAP or WD storage box, or any other WebDAV address. KueSounds only reads them; the password stays on this phone.", 13, K.Soft, lines = 4)
+                    for (a in Dav.accounts()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Words(a.label, 15, bold = true)
+                                Words(a.user + " · " + a.base, 12, K.Soft, lines = 2)
+                            }
+                            IconCircle("Take this account off", 40.dp, icon = KueSettings.Icons.BIN) { Dav.remove(a.id) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((key, label) in Google.PARTS) {
+                                val on = key in a.parts
+                                KueSettings.SubChip(label, on, look) {
+                                    Dav.setParts(a.id, if (on) a.parts - key else a.parts + key)
+                                    if (on) Dav.forgetPart(a.id, key)
+                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                        runCatching {
+                                            when (key) {
+                                                "music" -> Scanner.scan()
+                                                "books" -> Books.findInDrive()
+                                                else -> { Podcasts.fromDrive() }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    var davName by remember { mutableStateOf("") }
+                    var davAddress by remember { mutableStateOf("") }
+                    var davUser by remember { mutableStateOf("") }
+                    var davPass by remember { mutableStateOf("") }
+                    var davSaid by remember { mutableStateOf("") }
+                    var davBusy by remember { mutableStateOf(false) }
+                    val davScope = rememberCoroutineScope()
+                    Words("Add one: its WebDAV address, from the service's own settings", 13, K.Soft, lines = 2)
+                    EditField(davAddress) { davAddress = it }
+                    Words("Name", 13, K.Soft)
+                    EditField(davUser) { davUser = it }
+                    Words("Password (an app password where the service offers one)", 13, K.Soft, lines = 2)
+                    EditField(davPass, secret = true) { davPass = it }
+                    Words("What to call it (optional)", 13, K.Soft)
+                    EditField(davName) { davName = it }
+                    Button(if (davBusy) "Checking…" else "Add this account", modifier = Modifier.fillMaxWidth()) {
+                        if (davBusy) return@Button
+                        davBusy = true
+                        davScope.launch {
+                            davSaid = withContext(Dispatchers.IO) { Dav.add(davName, davAddress, davUser, davPass) }
+                            davBusy = false
+                            if (davSaid.isEmpty()) { davSaid = "Added. Now tick what it's for."; davAddress = ""; davUser = ""; davPass = ""; davName = "" }
+                        }
+                    }
+                    if (davSaid.isNotEmpty()) Words(davSaid, 13, K.Accent, lines = 4)
                 }
                 KueSettings.Section("Spotify", sectionOpen("account|Spotify"), look, { flip("account|Spotify") }) {
                     var spotifyId by remember { mutableStateOf(SpotifyLink.clientId()) }
