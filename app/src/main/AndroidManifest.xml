@@ -39,6 +39,9 @@
         <package android:name="art.kquinn.kuevault" />
         <!-- The Spotify app, which KueSounds drives (Android 11 and later hide other apps unless named here). -->
         <package android:name="com.spotify.music" />
+        <!-- Audible and Kindle, opened from Books (8 December 2026). -->
+        <package android:name="com.audible.application" />
+        <package android:name="com.amazon.kindle" />
         <!-- Open song in (26 November 2026): the music apps a song can be opened in. -->
         <package android:name="com.google.android.youtube" />
         <package android:name="com.google.android.apps.youtube.music" />

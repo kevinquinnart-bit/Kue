@@ -278,6 +278,8 @@ object Books {
             val inBooks = bookFolders(d)
             val byId = d.folders.associateBy { it.id }
             val found = ArrayList<Book>()
+            parentOf.clear(); extras.clear()
+            for (t in d.tracks) t.folderId?.let { parentOf[t.id] = it }
             // Audiobooks: one book per .m4b file, else one per folder (CD 1, CD 2... folders join their parent's book).
             val audio = d.tracks.filter { isBookTrack(it, inBooks) }
             val (single, inFolders) = audio.partition { it.fileName.lowercase().endsWith(".m4b") && audio.count { o -> o.folderId == it.folderId } == 1 || it.fileName.lowercase().endsWith(".m4b") && it.durationMs > 3 * 3_600_000L }
@@ -329,15 +331,18 @@ object Books {
                     else -> continue
                 }
                 if ((kind == "pdf" || kind == "txt") && (fi.parent == null || fi.parent !in inBooks)) continue
+                fi.parent?.let { parentOf[fi.id] = it }
                 val (a, ti) = split(fi.name)
                 val ebookSeries = seriesFrom(ti, "", byId[fi.parent ?: ""]?.name.orEmpty(), a)
                 found += Book(id = "e:" + fi.id, title = ti, author = a, kind = kind, src = "drive:" + fi.id, from = "Drive", series = ebookSeries?.first, seriesNo = ebookSeries?.second?.ifEmpty { null })
             }
             Sources.record(Sources.mainName(), "books", found.size)
+            // The pictures and text files sitting in the main Drive's book folders, for covers and details.
+            runCatching { extras += folderExtras(found.mapNotNull { folderOf(it) }.distinct(), null) }
             // Books in the other Google accounts ticked for Books (Kevin, 7 December 2026).
             for (who in Google.accountsFor("books")) {
                 lookingWords = "Looking for books in $who"
-                runCatching { booksIn(who).also { found += it; Sources.record("Google: $who", "books", it.size) } }
+                runCatching { booksIn(who).also { b -> found += b; Sources.record("Google: $who", "books", b.size); runCatching { extras += folderExtras(b.mapNotNull { folderOf(it) }.distinct(), who) } } }
                     .onFailure { Scanner.note("books: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)); Sources.record("Google: $who", "books", 0, it.message ?: it.javaClass.simpleName) }
             }
             for (a in Odr.accountsFor("books")) {
@@ -355,6 +360,11 @@ object Books {
                 runCatching { withContext(Dispatchers.IO) { booksInDav(a) }.also { found += it; Sources.record(a.label, "books", it.size) } }
                     .onFailure { Scanner.note("books: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)); Sources.record(a.label, "books", 0, it.message ?: it.javaClass.simpleName) }
             }
+            // A picture in a book's folder is its cover, and a text file beside it its details (Kevin, 8 December 2026:
+            // "Rinsed.jpg" and "Rinsed - Geoff White - 2024.txt" beside "Rinsed.mp3"); such a text file isn't a book.
+            lookingWords = "Reading covers and details in the book folders"
+            val filled = runCatching { fromFolders(found) }.getOrElse { Scanner.note("books: folder covers couldn't be read: " + it.message); found }
+            found.clear(); found += filled
             // Keep what was found before (looked-up covers and details), drop Drive books no longer there.
             val before = books.associateBy { it.id }
             val merged = found.map { n ->
@@ -401,14 +411,77 @@ object Books {
     private fun booksInDav(a: Dav.Account): List<Book> = booksInList(Dav.listAll(a, "books"), a.label)
 
     private fun booksInList(all: List<Drive.FileInfo>, label: String): List<Book> {
+        synchronized(extras) { extras += all.filter { it.parent != null && (it.mime.startsWith("image/") || it.name.lowercase().endsWith(".txt")) }.map { if (it.name.lowercase().endsWith(".txt")) it.copy(mime = "text/plain") else it } }
         val folders = all.filter { it.mime == "application/vnd.google-apps.folder" }
         val audio = all.filter { it.mime.startsWith("audio/") || it.name.lowercase().endsWith(".m4b") }
         val ebooks = all.filter { n -> listOf(".epub", ".pdf", ".cbz", ".txt").any { n.name.lowercase().endsWith(it) } }
         return booksFrom(folders, audio, ebooks).also { Scanner.note("books: " + it.size + " found in " + label) }
     }
 
+    // Each book file's folder, and the pictures and text files in book folders, gathered while looking for books.
+    private val parentOf = HashMap<String, String>()
+    private val extras = ArrayList<Drive.FileInfo>()
+
+    /** The folder a book sits in: a folder book's own, else its file's. */
+    private fun folderOf(b: Book): String? {
+        if (b.id.startsWith("d:")) return b.id.removePrefix("d:")
+        val src = (b.parts.firstOrNull()?.src ?: b.src).removePrefix("drive:")
+        return parentOf[src]
+    }
+
+    /** The pictures and text files in [folders] of a Google account (null: the main one), a few folders a question. */
+    private suspend fun folderExtras(folders: List<String>, who: String?): List<Drive.FileInfo> {
+        val out = ArrayList<Drive.FileInfo>()
+        for (chunk in folders.chunked(25)) {
+            val q = "trashed = false and (mimeType contains 'image/' or mimeType = 'text/plain') and (" + chunk.joinToString(" or ") { "'$it' in parents" } + ")"
+            out += Drive.listAll(q, who)
+        }
+        return out
+    }
+
+    /** Covers and details from the pictures and text files in each book's folder; those text files are left out as books. */
+    private suspend fun fromFolders(found: List<Book>): List<Book> {
+        val byFolder = extras.filter { it.parent != null }.groupBy { it.parent!! }
+        val bookFoldersWithMore = found.filter { it.kind != "txt" }.mapNotNull { folderOf(it) }.toSet()
+        val out = ArrayList<Book>()
+        for (b in found) {
+            val folder = folderOf(b)
+            // A text file in a folder that also holds an audiobook or other book is that book's details, not a book.
+            if (b.kind == "txt" && folder != null && folder in bookFoldersWithMore) continue
+            val here = folder?.let { byFolder[it] }.orEmpty()
+            var book = b
+            if (here.isNotEmpty()) {
+                if (book.cover.isEmpty() || (!book.cover.startsWith("http") && !File(book.cover).exists())) {
+                    val pic = here.filter { it.mime.startsWith("image/") }.sortedBy { f ->
+                        val n = f.name.lowercase()
+                        when { "cover" in n -> 0; "front" in n || "folder" in n -> 1; Catalogue.compact(n).contains(Catalogue.compact(b.title)) -> 2; else -> 3 }
+                    }.firstOrNull()
+                    if (pic != null) {
+                        val target = File(app.filesDir, "bookcovers/" + hashOf(b.id) + "." + pic.name.substringAfterLast('.', "jpg").lowercase().take(4))
+                        if (!target.exists() || target.length() == 0L) runCatching { Drive.download(pic.id, target) }
+                        if (target.exists() && target.length() > 0) book = book.copy(cover = target.path)
+                    }
+                }
+                if (book.about.isBlank()) {
+                    val txt = here.firstOrNull { it.mime == "text/plain" && it.size in 1..200_000 }
+                    if (txt != null) {
+                        val target = File(app.cacheDir, "bookinfo/" + hashOf(txt.id) + ".txt")
+                        runCatching { Drive.download(txt.id, target) }
+                        val words = runCatching { target.readText().replace("\r", "").trim().take(4000) }.getOrDefault("")
+                        if (words.isNotEmpty()) book = book.copy(about = words)
+                    }
+                }
+            }
+            out += book
+        }
+        return out
+    }
+
+    private fun hashOf(text: String): String = java.security.MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
+
     private fun booksFrom(folders: List<Drive.FileInfo>, audio: List<Drive.FileInfo>, ebooks: List<Drive.FileInfo>): List<Book> {
         val byId = folders.associateBy { it.id }
+        for (f in audio + ebooks) f.parent?.let { parentOf[f.id] = it }
         val out = ArrayList<Book>()
         val (single, rest) = audio.partition { it.name.lowercase().endsWith(".m4b") && audio.count { o -> o.parent == it.parent } == 1 }
         for (f in single) {

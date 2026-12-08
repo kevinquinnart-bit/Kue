@@ -175,6 +175,24 @@ object BookUi {
                     )
                 }
                 itemsIndexed(list, key = { _, b -> b.id }) { _, b -> BookRow(b, go) }
+                // Books bought from Audible and Kindle are locked to Amazon's own apps, so KueSounds can't play or show
+                // them; these open those apps (Kevin, 8 December 2026: "books I bought within Amazon Kindle and Audible").
+                item {
+                    val ctxA = LocalContext.current
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+                        KueSettings.GroupLabel("Bought from Amazon", look)
+                        Ui.Words("Audible and Kindle books are locked to Amazon's own apps, so they open there.", 13, K.Soft, lines = 2)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((name, pkg) in listOf("Audible" to "com.audible.application", "Kindle" to "com.amazon.kindle")) {
+                                Ui.Button(name, main = false, modifier = Modifier.weight(1f)) {
+                                    val open = ctxA.packageManager.getLaunchIntentForPackage(pkg)
+                                        ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))
+                                    runCatching { ctxA.startActivity(open.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                }
+                            }
+                        }
+                    }
+                }
                 item { PickFromPhone(go) }
                 if (!Books.looking) item { Front.LinkRow(KueSettings.Icons.SEARCH, "Look in your Drive again", "Folders called Audiobooks, Books or Ebooks", onClick = again) }
                 item { Spacer(Modifier.height(12.dp)) }
