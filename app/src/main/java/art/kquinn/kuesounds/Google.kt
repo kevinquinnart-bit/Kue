@@ -43,6 +43,11 @@ object Google {
 
     fun init(context: Context) {
         app = context.applicationContext
+        // Recordings came out of KueSounds (Kevin, 8 December 2026: they belong in KuePhone): an account ticked for
+        // them loses the tick and its remembered files.
+        runCatching {
+            for (who in otherAccounts()) if ("recordings" in partsOf(who)) { setParts(who, partsOf(who) - "recordings"); forgetFiles(who, "recordings") }
+        }
     }
 
     private fun prefs() = app.getSharedPreferences("google", Context.MODE_PRIVATE)
@@ -175,7 +180,7 @@ object Google {
     // found in one are remembered with their account, so playing, saving and reading them uses that account's pass.
 
     /** The parts of KueSounds another account can be used for. */
-    val PARTS = listOf("music" to "Music", "books" to "Books", "podcasts" to "Podcasts", "recordings" to "Recordings")
+    val PARTS = listOf("music" to "Music", "books" to "Books", "podcasts" to "Podcasts")
 
     private val others = HashMap<String, Pass>()
 

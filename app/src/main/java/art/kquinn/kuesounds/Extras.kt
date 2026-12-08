@@ -154,89 +154,6 @@ object Tags {
 }
 
 /**
- * Your own recordings (the spec's "personal audio"): voice memos and recordings brought in from the phone, and every
- * sound file in an account ticked for Recordings (Kevin, 8 December 2026: call recordings backed up to their own Google
- * account). Each plays like a book: it carries on where it was left and takes bookmarks.
- */
-object Recordings {
-    const val FROM = "Recording"
-
-    /** The start of the id of a recording found in an account. */
-    const val CLOUD = "rec:"
-
-    fun all(): kotlin.collections.List<Books.Book> = Books.books.filter { it.from == FROM }.sortedByDescending { it.added }
-
-    /** Being looked for in the accounts now, for the page to say. */
-    var looking by mutableStateOf(false)
-
-    private val SOUND = listOf(".mp3", ".m4a", ".aac", ".amr", ".3gp", ".3ga", ".wav", ".ogg", ".oga", ".opus", ".flac", ".awb", ".m4b")
-
-    private fun isSound(f: Drive.FileInfo): Boolean = f.mime.startsWith("audio/") || SOUND.any { f.name.lowercase().endsWith(it) }
-
-    /** When a file was last changed, read from what the account gives (a date like 2026-12-08T10:11:12Z, or a web date). */
-    private fun timeOf(text: String): Long {
-        runCatching {
-            return java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.parse(text.take(19))!!.time
-        }
-        runCatching { return java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.ROOT).parse(text)!!.time }
-        return 0L
-    }
-
-    private fun bookOf(f: Drive.FileInfo, where: String): Books.Book {
-        val title = f.name.substringBeforeLast('.').replace('_', ' ').trim().ifEmpty { "Recording" }
-        return Books.Book(
-            id = CLOUD + f.id, title = title, author = where, kind = "audio", src = "drive:" + f.id,
-            parts = listOf(Books.Part(title, "drive:" + f.id, 0)), from = FROM, added = timeOf(f.modified).takeIf { it > 0 } ?: System.currentTimeMillis(),
-            // Never looked up on the web as if it were a published book.
-            looked = true,
-        )
-    }
-
-    /** Every sound file in each account ticked for Recordings: Google, OneDrive, Dropbox and other cloud accounts. */
-    suspend fun fromAccounts() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        if (looking) return@withContext
-        looking = true
-        try {
-            val found = ArrayList<Books.Book>()
-            for (who in Google.accountsFor("recordings")) runCatching {
-                val files = Drive.listAll("trashed = false and (mimeType contains 'audio/' or name contains '.amr' or name contains '.3gp' or name contains '.opus' or name contains '.m4a')", who).filter { isSound(it) }
-                Google.remember(who, files.map { it.id }, "recordings")
-                found += files.map { bookOf(it, who) }
-                Sources.record("Google: $who", "recordings", files.size)
-            }.onFailure { Sources.record("Google: $who", "recordings", 0, it.message ?: it.javaClass.simpleName) }
-            for (a in Odr.accountsFor("recordings")) runCatching {
-                val files = Odr.listAll(a, "recordings").filter { isSound(it) }
-                found += files.map { bookOf(it, "OneDrive " + a.label) }
-                Sources.record("OneDrive: " + a.label, "recordings", files.size)
-            }.onFailure { Sources.record("OneDrive: " + a.label, "recordings", 0, it.message ?: it.javaClass.simpleName) }
-            for (a in Dbx.accountsFor("recordings")) runCatching {
-                val files = Dbx.listAll(a, "recordings").filter { isSound(it) }
-                found += files.map { bookOf(it, "Dropbox " + a.label) }
-                Sources.record("Dropbox: " + a.label, "recordings", files.size)
-            }.onFailure { Sources.record("Dropbox: " + a.label, "recordings", 0, it.message ?: it.javaClass.simpleName) }
-            for (a in Dav.accountsFor("recordings")) runCatching {
-                val files = Dav.listAll(a, "recordings").filter { isSound(it) }
-                found += files.map { bookOf(it, a.label) }
-                Sources.record(a.label, "recordings", files.size)
-            }.onFailure { Sources.record(a.label, "recordings", 0, it.message ?: it.javaClass.simpleName) }
-            Books.replaceRecordings(found.distinctBy { it.id })
-            Scanner.note("recordings: " + found.size + " found in the accounts")
-        } finally {
-            looking = false
-        }
-    }
-
-    /** Brings in a sound file from the phone as a recording; null when it isn't a sound file. */
-    fun add(uri: android.net.Uri): Books.Book? {
-        val b = Books.addFromPhone(uri) ?: return null
-        if (!b.audio) { Books.remove(b.id); return null }
-        val r = b.copy(from = FROM, author = b.author.ifBlank { "Recording" }, added = if (b.added > 0) b.added else System.currentTimeMillis(), looked = true)
-        Books.put(r)
-        return r
-    }
-}
-
-/**
  * Podcast clips (the spec's "podcast clips", 8 December 2026): a stretch of an episode kept by its start and end, to
  * hear again or share. Kept in step across devices. A clip is a place in the episode, not a sound file of its own.
  */
@@ -515,48 +432,6 @@ object ExtrasUi {
                         if (e != null) Box(Modifier.weight(1f)) { KueSettings.SubChip("Play", true, look) { Playing.playClip(e, c.startMs, c.endMs); go(Screen.NowPlaying) } }
                         Box(Modifier.weight(1f)) { KueSettings.SubChip("Share", false, look) { Clips.share(ctx, c) } }
                         Box(Modifier.weight(1f)) { KueSettings.SubChip("Delete", false, look) { Clips.forget(c.id) } }
-                    }
-                }
-            }
-            item { Spacer(Modifier.height(90.dp)) }
-        }
-    }
-
-    // ---- Recordings ---------------------------------------------------------------------------------------------
-
-    /** Your own recordings: bring them in from the phone, play them, bookmark them (on each one's page). */
-    @Composable
-    fun RecordingsPage(back: () -> Unit, go: (Screen) -> Unit) {
-        @Suppress("UNUSED_VARIABLE") val seen = Books.changes
-        val list = Recordings.all()
-        var said by remember { mutableStateOf("") }
-        // The accounts ticked for Recordings are looked through each time the page opens.
-        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { Recordings.fromAccounts() } }
-        val ticked = Google.accountsFor("recordings").isNotEmpty() || Odr.accountsFor("recordings").isNotEmpty() || Dbx.accountsFor("recordings").isNotEmpty() || Dav.accountsFor("recordings").isNotEmpty()
-        val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-            val got = uris.mapNotNull { Recordings.add(it) }
-            said = if (uris.isEmpty()) "" else got.size.toString() + " brought in" + if (got.size < uris.size) ", " + (uris.size - got.size) + " weren't sound files" else ""
-        }
-        LazyColumn(with(Ui) { Modifier.fillMaxSize().pullToClose(back) }.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Spacer(Modifier.height(6.dp)); Ui.PageTop("Recordings", list.size.toString() + if (list.size == 1) " recording" else " recordings", back) }
-            item { Ui.Button("Bring in recordings from the phone", modifier = Modifier.fillMaxWidth()) { pick.launch(arrayOf("audio/*")) } }
-            if (said.isNotEmpty()) item { Ui.Words(said, 13, K.Accent) }
-            if (Recordings.looking) item { Ui.Words("Looking through your accounts for recordings…", 13, K.Soft) }
-            if (!ticked) item { Ui.Words("Recordings backed up to an account (call recordings, say) come in here once that account is ticked for Recordings: Settings › Account.", 13, K.Soft, lines = 3) }
-            if (list.isEmpty()) item { Ui.Words("Voice memos and your own recordings. Each one plays like a book: it carries on where you left it, and takes bookmarks with notes.", 14, K.Soft, lines = 4) }
-            items(list, key = { it.id }) { b ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 60.dp).then(with(KueSettings) { Modifier.kueBox(look, 14.dp) }).clickable { go(Screen.BookPage(b.id)) }.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    KueSettings.Icon(KueSettings.Icons.MIC, 24.dp, K.KueBlue, 2f)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Ui.Words(b.title, 15, bold = true)
-                        Ui.Words(java.text.SimpleDateFormat("d MMM yyyy", Locale.UK).format(java.util.Date(b.added)), 12, K.Soft)
-                    }
-                    Box(Modifier.size(44.dp).clip(CircleShape).border(1.5.dp, K.Accent, CircleShape).clickable(onClickLabel = "Play " + b.title) { Playing.playBook(b); go(Screen.NowPlaying) }, contentAlignment = Alignment.Center) {
-                        Sign(Glyph.PLAY, 18.dp, K.Accent)
                     }
                 }
             }

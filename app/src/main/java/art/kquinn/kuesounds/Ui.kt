@@ -191,8 +191,6 @@ sealed class Screen {
     data class SmartEdit(val id: String) : Screen()
     /** Every tag and what has it. */
     data object Tags : Screen()
-    /** Your own recordings. */
-    data object Recordings : Screen()
     /** Your podcast clips. */
     data object Clips : Screen()
     data object WakeUp : Screen()
@@ -815,7 +813,6 @@ object Ui {
                     is Screen.SmartList -> ExtrasUi.SmartPage(s.id, back, go)
                     is Screen.SmartEdit -> ExtrasUi.SmartEditPage(s.id, back, go)
                     Screen.Tags -> ExtrasUi.TagsPage(back, go)
-                    Screen.Recordings -> ExtrasUi.RecordingsPage(back, go)
                     Screen.Clips -> ExtrasUi.ClipsPage(back, go)
                     Screen.WakeUp -> AlarmUi.Page(back)
                     Screen.Car -> CarUi.Page(back, go)
@@ -1223,7 +1220,7 @@ object Ui {
         val newEpisodes = remember(Podcasts.shows, Podcasts.episodes) { Podcasts.shows.sumOf { Podcasts.unplayedCount(it.feed) } }
         val toCheck = remember(data, view) { Scanner.left(view, data).total }
         @Suppress("UNUSED_VARIABLE") val seenBooks = Books.changes
-        val books = Books.shelf
+        val books = Books.books
         val music = Tab.entries.firstOrNull { it.name == PlayPrefs.startPart && it in musicViews && it != Tab.PLAYLISTS && it != Tab.FAVOURITES && it != Tab.ALBUMS } ?: Tab.SONGS
         fun S(name: String, icon: String, line: String, warn: Boolean = false, go: () -> Unit) = Front.Spot(name, icon, line, warn, emptyList(), go)
         // The parts as small pills (Kevin, 6 December 2026, from his draft): Music holds songs, albums, artists, playlists
@@ -1233,7 +1230,6 @@ object Ui {
             S("Podcasts", KueSettings.Icons.MIC, if (newEpisodes > 0) n(newEpisodes) + " new" else "", newEpisodes > 0) { open(Tab.PODCASTS) },
             S("Books", MoreIcons.BOOK, if (books.isEmpty()) "" else n(books.size)) { go(Screen.Books) },
             S("Radio", KueSettings.Icons.RADIO, "") { open(Tab.RADIO) },
-            S("Recordings", KueSettings.Icons.MIC, Recordings.all().size.let { if (it == 0) "" else n(it) }) { go(Screen.Recordings) },
             S("Tags", KueSettings.Icons.PLAYLIST, "") { go(Screen.Tags) },
         ) + (if (toCheck > 0) listOf(S("To check", KueSettings.Icons.FIX, n(toCheck), true) { go(Screen.Settings) }) else emptyList())
         // What was played last, newest first: songs, podcast episodes and books together, each with what it is (the
@@ -5449,7 +5445,7 @@ object Ui {
                     val lookScope = rememberCoroutineScope()
                     Button("Look through every account again", main = false, modifier = Modifier.fillMaxWidth()) {
                         Scanner.scan()
-                        lookScope.launch(Dispatchers.IO) { runCatching { Books.findInDrive() }; runCatching { Recordings.fromAccounts() }; runCatching { Podcasts.refresh() } }
+                        lookScope.launch(Dispatchers.IO) { runCatching { Books.findInDrive() }; runCatching { Podcasts.refresh() } }
                     }
                 }
                 // Other Google accounts, each for the parts ticked for it (Books for now), read only.
@@ -5477,7 +5473,6 @@ object Ui {
                                             when (key) {
                                                 "music" -> Scanner.scan()
                                                 "books" -> Books.findInDrive()
-                                                "recordings" -> Recordings.fromAccounts()
                                                 else -> { Podcasts.fromDrive() }
                                             }
                                         }
@@ -5510,7 +5505,6 @@ object Ui {
                                             when (key) {
                                                 "music" -> Scanner.scan()
                                                 "books" -> Books.findInDrive()
-                                                "recordings" -> Recordings.fromAccounts()
                                                 else -> { Podcasts.fromDrive() }
                                             }
                                         }
@@ -5544,7 +5538,6 @@ object Ui {
                                             when (key) {
                                                 "music" -> Scanner.scan()
                                                 "books" -> Books.findInDrive()
-                                                "recordings" -> Recordings.fromAccounts()
                                                 else -> { Podcasts.fromDrive() }
                                             }
                                         }
@@ -5581,7 +5574,6 @@ object Ui {
                                             when (key) {
                                                 "music" -> Scanner.scan()
                                                 "books" -> Books.findInDrive()
-                                                "recordings" -> Recordings.fromAccounts()
                                                 else -> { Podcasts.fromDrive() }
                                             }
                                         }

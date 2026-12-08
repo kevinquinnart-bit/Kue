@@ -82,6 +82,9 @@ object Books {
             books = s.books.orEmpty()
             marks = s.marks.orEmpty()
         }
+        // Recordings came out of KueSounds (Kevin, 8 December 2026: they belong in KuePhone). Those brought in from
+        // the phone were links to the files where they are, so taking them off here leaves the files as they were.
+        if (books.any { it.from == "Recording" }) { books = books.filter { it.from != "Recording" }; save() }
     }
 
     private fun save() {
@@ -90,12 +93,6 @@ object Books {
     }
 
     fun get(id: String): Book? = books.firstOrNull { it.id == id }
-
-    /** Puts [list] in place of the recordings found in accounts before (Recordings); the phone's own are kept. */
-    fun replaceRecordings(list: List<Book>) {
-        books = books.filterNot { it.from == Recordings.FROM && it.id.startsWith(Recordings.CLOUD) } + list
-        save()
-    }
 
     fun put(b: Book) {
         books = books.filter { it.id != b.id } + b
@@ -174,16 +171,13 @@ object Books {
     fun pagesOf(b: Book): Int = if (!::app.isInitialized) 1 else placesPrefs().getInt("n:" + b.id, 1)
     fun setPagesOf(id: String, n: Int) { if (::app.isInitialized) placesPrefs().edit().putInt("n:" + id, n).apply() }
 
-    /** The books, without your own recordings (they have their own page, Recordings). */
-    val shelf: List<Book> get() = books.filter { it.from != Recordings.FROM }
-
-    /** Books started and not finished, the last one used first. Recordings aren't books, so they aren't among them. */
+    /** Books started and not finished, the last one used first. */
     fun inProgress(): List<Book> {
         @Suppress("UNUSED_VARIABLE") val seen = changes
-        return shelf.map { it to place(it.id) }.filter { (_, p) -> p.at > 0 && !p.done }.sortedByDescending { it.second.at }.map { it.first }
+        return books.map { it to place(it.id) }.filter { (_, p) -> p.at > 0 && !p.done }.sortedByDescending { it.second.at }.map { it.first }
     }
 
-    fun finishedBooks(): List<Book> = shelf.filter { place(it.id).done }.sortedByDescending { place(it.id).at }
+    fun finishedBooks(): List<Book> = books.filter { place(it.id).done }.sortedByDescending { place(it.id).at }
 
     fun addMark(id: String, m: Mark) {
         marks = marks + (id to (marksOf(id) + m).distinct().sortedWith(compareBy({ it.part }, { it.ms }, { it.frac })))

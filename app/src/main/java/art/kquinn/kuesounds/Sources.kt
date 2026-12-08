@@ -26,7 +26,7 @@ object Sources {
         app = context.applicationContext
         results = runCatching {
             gson.fromJson<List<Result>>(app.getSharedPreferences("sources", Context.MODE_PRIVATE).getString("results", "[]"), object : TypeToken<List<Result>>() {}.type)
-        }.getOrNull() ?: emptyList()
+        }.getOrNull()?.filter { it.part != "recordings" } ?: emptyList()
     }
 
     /** The last look through [where] for [part]: [found] of them, or [problem] when it couldn't be read. */
