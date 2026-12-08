@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KueSounds</string>
+    <string name="widget_relax_about">One tap into Sleep, Relax, Focus or Meditation</string>
+    <string name="widget_queue_about">The next three things to play</string>
     <string name="widget_about">What is playing, play or pause, next, and the sleep timer</string>
     <string name="say_short">Say what to play</string>
     <string name="say_long">Say what to play on KueSounds</string>

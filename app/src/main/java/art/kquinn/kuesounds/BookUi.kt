@@ -403,8 +403,16 @@ object BookUi {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val started = left.at > 0 && !left.done
-                    if (b.audio) Ui.Button(if (started) "Carry on listening" else "Play", modifier = Modifier.weight(1f), glyph = Glyph.PLAY) { Playing.playBook(b); go(Screen.NowPlaying) }
-                    else {
+                    if (b.audio) {
+                        Ui.Button(if (started) "Carry on listening" else "Play", modifier = Modifier.weight(1f), glyph = Glyph.PLAY) { Playing.playBook(b); go(Screen.NowPlaying) }
+                        // After what is playing, in the same Up next as songs and episodes (8 December 2026).
+                        val ctxUp = androidx.compose.ui.platform.LocalContext.current
+                        Ui.Button("Up next", main = false) {
+                            val was = Playing.active
+                            Playing.addBook(b)
+                            android.widget.Toast.makeText(ctxUp, if (was) "Lined up after what's playing" else "Playing now", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
                         Ui.Button(if (started) "Carry on reading" else "Read", modifier = Modifier.weight(1f), icon = MoreIcons.BOOK) { go(Screen.Reader(b.id)) }
                         if (b.kind == "epub" || b.kind == "txt") Ui.Button("Listen", main = false, icon = MoreIcons.READ_ALOUD) { go(Screen.Reader(b.id, aloud = true)) }
                     }

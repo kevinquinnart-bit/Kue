@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KueSounds' sleep sounds widget (the spec's ambient widget, 8 December 2026): one tap into Sleep, Relax, Focus or Meditation. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/r_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="@drawable/kue_w_back">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="SOUNDS" android:textColor="#43D6F5" android:textSize="10sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
+        <TextView android:id="@+id/r_sleep" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:gravity="center"
+            android:text="Sleep" android:textColor="#FFFFFF" android:textSize="13sp" android:background="@drawable/kue_w_pill" />
+        <TextView android:id="@+id/r_relax" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:gravity="center" android:layout_marginStart="6dp"
+            android:text="Relax" android:textColor="#FFFFFF" android:textSize="13sp" android:background="@drawable/kue_w_pill" />
+        <TextView android:id="@+id/r_focus" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:gravity="center" android:layout_marginStart="6dp"
+            android:text="Focus" android:textColor="#FFFFFF" android:textSize="13sp" android:background="@drawable/kue_w_pill" />
+        <TextView android:id="@+id/r_meditate" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:gravity="center" android:layout_marginStart="6dp"
+            android:text="Meditate" android:textColor="#FFFFFF" android:textSize="13sp" android:background="@drawable/kue_w_pill" />
+    </LinearLayout>
+</LinearLayout>

@@ -98,6 +98,22 @@ class PlaybackService : MediaLibraryService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 runCatching { KueWidget.show(this@PlaybackService, player.mediaMetadata.title?.toString().orEmpty(), player.mediaMetadata.artist?.toString().orEmpty(), isPlaying) }
             }
+            // The Up next widget: the next three in the line-up, in the order they will play.
+            fun queueWidget() = runCatching {
+                val names = ArrayList<String>()
+                var i = player.currentMediaItemIndex
+                val tl = player.currentTimeline
+                while (names.size < 3 && !tl.isEmpty) {
+                    i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+                    if (i == C.INDEX_UNSET) break
+                    val m = player.getMediaItemAt(i).mediaMetadata
+                    names += listOfNotNull(m.title?.toString(), m.artist?.toString()?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                }
+                KueWidgets.showQueue(this@PlaybackService, names)
+            }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { queueWidget() }
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { queueWidget() }
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { queueWidget() }
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
                 runCatching { KueWidget.show(this@PlaybackService, mediaMetadata.title?.toString().orEmpty(), mediaMetadata.artist?.toString().orEmpty(), player.isPlaying) }
             }

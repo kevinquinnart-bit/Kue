@@ -256,6 +256,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.action == "art.kquinn.kuesounds.VOICE") { Ui.askVoice = true; return }
         // The player's notice tapped: Now Playing, full size.
         if (intent?.action == CarLibrary.OPEN_PLAYER) { Ui.openPlayer = true; return }
+        if (intent?.action == KueWidgets.OPEN_RELAX) { Ui.openRelax = intent.getStringExtra("part").orEmpty(); return }
         // A book opened with KueSounds from Files, the browser's downloads or an email (30 November 2026).
         if (intent?.action == android.content.Intent.ACTION_VIEW && intent.data?.scheme == "content") {
             val b = runCatching { Books.addFromPhone(intent.data!!) }.getOrNull()

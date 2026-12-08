@@ -228,6 +228,9 @@ object Ui {
     /** The player's notice was tapped: open Now Playing. */
     var openPlayer by mutableStateOf(false)
 
+    /** A sleep sounds part asked for by the sounds widget ("sleep", "relax", "focus", "meditate"); "" when none. */
+    var openRelax by mutableStateOf("")
+
     /** A book opened with KueSounds from another app, to open. */
     var openBook by mutableStateOf<String?>(null)
 
@@ -757,6 +760,13 @@ object Ui {
             if (!playerAsked) return@LaunchedEffect
             openPlayer = false
             if (Playing.active && stack.lastOrNull() != Screen.NowPlaying) go(Screen.NowPlaying)
+        }
+        // The sounds widget tapped: that part of the sleep sounds.
+        val relaxAsked = openRelax
+        LaunchedEffect(relaxAsked) {
+            if (relaxAsked.isEmpty()) return@LaunchedEffect
+            openRelax = ""
+            go(Screen.Relax(relaxAsked))
         }
         // A book opened with KueSounds from another app: straight into it.
         val bookAsked = openBook

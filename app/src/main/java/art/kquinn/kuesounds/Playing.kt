@@ -512,6 +512,19 @@ object Playing {
         Books.keepListening(b.id, startPart, startMs)
     }
 
+    /**
+     * Lines a book up after what is playing (the spec's "one queue mixing music, podcasts, audiobooks", 8 December
+     * 2026): its chapters from the one it was left in to the end. Nothing playing: it plays now.
+     */
+    fun addBook(b: Books.Book) {
+        val c = controller ?: return
+        if (b.parts.isEmpty()) return
+        if (c.mediaItemCount == 0) { playBook(b); return }
+        val left = Books.place(b.id)
+        val from = (if (left.done) 0 else left.part).coerceIn(0, b.parts.size - 1)
+        c.addMediaItems((from until b.parts.size).map { bookItem(b, it) })
+    }
+
     /** Jumps to chapter [part] of the book playing. */
     fun bookChapter(part: Int) {
         val c = controller ?: return

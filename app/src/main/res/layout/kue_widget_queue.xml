@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KueSounds' Up next widget (the spec's queue widget, 8 December 2026): the next three things to play; a tap opens the player. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/q_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="@drawable/kue_w_back">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="UP NEXT" android:textColor="#43D6F5" android:textSize="10sp" android:textStyle="bold" />
+    <TextView android:id="@+id/q_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+        android:text="Nothing lined up" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/q_2" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="" android:textColor="#AAB4C8" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/q_3" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="" android:textColor="#AAB4C8" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>

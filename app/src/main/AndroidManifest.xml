@@ -165,6 +165,19 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/kue_widget_info" />
         </receiver>
+        <!-- The sleep sounds and Up next widgets (the spec's ambient and queue widgets, 8 December 2026). -->
+        <receiver android:name=".KueWidgets$Relax" android:exported="true" android:label="KueSounds sounds">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/kue_widget_relax_info" />
+        </receiver>
+        <receiver android:name=".KueWidgets$Queue" android:exported="true" android:label="KueSounds up next">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/kue_widget_queue_info" />
+        </receiver>
         <!-- Wake-up music: the screen over the lock screen, and Android's alarm, Stop, Snooze and restarts. -->
         <activity
             android:name=".WakeActivity"
