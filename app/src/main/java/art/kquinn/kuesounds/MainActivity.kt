@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Google.init(this)
         Dav.init(this)
+        Dbx.init(this)
         KueSettings.init(this)
         Scanner.init(this)
         CrashLog.install(this)
@@ -248,6 +249,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() {
+        // Back from signing in to Dropbox: the account is kept.
+        if (Dbx.waiting) lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { Dbx.finish() }.onFailure { Dbx.problem = "Dropbox sign-in didn't finish: " + (it.message ?: "") } }
         super.onResume()
         // Kept upright when chosen in Settings (CloudPlayer's "portrait lock").
         // Once: let KueSounds keep finding and fixing music with the phone locked.

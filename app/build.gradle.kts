@@ -71,6 +71,9 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.11.1")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("com.google.code.gson:gson:2.13.1")
+    // Dropbox sign-in and its pass renewing itself (8 December 2026: every cloud account, for whoever uses KueSounds).
+    implementation("com.dropbox.core:dropbox-core-sdk:8.0.2")
+    implementation("com.dropbox.core:dropbox-android-sdk:8.0.2")
     // Syncing, backing up and downloading by itself every so often, with KueSounds closed (30 November 2026).
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("io.coil-kt.coil3:coil-compose:3.6.0")

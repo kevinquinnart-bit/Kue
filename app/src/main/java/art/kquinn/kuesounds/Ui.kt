@@ -5214,6 +5214,7 @@ object Ui {
         KueSettings.Place("account", "Account", null, "Sign-in and password"),
         KueSettings.Place("account", "Account", "Other Google accounts", "Add another Google account"),
         KueSettings.Place("account", "Account", "Other cloud accounts", "Nextcloud, pCloud, Koofr, storage boxes (WebDAV)"),
+        KueSettings.Place("account", "Account", "Dropbox", "Add a Dropbox account"),
         KueSettings.Place("account", "Account", "Spotify", "Spotify Client ID"),
         KueSettings.Place("account", "Account", "AcoustID", "AcoustID key"),
         KueSettings.Place("account", "Account", "Discogs", "Discogs key for covers"),
@@ -5362,6 +5363,39 @@ object Ui {
                     Button("Add another Google account", modifier = Modifier.fillMaxWidth()) { Google.askAdd?.invoke("") }
                     if (Google.otherAccounts().isNotEmpty()) Words("Tick what each account is for. Its music, books or podcasts are then found and listed with the rest.", 12, K.Soft, lines = 2)
                     if (Google.otherProblem.isNotEmpty()) Words(Google.otherProblem, 13, K.Accent, lines = 4)
+                }
+                // Dropbox accounts, for whoever uses KueSounds (8 December 2026).
+                KueSettings.Section("Dropbox", sectionOpen("account|Dropbox"), look, { flip("account|Dropbox") }) {
+                    @Suppress("UNUSED_VARIABLE") val seenDropbox = Dbx.changes
+                    Words("Dropbox accounts, each for the parts you tick. KueSounds only reads them.", 13, K.Soft, lines = 2)
+                    for (a in Dbx.accounts()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Words(a.label, 15, bold = true, modifier = Modifier.weight(1f))
+                            IconCircle("Take this account off", 40.dp, icon = KueSettings.Icons.BIN) { Dbx.remove(a.id) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((key, label) in Google.PARTS) {
+                                val on = key in a.parts
+                                KueSettings.SubChip(label, on, look) {
+                                    Dbx.setParts(a.id, if (on) a.parts - key else a.parts + key)
+                                    if (on) Dbx.forgetPart(a.id, key)
+                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                        runCatching {
+                                            when (key) {
+                                                "music" -> Scanner.scan()
+                                                "books" -> Books.findInDrive()
+                                                else -> { Podcasts.fromDrive() }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val ctxD = LocalContext.current
+                    Button("Add a Dropbox account", modifier = Modifier.fillMaxWidth()) { Dbx.start(ctxD) }
+                    if (Dbx.accounts().isNotEmpty()) Words("Tick what each account is for.", 12, K.Soft)
+                    if (Dbx.problem.isNotEmpty()) Words(Dbx.problem, 13, K.Accent, lines = 4)
                 }
                 // Other cloud accounts reached by WebDAV, for whoever uses KueSounds (8 December 2026).
                 KueSettings.Section("Other cloud accounts", sectionOpen("account|Other cloud accounts"), look, { flip("account|Other cloud accounts") }) {

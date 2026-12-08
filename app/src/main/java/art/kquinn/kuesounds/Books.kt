@@ -318,6 +318,10 @@ object Books {
                 lookingWords = "Looking for books in $who"
                 runCatching { found += booksIn(who) }.onFailure { Scanner.note("books: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
             }
+            for (a in Dbx.accountsFor("books")) {
+                lookingWords = "Looking for books in Dropbox"
+                runCatching { found += withContext(Dispatchers.IO) { booksInDbx(a) } }.onFailure { Scanner.note("books: Dropbox " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+            }
             for (a in Dav.accountsFor("books")) {
                 lookingWords = "Looking for books in " + a.label
                 runCatching { found += withContext(Dispatchers.IO) { booksInDav(a) } }.onFailure { Scanner.note("books: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
@@ -354,13 +358,17 @@ object Books {
         return booksFrom(folders, audio, ebooks).also { Scanner.note("books: " + it.size + " found in " + who) }
     }
 
+    /** The books in a Dropbox account given Books, found the same way. */
+    private fun booksInDbx(a: Dbx.Account): List<Book> = booksInList(Dbx.listAll(a, "books"), "Dropbox " + a.label)
+
     /** The books in a WebDAV account given Books, found the same way. */
-    private fun booksInDav(a: Dav.Account): List<Book> {
-        val all = Dav.listAll(a, "books")
+    private fun booksInDav(a: Dav.Account): List<Book> = booksInList(Dav.listAll(a, "books"), a.label)
+
+    private fun booksInList(all: List<Drive.FileInfo>, label: String): List<Book> {
         val folders = all.filter { it.mime == "application/vnd.google-apps.folder" }
         val audio = all.filter { it.mime.startsWith("audio/") || it.name.lowercase().endsWith(".m4b") }
         val ebooks = all.filter { n -> listOf(".epub", ".pdf", ".cbz", ".txt").any { n.name.lowercase().endsWith(it) } }
-        return booksFrom(folders, audio, ebooks).also { Scanner.note("books: " + it.size + " found in " + a.label) }
+        return booksFrom(folders, audio, ebooks).also { Scanner.note("books: " + it.size + " found in " + label) }
     }
 
     private fun booksFrom(folders: List<Drive.FileInfo>, audio: List<Drive.FileInfo>, ebooks: List<Drive.FileInfo>): List<Book> {

@@ -131,6 +131,23 @@
 
         <!-- Hears back from the phone's installer when a newer KueSounds is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- Dropbox sign-in comes back here (KueSounds' Dropbox app key), 8 December 2026. -->
+        <activity
+            android:name="com.dropbox.core.android.AuthActivity"
+            android:exported="true"
+            android:configChanges="orientation|keyboard"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <data android:scheme="db-jc03o5w87j02ria" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <!-- The home-screen widget (the spec's widgets, 7 December 2026). -->
         <receiver android:name=".KueWidget" android:exported="true" android:label="KueSounds">
             <intent-filter>

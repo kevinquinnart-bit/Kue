@@ -20,7 +20,7 @@ object Drive {
 
     /** The address the player plays a song from. */
     /** Where file [id] is played from: the Drive, or a WebDAV account's address for a "dav:" file. */
-    fun mediaUrl(id: String): String = if (Dav.isDav(id)) Dav.urlOf(id) else "$API/$id?alt=media"
+    fun mediaUrl(id: String): String = if (Dav.isDav(id)) Dav.urlOf(id) else if (Dbx.isDbx(id)) Dbx.playUrl(id) else "$API/$id?alt=media"
 
     data class FileInfo(val id: String, val name: String, val mime: String, val size: Long, val parent: String?, val modified: String)
 
@@ -112,13 +112,14 @@ object Drive {
 
     /** Other accounts are only read: changing a file in one is refused in plain words. */
     private fun mustBeOwn(id: String) {
-        if (Dav.isDav(id)) throw IOException("that file is in another cloud account, which KueSounds only reads")
+        if (Dav.isDav(id) || Dbx.isDbx(id)) throw IOException("that file is in another cloud account, which KueSounds only reads")
         if (Google.ownerOf(id) != null) throw IOException("that file is in another Google account, which KueSounds only reads")
     }
 
     /** Reads bytes [from] to [to] (both included) of a file. Call off the main thread. */
     fun readRange(id: String, from: Long, to: Long, token: String): ByteArray {
         if (Dav.isDav(id)) return Dav.readRange(id, from, to)
+        if (Dbx.isDbx(id)) return Dbx.readRange(id, from, to)
         val request = Request.Builder().url(mediaUrl(id)).header("Authorization", "Bearer " + passFor(id, token)).header("Range", "bytes=$from-$to").build()
         http.newCall(request).execute().use { r ->
             if (r.code == 401) {
@@ -136,6 +137,7 @@ object Drive {
     /** Downloads a whole (small) file, such as a cover picture, to [target]. */
     suspend fun download(id: String, target: File) {
         if (Dav.isDav(id)) { Dav.download(id, target); return }
+        if (Dbx.isDbx(id)) { Dbx.download(id, target); return }
         val token = Google.tokenFor(id) ?: throw SignedOut()
         val request = Request.Builder().url(mediaUrl(id)).header("Authorization", "Bearer $token").build()
         http.newCall(request).execute().use { r ->
@@ -149,6 +151,7 @@ object Drive {
     /** Downloads a whole song file to [target] with the editing pass. Call off the main thread. */
     fun downloadWhole(id: String, target: File, token: String) {
         if (Dav.isDav(id)) { Dav.download(id, target); return }
+        if (Dbx.isDbx(id)) { Dbx.download(id, target); return }
         val request = Request.Builder().url(mediaUrl(id)).header("Authorization", "Bearer " + passFor(id, token)).build()
         http.newCall(request).execute().use { r ->
             if (r.code == 401) { Google.forget(); throw SignedOut() }
@@ -159,7 +162,7 @@ object Drive {
     }
 
     /** A file's size as the Drive has it now, or -1 when it can't be asked. Call off the main thread. */
-    fun sizeNow(id: String, token: String): Long = if (Dav.isDav(id)) Dav.sizeNow(id) else runCatching {
+    fun sizeNow(id: String, token: String): Long = if (Dav.isDav(id)) Dav.sizeNow(id) else if (Dbx.isDbx(id)) Dbx.sizeNow(id) else runCatching {
         val request = Request.Builder().url("$API/$id?fields=size").header("Authorization", "Bearer " + passFor(id, token)).build()
         http.newCall(request).execute().use { r ->
             if (!r.isSuccessful) return -1L

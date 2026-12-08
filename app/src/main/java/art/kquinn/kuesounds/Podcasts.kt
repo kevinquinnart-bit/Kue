@@ -162,9 +162,12 @@ object Podcasts {
     fun fromDrive() {
         val accounts = Google.accountsFor("podcasts")
         val seen = HashSet<String>()
-        // WebDAV accounts given Podcasts, the same way: each folder of sound files a show.
-        for (a in Dav.accountsFor("podcasts")) {
-            val all = Dav.listAll(a, "podcasts")
+        // WebDAV and Dropbox accounts given Podcasts, the same way: each folder of sound files a show.
+        val lists = Dav.accountsFor("podcasts").map { it.label to { Dav.listAll(it, "podcasts") } } +
+            Dbx.accountsFor("podcasts").map { "Dropbox " + it.label to { Dbx.listAll(it, "podcasts") } }
+        for ((label, read) in lists) {
+            val a = object { val label = label }
+            val all = read()
             val names = all.filter { it.mime == "application/vnd.google-apps.folder" }.associate { it.id to it.name }
             val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
             val audio = all.filter { it.mime.startsWith("audio/") && it.parent != null }
@@ -396,6 +399,8 @@ object Podcasts {
      * they are sent the way private feeds ask for them (Basic sign-in), and also for the episodes on the same site.
      */
     fun request(url: String, feed: String = url): Request {
+        // An episode kept in Dropbox: its short-lived link.
+        if (url.contains(Dbx.PLAY_HOST)) return Request.Builder().url(Dbx.linkFor("dbx:" + url.substringAfterLast('/'))).header("User-Agent", "KueSounds/1.0 (Android podcast player)").build()
         val b = Request.Builder().url(url).header("User-Agent", "KueSounds/1.0 (Android podcast player)")
         // An episode kept in a WebDAV account: its name and password.
         if (feed.startsWith(DAV_FEED)) Dav.signInFor(url)?.let { b.header("Authorization", it); return b.build() }
