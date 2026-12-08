@@ -318,6 +318,10 @@ object Books {
                 lookingWords = "Looking for books in $who"
                 runCatching { found += booksIn(who) }.onFailure { Scanner.note("books: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
             }
+            for (a in Odr.accountsFor("books")) {
+                lookingWords = "Looking for books in OneDrive"
+                runCatching { found += withContext(Dispatchers.IO) { booksInList(Odr.listAll(a, "books"), "OneDrive " + a.label) } }.onFailure { Scanner.note("books: OneDrive " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+            }
             for (a in Dbx.accountsFor("books")) {
                 lookingWords = "Looking for books in Dropbox"
                 runCatching { found += withContext(Dispatchers.IO) { booksInDbx(a) } }.onFailure { Scanner.note("books: Dropbox " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }

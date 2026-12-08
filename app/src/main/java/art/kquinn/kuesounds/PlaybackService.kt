@@ -40,6 +40,7 @@ class PlaybackService : MediaLibraryService() {
         Google.init(this)
         Dav.init(this)
         Dbx.init(this)
+        Odr.init(this)
         Scanner.init(this)
         Offline.init(this)
         Podcasts.init(this)
@@ -54,6 +55,7 @@ class PlaybackService : MediaLibraryService() {
         // Only requests to Google's Drive: a podcast comes from its own website, which must never see the pass.
         val withPass = ResolvingDataSource.Factory(upstream) { spec ->
             // A file in a Dropbox account: its short-lived link, fetched here (off the main thread) when it plays.
+            if (spec.uri.host == Odr.PLAY_HOST) return@Factory spec.withUri(android.net.Uri.parse(Odr.linkFor("odr:" + spec.uri.lastPathSegment.orEmpty())))
             if (spec.uri.host == Dbx.PLAY_HOST) return@Factory spec.withUri(android.net.Uri.parse(Dbx.linkFor("dbx:" + spec.uri.lastPathSegment.orEmpty())))
             // A file in a WebDAV account: that account's name and password.
             Dav.signInFor(spec.uri.toString())?.let { return@Factory spec.withAdditionalHeaders(mapOf("Authorization" to it)) }

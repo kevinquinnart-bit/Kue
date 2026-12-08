@@ -164,7 +164,8 @@ object Podcasts {
         val seen = HashSet<String>()
         // WebDAV and Dropbox accounts given Podcasts, the same way: each folder of sound files a show.
         val lists = Dav.accountsFor("podcasts").map { it.label to { Dav.listAll(it, "podcasts") } } +
-            Dbx.accountsFor("podcasts").map { "Dropbox " + it.label to { Dbx.listAll(it, "podcasts") } }
+            Dbx.accountsFor("podcasts").map { "Dropbox " + it.label to { Dbx.listAll(it, "podcasts") } } +
+            Odr.accountsFor("podcasts").map { "OneDrive " + it.label to { Odr.listAll(it, "podcasts") } }
         for ((label, read) in lists) {
             val a = object { val label = label }
             val all = read()
@@ -399,6 +400,8 @@ object Podcasts {
      * they are sent the way private feeds ask for them (Basic sign-in), and also for the episodes on the same site.
      */
     fun request(url: String, feed: String = url): Request {
+        // An episode kept in OneDrive: its short-lived link.
+        if (url.contains(Odr.PLAY_HOST)) return Request.Builder().url(Odr.linkFor("odr:" + android.net.Uri.parse(url).lastPathSegment.orEmpty())).header("User-Agent", "KueSounds/1.0 (Android podcast player)").build()
         // An episode kept in Dropbox: its short-lived link.
         if (url.contains(Dbx.PLAY_HOST)) return Request.Builder().url(Dbx.linkFor("dbx:" + url.substringAfterLast('/'))).header("User-Agent", "KueSounds/1.0 (Android podcast player)").build()
         val b = Request.Builder().url(url).header("User-Agent", "KueSounds/1.0 (Android podcast player)")

@@ -5215,6 +5215,7 @@ object Ui {
         KueSettings.Place("account", "Account", "Other Google accounts", "Add another Google account"),
         KueSettings.Place("account", "Account", "Other cloud accounts", "Nextcloud, pCloud, Koofr, storage boxes (WebDAV)"),
         KueSettings.Place("account", "Account", "Dropbox", "Add a Dropbox account"),
+        KueSettings.Place("account", "Account", "OneDrive", "Add a OneDrive account"),
         KueSettings.Place("account", "Account", "Spotify", "Spotify Client ID"),
         KueSettings.Place("account", "Account", "AcoustID", "AcoustID key"),
         KueSettings.Place("account", "Account", "Discogs", "Discogs key for covers"),
@@ -5363,6 +5364,39 @@ object Ui {
                     Button("Add another Google account", modifier = Modifier.fillMaxWidth()) { Google.askAdd?.invoke("") }
                     if (Google.otherAccounts().isNotEmpty()) Words("Tick what each account is for. Its music, books or podcasts are then found and listed with the rest.", 12, K.Soft, lines = 2)
                     if (Google.otherProblem.isNotEmpty()) Words(Google.otherProblem, 13, K.Accent, lines = 4)
+                }
+                // OneDrive accounts, home and work or school, for whoever uses KueSounds (8 December 2026).
+                KueSettings.Section("OneDrive", sectionOpen("account|OneDrive"), look, { flip("account|OneDrive") }) {
+                    @Suppress("UNUSED_VARIABLE") val seenOneDrive = Odr.changes
+                    Words("OneDrive accounts, home or work, each for the parts you tick. KueSounds only reads them.", 13, K.Soft, lines = 2)
+                    for (a in Odr.accounts()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Words(a.label, 15, bold = true, modifier = Modifier.weight(1f))
+                            IconCircle("Take this account off", 40.dp, icon = KueSettings.Icons.BIN) { Odr.remove(a.id) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((key, label) in Google.PARTS) {
+                                val on = key in a.parts
+                                KueSettings.SubChip(label, on, look) {
+                                    Odr.setParts(a.id, if (on) a.parts - key else a.parts + key)
+                                    if (on) Odr.forgetPart(a.id, key)
+                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                        runCatching {
+                                            when (key) {
+                                                "music" -> Scanner.scan()
+                                                "books" -> Books.findInDrive()
+                                                else -> { Podcasts.fromDrive() }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val ctxO = LocalContext.current
+                    Button("Add a OneDrive account", modifier = Modifier.fillMaxWidth()) { Odr.start(ctxO) }
+                    if (Odr.accounts().isNotEmpty()) Words("Tick what each account is for.", 12, K.Soft)
+                    if (Odr.problem.isNotEmpty()) Words(Odr.problem, 13, K.Accent, lines = 4)
                 }
                 // Dropbox accounts, for whoever uses KueSounds (8 December 2026).
                 KueSettings.Section("Dropbox", sectionOpen("account|Dropbox"), look, { flip("account|Dropbox") }) {

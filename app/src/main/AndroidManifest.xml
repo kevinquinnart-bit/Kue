@@ -78,6 +78,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Back from signing in to OneDrive (KueSounds' Microsoft app registration), 8 December 2026. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kuesounds" android:host="onedrive" />
+            </intent-filter>
             <!-- "Hey Google, play One by U2 on KueSounds" (30 November 2026). -->
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />

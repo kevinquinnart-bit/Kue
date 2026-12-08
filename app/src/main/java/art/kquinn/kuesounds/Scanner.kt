@@ -522,6 +522,19 @@ object Scanner {
                                 note("music: " + f.size + " songs found in " + a.label)
                             }.onFailure { note("music: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
                         }
+                        // And in the OneDrive accounts given Music.
+                        for (a in Odr.accountsFor("music")) {
+                            runCatching {
+                                status = "Finding your music in OneDrive"
+                                val all = Odr.listAll(a, "music") { n -> status = "Finding your music in OneDrive · " + String.format("%,d", n) + " files" }
+                                val f = all.filter { Library.isMusic(it.name, it.mime) }
+                                moreFiles += f
+                                moreFolders += all.filter { it.mime == "application/vnd.google-apps.folder" }.map { Folder(it.id, it.name, it.parent) }
+                                moreCovers += all.filter { Drive.isCoverName(it.name) && it.parent != null && it.size in 1..8_000_000 }
+                                    .groupBy { it.parent!! }.mapValues { (_, list) -> list.sortedBy { coverRank(it.name) }.first().id }
+                                note("music: " + f.size + " songs found in OneDrive " + a.label)
+                            }.onFailure { note("music: OneDrive " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                        }
                         // And in the Dropbox accounts given Music.
                         for (a in Dbx.accountsFor("music")) {
                             runCatching {

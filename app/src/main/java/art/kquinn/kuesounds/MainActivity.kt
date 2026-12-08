@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
         Google.init(this)
         Dav.init(this)
         Dbx.init(this)
+        Odr.init(this)
         KueSettings.init(this)
         Scanner.init(this)
         CrashLog.install(this)
@@ -212,6 +213,12 @@ class MainActivity : ComponentActivity() {
 
     /** A link shared to KueSounds (YouTube, YouTube Music or Spotify's Share button). */
     private fun takeShared(intent: android.content.Intent?) {
+        // Back from signing in to OneDrive.
+        if (Odr.isReturn(intent?.data)) {
+            val back = intent!!.data!!
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { Odr.finish(back) }.onFailure { Odr.problem = "OneDrive sign-in didn't finish: " + (it.message ?: "") } }
+            return
+        }
         // A picture or a link shared while Fix it by hand is open becomes that song's cover (Kevin, 27 November 2026).
         if (intent?.action == android.content.Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
             @Suppress("DEPRECATION") val uri = intent.getParcelableExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM) ?: return
