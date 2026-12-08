@@ -107,6 +107,8 @@ dependencies {
 tasks.withType<Test>().configureEach {
     // The screen pictures run on their own, after the app is out (-Pscreens), so they never hold a build up.
     if (!project.hasProperty("screens")) exclude("**/ScreensTest*")
+    // Saves the pictures (Roborazzi's own record setting, given straight to the tests).
+    if (project.hasProperty("screens")) systemProperty("roborazzi.test.record", "true")
     maxHeapSize = "3g"
     testLogging {
         events("failed")

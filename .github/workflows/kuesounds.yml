@@ -85,7 +85,7 @@ jobs:
       # Pictures of the main screens, made after the app is out so they never hold it up (8 December 2026).
       - name: Screen pictures
         continue-on-error: true
-        run: ./gradlew :app:recordRoboImageDebug -Pscreens --tests '*ScreensTest*' --stacktrace
+        run: ./gradlew :app:testDebugUnitTest -Pscreens --tests '*ScreensTest*' --stacktrace
 
       - name: Keep the screen pictures
         if: always()
@@ -93,5 +93,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: screens
-          path: app/build/outputs/roborazzi
+          path: |
+            app/build/outputs/roborazzi
+            app/build/reports/tests
           if-no-files-found: warn
