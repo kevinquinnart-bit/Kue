@@ -507,7 +507,8 @@ object Scanner {
                                 moreFolders += fo.map { Folder(it.id, it.name, it.parent) }
                                 moreCovers += co.groupBy { it.parent!! }.mapValues { (_, list) -> list.sortedBy { coverRank(it.name) }.first().id }
                                 note("music: " + f.count { Library.isMusic(it.name, it.mime) } + " songs found in " + who)
-                            }.onFailure { note("music: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                                Sources.record("Google: $who", "music", f.count { Library.isMusic(it.name, it.mime) })
+                            }.onFailure { note("music: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)); Sources.record("Google: $who", "music", 0, it.message ?: it.javaClass.simpleName) }
                         }
                         // And in the WebDAV accounts given Music (Nextcloud, pCloud, a home storage box and the like).
                         for (a in Dav.accountsFor("music")) {
@@ -520,7 +521,8 @@ object Scanner {
                                 moreCovers += all.filter { Drive.isCoverName(it.name) && it.parent != null && it.size in 1..8_000_000 }
                                     .groupBy { it.parent!! }.mapValues { (_, list) -> list.sortedBy { coverRank(it.name) }.first().id }
                                 note("music: " + f.size + " songs found in " + a.label)
-                            }.onFailure { note("music: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                                Sources.record(a.label, "music", f.size)
+                            }.onFailure { note("music: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)); Sources.record(a.label, "music", 0, it.message ?: it.javaClass.simpleName) }
                         }
                         // And in the OneDrive accounts given Music.
                         for (a in Odr.accountsFor("music")) {
@@ -533,7 +535,8 @@ object Scanner {
                                 moreCovers += all.filter { Drive.isCoverName(it.name) && it.parent != null && it.size in 1..8_000_000 }
                                     .groupBy { it.parent!! }.mapValues { (_, list) -> list.sortedBy { coverRank(it.name) }.first().id }
                                 note("music: " + f.size + " songs found in OneDrive " + a.label)
-                            }.onFailure { note("music: OneDrive " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                                Sources.record("OneDrive: " + a.label, "music", f.size)
+                            }.onFailure { note("music: OneDrive " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)); Sources.record("OneDrive: " + a.label, "music", 0, it.message ?: it.javaClass.simpleName) }
                         }
                         // And in the Dropbox accounts given Music.
                         for (a in Dbx.accountsFor("music")) {
@@ -546,8 +549,10 @@ object Scanner {
                                 moreCovers += all.filter { Drive.isCoverName(it.name) && it.parent != null && it.size in 1..8_000_000 }
                                     .groupBy { it.parent!! }.mapValues { (_, list) -> list.sortedBy { coverRank(it.name) }.first().id }
                                 note("music: " + f.size + " songs found in Dropbox " + a.label)
-                            }.onFailure { note("music: Dropbox " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                                Sources.record("Dropbox: " + a.label, "music", f.size)
+                            }.onFailure { note("music: Dropbox " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)); Sources.record("Dropbox: " + a.label, "music", 0, it.message ?: it.javaClass.simpleName) }
                         }
+                        Sources.record(Sources.mainName(), "music", files.count { Library.isMusic(it.name, it.mime) })
                         data = Library.merge(data, files + moreFiles, folders + moreFolders, covers + moreCovers, System.currentTimeMillis())
                         save()
                         note("found " + data.tracks.size + " songs in " + folders.size + " folders, " + covers.size + " folder cover pictures")

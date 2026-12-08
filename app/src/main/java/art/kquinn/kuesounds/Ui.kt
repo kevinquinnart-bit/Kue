@@ -3857,7 +3857,8 @@ object Ui {
             Column(Modifier.fillMaxWidth().semantics { contentDescription = "Pull down to make the player small" }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Soft.copy(alpha = 0.6f)))
                 Spacer(Modifier.height(10.dp))
-                Words(if (Playing.album.isNotEmpty()) "Playing from " + Playing.album else "", 14, K.Soft, modifier = Modifier.padding(horizontal = 12.dp), centre = true)
+                // A book says who wrote it (Kevin, 8 December 2026: "By", not "Playing from").
+                Words(if (Playing.album.isEmpty()) "" else if (Playing.isBook) "By " + Playing.album else "Playing from " + Playing.album, 14, K.Soft, modifier = Modifier.padding(horizontal = 12.dp), centre = true)
             }
             // The cover as big as the space allows and never bigger, so it can't cover "Playing from" above it or the
             // song's name below (Kevin, 25 November 2026: the square ran over both on a shorter screen). A swipe left
@@ -5212,6 +5213,7 @@ object Ui {
     private val settingsPlaces = listOf(
         KueSettings.Place("account", "Account", null, "Google account"),
         KueSettings.Place("account", "Account", null, "Sign-in and password"),
+        KueSettings.Place("account", "Account", "Where things come from", "Each account, what was found and any problem"),
         KueSettings.Place("account", "Account", "Other Google accounts", "Add another Google account"),
         KueSettings.Place("account", "Account", "Other cloud accounts", "Nextcloud, pCloud, Koofr, storage boxes (WebDAV)"),
         KueSettings.Place("account", "Account", "Dropbox", "Add a Dropbox account"),
@@ -5328,6 +5330,28 @@ object Ui {
             KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", Google.email.ifBlank { "Signed in" }, open == "account", look, { toggle("account") }) {
                 KueSettings.Fact("Google account", Google.email.ifBlank { "Signed in" }, look)
                 KueSettings.Note("Your password and sign-in are kept by Google, not KueSounds.", look)
+                // Where everything comes from (Kevin, 8 December 2026: "can't see the accounts it's pulling from and what
+                // it's missing"): each account and part, how many were found the last time, when, and any problem.
+                KueSettings.Section("Where things come from", sectionOpen("account|Where things come from"), look, { flip("account|Where things come from") }) {
+                    val list = Sources.results
+                    if (list.isEmpty()) Words("Nothing looked through yet. It fills in after the next look for music, books or podcasts.", 13, K.Soft, lines = 3)
+                    val partWords = mapOf("music" to "songs", "books" to "books", "podcasts" to "shows")
+                    for ((where, rows) in list.groupBy { it.where }) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Words(where, 14, bold = true)
+                            for (r in rows) {
+                                val whenWords = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.UK).format(java.util.Date(r.at))
+                                if (r.problem.isNotEmpty()) Words(r.part.replaceFirstChar { it.uppercase() } + ": couldn't be read (" + r.problem.take(120) + ") · " + whenWords, 12, K.Accent, lines = 3)
+                                else Words(r.part.replaceFirstChar { it.uppercase() } + ": " + String.format("%,d", r.found) + " " + (partWords[r.part] ?: "") + " found · " + whenWords, 12, K.Soft)
+                            }
+                        }
+                    }
+                    val lookScope = rememberCoroutineScope()
+                    Button("Look through every account again", main = false, modifier = Modifier.fillMaxWidth()) {
+                        Scanner.scan()
+                        lookScope.launch(Dispatchers.IO) { runCatching { Books.findInDrive() }; runCatching { Podcasts.refresh() } }
+                    }
+                }
                 // Other Google accounts, each for the parts ticked for it (Books for now), read only.
                 KueSettings.Section("Other Google accounts", sectionOpen("account|Other Google accounts"), look, { flip("account|Other Google accounts") }) {
                     @Suppress("UNUSED_VARIABLE") val seenAccounts = Google.changes

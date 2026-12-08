@@ -209,6 +209,7 @@ object BookUi {
                     b.narrator?.takeIf { it.isNotBlank() }?.let { "Read by $it" },
                 )
                 if (extra.isNotEmpty()) Ui.Words(extra.joinToString(" · "), 12, K.KueBlue)
+                Ui.Words("From " + Sources.whereFrom(b), 11, K.Soft)
                 if (f > 0f) { Spacer(Modifier.height(4.dp)); Front.Progress(f) }
             }
             if (showPlay) {
@@ -340,7 +341,7 @@ object BookUi {
         @Suppress("UNUSED_VARIABLE") val seen = Books.changes
         LaunchedEffect(id) {
             if (!b.looked) b = Books.lookUp(b)
-            if (b.audio && b.parts.size == 1 && b.parts[0].startMs < 0) b = Books.findChapters(b)
+            if (b.audio && b.parts.size == 1 && (b.chapterLook ?: 0) < 2) b = Books.findChapters(b)
         }
         var toc by remember(id) { mutableStateOf<List<Pair<String, Int>>>(emptyList()) }
         LaunchedEffect(id) {
@@ -421,6 +422,19 @@ object BookUi {
                     }
                 }
             }
+            // Where the book is kept, and what is known about it (Kevin, 8 December 2026: "can't see the accounts it's
+            // pulling from").
+            item {
+                val facts = listOfNotNull(
+                    "From " + Sources.whereFrom(b),
+                    b.narrator?.takeIf { it.isNotBlank() }?.let { "Read by $it" },
+                    b.series?.takeIf { it.isNotBlank() }?.let { s -> "Series: " + s + (b.seriesNo?.let { " #$it" } ?: "") },
+                    b.year.takeIf { it.isNotBlank() }?.let { "Year: $it" },
+                    if (b.audio) (if (b.parts.size > 1) b.parts.size.toString() + " chapters" else if ((b.chapterLook ?: 0) >= 2) "No chapters inside the file" else "Looking for chapters…") else null,
+                    if (!b.looked) "Looking up its cover and details…" else if (b.about.isBlank()) "No details found online for this name" else null,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { for (f in facts) Ui.Words(f, 13, K.Soft, lines = 2) }
+            }
             // Chapters.
             val chapters: List<Pair<String, Int>> = if (b.audio) b.parts.mapIndexed { i, p -> p.title to i } else toc
             if (chapters.size > 1) {
@@ -489,6 +503,20 @@ object BookUi {
     fun Controls() {
         val ctx = LocalContext.current
         val b = Books.get(Playing.bookId)
+        // A one-file book playing whose chapters haven't been looked for: looked for now, and when found it carries on
+        // from the same place with its chapters (Kevin, 8 December 2026: "1 of 1" on a 9½-hour book).
+        LaunchedEffect(Playing.bookId) {
+            val now = Books.get(Playing.bookId) ?: return@LaunchedEffect
+            if (!now.audio || now.parts.size != 1 || (now.chapterLook ?: 0) >= 2) return@LaunchedEffect
+            val found = Books.findChapters(now)
+            if (found.parts.size > 1 && Playing.bookId == found.id) {
+                val at = Playing.positionMs() + (now.parts[0].startMs.coerceAtLeast(0))
+                val i = found.parts.indexOfLast { it.startMs <= at }.coerceAtLeast(0)
+                val was = Playing.isPlaying
+                Playing.playBook(found, i, at - found.parts[i].startMs.coerceAtLeast(0))
+                if (!was) Playing.pause()
+            }
+        }
         var chapters by remember { mutableStateOf(false) }
         // A bookmark with a note of your own (the spec's "bookmarks with notes"): where it was, and the words typed.
         var marking by remember { mutableStateOf<Books.Mark?>(null) }

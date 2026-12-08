@@ -165,6 +165,9 @@ object Odr {
 
     fun isOdr(id: String) = id.startsWith("odr:")
 
+    /** The name of the account file [id] is in. */
+    fun labelOf(id: String): String? = whereOf(id)?.first?.label
+
     private fun whereOf(id: String): Pair<Account, String>? {
         val w = synchronized(files) { files[id] } ?: return null
         val a = accounts().firstOrNull { it.id == w.account } ?: return null

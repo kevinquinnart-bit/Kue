@@ -41,6 +41,8 @@ object Books {
         // The series the book is in and its place in it, and who reads it (the spec's series and narrator, 7 December
         // 2026). Can be missing in books kept before these were added, so they may be null.
         val series: String? = null, val seriesNo: String? = null, val narrator: String? = null,
+        // How thoroughly the chapters inside a one-file book have been looked for (2: every kind KueSounds knows).
+        val chapterLook: Int? = null,
     ) {
         val audio: Boolean get() = kind == "audio"
         val lengthMs: Long get() = parts.sumOf { it.ms }
@@ -242,8 +244,26 @@ object Books {
     fun split(name: String): Pair<String, String> {
         val stem = name.substringBeforeLast('.').ifEmpty { name }.replace('_', ' ').trim()
         val i = stem.indexOf(" - ")
-        return if (i > 0) stem.substring(0, i).trim() to stem.substring(i + 3).trim() else "" to stem
+        val (a, t) = if (i > 0) stem.substring(0, i).trim() to stem.substring(i + 3).trim() else "" to stem
+        // "2024 - Rinsed" read as author "2024": the year was in front, so the rest is the title.
+        if (Regex("^(19|20)\\d{2}$").matches(a)) return "" to clean(t)
+        return a to clean(t)
     }
+
+    /**
+     * A book's name without what folder names often carry besides it (Kevin, 8 December 2026: "2024 - Rinsed (True
+     * Crime)"): a year in front, and a kind or "Unabridged" in brackets at the end. Brackets with a number in, such as
+     * "(Book 2)", stay, as they tell the series.
+     */
+    fun clean(title: String): String {
+        var t = title.trim()
+        t = t.replace(Regex("^(19|20)\\d{2}\\s*[-–.:]\\s*"), "")
+        t = t.replace(Regex("\\s*[(\\[]\\s*[^()\\[\\]\\d]{2,30}[)\\]]\\s*$"), "")
+        return t.trim().ifEmpty { title.trim() }
+    }
+
+    /** The year at the front of a folder's name ("2024 - Rinsed"), or "". */
+    fun yearIn(name: String): String = Regex("^((19|20)\\d{2})\\s*[-–.:]").find(name.trim())?.groupValues?.get(1).orEmpty()
 
     /**
      * Finds the books in your Drive: audiobooks among the files the music scan found (in a book folder, an .m4b, or
@@ -284,7 +304,7 @@ object Books {
                 val (fa, ft) = split(f?.name.orEmpty())
                 val parentName = f?.parent?.let { byId[it] }?.name.orEmpty()
                 val author = artistTag.ifEmpty { fa }.ifEmpty { if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else "" }
-                val bookTitle = albumTag.ifEmpty { ft }.ifEmpty { "Audiobook" }
+                val bookTitle = clean(albumTag).ifEmpty { ft }.ifEmpty { "Audiobook" }
                 val ser = seriesFrom(bookTitle, f?.name.orEmpty(), parentName, author)
                 // Audiobooks usually carry the reader's name as the composer.
                 val reader = files.mapNotNull { it.composer?.trim()?.takeIf { c -> c.isNotEmpty() } }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
@@ -293,7 +313,7 @@ object Books {
                     id = "d:$folderId", title = bookTitle, author = author, kind = "audio",
                     parts = sorted.mapIndexed { i, t -> Part(t.title.ifBlank { split(t.fileName).second }.ifBlank { "Part " + (i + 1) }, "drive:" + t.id, t.durationMs) },
                     from = "Drive", cover = sorted.firstNotNullOfOrNull { Scanner.artForTrack(it)?.path }.orEmpty(),
-                    year = files.firstOrNull { it.year > 0 }?.year?.toString().orEmpty(),
+                    year = files.firstOrNull { it.year > 0 }?.year?.toString().orEmpty().ifEmpty { yearIn(f?.name.orEmpty()) },
                 )
             }
             // Ebooks.
@@ -313,29 +333,41 @@ object Books {
                 val ebookSeries = seriesFrom(ti, "", byId[fi.parent ?: ""]?.name.orEmpty(), a)
                 found += Book(id = "e:" + fi.id, title = ti, author = a, kind = kind, src = "drive:" + fi.id, from = "Drive", series = ebookSeries?.first, seriesNo = ebookSeries?.second?.ifEmpty { null })
             }
+            Sources.record(Sources.mainName(), "books", found.size)
             // Books in the other Google accounts ticked for Books (Kevin, 7 December 2026).
             for (who in Google.accountsFor("books")) {
                 lookingWords = "Looking for books in $who"
-                runCatching { found += booksIn(who) }.onFailure { Scanner.note("books: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                runCatching { booksIn(who).also { found += it; Sources.record("Google: $who", "books", it.size) } }
+                    .onFailure { Scanner.note("books: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName)); Sources.record("Google: $who", "books", 0, it.message ?: it.javaClass.simpleName) }
             }
             for (a in Odr.accountsFor("books")) {
                 lookingWords = "Looking for books in OneDrive"
-                runCatching { found += withContext(Dispatchers.IO) { booksInList(Odr.listAll(a, "books"), "OneDrive " + a.label) } }.onFailure { Scanner.note("books: OneDrive " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                runCatching { withContext(Dispatchers.IO) { booksInList(Odr.listAll(a, "books"), "OneDrive " + a.label) }.also { found += it; Sources.record("OneDrive: " + a.label, "books", it.size) } }
+                    .onFailure { Scanner.note("books: OneDrive " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)); Sources.record("OneDrive: " + a.label, "books", 0, it.message ?: it.javaClass.simpleName) }
             }
             for (a in Dbx.accountsFor("books")) {
                 lookingWords = "Looking for books in Dropbox"
-                runCatching { found += withContext(Dispatchers.IO) { booksInDbx(a) } }.onFailure { Scanner.note("books: Dropbox " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                runCatching { withContext(Dispatchers.IO) { booksInDbx(a) }.also { found += it; Sources.record("Dropbox: " + a.label, "books", it.size) } }
+                    .onFailure { Scanner.note("books: Dropbox " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)); Sources.record("Dropbox: " + a.label, "books", 0, it.message ?: it.javaClass.simpleName) }
             }
             for (a in Dav.accountsFor("books")) {
                 lookingWords = "Looking for books in " + a.label
-                runCatching { found += withContext(Dispatchers.IO) { booksInDav(a) } }.onFailure { Scanner.note("books: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)) }
+                runCatching { withContext(Dispatchers.IO) { booksInDav(a) }.also { found += it; Sources.record(a.label, "books", it.size) } }
+                    .onFailure { Scanner.note("books: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)); Sources.record(a.label, "books", 0, it.message ?: it.javaClass.simpleName) }
             }
             // Keep what was found before (looked-up covers and details), drop Drive books no longer there.
             val before = books.associateBy { it.id }
             val merged = found.map { n ->
                 val o = before[n.id] ?: return@map n.copy(added = System.currentTimeMillis())
-                if (o.looked) n.copy(title = o.title, author = o.author, cover = o.cover.ifEmpty { n.cover }, about = o.about, year = o.year.ifEmpty { n.year }, looked = true, added = o.added)
-                else n.copy(added = o.added)
+                // The name as read now (cleaned of years and kinds, 8 December 2026), with what a look-up found kept.
+                // A look-up that found nothing is tried again with the cleaner name. Chapters found inside a one-file
+                // book are kept, as the scan only sees the one file.
+                val keptParts = if (n.parts.size == 1 && o.parts.size > 1 && o.parts.all { it.src == n.parts[0].src }) o.parts else n.parts
+                val found = o.looked && (o.cover.isNotEmpty() || o.about.isNotEmpty())
+                n.copy(
+                    author = n.author.ifBlank { o.author }, cover = o.cover.ifEmpty { n.cover }, about = o.about.ifEmpty { n.about }, year = o.year.ifEmpty { n.year },
+                    looked = found, added = o.added, parts = keptParts, chapterLook = if (keptParts === o.parts) o.chapterLook else null,
+                )
             }
             books = books.filter { it.from != "Drive" } + merged
             save()
@@ -644,7 +676,9 @@ object Books {
             if (type == "moov") {
                 if (len > 40L * 1024 * 1024) return emptyList()
                 val moov = read(pos + headLen, (len - headLen).toInt()) ?: return emptyList()
-                return findChpl(moov, 0, moov.size)
+                // Nero's list first; then the chapter track that Apple's tools and most audiobook rippers write
+                // (Kevin, 8 December 2026: a 9½-hour book showed "1 of 1").
+                return findChpl(moov, 0, moov.size).ifEmpty { runCatching { chapterTrack(moov, read) }.getOrDefault(emptyList()) }
             }
             pos += len
         }
@@ -664,6 +698,125 @@ object Books {
             p += len
         }
         return emptyList()
+    }
+
+    private class Box(val type: String, val start: Int, val end: Int)
+
+    private fun boxes(b: ByteArray, from: Int, to: Int): List<Box> {
+        val out = ArrayList<Box>()
+        var p = from
+        while (p + 8 <= to) {
+            var len = u32(b, p)
+            var h = 8
+            if (len == 1L && p + 16 <= to) { len = u64(b, p + 8); h = 16 }
+            if (len == 0L) len = (to - p).toLong()
+            if (len < h || p + len > to) break
+            out += Box(String(b, p + 4, 4, Charsets.ISO_8859_1), p + h, (p + len).toInt())
+            p += len.toInt()
+        }
+        return out
+    }
+
+    private fun child(b: ByteArray, box: Box?, vararg path: String): Box? {
+        var at = box ?: return null
+        for (t in path) at = boxes(b, at.start, at.end).firstOrNull { it.type == t } ?: return null
+        return at
+    }
+
+    /**
+     * The chapter track of an .m4b or .m4a (QuickTime's way): a text track named by another track's "chap" link, whose
+     * samples are the chapter names and whose sample times are where each starts. The names are read from the file
+     * a few bytes at a time.
+     */
+    private fun chapterTrack(moov: ByteArray, read: (Long, Int) -> ByteArray?): List<Pair<String, Long>> {
+        val traks = boxes(moov, 0, moov.size).filter { it.type == "trak" }
+        fun idOf(t: Box): Long {
+            val h = child(moov, t, "tkhd") ?: return -1
+            return if (moov[h.start].toInt() == 1) u32(moov, h.start + 20) else u32(moov, h.start + 12)
+        }
+        val wanted = traks.mapNotNull { child(moov, it, "tref", "chap") }.flatMap { c -> (c.start until c.end step 4).map { u32(moov, it) } }.toSet()
+        val track = traks.firstOrNull { idOf(it) in wanted }
+            ?: traks.firstOrNull { t -> child(moov, t, "mdia", "hdlr")?.let { String(moov, it.start + 8, 4, Charsets.ISO_8859_1) == "text" } == true }
+            ?: return emptyList()
+        val mdhd = child(moov, track, "mdia", "mdhd") ?: return emptyList()
+        val scale = (if (moov[mdhd.start].toInt() == 1) u32(moov, mdhd.start + 20) else u32(moov, mdhd.start + 12)).takeIf { it > 0 } ?: return emptyList()
+        val stbl = child(moov, track, "mdia", "minf", "stbl") ?: return emptyList()
+        // When each sample starts.
+        val stts = child(moov, stbl, "stts") ?: return emptyList()
+        val starts = ArrayList<Long>()
+        var t = 0L
+        for (i in 0 until u32(moov, stts.start + 4).toInt()) {
+            val p = stts.start + 8 + i * 8
+            if (p + 8 > stts.end) break
+            repeat(u32(moov, p).toInt().coerceAtMost(2000)) { starts += t * 1000 / scale; t += u32(moov, p + 4) }
+        }
+        // How big each sample is, and where in the file each chunk of samples sits.
+        val stsz = child(moov, stbl, "stsz") ?: return emptyList()
+        val fixed = u32(moov, stsz.start + 4)
+        val count = u32(moov, stsz.start + 8).toInt().coerceAtMost(starts.size)
+        val sizes = (0 until count).map { if (fixed > 0) fixed else u32(moov, stsz.start + 12 + it * 4) }
+        val offsets = child(moov, stbl, "stco")?.let { c -> (0 until u32(moov, c.start + 4).toInt()).map { u32(moov, c.start + 8 + it * 4) } }
+            ?: child(moov, stbl, "co64")?.let { c -> (0 until u32(moov, c.start + 4).toInt()).map { u64(moov, c.start + 8 + it * 8) } }
+            ?: return emptyList()
+        val stsc = child(moov, stbl, "stsc") ?: return emptyList()
+        val runs = (0 until u32(moov, stsc.start + 4).toInt()).map { u32(moov, stsc.start + 8 + it * 12) to u32(moov, stsc.start + 12 + it * 12) }
+        val where = ArrayList<Long>()
+        for ((ci, chunkAt) in offsets.withIndex()) {
+            val perChunk = runs.lastOrNull { it.first <= ci + 1 }?.second ?: 1
+            var at = chunkAt
+            repeat(perChunk.toInt()) { if (where.size < count) { where += at; at += sizes[where.size - 1] } }
+            if (where.size >= count) break
+        }
+        val out = ArrayList<Pair<String, Long>>()
+        for (i in 0 until minOf(count, where.size, 1000)) {
+            val bytes = read(where[i], sizes[i].toInt().coerceIn(2, 1024)) ?: continue
+            if (bytes.size < 2) continue
+            val n = ((bytes[0].toInt() and 0xFF) shl 8) or (bytes[1].toInt() and 0xFF)
+            val name = String(bytes, 2, n.coerceAtMost(bytes.size - 2), Charsets.UTF_8).trim()
+            out += name to starts[i]
+        }
+        return out
+    }
+
+    /** The chapters an .mp3 audiobook carries in its ID3 tag (CHAP frames): each one's name and start. */
+    fun mp3Chapters(read: (Long, Int) -> ByteArray?): List<Pair<String, Long>> {
+        val head = read(0, 10) ?: return emptyList()
+        if (head.size < 10 || String(head, 0, 3, Charsets.ISO_8859_1) != "ID3") return emptyList()
+        val version = head[3].toInt()
+        fun syncsafe(b: ByteArray, p: Int) = ((b[p].toInt() and 0x7F) shl 21) or ((b[p + 1].toInt() and 0x7F) shl 14) or ((b[p + 2].toInt() and 0x7F) shl 7) or (b[p + 3].toInt() and 0x7F)
+        val size = syncsafe(head, 6)
+        if (size <= 0 || size > 8 * 1024 * 1024) return emptyList()
+        val tag = read(10, size) ?: return emptyList()
+        val out = ArrayList<Pair<String, Long>>()
+        fun frames(from: Int, to: Int, each: (String, Int, Int) -> Unit) {
+            var p = from
+            while (p + 10 <= to) {
+                val id = String(tag, p, 4, Charsets.ISO_8859_1)
+                if (id[0] == ' ') break
+                val len = if (version >= 4) syncsafe(tag, p + 4) else u32(tag, p + 4).toInt()
+                if (len <= 0 || p + 10 + len > to) break
+                each(id, p + 10, p + 10 + len)
+                p += 10 + len
+            }
+        }
+        frames(0, tag.size) { id, s, e ->
+            if (id != "CHAP") return@frames
+            var p = s
+            while (p < e && tag[p].toInt() != 0) p++
+            p++
+            if (p + 16 > e) return@frames
+            val start = u32(tag, p)
+            var name = ""
+            frames(p + 16, e) { sub, ss, se ->
+                if (sub == "TIT2" && se > ss) {
+                    val enc = tag[ss].toInt()
+                    val cs = when (enc) { 1 -> Charsets.UTF_16; 2 -> Charsets.UTF_16BE; 3 -> Charsets.UTF_8; else -> Charsets.ISO_8859_1 }
+                    name = String(tag, ss + 1, se - ss - 1, cs).trim('\u0000', ' ')
+                }
+            }
+            out += name to start
+        }
+        return out.sortedBy { it.second }
     }
 
     /** Nero's chapter list: version, flags, (4 more bytes on version 1), count, then each start (in 100 ns) and name. */
@@ -699,7 +852,7 @@ object Books {
      * start. Done once per book, the first time it is opened.
      */
     suspend fun findChapters(b: Book): Book = withContext(Dispatchers.IO) {
-        if (b.parts.size != 1 || b.parts[0].startMs >= 0) return@withContext b
+        if (b.parts.size != 1 || (b.chapterLook ?: 0) >= 2) return@withContext b
         val src = b.parts[0].src
         val chapters = runCatching {
             when {
@@ -707,7 +860,8 @@ object Books {
                     val id = src.removePrefix("drive:")
                     val token = Google.tokenForBlocking(id).orEmpty()
                     val size = Drive.sizeNow(id, token)
-                    m4bChapters({ at, n -> runCatching { Drive.readRange(id, at, at + n - 1, token) }.getOrNull() }, size)
+                    val read = { at: Long, n: Int -> runCatching { Drive.readRange(id, at, at + n - 1, token) }.getOrNull() }
+                    m4bChapters(read, size).ifEmpty { mp3Chapters(read) }
                 }
                 src.startsWith("content:") -> app.contentResolver.openFileDescriptor(Uri.parse(src), "r")?.use { fd ->
                     java.io.FileInputStream(fd.fileDescriptor).channel.use { ch ->
@@ -720,7 +874,8 @@ object Books {
                     }
                 }.orEmpty()
                 else -> RandomAccessFile(File(src.removePrefix("file://")), "r").use { f ->
-                    m4bChapters({ at, n -> val a = ByteArray(n); f.seek(at); val got = f.read(a); if (got <= 0) null else a.copyOf(got) }, f.length())
+                    val read = { at: Long, n: Int -> val a = ByteArray(n); f.seek(at); val got = f.read(a); if (got <= 0) null else a.copyOf(got) }
+                    m4bChapters(read, f.length()).ifEmpty { mp3Chapters(read) }
                 }
             }
         }.getOrDefault(emptyList())
@@ -729,7 +884,8 @@ object Books {
             val end = chapters.getOrNull(i + 1)?.second ?: whole
             Part(name.ifEmpty { "Chapter " + (i + 1) }, src, (end - start).coerceAtLeast(0), start)
         } else listOf(b.parts[0].copy(startMs = 0))
-        val done = b.copy(parts = parts)
+        val done = b.copy(parts = parts, chapterLook = 2)
+        Scanner.note("books: " + chapters.size + " chapters found inside " + b.title)
         if (get(b.id) != null) put(done)
         done
     }

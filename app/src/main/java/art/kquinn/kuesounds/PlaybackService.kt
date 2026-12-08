@@ -41,6 +41,7 @@ class PlaybackService : MediaLibraryService() {
         Dav.init(this)
         Dbx.init(this)
         Odr.init(this)
+        Sources.init(this)
         Scanner.init(this)
         Offline.init(this)
         Podcasts.init(this)

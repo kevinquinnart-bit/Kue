@@ -168,7 +168,8 @@ object Podcasts {
             Odr.accountsFor("podcasts").map { "OneDrive " + it.label to { Odr.listAll(it, "podcasts") } }
         for ((label, read) in lists) {
             val a = object { val label = label }
-            val all = read()
+            val all = runCatching { read() }.getOrElse { Sources.record(label, "podcasts", 0, it.message ?: it.javaClass.simpleName); continue }
+            Sources.record(label, "podcasts", all.filter { it.mime.startsWith("audio/") && it.parent != null }.mapNotNull { it.parent }.toSet().size)
             val names = all.filter { it.mime == "application/vnd.google-apps.folder" }.associate { it.id to it.name }
             val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
             val audio = all.filter { it.mime.startsWith("audio/") && it.parent != null }
@@ -185,10 +186,11 @@ object Podcasts {
             }
         }
         for (who in accounts) {
-            val (folders, audio) = kotlinx.coroutines.runBlocking {
+            val (folders, audio) = runCatching { kotlinx.coroutines.runBlocking {
                 Drive.listAll("trashed = false and mimeType = 'application/vnd.google-apps.folder'", who) to
                     Drive.listAll("trashed = false and (mimeType contains 'audio/' or name contains '.m4a' or name contains '.mp3')", who)
-            }
+            } }.getOrElse { Sources.record("Google: $who", "podcasts", 0, it.message ?: it.javaClass.simpleName); continue }
+            Sources.record("Google: $who", "podcasts", audio.mapNotNull { it.parent }.toSet().size)
             Google.remember(who, audio.map { it.id } + folders.map { it.id }, "podcasts")
             val names = folders.associate { it.id to it.name }
             val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }

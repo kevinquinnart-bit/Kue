@@ -143,6 +143,9 @@ object Dbx {
 
     fun isDbx(id: String) = id.startsWith("dbx:")
 
+    /** The name of the account file [id] is in. */
+    fun labelOf(id: String): String? = accountOf(id)?.label
+
     private fun accountOf(id: String): Account? = synchronized(files) { files[id] }?.let { w -> accounts().firstOrNull { it.id == w.account } }
 
     /** Where the player is pointed for file [id]; it swaps this for a short-lived link when it plays (see [linkFor]). */

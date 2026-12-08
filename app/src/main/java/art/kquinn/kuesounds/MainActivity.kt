@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
         Dav.init(this)
         Dbx.init(this)
         Odr.init(this)
+        Sources.init(this)
         KueSettings.init(this)
         Scanner.init(this)
         CrashLog.install(this)

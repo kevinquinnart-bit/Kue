@@ -442,7 +442,10 @@ object Playing {
         val art = when (cover) { is File -> Uri.fromFile(cover); is String -> Uri.parse(cover); else -> null }
         val builder = MediaItem.Builder().setMediaId(Books.PREFIX + b.id + "|" + i).setUri(uri)
             .setMediaMetadata(
-                MediaMetadata.Builder().setTitle(p.title.ifEmpty { b.title }).setArtist(b.title).setAlbumTitle(b.author.ifEmpty { b.title })
+                // Under the name: the book's name when a chapter is playing; for a book in one piece, who reads it.
+                MediaMetadata.Builder().setTitle(if (b.parts.size > 1) p.title.ifEmpty { b.title } else b.title)
+                    .setArtist(if (b.parts.size > 1) b.title else b.narrator?.takeIf { it.isNotBlank() }?.let { "Read by $it" } ?: "Audiobook")
+                    .setAlbumTitle(b.author.ifEmpty { b.title })
                     .setArtworkUri(art).setIsPlayable(true).setIsBrowsable(false).setTrackNumber(i + 1).setTotalTrackCount(b.parts.size).build(),
             )
         if (p.startMs >= 0 && b.parts.size > 1 && b.parts.all { it.src == p.src }) {
