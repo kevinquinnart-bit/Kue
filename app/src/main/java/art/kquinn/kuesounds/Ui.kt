@@ -3058,6 +3058,14 @@ object Ui {
         val shows = Podcasts.shows.associateBy { it.feed }
         Podcasts.episodes.values.asSequence().flatten().filter { Library.matches(query, it.title) }.take(30).toList()
             .forEach { e -> out += Found("Podcast episodes", e.title, shows[e.feed]?.title.orEmpty(), Glyph.PLAY, "e:" + e.id) { go(Screen.EpisodePage(e.id)) } }
+        // Said in an episode (the spec's transcript search, 8 December 2026): plays from the moment it's said.
+        Podcasts.searchHeard(query).forEach { (e, line) ->
+            out += Found("Said in podcast episodes", e.title, Library.clock(line.startMs) + " · \u201C" + line.text.take(80) + "\u201D", Glyph.PLAY, "x:" + e.id) {
+                Playing.playEpisodes(listOf(e), 0)
+                Playing.seekTo(line.startMs)
+                go(Screen.NowPlaying)
+            }
+        }
         Books.books.filter { Library.matches(query, it.title, it.author) || Library.matches(query, it.narrator.orEmpty(), it.series.orEmpty()) }.take(20)
             .forEach { b -> out += Found("Books", b.title, b.author, Glyph.FOLDER, "b:" + b.id) { go(Screen.BookPage(b.id)) } }
         Relax.sounds.filter { Library.matches(query, it.name, it.note) }

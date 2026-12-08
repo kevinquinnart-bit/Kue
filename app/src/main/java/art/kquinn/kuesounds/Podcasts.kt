@@ -87,6 +87,58 @@ object Podcasts {
         }
         episodes = eps
         saved = folder.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") }?.map { it.nameWithoutExtension }?.toSet().orEmpty()
+        // The episodes' words kept before, read in the background for searching.
+        Thread { runCatching { loadHeard() } }.start()
+    }
+
+    // Searching what was said (the spec's "search across ... transcript", 8 December 2026) ---------------------------
+
+    /** Each kept episode's words by episode id, for searching. */
+    private val heard = java.util.concurrent.ConcurrentHashMap<String, List<Line>>()
+
+    private fun wordsFolder() = java.io.File(app.filesDir, "episode-words").apply { mkdirs() }
+    private fun wordsFile(id: String) = java.io.File(wordsFolder(), hash(id) + ".txt")
+
+    private fun loadHeard() {
+        for (f in wordsFolder().listFiles().orEmpty()) {
+            val text = runCatching { f.readText() }.getOrNull() ?: continue
+            // First line: the episode's id; the rest: the words as the show gave them.
+            val id = text.substringBefore('\n')
+            val lines = parseWords(text.substringAfter('\n'))
+            if (id.isNotBlank() && lines.isNotEmpty()) heard[id] = lines
+        }
+    }
+
+    /** How many episodes' words are kept to search. */
+    fun heardCount(): Int = heard.size
+
+    /** Episodes whose words have [query], each with the first line it is said in. */
+    fun searchHeard(query: String, most: Int = 20): List<Pair<Episode, Line>> {
+        val q = query.trim()
+        if (q.length < 3) return emptyList()
+        val out = ArrayList<Pair<Episode, Line>>()
+        for ((id, lines) in heard) {
+            val line = lines.firstOrNull { it.text.contains(q, ignoreCase = true) } ?: continue
+            val e = find(id) ?: continue
+            out += e to line
+            if (out.size >= most) break
+        }
+        return out.sortedByDescending { it.first.published }
+    }
+
+    /**
+     * Fetches the words of the newest episodes of each followed show that gives them, so they can be searched: up to
+     * five a show and forty a time, on Wi-Fi only. Off the main thread (run after each check for new episodes).
+     */
+    fun keepHeard() {
+        if (!Net.unmetered(app)) return
+        var fetched = 0
+        for (s in followed()) for (e in episodes[s.feed].orEmpty().filter { it.transcript != null }.take(5)) {
+            if (fetched >= 40) return
+            if (heard.containsKey(e.id)) continue
+            wordsOf(e)
+            fetched++
+        }
     }
 
     fun hash(text: String): String = MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
@@ -145,6 +197,7 @@ object Podcasts {
                 }.onFailure { failed++ }
             }
             prefs().edit().putLong("refreshedAt", System.currentTimeMillis()).apply()
+            runCatching { keepHeard() }
             if (failed > 0) problem = if (failed == 1) "One show couldn't be checked just now." else "$failed shows couldn't be checked just now."
         } finally {
             refreshing = false
@@ -282,9 +335,19 @@ object Podcasts {
     fun wordsOf(e: Episode): List<Line> {
         val url = e.transcript ?: return emptyList()
         wordsCache[url]?.let { return it }
+        // Kept on the phone before: no need to fetch again.
+        runCatching { wordsFile(e.id).takeIf { it.exists() }?.readText()?.substringAfter('\n') }.getOrNull()?.let { kept ->
+            val list = parseWords(kept)
+            if (list.isNotEmpty()) { wordsCache[url] = list; heard[e.id] = list; return list }
+        }
         val text = runCatching { http.newCall(request(url, e.feed)).execute().use { it.body.string() } }.getOrDefault("")
         val list = parseWords(text)
         wordsCache[url] = list
+        // Kept, so the words can be searched and needn't be fetched again.
+        if (list.isNotEmpty()) {
+            heard[e.id] = list
+            runCatching { wordsFile(e.id).writeText(e.id + "\n" + text) }
+        }
         return list
     }
 
