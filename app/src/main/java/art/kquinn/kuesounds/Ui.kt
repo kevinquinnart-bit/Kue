@@ -708,9 +708,12 @@ object Ui {
     // ---------------------------------------------------------------------------------------------
     // The library
 
+    /** The pages to open on instead of Home; set only by the screen pictures made in each build (ScreensTest). */
+    internal var startStack: List<Screen>? = null
+
     @Composable
     private fun Main() {
-        var stack by remember { mutableStateOf(listOf<Screen>(Screen.Home)) }
+        var stack by remember { mutableStateOf(startStack ?: listOf<Screen>(Screen.Home)) }
         // Each screen in the stack keeps what it had (what was searched, how far down a list was scrolled), so Back
         // or Close returns to it just as it was left (Kevin, 26 November 2026: back to the search results, not the start).
         val kept = androidx.compose.runtime.saveable.rememberSaveableStateHolder()

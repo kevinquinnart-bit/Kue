@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("io.github.takahirom.roborazzi")
 }
 
 // The version comes from the build (VERSION_NAME / VERSION_CODE); a build without them is 0.0.0.
@@ -49,6 +50,13 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // The screen pictures run the app's screens on the computer, which needs the app's own pictures and words.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
@@ -86,10 +94,20 @@ dependencies {
     // Spotify's own kit for driving the Spotify app (https://github.com/spotify/android-sdk, Apache 2.0).
     implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
     testImplementation("junit:junit:4.13.2")
+    // The screen pictures (ScreensTest): the screens drawn on the computer as a phone would draw them.
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.74.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.74.0")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 // A failed check prints its own message in the build log, saying what was wrong.
 tasks.withType<Test>().configureEach {
+    // The screen pictures run on their own, after the app is out (-Pscreens), so they never hold a build up.
+    if (!project.hasProperty("screens")) exclude("**/ScreensTest*")
+    maxHeapSize = "3g"
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

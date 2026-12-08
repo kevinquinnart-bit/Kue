@@ -81,3 +81,17 @@ jobs:
           body_path: dist/NOTES.md
           prerelease: false
           make_latest: false
+
+      # Pictures of the main screens, made after the app is out so they never hold it up (8 December 2026).
+      - name: Screen pictures
+        continue-on-error: true
+        run: ./gradlew :app:recordRoboImageDebug -Pscreens --tests '*ScreensTest*' --stacktrace
+
+      - name: Keep the screen pictures
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: app/build/outputs/roborazzi
+          if-no-files-found: warn
