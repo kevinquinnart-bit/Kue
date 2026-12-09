@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("io.github.takahirom.roborazzi")
 }
 
 // The version comes from the build (VERSION_NAME / VERSION_CODE); a build without them is 0.0.0.
