@@ -2,6 +2,7 @@ package art.kquinn.kuephotos
 
 import android.app.Activity
 import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,7 +49,7 @@ object TidyPage {
     /** Keeps the screen on while a long job runs, so the phone doesn't stop it by sleeping. */
     @Composable
     private fun KeepAwake(on: Boolean) {
-        val window = (LocalContext.current as? Activity)?.window
+        val window = LocalActivity.current?.window
         DisposableEffect(on) {
             if (on) window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }

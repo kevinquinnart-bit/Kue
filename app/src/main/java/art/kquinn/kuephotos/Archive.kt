@@ -112,7 +112,8 @@ class DriveRemote(private val token: String) : Remote {
         r.body.string()
     }
 
-    private fun get(url: String): JsonObject = JsonParser.parseString(send(Request.Builder().url(url).header("Authorization", "Bearer $token").build())).asJsonObject
+    private fun signed(url: String) = Request.Builder().url(url).header("Authorization", "Bearer $token")
+    private fun get(url: String): JsonObject = JsonParser.parseString(send(signed(url).build())).asJsonObject
     private fun q(text: String) = URLEncoder.encode(text, "UTF-8")
 
     private fun folder(name: String, parent: String): String {
@@ -126,7 +127,7 @@ class DriveRemote(private val token: String) : Remote {
                 addProperty("mimeType", FOLDER)
                 add("parents", JsonArray().apply { add(parent) })
             }.toString().toRequestBody("application/json".toMediaType())
-            JsonParser.parseString(send(Request.Builder().url("$API/files?fields=id").header("Authorization", "Bearer $token").post(body).build())).asJsonObject.get("id").asString
+            JsonParser.parseString(send(signed("$API/files?fields=id").post(body).build())).asJsonObject.get("id").asString
         }
         synchronized(folders) { folders[key] = id }
         return id
@@ -151,8 +152,7 @@ class DriveRemote(private val token: String) : Remote {
             addProperty("name", name)
             add("parents", JsonArray().apply { add(parent) })
         }.toString().toRequestBody("application/json; charset=UTF-8".toMediaType())
-        val start = Request.Builder().url("$UPLOAD?uploadType=resumable&fields=id")
-            .header("Authorization", "Bearer $token").header("X-Upload-Content-Type", mime)
+        val start = signed("$UPLOAD?uploadType=resumable&fields=id").header("X-Upload-Content-Type", mime)
             .apply { if (size > 0) header("X-Upload-Content-Length", size.toString()) }
             .post(meta).build()
         val where = http.newCall(start).execute().use { r ->
@@ -170,14 +170,11 @@ class DriveRemote(private val token: String) : Remote {
         return JsonParser.parseString(send(Request.Builder().url(where).put(body).build())).asJsonObject.get("id").asString
     }
 
-    override fun get(ref: String, size: Long, target: File, progress: (Int) -> Unit) {
-        val part = File(target.path + ".part")
-        http.newCall(Request.Builder().url("$API/files/$ref?alt=media").header("Authorization", "Bearer $token").build()).execute().use { r ->
+    override fun get(ref: String, size: Long, target: File, progress: (Int) -> Unit) = download(target, size, progress) { write ->
+        http.newCall(signed("$API/files/$ref?alt=media").build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("Google Drive answered " + r.code + " to the download")
-            r.body.byteStream().use { input -> part.outputStream().use { out -> copy(input, size, progress) { b, n -> out.write(b, 0, n) } } }
+            r.body.byteStream().use(write)
         }
-        target.delete()
-        if (!part.renameTo(target)) throw IOException("the downloaded file couldn't be kept")
     }
 
     private fun indexId(): String? {
@@ -188,7 +185,7 @@ class DriveRemote(private val token: String) : Remote {
 
     override fun readIndex(): String? {
         val id = indexId() ?: return null
-        return send(Request.Builder().url("$API/files/$id?alt=media").header("Authorization", "Bearer $token").build())
+        return send(signed("$API/files/$id?alt=media").build())
     }
 
     override fun writeIndex(text: String) {
@@ -197,8 +194,7 @@ class DriveRemote(private val token: String) : Remote {
             val bytes = text.toByteArray()
             upload(top(), INDEX, "application/json", bytes.size.toLong(), {}) { bytes.inputStream() }
         } else {
-            send(Request.Builder().url("$UPLOAD/$id?uploadType=media").header("Authorization", "Bearer $token")
-                .patch(text.toRequestBody("application/json".toMediaType())).build())
+            send(signed("$UPLOAD/$id?uploadType=media").patch(text.toRequestBody("application/json".toMediaType())).build())
         }
     }
 
@@ -252,7 +248,7 @@ class HomeRemote(private val place: Place, private val password: String) : Remot
     override fun put(context: Context, shot: Shot, progress: (Int) -> Unit): Pair<String, Long> = onShare { share ->
         val dir = "KuePhotos\\" + Dates.day(shot.taken).year
         ensure(share, dir)
-        val path = free(share, dir, shot.name.ifBlank { "photo" })
+        val path = freePath(dir, "\\", shot.name) { share.fileExists(it) }
         (context.contentResolver.openInputStream(shot.uri) ?: throw IOException("the photo couldn't be opened")).use { write(share, path, it, shot.size, progress) }
         path to share.getFileInformation(path).standardInformation.endOfFile
     }
@@ -272,33 +268,18 @@ class HomeRemote(private val place: Place, private val password: String) : Remot
         }
     }
 
-    /** [name] in [dir], or "name (2).ext" and on, so nothing already there is written over. */
-    private fun free(share: DiskShare, dir: String, name: String): String {
-        val clean = name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        var path = "$dir\\$clean"
-        var n = 2
-        while (share.fileExists(path)) {
-            val dot = clean.lastIndexOf('.')
-            path = dir + "\\" + (if (dot > 0) clean.substring(0, dot) + " ($n)" + clean.substring(dot) else "$clean ($n)")
-            n++
-        }
-        return path
-    }
+    private fun <T> read(share: DiskShare, path: String, use: (InputStream) -> T): T =
+        share.openFile(path, setOf(AccessMask.GENERIC_READ), null, setOf(SMB2ShareAccess.FILE_SHARE_READ), SMB2CreateDisposition.FILE_OPEN, setOf(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE))
+            .use { f -> f.inputStream.use(use) }
 
     override fun get(ref: String, size: Long, target: File, progress: (Int) -> Unit) = onShare { share ->
-        val part = File(target.path + ".part")
-        share.openFile(ref, setOf(AccessMask.GENERIC_READ), null, setOf(SMB2ShareAccess.FILE_SHARE_READ), SMB2CreateDisposition.FILE_OPEN, setOf(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE)).use { f ->
-            f.inputStream.use { input -> part.outputStream().use { out -> copy(input, size, progress) { b, n -> out.write(b, 0, n) } } }
-        }
-        target.delete()
-        if (!part.renameTo(target)) throw IOException("the downloaded file couldn't be kept")
+        download(target, size, progress) { write -> read(share, ref, write) }
     }
 
     override fun readIndex(): String? = onShare { share ->
         val path = "KuePhotos\\" + DriveRemote.INDEX
         if (!share.fileExists(path)) return@onShare null
-        share.openFile(path, setOf(AccessMask.GENERIC_READ), null, setOf(SMB2ShareAccess.FILE_SHARE_READ), SMB2CreateDisposition.FILE_OPEN, setOf(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE))
-            .use { f -> f.inputStream.use { it.readBytes().toString(Charsets.UTF_8) } }
+        read(share, path) { it.readBytes().toString(Charsets.UTF_8) }
     }
 
     override fun writeIndex(text: String) = onShare { share ->
@@ -316,6 +297,7 @@ class DavRemote(private val place: Place, password: String) : Remote {
     private val http = Net.http.newBuilder().writeTimeout(120, TimeUnit.SECONDS).build()
     private val auth = okhttp3.Credentials.basic(place.user, password)
     private val base = place.host.trimEnd('/')
+    private val who = place.service ?: "The cloud storage"
 
     private fun url(path: String) = base + "/" + path.split('/').filter { it.isNotEmpty() }.joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
     private fun request(path: String) = Request.Builder().url(url(path)).header("Authorization", auth)
@@ -326,7 +308,7 @@ class DavRemote(private val place: Place, password: String) : Remote {
         }
         if (response.code == 401 || response.code == 403) {
             response.close()
-            throw IOException((place.service ?: "The cloud storage") + " turned the name and password down." + if (place.service == "Koofr") " Koofr needs an app password." else "")
+            throw IOException(who + " turned the name and password down." + if (place.service == "Koofr") " Koofr needs an app password." else "")
         }
         return response
     }
@@ -339,7 +321,7 @@ class DavRemote(private val place: Place, password: String) : Remote {
             at = if (at.isEmpty()) part else "$at/$part"
             // 201 made; 405 is already there.
             call(request(at).method("MKCOL", null).build()).use { r ->
-                if (!r.isSuccessful && r.code != 405 && r.code != 301) throw IOException((place.service ?: "The cloud storage") + " answered " + r.code + " making a folder")
+                if (!r.isSuccessful && r.code != 405 && r.code != 301) throw IOException("$who answered " + r.code + " making a folder")
             }
         }
     }
@@ -347,7 +329,7 @@ class DavRemote(private val place: Place, password: String) : Remote {
     private fun propfind(path: String, body: String): String = call(
         request(path).header("Depth", "0").method("PROPFIND", body.toRequestBody("application/xml; charset=utf-8".toMediaType())).build(),
     ).use { r ->
-        if (!r.isSuccessful) throw IOException((place.service ?: "The cloud storage") + " answered " + r.code)
+        if (!r.isSuccessful) throw IOException("$who answered " + r.code)
         r.body.string()
     }
 
@@ -366,14 +348,7 @@ class DavRemote(private val place: Place, password: String) : Remote {
     override fun put(context: Context, shot: Shot, progress: (Int) -> Unit): Pair<String, Long> {
         val dir = "KuePhotos/" + Dates.day(shot.taken).year
         ensure(dir)
-        val clean = shot.name.ifBlank { "photo" }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        var path = "$dir/$clean"
-        var n = 2
-        while (exists(path)) {
-            val dot = clean.lastIndexOf('.')
-            path = dir + "/" + (if (dot > 0) clean.substring(0, dot) + " ($n)" + clean.substring(dot) else "$clean ($n)")
-            n++
-        }
+        val path = freePath(dir, "/", shot.name) { exists(it) }
         val mime = shot.mime.ifBlank { "application/octet-stream" }
         val body = object : RequestBody() {
             override fun contentType() = mime.toMediaType()
@@ -382,19 +357,16 @@ class DavRemote(private val place: Place, password: String) : Remote {
                 (context.contentResolver.openInputStream(shot.uri) ?: throw IOException("the photo couldn't be opened")).use { copy(it, shot.size, progress) { b, k -> sink.write(b, 0, k) } }
             }
         }
-        call(request(path).put(body).build()).use { r -> if (!r.isSuccessful) throw IOException((place.service ?: "The cloud storage") + " answered " + r.code + " to the upload") }
+        call(request(path).put(body).build()).use { r -> if (!r.isSuccessful) throw IOException("$who answered " + r.code + " to the upload") }
         val size = runCatching { tag(propfind(path, """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/></d:prop></d:propfind>"""), "getcontentlength") }.getOrNull() ?: -1L
         return path to size
     }
 
-    override fun get(ref: String, size: Long, target: File, progress: (Int) -> Unit) {
-        val part = File(target.path + ".part")
+    override fun get(ref: String, size: Long, target: File, progress: (Int) -> Unit) = download(target, size, progress) { write ->
         call(request(ref).get().build()).use { r ->
-            if (!r.isSuccessful) throw IOException((place.service ?: "The cloud storage") + " answered " + r.code + " to the download")
-            r.body.byteStream().use { input -> part.outputStream().use { out -> copy(input, size, progress) { b, k -> out.write(b, 0, k) } } }
+            if (!r.isSuccessful) throw IOException("$who answered " + r.code + " to the download")
+            r.body.byteStream().use(write)
         }
-        target.delete()
-        if (!part.renameTo(target)) throw IOException("the downloaded file couldn't be kept")
     }
 
     override fun readIndex(): String? = call(request("KuePhotos/" + DriveRemote.INDEX).get().build()).use { r -> if (r.isSuccessful) r.body.string() else null }
@@ -402,7 +374,7 @@ class DavRemote(private val place: Place, password: String) : Remote {
     override fun writeIndex(text: String) {
         ensure("KuePhotos")
         call(request("KuePhotos/" + DriveRemote.INDEX).put(text.toRequestBody("application/json".toMediaType())).build()).use { r ->
-            if (!r.isSuccessful) throw IOException((place.service ?: "The cloud storage") + " answered " + r.code + " saving the archive's list")
+            if (!r.isSuccessful) throw IOException("$who answered " + r.code + " saving the archive's list")
         }
     }
 }
@@ -419,6 +391,63 @@ private fun copy(input: InputStream, size: Long, progress: (Int) -> Unit, write:
         done += n
         if (size > 0) { val p = (done * 100 / size).toInt().coerceAtMost(100); if (p != shown) { shown = p; progress(p) } }
     }
+}
+
+/** A name safe on any computer: characters Windows won't take become "_". Blank becomes [blank]. */
+fun safeName(name: String, blank: String) = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { blank }
+
+/** [name] in [dir], or "name (2).ext" and on, so nothing already there is written over. */
+internal fun freePath(dir: String, sep: String, name: String, taken: (String) -> Boolean): String {
+    val clean = safeName(name, "photo")
+    val dot = clean.lastIndexOf('.')
+    var path = dir + sep + clean
+    var n = 2
+    while (taken(path)) {
+        path = dir + sep + (if (dot > 0) clean.substring(0, dot) + " ($n)" + clean.substring(dot) else "$clean ($n)")
+        n++
+    }
+    return path
+}
+
+/**
+ * Downloads into [target] through a ".part" file, so a download cut short never leaves a half file behind.
+ * [fetch] opens the place's copy and hands its bytes to the function it is given.
+ */
+internal fun download(target: File, size: Long, progress: (Int) -> Unit, fetch: ((InputStream) -> Unit) -> Unit) {
+    val part = File(target.path + ".part")
+    try {
+        part.outputStream().use { out -> fetch { input -> copy(input, size, progress) { b, n -> out.write(b, 0, n) } } }
+    } catch (e: Exception) {
+        part.delete()
+        throw e
+    }
+    target.delete()
+    if (!part.renameTo(target)) throw IOException("the downloaded file couldn't be kept")
+}
+
+/**
+ * Puts [file] on the phone as a new photo or video in [folder] (under Pictures or Movies), dated [taken].
+ * Shown only once it is whole. Gives back its address. Android 10 or later.
+ */
+fun saveToPhone(context: Context, file: File, name: String, mime: String, video: Boolean, folder: String, taken: Long): Uri {
+    val resolver = context.contentResolver
+    val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    val values = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        put(MediaStore.MediaColumns.MIME_TYPE, mime)
+        put(MediaStore.MediaColumns.RELATIVE_PATH, (if (video) "Movies/" else "Pictures/") + folder)
+        put(MediaStore.MediaColumns.DATE_TAKEN, taken)
+        put(MediaStore.MediaColumns.IS_PENDING, 1)
+    }
+    val uri = resolver.insert(collection, values) ?: throw IOException("the phone wouldn't take it")
+    try {
+        (resolver.openOutputStream(uri) ?: throw IOException("the phone wouldn't take it")).use { out -> file.inputStream().use { it.copyTo(out) } }
+        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+    } catch (e: Exception) {
+        runCatching { resolver.delete(uri, null, null) }
+        throw e
+    }
+    return uri
 }
 
 /**
@@ -600,23 +629,9 @@ object Archive {
         if (Build.VERSION.SDK_INT < 29) throw IOException("Bringing photos back needs Android 10 or later.")
         val r = remote(context)
         val temp = File(context.cacheDir, "back").apply { mkdirs() }.let { File(it, k.key.replace(':', '_')) }
-        r.get(k.remote, k.size, temp, progress)
-        val resolver = context.contentResolver
-        val collection = if (k.video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, k.name)
-            put(MediaStore.MediaColumns.MIME_TYPE, k.mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, if (k.video) "Movies/KuePhotos" else "Pictures/KuePhotos")
-            put(MediaStore.MediaColumns.DATE_TAKEN, k.taken)
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }
-        val uri = resolver.insert(collection, values) ?: throw IOException("the phone wouldn't take it")
-        try {
-            (resolver.openOutputStream(uri) ?: throw IOException("the phone wouldn't take it")).use { out -> temp.inputStream().use { it.copyTo(out) } }
-            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        } catch (e: Exception) {
-            runCatching { resolver.delete(uri, null, null) }
-            throw e
+        val uri = try {
+            r.get(k.remote, k.size, temp, progress)
+            saveToPhone(context, temp, k.name, k.mime, k.video, "KuePhotos", k.taken)
         } finally {
             temp.delete()
         }

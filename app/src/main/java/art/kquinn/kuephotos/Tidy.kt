@@ -1,18 +1,17 @@
 package art.kquinn.kuephotos
 
-import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
-import android.provider.MediaStore
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.documentfile.provider.DocumentFile
+import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -100,6 +99,7 @@ object Tidy {
 
     private val pictureEnd = Regex("\\.(jpe?g|png|heic|heif|webp|gif|bmp|tiff?|dng)$", RegexOption.IGNORE_CASE)
     private val videoEnd = Regex("\\.(mp4|mov|m4v|3gp|mkv|avi|webm)$", RegexOption.IGNORE_CASE)
+    private fun isMedia(name: String) = pictureEnd.containsMatchIn(name) || videoEnd.containsMatchIn(name)
 
     private fun mimeOf(name: String): String = runCatching {
         android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
@@ -163,18 +163,13 @@ object Tidy {
                     val name = DocumentFile.fromSingleUri(app, u)?.name.orEmpty()
                     if (name.endsWith(".zip", true)) {
                         (app.contentResolver.openInputStream(u) ?: throw IOException("$name couldn't be opened")).use { raw ->
-                            ZipInputStream(raw.buffered()).use { zip ->
-                                while (true) {
-                                    val e = zip.nextEntry ?: break
-                                    val n = e.name.substringAfterLast('/')
-                                    if (e.isDirectory || e.name.contains("__MACOSX") || n.startsWith(".") || !(pictureEnd.containsMatchIn(n) || videoEnd.containsMatchIn(n))) continue
-                                    val f = File(work, "in-" + System.nanoTime())
-                                    f.outputStream().use { zip.copyTo(it) }
-                                    take(n, f, e.time.takeIf { it > 0 } ?: System.currentTimeMillis())
-                                }
+                            eachInZip(raw) { zip, n, time ->
+                                val f = File(work, "in-" + System.nanoTime())
+                                f.outputStream().use { zip.copyTo(it) }
+                                take(n, f, time.takeIf { it > 0 } ?: System.currentTimeMillis())
                             }
                         }
-                    } else if (pictureEnd.containsMatchIn(name) || videoEnd.containsMatchIn(name)) {
+                    } else if (isMedia(name)) {
                         val f = File(work, "in-" + System.nanoTime())
                         (app.contentResolver.openInputStream(u) ?: throw IOException("$name couldn't be opened")).use { input -> f.outputStream().use { input.copyTo(it) } }
                         take(name, f, DocumentFile.fromSingleUri(app, u)?.lastModified()?.takeIf { it > 0 } ?: System.currentTimeMillis())
@@ -199,29 +194,33 @@ object Tidy {
 
     private fun countIn(context: Context, u: Uri): Int = runCatching {
         val name = DocumentFile.fromSingleUri(context, u)?.name.orEmpty()
-        if (!name.endsWith(".zip", true)) return@runCatching if (pictureEnd.containsMatchIn(name) || videoEnd.containsMatchIn(name)) 1 else 0
+        if (!name.endsWith(".zip", true)) return@runCatching if (isMedia(name)) 1 else 0
         var n = 0
-        context.contentResolver.openInputStream(u)?.use { raw ->
-            ZipInputStream(raw.buffered()).use { zip ->
-                while (true) {
-                    val e = zip.nextEntry ?: break
-                    val f = e.name.substringAfterLast('/')
-                    if (!e.isDirectory && !e.name.contains("__MACOSX") && !f.startsWith(".") && (pictureEnd.containsMatchIn(f) || videoEnd.containsMatchIn(f))) n++
-                }
-            }
-        }
+        context.contentResolver.openInputStream(u)?.use { raw -> eachInZip(raw) { _, _, _ -> n++ } }
         n
     }.getOrDefault(0)
 
+    /** Each photo or video inside a zip: the zip at that file, its own name and its date (Mac extras and hidden files left out). */
+    private inline fun eachInZip(input: InputStream, each: (ZipInputStream, String, Long) -> Unit) {
+        ZipInputStream(input.buffered()).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                val n = e.name.substringAfterLast('/')
+                if (e.isDirectory || e.name.contains("__MACOSX") || n.startsWith(".") || !isMedia(n)) continue
+                each(zip, n, e.time)
+            }
+        }
+    }
+
     private fun countTree(dir: DocumentFile): Int = dir.listFiles().sumOf { f ->
-        if (f.isDirectory) countTree(f) else if (f.name.orEmpty().let { pictureEnd.containsMatchIn(it) || videoEnd.containsMatchIn(it) }) 1 else 0
+        if (f.isDirectory) countTree(f) else if (isMedia(f.name.orEmpty())) 1 else 0
     }
 
     private suspend fun walk(context: Context, dir: DocumentFile, work: File, take: suspend (String, File, Long) -> Unit) {
         for (f in dir.listFiles()) {
             val name = f.name.orEmpty()
             if (f.isDirectory) walk(context, f, work, take)
-            else if (pictureEnd.containsMatchIn(name) || videoEnd.containsMatchIn(name)) {
+            else if (isMedia(name)) {
                 val tmp = File(work, "in-" + System.nanoTime())
                 context.contentResolver.openInputStream(f.uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } } ?: continue
                 take(name, tmp, f.lastModified().takeIf { it > 0 } ?: System.currentTimeMillis())
@@ -237,28 +236,11 @@ object Tidy {
             runCatching { MediaMetadataRetriever().run { try { setDataSource(file.path); Same.videoTime(extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)) } finally { release() } } }.getOrNull()
         } else {
             runCatching {
-                val exif = android.media.ExifInterface(file.path)
-                Same.exifTime(exif.getAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL)) ?: Same.exifTime(exif.getAttribute(android.media.ExifInterface.TAG_DATETIME))
+                val exif = ExifInterface(file.path)
+                Same.exifTime(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)) ?: Same.exifTime(exif.getAttribute(ExifInterface.TAG_DATETIME))
             }.getOrNull()
         } ?: fallbackTime
-        val resolver = context.contentResolver
-        val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val folder = into.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "Brought in" }
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(name))
-            put(MediaStore.MediaColumns.RELATIVE_PATH, (if (video) "Movies" else "Pictures") + "/KuePhotos/" + folder)
-            put(MediaStore.MediaColumns.DATE_TAKEN, taken)
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }
-        val uri = resolver.insert(collection, values) ?: throw IOException("the phone wouldn't take it")
-        try {
-            (resolver.openOutputStream(uri) ?: throw IOException("the phone wouldn't take it")).use { out -> file.inputStream().use { it.copyTo(out) } }
-            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        } catch (e: Exception) {
-            runCatching { resolver.delete(uri, null, null) }
-            throw e
-        }
+        saveToPhone(context, file, name, mimeOf(name), video, "KuePhotos/" + safeName(into, "Brought in"), taken)
     }
 
     // ---- Finding copies ----------------------------------------------------------------------------------------------

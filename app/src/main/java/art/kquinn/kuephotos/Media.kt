@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -319,13 +320,11 @@ object Media {
             val uri = if (Build.VERSION.SDK_INT >= 29 && context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED)
                 MediaStore.setRequireOriginal(shot.uri) else shot.uri
             context.contentResolver.openInputStream(uri)?.use { stream ->
-                val exif = android.media.ExifInterface(stream)
-                val camera = listOfNotNull(exif.getAttribute(android.media.ExifInterface.TAG_MAKE), exif.getAttribute(android.media.ExifInterface.TAG_MODEL))
+                val exif = ExifInterface(stream)
+                val camera = listOfNotNull(exif.getAttribute(ExifInterface.TAG_MAKE), exif.getAttribute(ExifInterface.TAG_MODEL))
                     .map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(" ").ifBlank { null }
-                val ll = FloatArray(2)
-                @Suppress("DEPRECATION")
-                val has = exif.getLatLong(ll)
-                Inside(camera, if (has) ll[0].toDouble() else null, if (has) ll[1].toDouble() else null)
+                val ll = exif.latLong
+                Inside(camera, ll?.get(0), ll?.get(1))
             } ?: Inside(null, null, null)
         }.getOrElse { Inside(null, null, null) }
     }

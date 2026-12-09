@@ -105,6 +105,8 @@ dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.80")
     // Bringing photos in from a folder the person picks (a Shutterfly download, say).
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // Reading a photo's date, camera and place from inside it (Android's own copy has known faults on older phones).
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
     // Playing videos, as in KueSounds.
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
