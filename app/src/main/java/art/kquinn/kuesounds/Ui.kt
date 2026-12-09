@@ -4834,7 +4834,7 @@ object Ui {
             KueSlider(
                 value = v.toFloat(), valueRange = FineVolume.LEAST.toFloat()..100f,
                 onValueChange = { PlayPrefs.fineVolume = kotlin.math.round(it).toInt() },
-                colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Page.copy(alpha = 0.6f)),
+                colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Soft.copy(alpha = 0.35f)),
             )
             KueSettings.Note("Turn this down to go quieter than the phone's lowest volume step. Full is as loud as the phone allows.", look)
         }
@@ -4889,9 +4889,9 @@ object Ui {
                 KueSlider(
                     value = value.toFloat(), valueRange = 0f..100f, steps = 9,
                     onValueChange = { v -> Sound.save(kind, set(v.toInt())) },
-                    // The empty part of the line darker than the panel, so it shows (it matched the panel and vanished:
-                    // screen pictures, 9 December 2026).
-                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Page.copy(alpha = 0.6f)),
+                    // The empty part of the line a pale grey, so it shows on the Settings panel and on the player's dark
+                    // Sound box alike (it matched one or the other and vanished: screen pictures, 9 December 2026).
+                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Soft.copy(alpha = 0.35f)),
                 )
             }
         }

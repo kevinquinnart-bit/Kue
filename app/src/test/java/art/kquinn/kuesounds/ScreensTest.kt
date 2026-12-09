@@ -270,7 +270,11 @@ class ScreensTest {
     @Test fun tapAlbumsMenu() = tapped("63-album-menu", listOf(Screen.Home), "Everything you can do with it", want = "tab:ALBUMS")
     @Test fun tapNowPlayingSound() { playSong(); tapped("64-player-sound", listOf(Screen.Home, Screen.NowPlaying), "More", "Sound") }
     // Volume in KueSounds turned down (9 December 2026): the slider at the top of Sound, lit, with its share.
-    @Test fun tapQuieter() { playSong(); PlayPrefs.fineVolume = 30; tapped("67-player-volume", listOf(Screen.Home, Screen.NowPlaying), "More", "Sound") }
+    // Put back after, as the setting is kept between pictures.
+    @Test fun tapQuieter() {
+        playSong(); PlayPrefs.fineVolume = 30
+        try { tapped("67-player-volume", listOf(Screen.Home, Screen.NowPlaying), "More", "Sound") } finally { PlayPrefs.fineVolume = 100 }
+    }
     @Test fun tapRate() { playSong(); tapped("65-rate", listOf(Screen.Home, Screen.NowPlaying), "More", "Rate this song") }
     @Test fun tapSleepMenu() { playSong(); tapped("66-sleep-menu", listOf(Screen.Home, Screen.NowPlaying), "More", "Sleep: off") }
     @Test fun tapTagSong() { playSong(); tapped("55-tag-song", listOf(Screen.Home, Screen.NowPlaying), "More", "Tag this song") }
