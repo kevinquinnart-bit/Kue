@@ -295,7 +295,7 @@ class MainActivity : ComponentActivity() {
     /** Leaving KueSounds (Home or another app): a downloaded update goes on now, unless music is playing. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) Scanner.note("KueSounds left" + if (Playing.isPlaying) ", music playing" + playerNoticeWords() else "")
+        if (!isChangingConfigurations) Scanner.note("KueSounds left" + if (Playing.isPlaying) ", playing (music, podcast, book, radio or sounds)" + playerNoticeWords() else ", nothing playing")
         if (!isChangingConfigurations) Updates.installIfReady(applicationContext)
     }
 

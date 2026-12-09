@@ -594,7 +594,7 @@ class PlaybackService : MediaLibraryService() {
         noticeWas = up
         val playing = session?.player?.playWhenReady == true
         Scanner.note(
-            "player notice in the pull-down: " + (if (up) "there" else "not there") + " (music " + (if (playing) "playing" else "not playing") +
+            "player notice in the pull-down: " + (if (up) "there" else "not there") + " (" + (if (playing) "something playing" else "nothing playing") +
                 ", kept running: " + (if (foreground) "yes" else "no") + ", notifications " + PlayerNotice.words(this) + ")",
         )
     }
