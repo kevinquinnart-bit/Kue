@@ -237,9 +237,9 @@ class ScreensTest {
 
     /** A picture after tapping [taps] in turn (9 December 2026): the menus and lists that open over a page. */
     @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
-    private fun tapped(name: String, pages: List<Screen>, vararg taps: String) {
+    private fun tapped(name: String, pages: List<Screen>, vararg taps: String, want: String? = null) {
         Ui.startStack = pages
-        Front.Nav.want = null
+        Front.Nav.want = want
         compose.setContent { Ui.App(signedIn = true, signingIn = false, signInProblem = "", onSignIn = {}) }
         compose.waitForIdle()
         for (t in taps) {
@@ -265,7 +265,12 @@ class ScreensTest {
     @Test fun tapPlayerMenu() { playSong(); tapped("51-player-menu", listOf(Screen.Home, Screen.NowPlaying), "More") }
     @Test fun tapUpNext() { playSong(); tapped("52-up-next", listOf(Screen.Home, Screen.NowPlaying), "Queue") }
     @Test fun tapSongInfo() { playSong(); tapped("53-song-info", listOf(Screen.Home, Screen.NowPlaying), "More", "Song info and edit") }
-    @Test fun tapSearch() = tapped("54-search", listOf(Screen.Home), "Search")
+    @Test fun tapSearch() = tapped("54-search", listOf(Screen.Home), "Search everything")
+    @Test fun tapSongMenu() = tapped("62-song-menu", listOf(Screen.Home, Screen.AlbumPage(Library.albumKey("Northern Skies", "Midnight Horizons"))), "Everything you can do with it")
+    @Test fun tapAlbumsMenu() = tapped("63-album-menu", listOf(Screen.Home), "Everything you can do with it", want = "tab:ALBUMS")
+    @Test fun tapNowPlayingSound() { playSong(); tapped("64-player-sound", listOf(Screen.Home, Screen.NowPlaying), "More", "Sound") }
+    @Test fun tapRate() { playSong(); tapped("65-rate", listOf(Screen.Home, Screen.NowPlaying), "More", "Rate this song") }
+    @Test fun tapSleepMenu() { playSong(); tapped("66-sleep-menu", listOf(Screen.Home, Screen.NowPlaying), "More", "Sleep: off") }
     @Test fun tapTagSong() { playSong(); tapped("55-tag-song", listOf(Screen.Home, Screen.NowPlaying), "More", "Tag this song") }
     private fun playEpisode() {
         val e = Podcasts.find("ep30")!!
