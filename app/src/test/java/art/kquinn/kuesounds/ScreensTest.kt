@@ -304,6 +304,17 @@ class ScreensTest {
         )
         tapped("68-podcast-short-phone", listOf(Screen.Home, Screen.NowPlaying), settleMs = 2_000)
     }
+    // A very long name (Kevin's phone, 9 December 2026: it ran out of the box and over Cast, Sound and Queue): smaller
+    // until it fits, inside the box.
+    @Config(qualifiers = "w360dp-h745dp-xhdpi") @Test fun podcastVeryLongNameShortPhone() {
+        val e = Podcasts.find("ep30")!!
+        Playing.forPictures(
+            "pod:" + e.id, "1448 UFOs FOR DUMMIES: SOMEBODY SEND A COPY TO THE PENTAGON", "Richard Syrett's Strange Planet", "Richard Syrett's Strange Planet",
+            e.durationSec * 1000L, android.net.Uri.fromFile(cover("show", 0xFF7A2E8C.toInt(), 0xFFE8A33D.toInt())),
+        )
+        tapped("71-podcast-very-long-name", listOf(Screen.Home, Screen.NowPlaying), settleMs = 2_000)
+    }
+
     // The same, after the player has moved on to another episode while open (Kevin's phone, 9 December 2026: the cover
     // still missing on build 355).
     @Config(qualifiers = "w360dp-h745dp-xhdpi") @Test fun podcastShortPhoneMovesOn() {

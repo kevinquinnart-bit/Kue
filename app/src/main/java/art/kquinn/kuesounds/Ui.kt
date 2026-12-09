@@ -102,6 +102,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
@@ -4027,7 +4028,13 @@ object Ui {
             // favourite), the slider, and the play controls.
             // The name big and on the left, who it is by under it (the spec's Now Playing picture, 7 December 2026).
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Words(Playing.title, 26, bold = true)
+                // A very long name gets smaller until it fits, rather than running out of its box and over the buttons
+                // below (Kevin, 9 December 2026, marked screenshot: "muddled").
+                androidx.compose.foundation.text.BasicText(
+                    Playing.title, modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 1.15.em),
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 26.sp),
+                )
                 Words(Playing.artist, 15, K.Soft)
                 if (Playing.problem.isNotEmpty()) Words(Playing.problem, 14, K.Accent, lines = 2)
             }
@@ -4043,7 +4050,7 @@ object Ui {
                     val inner = (w - pad * 2).coerceAtLeast(0)
                     val back = parts[0].measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
                     val from = parts[1].measure(androidx.compose.ui.unit.Constraints(minWidth = inner, maxWidth = inner))
-                    val name = parts[3].measure(androidx.compose.ui.unit.Constraints(minWidth = inner, maxWidth = inner))
+                    val name = parts[3].measure(androidx.compose.ui.unit.Constraints(minWidth = inner, maxWidth = inner, maxHeight = (h - pad * 2 - from.height - gap).coerceAtLeast(0)))
                     layout(w, h) {
                         back.place(0, 0)
                         from.place(pad, pad)
@@ -4052,7 +4059,7 @@ object Ui {
                     }
                 } else {
                     val from = parts[1].measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w))
-                    val name = parts[3].measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w))
+                    val name = parts[3].measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, maxHeight = (h - from.height - gap * 2).coerceAtLeast(0)))
                     val coverH = (h - from.height - name.height - gap * 2).coerceAtLeast(0)
                     val square = parts[2].measure(androidx.compose.ui.unit.Constraints.fixed(w, coverH))
                     layout(w, h) {
