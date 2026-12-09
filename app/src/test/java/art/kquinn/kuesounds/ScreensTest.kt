@@ -27,6 +27,10 @@ import java.io.File
 class ScreensTest {
     private lateinit var c: Context
 
+    /** The picture being made: those named "long…" fill the library with very long names (9 December 2026). */
+    @get:org.junit.Rule val test = org.junit.rules.TestName()
+    private val long get() = test.methodName.startsWith("long")
+
     /** A made-up cover: a soft two-colour fade, saved as a picture file. */
     private fun cover(name: String, top: Int, bottom: Int): File {
         val f = File(c.filesDir, "picture-$name.png")
@@ -69,7 +73,13 @@ class ScreensTest {
 
     /** Made-up songs (some played lately), followed shows with episodes started, and a book half read. */
     private fun fill() {
-        val songs = listOf(
+        val songs = if (long) listOf(
+            song(1, "The Night We Drove All the Way to the Sea and Back Again (Extended Remastered Version)", "Florence Whitaker-Montgomery and the Midnight Orchestra of Lights", "Everything We Never Said Out Loud: The Complete Recordings 1998–2024"),
+            song(2, "Somewhere Between the Last Train Home and the First Light of Morning", "The Extraordinarily Long Band Name Collective", "A Very Long Album Title That Goes On and On"),
+            song(3, "Paper Boats", "The Low Tides", "Harbour"),
+            song(4, "Golden Hour (Live at the Royal Albert Hall, London, 14 February 2019)", "Mara Vale", "Sunward"),
+            song(5, "Slow River", "Florence Whitaker-Montgomery and the Midnight Orchestra of Lights", "Everything We Never Said Out Loud: The Complete Recordings 1998–2024"),
+        ) else listOf(
             song(1, "Midnight Horizons", "Northern Skies", "Midnight Horizons"),
             song(2, "City Lights", "Urban Echoes", "After Hours"),
             song(3, "Paper Boats", "The Low Tides", "Harbour"),
@@ -84,7 +94,12 @@ class ScreensTest {
         }
         Scanner.dataForPictures(LibraryData(tracks = songs, art = art, scannedAt = System.currentTimeMillis()))
         songs.take(3).forEach { Smart.played(it.id) }
-        val shows = listOf(
+        val shows = if (long) listOf(
+            Podcasts.Show("feed1", "The Extraordinarily Long-Running Conversation About Absolutely Everything Under the Sun", "Philosophy · Society · Culture · History · Science · Ideas", "file://" + cover("show1", 0xFF1B1F2A.toInt(), 0xFFE0A030.toInt()).path, ""),
+            Podcasts.Show("feed2", "Makers' Table: Stories From the People Who Build Things With Their Hands", "Business · Making things", "file://" + cover("show2", 0xFF0E5F73.toInt(), 0xFF7FD3E3.toInt()).path, ""),
+            Podcasts.Show("feed3", "Off The Record", "News · Culture · Interviews", "file://" + cover("show3", 0xFF253246.toInt(), 0xFF8FA3B8.toInt()).path, ""),
+            Podcasts.Show("feed4", "The Quiet Hour", "Poems for every weekday", "file://" + cover("show4", 0xFF2A1A0A.toInt(), 0xFFE0B040.toInt()).path, ""),
+        ) else listOf(
             Podcasts.Show("feed1", "The Knowledge Gap", "Philosophy · Society", "file://" + cover("show1", 0xFF1B1F2A.toInt(), 0xFFE0A030.toInt()).path, ""),
             Podcasts.Show("feed2", "Makers' Table", "Business · Making things", "file://" + cover("show2", 0xFF0E5F73.toInt(), 0xFF7FD3E3.toInt()).path, ""),
             Podcasts.Show("feed3", "Off The Record", "News · Culture · Interviews", "file://" + cover("show3", 0xFF253246.toInt(), 0xFF8FA3B8.toInt()).path, ""),
@@ -93,14 +108,16 @@ class ScreensTest {
         val now = System.currentTimeMillis()
         val eps = shows.mapIndexed { i, s ->
             s.feed to (0 until 4).map { k ->
-                Podcasts.Episode("ep$i$k", s.feed, "Episode ${40 - k}: " + listOf("The quiet we carry", "Starting again", "What the river knows", "Small hours")[k], "https://example.invalid/$i$k.mp3",
+                Podcasts.Episode("ep$i$k", s.feed, "Episode ${40 - k}: " + (if (long) listOf("The quiet we carry with us through every single ordinary day of our lives, and why it matters more than we think", "Starting again", "What the river knows", "Small hours")[k] else listOf("The quiet we carry", "Starting again", "What the river knows", "Small hours")[k]), "https://example.invalid/$i$k.mp3",
                     now - (k + i) * 86_400_000L, 1_870, "A short talk about the small things we hold onto.", "", 30_000_000)
             }
         }.toMap()
         Podcasts.forPictures(shows, eps)
         Podcasts.keepPosition("ep30", 1_090_000, false)
-        Books.put(Books.Book(id = "b1", title = "The Turning Tide", author = "L. Mercer", kind = "audio", src = "x",
-            parts = listOf(Books.Part("Chapter 1", "x", 1_200_000), Books.Part("Chapter 2", "y", 1_300_000)), cover = cover("book1", 0xFF2B2D5C.toInt(), 0xFFE58C6A.toInt()).path, from = "Drive", added = now, looked = true, narrator = "Ann Reed"))
+        Books.put(Books.Book(id = "b1", title = if (long) "The Remarkable and Entirely True Adventures of Somebody Who Walked Across Three Continents" else "The Turning Tide",
+            author = if (long) "Alexandra Penhaligon-Whitmore and Bartholomew St John-Fairweather" else "L. Mercer", kind = "audio", src = "x",
+            parts = listOf(Books.Part("Chapter 1", "x", 1_200_000), Books.Part("Chapter 2", "y", 1_300_000)), cover = cover("book1", 0xFF2B2D5C.toInt(), 0xFFE58C6A.toInt()).path, from = "Drive", added = now, looked = true, narrator = if (long) "Annabelle Reed-Hargreaves with a full cast" else "Ann Reed",
+            series = if (long) "The Long Road Home Trilogy" else null, seriesNo = if (long) "2" else null))
         Books.keepListening("b1", 1, 400_000)
     }
 
@@ -133,4 +150,19 @@ class ScreensTest {
     @Test fun smartEdit() = picture("15-smart-list", listOf(Screen.Home, Screen.SmartEdit("")))
     @Test fun stats() = picture("16-stats", listOf(Screen.Home, Screen.Stats))
     @Test fun tags() = picture("17-tags", listOf(Screen.Home, Screen.Tags))
+
+    // The same pages with very long names, to catch words cut off or running into each other (9 December 2026).
+    @Test fun longHome() = picture("L1-home", listOf(Screen.Home))
+    @Test fun longNowPlaying() {
+        val t = Scanner.data.tracks.first()
+        Playing.forPictures(t.id, t.title, t.artist, t.album, t.durationMs, Scanner.artForTrack(t)?.let { android.net.Uri.fromFile(it) })
+        picture("L2-now-playing", listOf(Screen.Home, Screen.NowPlaying))
+    }
+    @Test fun longSongs() = picture("L3-songs", listOf(Screen.Home), "tab:SONGS")
+    @Test fun longAlbums() = picture("L4-albums", listOf(Screen.Home), "tab:ALBUMS")
+    @Test fun longAlbum() = picture("L5-album", listOf(Screen.Home, Screen.AlbumPage(Library.albumKey("Florence Whitaker-Montgomery and the Midnight Orchestra of Lights", "Everything We Never Said Out Loud: The Complete Recordings 1998–2024"))))
+    @Test fun longPodcasts() = picture("L6-podcasts", listOf(Screen.Home), "tab:PODCASTS")
+    @Test fun longShow() = picture("L7-show", listOf(Screen.Home, Screen.ShowPage("feed1")))
+    @Test fun longBooks() = picture("L8-books", listOf(Screen.Home, Screen.Books))
+    @Test fun longBook() = picture("L9-book", listOf(Screen.Home, Screen.BookPage("b1")))
 }
