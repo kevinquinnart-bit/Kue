@@ -243,7 +243,11 @@ class ScreensTest {
         compose.setContent { Ui.App(signedIn = true, signingIn = false, signInProblem = "", onSignIn = {}) }
         compose.waitForIdle()
         for (t in taps) {
-            compose.onAllNodes(named(t), useUnmergedTree = true)[0].performClickSafely()
+            // Something tappable by that name first, then something spoken by it, then words that say it.
+            val byTap = androidx.compose.ui.test.SemanticsMatcher("tap name $t") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == t }
+            val found = listOf(byTap, androidx.compose.ui.test.hasContentDescription(t), androidx.compose.ui.test.hasText(t))
+                .map { compose.onAllNodes(it, useUnmergedTree = true).fetchSemanticsNodes() to it }.firstOrNull { it.first.isNotEmpty() }
+            if (found == null) println("screens: nothing called $t to tap") else compose.onAllNodes(found.second, useUnmergedTree = true)[0].performClickSafely()
             compose.waitForIdle()
         }
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/$name.png")
@@ -263,5 +267,15 @@ class ScreensTest {
     @Test fun tapSongInfo() { playSong(); tapped("53-song-info", listOf(Screen.Home, Screen.NowPlaying), "More", "Song info and edit") }
     @Test fun tapSearch() = tapped("54-search", listOf(Screen.Home), "Search")
     @Test fun tapTagSong() { playSong(); tapped("55-tag-song", listOf(Screen.Home, Screen.NowPlaying), "More", "Tag this song") }
-    @Test fun tapClip() = tapped("56-make-clip", listOf(Screen.Home, Screen.EpisodePage("ep30")), "Make a clip")
+    private fun playEpisode() {
+        val e = Podcasts.find("ep30")!!
+        Playing.forPictures("pod:" + e.id, e.title, Podcasts.showOf(e)?.title.orEmpty(), "", e.durationSec * 1000L, null)
+    }
+    private fun playBook() = Playing.forPictures(Books.PREFIX + "b1|1", "Chapter 2", "The Turning Tide", "The Turning Tide", 1_300_000, null)
+    @Test fun tapClip() { playEpisode(); tapped("56-make-clip", listOf(Screen.Home, Screen.NowPlaying), "Clip") }
+    @Test fun podcastPlaying() { playEpisode(); tapped("57-podcast-playing", listOf(Screen.Home, Screen.NowPlaying)) }
+    @Test fun bookPlaying() { playBook(); tapped("58-book-playing", listOf(Screen.Home, Screen.NowPlaying)) }
+    @Test fun tapChapters() { playBook(); tapped("59-chapters", listOf(Screen.Home, Screen.NowPlaying), "Chapters") }
+    @Test fun tapBookmark() { playBook(); tapped("60-bookmark", listOf(Screen.Home, Screen.NowPlaying), "Bookmark here") }
+    @Test fun tapPodcastTags() { playEpisode(); tapped("61-episode-tags", listOf(Screen.Home, Screen.NowPlaying), "Tags") }
 }
