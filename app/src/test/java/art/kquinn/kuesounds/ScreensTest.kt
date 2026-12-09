@@ -40,7 +40,7 @@ class ScreensTest {
 
     private fun song(n: Int, title: String, artist: String, album: String) = Track(
         id = "song$n", fileName = "$title.mp3", mime = "audio/mpeg", size = 5_000_000, folderId = null, modified = "2026-11-0${n}T10:00:00Z",
-        title = title, artist = artist, album = album, albumArtist = artist, trackNo = 1, discNo = 1, year = 2024, durationMs = 238_000,
+        title = title, artist = artist, album = album, albumArtist = artist, trackNo = n, discNo = 1, year = 2024, durationMs = 238_000,
         genre = "Pop", tagged = true, checked = true,
     )
 

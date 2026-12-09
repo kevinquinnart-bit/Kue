@@ -594,7 +594,8 @@ object Motion {
             order.forEachIndexed { turn, place ->
                 val (name, plays) = top[place]
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Ui.Words(name, 13, bold = true, lines = 2)
+                    // Centred over its block, on two lines as well as one (9 December 2026).
+                    Ui.Words(name, 13, bold = true, lines = 2, centre = true)
                     Ui.Words(String.format(java.util.Locale.UK, "%,d", counted(plays)) + " plays", 12, K.Soft)
                     Spacer(Modifier.height(6.dp))
                     val still = still()

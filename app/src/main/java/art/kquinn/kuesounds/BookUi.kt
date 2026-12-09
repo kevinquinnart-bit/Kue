@@ -90,8 +90,10 @@ object BookUi {
                 all.isEmpty() -> "Audiobooks and ebooks"
                 else -> String.format("%,d", audio) + (if (audio == 1) " audiobook · " else " audiobooks · ") + String.format("%,d", all.size - audio) + " to read"
             }, back)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (p in listOf("Continue", "Library", "Series", "Browse")) KueSettings.SubChip(p, part == p, look, Modifier.weight(1f)) { part = p }
+            // Each chip as wide as its name, the row sliding sideways if they don't fit: four equal shares cut "Continue"
+            // to "Contin…" (seen in the build's screen pictures, 9 December 2026).
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (p in listOf("Continue", "Library", "Series", "Browse")) KueSettings.SubChip(p, part == p, look) { part = p }
             }
             if (Books.looking) Ui.Words(Books.lookingWords + "…", 13, K.KueBlue)
             Box(Modifier.weight(1f)) {
