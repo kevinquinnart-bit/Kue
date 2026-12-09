@@ -21,6 +21,8 @@ class ScreensTest {
     @Before
     fun setUp() {
         val c = ApplicationProvider.getApplicationContext<Context>()
+        // Pictures of the screens as they settle: the phone's "remove animations" setting, which KueSounds follows.
+        android.provider.Settings.Global.putFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         for (start in listOf<(Context) -> Unit>(
             { Google.init(it) }, { Dav.init(it) }, { Dbx.init(it) }, { Odr.init(it) }, { Sources.init(it) },
             { KueSettings.init(it) }, { Scanner.init(it) }, { Offline.init(it) }, { Sync.init(it) }, { Podcasts.init(it) },
