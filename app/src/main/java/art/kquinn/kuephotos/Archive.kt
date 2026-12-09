@@ -429,6 +429,7 @@ internal fun download(target: File, size: Long, progress: (Int) -> Unit, fetch: 
  * Puts [file] on the phone as a new photo or video in [folder] (under Pictures or Movies), dated [taken].
  * Shown only once it is whole. Gives back its address. Android 10 or later.
  */
+@androidx.annotation.RequiresApi(29)
 fun saveToPhone(context: Context, file: File, name: String, mime: String, video: Boolean, folder: String, taken: Long): Uri {
     val resolver = context.contentResolver
     val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)

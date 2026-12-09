@@ -64,6 +64,15 @@ jobs:
             echo "::error title=Test::the tests didn't run to the end; see the log"
             exit 1
           }
+          # How many tests ran, by file, as one note on the run (proof they ran, readable without signing in).
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          parts = []
+          for f in sorted(glob.glob("app/build/test-results/testDirectDebugUnitTest/*.xml")):
+              r = ET.parse(f).getroot()
+              parts.append(r.get("name").split(".")[-1] + " " + r.get("tests") + " passed" if r.get("failures") == "0" and r.get("errors") == "0" else r.get("name") + " FAILED")
+          print("::notice title=Tests::" + ", ".join(parts))
+          PY
 
       - name: Build
         run: |
