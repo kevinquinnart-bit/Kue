@@ -289,6 +289,11 @@ class ScreensTest {
     private fun playBook() = Playing.forPictures(Books.PREFIX + "b1|1", "Chapter 2", "The Turning Tide", "The Turning Tide", 1_300_000, null)
     @Test fun tapClip() { playEpisode(); tapped("56-make-clip", listOf(Screen.Home, Screen.NowPlaying), "Clip") }
     @Test fun podcastPlaying() { playEpisode(); tapped("57-podcast-playing", listOf(Screen.Home, Screen.NowPlaying)) }
+    // Notifications off for KueSounds (9 December 2026): the player says it can't be in the pull-down, with Turn on.
+    @Test fun playerNotInPullDown() {
+        playEpisode(); PlayerNotice.problem = "off"
+        try { tapped("70-not-in-pull-down", listOf(Screen.Home, Screen.NowPlaying)) } finally { PlayerNotice.problem = "" }
+    }
     // Kevin's phone (9 December 2026): a shorter screen and a long name left no room for the cover, which vanished. Now
     // it goes behind the words at the top.
     @Config(qualifiers = "w360dp-h745dp-xhdpi") @Test fun podcastPlayingShortPhone() {

@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
     /** Whether notices are allowed: on Android 13 and later only once the person says yes. */
     private fun readNotices() {
         Fixer.noticesOn = androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
+        PlayerNotice.check(this)
     }
 
     /** Asks Google for permission to edit the music files, then does [then]. */
@@ -145,6 +146,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             androidx.compose.runtime.snapshotFlow { Playing.isPlaying }.collect { on ->
                 if (!on) return@collect
+                PlayerNotice.check(this@MainActivity)
                 val allowed = androidx.core.app.NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled()
                 if (allowed) return@collect
                 val prefs = getSharedPreferences("notices", MODE_PRIVATE)

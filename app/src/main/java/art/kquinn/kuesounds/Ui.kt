@@ -3932,6 +3932,27 @@ object Ui {
             Column(Modifier.fillMaxWidth().semantics { contentDescription = "Pull down to make the player small" }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Soft.copy(alpha = 0.6f)))
             }
+            // The player can't show in the pull-down: said here, with the switch to turn on (Kevin, 9 December 2026: no
+            // controls in the pull-down while playing in the background).
+            if (PlayerNotice.problem.isNotEmpty()) {
+                val ctxN = LocalContext.current
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Raised).border(1.dp, K.Accent, RoundedCornerShape(14.dp))
+                        .clickable(onClickLabel = "Turn on") { PlayerNotice.fix(ctxN) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Words("Not in your pull-down", 15, bold = true)
+                        Words(
+                            if (PlayerNotice.problem == "player") "The phone has \"Now playing\" notifications turned off for KueSounds."
+                            else "Notifications are off for KueSounds, so the player can't show when you leave the app.",
+                            13, K.Soft, lines = 3,
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Words("Turn on", 15, K.Accent, bold = true)
+                }
+            }
             // On a shorter screen, with a long name and an episode's or book's buttons below, the square cover had no room
             // left and vanished (Kevin, 9 December 2026, marked screenshot: "programme cover photo"). Then the cover goes
             // behind the words at the top instead, stretched and darkened, as on the cards at the top of Home. Worked out
