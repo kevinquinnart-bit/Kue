@@ -237,7 +237,7 @@ class ScreensTest {
 
     /** A picture after tapping [taps] in turn (9 December 2026): the menus and lists that open over a page. */
     @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
-    private fun tapped(name: String, pages: List<Screen>, vararg taps: String, want: String? = null) {
+    private fun tapped(name: String, pages: List<Screen>, vararg taps: String, want: String? = null, settleMs: Long = 0) {
         Ui.startStack = pages
         Front.Nav.want = want
         compose.setContent { Ui.App(signedIn = true, signingIn = false, signInProblem = "", onSignIn = {}) }
@@ -250,6 +250,8 @@ class ScreensTest {
             if (found == null) println("screens: nothing called $t to tap") else compose.onAllNodes(found.second, useUnmergedTree = true)[0].performClickSafely()
             compose.waitForIdle()
         }
+        // A picture that appears a moment later (a cover loaded after the page has settled) given time to arrive.
+        if (settleMs > 0) { Thread.sleep(settleMs); org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.waitForIdle() }
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/$name.png")
     }
 
@@ -293,7 +295,7 @@ class ScreensTest {
             "pod:" + e.id, "Secrets of I'm a Celebrity Get Me Out of Here", "The Phone In Show with Iain Lee", "The Phone In Show with Iain Lee",
             e.durationSec * 1000L, android.net.Uri.fromFile(cover("show", 0xFF7A2E8C.toInt(), 0xFFE8A33D.toInt())),
         )
-        tapped("68-podcast-short-phone", listOf(Screen.Home, Screen.NowPlaying))
+        tapped("68-podcast-short-phone", listOf(Screen.Home, Screen.NowPlaying), settleMs = 2_000)
     }
     @Test fun bookPlaying() { playBook(); tapped("58-book-playing", listOf(Screen.Home, Screen.NowPlaying)) }
     @Test fun tapChapters() { playBook(); tapped("59-chapters", listOf(Screen.Home, Screen.NowPlaying), "Chapters") }
