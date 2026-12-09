@@ -69,6 +69,8 @@ class ScreensTest {
         )) runCatching { start(c) }.onFailure { println("screens: a part didn't start: " + it) }
         runCatching { PlayPrefs.welcomed = true }
         runCatching { fill() }.onFailure { println("screens: the made-up library didn't go in: " + it) }
+        // "big…" pictures: KueSounds' largest text on top of the phone's own larger text; the rest at the usual size.
+        KueSettings.chooseTextStep(if (test.methodName.startsWith("big")) 4 else 2)
     }
 
     /** Made-up songs (some played lately), followed shows with episodes started, and a book half read. */
@@ -165,4 +167,20 @@ class ScreensTest {
     @Test fun longShow() = picture("L7-show", listOf(Screen.Home, Screen.ShowPage("feed1")))
     @Test fun longBooks() = picture("L8-books", listOf(Screen.Home, Screen.Books))
     @Test fun longBook() = picture("L9-book", listOf(Screen.Home, Screen.BookPage("b1")))
+
+    // The largest text: KueSounds' own largest (Settings › Look) with the phone's text set larger too (9 December 2026).
+    @Config(fontScale = 1.3f) @Test fun bigHome() = picture("B1-home", listOf(Screen.Home))
+    @Config(fontScale = 1.3f) @Test fun bigNowPlaying() {
+        val t = Scanner.data.tracks.first()
+        Playing.forPictures(t.id, t.title, t.artist, t.album, t.durationMs, Scanner.artForTrack(t)?.let { android.net.Uri.fromFile(it) })
+        picture("B2-now-playing", listOf(Screen.Home, Screen.NowPlaying))
+    }
+    @Config(fontScale = 1.3f) @Test fun bigPodcasts() = picture("B3-podcasts", listOf(Screen.Home), "tab:PODCASTS")
+    @Config(fontScale = 1.3f) @Test fun bigSongs() = picture("B4-songs", listOf(Screen.Home), "tab:SONGS")
+    @Config(fontScale = 1.3f) @Test fun bigSleep() = picture("B5-sleep", listOf(Screen.Home, Screen.Relax("sleep")))
+    @Config(fontScale = 1.3f) @Test fun bigMixer() = picture("B6-mixer", listOf(Screen.Home, Screen.RelaxMix("sleep", "")))
+    @Config(fontScale = 1.3f) @Test fun bigBook() = picture("B7-book", listOf(Screen.Home, Screen.BookPage("b1")))
+    @Config(fontScale = 1.3f) @Test fun bigSettings() = picture("B8-settings", listOf(Screen.Home, Screen.Settings))
+    @Config(fontScale = 1.3f) @Test fun bigShow() = picture("B9-show", listOf(Screen.Home, Screen.ShowPage("feed1")))
+    @Config(fontScale = 1.3f) @Test fun bigStats() = picture("B10-stats", listOf(Screen.Home, Screen.Stats))
 }
