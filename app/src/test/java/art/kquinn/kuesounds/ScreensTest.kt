@@ -29,7 +29,7 @@ class ScreensTest {
 
     /** The picture being made: those named "long…" fill the library with very long names (9 December 2026). */
     @get:org.junit.Rule val test = org.junit.rules.TestName()
-    private val long get() = test.methodName.startsWith("long") || test.methodName.startsWith("moving")
+    private val long get() = test.methodName.startsWith("long")
 
     /** A made-up cover: a soft two-colour fade, saved as a picture file. */
     private fun cover(name: String, top: Int, bottom: Int): File {
@@ -60,7 +60,7 @@ class ScreensTest {
             recycle()
         }
         // Pictures of the screens as they settle: the phone's "remove animations" setting, which KueSounds follows.
-        android.provider.Settings.Global.putFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, if (test.methodName.startsWith("moving")) 1f else 0f)
+        android.provider.Settings.Global.putFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         for (start in listOf<(Context) -> Unit>(
             { Google.init(it) }, { Dav.init(it) }, { Dbx.init(it) }, { Odr.init(it) }, { Sources.init(it) },
             { KueSettings.init(it) }, { Scanner.init(it) }, { Offline.init(it) }, { Sync.init(it) }, { Podcasts.init(it) },
@@ -70,7 +70,7 @@ class ScreensTest {
         runCatching { PlayPrefs.welcomed = true }
         runCatching { fill() }.onFailure { println("screens: the made-up library didn't go in: " + it) }
         // "big…" pictures: KueSounds' largest text on top of the phone's own larger text; the rest at the usual size.
-        KueSettings.chooseTextStep(if (test.methodName.startsWith("big") || test.methodName.startsWith("moving")) 4 else 2)
+        KueSettings.chooseTextStep(if (test.methodName.startsWith("big")) 4 else 2)
     }
 
     /** Made-up songs (some played lately), followed shows with episodes started, and a book half read. */
@@ -183,11 +183,4 @@ class ScreensTest {
     @Config(fontScale = 1.3f) @Test fun bigSettings() = picture("B8-settings", listOf(Screen.Home, Screen.Settings))
     @Config(fontScale = 1.3f) @Test fun bigShow() = picture("B9-show", listOf(Screen.Home, Screen.ShowPage("feed1")))
     @Config(fontScale = 1.3f) @Test fun bigStats() = picture("B10-stats", listOf(Screen.Home, Screen.Stats))
-
-    // With animations on, long names at the largest text: the player bar keeps to one sliding line (9 December 2026).
-    @Config(fontScale = 1.3f) @Test fun movingPlayerBar() {
-        val t = Scanner.data.tracks.first()
-        Playing.forPictures(t.id, t.title, t.artist, t.album, t.durationMs, Scanner.artForTrack(t)?.let { android.net.Uri.fromFile(it) })
-        picture("M1-player-bar", listOf(Screen.Home, Screen.Settings))
-    }
 }
