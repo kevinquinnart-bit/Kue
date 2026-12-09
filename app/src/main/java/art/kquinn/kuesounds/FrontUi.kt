@@ -119,14 +119,14 @@ object Front {
             Box(with(Motion) { Modifier.arriving(0, since) }) { CarryOn(go) }
             Pills(pills, since)
             if (recent.isNotEmpty()) {
-                Row(with(Motion) { Modifier.arriving(2, since) }.padding(horizontal = 16.dp)) { KueSettings.GroupLabel("Recently played", look) }
+                Box(with(Motion) { Modifier.arriving(2, since) }.padding(horizontal = 16.dp)) { Heading("Recently played", "Pick up where you left off") }
                 CoverRow(recent.size, since) { i, w ->
                     val r = recent[i]
                     Cover(r.art, r.title, r.below, w, r.tagIcon, tag = r.tag, onClick = r.play)
                 }
             }
             if (mixes.isNotEmpty()) {
-                Row(with(Motion) { Modifier.arriving(4, since) }.padding(horizontal = 16.dp)) { KueSettings.GroupLabel("Made from your music", look) }
+                Box(with(Motion) { Modifier.arriving(4, since) }.padding(horizontal = 16.dp)) { Heading("Made from your music", "Mixes from what you play") }
                 CoverRow(mixes.size, since) { i, w ->
                     val m = mixes[i]
                     Cover(m.songs.firstNotNullOfOrNull { Scanner.artForTrack(it) }, m.name, m.below, w, KueSettings.Icons.PLAYLIST, tag = "Mix") {
@@ -137,7 +137,7 @@ object Front {
             }
             // The four ways to relax side by side, none hidden off the edge (the spec's Home picture).
             if (relax.isNotEmpty()) {
-                Row(with(Motion) { Modifier.arriving(6, since) }.padding(horizontal = 16.dp)) { KueSettings.GroupLabel("Relax and unwind", look) }
+                Box(with(Motion) { Modifier.arriving(6, since) }.padding(horizontal = 16.dp)) { Heading("Relax and unwind", "Sounds for sleep, calm and focus", "See all") { go(Screen.Relax("relax")) } }
                 Row(with(Motion) { Modifier.arriving(7, since) }.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (sp in relax) Column(
                         Modifier.weight(1f).height(122.dp).then(with(KueSettings) { Modifier.kueBox(look, 16.dp) })
@@ -153,6 +153,21 @@ object Front {
         }
     }
 
+    /**
+     * A heading on the front page as in the spec's Home picture (9 December 2026): the name in bold, a short line under
+     * it in grey, and "See all" in yellow on the right when there is more to see.
+     */
+    @Composable
+    private fun Heading(title: String, below: String, more: String = "", onMore: () -> Unit = {}) {
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Ui.Words(title, 17, bold = true)
+                Ui.Words(below, 12, K.Soft)
+            }
+            if (more.isNotEmpty()) Ui.Words(more, 14, K.Accent, bold = true, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = more + ": " + title, onClick = onMore).padding(horizontal = 6.dp, vertical = 4.dp))
+        }
+    }
+
     /** The parts of KueSounds as small pills in one row that scrolls sideways: an icon, the name and how many. */
     @Composable
     private fun Pills(pills: List<Spot>, since: Long) {
@@ -162,15 +177,17 @@ object Front {
         ) {
             items(pills.size) { i ->
                 val sp = pills[i]
+                // The first, Music, filled yellow as in the spec's Home picture (9 December 2026).
+                val first = i == 0
                 Row(
-                    with(Motion) { Modifier.arriving(1 + i, since) }.clip(CircleShape).background(K.Raised).border(1.dp, K.Edge, CircleShape)
+                    with(Motion) { Modifier.arriving(1 + i, since) }.clip(CircleShape).background(if (first) K.Accent else K.Raised).border(1.dp, if (first) K.Accent else K.Edge, CircleShape)
                         .clickable(onClickLabel = sp.name, onClick = sp.go).padding(start = 12.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    KueSettings.Icon(sp.icon, 18.dp, if (sp.warn) K.Accent else K.KueBlue, SongIcons.lineFor(sp.icon, 2f))
+                    KueSettings.Icon(sp.icon, 18.dp, if (first) K.Page else if (sp.warn) K.Accent else K.KueBlue, SongIcons.lineFor(sp.icon, 2f))
                     Spacer(Modifier.width(8.dp))
-                    Ui.Words(sp.name, 14, bold = true)
-                    if (sp.line.isNotEmpty()) { Spacer(Modifier.width(6.dp)); Ui.Words(sp.line, 13, K.Soft) }
+                    Ui.Words(sp.name, 14, if (first) K.Page else K.Ink, bold = true)
+                    if (sp.line.isNotEmpty()) { Spacer(Modifier.width(6.dp)); Ui.Words(sp.line, 13, if (first) K.Page else K.Soft) }
                 }
             }
         }
