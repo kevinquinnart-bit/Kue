@@ -265,6 +265,27 @@ object Books {
         return t.trim().ifEmpty { title.trim() }
     }
 
+    /** Words that aren't a book's name: a book tagged or named only this is named from its files instead. */
+    private val GENERIC = setOf("audiobook", "audio book", "audiobooks", "book", "unknown", "unknown album", "untitled", "audio", "mp3", "cd", "disc")
+
+    fun generic(name: String): Boolean = name.trim().lowercase() in GENERIC
+
+    /**
+     * The name the files of a book share ("Flyte 01", "Flyte 02" → "Flyte"), with part, disc and track words and
+     * numbers taken off the end; "" when they share fewer than three letters (9 December 2026: a book showed as
+     * "Audiobook" when its tags and folder gave no name).
+     */
+    fun sharedName(names: List<String>): String {
+        val list = names.map { it.substringBeforeLast('.').trim() }.filter { it.isNotEmpty() }
+        if (list.isEmpty()) return ""
+        var p = list.first()
+        for (n in list.drop(1)) { var i = 0; while (i < p.length && i < n.length && p[i].lowercase() == n[i].lowercase()) i++; p = p.take(i) }
+        if (list.size == 1) p = p.replace(Regex("[\\s_-]*\\d+$"), "")
+        var t = p
+        repeat(3) { t = t.replace(Regex("(?i)(?:[\\s_\\-–.:(\\[]+(?:part|disc|disk|cd|track|chapter|ch|pt))?[\\s_.]*\\d*[\\s_\\-–.:(\\[]*$"), "").trim() }
+        return if (t.count { it.isLetter() } >= 3) t else ""
+    }
+
     /** The year at the front of a folder's name ("2024 - Rinsed"), or "". */
     fun yearIn(name: String): String = Regex("^((19|20)\\d{2})\\s*[-–.:]").find(name.trim())?.groupValues?.get(1).orEmpty()
 
@@ -288,7 +309,7 @@ object Books {
             val (single, inFolders) = audio.partition { it.fileName.lowercase().endsWith(".m4b") && audio.count { o -> o.folderId == it.folderId } == 1 || it.fileName.lowercase().endsWith(".m4b") && it.durationMs > 3 * 3_600_000L }
             for (t in single) {
                 val (a, ti) = split(t.fileName)
-                val singleTitle = t.album.ifBlank { t.title }.ifBlank { ti }
+                val singleTitle = t.album.takeUnless { it.isBlank() || generic(it) } ?: t.title.takeUnless { it.isBlank() || generic(it) } ?: ti.ifBlank { t.album.ifBlank { "Audiobook" } }
                 val singleSeries = seriesFrom(singleTitle, "", "", "")
                 found += Book(
                     series = singleSeries?.first, seriesNo = singleSeries?.second, narrator = t.composer?.trim()?.ifEmpty { null },
@@ -309,7 +330,8 @@ object Books {
                 val (fa, ft) = split(f?.name.orEmpty())
                 val parentName = f?.parent?.let { byId[it] }?.name.orEmpty()
                 val author = artistTag.ifEmpty { fa }.ifEmpty { if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else "" }
-                val bookTitle = clean(albumTag).ifEmpty { ft }.ifEmpty { "Audiobook" }
+                val bookTitle = clean(albumTag).takeUnless { generic(it) }.orEmpty().ifEmpty { ft.takeUnless { generic(it) }.orEmpty() }
+                    .ifEmpty { sharedName(files.map { it.title.ifBlank { it.fileName } }) }.ifEmpty { sharedName(files.map { it.fileName }) }.ifEmpty { "Audiobook" }
                 val ser = seriesFrom(bookTitle, f?.name.orEmpty(), parentName, author)
                 // Audiobooks usually carry the reader's name as the composer.
                 val reader = files.mapNotNull { it.composer?.trim()?.takeIf { c -> c.isNotEmpty() } }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
@@ -506,7 +528,7 @@ object Books {
             val (fa, ft) = split(fo?.name.orEmpty())
             val parentName = fo?.parent?.let { byId[it] }?.name.orEmpty()
             val author = fa.ifEmpty { if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else "" }
-            val title = ft.ifEmpty { "Audiobook" }
+            val title = ft.takeUnless { generic(it) }.orEmpty().ifEmpty { sharedName(files.map { it.name }) }.ifEmpty { "Audiobook" }
             val ser = seriesFrom(title, fo?.name.orEmpty(), parentName, author)
             out += Book(
                 id = "d:$folderId", title = title, author = author, kind = "audio",

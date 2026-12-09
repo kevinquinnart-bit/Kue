@@ -41,6 +41,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 
@@ -499,56 +500,62 @@ object Front {
             ) { i ->
                 val c = cards.getOrNull(i) ?: return@HorizontalPager
                 val away = kotlin.math.abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
-                // Laid out as the spec's Home picture (7 December 2026): the card's name and a chevron along the top; the
-                // cover on the left; on the right the name, who it is by, a yellow bar with its times, and the buttons.
-                // At least its usual height, taller when a long name needs it: words are never cut short (Kevin, 26
-                // November 2026), and a fixed height hid a long book's author and its play button (screen pictures,
-                // 9 December 2026).
-                Column(
-                    Modifier.fillMaxWidth().heightIn(min = 212.dp).graphicsLayer { scaleY = 1f - away * 0.08f; alpha = 1f - away * 0.35f }
-                        .then(with(KueSettings) { Modifier.kueHero(look) }).clickable(onClickLabel = c.title, onClick = c.go)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                // Every card the same size (Kevin, 9 December 2026: "I don't want the boxes flexing to different sizes"):
+                // the cover stretched across the whole card behind, darkened so the words read, and the words on top.
+                // A long name gets smaller until it fits rather than growing the card or being cut short.
+                Box(
+                    Modifier.fillMaxWidth().height(212.dp).graphicsLayer { scaleY = 1f - away * 0.08f; alpha = 1f - away * 0.35f }
+                        .then(with(KueSettings) { Modifier.kueHero(look) })
+                        .clickable(onClickLabel = c.title, onClick = c.go),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Ui.Words(c.label, 16, bold = true, modifier = Modifier.weight(1f))
-                        KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Accent, 2.2f)
+                    if (c.art != null) AsyncImage(model = c.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                        KueSettings.Icon(c.icon, 150.dp, K.KueBlue.copy(alpha = 0.18f), SongIcons.lineFor(c.icon, 1.2f))
                     }
-                    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(132.dp).clip(RoundedCornerShape(12.dp)).background(K.Raised), contentAlignment = Alignment.Center) {
-                            if (c.art != null) AsyncImage(model = c.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            else KueSettings.Icon(c.icon, 60.dp, K.KueBlue, SongIcons.lineFor(c.icon, 1.6f))
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = if (c.art != null) 0.55f else 0f),
+                                0.45f to Color.Black.copy(alpha = if (c.art != null) 0.55f else 0f),
+                                1f to Color.Black.copy(alpha = if (c.art != null) 0.85f else 0f),
+                            ),
+                        ),
+                    )
+                    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Ui.Words(c.label, 15, bold = true, modifier = Modifier.weight(1f))
+                            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Accent, 2.2f)
                         }
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Ui.Words(c.title, 17, bold = true, lines = 2)
-                                if (c.below.isNotEmpty()) Ui.Words(c.below, 13, K.Soft)
+                        androidx.compose.foundation.text.BasicText(
+                            c.title, modifier = Modifier.fillMaxWidth().weight(1f),
+                            style = androidx.compose.ui.text.TextStyle(color = Color.White, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 1.15.em),
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 21.sp),
+                        )
+                        if (c.below.isNotEmpty()) androidx.compose.foundation.text.BasicText(
+                            c.below, maxLines = 1, softWrap = false, modifier = Modifier.fillMaxWidth(),
+                            style = androidx.compose.ui.text.TextStyle(color = Color.White.copy(alpha = 0.78f), fontFamily = K.Poppins),
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 13.sp),
+                        )
+                        val f = c.progress()
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                if (f > 0f || c.now) Progress(f, colour = K.Accent)
+                                if (c.now && Playing.durationMs > 0) Row {
+                                    Ui.Words(clock(Playing.positionMs()), 11, Color.White.copy(alpha = 0.78f), modifier = Modifier.weight(1f))
+                                    Ui.Words(clock(Playing.durationMs), 11, Color.White.copy(alpha = 0.78f))
+                                }
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val f = c.progress()
-                                if (f > 0f || c.now) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Progress(f, colour = K.Accent)
-                                        if (c.now && Playing.durationMs > 0) Row {
-                                            Ui.Words(clock(Playing.positionMs()), 11, K.Soft, modifier = Modifier.weight(1f))
-                                            Ui.Words(clock(Playing.durationMs), 11, K.Soft)
-                                        }
-                                    }
-                                }
-                                val tap = c.play ?: c.go
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (c.now) Arrangement.SpaceEvenly else Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                                    if (c.now) Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Previous") { Playing.previous() }, contentAlignment = Alignment.Center) {
-                                        Sign(Glyph.PREVIOUS, 20.dp, K.Ink)
-                                    }
-                                    Box(
-                                        Modifier.size(50.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (c.playGlyph == Glyph.PAUSE) "Pause" else "Play", onClick = tap),
-                                        contentAlignment = Alignment.Center,
-                                    ) { Sign(c.playGlyph, 23.dp, K.Page) }
-                                    if (c.now) Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Next") { Playing.next() }, contentAlignment = Alignment.Center) {
-                                        Sign(Glyph.NEXT, 20.dp, K.Ink)
-                                    }
-                                }
+                            Spacer(Modifier.width(10.dp))
+                            val tap = c.play ?: c.go
+                            if (c.now) Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Previous") { Playing.previous() }, contentAlignment = Alignment.Center) {
+                                Sign(Glyph.PREVIOUS, 20.dp, Color.White)
+                            }
+                            Box(
+                                Modifier.size(50.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (c.playGlyph == Glyph.PAUSE) "Pause" else "Play", onClick = tap),
+                                contentAlignment = Alignment.Center,
+                            ) { Sign(c.playGlyph, 23.dp, K.Page) }
+                            if (c.now) Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Next") { Playing.next() }, contentAlignment = Alignment.Center) {
+                                Sign(Glyph.NEXT, 20.dp, Color.White)
                             }
                         }
                     }

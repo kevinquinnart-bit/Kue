@@ -49,4 +49,19 @@ class BooksTest {
         val bytes = b.toByteArray()
         assertEquals(listOf("Intro" to 0L, "One" to 90_000L), Books.parseChpl(bytes, 0, bytes.size))
     }
+
+    /** 9 December 2026: a book with no name in its tags or folder showed as "Audiobook". */
+    @Test
+    fun aBookWithNoNameIsNamedFromItsFiles() {
+        assertEquals("Flyte", Books.sharedName(listOf("Flyte 01.mp3", "Flyte 02.mp3", "Flyte 10.mp3")))
+        assertEquals("Flyte", Books.sharedName(listOf("Flyte - Part 1.mp3", "Flyte - Part 2.mp3")))
+        assertEquals("Septimus Heap Flyte", Books.sharedName(listOf("Septimus Heap Flyte (Disc 1).mp3", "Septimus Heap Flyte (Disc 2).mp3")))
+        assertEquals("Flyte", Books.sharedName(listOf("Flyte.m4b")))
+        assertEquals("Abcd", Books.sharedName(listOf("Abcd 1.mp3", "Abcd 2.mp3")))
+        assertEquals("", Books.sharedName(listOf("01.mp3", "02.mp3")))
+        assertEquals("", Books.sharedName(listOf("Track 01.mp3", "Track 02.mp3")))
+        assertTrue(Books.generic("Audiobook"))
+        assertTrue(Books.generic(" audio book "))
+        assertFalse(Books.generic("Flyte"))
+    }
 }
