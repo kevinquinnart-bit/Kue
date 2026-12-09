@@ -193,6 +193,14 @@ class PlaybackService : MediaLibraryService() {
             androidx.media3.cast.CastPlayer.Builder(this).setLocalPlayer(player).setRemotePlayer(remote).build()
         }.getOrElse { Scanner.note("casting not ready: " + it.javaClass.simpleName + " " + it.message); player }
         session = MediaLibraryService.MediaLibrarySession.Builder(this, both, CarLibrary(this)).setSessionActivity(open).build()
+        // Android refusing to keep the player running in the background, which takes its notice away: in the report.
+        runCatching {
+            setListener(object : androidx.media3.session.MediaSessionService.Listener {
+                override fun onForegroundServiceStartNotAllowedException() {
+                    Scanner.note("player notice: the phone wouldn't let KueSounds keep the player running in the background")
+                }
+            })
+        }
         // A Close button on the notice: stops the music and takes the notice away.
         runCatching {
             @Suppress("DEPRECATION")
@@ -555,6 +563,41 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibraryService.MediaLibrarySession? = session
+
+    /**
+     * The player in the pull-down (Kevin, 9 December 2026: none there while playing in the background, though the
+     * report says notifications are allowed). Each time Media3 puts the notice up or changes it, the report is told if
+     * it went wrong, and whether a moment later it is really there, so the next report shows where it is lost.
+     */
+    private val noticeClock = android.os.Handler(android.os.Looper.getMainLooper())
+    private var noticeWas: Boolean? = null
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        try {
+            super.onUpdateNotification(session, startInForegroundRequired)
+        } catch (e: Exception) {
+            Scanner.note("player notice couldn't be put up: " + e.javaClass.simpleName + " " + (e.message ?: ""))
+        }
+        noticeClock.removeCallbacksAndMessages(null)
+        noticeClock.postDelayed({ noticeCheck(startInForegroundRequired) }, 1_500)
+    }
+
+    /** Whether KueSounds' player notice is in the pull-down now. */
+    private fun noticeUp(): Boolean = runCatching {
+        getSystemService(android.app.NotificationManager::class.java).activeNotifications
+            .any { it.id == androidx.media3.session.DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID }
+    }.getOrDefault(false)
+
+    private fun noticeCheck(foreground: Boolean) {
+        val up = noticeUp()
+        if (up == noticeWas) return
+        noticeWas = up
+        val playing = session?.player?.playWhenReady == true
+        Scanner.note(
+            "player notice in the pull-down: " + (if (up) "there" else "not there") + " (music " + (if (playing) "playing" else "not playing") +
+                ", kept running: " + (if (foreground) "yes" else "no") + ", notifications " + PlayerNotice.words(this) + ")",
+        )
+    }
 
     /** Swiping KueSounds away stops it only when nothing is playing. */
     override fun onTaskRemoved(rootIntent: Intent?) {

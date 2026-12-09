@@ -88,6 +88,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Whether the player's notice is in the pull-down as KueSounds is left playing, for the report. */
+    private fun playerNoticeWords(): String = runCatching {
+        val up = getSystemService(android.app.NotificationManager::class.java).activeNotifications
+            .any { it.id == androidx.media3.session.DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID }
+        if (up) ", player in the pull-down" else ", player NOT in the pull-down"
+    }.getOrDefault("")
+
     /** Whether notices are allowed: on Android 13 and later only once the person says yes. */
     private fun readNotices() {
         Fixer.noticesOn = androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
@@ -288,7 +295,7 @@ class MainActivity : ComponentActivity() {
     /** Leaving KueSounds (Home or another app): a downloaded update goes on now, unless music is playing. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) Scanner.note("KueSounds left" + if (Playing.isPlaying) ", music playing" else "")
+        if (!isChangingConfigurations) Scanner.note("KueSounds left" + if (Playing.isPlaying) ", music playing" + playerNoticeWords() else "")
         if (!isChangingConfigurations) Updates.installIfReady(applicationContext)
     }
 
