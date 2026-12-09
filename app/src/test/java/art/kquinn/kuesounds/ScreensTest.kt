@@ -115,4 +115,14 @@ class ScreensTest {
     }
     @Test fun settings() = picture("6-settings", listOf(Screen.Home, Screen.Settings))
     @Test fun book() = picture("7-book", listOf(Screen.Home, Screen.BookPage("b1")))
+    @Test fun albums() = picture("8-albums", listOf(Screen.Home), "tab:ALBUMS")
+    @Test fun songs() = picture("9-songs", listOf(Screen.Home), "tab:SONGS")
+    @Test fun radio() = picture("10-radio", listOf(Screen.Home), "tab:RADIO")
+    @Test fun playlists() = picture("11-playlists", listOf(Screen.Home), "tab:PLAYLISTS")
+    @Test fun books() = picture("12-books", listOf(Screen.Home, Screen.Books))
+    @Test fun album() = picture("13-album", listOf(Screen.Home, Screen.AlbumPage(Library.albumKey("Northern Skies", "Midnight Horizons"))))
+    @Test fun show() = picture("14-show", listOf(Screen.Home, Screen.ShowPage("feed1")))
+    @Test fun smartEdit() = picture("15-smart-list", listOf(Screen.Home, Screen.SmartEdit("")))
+    @Test fun stats() = picture("16-stats", listOf(Screen.Home, Screen.Stats))
+    @Test fun tags() = picture("17-tags", listOf(Screen.Home, Screen.Tags))
 }
