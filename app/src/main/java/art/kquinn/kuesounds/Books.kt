@@ -282,7 +282,7 @@ object Books {
         for (n in list.drop(1)) { var i = 0; while (i < p.length && i < n.length && p[i].lowercase() == n[i].lowercase()) i++; p = p.take(i) }
         if (list.size == 1) p = p.replace(Regex("[\\s_-]*\\d+$"), "")
         var t = p
-        repeat(3) { t = t.replace(Regex("(?i)(?:[\\s_\\-–.:(\\[]+(?:part|disc|disk|cd|track|chapter|ch|pt))?[\\s_.]*\\d*[\\s_\\-–.:(\\[]*$"), "").trim() }
+        repeat(3) { t = t.replace(Regex("(?i)(?:(?:^|[\\s_\\-–.:(\\[]+)(?:part|disc|disk|cd|track|chapter|ch|pt))?[\\s_.]*\\d*[\\s_\\-–.:(\\[]*$"), "").trim() }
         return if (t.count { it.isLetter() } >= 3) t else ""
     }
 
