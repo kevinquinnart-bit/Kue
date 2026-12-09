@@ -3931,15 +3931,35 @@ object Ui {
             // minimise"). Pulling down anywhere already shrinks the player to the mini player; Stop and close is in ⋯.
             Column(Modifier.fillMaxWidth().semantics { contentDescription = "Pull down to make the player small" }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Soft.copy(alpha = 0.6f)))
-                Spacer(Modifier.height(10.dp))
-                // A book says who wrote it (Kevin, 8 December 2026: "By", not "Playing from").
-                Words(if (Playing.album.isEmpty()) "" else if (Playing.isBook) "By " + Playing.album else "Playing from " + Playing.album, 14, K.Soft, modifier = Modifier.padding(horizontal = 12.dp), centre = true)
             }
+            // On a shorter screen, with a long name and an episode's or book's buttons below, the square cover had no room
+            // left and vanished (Kevin, 9 December 2026, marked screenshot: "programme cover photo"). Then the cover goes
+            // behind the words at the top instead, stretched and darkened, as on the cards at the top of Home.
+            var coverTight by remember { mutableStateOf(false) }
+            // Measured again for each new song or episode, as a shorter name may leave room for the square.
+            LaunchedEffect(Playing.currentId, Playing.title) { coverTight = false }
+            val artNow = Playing.artwork
+            val coverBehind = coverTight && artNow != null && !(PlayPrefs.lyricsOnCover && !Playing.isRadio && !Playing.isPodcast && !Playing.isBook && !Playing.isRelax)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (coverBehind) {
+                AsyncImage(model = artNow, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().clip(RoundedCornerShape(20.dp)))
+                Box(
+                    Modifier.matchParentSize().clip(RoundedCornerShape(20.dp)).background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f), androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f))),
+                    ),
+                )
+            }
+            Column(Modifier.fillMaxSize().padding(if (coverBehind) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // A book says who wrote it (Kevin, 8 December 2026: "By", not "Playing from").
+            Words(if (Playing.album.isEmpty()) "" else if (Playing.isBook) "By " + Playing.album else "Playing from " + Playing.album, 14, K.Soft, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), centre = true)
             // The cover as big as the space allows and never bigger, so it can't cover "Playing from" above it or the
             // song's name below (Kevin, 25 November 2026: the square ran over both on a shorter screen). A swipe left
             // or right on it changes song.
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val side = if (maxWidth < maxHeight) maxWidth else maxHeight
+                val tightNow = side < 150.dp
+                LaunchedEffect(tightNow) { if (tightNow || !coverBehind) coverTight = tightNow }
+                if (!coverBehind) {
                 val slide = remember { androidx.compose.animation.core.Animatable(0f) }
                 val swipes = !Playing.isRadio && !Playing.isPodcast && !Playing.isBook && !Playing.isRelax
                 // Karaoke takes the whole space, not just the square, so the words are big enough to read (Kevin, 26 Nov).
@@ -3982,6 +4002,7 @@ object Ui {
                         Scanner.data.tracks.firstOrNull { it.id == Playing.currentId }?.let { CoverLyrics(it) }
                     }
                 }
+                }
             }
             // Smaller, so the cover and karaoke get the room (Kevin, 27 November 2026: "takes up too much space"): the name
             // and artist, then one row of small icons with no words (sound, up next, sleep, playlist, karaoke,
@@ -3991,6 +4012,8 @@ object Ui {
                 Words(Playing.title, 26, bold = true)
                 Words(Playing.artist, 15, K.Soft)
                 if (Playing.problem.isNotEmpty()) Words(Playing.problem, 14, K.Accent, lines = 2)
+            }
+            }
             }
             var tool by remember { mutableStateOf("") }
             // A song: one row of up next, add to a playlist, karaoke, the heart, and ⋯ with the rest in a list (Kevin, 1

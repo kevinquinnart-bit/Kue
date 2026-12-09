@@ -285,6 +285,16 @@ class ScreensTest {
     private fun playBook() = Playing.forPictures(Books.PREFIX + "b1|1", "Chapter 2", "The Turning Tide", "The Turning Tide", 1_300_000, null)
     @Test fun tapClip() { playEpisode(); tapped("56-make-clip", listOf(Screen.Home, Screen.NowPlaying), "Clip") }
     @Test fun podcastPlaying() { playEpisode(); tapped("57-podcast-playing", listOf(Screen.Home, Screen.NowPlaying)) }
+    // Kevin's phone (9 December 2026): a shorter screen and a long name left no room for the cover, which vanished. Now
+    // it goes behind the words at the top.
+    @Config(qualifiers = "w360dp-h745dp-xhdpi") @Test fun podcastPlayingShortPhone() {
+        val e = Podcasts.find("ep30")!!
+        Playing.forPictures(
+            "pod:" + e.id, "Secrets of I'm a Celebrity Get Me Out of Here", "The Phone In Show with Iain Lee", "The Phone In Show with Iain Lee",
+            e.durationSec * 1000L, android.net.Uri.fromFile(cover("show", 0xFF7A2E8C.toInt(), 0xFFE8A33D.toInt())),
+        )
+        tapped("68-podcast-short-phone", listOf(Screen.Home, Screen.NowPlaying))
+    }
     @Test fun bookPlaying() { playBook(); tapped("58-book-playing", listOf(Screen.Home, Screen.NowPlaying)) }
     @Test fun tapChapters() { playBook(); tapped("59-chapters", listOf(Screen.Home, Screen.NowPlaying), "Chapters") }
     @Test fun tapBookmark() { playBook(); tapped("60-bookmark", listOf(Screen.Home, Screen.NowPlaying), "Bookmark here") }
