@@ -3934,32 +3934,30 @@ object Ui {
             }
             // On a shorter screen, with a long name and an episode's or book's buttons below, the square cover had no room
             // left and vanished (Kevin, 9 December 2026, marked screenshot: "programme cover photo"). Then the cover goes
-            // behind the words at the top instead, stretched and darkened, as on the cards at the top of Home.
-            var coverTight by remember { mutableStateOf(false) }
-            // Measured again for each new song or episode, as a shorter name may leave room for the square.
-            LaunchedEffect(Playing.currentId, Playing.title) { coverTight = false }
+            // behind the words at the top instead, stretched and darkened, as on the cards at the top of Home. Worked out
+            // each time the screen is laid out, from the room left once the words are in: an earlier try remembered the
+            // answer and lost it when the episode moved on, so the cover stayed missing on Kevin's phone (build 355).
             val artNow = Playing.artwork
-            val coverBehind = coverTight && artNow != null && !(PlayPrefs.lyricsOnCover && !Playing.isRadio && !Playing.isPodcast && !Playing.isBook && !Playing.isRelax)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (coverBehind) {
-                AsyncImage(model = artNow, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().clip(RoundedCornerShape(20.dp)))
+            val canGoBehind = artNow != null && !(PlayPrefs.lyricsOnCover && !Playing.isRadio && !Playing.isPodcast && !Playing.isBook && !Playing.isRelax)
+            androidx.compose.ui.layout.Layout(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                content = {
+            // The cover behind the words, darkened so they read on any cover; laid out only when the square has no room.
+            Box(Modifier.clip(RoundedCornerShape(20.dp))) {
+                if (artNow != null) AsyncImage(model = artNow, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(
-                    Modifier.matchParentSize().clip(RoundedCornerShape(20.dp)).background(
+                    Modifier.fillMaxSize().background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f), androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f))),
                     ),
                 )
             }
-            Column(Modifier.fillMaxSize().padding(if (coverBehind) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // A book says who wrote it (Kevin, 8 December 2026: "By", not "Playing from").
             Words(if (Playing.album.isEmpty()) "" else if (Playing.isBook) "By " + Playing.album else "Playing from " + Playing.album, 14, K.Soft, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), centre = true)
             // The cover as big as the space allows and never bigger, so it can't cover "Playing from" above it or the
             // song's name below (Kevin, 25 November 2026: the square ran over both on a shorter screen). A swipe left
             // or right on it changes song.
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 val side = if (maxWidth < maxHeight) maxWidth else maxHeight
-                val tightNow = side < 150.dp
-                LaunchedEffect(tightNow) { if (tightNow || !coverBehind) coverTight = tightNow }
-                if (!coverBehind) {
                 val slide = remember { androidx.compose.animation.core.Animatable(0f) }
                 val swipes = !Playing.isRadio && !Playing.isPodcast && !Playing.isBook && !Playing.isRelax
                 // Karaoke takes the whole space, not just the square, so the words are big enough to read (Kevin, 26 Nov).
@@ -4002,7 +4000,6 @@ object Ui {
                         Scanner.data.tracks.firstOrNull { it.id == Playing.currentId }?.let { CoverLyrics(it) }
                     }
                 }
-                }
             }
             // Smaller, so the cover and karaoke get the room (Kevin, 27 November 2026: "takes up too much space"): the name
             // and artist, then one row of small icons with no words (sound, up next, sleep, playlist, karaoke,
@@ -4013,7 +4010,36 @@ object Ui {
                 Words(Playing.artist, 15, K.Soft)
                 if (Playing.problem.isNotEmpty()) Words(Playing.problem, 14, K.Accent, lines = 2)
             }
-            }
+                },
+            ) { parts, c ->
+                // parts: 0 the cover behind, 1 "Playing from", 2 the square cover, 3 the name and who it is by.
+                val w = c.maxWidth
+                val h = c.maxHeight
+                val gap = 10.dp.roundToPx()
+                val room = h - parts[1].minIntrinsicHeight(w) - parts[3].minIntrinsicHeight(w) - gap * 2
+                if (canGoBehind && room < 150.dp.roundToPx()) {
+                    val pad = 14.dp.roundToPx()
+                    val inner = (w - pad * 2).coerceAtLeast(0)
+                    val back = parts[0].measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                    val from = parts[1].measure(androidx.compose.ui.unit.Constraints(minWidth = inner, maxWidth = inner))
+                    val name = parts[3].measure(androidx.compose.ui.unit.Constraints(minWidth = inner, maxWidth = inner))
+                    layout(w, h) {
+                        back.place(0, 0)
+                        from.place(pad, pad)
+                        // The name at the foot of the box, or straight under "Playing from" if the box is shorter still.
+                        name.place(pad, maxOf(pad + from.height + gap, h - pad - name.height))
+                    }
+                } else {
+                    val from = parts[1].measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w))
+                    val name = parts[3].measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w))
+                    val coverH = (h - from.height - name.height - gap * 2).coerceAtLeast(0)
+                    val square = parts[2].measure(androidx.compose.ui.unit.Constraints.fixed(w, coverH))
+                    layout(w, h) {
+                        from.place(0, 0)
+                        square.place(0, from.height + gap)
+                        name.place(0, from.height + gap + coverH + gap)
+                    }
+                }
             }
             var tool by remember { mutableStateOf("") }
             // A song: one row of up next, add to a playlist, karaoke, the heart, and ⋯ with the rest in a list (Kevin, 1
