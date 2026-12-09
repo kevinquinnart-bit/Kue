@@ -459,8 +459,9 @@ object Meditate {
             .build().also { pool = it }
         if (bell == 0) {
             bell = p.load(Relax.bell().path, 1)
-            p.setOnLoadCompleteListener { sp, id, ok -> if (ok == 0) sp.play(id, 1f, 1f, 1, 0, 1f) }
-        } else p.play(bell, 1f, 1f, 1, 0, 1f)
+            // The bell as loud as the rest: the volume inside KueSounds put on it too.
+            p.setOnLoadCompleteListener { sp, id, ok -> if (ok == 0) FineVolume.current().let { g -> sp.play(id, g, g, 1, 0, 1f) } }
+        } else FineVolume.current().let { g -> p.play(bell, g, g, 1, 0, 1f) }
     }
 
     fun start(minutes: Int, every: Int) {

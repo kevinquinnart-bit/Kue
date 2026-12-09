@@ -384,3 +384,63 @@ object Leveller : androidx.media3.common.audio.BaseAudioProcessor() {
         // A new song starts from where the last one's level was: the hand moves on from there.
     }
 }
+
+/**
+ * Volume inside KueSounds (Kevin, 9 December 2026: on his phone volume step 1 is too loud and 0 is silent). Every song,
+ * episode, book, station and relax sound goes through here on its way out and is turned down by the amount set, so the
+ * phone's lowest step can be made quieter still. The change is spread over each piece of sound, so a move of the slider
+ * is never heard as a click.
+ */
+object FineVolume : androidx.media3.common.audio.BaseAudioProcessor() {
+    /** The lowest the slider goes: 38 decibels down, near silent but never off. */
+    const val LEAST = 5
+
+    /** How much of the sound goes through, 1 being all of it: set from [PlayPrefs.fineVolume]. */
+    @Volatile var gain = 1f
+
+    /** Set while the wake-up alarm is sounding, so a quiet setting never stops it waking you. */
+    @Volatile var bypass = false
+
+    private var now = 1f
+
+    /** The share of the sound let through at a slider place: 0.4 decibels a step, so each step sounds alike. */
+    fun gainFor(level: Int): Float {
+        val l = level.coerceIn(LEAST, 100)
+        return if (l >= 100) 1f else Math.pow(10.0, -(100 - l) * 0.4 / 20.0).toFloat()
+    }
+
+    /** The share in use now, for sounds that don't come through here (the crossfade's old song, the meditation bell). */
+    fun current(): Float = if (bypass) 1f else gain
+
+    override fun onConfigure(inputAudioFormat: androidx.media3.common.audio.AudioProcessor.AudioFormat): androidx.media3.common.audio.AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != androidx.media3.common.C.ENCODING_PCM_16BIT) return androidx.media3.common.audio.AudioProcessor.AudioFormat.NOT_SET
+        return inputAudioFormat
+    }
+
+    override fun queueInput(inputBuffer: java.nio.ByteBuffer) {
+        val size = inputBuffer.remaining()
+        if (size == 0) return
+        val out = replaceOutputBuffer(size)
+        val target = current()
+        if (target == 1f && now == 1f) {
+            out.put(inputBuffer)
+            out.flip()
+            return
+        }
+        scale(inputBuffer, out, now, target)
+        now = target
+        out.flip()
+    }
+
+    /** [input]'s sound into [out], turned down from [from] at its start to [to] at its end. */
+    internal fun scale(input: java.nio.ByteBuffer, out: java.nio.ByteBuffer, from: Float, to: Float) {
+        val start = input.position()
+        val samples = input.remaining() / 2
+        for (i in 0 until samples) {
+            val g = from + (to - from) * i / samples
+            out.putShort((input.getShort(start + i * 2) * g).toInt().coerceIn(-32768, 32767).toShort())
+        }
+        input.position(start + samples * 2)
+        if (input.hasRemaining()) out.put(input)
+    }
+}

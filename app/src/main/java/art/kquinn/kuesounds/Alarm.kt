@@ -120,6 +120,8 @@ object Alarm {
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         val nowVol = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         if (nowVol < max / 2) { volumeBefore = nowVol; runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, max / 2, 0) } }
+        // A quiet volume inside KueSounds would make the alarm too quiet to wake you: set aside until Stop or Snooze.
+        FineVolume.bypass = true
         Playing.whenReady(app) {
             val online = Net.online(app)
             val songs = Scanner.view.songs
@@ -149,6 +151,7 @@ object Alarm {
 
     fun stop(c: Context) {
         Playing.pause()
+        FineVolume.bypass = false
         val audio = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (volumeBefore >= 0) { runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, volumeBefore, 0) }; volumeBefore = -1 }
         (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTICE)
@@ -157,6 +160,7 @@ object Alarm {
     /** Quiet for 9 minutes, then again. */
     fun snooze(c: Context) {
         Playing.pause()
+        FineVolume.bypass = false
         (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTICE)
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val at = System.currentTimeMillis() + 9 * 60_000L

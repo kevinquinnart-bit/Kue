@@ -68,7 +68,7 @@ class PlaybackService : MediaLibraryService() {
         }
         // The sound goes through Sing along on its way out, so the singer can be turned down (Kevin, 25 November 2026).
         val sink = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(this)
-            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(SingAlong, Leveller)).build()
+            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(SingAlong, Leveller, FineVolume)).build()
         val renderers = androidx.media3.exoplayer.RenderersFactory { handler, _, audioListener, _, metadataOutput ->
             arrayOf(
                 androidx.media3.exoplayer.audio.MediaCodecAudioRenderer(this, androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT, handler, audioListener, sink),
@@ -383,7 +383,8 @@ class PlaybackService : MediaLibraryService() {
                 if (fadeFrom > 0) {
                     val t = ((System.currentTimeMillis() - fadeFrom).toFloat() / fadeMs).coerceIn(0f, 1f)
                     player.volume = kotlin.math.sin(t * Math.PI / 2).toFloat()
-                    tail?.volume = kotlin.math.cos(t * Math.PI / 2).toFloat()
+                    // The old song's end plays outside the main sound line, so the volume inside KueSounds is put on it here.
+                    tail?.volume = kotlin.math.cos(t * Math.PI / 2).toFloat() * FineVolume.current()
                     if (t >= 1f || !player.playWhenReady) drop()
                     return
                 }
@@ -418,7 +419,7 @@ class PlaybackService : MediaLibraryService() {
                 // Not readied in time (a slow file): this song ends as usual instead.
                 if (t.playbackState != Player.STATE_READY) { drop(); tailOf = id; return }
                 t.seekTo(player.currentPosition)
-                t.volume = 1f
+                t.volume = FineVolume.current()
                 t.setPlaybackParameters(player.playbackParameters)
                 t.play()
                 // The song before has played out: its kept place goes, as at a song's own end.

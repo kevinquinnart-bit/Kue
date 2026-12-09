@@ -30,6 +30,7 @@ object PlayPrefs {
 
     fun init(context: Context) {
         if (!::app.isInitialized) app = context.applicationContext
+        FineVolume.gain = FineVolume.gainFor(fineVolume)
     }
 
     private fun flag(key: String, default: Boolean): Boolean = if (::app.isInitialized) prefs().getBoolean(key, default) else default
@@ -151,6 +152,18 @@ object PlayPrefs {
     var spatial: Boolean
         get() = flag("spatial", true)
         set(v) = set("spatial", v)
+
+    /**
+     * Volume inside KueSounds, 5 to 100 (Kevin, 9 December 2026: "level 1 is too loud and 0 is silent"). Below 100 the
+     * sound is turned down before it reaches the phone, so it can go quieter than the phone's lowest step.
+     */
+    var fineVolume: Int
+        get() = number("fineVolume", 100).coerceIn(FineVolume.LEAST, 100)
+        set(v) {
+            val n = v.coerceIn(FineVolume.LEAST, 100)
+            FineVolume.gain = FineVolume.gainFor(n)
+            set("fineVolume", n)
+        }
 
     /** Crossfade between two songs of the same album too (off: an album plays straight through, as made). */
     var crossfadeAlbum: Boolean

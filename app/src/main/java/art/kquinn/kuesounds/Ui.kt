@@ -4818,11 +4818,34 @@ object Ui {
      * The graphic equaliser and the rest, for one profile (Kevin, 25 November 2026): on or off, a ready-made setting or
      * your own, the five bands to set by hand, then deep bass, surround and louder; for podcasts, skipping silences.
      */
+    /**
+     * Volume inside KueSounds (Kevin, 9 December 2026: "level 1 is too loud and 0 is silent"): turned down here, the
+     * phone's lowest step goes quieter still. One setting for everything that plays.
+     */
+    @Composable
+    fun FineVolumeSlider() {
+        @Suppress("UNUSED_VARIABLE") val seen = PlayPrefs.changes
+        val v = PlayPrefs.fineVolume
+        Column {
+            Row {
+                Words("Volume in KueSounds", 14, K.Soft, modifier = Modifier.weight(1f))
+                Words(if (v >= 100) "Full" else "$v%", 14, if (v < 100) K.Accent else K.Soft)
+            }
+            KueSlider(
+                value = v.toFloat(), valueRange = FineVolume.LEAST.toFloat()..100f,
+                onValueChange = { PlayPrefs.fineVolume = kotlin.math.round(it).toInt() },
+                colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Page.copy(alpha = 0.6f)),
+            )
+            KueSettings.Note("Turn this down to go quieter than the phone's lowest volume step. Full is as loud as the phone allows.", look)
+        }
+    }
+
     @Composable
     fun SoundPanel(kind: Sound.Kind) {
         @Suppress("UNUSED_VARIABLE") val changed = Sound.changes
         val p = Sound.profile(kind)
         var presetsOpen by remember { mutableStateOf(false) }
+        FineVolumeSlider()
         KueSettings.Toggle("Equaliser", "Shapes the sound: more bass, clearer voices, and the rest.", p.eqOn, look) { on -> Sound.change(kind) { it.copy(eqOn = on) } }
         // Each song takes its kind's setting as it comes on (Kevin, 26 November 2026).
         if (kind == Sound.Kind.MUSIC) {
@@ -5422,6 +5445,7 @@ object Ui {
         KueSettings.Place("app", "Music and playback", "Playback", "Pause for other apps and calls"),
         KueSettings.Place("app", "Music and playback", "Playback", "Play when headphones are plugged in"),
         KueSettings.Place("app", "Music and playback", "Playback", "Play when Bluetooth connects"),
+        KueSettings.Place("app", "Music and playback", "Playback", "Volume in KueSounds"),
         KueSettings.Place("app", "Music and playback", "Playback", "Even loudness"),
         KueSettings.Place("app", "Music and playback", "Playback", "Songs kept to play again"),
         KueSettings.Place("look", "Look and feel", null, "Black background"),
@@ -5820,6 +5844,7 @@ object Ui {
                     KueSettings.Toggle("Pause for other apps and calls", "Off: KueSounds keeps playing when another app makes a sound.", PlayPrefs.audioFocus, look) { PlayPrefs.audioFocus = it }
                     KueSettings.Toggle("Play when headphones are plugged in", "Carries on with what was playing.", PlayPrefs.headsetPlay, look) { PlayPrefs.headsetPlay = it }
                     KueSettings.Toggle("Play when Bluetooth connects", "Headphones, a speaker or the car. Carries on with what was playing.", PlayPrefs.bluetoothPlay, look) { PlayPrefs.bluetoothPlay = it }
+                    FineVolumeSlider()
                     KueSettings.Toggle("Even loudness", "Quiet songs brought up and loud ones down to the same level.", PlayPrefs.evenLoudness, look) { PlayPrefs.evenLoudness = it }
                     // The spec's "short rewind on resume", "long fade-out" and "custom time" for the sleep timer.
                     // Crossfade (the spec's feature list, 8 December 2026).
