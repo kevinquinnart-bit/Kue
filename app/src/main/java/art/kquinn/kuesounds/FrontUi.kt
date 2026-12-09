@@ -285,7 +285,13 @@ object Front {
                     ) {
                         KueSettings.Icon(p.third, 22.dp, if (on) K.Accent else K.Soft, SongIcons.lineFor(p.third, 2f))
                         Spacer(Modifier.height(3.dp))
-                        Ui.Words(p.second, 12, if (on) K.Accent else K.Soft, bold = on)
+                        // Shrinks to fit its fifth of the bar rather than being cut ("Unplaye", "Downlo" at the largest
+                        // text, seen in the screen pictures, 9 December 2026).
+                        androidx.compose.foundation.text.BasicText(
+                            p.second, maxLines = 1, softWrap = false,
+                            style = androidx.compose.ui.text.TextStyle(color = if (on) K.Accent else K.Soft, fontSize = 12.sp, fontFamily = K.Poppins, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal),
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp),
+                        )
                     }
                 }
             }

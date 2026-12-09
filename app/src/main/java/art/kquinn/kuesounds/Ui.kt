@@ -102,6 +102,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
@@ -310,11 +311,18 @@ object Ui {
         lines: Int = 1,
         modifier: Modifier = Modifier,
         centre: Boolean = false,
+        /**
+         * One line that slides sideways to show the rest when it doesn't fit, never cut short (9 December 2026: the
+         * player bar grew to half the screen with a long name at the largest text). With animations off, it wraps.
+         */
+        slide: Boolean = false,
     ) {
         // Never cut short with "…" (Kevin, 26 November 2026: nothing truncated at the normal text size). [lines] no
         // longer limits; words take the lines they need.
+        val sliding = slide && !Motion.still()
         Text(
-            noEmoji(text), modifier = modifier, color = colour, fontSize = size.sp, fontFamily = K.Poppins,
+            noEmoji(text), modifier = if (sliding) modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_500) else modifier,
+            maxLines = if (sliding) 1 else Int.MAX_VALUE, softWrap = !sliding, color = colour, fontSize = size.sp, fontFamily = K.Poppins,
             fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = if (centre) TextAlign.Center else null, lineHeight = (size * 1.3f).sp,
         )
@@ -3861,8 +3869,8 @@ object Ui {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Words(Playing.title, 15, bold = true)
-                Words(if (Playing.problem.isNotEmpty()) Playing.problem else Playing.artist, 13, if (Playing.problem.isNotEmpty()) K.Accent else K.Soft)
+                Words(Playing.title, 15, bold = true, slide = true)
+                Words(if (Playing.problem.isNotEmpty()) Playing.problem else Playing.artist, 13, if (Playing.problem.isNotEmpty()) K.Accent else K.Soft, slide = Playing.problem.isEmpty())
             }
             // Up next from the mini player too (Kevin, 27 November 2026: "where is this list?").
             var queueOpen by remember { mutableStateOf(false) }
