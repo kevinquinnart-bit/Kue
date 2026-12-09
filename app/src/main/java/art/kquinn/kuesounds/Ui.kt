@@ -162,6 +162,7 @@ object K {
  * KueSounds' slider (the spec's component sheet, 9 December 2026: "progress bar, yellow fill and thumb"): a round thumb
  * on a thin rounded track, filled up to the thumb, with no gap and no end dot. Used for every slider in the app.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @androidx.compose.runtime.Composable
 fun KueSlider(
     value: Float,
