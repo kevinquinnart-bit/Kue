@@ -1182,7 +1182,7 @@ object Ui {
                         Tab.FAVOURITES -> KueSettings.Icons.STAR to remember(Sync.entries) { Sync.favouriteIds().size }.let { nf(it) + if (it == 1) " song" else " songs" }
                         Tab.ON_PHONE -> KueSettings.Icons.PHONE to "Saved to play with no internet"
                         Tab.FOLDERS -> MoreIcons.FOLDER to "As they are in your Drive"
-                        Tab.PODCASTS -> KueSettings.Icons.MIC to remember(Podcasts.shows, Podcasts.episodes) { Podcasts.shows.sumOf { Podcasts.unplayedCount(it.feed) } }.let { n ->
+                        Tab.PODCASTS -> KueSettings.Icons.PODCAST to remember(Podcasts.shows, Podcasts.episodes) { Podcasts.shows.sumOf { Podcasts.unplayedCount(it.feed) } }.let { n ->
                             if (Podcasts.shows.isEmpty()) "Find a show" else nf(Podcasts.shows.size) + " shows" + if (n > 0) " · " + nf(n) + " new episodes" else "" }
                         Tab.RADIO -> KueSettings.Icons.RADIO to "Live stations"
                         Tab.SPOTIFY -> KueSettings.Icons.MUSIC to if (SpotifyLink.connected) "Connected" else "Not linked yet"
@@ -1282,7 +1282,7 @@ object Ui {
         // and the rest, picked inside it (Kevin, 7 December 2026: "this should all be put under music").
         val pills = listOf(
             S("Music", KueSettings.Icons.MUSIC, if (songs == 0) "" else n(songs) + " songs") { open(PlayPrefs.musicOrder().first { it != Tab.FAVOURITES }) },
-            S("Podcasts", KueSettings.Icons.MIC, if (newEpisodes > 0) n(newEpisodes) + " new" else "", newEpisodes > 0) { open(Tab.PODCASTS) },
+            S("Podcasts", KueSettings.Icons.PODCAST, if (newEpisodes > 0) n(newEpisodes) + " new" else "", newEpisodes > 0) { open(Tab.PODCASTS) },
             S("Books", MoreIcons.BOOK, if (books.isEmpty()) "" else n(books.size)) { go(Screen.Books) },
             S("Radio", KueSettings.Icons.RADIO, "") { open(Tab.RADIO) },
             S("Tags", KueSettings.Icons.PLAYLIST, "") { go(Screen.Tags) },
@@ -1299,7 +1299,7 @@ object Ui {
             val eps = Podcasts.inProgress().take(4)
             val epCards = eps.map { e ->
                 val show = Podcasts.showOf(e)
-                Front.Recent(e.art.ifEmpty { show?.art.orEmpty() }.ifEmpty { null }, e.title, show?.title.orEmpty(), KueSettings.Icons.MIC, "Podcast", Podcasts.lastHeard(e.id)) {
+                Front.Recent(e.art.ifEmpty { show?.art.orEmpty() }.ifEmpty { null }, e.title, show?.title.orEmpty(), KueSettings.Icons.PODCAST, "Podcast", Podcasts.lastHeard(e.id)) {
                     Playing.playEpisodes(eps, eps.indexOf(e)); go(Screen.NowPlaying)
                 }
             }

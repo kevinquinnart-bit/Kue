@@ -128,7 +128,7 @@ object RelaxUi {
                 }
             }
             if (part == "meditate") item {
-                Front.LinkRow(KueSettings.Icons.MIC, "Guided meditations", "Free meditation podcasts") { go(Screen.PodcastFind) }
+                Front.LinkRow(KueSettings.Icons.PODCAST, "Guided meditations", "Free meditation podcasts") { go(Screen.PodcastFind) }
             }
             if (part == "sleep") item {
                 Front.LinkRow(MoreIcons.BOOK, "A book to fall asleep to", "Audiobooks stop at the end of a chapter with the sleep timer") { go(Screen.Books) }

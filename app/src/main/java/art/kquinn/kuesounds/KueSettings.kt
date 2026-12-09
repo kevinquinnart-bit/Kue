@@ -275,6 +275,11 @@ object KueSettings {
         const val TICK = "M5 12.5l4.5 4.5L19 7.5"
         const val STAR = "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.7 1-5.9-4.3-4.1 5.9-.8z"
         const val MIC = "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"
+        /**
+         * Podcasts: a play sign in a speech bubble, people talking that you press play on (Kevin's pick, 9 December
+         * 2026). The microphone stays for saying what to play and naming a song by its sound.
+         */
+        const val PODCAST = "M6.5 4h11A3.5 3.5 0 0 1 21 7.5v7a3.5 3.5 0 0 1-3.5 3.5H12l-4.5 3.5V18h-1A3.5 3.5 0 0 1 3 14.5v-7A3.5 3.5 0 0 1 6.5 4zM10 8.2v5.6l4.8-2.8z"
         const val CROSS = "M6.5 6.5l11 11M17.5 6.5l-11 11"
         const val BOX = "M5 5h14v14H5z"
         const val BOX_TICK = "M5 5h14v14H5zM8 12.5l3 3 5-6"

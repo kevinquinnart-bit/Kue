@@ -259,7 +259,7 @@ object Front {
             Triple("tab:FAVOURITES", "Favourites", KueSettings.Icons.STAR),
         )
         "podcasts" -> listOf(
-            Triple("pod:shows", "Shows", KueSettings.Icons.MIC), Triple("pod:inbox", "Inbox", MoreIcons.BELL), Triple("pod:unplayed", "Unplayed", KueSettings.Icons.BOX),
+            Triple("pod:shows", "Shows", KueSettings.Icons.PODCAST), Triple("pod:inbox", "Inbox", MoreIcons.BELL), Triple("pod:unplayed", "Unplayed", KueSettings.Icons.BOX),
             Triple("pod:upnext", "Up next", KueSettings.Icons.PLAYLIST), Triple("pod:downloaded", "Downloaded", KueSettings.Icons.PHONE),
         )
         else -> emptyList()
@@ -423,7 +423,7 @@ object Front {
             val show = Podcasts.showOf(e)
             cards += Card("Carry on listening", e.title, show?.title.orEmpty(), e.art.ifEmpty { show?.art.orEmpty() }.ifEmpty { null }, {
                 if (e.durationSec > 0) (Podcasts.position(e.id) / 1000f / e.durationSec).coerceIn(0f, 1f) else 0f
-            }, KueSettings.Icons.MIC) { Playing.playEpisodes(episodes, episodes.indexOf(e)) }
+            }, KueSettings.Icons.PODCAST) { Playing.playEpisodes(episodes, episodes.indexOf(e)) }
         }
         if (!Playing.active) {
             val last = remember(Scanner.data) { Stats.lastPlayed() }
@@ -440,7 +440,7 @@ object Front {
         }
         if (fresh != null && Playing.currentId != "pod:" + fresh.id) {
             val show = Podcasts.showOf(fresh)
-            cards += Card("New episode", fresh.title, show?.title.orEmpty(), fresh.art.ifEmpty { show?.art.orEmpty() }.ifEmpty { null }, { 0f }, KueSettings.Icons.MIC) {
+            cards += Card("New episode", fresh.title, show?.title.orEmpty(), fresh.art.ifEmpty { show?.art.orEmpty() }.ifEmpty { null }, { 0f }, KueSettings.Icons.PODCAST) {
                 Playing.playEpisodes(listOf(fresh), 0)
                 go(Screen.NowPlaying)
             }

@@ -169,7 +169,7 @@ object CarUi {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Tile(if (book != null) "Carry on: " + book.title else "Books", MoreIcons.BOOK, Modifier.weight(1f)) { if (book != null) Playing.playBook(book) else go(Screen.Books) }
-                Tile(if (episodes.isNotEmpty()) "Carry on podcast" else "Podcasts", KueSettings.Icons.MIC, Modifier.weight(1f)) {
+                Tile(if (episodes.isNotEmpty()) "Carry on podcast" else "Podcasts", KueSettings.Icons.PODCAST, Modifier.weight(1f)) {
                     if (episodes.isNotEmpty()) Playing.playEpisodes(episodes, 0) else go(Screen.Home)
                 }
             }
