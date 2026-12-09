@@ -23,6 +23,11 @@ object Playing {
 
     var currentId by mutableStateOf("")
         private set
+
+    /** What "plays" in the screen pictures made in each build (ScreensTest); never used by the app itself. */
+    internal fun forPictures(id: String, title: String, artist: String, album: String, ms: Long, art: Uri?) {
+        currentId = id; this.title = title; this.artist = artist; this.album = album; durationMs = ms; artwork = art; isPlaying = true
+    }
     var title by mutableStateOf("")
         private set
     var artist by mutableStateOf("")

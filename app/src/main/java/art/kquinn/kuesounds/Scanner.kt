@@ -32,6 +32,9 @@ import java.security.MessageDigest
 object Scanner {
     private var current by mutableStateOf(LibraryData())
 
+    /** Made-up music for the screen pictures made in each build (ScreensTest); never used by the app itself. */
+    internal fun dataForPictures(d: LibraryData) { data = d }
+
     /** Everything known about the music. Each change re-sorts the lists in the background (see [view]). */
     var data: LibraryData
         get() = current

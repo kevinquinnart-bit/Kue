@@ -1,6 +1,11 @@
 package art.kquinn.kuesounds
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -9,18 +14,39 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 /**
  * Pictures of KueSounds' main screens at a phone's size (8 December 2026), made after each build so the screens can be
- * set against the spec's pictures without guessing. Saved in app/build/outputs/roborazzi.
+ * set against the spec's pictures without guessing. Filled with made-up songs, shows and a book, so the full screens
+ * show (9 December 2026). Saved in app/build/outputs/roborazzi and kept as the download kuesounds-screens.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-xxhdpi")
 class ScreensTest {
+    private lateinit var c: Context
+
+    /** A made-up cover: a soft two-colour fade, saved as a picture file. */
+    private fun cover(name: String, top: Int, bottom: Int): File {
+        val f = File(c.filesDir, "picture-$name.png")
+        if (f.exists()) return f
+        val b = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
+        val p = Paint().apply { shader = LinearGradient(0f, 0f, 300f, 300f, top, bottom, Shader.TileMode.CLAMP) }
+        Canvas(b).drawRect(0f, 0f, 300f, 300f, p)
+        f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return f
+    }
+
+    private fun song(n: Int, title: String, artist: String, album: String) = Track(
+        id = "song$n", fileName = "$title.mp3", mime = "audio/mpeg", size = 5_000_000, folderId = null, modified = "2026-11-0${n}T10:00:00Z",
+        title = title, artist = artist, album = album, albumArtist = artist, trackNo = 1, discNo = 1, year = 2024, durationMs = 238_000,
+        genre = "Pop", tagged = true, checked = true,
+    )
+
     @Before
     fun setUp() {
-        val c = ApplicationProvider.getApplicationContext<Context>()
+        c = ApplicationProvider.getApplicationContext()
         // Pictures of the screens as they settle: the phone's "remove animations" setting, which KueSounds follows.
         android.provider.Settings.Global.putFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         for (start in listOf<(Context) -> Unit>(
@@ -30,6 +56,44 @@ class ScreensTest {
             { Books.init(it) }, { Stats.init(it) }, { Relax.init(it) }, { Alarm.init(it) }, { Meditate.init(it) },
         )) runCatching { start(c) }.onFailure { println("screens: a part didn't start: " + it) }
         runCatching { PlayPrefs.welcomed = true }
+        runCatching { fill() }.onFailure { println("screens: the made-up library didn't go in: " + it) }
+    }
+
+    /** Made-up songs (some played lately), followed shows with episodes started, and a book half read. */
+    private fun fill() {
+        val songs = listOf(
+            song(1, "Midnight Horizons", "Northern Skies", "Midnight Horizons"),
+            song(2, "City Lights", "Urban Echoes", "After Hours"),
+            song(3, "Paper Boats", "The Low Tides", "Harbour"),
+            song(4, "Golden Hour", "Mara Vale", "Sunward"),
+            song(5, "Slow River", "Northern Skies", "Midnight Horizons"),
+        )
+        val colours = listOf(0xFF3B2A6B.toInt() to 0xFFE08A5B.toInt(), 0xFF0F2A4A.toInt() to 0xFFE0B040.toInt(), 0xFF1D4E5F.toInt() to 0xFF9AD0C2.toInt(), 0xFF5A2D1A.toInt() to 0xFFF2C14E.toInt())
+        val art = HashMap<String, String>()
+        songs.distinctBy { it.album }.forEachIndexed { i, t ->
+            val (a, b) = colours[i % colours.size]
+            art[Library.albumKey(Library.albumArtistOf(t), t.album)] = cover("album$i", a, b).path
+        }
+        Scanner.dataForPictures(LibraryData(tracks = songs, art = art, scannedAt = System.currentTimeMillis()))
+        songs.take(3).forEach { Smart.played(it.id) }
+        val shows = listOf(
+            Podcasts.Show("feed1", "The Knowledge Gap", "Philosophy · Society", "file://" + cover("show1", 0xFF1B1F2A.toInt(), 0xFFE0A030.toInt()).path, ""),
+            Podcasts.Show("feed2", "Makers' Table", "Business · Making things", "file://" + cover("show2", 0xFF0E5F73.toInt(), 0xFF7FD3E3.toInt()).path, ""),
+            Podcasts.Show("feed3", "Off The Record", "News · Culture · Interviews", "file://" + cover("show3", 0xFF253246.toInt(), 0xFF8FA3B8.toInt()).path, ""),
+            Podcasts.Show("feed4", "The Quiet Hour", "Poems for every weekday", "file://" + cover("show4", 0xFF2A1A0A.toInt(), 0xFFE0B040.toInt()).path, ""),
+        )
+        val now = System.currentTimeMillis()
+        val eps = shows.mapIndexed { i, s ->
+            s.feed to (0 until 4).map { k ->
+                Podcasts.Episode("ep$i$k", s.feed, "Episode ${40 - k}: " + listOf("The quiet we carry", "Starting again", "What the river knows", "Small hours")[k], "https://example.invalid/$i$k.mp3",
+                    now - (k + i) * 86_400_000L, 1_870, "A short talk about the small things we hold onto.", "", 30_000_000)
+            }
+        }.toMap()
+        Podcasts.forPictures(shows, eps)
+        Podcasts.keepPosition("ep30", 1_090_000, false)
+        Books.put(Books.Book(id = "b1", title = "The Turning Tide", author = "L. Mercer", kind = "audio", src = "x",
+            parts = listOf(Books.Part("Chapter 1", "x", 1_200_000), Books.Part("Chapter 2", "y", 1_300_000)), cover = cover("book1", 0xFF2B2D5C.toInt(), 0xFFE58C6A.toInt()).path, from = "Drive", added = now, looked = true, narrator = "Ann Reed"))
+        Books.keepListening("b1", 1, 400_000)
     }
 
     private fun picture(name: String, pages: List<Screen>, want: String? = null) {
@@ -44,6 +108,11 @@ class ScreensTest {
     @Test fun podcasts() = picture("2-podcasts", listOf(Screen.Home), "tab:PODCASTS")
     @Test fun sleep() = picture("3-sleep", listOf(Screen.Home, Screen.Relax("sleep")))
     @Test fun mixer() = picture("4-mixer", listOf(Screen.Home, Screen.RelaxMix("sleep", "")))
-    @Test fun nowPlaying() = picture("5-now-playing", listOf(Screen.Home, Screen.NowPlaying))
+    @Test fun nowPlaying() {
+        val t = Scanner.data.tracks.first()
+        Playing.forPictures(t.id, t.title, t.artist, t.album, t.durationMs, Scanner.artForTrack(t)?.let { android.net.Uri.fromFile(it) })
+        picture("5-now-playing", listOf(Screen.Home, Screen.NowPlaying))
+    }
     @Test fun settings() = picture("6-settings", listOf(Screen.Home, Screen.Settings))
+    @Test fun book() = picture("7-book", listOf(Screen.Home, Screen.BookPage("b1")))
 }

@@ -47,6 +47,13 @@ object Podcasts {
 
     var shows by mutableStateOf<List<Show>>(emptyList())
         private set
+
+    /** Made-up shows for the screen pictures made in each build (ScreensTest); never used by the app itself. */
+    internal fun forPictures(list: List<Show>, eps: Map<String, List<Episode>>) {
+        shows = list
+        episodes = eps
+        for (s in list) Sync.put(PREFIX + "sub:" + s.feed, "1")
+    }
     var episodes by mutableStateOf<Map<String, List<Episode>>>(emptyMap())
         private set
     var refreshing by mutableStateOf(false)
