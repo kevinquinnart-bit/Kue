@@ -257,7 +257,8 @@ object RelaxUi {
                                 KueSlider(
                                     value = level, onValueChange = { levels[key] = it }, onValueChangeFinished = { retune() },
                                     valueRange = 0.05f..1f, modifier = Modifier.weight(1f).height(32.dp),
-                                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.KueBlue, inactiveTrackColor = K.Raised),
+                                    // The empty part of the line darker than the card, so it shows (screen pictures, 9 December 2026).
+                                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.KueBlue, inactiveTrackColor = K.Page.copy(alpha = 0.6f)),
                                 )
                                 Spacer(Modifier.width(30.dp))
                             }
@@ -267,7 +268,9 @@ object RelaxUi {
                                 KueSlider(
                                     value = pans[key] ?: 0f, onValueChange = { pans[key] = if (kotlin.math.abs(it) < 0.08f) 0f else it }, onValueChangeFinished = { retune() },
                                     valueRange = -1f..1f, modifier = Modifier.weight(1f).height(32.dp),
-                                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Raised, inactiveTrackColor = K.Raised),
+                                    // Left to right is one even line, darker than the card so it shows (it matched the card: screen pictures,
+                                    // 9 December 2026).
+                                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Page.copy(alpha = 0.6f), inactiveTrackColor = K.Page.copy(alpha = 0.6f)),
                                 )
                                 Ui.Words("R", 11, K.Soft, modifier = Modifier.width(30.dp).padding(start = 8.dp))
                             }
