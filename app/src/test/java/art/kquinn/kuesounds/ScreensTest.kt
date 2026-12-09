@@ -47,6 +47,9 @@ class ScreensTest {
     @Before
     fun setUp() {
         c = ApplicationProvider.getApplicationContext()
+        // The drawing engine started here, on the test's own thread, before any part of the app starts work in the
+        // background: started first from a background thread it can stop the whole run ("Class not found: DoubleBuffer").
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).recycle()
         // Pictures of the screens as they settle: the phone's "remove animations" setting, which KueSounds follows.
         android.provider.Settings.Global.putFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         for (start in listOf<(Context) -> Unit>(
