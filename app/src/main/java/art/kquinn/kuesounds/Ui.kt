@@ -158,6 +158,39 @@ object K {
 }
 
 /** The screens a person can be on, newest last. */
+/**
+ * KueSounds' slider (the spec's component sheet, 9 December 2026: "progress bar, yellow fill and thumb"): a round thumb
+ * on a thin rounded track, filled up to the thumb, with no gap and no end dot. Used for every slider in the app.
+ */
+@androidx.compose.runtime.Composable
+fun KueSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    enabled: Boolean = true,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    onValueChangeFinished: (() -> Unit)? = null,
+    colors: androidx.compose.material3.SliderColors = androidx.compose.material3.SliderDefaults.colors(),
+) {
+    androidx.compose.material3.Slider(
+        value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled, valueRange = valueRange, steps = steps,
+        onValueChangeFinished = onValueChangeFinished, colors = colors,
+        thumb = {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(if (enabled) colors.thumbColor else colors.disabledThumbColor),
+            )
+        },
+        track = { state ->
+            androidx.compose.material3.SliderDefaults.Track(
+                sliderState = state, modifier = androidx.compose.ui.Modifier.height(5.dp), enabled = enabled, colors = colors,
+                drawStopIndicator = null, drawTick = { _, _ -> }, thumbTrackGapSize = 0.dp,
+            )
+        },
+    )
+}
+
 sealed class Screen {
     data object Home : Screen()
     data class AlbumPage(val key: String) : Screen()
@@ -4051,7 +4084,7 @@ object Ui {
                 }
             }
             Column {
-                Slider(
+                KueSlider(
                     value = if (dragging) dragAt else if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
                     onValueChange = { dragging = true; dragAt = it },
                     onValueChangeFinished = {
@@ -4821,7 +4854,7 @@ object Ui {
                     Words(label, 14, K.Soft, modifier = Modifier.weight(1f))
                     Words(if (value == 0) "Off" else "$value%", 14, if (value > 0) K.Accent else K.Soft)
                 }
-                Slider(
+                KueSlider(
                     value = value.toFloat(), valueRange = 0f..100f, steps = 9,
                     onValueChange = { v -> Sound.save(kind, set(v.toInt())) },
                     colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Raised),
@@ -4914,12 +4947,12 @@ object Ui {
                     Words("Level", 13, K.Soft, modifier = Modifier.weight(1f))
                     Words((if (k.gain > 0) "+" else "") + String.format(java.util.Locale.UK, "%.0f", k.gain) + " dB", 13, if (k.gain != 0f) K.Accent else K.Soft)
                 }
-                Slider(value = k.gain, valueRange = -Sound.RANGE..Sound.RANGE, steps = 23, onValueChange = { v -> change(k.copy(gain = Math.round(v).toFloat())) }, colors = sliderLook)
+                KueSlider(value = k.gain, valueRange = -Sound.RANGE..Sound.RANGE, steps = 23, onValueChange = { v -> change(k.copy(gain = Math.round(v).toFloat())) }, colors = sliderLook)
                 Row {
                     Words("Width", 13, K.Soft, modifier = Modifier.weight(1f))
                     Words(String.format(java.util.Locale.UK, "%.1f", k.width) + " octaves" + if (k.width < 0.6f) ", narrow" else if (k.width > 2.5f) ", wide" else "", 13, K.Soft)
                 }
-                Slider(value = k.width, valueRange = 0.2f..4f, steps = 18, onValueChange = { v -> change(k.copy(width = Math.round(v * 5) / 5f)) }, colors = sliderLook)
+                KueSlider(value = k.width, valueRange = 0.2f..4f, steps = 18, onValueChange = { v -> change(k.copy(width = Math.round(v * 5) / 5f)) }, colors = sliderLook)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

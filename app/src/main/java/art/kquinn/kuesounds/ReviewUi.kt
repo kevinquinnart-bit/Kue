@@ -346,7 +346,7 @@ object ReviewUi {
                 },
                 contentAlignment = Alignment.Center,
             ) { Sign(if (mine && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 24.dp, K.Ink) }
-            androidx.compose.material3.Slider(
+            KueSlider(
                 value = if (dragging) dragAt else if (mine && duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
                 onValueChange = { dragging = true; dragAt = it },
                 onValueChangeFinished = {

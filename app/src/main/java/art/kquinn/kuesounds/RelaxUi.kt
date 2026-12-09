@@ -254,7 +254,7 @@ object RelaxUi {
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Ui.Words("Volume", 11, K.KueBlue, modifier = Modifier.width(48.dp))
-                                Slider(
+                                KueSlider(
                                     value = level, onValueChange = { levels[key] = it }, onValueChangeFinished = { retune() },
                                     valueRange = 0.05f..1f, modifier = Modifier.weight(1f).height(32.dp),
                                     colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.KueBlue, inactiveTrackColor = K.Raised),
@@ -264,7 +264,7 @@ object RelaxUi {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Ui.Words("Pan  L", 11, K.Soft, modifier = Modifier.width(48.dp))
                                 // Near the middle it settles in the middle, so the middle is easy to find again.
-                                Slider(
+                                KueSlider(
                                     value = pans[key] ?: 0f, onValueChange = { pans[key] = if (kotlin.math.abs(it) < 0.08f) 0f else it }, onValueChangeFinished = { retune() },
                                     valueRange = -1f..1f, modifier = Modifier.weight(1f).height(32.dp),
                                     colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Raised, inactiveTrackColor = K.Raised),
