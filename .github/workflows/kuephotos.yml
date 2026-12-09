@@ -117,3 +117,30 @@ jobs:
           body_path: dist/NOTES.md
           prerelease: false
           make_latest: false
+
+      # The automatic checker (Kevin, 9 Dec 2026: tidy-up with proof). Counts the compiler's warnings and Android
+      # Lint's findings and shows the totals as one note on the run. It never stops the app being published.
+      - name: Check
+        continue-on-error: true
+        run: |
+          grep -E "^w: " build.log | sed 's#file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephotos/##' > warnings.txt || true
+          ./gradlew :app:lintDirectRelease > lint.log 2>&1 || true
+          python3 - <<'PY'
+          import collections, os, xml.etree.ElementTree as ET
+          warns = open("warnings.txt").read().splitlines()
+          path = "app/build/reports/lint-results-directRelease.xml"
+          found = collections.Counter()
+          where = []
+          if os.path.exists(path):
+              for i in ET.parse(path).getroot().iter("issue"):
+                  found[(i.get("severity"), i.get("id"))] += 1
+                  loc = i.find("location")
+                  f = (loc.get("file") or "").split("/kuephotos/")[-1] if loc is not None else ""
+                  where.append(f"{i.get('severity')} {i.get('id')} {f}:{loc.get('line') if loc is not None else ''} {i.get('message')}")
+          lint_total = sum(found.values()) if os.path.exists(path) else "not run"
+          top = ", ".join(f"{k[1]} {v}" for k, v in found.most_common(12))
+          print(f"::notice title=Checker::compiler warnings {len(warns)}; lint findings {lint_total}: {top}")
+          print("---- compiler warnings ----"); print("\n".join(warns))
+          print("---- lint findings ----"); print("\n".join(where))
+          PY
+          [ -f app/build/reports/lint-results-directRelease.xml ] || tail -30 lint.log
