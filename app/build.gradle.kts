@@ -110,7 +110,11 @@ tasks.withType<Test>().configureEach {
     if (project.hasProperty("screens")) systemProperty("roborazzi.test.record", "true")
     // Each picture in a fresh run of its own: the drawing engine on the computer can stop a run outright now and then
     // ("Class not found: java/nio/FloatBuffer"), and then only that one picture is lost (9 December 2026).
-    if (project.hasProperty("screens")) { forkEvery = 1; ignoreFailures = true }
+    if (project.hasProperty("screens")) {
+        forkEvery = 1
+        ignoreFailures = true
+        testLogging { events("started", "passed", "failed", "skipped") }
+    }
     maxHeapSize = "3g"
     testLogging {
         events("failed")
