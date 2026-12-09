@@ -161,6 +161,9 @@ object PodUi {
                             Spacer(Modifier.height(6.dp))
                             Ui.Words(s.title, 14, bold = true, lines = 2)
                             if (s.author.isNotBlank()) Ui.Words(s.author, 12, K.Soft)
+                            // Room under the words, so the tile's rounded corner can't cut the first letter of the last
+                            // line (seen in the screen pictures, 9 December 2026).
+                            Spacer(Modifier.height(6.dp))
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -494,8 +495,11 @@ object Front {
                 val away = kotlin.math.abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
                 // Laid out as the spec's Home picture (7 December 2026): the card's name and a chevron along the top; the
                 // cover on the left; on the right the name, who it is by, a yellow bar with its times, and the buttons.
+                // At least its usual height, taller when a long name needs it: words are never cut short (Kevin, 26
+                // November 2026), and a fixed height hid a long book's author and its play button (screen pictures,
+                // 9 December 2026).
                 Column(
-                    Modifier.fillMaxWidth().height(212.dp).graphicsLayer { scaleY = 1f - away * 0.08f; alpha = 1f - away * 0.35f }
+                    Modifier.fillMaxWidth().heightIn(min = 212.dp).graphicsLayer { scaleY = 1f - away * 0.08f; alpha = 1f - away * 0.35f }
                         .then(with(KueSettings) { Modifier.kueHero(look) }).clickable(onClickLabel = c.title, onClick = c.go)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -504,7 +508,7 @@ object Front {
                         Ui.Words(c.label, 16, bold = true, modifier = Modifier.weight(1f))
                         KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Accent, 2.2f)
                     }
-                    Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(132.dp).clip(RoundedCornerShape(12.dp)).background(K.Raised), contentAlignment = Alignment.Center) {
                             if (c.art != null) AsyncImage(model = c.art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             else KueSettings.Icon(c.icon, 60.dp, K.KueBlue, SongIcons.lineFor(c.icon, 1.6f))
