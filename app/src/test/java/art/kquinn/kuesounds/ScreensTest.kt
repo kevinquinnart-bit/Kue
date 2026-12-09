@@ -29,6 +29,9 @@ class ScreensTest {
 
     /** The picture being made: those named "long…" fill the library with very long names (9 December 2026). */
     @get:org.junit.Rule val test = org.junit.rules.TestName()
+    /** For pictures taken after a tap or two: the screen held by the test, so it can be tapped. */
+    @get:org.junit.Rule val compose = androidx.compose.ui.test.junit4.createComposeRule()
+
     private val long get() = test.methodName.startsWith("long")
 
     /** A made-up cover: a soft two-colour fade, saved as a picture file. */
@@ -225,4 +228,38 @@ class ScreensTest {
     @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setPrivacy() = settingsGroup("40-settings-privacy", "privacy|What leaves this phone")
     @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setHelp() = settingsGroup("41-settings-help", "help|Version and updates")
     @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setNotices() = settingsGroup("42-settings-notices", "notices|")
+
+    /** Something on screen with [t] as its words, its spoken name or its tap name. */
+    private fun named(t: String) = androidx.compose.ui.test.hasText(t) or androidx.compose.ui.test.hasContentDescription(t) or
+        androidx.compose.ui.test.SemanticsMatcher("tap name $t") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == t }
+
+    /** A picture after tapping [taps] in turn (9 December 2026): the menus and lists that open over a page. */
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    private fun tapped(name: String, pages: List<Screen>, vararg taps: String) {
+        Ui.startStack = pages
+        Front.Nav.want = null
+        compose.setContent { Ui.App(signedIn = true, signingIn = false, signInProblem = "", onSignIn = {}) }
+        compose.waitForIdle()
+        for (t in taps) {
+            compose.onAllNodes(named(t), useUnmergedTree = true)[0].performClickSafely()
+            compose.waitForIdle()
+        }
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.performClickSafely() {
+        runCatching { performClick() }.onFailure { println("screens: couldn't tap: " + it.message) }
+    }
+
+    private fun playSong() {
+        val t = Scanner.data.tracks.first()
+        Playing.forPictures(t.id, t.title, t.artist, t.album, t.durationMs, Scanner.artForTrack(t)?.let { android.net.Uri.fromFile(it) })
+    }
+
+    @Test fun tapPlayerMenu() { playSong(); tapped("51-player-menu", listOf(Screen.Home, Screen.NowPlaying), "More") }
+    @Test fun tapUpNext() { playSong(); tapped("52-up-next", listOf(Screen.Home, Screen.NowPlaying), "Queue") }
+    @Test fun tapSongInfo() { playSong(); tapped("53-song-info", listOf(Screen.Home, Screen.NowPlaying), "More", "Song info and edit") }
+    @Test fun tapSearch() = tapped("54-search", listOf(Screen.Home), "Search")
+    @Test fun tapTagSong() { playSong(); tapped("55-tag-song", listOf(Screen.Home, Screen.NowPlaying), "More", "Tag this song") }
+    @Test fun tapClip() = tapped("56-make-clip", listOf(Screen.Home, Screen.EpisodePage("ep30")), "Make a clip")
 }
