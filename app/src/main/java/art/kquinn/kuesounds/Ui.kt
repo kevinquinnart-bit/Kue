@@ -4866,7 +4866,9 @@ object Ui {
                 KueSlider(
                     value = value.toFloat(), valueRange = 0f..100f, steps = 9,
                     onValueChange = { v -> Sound.save(kind, set(v.toInt())) },
-                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Raised),
+                    // The empty part of the line darker than the panel, so it shows (it matched the panel and vanished:
+                    // screen pictures, 9 December 2026).
+                    colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Page.copy(alpha = 0.6f)),
                 )
             }
         }

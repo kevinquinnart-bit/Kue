@@ -565,12 +565,14 @@ object KueSettings {
      * 2026); the rest are an outline with soft words.
      */
     @Composable
-    fun SubChip(text: String, on: Boolean, look: Look, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    fun SubChip(text: String, on: Boolean, look: Look, modifier: Modifier = Modifier, tight: Boolean = false, onClick: () -> Unit) {
         Box(
             modifier.height(34.dp).clip(RoundedCornerShape(17.dp))
                 .background(if (on) look.cue else Color.Transparent)
                 .then(if (on) Modifier else Modifier.border(1.dp, look.raised, RoundedCornerShape(17.dp)))
-                .clickable(role = Role.Tab, onClickLabel = text, onClick = onClick).padding(horizontal = 14.dp),
+                // [tight]: little room either side, for a row of narrow chips such as the days of the week, where the
+                // usual room left "Mo" and "We" as "…" (screen pictures, 9 December 2026).
+                .clickable(role = Role.Tab, onClickLabel = text, onClick = onClick).padding(horizontal = if (tight) 2.dp else 14.dp),
             contentAlignment = Alignment.Center,
         ) { Say(text, 14, if (on) look.page else look.soft(), look, bold = on) }
     }

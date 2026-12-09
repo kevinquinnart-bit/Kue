@@ -3,6 +3,7 @@ package art.kquinn.kuesounds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -667,10 +668,12 @@ object ExtrasUi {
                     Ui.Words(c.title, 15, bold = true, lines = 2)
                     Ui.Words(c.show + " · " + Clips.clock(c.startMs) + " to " + Clips.clock(c.endMs), 12, K.Soft)
                     if (e == null) Ui.Words("This episode isn't in your podcasts any more, so the clip can't play.", 12, K.Soft, lines = 2)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (e != null) Box(Modifier.weight(1f)) { KueSettings.SubChip("Play", true, look) { Playing.playClip(e, c.startMs, c.endMs); go(Screen.NowPlaying) } }
-                        Box(Modifier.weight(1f)) { KueSettings.SubChip("Share", false, look) { Clips.share(ctx, c) } }
-                        if (e != null) Box(Modifier.weight(1f)) {
+                    // Each as wide as its word, sliding sideways if they don't fit: equal shares cut "Sound file" to
+                    // "Sound…" (screen pictures, 9 December 2026).
+                    Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (e != null) Box { KueSettings.SubChip("Play", true, look) { Playing.playClip(e, c.startMs, c.endMs); go(Screen.NowPlaying) } }
+                        Box { KueSettings.SubChip("Share", false, look) { Clips.share(ctx, c) } }
+                        if (e != null) Box {
                             KueSettings.SubChip(if (making == c.id) "Making…" else "Sound file", false, look) {
                                 if (making.isNotEmpty()) return@SubChip
                                 making = c.id
@@ -681,7 +684,7 @@ object ExtrasUi {
                                 }
                             }
                         }
-                        Box(Modifier.weight(1f)) { KueSettings.SubChip("Delete", false, look) { Clips.forget(c.id) } }
+                        Box { KueSettings.SubChip("Delete", false, look) { Clips.forget(c.id) } }
                     }
                 }
             }

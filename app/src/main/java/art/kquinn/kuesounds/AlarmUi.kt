@@ -63,7 +63,7 @@ object AlarmUi {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((i, d) in Alarm.dayNames.withIndex()) {
                     val on = s.days and (1 shl i) != 0
-                    KueSettings.SubChip(d.take(2), on, look, Modifier.weight(1f)) { save(Alarm.Plan(s.on, s.hour, s.minute, s.days xor (1 shl i), s.what, s.fade)) }
+                    KueSettings.SubChip(d.take(2), on, look, Modifier.weight(1f), tight = true) { save(Alarm.Plan(s.on, s.hour, s.minute, s.days xor (1 shl i), s.what, s.fade)) }
                 }
             }
             Ui.Words(Alarm.daysWords(s.days) + if (s.days == 0) ": goes off once, then turns itself off" else "", 13, K.Soft)
