@@ -87,13 +87,15 @@ jobs:
         continue-on-error: true
         run: ./gradlew :app:testDebugUnitTest -Pscreens --tests '*ScreensTest*' --stacktrace
 
+      # Kept as a download of their own (not the app's), so they can be looked at against the spec.
       - name: Keep the screen pictures
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: softprops/action-gh-release@v3
         with:
-          name: screens
-          path: |
-            app/build/outputs/roborazzi
-            app/build/reports/tests
-          if-no-files-found: warn
+          tag_name: kuesounds-screens
+          target_commitish: ${{ github.sha }}
+          name: KueSounds screen pictures (${{ env.VERSION_NAME }})
+          files: app/build/outputs/roborazzi/*.png
+          prerelease: true
+          make_latest: false
