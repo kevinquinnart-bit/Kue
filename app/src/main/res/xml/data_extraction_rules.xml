@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own backup of KuePhone's home screen and settings (Android 12 and newer), to the person's Google account
+     and when moving to a new phone. Widgets are set up again on the new phone: Android doesn't carry them over. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="layout.xml" />
+        <include domain="sharedpref" path="phone.xml" />
+        <include domain="sharedpref" path="kue-look.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="layout.xml" />
+        <include domain="sharedpref" path="phone.xml" />
+        <include domain="sharedpref" path="kue-look.xml" />
+    </device-transfer>
+</data-extraction-rules>

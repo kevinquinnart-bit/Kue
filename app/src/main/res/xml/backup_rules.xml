@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own backup of KuePhone's home screen and settings (Android 11 and older). -->
+<full-backup-content>
+    <include domain="sharedpref" path="layout.xml" />
+    <include domain="sharedpref" path="phone.xml" />
+    <include domain="sharedpref" path="kue-look.xml" />
+</full-backup-content>

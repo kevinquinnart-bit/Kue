@@ -1,0 +1,155 @@
+name: KuePhone
+
+# Every push to this branch: test, build, and put the app on the "kuephone" download.
+on:
+  push:
+    branches: [ kuephone ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kuephone-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_NAME: 0.1.${{ github.run_number }}
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The signing key is kept locked in the project. The password is in GitHub's hidden settings
+      # (KUE_SIGNING_KEY), so only these builds can unlock it.
+      - name: Unlock the signing key
+        env:
+          KUE_SIGNING_KEY: ${{ secrets.KUE_SIGNING_KEY }}
+        run: |
+          if [ -z "$KUE_SIGNING_KEY" ]; then echo "KUE_SIGNING_KEY is missing from the project's hidden settings"; exit 1; fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KUE_SIGNING_KEY -in app/signing/kuevault.jks.enc -out app/signing/kuevault.jks
+
+      - name: Test
+        run: |
+          chmod +x ./gradlew
+          # Tried twice: a download from Maven sometimes fails on the first go.
+          ./gradlew :app:testDirectDebugUnitTest --stacktrace > test.log 2>&1 || ./gradlew :app:testDirectDebugUnitTest --stacktrace > test.log 2>&1 || {
+            tail -40 test.log
+            # A compile error, as a note on the run, readable without signing in.
+            grep -E "^e: " test.log | head -40 | while IFS= read -r line; do echo "::error title=Compile::${line//%/%25}"; done
+            # Which tests failed, as notes on the run, readable without signing in.
+            for f in app/build/test-results/testDirectDebugUnitTest/*.xml; do
+              grep -q "<failure" "$f" || continue
+              python3 - "$f" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          for case in ET.parse(sys.argv[1]).getroot().iter("testcase"):
+              for fail in case.findall("failure"):
+                  text = (fail.get("message") or "")[:300].replace("\n", " ").replace("%", "%25")
+                  print("::error title=" + case.get("classname", "") + "." + case.get("name", "") + "::" + text)
+          PY
+            done
+            echo "::error title=Test::the tests didn't run to the end; see the log"
+            exit 1
+          }
+          # How many tests ran, by file, as one note on the run (proof they ran, readable without signing in).
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          parts = []
+          for f in sorted(glob.glob("app/build/test-results/testDirectDebugUnitTest/*.xml")):
+              r = ET.parse(f).getroot()
+              parts.append(r.get("name").split(".")[-1] + " " + r.get("tests") + " passed" if r.get("failures") == "0" and r.get("errors") == "0" else r.get("name") + " FAILED")
+          print("::notice title=Tests::" + ", ".join(parts))
+          PY
+
+      - name: Build
+        run: |
+          # The download (updates itself), and the Google Play version as the bundle the store takes.
+          # A compile error is shown as a note on the run, readable without signing in.
+          set +e
+          ./gradlew :app:assembleDirectRelease :app:bundlePlayRelease --stacktrace > build.log 2>&1
+          built=$?
+          set -e
+          tail -40 build.log
+          if [ "$built" != "0" ]; then
+            grep -E "^e: |What went wrong" -A3 build.log | head -60 | while IFS= read -r line; do echo "::error title=Build::${line//%/%25}"; done
+            exit 1
+          fi
+          mkdir -p dist
+          cp app/build/outputs/apk/direct/release/app-direct-universal-release.apk dist/KuePhone.apk
+          # Each kind of chip's own half, which updates download.
+          for abi in armeabi-v7a arm64-v8a; do cp app/build/outputs/apk/direct/release/app-direct-$abi-release.apk dist/KuePhone-$abi.apk; done
+          ls -l dist
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab dist/KuePhone-play.aab
+          printf 'KuePhone, version %s\n' "$VERSION_NAME" > dist/NOTES.md
+          # What the app reads each time it opens, to know whether a newer version is waiting.
+          printf 'code=%s\nname=%s\n' "$VERSION_CODE" "$VERSION_NAME" > dist/version.txt
+
+      # make_latest stays false: the TV's Downloader code for KueTV fetches the project's "latest" download,
+      # which must always be KueTV's.
+      # The app first, then version.txt, which tells phones a new version is there: sent together, version.txt
+      # could arrive first and a phone asking then would get the old app (seen on KueTV, 20 Nov 2026).
+      - name: Publish the app
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: kuephone
+          target_commitish: ${{ github.sha }}
+          name: KuePhone (${{ env.VERSION_NAME }})
+          files: |
+            dist/KuePhone.apk
+            dist/KuePhone-armeabi-v7a.apk
+            dist/KuePhone-arm64-v8a.apk
+            dist/KuePhone-play.aab
+          body_path: dist/NOTES.md
+          prerelease: false
+          make_latest: false
+
+      - name: Publish the version number
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: kuephone
+          target_commitish: ${{ github.sha }}
+          name: KuePhone (${{ env.VERSION_NAME }})
+          files: dist/version.txt
+          body_path: dist/NOTES.md
+          prerelease: false
+          make_latest: false
+
+      # The automatic checker (Kevin, 9 Dec 2026: tidy-up with proof). Counts the compiler's warnings and Android
+      # Lint's findings and shows the totals as one note on the run. It never stops the app being published.
+      - name: Check
+        continue-on-error: true
+        run: |
+          grep -E "^w: " build.log | sed 's#file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/##' > warnings.txt || true
+          ./gradlew :app:lintDirectRelease > lint.log 2>&1 || true
+          python3 - <<'PY'
+          import collections, os, xml.etree.ElementTree as ET
+          warns = open("warnings.txt").read().splitlines()
+          path = "app/build/reports/lint-results-directRelease.xml"
+          found = collections.Counter()
+          where = []
+          if os.path.exists(path):
+              for i in ET.parse(path).getroot().iter("issue"):
+                  found[(i.get("severity"), i.get("id"))] += 1
+                  loc = i.find("location")
+                  f = (loc.get("file") or "").split("/kuephone/")[-1] if loc is not None else ""
+                  where.append(f"{i.get('severity')} {i.get('id')} {f}:{loc.get('line') if loc is not None else ''} {i.get('message')}")
+          lint_total = sum(found.values()) if os.path.exists(path) else "not run"
+          top = ", ".join(f"{k[1]} {v}" for k, v in found.most_common(12))
+          print(f"::notice title=Checker::compiler warnings {len(warns)}; lint findings {lint_total}: {top}")
+          print("---- compiler warnings ----"); print("\n".join(warns))
+          print("---- lint findings ----"); print("\n".join(where))
+          PY
+          [ -f app/build/reports/lint-results-directRelease.xml ] || tail -30 lint.log

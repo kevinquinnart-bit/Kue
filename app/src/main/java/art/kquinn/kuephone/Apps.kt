@@ -1,0 +1,177 @@
+package art.kquinn.kuephone
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherActivityInfo
+import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
+import android.graphics.Rect
+import android.net.Uri
+import android.os.Process
+import android.os.UserHandle
+import android.os.UserManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+
+/** One app that can be opened: its key, the name shown, and what Android needs to open it. */
+data class AppEntry(
+    val key: String,
+    val label: String,
+    val pkg: String,
+    val component: ComponentName,
+    val user: UserHandle,
+    /** On the work profile or Private Space, not the person's own. */
+    val otherProfile: Boolean,
+    val installedAt: Long,
+)
+
+/**
+ * Every app on the phone that has an icon to open, read through Android's own launcher service (LauncherApps), the
+ * work profile included. Kept fresh as apps are put on, taken off or updated.
+ */
+object Apps {
+    var all by mutableStateOf<List<AppEntry>>(emptyList())
+        private set
+    var byKey by mutableStateOf<Map<String, AppEntry>>(emptyMap())
+        private set
+    var loaded by mutableStateOf(false)
+        private set
+
+    private val icons = ConcurrentHashMap<String, ImageBitmap>()
+    private val infos = ConcurrentHashMap<String, LauncherActivityInfo>()
+
+    fun keyOf(component: ComponentName, user: UserHandle, serial: Long, own: Boolean): String =
+        component.flattenToShortString() + if (own) "" else "@$serial"
+
+    private fun launcher(context: Context) = context.getSystemService(LauncherApps::class.java)
+
+    /** Reads every app again. Call off the main thread is not needed: it hops off itself. */
+    suspend fun load(context: Context) {
+        val app = context.applicationContext
+        val (list, found) = withContext(Dispatchers.IO) {
+            val la = launcher(app)
+            val um = app.getSystemService(UserManager::class.java)
+            val me = Process.myUserHandle()
+            val profiles = runCatching { um.userProfiles }.getOrDefault(listOf(me))
+            val found = HashMap<String, LauncherActivityInfo>()
+            val list = ArrayList<AppEntry>()
+            for (user in profiles) {
+                val serial = um.getSerialNumberForUser(user)
+                val acts = runCatching { la.getActivityList(null, user) }.getOrDefault(emptyList())
+                for (a in acts) {
+                    if (a.componentName.packageName == app.packageName) continue
+                    val key = keyOf(a.componentName, user, serial, user == me)
+                    found[key] = a
+                    list += AppEntry(
+                        key = key, label = Phone.renamed(key) ?: a.label.toString().trim(), pkg = a.componentName.packageName,
+                        component = a.componentName, user = user, otherProfile = user != me, installedAt = a.firstInstallTime,
+                    )
+                }
+            }
+            list.sortWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+            list to found
+        }
+        infos.clear()
+        infos.putAll(found)
+        // An updated app may have a new icon.
+        icons.keys.retainAll(found.keys)
+        all = list
+        byKey = list.associateBy { it.key }
+        loaded = true
+    }
+
+    /** An app changed (put on, updated, taken off): its old icon goes, then everything is read again. */
+    fun forget(pkg: String) {
+        icons.keys.removeAll { it.startsWith("$pkg/") }
+    }
+
+    /** The app's icon, drawn at [px] across, kept for quick drawing. Call off the main thread. */
+    fun icon(context: Context, key: String, px: Int): ImageBitmap? {
+        icons[key]?.let { if (it.width >= px) return it }
+        val info = infos[key] ?: return null
+        val d = runCatching { info.getBadgedIcon(context.resources.displayMetrics.densityDpi) }.getOrNull() ?: return null
+        val bmp = runCatching { d.toBitmap(px, px).asImageBitmap() }.getOrNull() ?: return null
+        icons[key] = bmp
+        return bmp
+    }
+
+    fun open(context: Context, entry: AppEntry, from: Rect? = null) {
+        Phone.opened(entry.key)
+        runCatching { launcher(context).startMainActivity(entry.component, entry.user, from, null) }
+            .onFailure {
+                Report.note("couldn't open " + entry.pkg + ": " + it.message)
+                Ui.say("Couldn't open " + entry.label)
+            }
+    }
+
+    /** The app's page in the phone's settings: permissions, storage, force stop. */
+    fun details(context: Context, entry: AppEntry) {
+        runCatching { launcher(context).startAppDetailsActivity(entry.component, entry.user, null, null) }
+    }
+
+    /** Asks Android to take the app off the phone. Android asks the person first. */
+    fun uninstall(context: Context, entry: AppEntry) {
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_DELETE, Uri.fromParts("package", entry.pkg, null))
+                    .putExtra(Intent.EXTRA_USER, entry.user)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure { Report.note("uninstall " + entry.pkg + ": " + it.message) }
+    }
+
+    /** Whether the app came with the phone and can't be taken off. */
+    fun builtIn(context: Context, entry: AppEntry): Boolean = runCatching {
+        val flags = context.packageManager.getApplicationInfo(entry.pkg, 0).flags
+        flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 && flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP == 0
+    }.getOrDefault(false)
+
+    /**
+     * The app's own shortcuts (WhatsApp's chats, Chrome's new tab), shown on a hold. Android gives them only to the
+     * phone's chosen home screen, so they show once KuePhone is that.
+     */
+    fun shortcuts(context: Context, entry: AppEntry): List<ShortcutInfo> {
+        val la = launcher(context)
+        if (!runCatching { la.hasShortcutHostPermission() }.getOrDefault(false)) return emptyList()
+        val q = LauncherApps.ShortcutQuery()
+            .setPackage(entry.pkg)
+            .setActivity(entry.component)
+            .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        return runCatching { la.getShortcuts(q, entry.user).orEmpty() }.getOrDefault(emptyList())
+            .filter { it.isEnabled }
+            .sortedWith(compareBy<ShortcutInfo> { if (it.isDynamic) 0 else 1 }.thenBy { it.rank })
+            .take(5)
+    }
+
+    fun shortcutIcon(context: Context, s: ShortcutInfo, px: Int): ImageBitmap? = runCatching {
+        launcher(context).getShortcutIconDrawable(s, context.resources.displayMetrics.densityDpi)?.toBitmap(px, px)?.asImageBitmap()
+    }.getOrNull()
+
+    fun openShortcut(context: Context, s: ShortcutInfo) {
+        runCatching { launcher(context).startShortcut(s, null, null) }
+            .onFailure { Report.note("shortcut " + s.`package` + ": " + it.message); Ui.say("Couldn't open that shortcut") }
+    }
+
+    /**
+     * The app the phone opens for [intent] (calls, texts, the web, the camera), as one on the home screen: used to
+     * fill the dock the first time KuePhone opens.
+     */
+    fun forIntent(context: Context, intent: Intent): AppEntry? {
+        val pkg = runCatching {
+            context.packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        }.getOrNull()
+        val chosen = pkg?.takeIf { it != "android" }?.let { p -> all.firstOrNull { it.pkg == p && !it.otherProfile } }
+        if (chosen != null) return chosen
+        // No single choice (Android would ask): the first app that can do it.
+        val any = runCatching { context.packageManager.queryIntentActivities(intent, 0).map { it.activityInfo.packageName } }.getOrDefault(emptyList())
+        return any.firstNotNullOfOrNull { p -> all.firstOrNull { it.pkg == p && !it.otherProfile } }
+    }
+}

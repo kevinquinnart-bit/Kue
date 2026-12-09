@@ -1,0 +1,434 @@
+package art.kquinn.kuephone
+
+import android.appwidget.AppWidgetProviderInfo
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
+ * middle, one cross), pulled down to close. Choices are icons with a short word under each, four to a row.
+ */
+object Sheets {
+    /** One choice in a sheet: its drawn icon, its short word, and what it does. */
+    class Tile(val icon: String, val word: String, val action: () -> Unit)
+
+    @Composable
+    fun Show(onAddWidget: (AppWidgetProviderInfo) -> Unit) {
+        val now = Nav.sheet
+        var last by remember { mutableStateOf<Sheet?>(null) }
+        if (now != null) last = now
+        val close = { Nav.sheet = null }
+        BackHandler(enabled = now != null) { close() }
+        // The dark wash behind: a tap on it closes the sheet.
+        AnimatedVisibility(visible = now != null, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { close() },
+            )
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            AnimatedVisibility(visible = now != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+                when (val s = now ?: last) {
+                    is Sheet.AppMenu -> AppMenu(s)
+                    is Sheet.FolderView -> FolderView(s.id)
+                    is Sheet.FolderMenu -> FolderMenu(s.id)
+                    is Sheet.WidgetMenu -> WidgetMenu(s.widgetId)
+                    Sheet.HomeMenu -> HomeMenu()
+                    Sheet.WidgetPicker -> WidgetPicker(onAddWidget)
+                    is Sheet.PickFolder -> PickFolder(s.key)
+                    is Sheet.Rename -> Rename(s)
+                    null -> {}
+                }
+            }
+        }
+    }
+
+    /** The sheet itself: the Kue header (pull it down to close), then [content]. */
+    @Composable
+    fun Frame(title: String, end: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+        var pulled by remember { mutableFloatStateOf(0f) }
+        val closeAt = with(LocalDensity.current) { 110.dp.toPx() }
+        val maxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.85f).dp
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = maxHeight)
+                .graphicsLayer { translationY = pulled }
+                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(K.Panel)
+                .border(1.dp, K.Edge, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                // Taps inside the sheet stay in it.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+                .navigationBarsPadding().imePadding(),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().draggable(
+                    orientation = Orientation.Vertical,
+                    state = rememberDraggableState { d -> pulled = (pulled + d).coerceAtLeast(0f) },
+                    onDragStopped = { v ->
+                        if (pulled > closeAt || v > 1500f) Nav.sheet = null
+                        pulled = 0f
+                    },
+                ),
+            ) {
+                Box(Modifier.fillMaxWidth().height(KueSettings.HANDLE_STRIP), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Soft.copy(alpha = 0.6f)))
+                }
+                Box(Modifier.fillMaxWidth().heightIn(min = KueSettings.TITLE_ROW).padding(start = 12.dp, end = 12.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Text(
+                        title, color = K.Ink, fontSize = KueSettings.TITLE_SP.sp, fontFamily = K.Poppins, fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 56.dp),
+                    )
+                    if (end != null) Box(Modifier.align(Alignment.CenterStart)) { end() }
+                    Box(Modifier.align(Alignment.CenterEnd)) { KueSettings.CloseButton(K.look) { Nav.sheet = null } }
+                }
+            }
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                content()
+            }
+        }
+    }
+
+    /** Choices as Kue boxes with an icon and a short word, at most four across, rows shared evenly. */
+    @Composable
+    fun Tiles(tiles: List<Tile>) {
+        if (tiles.isEmpty()) return
+        val rows = (tiles.size + 3) / 4
+        val per = (tiles.size + rows - 1) / rows
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (row in tiles.chunked(per)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+                    for (t in row) {
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 82.dp).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                                .clickable(role = Role.Button, onClickLabel = t.word, onClick = t.action).padding(vertical = 12.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            KueSettings.Icon(t.icon, 26.dp, K.Ink)
+                            Spacer(Modifier.height(6.dp))
+                            Words(t.word, 12, K.Ink, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), center = true)
+                        }
+                    }
+                    // A short last row keeps the same tile width, centred.
+                    repeat(per - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+
+    /** A row that goes somewhere: a picture or icon, words, and a chevron. */
+    @Composable
+    fun LinkRow(text: String, picture: @Composable () -> Unit, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            picture()
+            Spacer(Modifier.width(12.dp))
+            Words(text, 15, modifier = Modifier.weight(1f))
+            KueSettings.Icon(KueSettings.Icons.CHEVRON, 18.dp, K.Soft)
+        }
+    }
+
+    // ---- The sheets ---------------------------------------------------------------------------------------------
+
+    @Composable
+    private fun AppMenu(s: Sheet.AppMenu) {
+        val context = LocalContext.current
+        val entry = Apps.byKey[s.key]
+        if (entry == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
+        val layout = Store.layout
+        val onHome = layout.where(AppItem(s.key).id) != null
+        val shortcuts by produceState(emptyList<android.content.pm.ShortcutInfo>(), s.key) {
+            value = withContext(Dispatchers.IO) { Apps.shortcuts(context, entry) }
+        }
+        val builtIn = remember(entry.pkg) { Apps.builtIn(context, entry) }
+        Frame(entry.label) {
+            // The app's own shortcuts first (once KuePhone is the home screen, Android hands them over).
+            for (sc in shortcuts) androidx.compose.runtime.key(sc.id) {
+                val icon by produceState<ImageBitmap?>(null, sc.id) { value = withContext(Dispatchers.IO) { Apps.shortcutIcon(context, sc, 96) } }
+                LinkRow(sc.shortLabel?.toString() ?: sc.id, picture = {
+                    val bmp = icon
+                    if (bmp != null) Image(bmp, null, Modifier.size(32.dp)) else KueSettings.Icon(KueSettings.Icons.OPEN, 24.dp, K.KueBlue)
+                }) { Nav.sheet = null; Nav.drawer = false; Apps.openShortcut(context, sc) }
+            }
+            val tiles = ArrayList<Tile>()
+            if (s.folderId != null) tiles += Tile(KueSettings.Icons.BACK, "Take out") { Store.update { it.outOfFolder(s.key, s.folderId) }; Nav.sheet = null }
+            if (!layout.contains(s.key)) tiles += Tile(PhoneIcons.HOME_ADD, "Add to home") {
+                Store.update { it.addApp(s.key) }
+                Nav.sheet = null
+                Nav.drawer = false
+                Ui.say(entry.label + " is on the home screen")
+            }
+            if (onHome) tiles += Tile(KueSettings.Icons.CROSS, "Remove") { Store.update { it.remove(AppItem(s.key).id) }; Nav.sheet = null }
+            tiles += Tile(PhoneIcons.FOLDER, "Folder") { Nav.sheet = Sheet.PickFolder(s.key) }
+            tiles += Tile(KueSettings.Icons.EDIT, "Rename") { Nav.sheet = Sheet.Rename(key = s.key) }
+            if (s.fromDrawer) {
+                val hidden = s.key in Phone.hidden
+                tiles += Tile(if (hidden) PhoneIcons.SHOW else PhoneIcons.HIDE, if (hidden) "Show" else "Hide") {
+                    Phone.hide(s.key, !hidden)
+                    Nav.sheet = null
+                    Ui.say(if (hidden) entry.label + " shows in All apps again" else entry.label + " is hidden. Search still finds it.")
+                }
+            }
+            tiles += Tile(KueSettings.Icons.INFO, "App info") { Nav.sheet = null; Apps.details(context, entry) }
+            if (!builtIn) tiles += Tile(KueSettings.Icons.BIN, "Uninstall") { Nav.sheet = null; Apps.uninstall(context, entry) }
+            Tiles(tiles)
+        }
+    }
+
+    @Composable
+    private fun FolderView(id: String) {
+        val folder = Store.layout.folder(id)
+        if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
+        Frame(folder.name, end = { IconButton(KueSettings.Icons.EDIT, "Rename the folder") { Nav.sheet = Sheet.Rename(folderId = id) } }) {
+            for (row in folder.apps.chunked(4)) {
+                Row(Modifier.fillMaxWidth()) {
+                    for (k in row) androidx.compose.runtime.key(k) {
+                        Home.Cell(AppItem(k), null, 0, labels = true, modifier = Modifier.weight(1f), inFolder = id, onOpened = { Nav.sheet = null })
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            Words("Drag an app onto this folder on the home screen to add it.", 13, K.Soft)
+        }
+    }
+
+    @Composable
+    private fun FolderMenu(id: String) {
+        val folder = Store.layout.folder(id)
+        if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
+        Frame(folder.name) {
+            Tiles(
+                listOf(
+                    Tile(PhoneIcons.FOLDER, "Open") { Nav.sheet = Sheet.FolderView(id) },
+                    Tile(KueSettings.Icons.EDIT, "Rename") { Nav.sheet = Sheet.Rename(folderId = id) },
+                    Tile(PhoneIcons.APART, "Take apart") { Store.update { it.takeApart(id) }; Nav.sheet = null },
+                    Tile(KueSettings.Icons.CROSS, "Remove") {
+                        Store.update { it.remove(id) }
+                        Nav.sheet = null
+                        Ui.say(folder.name + " taken off the home screen. Its apps are still in All apps.")
+                    },
+                ),
+            )
+        }
+    }
+
+    @Composable
+    private fun WidgetMenu(widgetId: Int) {
+        val context = LocalContext.current
+        val info = remember(widgetId) { Widgets.info(widgetId) }
+        val name = info?.loadLabel(context.packageManager) ?: "Widget"
+        val slot = Store.layout.widgets.firstOrNull { it.widgetId == widgetId }
+        Frame(name) {
+            if (slot != null) Words("Height " + slot.heightDp + " · tap Taller or Shorter to size it", 13, K.Soft)
+            Tiles(
+                listOf(
+                    Tile(PhoneIcons.TALLER, "Taller") { Store.update { it.resizeWidget(widgetId, 1) } },
+                    Tile(PhoneIcons.SHORTER, "Shorter") { Store.update { it.resizeWidget(widgetId, -1) } },
+                    Tile(PhoneIcons.UP, "Move up") { Store.update { it.moveWidget(widgetId, -1) } },
+                    Tile(PhoneIcons.DOWN, "Move down") { Store.update { it.moveWidget(widgetId, 1) } },
+                    Tile(KueSettings.Icons.BIN, "Remove") {
+                        Widgets.delete(widgetId)
+                        Store.update { it.removeWidget(widgetId) }
+                        Nav.sheet = null
+                    },
+                ),
+            )
+        }
+    }
+
+    @Composable
+    private fun HomeMenu() {
+        val context = LocalContext.current
+        Frame("Home screen") {
+            Tiles(
+                listOf(
+                    Tile(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },
+                    Tile(PhoneIcons.WALLPAPER, "Wallpaper") {
+                        Nav.sheet = null
+                        runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    },
+                    Tile(PhoneIcons.APPS, "All apps") { Nav.sheet = null; Nav.drawer = true },
+                    Tile(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = null; Nav.settings = true },
+                ),
+            )
+        }
+    }
+
+    /** Every widget on the phone, by app: tap an app to see its widgets, tap a widget to put it on. */
+    @Composable
+    private fun WidgetPicker(onAddWidget: (AppWidgetProviderInfo) -> Unit) {
+        val context = LocalContext.current
+        val offers by produceState<List<Widgets.Offer>?>(null) { value = withContext(Dispatchers.IO) { Widgets.offers(context) } }
+        var openApp by remember { mutableStateOf<String?>(null) }
+        Frame("Add a widget") {
+            val list = offers
+            when {
+                list == null -> Working("Finding widgets")
+                list.isEmpty() -> Words("No app on this phone offers a widget.", 14, K.Soft)
+                else -> list.forEach { offer ->
+                    val open = openApp == offer.pkg
+                    LinkRow(offer.app + " · " + offer.widgets.size, picture = {
+                        val entry = Apps.all.firstOrNull { it.pkg == offer.pkg && !it.otherProfile }
+                        if (entry != null) AppIcon(entry.key, 32.dp) else KueSettings.Icon(PhoneIcons.WIDGET, 24.dp, K.KueBlue)
+                    }) { openApp = if (open) null else offer.pkg }
+                    if (open) for (w in offer.widgets) WidgetChoice(w) { Nav.sheet = null; onAddWidget(w) }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun WidgetChoice(info: AppWidgetProviderInfo, onPick: () -> Unit) {
+        val context = LocalContext.current
+        val density = context.resources.displayMetrics.densityDpi
+        val preview by produceState<ImageBitmap?>(null, info.provider) {
+            value = withContext(Dispatchers.IO) {
+                runCatching {
+                    val d = info.loadPreviewImage(context, density) ?: info.loadIcon(context, density)
+                    val w = d.intrinsicWidth.coerceIn(1, 900)
+                    val h = d.intrinsicHeight.coerceIn(1, 900)
+                    d.toBitmap(w, h).asImageBitmap()
+                }.getOrNull()
+            }
+        }
+        val dp = context.resources.displayMetrics.density
+        val cells = if (android.os.Build.VERSION.SDK_INT >= 31 && info.targetCellWidth > 0) "${info.targetCellWidth} × ${info.targetCellHeight}"
+        else "${(info.minWidth / dp / 70).toInt().coerceAtLeast(1)} × ${(info.minHeight / dp / 70).toInt().coerceAtLeast(1)}"
+        Column(
+            Modifier.fillMaxWidth().padding(start = 18.dp).clip(RoundedCornerShape(16.dp)).background(K.Raised.copy(alpha = 0.5f))
+                .border(1.dp, K.Edge, RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onPick).padding(12.dp),
+        ) {
+            preview?.let { Image(it, null, Modifier.fillMaxWidth().heightIn(max = 160.dp), contentScale = ContentScale.Fit) }
+            Spacer(Modifier.height(6.dp))
+            Words(info.loadLabel(context.packageManager) + " · " + cells, 14)
+        }
+    }
+
+    @Composable
+    private fun PickFolder(key: String) {
+        val layout = Store.layout
+        val folders = (layout.home + layout.dock).filterIsInstance<FolderItem>()
+        val name = Apps.byKey[key]?.label ?: ""
+        Frame("Put $name in a folder") {
+            for (f in folders) {
+                LinkRow(f.name + " · " + f.apps.size, picture = { FolderIcon(f, 34.dp) }) {
+                    Store.update { it.addToFolder(key, f.id) }
+                    Nav.sheet = null
+                    Ui.say("$name is in ${f.name}")
+                }
+            }
+            LinkRow("New folder", picture = { KueSettings.Icon(KueSettings.Icons.PLUS, 26.dp, K.Accent) }) {
+                val id = Store.newId()
+                Store.update { it.newFolder(key, id, "Folder") }
+                Nav.sheet = Sheet.Rename(folderId = id)
+            }
+        }
+    }
+
+    @Composable
+    private fun Rename(s: Sheet.Rename) {
+        val scope = rememberCoroutineScope()
+        val context = LocalContext.current
+        val start = s.folderId?.let { Store.layout.folder(it)?.name } ?: s.key?.let { Apps.byKey[it]?.label } ?: ""
+        var text by remember(s) { mutableStateOf(start) }
+        val asks = remember { FocusRequester() }
+        LaunchedEffect(s) { runCatching { asks.requestFocus() } }
+        val save = {
+            if (s.folderId != null) Store.update { it.renameFolder(s.folderId, text) }
+            if (s.key != null) {
+                Phone.rename(s.key, text)
+                scope.launch { Apps.load(context) }
+            }
+            Nav.sheet = null
+        }
+        Frame(if (s.folderId != null) "Name the folder" else "Rename") {
+            BasicTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                textStyle = TextStyle(color = K.Ink, fontSize = 17.sp, fontFamily = K.Poppins),
+                cursorBrush = SolidColor(K.Accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { save() }),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(K.Raised)
+                    .border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 14.dp).focusRequester(asks),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (s.key != null && Phone.renamed(s.key) != null) Button("Its own name", modifier = Modifier.weight(1f)) {
+                    Phone.rename(s.key, null)
+                    scope.launch { Apps.load(context) }
+                    Nav.sheet = null
+                }
+                Button("Save", main = true, modifier = Modifier.weight(1f)) { save() }
+            }
+        }
+    }
+}

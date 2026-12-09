@@ -1,0 +1,334 @@
+package art.kquinn.kuephone
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * What is on the home screen (v1, 9 December 2026), kept apart from Android so it can be tested on a computer:
+ * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
+ *
+ * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
+ * ([Apps.keyOf]): the same app is only ever in one place on the home screen or dock.
+ */
+
+/** Something in the grid or the dock: an app, or a folder of apps. */
+sealed class Item {
+    abstract val id: String
+}
+
+/** One app, by its key. */
+data class AppItem(val key: String) : Item() {
+    override val id: String get() = "app:$key"
+}
+
+/** A folder: its own id, the name the person gave it, and its apps in order. */
+data class FolderItem(override val id: String, val name: String, val apps: List<String>) : Item()
+
+/** An Android widget: Android's own number for it, and how tall it is drawn. */
+data class WidgetSlot(val widgetId: Int, val heightDp: Int)
+
+/** The two places an app or folder can sit. */
+enum class Zone { HOME, DOCK }
+
+data class Layout(
+    val widgets: List<WidgetSlot> = emptyList(),
+    val home: List<Item> = emptyList(),
+    val dock: List<Item> = emptyList(),
+) {
+    companion object {
+        /** The dock holds five, as on Kevin's phone. */
+        const val DOCK_MAX = 5
+        const val WIDGET_MIN_DP = 60
+        const val WIDGET_MAX_DP = 640
+        const val WIDGET_STEP_DP = 40
+
+        /** Reads a layout saved by [toJson]. Null when there is nothing readable. */
+        fun fromJson(text: String?): Layout? {
+            if (text.isNullOrBlank()) return null
+            return runCatching {
+                val o = JSONObject(text)
+                fun items(name: String): List<Item> {
+                    val a = o.optJSONArray(name) ?: return emptyList()
+                    return (0 until a.length()).mapNotNull { i ->
+                        val x = a.getJSONObject(i)
+                        when (x.optString("t")) {
+                            "app" -> AppItem(x.getString("k"))
+                            "folder" -> {
+                                val apps = x.optJSONArray("a") ?: JSONArray()
+                                FolderItem(x.getString("id"), x.optString("n", "Folder"), (0 until apps.length()).map { apps.getString(it) })
+                            }
+                            else -> null
+                        }
+                    }
+                }
+                val w = o.optJSONArray("widgets") ?: JSONArray()
+                Layout(
+                    widgets = (0 until w.length()).map { val x = w.getJSONObject(it); WidgetSlot(x.getInt("id"), x.optInt("h", 160)) },
+                    home = items("home"),
+                    dock = items("dock").take(DOCK_MAX),
+                )
+            }.getOrNull()
+        }
+
+        private fun itemJson(item: Item): JSONObject = when (item) {
+            is AppItem -> JSONObject().put("t", "app").put("k", item.key)
+            is FolderItem -> JSONObject().put("t", "folder").put("id", item.id).put("n", item.name).put("a", JSONArray(item.apps))
+        }
+    }
+
+    fun toJson(): String = JSONObject()
+        .put("v", 1)
+        .put("widgets", JSONArray(widgets.map { JSONObject().put("id", it.widgetId).put("h", it.heightDp) }))
+        .put("home", JSONArray(home.map { itemJson(it) }))
+        .put("dock", JSONArray(dock.map { itemJson(it) }))
+        .toString()
+
+    // ---- Finding things -----------------------------------------------------------------------------------------
+
+    fun list(zone: Zone): List<Item> = if (zone == Zone.HOME) home else dock
+
+    private fun with(zone: Zone, items: List<Item>): Layout = if (zone == Zone.HOME) copy(home = items) else copy(dock = items)
+
+    /** Where the item with [id] sits: its zone and place. Null when it isn't in the grid or the dock. */
+    fun where(id: String): Pair<Zone, Int>? {
+        for (zone in Zone.entries) {
+            val at = list(zone).indexOfFirst { it.id == id }
+            if (at >= 0) return zone to at
+        }
+        return null
+    }
+
+    fun item(id: String): Item? = (home + dock).firstOrNull { it.id == id }
+
+    fun folder(id: String): FolderItem? = item(id) as? FolderItem
+
+    /** Every app key anywhere on the home screen: in the grid, the dock and inside folders. */
+    fun keys(): Set<String> = (home + dock).flatMap { if (it is FolderItem) it.apps else listOf((it as AppItem).key) }.toSet()
+
+    fun contains(key: String): Boolean = key in keys()
+
+    // ---- Moving ------------------------------------------------------------------------------------------------
+
+    /** Takes the item with [id] out of the grid or dock (its apps stay on the phone). */
+    fun remove(id: String): Layout = copy(home = home.filter { it.id != id }, dock = dock.filter { it.id != id })
+
+    /**
+     * Moves the item with [id] to [index] in [zone], or puts [newItem] there when it isn't on the home screen yet
+     * (dragged out of All apps). A full dock swaps: the item that was at the place goes back where the moved one
+     * came from (or to the end of the grid when it came from All apps).
+     */
+    fun move(id: String, zone: Zone, index: Int, newItem: Item? = null): Layout {
+        val from = where(id)
+        val moving = from?.let { list(it.first)[it.second] } ?: newItem ?: return this
+        // An app already sitting inside a folder isn't put down a second time.
+        if (from == null && moving is AppItem && contains(moving.key)) return this
+        var next = remove(id)
+        val target = next.list(zone).toMutableList()
+        if (zone == Zone.DOCK && target.size >= DOCK_MAX) {
+            val swapAt = index.coerceIn(0, target.size - 1)
+            val pushed = target.removeAt(swapAt)
+            target.add(swapAt, moving)
+            next = next.with(zone, target)
+            val back = from?.takeIf { it.first == Zone.HOME }
+            val home = next.home.toMutableList()
+            home.add((back?.second ?: home.size).coerceIn(0, home.size), pushed)
+            return next.copy(home = home)
+        }
+        target.add(index.coerceIn(0, target.size), moving)
+        return next.with(zone, target)
+    }
+
+    /**
+     * Drops the item with [dragId] (or [newItem] from All apps) on the item [targetId]: an app on an app makes a
+     * folder of the two where the target was; an app on a folder goes into it; a folder on anything just takes the
+     * target's place.
+     */
+    fun dropOnto(dragId: String, targetId: String, folderId: String, newItem: Item? = null): Layout {
+        if (dragId == targetId) return this
+        val dragged = item(dragId) ?: newItem ?: return this
+        val (zone, at) = where(targetId) ?: return this
+        val target = list(zone)[at]
+        if (dragged !is AppItem) return move(dragId, zone, at, newItem)
+        if (item(dragId) == null && contains(dragged.key)) return this
+        return when (target) {
+            is FolderItem -> {
+                val inside = if (dragged.key in target.apps) target.apps else target.apps + dragged.key
+                replace(targetId, target.copy(apps = inside)).remove(dragId)
+            }
+            is AppItem -> {
+                val made = FolderItem(folderId, "Folder", listOf(target.key, dragged.key))
+                replace(targetId, made).remove(dragId)
+            }
+        }
+    }
+
+    /** Puts [item] where the item with [id] is. */
+    fun replace(id: String, item: Item): Layout =
+        copy(home = home.map { if (it.id == id) item else it }, dock = dock.map { if (it.id == id) item else it })
+
+    /** Puts the app [key] at the end of the grid, unless it is already somewhere on the home screen. */
+    fun addApp(key: String): Layout = if (contains(key)) this else copy(home = home + AppItem(key))
+
+    // ---- Folders -----------------------------------------------------------------------------------------------
+
+    /** Adds the app [key] to the folder [folderId], taking it out of the grid or dock if it was there. */
+    fun addToFolder(key: String, folderId: String): Layout {
+        val f = folder(folderId) ?: return this
+        if (key in f.apps) return this
+        val without = takeOut(key)
+        val folderNow = without.folder(folderId) ?: return this
+        return without.replace(folderId, folderNow.copy(apps = folderNow.apps + key))
+    }
+
+    /** Makes a new folder called [name] holding [key], where the app was (or at the end of the grid). */
+    fun newFolder(key: String, folderId: String, name: String): Layout {
+        val made = FolderItem(folderId, name.ifBlank { "Folder" }, listOf(key))
+        val at = where(AppItem(key).id)
+        return if (at != null) replace(AppItem(key).id, made) else takeOut(key).copy(home = takeOut(key).home + made)
+    }
+
+    fun renameFolder(folderId: String, name: String): Layout {
+        val f = folder(folderId) ?: return this
+        return replace(folderId, f.copy(name = name.trim().ifBlank { f.name }))
+    }
+
+    /** Takes [key] out of the folder [folderId] and puts it in the grid just after the folder. */
+    fun outOfFolder(key: String, folderId: String): Layout {
+        val f = folder(folderId) ?: return this
+        if (key !in f.apps) return this
+        val (zone, at) = where(folderId) ?: return this
+        val left = f.apps - key
+        val items = list(zone).toMutableList()
+        items[at] = f.copy(apps = left)
+        var next = with(zone, items)
+        val home = next.home.toMutableList()
+        val after = if (zone == Zone.HOME) at + 1 else home.size
+        home.add(after.coerceIn(0, home.size), AppItem(key))
+        next = next.copy(home = home)
+        return next.tidyFolders()
+    }
+
+    /** Opens the folder up: its apps go into the grid where the folder was. */
+    fun takeApart(folderId: String): Layout {
+        val f = folder(folderId) ?: return this
+        val (zone, at) = where(folderId) ?: return this
+        val apps = f.apps.map { AppItem(it) }
+        if (zone == Zone.HOME) {
+            val home = home.toMutableList()
+            home.removeAt(at)
+            home.addAll(at, apps)
+            return copy(home = home)
+        }
+        return copy(dock = dock.filter { it.id != folderId }, home = home + apps)
+    }
+
+    /** Takes the app [key] off the home screen wherever it is: grid, dock or inside a folder. */
+    fun takeOut(key: String): Layout {
+        val gone = { list: List<Item> ->
+            list.mapNotNull {
+                when (it) {
+                    is AppItem -> if (it.key == key) null else it
+                    is FolderItem -> it.copy(apps = it.apps - key)
+                }
+            }
+        }
+        return copy(home = gone(home), dock = gone(dock)).tidyFolders()
+    }
+
+    /** A folder left with one app becomes that app; an empty folder goes. */
+    fun tidyFolders(): Layout {
+        val tidy = { list: List<Item> ->
+            list.mapNotNull {
+                if (it is FolderItem) when (it.apps.size) {
+                    0 -> null
+                    1 -> AppItem(it.apps[0])
+                    else -> it
+                } else it
+            }
+        }
+        return copy(home = tidy(home), dock = tidy(dock))
+    }
+
+    /** Takes off every app that is no longer on the phone ([installed] holds the keys that are). */
+    fun prune(installed: Set<String>): Layout {
+        val keep = { list: List<Item> ->
+            list.mapNotNull {
+                when (it) {
+                    is AppItem -> if (it.key in installed) it else null
+                    is FolderItem -> it.copy(apps = it.apps.filter { k -> k in installed })
+                }
+            }
+        }
+        return copy(home = keep(home), dock = keep(dock)).tidyFolders()
+    }
+
+    // ---- Widgets -----------------------------------------------------------------------------------------------
+
+    fun addWidget(slot: WidgetSlot): Layout =
+        if (widgets.any { it.widgetId == slot.widgetId }) this else copy(widgets = widgets + slot.copy(heightDp = slot.heightDp.coerceIn(WIDGET_MIN_DP, WIDGET_MAX_DP)))
+
+    fun removeWidget(widgetId: Int): Layout = copy(widgets = widgets.filter { it.widgetId != widgetId })
+
+    /** Makes the widget taller ([steps] above 0) or shorter, a step at a time, within the limits. */
+    fun resizeWidget(widgetId: Int, steps: Int): Layout = copy(
+        widgets = widgets.map {
+            if (it.widgetId == widgetId) it.copy(heightDp = (it.heightDp + steps * WIDGET_STEP_DP).coerceIn(WIDGET_MIN_DP, WIDGET_MAX_DP)) else it
+        },
+    )
+
+    /** Moves the widget up (-1) or down (+1) among the widgets. */
+    fun moveWidget(widgetId: Int, by: Int): Layout {
+        val at = widgets.indexOfFirst { it.widgetId == widgetId }
+        if (at < 0) return this
+        val to = (at + by).coerceIn(0, widgets.size - 1)
+        if (to == at) return this
+        val list = widgets.toMutableList()
+        val w = list.removeAt(at)
+        list.add(to, w)
+        return copy(widgets = list)
+    }
+}
+
+/** The apps in All apps, grouped under their first letter (anything not A to Z under "#"), in A to Z order. */
+object Alphabet {
+    fun letterOf(label: String): String {
+        val c = label.trim().firstOrNull()?.uppercaseChar() ?: return "#"
+        // Letters with accents go under their plain letter (É under E).
+        val plain = java.text.Normalizer.normalize(c.toString(), java.text.Normalizer.Form.NFD).firstOrNull() ?: c
+        return if (plain in 'A'..'Z') plain.toString() else "#"
+    }
+
+    fun <T> group(items: List<T>, label: (T) -> String): List<Pair<String, List<T>>> {
+        val sorted = items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { label(it) })
+        val groups = sorted.groupBy { letterOf(label(it)) }
+        return groups.keys.sortedWith(compareBy<String> { it == "#" }.thenBy { it }).map { it to groups.getValue(it) }
+    }
+
+    /**
+     * Whether [label] matches what was typed: any word starting with it ("tube" finds "YouTube" only by the whole
+     * name containing it), the name containing it, or the first letters of the words ("bbc w" style: "bw").
+     */
+    fun matches(label: String, typed: String): Boolean {
+        val t = typed.trim().lowercase()
+        if (t.isEmpty()) return true
+        val l = label.lowercase()
+        if (l.contains(t)) return true
+        val initials = l.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.joinToString("") { it.take(1) }
+        return t.length >= 2 && !t.contains(' ') && initials.startsWith(t)
+    }
+
+    /** Best matches first: names starting with what was typed, then words starting with it, then the rest. */
+    fun <T> search(items: List<T>, typed: String, label: (T) -> String): List<T> {
+        val t = typed.trim().lowercase()
+        return items.filter { matches(label(it), t) }.sortedWith(
+            compareBy<T> {
+                val l = label(it).lowercase()
+                when {
+                    l.startsWith(t) -> 0
+                    l.split(' ').any { w -> w.startsWith(t) } -> 1
+                    else -> 2
+                }
+            }.thenBy(String.CASE_INSENSITIVE_ORDER) { label(it) },
+        )
+    }
+}
