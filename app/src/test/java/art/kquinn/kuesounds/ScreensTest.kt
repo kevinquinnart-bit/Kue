@@ -207,4 +207,22 @@ class ScreensTest {
         Ui.settingsAt = "app|Playback"
         picture("29-playback-settings", listOf(Screen.Home, Screen.Settings))
     }
+
+    // The rest of the sounds, a mix with layers, and every Settings group opened (9 December 2026).
+    @Test fun relax() = picture("31-relax", listOf(Screen.Home, Screen.Relax("relax")))
+    @Test fun focus() = picture("32-focus", listOf(Screen.Home, Screen.Relax("focus")))
+    @Test fun meditate() = picture("33-meditate", listOf(Screen.Home, Screen.Relax("meditate")))
+    @Config(qualifiers = "w412dp-h1600dp-xxhdpi") @Test fun mixLayers() {
+        Relax.saveMix("Stormy night", mapOf("rain" to 0.8f, "wind" to 0.4f, "brown" to 0.25f), mapOf("rain" to -0.4f, "wind" to 0.6f))
+        picture("34-mix-layers", listOf(Screen.Home, Screen.RelaxMix("sleep", "Stormy night")))
+    }
+    private fun settingsGroup(name: String, at: String) { Ui.settingsAt = at; picture(name, listOf(Screen.Home, Screen.Settings)) }
+    @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setAccount() = settingsGroup("35-settings-account", "account|Where things come from")
+    @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setLook() = settingsGroup("36-settings-look", "look|")
+    @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setLibrary() = settingsGroup("37-settings-library", "app|Library tools")
+    @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setSync() = settingsGroup("38-settings-sync", "app|Sync and downloads")
+    @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setBackup() = settingsGroup("39-settings-backup", "backup|Backup")
+    @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setPrivacy() = settingsGroup("40-settings-privacy", "privacy|What leaves this phone")
+    @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setHelp() = settingsGroup("41-settings-help", "help|Version and updates")
+    @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun setNotices() = settingsGroup("42-settings-notices", "notices|")
 }
