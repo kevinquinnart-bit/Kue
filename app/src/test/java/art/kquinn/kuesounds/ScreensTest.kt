@@ -183,4 +183,28 @@ class ScreensTest {
     @Config(fontScale = 1.3f) @Test fun bigSettings() = picture("B8-settings", listOf(Screen.Home, Screen.Settings))
     @Config(fontScale = 1.3f) @Test fun bigShow() = picture("B9-show", listOf(Screen.Home, Screen.ShowPage("feed1")))
     @Config(fontScale = 1.3f) @Test fun bigStats() = picture("B10-stats", listOf(Screen.Home, Screen.Stats))
+
+    // More pages, some drawn tall so a whole Settings section shows (9 December 2026).
+    @Test fun artist() = picture("21-artist", listOf(Screen.Home, Screen.ArtistPage("Northern Skies")))
+    @Test fun episode() = picture("22-episode", listOf(Screen.Home, Screen.EpisodePage("ep30")))
+    @Test fun findPodcast() = picture("23-find-podcast", listOf(Screen.Home, Screen.PodcastFind))
+    @Test fun clips() {
+        Clips.save(Clips.Clip("c1", "ep30", 600_000, 630_000, "Episode 40: The quiet we carry", "Off The Record", System.currentTimeMillis()))
+        picture("24-clips", listOf(Screen.Home, Screen.Clips))
+    }
+    @Test fun smartEpisodes() {
+        SmartLists.save(SmartLists.List("s1", "Not heard yet", listOf(SmartLists.Rule("notPlayed", "")), false, "newest", 100, "episodes"))
+        picture("25-smart-episodes", listOf(Screen.Home, Screen.SmartList("s1")))
+    }
+    @Test fun wakeUp() = picture("26-wake-up", listOf(Screen.Home, Screen.WakeUp))
+    @Test fun car() = picture("27-car", listOf(Screen.Home, Screen.Car))
+    @Config(qualifiers = "w412dp-h2400dp-xxhdpi") @Test fun soundProfiles() {
+        Sound.change(Sound.Kind.MUSIC) { it.copy(eqOn = true, parametric = true, peaks = listOf(Sound.Peak(80, 4f, 1.5f), Sound.Peak(1_000, -3f, 1f), Sound.Peak(8_000, 5f, 2f))) }
+        Ui.settingsAt = "app|Sound profiles"
+        picture("28-sound-profiles", listOf(Screen.Home, Screen.Settings))
+    }
+    @Config(qualifiers = "w412dp-h2000dp-xxhdpi") @Test fun playbackSettings() {
+        Ui.settingsAt = "app|Playback"
+        picture("29-playback-settings", listOf(Screen.Home, Screen.Settings))
+    }
 }
