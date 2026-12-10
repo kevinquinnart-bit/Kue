@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v14, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * The home screen (v15, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
  * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
  * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -95,6 +95,9 @@ object Home {
     /** The pages as last drawn, for the home screen menu (Add page, Remove page). */
     var spans: List<Paging.Span> = emptyList()
         private set
+    /** The lighter band behind the dots line and the dock, edge to edge (dock look 3). */
+    val band: Color get() = Color.White.copy(alpha = 0.08f)
+
     /** The one flat line above the dock: page dots and the All apps bar side by side (Kevin: "make flat"). */
     private val DOTS = 14.dp
 
@@ -257,7 +260,8 @@ object Home {
                     }
                     // One flat line: the page dots (the feed's is a small square), then the yellow All apps bar beside them.
                     Row(
-                        Modifier.fillMaxWidth().height(DOTS).clickable(role = Role.Button, onClickLabel = "All apps") { Nav.drawer = true },
+                        Modifier.fillMaxWidth().then(if (Phone.dockStyle == 3) Modifier.background(band) else Modifier).height(DOTS)
+                            .clickable(role = Role.Button, onClickLabel = "All apps") { Nav.drawer = true },
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (Phone.pageDots && total > 1) {
@@ -438,7 +442,7 @@ object Home {
         val far = with(LocalDensity.current) { 50.dp.toPx() }
         // The dock's strip: Kue dark blue to start with; clear; or the wallpaper's own colour.
         val strip = when (Phone.dockStyle) {
-            1 -> Color.Transparent
+            1, 3 -> Color.Transparent
             2 -> if (Phone.wallColour != 0L) Color(Phone.wallColour.toInt()).copy(alpha = 0.75f) else K.Page.copy(alpha = Phone.panelAlpha)
             else -> K.Page.copy(alpha = Phone.panelAlpha)
         }
@@ -448,7 +452,7 @@ object Home {
         // While something is being dragged, both rows show so an app can be dropped into either.
         val showRows = if (hidesRow && !Nav.dockOpen && Drags.now == null) 1 else Phone.dockRows
         Column(
-            Modifier.fillMaxWidth()
+            Modifier.fillMaxWidth().then(if (Phone.dockStyle == 3) Modifier.background(band) else Modifier)
                 .draggable(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { d -> pulled += d },
@@ -468,7 +472,7 @@ object Home {
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 6.dp).clip(RoundedCornerShape(26.dp))
-                    .background(strip).then(if (Phone.dockStyle == 1) Modifier else Modifier.border(1.dp, K.Edge.copy(alpha = 0.35f), RoundedCornerShape(26.dp)))
+                    .background(strip).then(if (Phone.dockStyle == 1 || Phone.dockStyle == 3) Modifier else Modifier.border(1.dp, K.Edge.copy(alpha = 0.35f), RoundedCornerShape(26.dp)))
                     .heightIn(min = (iconDp + 20).dp)
                     .onGloballyPositioned { Drags.dockArea = it.boundsInRoot() }.padding(vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -728,6 +732,16 @@ object Home {
                 }
             } else {
                 WidgetView(slot.widgetId, info, widthDp, slot.heightDp, drags = !Phone.layoutLocked) { Nav.sheet = Sheet.WidgetMenu(slot.widgetId) }
+            }
+            // While an app or folder is being dragged every widget shows its outline and name, so a widget that draws
+            // nothing (and so looks like empty space that won't take an icon) can be seen.
+            if (Drags.now != null && !resizing) {
+                Box(Modifier.fillMaxSize().border(1.dp, K.Accent.copy(alpha = 0.6f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.TopStart) {
+                    Words(
+                        if (slot.widgetId == KueCard.ID) "Kue card" else info?.loadLabel(LocalContext.current.packageManager)?.toString() ?: "Widget",
+                        11, K.Accent, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
             if (resizing) {
                 val handle = K.Accent

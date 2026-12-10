@@ -525,6 +525,38 @@ object Sheets {
         val feed = forKey == Feed.KEY
         Frame(if (forKey == null) "Add a widget" else if (feed) "Add a widget to the feed" else "Pop-up widget for " + Apps.labelOf(forKey)) {
             if (forKey != null && !feed) Words("Swipe up on the app's icon and this widget pops up over the home screen.", 13, K.Soft)
+            // What is on the screens now, each with where it is: tap to be taken there, or take it off (Kevin, 10 December
+            // 2026, on the Kue card: "Not there + how to turn off?").
+            if (forKey == null || feed) {
+                val placed = Store.layout.widgets
+                if (placed.isNotEmpty()) {
+                    Words("On your screens", 13, K.Soft)
+                    for (w in placed) {
+                        val wname = if (w.widgetId == KueCard.ID) "Kue card" else Widgets.info(w.widgetId)?.loadLabel(context.packageManager)?.toString() ?: "A widget whose app has gone"
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 56.dp).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                                .clickable(role = Role.Button, onClickLabel = "Show") {
+                                    Nav.home()
+                                    Nav.goToPage = if (w.page == Layout.FEED_PAGE) -1 else if (w.page == Layout.DOCK_PAGE) null else w.page
+                                    Ui.say(wname + " is " + KueCard.where(w.page))
+                                }.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Words(wname, 15)
+                                Words(KueCard.where(w.page).replaceFirstChar { it.uppercase() } + " · " + w.heightDp + " high", 12, K.Soft)
+                            }
+                            IconButton(KueSettings.Icons.BIN, "Take $wname off") {
+                                Widgets.delete(w.widgetId)
+                                Store.update { it.removeWidget(w.widgetId) }
+                                Report.note("widget taken off from the list: " + (if (w.widgetId == KueCard.ID) "Kue card" else "#" + w.widgetId) + " " + KueCard.where(w.page) + " " + w.heightDp + " dp")
+                                Ui.say(wname + " taken off")
+                            }
+                        }
+                    }
+                    Words("Add a widget", 13, K.Soft)
+                }
+            }
             // KuePhone's own card first: time, weather, calendar and steps.
             if (forKey == null || feed) {
                 val have = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID }

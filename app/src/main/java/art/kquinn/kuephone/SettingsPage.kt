@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v8, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v9, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -142,7 +142,7 @@ object SettingsPage {
                         KueSettings.Note("Or hold an empty spot on the home screen.", look)
                     }
                     KueSettings.Section("Dock", sectionOpen("app|Dock"), look, { flip("app|Dock") }, note = Phone.dockColumns.toString() + " × " + Phone.dockRows) {
-                        KueSettings.Choices("Look", listOf("Kue dark", "Clear", "Wallpaper colour"), Phone.dockStyle, look) { Phone.chooseDockStyle(it) }
+                        KueSettings.Choices("Look", listOf("Kue dark", "Clear", "Wallpaper colour", "Lighter band"), Phone.dockStyle, look) { Phone.chooseDockStyle(it) }
                         KueSettings.Choices("Apps across", listOf("4", "5", "6", "7"), Phone.dockColumns - 4, look) { Phone.chooseDockColumns(it + 4) }
                         KueSettings.Choices("Rows", listOf("1", "2"), Phone.dockRows - 1, look) { Phone.chooseDockRows(it + 1) }
                         if (Phone.dockRows == 2) KueSettings.Toggle("Swipe up to show the second row", "Off: both rows always show.", Phone.dockExpand, look) { Phone.chooseDockExpand(it) }

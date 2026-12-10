@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v9, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v10, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -55,7 +55,8 @@ object Phone {
     var iconShape by mutableIntStateOf(1)
         private set
     /** The dock: 0 dark strip, 1 clear, 2 in the wallpaper's own colour. */
-    var dockStyle by mutableIntStateOf(1)
+    /** The dock's look: 0 Kue dark strip, 1 clear, 2 the wallpaper's colour, 3 a lighter band edge to edge. */
+    var dockStyle by mutableIntStateOf(3)
         private set
     /** All apps: 0 A to Z, 1 in the same kinds as the folders. */
     var drawerMode by mutableIntStateOf(0)
@@ -244,7 +245,12 @@ object Phone {
         layoutLocked = p.getBoolean("layoutLocked", false)
         iconPack = p.getString("iconPack", null)
         iconShape = p.getInt("iconShape", 1).coerceIn(0, IconLook.SHAPES.size - 1)
-        dockStyle = p.getInt("dockStyle", 1).coerceIn(0, 2)
+        dockStyle = p.getInt("dockStyle", 3).coerceIn(0, 3)
+        // Kevin's screenshot, 10 December 2026: the dock and the line above it in a "different shade". Put on once.
+        if (!p.getBoolean("dockBand", false)) {
+            if (dockStyle == 1) dockStyle = 3
+            p.edit().putBoolean("dockBand", true).putInt("dockStyle", dockStyle).apply()
+        }
         drawerMode = p.getInt("drawerMode", 0).coerceIn(0, 1)
         frequentRow = p.getBoolean("frequentRow", true)
         contactsSearch = p.getBoolean("contactsSearch", true)
@@ -343,7 +349,7 @@ object Phone {
     fun chooseDots(on: Boolean) { dots = on; save { putBoolean("dots", on) } }
     fun chooseDotStyle(n: Int) { dotStyle = n.coerceIn(0, 1); save { putInt("dotStyle", dotStyle) } }
     fun chooseLayoutLocked(on: Boolean) { layoutLocked = on; save { putBoolean("layoutLocked", on) } }
-    fun chooseDockStyle(n: Int) { dockStyle = n.coerceIn(0, 2); save { putInt("dockStyle", dockStyle) } }
+    fun chooseDockStyle(n: Int) { dockStyle = n.coerceIn(0, 3); save { putInt("dockStyle", dockStyle) } }
     fun chooseDrawerMode(n: Int) { drawerMode = n.coerceIn(0, 1); save { putInt("drawerMode", drawerMode) } }
     fun chooseFrequentRow(on: Boolean) { frequentRow = on; save { putBoolean("frequentRow", on) } }
     fun chooseContactsSearch(on: Boolean) { contactsSearch = on; save { putBoolean("contactsSearch", on) } }
