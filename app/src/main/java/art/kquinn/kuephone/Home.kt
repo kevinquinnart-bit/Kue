@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v22, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v23, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -577,7 +577,8 @@ object Home {
         val counted = Phone.dots && item.keysIn().any { countFor(it) > 0 }
         Column(
             modifier
-                .zIndex(if (counted) 1f else 0f)
+                // Counted icons above uncounted ones; of two counted, the left one on top.
+                .zIndex(if (counted) 1000f - index else 0f)
                 .then(if (zone != null) Modifier.onGloballyPositioned { Drags.cells[item.id] = CellPlace(zone, index, it.boundsInRoot(), spot = spot) } else Modifier)
                 .then(if (inFolder != null && item is AppItem) Modifier.onGloballyPositioned { Drags.folderCells[item.key] = it.boundsInRoot() } else Modifier)
                 .holdAndDrag(
@@ -619,7 +620,9 @@ object Home {
                     is PageBreak, is Gap -> {}
                 }
                 val count = if (!Phone.dots) 0 else item.keysIn().sumOf { countFor(it) }
-                if (count > 0) Badge(count, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp))
+                // Inside the icon's own corner (Kevin, 10 December 2026: dock numbers "still covered": two counted folders
+                // side by side, the right one was drawn over the left one's number, which stuck out past its icon).
+                if (count > 0) Badge(count, Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = (-3).dp))
                 if (fromDrawer && item is AppItem) Apps.byKey[item.key]?.takeIf { Phone.isNew(it) }?.let {
                     Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(CircleShape).background(K.KueBlue).border(2.dp, K.Page, CircleShape))
                 }
