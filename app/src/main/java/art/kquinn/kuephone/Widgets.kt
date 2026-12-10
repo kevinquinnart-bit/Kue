@@ -16,7 +16,7 @@ import kotlin.math.abs
 /**
  * Android widgets on the home screen (BBC Weather, the clock, the battery, and the Kue apps' own as they get them):
  * KuePhone is their "host", asks Android for each one's number, and shows it. A hold on a widget opens its menu; a hold
- * and drag moves it; Fit to content measures it (v3, 10 December 2026).
+ * and drag moves it; Fit to content measures it (v4, 10 December 2026).
  */
 object Widgets {
     private const val HOST_ID = 4711
@@ -70,21 +70,41 @@ object Widgets {
     val views = HashMap<Int, java.lang.ref.WeakReference<android.view.View>>()
 
     /**
-     * How tall the widget's own content is at its width, in dp (Kevin, 10 December 2026: "adjust padding + allow minimal"
-     * on BBC Weather, which drew far less than the room it was given). Null when it can't be told.
+     * How tall the widget's own content is, in dp (Kevin, 10 December 2026: "adjust padding + allow minimal", then "the
+     * BBC widget still won't allow icons below it"). First the bottom of the lowest thing it draws (text, pictures, a
+     * panel with its own background), as laid out now; when that fills the whole box, how tall it asks to be at its
+     * width. The numbers go into the report. Null when it can't be told.
      */
     fun contentHeightDp(id: Int): Int? = runCatching {
         val v = views[id]?.get() as? android.view.ViewGroup ?: return null
-        val child = v.getChildAt(0) ?: return null
+        val density = v.resources.displayMetrics.density
+        val box = v.height
+        if (box <= 0 || v.childCount == 0) return null
+        var lowest = 0
+        fun walk(x: android.view.View, top: Int, outer: Boolean) {
+            if (x.visibility != android.view.View.VISIBLE || x.height == 0 || x.width == 0) return
+            val t = top + x.top
+            if (x is android.view.ViewGroup && x.childCount > 0) {
+                if (!outer && x.background != null) lowest = maxOf(lowest, t + x.height)
+                for (i in 0 until x.childCount) walk(x.getChildAt(i), t, false)
+            } else lowest = maxOf(lowest, t + x.height)
+        }
+        for (i in 0 until v.childCount) walk(v.getChildAt(i), 0, true)
+        val child = v.getChildAt(0)
         val w = v.width - v.paddingLeft - v.paddingRight
-        if (w <= 0) return null
-        child.measure(
-            android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
-            android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED),
-        )
-        val px = child.measuredHeight + v.paddingTop + v.paddingBottom
-        v.requestLayout()
-        if (px <= 0) null else Math.round(px / v.resources.displayMetrics.density)
+        var measured = 0
+        if (child != null && w > 0) {
+            child.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED),
+            )
+            measured = child.measuredHeight + v.paddingTop + v.paddingBottom
+            v.requestLayout()
+        }
+        val px = if (lowest in 1 until box - 4) lowest + v.paddingBottom else measured
+        val dp = Math.round(px / density) + 2
+        Report.note("fit widget $id: drawn ${Math.round(lowest / density)} dp, asks ${Math.round(measured / density)} dp, box ${Math.round(box / density)} dp → $dp dp")
+        if (px <= 0) null else dp
     }.getOrNull()
 
     fun delete(id: Int) {
