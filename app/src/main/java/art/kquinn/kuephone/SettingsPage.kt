@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v12, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v13, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -183,11 +183,14 @@ object SettingsPage {
                         val cals by androidx.compose.runtime.produceState(emptyList<Feed.Cal>(), Nav.resumes) {
                             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Feed.calendars(context) }
                         }
+                        val counts by androidx.compose.runtime.produceState(emptyMap<Long, Int>(), Nav.resumes) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Feed.countsByCalendar(context) }
+                        }
                         if (cals.isNotEmpty()) {
                             KueSettings.GroupLabel("Calendars it reads", look)
                             for (c in cals) KueSettings.Toggle(
                                 c.name.ifEmpty { "Calendar" },
-                                c.account + (if (!c.syncs) " · not syncing to this phone" else "") + (if (!c.visible) " · hidden in the Calendar app" else ""),
+                                c.account + " · " + (counts[c.id] ?: 0) + " today and tomorrow" + (if (!c.syncs) " · not syncing to this phone" else "") + (if (!c.visible) " · hidden in the Calendar app" else ""),
                                 c.id.toString() !in Phone.hiddenCalendars, look,
                             ) { on -> Phone.chooseCalendarShown(c.id, on) }
                         } else KueSettings.Note(if (Feed.calendarAllowed(context)) "No calendars on this phone. Add your Google account's calendar in the phone's Settings › Accounts." else "Calendar not allowed yet: allow it on the feed.", look)

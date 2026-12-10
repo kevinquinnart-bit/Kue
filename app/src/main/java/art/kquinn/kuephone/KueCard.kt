@@ -75,7 +75,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v13, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v14, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -375,10 +375,18 @@ object KueCard {
                             Words(if (Feed.calendarAllowed(context)) "Nothing on the calendar today or tomorrow" else "Calendar: allow it on the feed", 15, K.Soft)
                             // Which Google accounts' calendars this phone holds, so a missing entry's account can be seen
                             // (Kevin: "My diary Google calendar entry for later today is not showing").
+                            // One short line: how many calendars, how many syncing, how many entries Android holds for today and
+                            // tomorrow; the full list, account by account, is in Settings › Kue card.
                             val reading by produceState("", Nav.resumes) {
                                 value = withContext(Dispatchers.IO) {
                                     val cals = Feed.calendars(context).filter { it.id.toString() !in Phone.hiddenCalendars }
-                                    if (cals.isEmpty()) "No calendars on this phone yet" else "Reading " + cals.map { it.account }.distinct().joinToString(", ")
+                                    val counts = Feed.countsByCalendar(context)
+                                    when {
+                                        Feed.calendarProblem.isNotEmpty() -> "Couldn't read the calendar: " + Feed.calendarProblem
+                                        cals.isEmpty() -> "No calendars on this phone yet"
+                                        else -> "Reading " + cals.size + " calendars (" + cals.count { it.syncs } + " syncing), " + counts.values.sum() +
+                                            " entries today and tomorrow. Each one: Settings › Kue card."
+                                    }
                                 }
                             }
                             if (reading.isNotEmpty() && Feed.calendarAllowed(context)) Words(reading, 11, K.Soft)

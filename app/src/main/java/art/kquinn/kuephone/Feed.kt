@@ -55,7 +55,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The feed (v5, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
+ * The feed (v6, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
  * the order the person chose: widgets, the calendar, to do, sticky notes, most used apps, recently opened apps and
  * screen time. Edit feed (top right) switches cards on and off and changes their order.
  */
@@ -179,6 +179,23 @@ object Feed {
         out
     }.getOrElse { Report.note("calendars: " + it.message); emptyList() }
 
+    /** Why the calendar last couldn't be read ("" when it could), shown on the Kue card. */
+    var calendarProblem by androidx.compose.runtime.mutableStateOf("")
+        private set
+
+    /** How many entries each calendar (Android's number) has today and tomorrow, all of them (no limit). */
+    fun countsByCalendar(context: Context): Map<Long, Int> = if (!calendarAllowed(context)) emptyMap() else runCatching {
+        val today = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+        val b = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        ContentUris.appendId(b, today)
+        ContentUris.appendId(b, today + 2L * 24 * 60 * 60 * 1000)
+        val out = HashMap<Long, Int>()
+        context.contentResolver.query(b.build(), arrayOf(CalendarContract.Instances.CALENDAR_ID), null, null, null)?.use { c ->
+            while (c.moveToNext()) out[c.getLong(0)] = (out[c.getLong(0)] ?: 0) + 1
+        }
+        out
+    }.getOrElse { calendarProblem = it.message ?: it.toString(); emptyMap() }
+
     /** An all-day event's day: Android keeps it at midnight UTC. */
     private fun dayOfAllDay(begin: Long): String =
         java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.UK).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(begin))
@@ -264,8 +281,9 @@ object Feed {
                 out += Event(c.getLong(0), c.getString(1) ?: "(No title)", c.getLong(2), c.getInt(3) == 1, c.getString(4) ?: "", c.getLong(5))
             }
         }
+        calendarProblem = ""
         out
-    }.getOrElse { Report.note("calendar: " + it.message); emptyList() }
+    }.getOrElse { calendarProblem = it.message ?: it.toString(); Report.note("calendar: " + it.message); emptyList() }
 
     @Composable
     private fun TodoCard() {
