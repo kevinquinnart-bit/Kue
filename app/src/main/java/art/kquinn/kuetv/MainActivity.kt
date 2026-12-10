@@ -248,6 +248,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         Screen.visible = false
         SoundFocus.drop(this)
+        // A waiting update goes on now, on a phone where Android allows it without asking (as every Kue app).
+        if (!isChangingConfigurations) Updates.installIfReady(applicationContext)
     }
 
     // Leaving KueTV (Home) while something plays: it carries on in a small picture in the corner, where the device allows.

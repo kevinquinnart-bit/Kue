@@ -292,6 +292,31 @@ object Updates {
         true
     }.getOrDefault(false)
 
+    /**
+     * Whether updates can now go on without asking (a phone on Android 12 or newer, once KueTV has put one update on
+     * itself). The same test as every other Kue app. A TV's installer always asks.
+     */
+    fun quiet(context: Context): Boolean {
+        if (isTv(context) || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !mayInstall(context)) return false
+        val installer = runCatching { context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName }.getOrNull()
+        return installer == context.packageName
+    }
+
+    /**
+     * KueTV left on a phone: a waiting update goes on now, out of sight, as in every Kue app (Kevin, 10 December 2026:
+     * "auto find updates and install" ... "Have them perform all the same way where possible"). Not while something
+     * plays in the corner picture. On a TV the offer's Install stays, as the TV's installer always asks.
+     */
+    fun installIfReady(context: Context) {
+        if (inInstaller <= 0 || Pip.inPip || !quiet(context)) return
+        val app = context.applicationContext
+        Thread({
+            val went = runCatching { KueUpdate.putOn(app, UpdateReceiver::class.java) }.getOrDefault(false)
+            if (went) inInstaller = 0
+            Report.note("Updates", if (went) "KueTV left: update put on by itself" else "KueTV left: the update couldn't go on by itself")
+        }, "kuetv-update").start()
+    }
+
     /** Takes down the offer on screen (a newer version is being fetched in its place). */
     fun dropOffer() { offer = null }
 
@@ -425,9 +450,10 @@ object Reopen {
         if (BuildConfig.VERSION_CODE >= prefs.getInt("build", 0)) prefs.edit().remove("at").remove("build").apply()
         val ago = if (at == 0L) -1L else (System.currentTimeMillis() - at) / 1000
         Report.note("Updates", "update on (Android said so); handed over " + (if (ago < 0) "not by KueTV" else "$ago seconds ago"))
+        // On a phone: the same notice as every Kue app, "KueTV 0.1.x is on, tap to open" (Kevin, 30 November 2026),
+        // after every update, including one that went on by itself (Kevin, 10 December 2026).
+        if (!isTv(context)) { notice(context, byHand = at != 0L && System.currentTimeMillis() - at <= WITHIN_MS); return }
         if (at == 0L || System.currentTimeMillis() - at > WITHIN_MS) return
-        // On a phone: the same notice as KueSounds and KueVault, "KueTV 0.1.x is on, tap to open" (Kevin, 30 November 2026).
-        if (!isTv(context)) { notice(context); return }
         Report.note("Updates", "update on: opening KueTV again")
         opened = true
         open(context)
@@ -443,7 +469,7 @@ object Reopen {
     }
 
     /** The "is on" notice in the pull-down, the same in every Kue app: the app's logo, its new version, a tap opens it. */
-    private fun notice(context: Context) {
+    private fun notice(context: Context, byHand: Boolean) {
         val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(android.app.NotificationChannel("updates", "Updates", android.app.NotificationManager.IMPORTANCE_HIGH))
@@ -467,7 +493,8 @@ object Reopen {
             .setContentText("Tap to open KueTV.")
             .setContentIntent(tap)
             .setAutoCancel(true)
-            .setTimeoutAfter(WITHIN_MS)
+            // After Install pressed it goes after 20 minutes; after an update that went on by itself it stays until seen.
+            .setTimeoutAfter(if (byHand) WITHIN_MS else 0L)
             .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
             .build()
         runCatching { manager.notify(4242, n) }.onFailure { Report.note("Updates", "update on, but the notice couldn't show: " + it.message) }
