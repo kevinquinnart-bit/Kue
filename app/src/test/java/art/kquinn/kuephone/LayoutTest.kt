@@ -229,5 +229,28 @@ class LayoutTest {
         val p = Layout(home = listOf(AppItem("a"), Gap("g1"), PageBreak("p"), AppItem("b"))).trimGaps()
         assertEquals(listOf("app:a", "p", "app:b"), p.home.map { it.id })
     }
-}
 
+    @Test
+    fun theDockKeepsAppsExactlyWhereTheyArePut() {
+        fun keys(l: Layout) = l.dock.map { if (it is AppItem) it.key else "_" }
+        // Into an empty slot further along: empty places fill the way, and the home screen keeps an empty place.
+        val l = Layout(home = apps("h", "z"), dock = apps("a", "b"))
+        val one = l.placeInDock("app:h", 4, dockMax = 5)
+        assertEquals(listOf("a", "b", "_", "_", "h"), keys(one))
+        assertEquals(listOf("_", "z"), one.home.map { if (it is AppItem) it.key else "_" })
+        // Moved along the dock: where it was is left empty, nothing else shifts.
+        val two = one.placeInDock("app:a", 2, dockMax = 5)
+        assertEquals(listOf("_", "b", "a", "_", "h"), keys(two))
+        // Onto an app: in before it, and the nearest empty place after closes up.
+        val three = two.placeInDock("app:z", 1, dockMax = 5)
+        assertEquals(listOf("_", "z", "b", "a", "h"), keys(three))
+        // A full dock takes no more.
+        val full = Layout(home = apps("x"), dock = apps("1", "2", "3", "4", "5"))
+        assertEquals(full, full.placeInDock("app:x", 2, dockMax = 5))
+        // Empty places at the dock's end go; the last app moved out leaves nothing behind.
+        val end = Layout(dock = apps("a", "b")).placeAt("app:b", 0)
+        assertEquals(listOf("a"), keys(end))
+        // Kept when saved.
+        assertEquals(keys(two), keys(Layout.fromJson(two.toJson())!!))
+    }
+}

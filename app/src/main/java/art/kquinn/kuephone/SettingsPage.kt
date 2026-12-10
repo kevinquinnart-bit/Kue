@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v6, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v7, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -118,10 +118,10 @@ object SettingsPage {
                     KueSettings.Section("Home screen", sectionOpen("app|Home screen"), look, { flip("app|Home screen") }, note = if (Nav.isHome) "" else "Not chosen yet") {
                         if (Nav.isHome) KueSettings.Fact("Home screen", "KuePhone", look)
                         else Button("Make KuePhone your home screen", main = true, modifier = Modifier.fillMaxWidth(), onClick = { Host.chooseHome() })
-                        KueSettings.Choices("Apps across", listOf("3", "4", "5", "6", "7", "8"), Phone.columns - 3, look) { Phone.chooseColumns(it + 3) }
+                        KueSettings.Choices("Apps across", listOf("3", "4", "5", "6"), Phone.columns - 3, look) { Phone.chooseColumns(it + 3) }
                         KueSettings.Scale("Icon size", 7, Phone.iconStep, look) { Phone.chooseIconStep(it) }
                         KueSettings.Choices("Room between rows", listOf("Tight", "Normal", "Roomy"), Phone.rowGap, look) { Phone.chooseRowGap(it) }
-                        KueSettings.Choices("Rows on a page", listOf("Fit", "4", "5", "6", "7", "8"), if (Phone.rows == 0) 0 else (Phone.rows - 3).coerceIn(1, 5), look) {
+                        KueSettings.Choices("Rows on a page", listOf("Fit", "4", "5", "6", "7", "8", "9", "10"), if (Phone.rows == 0) 0 else (Phone.rows - 3).coerceIn(1, 7), look) {
                             Phone.chooseRows(if (it == 0) 0 else it + 3)
                         }
                         KueSettings.Choices("Size of names", listOf("Small", "Medium", "Large"), Phone.labelSize, look) { Phone.chooseLabelSize(it) }

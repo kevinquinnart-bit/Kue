@@ -103,7 +103,7 @@ sealed class Sheet {
     data class AddWeb(val address: String = "") : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v8, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v9, 10 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -228,6 +228,12 @@ object Drags {
     fun cancel() { now = null }
 
     /** The finger has lifted: the icon goes where it was let go. */
+    private fun intoDock(id: String, at: Int, newItem: Item?) {
+        val next = Store.layout.placeInDock(id, at, newItem, Phone.dockMax)
+        if (next == Store.layout) Ui.say("The dock is full. Take one out first, or add a second row in Settings.")
+        else Store.update { next }
+    }
+
     fun drop() {
         val d = now ?: return
         now = null
@@ -274,25 +280,32 @@ object Drags {
                 Store.update { it.placeAt(id, place.index, place.pad, newItem) }
                 return
             }
+            // The same in the dock (Kevin: "allow free movement").
+            if (place.zone == Zone.DOCK && (place.gap || targetId.startsWith("dslot:"))) {
+                intoDock(id, place.index, newItem)
+                return
+            }
             val b = place.bounds
             val middle = Rect(b.left + b.width * 0.22f, b.top + b.height * 0.12f, b.right - b.width * 0.22f, b.bottom - b.height * 0.25f)
             if (d.item is AppItem && middle.contains(at)) {
                 Store.update { it.dropOnto(id, targetId, Store.newId(), newItem) }
                 return
             }
-            var index = place.index + if (at.x > b.center.x) 1 else 0
+            val index = place.index + if (at.x > b.center.x) 1 else 0
             if (place.zone == Zone.HOME) {
                 // Onto an app or folder: it goes in beside it; where it came from stays empty.
                 Store.update { it.placeAt(id, index, 0, newItem) }
                 return
             }
-            val from = Store.layout.where(id)
-            if (from != null && from.first == place.zone && from.second < index) index -= 1
-            Store.update { it.moveToDock(id, index, newItem, Phone.dockMax) }
+            // Beside something in the dock: in at that place; where it came from is left empty, so nothing shifts.
+            intoDock(id, index, newItem)
             return
         }
         when {
-            dockArea.contains(at) -> Store.update { it.moveToDock(id, Int.MAX_VALUE, newItem, Phone.dockMax) }
+            dockArea.contains(at) -> {
+                val dock = Store.layout.dock
+                intoDock(id, dock.indexOfFirst { it is Gap }.takeIf { it >= 0 } ?: dock.size, newItem)
+            }
             homeArea.contains(at) -> Store.update { it.placeAt(id, pageEnd, 0, newItem) }
         }
     }

@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v7, 10 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v8, 10 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -397,11 +397,45 @@ data class Layout(
 
     // ---- Places on the page ----------------------------------------------------------------------------------------
 
-    /** Takes [id] off: on the home screen an empty place is left (so nothing after it moves); in the dock it just goes. */
+    /** Takes [id] off, leaving an empty place on the home screen or in the dock, so nothing after it moves. */
     fun leaveGap(id: String, gapId: String = newGap()): Layout {
         val i = home.indexOfFirst { it.id == id }
-        if (i < 0) return remove(id)
-        return copy(home = home.toMutableList().also { it[i] = Gap(gapId) }).trimGaps()
+        if (i >= 0) return copy(home = home.toMutableList().also { it[i] = Gap(gapId) }).trimGaps()
+        val j = dock.indexOfFirst { it.id == id }
+        if (j >= 0) return copy(dock = dock.toMutableList().also { it[j] = Gap(gapId) }).trimGaps()
+        return remove(id)
+    }
+
+    /**
+     * Puts [id] (or [newItem], dragged out of All apps) into place [at] of the dock, exactly there (Kevin, 10 December
+     * 2026, on the dock: "allow free movement"). An empty place there is filled. Onto something, it goes in before it
+     * and the nearest empty place after (or else before) closes up; with no empty place the dock is full and nothing
+     * changes. Where it came from is left empty, on the home screen or in the dock.
+     */
+    fun placeInDock(id: String, at: Int, newItem: Item? = null, dockMax: Int = DOCK_MAX): Layout {
+        val from = where(id)
+        val moving = from?.let { list(it.first)[it.second] } ?: newItem ?: return this
+        if (moving is PageBreak || moving is Gap) return this
+        if (from == null && moving is AppItem && contains(moving.key)) return this
+        val h = home.toMutableList()
+        val d = dock.toMutableList()
+        if (from != null) {
+            if (from.first == Zone.HOME) h[from.second] = Gap(newGap()) else d[from.second] = Gap(newGap())
+        }
+        val spot = at.coerceIn(0, (dockMax - 1).coerceAtLeast(0))
+        while (d.size < spot) d.add(Gap(newGap()))
+        if (spot < d.size && d[spot] is Gap) d[spot] = moving
+        else {
+            d.add(spot, moving)
+            if (d.count { it !is Gap } > dockMax) return this
+            if (d.size > dockMax) {
+                val after = (spot + 1 until d.size).firstOrNull { d[it] is Gap }
+                val before = (spot - 1 downTo 0).firstOrNull { d[it] is Gap }
+                val close = after ?: before ?: return this
+                d.removeAt(close)
+            }
+        }
+        return copy(home = h, dock = d).trimGaps()
     }
 
     /**
@@ -414,9 +448,9 @@ data class Layout(
         val moving = from?.let { list(it.first)[it.second] } ?: newItem ?: return this
         if (from == null && moving is AppItem && contains(moving.key)) return this
         val h = home.toMutableList()
-        var d = dock
+        val d = dock.toMutableList()
         if (from != null) {
-            if (from.first == Zone.HOME) h[from.second] = Gap(newGap()) else d = dock.filterIndexed { i, _ -> i != from.second }
+            if (from.first == Zone.HOME) h[from.second] = Gap(newGap()) else d[from.second] = Gap(newGap())
         }
         var i = at.coerceIn(0, h.size)
         repeat(pad.coerceAtLeast(0)) { h.add(i, Gap(newGap())); i++ }
@@ -442,7 +476,10 @@ data class Layout(
             if (h[i] is Gap && (i == h.size - 1 || h[i + 1] is PageBreak)) h.removeAt(i)
             i--
         }
-        return if (h.size == home.size) this else copy(home = h)
+        // The dock: empty places at its end go.
+        val d = dock.toMutableList()
+        while (d.isNotEmpty() && d.last() is Gap) d.removeAt(d.size - 1)
+        return if (h.size == home.size && d.size == dock.size) this else copy(home = h, dock = d)
     }
 
     // ---- Moving several at once ----------------------------------------------------------------------------------
@@ -458,7 +495,13 @@ data class Layout(
         val now = list(zone)
         val before = now.take(index.coerceIn(0, now.size)).count { it.id in set }
         val target = now.filter { it.id !in set }.toMutableList()
-        if (zone == Zone.DOCK && target.size + moving.size > dockMax) return this
+        if (zone == Zone.DOCK && target.count { it !is Gap } + moving.size > dockMax) return this
+        // Empty places in the dock make room, from the end.
+        while (zone == Zone.DOCK && target.size + moving.size > dockMax) {
+            val g = target.indexOfLast { it is Gap }
+            if (g < 0) break
+            target.removeAt(g)
+        }
         target.addAll((index - before).coerceIn(0, target.size), moving)
         val other = if (zone == Zone.HOME) Zone.DOCK else Zone.HOME
         return with(zone, target).with(other, list(other).filter { it.id !in set })

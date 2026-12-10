@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v11, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * The home screen (v12, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
  * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
  * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -89,7 +89,8 @@ object Home {
     /** The pages as last drawn, for the home screen menu (Add page, Remove page). */
     var spans: List<Paging.Span> = emptyList()
         private set
-    private val DOTS = 18.dp
+    /** The one flat line above the dock: page dots and the All apps bar side by side (Kevin: "make flat"). */
+    private val DOTS = 14.dp
 
     @Composable
     fun Screen() {
@@ -141,8 +142,9 @@ object Home {
                 // How many apps and folders fit on page n: fewer where widgets sit on it.
                 val capacity = { n: Int ->
                     val w = Paging.widgetHeight(layout.widgets.filter { it.page == n }, Phone.widgetGapDp).dp
-                    val top = if (n == 0) banner + searchBar else 0.dp
-                    ((pageH - top - w - 16.dp) / rowH).toInt().coerceAtLeast(0) * columns
+                    // With a set number of rows the search bar takes the first of them (Kevin's 10 rows: the bar is row 1).
+                    val top = if (n != 0) 0.dp else banner + if (Phone.rows > 0 && Phone.homeSearchBar) rowH else searchBar
+                    ((pageH - top - w - 16.dp) / rowH + 0.001f).toInt().coerceAtLeast(0) * columns
                 }
                 val made = Paging.pages(layout.home, capacity).toMutableList()
                 // Pages that hold only widgets still show.
@@ -212,7 +214,10 @@ object Home {
                         ) {
                             if (p == 0) {
                                 if (banner > 0.dp) HomeBanner()
-                                if (Phone.homeSearchBar) SearchBar()
+                                if (Phone.homeSearchBar) {
+                                    if (Phone.rows > 0) Box(Modifier.fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) { SearchBar((rowH - 12.dp).coerceIn(36.dp, 48.dp)) }
+                                    else SearchBar()
+                                }
                                 if (layout.widgets.isEmpty() && layout.home.isEmpty() && Apps.loaded) {
                                     Words("Hold an empty spot for widgets and to sort your apps into folders. Swipe up for all your apps.", 14, K.Ink, modifier = Modifier.padding(24.dp))
                                 }
@@ -236,13 +241,20 @@ object Home {
                     } else {
                         HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = total, key = { it }) { pageContent(it) }
                     }
-                    // The page dots: which page is showing, out of how many (the feed's dot is a small square).
-                    Row(Modifier.fillMaxWidth().height(DOTS), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        if (Phone.pageDots && total > 1) for (i in 0 until total) {
-                            val on = i == pager.currentPage
-                            val shape = if (feed == 1 && i == 0) RoundedCornerShape(2.dp) else CircleShape
-                            Box(Modifier.padding(horizontal = 3.dp).size(if (on) 8.dp else 6.dp).clip(shape).background(if (on) K.Accent else Color.White.copy(alpha = 0.5f)))
+                    // One flat line: the page dots (the feed's is a small square), then the yellow All apps bar beside them.
+                    Row(
+                        Modifier.fillMaxWidth().height(DOTS).clickable(role = Role.Button, onClickLabel = "All apps") { Nav.drawer = true },
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (Phone.pageDots && total > 1) {
+                            for (i in 0 until total) {
+                                val on = i == pager.currentPage
+                                val shape = if (feed == 1 && i == 0) RoundedCornerShape(2.dp) else CircleShape
+                                Box(Modifier.padding(horizontal = 3.dp).size(if (on) 7.dp else 5.dp).clip(shape).background(if (on) K.Accent else Color.White.copy(alpha = 0.5f)))
+                            }
+                            Spacer(Modifier.width(10.dp))
                         }
+                        Box(Modifier.size(width = 28.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(K.Accent.copy(alpha = 0.9f)))
                     }
                 }
             }
@@ -312,9 +324,9 @@ object Home {
 
     /** The search bar at the top of the first page: opens search in All apps. */
     @Composable
-    private fun SearchBar() {
+    private fun SearchBar(barH: Dp = 48.dp) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp).height(48.dp).clip(RoundedCornerShape(24.dp))
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp).height(barH).clip(RoundedCornerShape(24.dp))
                 .background(K.Panel.copy(alpha = Phone.panelAlpha)).border(1.dp, K.Edge, RoundedCornerShape(24.dp))
                 .clickable(role = Role.Button, onClickLabel = "Search") { Drawer.searchFirst = true; Nav.drawer = true }
                 .padding(horizontal = 16.dp),
@@ -368,11 +380,11 @@ object Home {
 
     /** An empty cell on a page: nothing drawn (an outline while something is dragged), but it takes a dropped icon. */
     @Composable
-    private fun EmptyCell(at: Int, pad: Int, modifier: Modifier) {
-        val id = "slot:$at:$pad"
+    private fun EmptyCell(at: Int, pad: Int, modifier: Modifier, zone: Zone = Zone.HOME) {
+        val id = if (zone == Zone.DOCK) "dslot:$at" else "slot:$at:$pad"
         DisposableEffect(id) { onDispose { Drags.cells.remove(id) } }
         Box(
-            modifier.onGloballyPositioned { Drags.cells[id] = CellPlace(Zone.HOME, at, it.boundsInRoot(), pad = pad) }
+            modifier.onGloballyPositioned { Drags.cells[id] = CellPlace(zone, at, it.boundsInRoot(), pad = pad) }
                 .padding(6.dp).then(if (Drags.now != null) Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
         )
     }
@@ -436,13 +448,8 @@ object Home {
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                Modifier.size(width = 72.dp, height = 22.dp).clip(RoundedCornerShape(11.dp))
-                    .clickable(role = Role.Button, onClickLabel = "All apps") { Nav.drawer = true },
-                contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(K.Accent.copy(alpha = 0.9f))) }
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).clip(RoundedCornerShape(26.dp))
+                Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 6.dp).clip(RoundedCornerShape(26.dp))
                     .background(strip).then(if (Phone.dockStyle == 1) Modifier else Modifier.border(1.dp, K.Edge.copy(alpha = 0.35f), RoundedCornerShape(26.dp)))
                     .heightIn(min = (iconDp + 20).dp)
                     .onGloballyPositioned { Drags.dockArea = it.boundsInRoot() }.padding(vertical = 10.dp),
@@ -457,10 +464,14 @@ object Home {
                 while (rows.size > showRows) rows.removeAt(rows.size - 1)
                 rows.forEachIndexed { r, row ->
                     Row(Modifier.fillMaxWidth().heightIn(min = (iconDp + 8).dp), verticalAlignment = Alignment.CenterVertically) {
+                        // Empty places and empty slots take drops too, so an app goes exactly where it is let go.
+                        val slotH = (iconDp + 8).dp
                         row.forEachIndexed { c, item ->
-                            key(item.id) { Cell(item, Zone.DOCK, r * across + c, labels = Phone.dockNames, modifier = Modifier.weight(1f), iconDp = iconDp) }
+                            key(item.id) {
+                                Cell(item, Zone.DOCK, r * across + c, labels = Phone.dockNames, modifier = Modifier.weight(1f).then(if (item is Gap) Modifier.height(slotH) else Modifier), iconDp = iconDp)
+                            }
                         }
-                        repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+                        for (c in row.size until across) EmptyCell(r * across + c, 0, Modifier.weight(1f).height(slotH), Zone.DOCK)
                     }
                 }
             }
