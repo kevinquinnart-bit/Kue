@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v5, 10 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v6, 10 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -93,6 +93,9 @@ object Drawer {
             query = ""
             Nav.drawer = false
         }
+        // An app dragged out of All apps: the keyboard goes, so it doesn't cover where the app is to be dropped (Kevin, 10
+        // December 2026: the keyboard sat over the Kue card's rows while dragging Camera out of a search).
+        LaunchedEffect(draggingOut) { if (draggingOut) { keyboard?.hide(); focus.clearFocus() } }
         LaunchedEffect(open) {
             if (open && (Phone.keyboardFirst || searchFirst)) runCatching { asks.requestFocus() }
             if (!open) { query = ""; searchFirst = false; focus.clearFocus() }

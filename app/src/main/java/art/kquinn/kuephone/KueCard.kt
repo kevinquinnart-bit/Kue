@@ -9,6 +9,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.LocationManager
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,7 +73,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v11, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v12, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -285,11 +286,15 @@ object KueCard {
         // parts switched on in Settings › Kue card are shown, and the card is exactly as tall as they are. With apps in it,
         // it runs the full length of its page and the rows of apps take what is left (Kevin: "it will need to go full length").
         val density = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Drags.cardArea = androidx.compose.ui.geometry.Rect.Zero } }
         Box(modifier.fillMaxSize()) {
             Column(
                 Modifier.fillMaxWidth().then(if (fill) Modifier.fillMaxHeight() else Modifier)
                     .clip(RoundedCornerShape(20.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.85f)))
-                    .border(1.dp, K.Edge, RoundedCornerShape(20.dp))
+                    // The whole card takes a dropped app or folder while it holds apps (Kevin, 10 December 2026: "can't drag
+                    // drop icon", let go over the card's top part with the keyboard over its rows); outlined while dragging.
+                    .border(if (Phone.cardApps && Drags.now != null) 2.dp else 1.dp, if (Phone.cardApps && Drags.now != null) K.Accent else K.Edge, RoundedCornerShape(20.dp))
+                    .onGloballyPositioned { if (Phone.cardApps) Drags.cardArea = it.boundsInRoot() }
                     .onSizeChanged { if (!fill) onContentHeight(with(density) { it.height.toDp().value.roundToInt() }) },
             ) {
                 // The card's own part: held for its menu, or held and moved to drag the card.
@@ -398,13 +403,10 @@ object KueCard {
         val layout = Store.layout
         val items = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
         val chosen = intArrayOf(40, 50, 60)[Phone.cardAppSize]
-        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Drags.cardArea = androidx.compose.ui.geometry.Rect.Zero } }
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val avail = if (maxHeight.value.isFinite() && maxHeight.value < 5000f) maxHeight - 8.dp else (chosen + 34).dp * Phone.cardAppRows
         Column(
-            Modifier.fillMaxSize().onGloballyPositioned { Drags.cardArea = it.boundsInRoot() }
-                .then(if (Drags.now != null) Modifier.border(1.dp, K.Accent.copy(alpha = 0.5f), RoundedCornerShape(16.dp)) else Modifier)
-                .padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
+            Modifier.fillMaxSize().padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.SpaceEvenly,
         ) {
             if (items.isEmpty()) {
