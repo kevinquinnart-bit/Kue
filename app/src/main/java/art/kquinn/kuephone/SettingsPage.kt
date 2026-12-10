@@ -24,7 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v2, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v3, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -233,15 +233,7 @@ object SettingsPage {
                 val allowed = android.os.Build.VERSION.SDK_INT < 33 ||
                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Update notice: " + (if (allowed) "on" else "off") + " · dots: " + (if (Phone.dots && dotsAllowed) "on" else "off"), open == "notices", look, { toggle("notices") }) {
-                    KueSettings.Toggle("Update notice", "Says when a new KuePhone is on.", allowed, look) {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                    }
+                    KueSettings.Toggle("Update notice", "Says when a new KuePhone is on, including updates that went on by themselves.", allowed, look) { Host.askNotices() }
                     DotsSetting(dotsAllowed)
                 }
 
@@ -270,6 +262,10 @@ object SettingsPage {
                         KueSettings.Fact("Version", BuildConfig.VERSION_NAME, look)
                         if (!BuildConfig.STORE) Button("Check for updates", modifier = Modifier.fillMaxWidth()) {
                             scope.launch { Ui.say(Updates.updateByHand(context) { Updates.doing = it }); Updates.doing = "" }
+                        }
+                        if (!BuildConfig.STORE) {
+                            KueSettings.Note("New versions are found each time KuePhone comes to the front, downloaded out of sight and put on when you open an app. A notice says when it's on.", look)
+                            if (!Updates.mayReopen(context)) Button("Open again by itself after updating", modifier = Modifier.fillMaxWidth()) { Updates.openReopenPermission(context) }
                         }
                     }
                     KueSettings.Section("Start again", sectionOpen("help|Start again"), look, { flip("help|Start again") }) {

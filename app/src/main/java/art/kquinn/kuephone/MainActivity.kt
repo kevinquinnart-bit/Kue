@@ -14,7 +14,6 @@ import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
-import android.os.SystemClock
 import android.os.UserHandle
 import android.os.UserManager
 import androidx.activity.ComponentActivity
@@ -31,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v3, 10 December 2026), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v4, 10 December 2026), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -61,6 +60,23 @@ class MainActivity : ComponentActivity() {
     private val askContacts = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
         Report.note("contacts yes: $yes")
         if (!yes) Ui.say("Contacts stay out of search. You can allow them later in Settings › KuePhone › All apps.")
+    }
+
+    private val askNotices = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
+        Report.note("notices yes: $yes")
+    }
+
+    /**
+     * Android 13 and later show no notice until the app is allowed to. Asked once, the first time KuePhone is at the
+     * front, so the "KuePhone … is on" update notice can show (as KuePhotos asks once on first open).
+     */
+    private fun askNoticesOnce() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("notices", MODE_PRIVATE)
+        if (prefs.getBoolean("asked", false)) return
+        prefs.edit().putBoolean("asked", true).apply()
+        askNotices.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private val askCalendar = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
@@ -162,6 +178,18 @@ class MainActivity : ComponentActivity() {
         }
         Host.reset = ::resetAll
         Host.switchLauncher = ::openHomeSettings
+        // Settings › Notifications › Update notice: Android's question the first time; after that (Android won't ask
+        // twice), the phone's own notification settings for KuePhone (as KueSounds does).
+        Host.askNotices = {
+            val prefs = getSharedPreferences("notices", MODE_PRIVATE)
+            val granted = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted && !prefs.getBoolean("asked", false)) {
+                prefs.edit().putBoolean("asked", true).apply()
+                askNotices.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+        }
         Guard.asker = ::unlock
         runCatching { getSystemService(LauncherApps::class.java).registerCallback(appsChanged, Handler(Looper.getMainLooper())) }
         lifecycleScope.launch {
@@ -212,12 +240,10 @@ class MainActivity : ComponentActivity() {
         applyWindow()
         // The daily wallpaper: Daily.run changes it at most once a day.
         if (Phone.dailyWallpaper) lifecycleScope.launch(Dispatchers.IO) { if (Daily.run(applicationContext)) withContext(Dispatchers.Main) { readWallpaperColour() } }
-        // Not every visit home: at most once an hour, so the home screen never waits on the internet.
-        val now = SystemClock.elapsedRealtime()
-        if (lastUpdateCheck == 0L || now - lastUpdateCheck > 60 * 60_000L) {
-            lastUpdateCheck = now
-            lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
-        }
+        // Every time KuePhone comes to the front, as in every Kue app (Kevin, 10 December 2026: "Like all the apps it
+        // needs to auto find updates and install"). Off the main thread, so the home screen never waits on it.
+        lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
+        askNoticesOnce()
     }
 
     /** Leaving the home screen (an app opened): widgets stop updating, and a downloaded update goes on. */
@@ -445,6 +471,5 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val CONFIGURE = 4712
-        private var lastUpdateCheck = 0L
     }
 }
