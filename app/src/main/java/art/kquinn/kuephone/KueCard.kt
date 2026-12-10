@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,7 +75,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v12, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v13, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -369,7 +371,18 @@ object KueCard {
                     }
                     // Today's calendar (those already over dimmed), then tomorrow's.
                     if (Phone.cardEvents) {
-                        if (events.isEmpty()) Words(if (Feed.calendarAllowed(context)) "Nothing on the calendar today or tomorrow" else "Calendar: allow it on the feed", 12, K.Soft)
+                        if (events.isEmpty()) {
+                            Words(if (Feed.calendarAllowed(context)) "Nothing on the calendar today or tomorrow" else "Calendar: allow it on the feed", 15, K.Soft)
+                            // Which Google accounts' calendars this phone holds, so a missing entry's account can be seen
+                            // (Kevin: "My diary Google calendar entry for later today is not showing").
+                            val reading by produceState("", Nav.resumes) {
+                                value = withContext(Dispatchers.IO) {
+                                    val cals = Feed.calendars(context).filter { it.id.toString() !in Phone.hiddenCalendars }
+                                    if (cals.isEmpty()) "No calendars on this phone yet" else "Reading " + cals.map { it.account }.distinct().joinToString(", ")
+                                }
+                            }
+                            if (reading.isNotEmpty() && Feed.calendarAllowed(context)) Words(reading, 11, K.Soft)
+                        }
                         for (e in events) Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).cardTap(e.title) {
                                 runCatching {
@@ -384,8 +397,8 @@ object KueCard {
                             Box(Modifier.size(width = 3.dp, height = 20.dp).clip(RoundedCornerShape(2.dp)).background(if (e.over) K.Edge else K.KueBlue))
                             Spacer(Modifier.width(8.dp))
                             val whenText = (if (e.today) "Today" else "Tmrw") + " " + if (e.allDay) "all day" else SimpleDateFormat("HH:mm", Locale.UK).format(Date(e.begin))
-                            Words(whenText, 11, K.Soft, modifier = Modifier.width(84.dp))
-                            Words(e.title, 13, ink, modifier = Modifier.weight(1f))
+                            Words(whenText, 13, K.Soft, modifier = Modifier.width(104.dp))
+                            Words(e.title, 15, ink, modifier = Modifier.weight(1f))
                         }
                     }
                     // Steps, back down here (Kevin: "bring the step counter down from top"), thin ring.
@@ -425,12 +438,14 @@ object KueCard {
     private fun AppRows(modifier: Modifier) {
         val layout = Store.layout
         val items = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
-        val chosen = intArrayOf(40, 50, 60)[Phone.cardAppSize]
+        val chosen = intArrayOf(44, 52, 62)[Phone.cardAppSize]
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
-        val avail = if (maxHeight.value.isFinite() && maxHeight.value < 5000f) maxHeight - 8.dp else (chosen + 34).dp * Phone.cardAppRows
         Column(
-            Modifier.fillMaxSize().padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.SpaceEvenly,
+            // Scrolls up and down only where its height is set (the card running its page): on the feed, which scrolls
+            // itself, it is as tall as its rows.
+            (if (constraints.hasBoundedHeight) Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier.fillMaxWidth())
+                .padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (items.isEmpty()) {
                 Words("Hold an app or folder and tap Into the card to put it here.", 12, K.Soft, modifier = Modifier.padding(8.dp))
@@ -438,11 +453,9 @@ object KueCard {
             }
             val rows = Phone.cardAppRows.coerceAtMost(items.size)
             val per = (items.size + rows - 1) / rows
-            // Every row shows: the icons shrink when the rows chosen don't fit at the size chosen (Kevin, 10 December 2026:
-            // four rows asked for, two showed).
-            val labelDp = if (Phone.labels) 24 else 0
-            val rowDp = (avail.value / rows).toInt()
-            val icon = minOf(chosen, rowDp - labelDp - 10).coerceAtLeast(26)
+            // Icons at the size chosen (Kevin, 10 December 2026: shrunk to fit they went "tiny"); rows that don't all fit
+            // scroll up and down inside the card.
+            val icon = chosen
             for (r in 0 until rows) {
                 val row = items.drop(r * per).take(per)
                 if (row.isEmpty()) continue
@@ -509,9 +522,16 @@ object KueCard {
         val (level, charging) = remember(minute, Nav.resumes) { batteryNow(context) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             // Apps with notifications, as their icons.
-            val noted = Dots.counts.filterValues { it > 0 }.keys.mapNotNull { pkg -> Apps.all.firstOrNull { it.pkg == pkg }?.key }.take(7)
-            for (k in noted) AppIcon(k, 16.dp)
-            Spacer(Modifier.weight(1f))
+            // Tap an app's icon: its newest notification opens (or the app). Tap the rest of the line: the phone's
+            // notifications come down (Kevin, 10 December 2026: "can the notifications be picked up from there").
+            val noted = Dots.counts.filterValues { it > 0 }.keys.mapNotNull { pkg -> Apps.all.firstOrNull { it.pkg == pkg } }.take(7)
+            for (e in noted) Box(
+                Modifier.clip(RoundedCornerShape(6.dp)).cardTap(e.label) {
+                    val note = Dots.notes[e.pkg]?.firstOrNull()
+                    if (note?.open != null) Dots.open(context, note) else Apps.open(context, e.key, null, null)
+                }.padding(2.dp),
+            ) { AppIcon(e.key, 20.dp) }
+            Spacer(Modifier.weight(1f).height(24.dp).cardTap("Notifications") { pullDownNotifications(context) })
             if (sig.bluetooth) KueSettings.Icon(BLUETOOTH, 16.dp, K.Ink, 2f)
             if (sig.wifi >= 0) Bars(sig.wifi, wifi = true)
             if (sig.mobile >= 0) Bars(sig.mobile, wifi = false)
@@ -553,11 +573,22 @@ object KueCard {
         }
     }
 
-    /** Keeps a row's sideways swipe in the row: whatever the row can't scroll is used up here, not passed to the pages. */
+    /**
+     * A swipe that moved a row stays in the row (what is left at the row's end isn't passed on, so the page doesn't half
+     * turn); a swipe on a row that can't move that way (all its apps showing, or already at its end) turns the page
+     * (Kevin, 10 December 2026: "Now very hard to turn pages").
+     */
     private val keepSideways = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-        override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset = Offset(available.x, 0f)
-        override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity =
-            androidx.compose.ui.unit.Velocity(available.x, 0f)
+        var rowMoved = false
+        override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+            if (consumed.x != 0f) rowMoved = true
+            return if (rowMoved) Offset(available.x, 0f) else Offset.Zero
+        }
+        override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            val kept = if (rowMoved) androidx.compose.ui.unit.Velocity(available.x, 0f) else androidx.compose.ui.unit.Velocity.Zero
+            rowMoved = false
+            return kept
+        }
     }
 
     /**

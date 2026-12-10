@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v21, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v22, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -98,7 +98,7 @@ object Home {
     val band: Color get() = Color.White.copy(alpha = 0.08f)
 
     /** The one flat line above the dock: page dots and the All apps bar side by side (Kevin: "make flat"). */
-    private val DOTS = 14.dp
+    private val DOTS = 22.dp
 
     @Composable
     fun Screen() {
@@ -235,10 +235,11 @@ object Home {
                             for (i in 0 until total) {
                                 val on = i == pager.currentPage
                                 val colour = if (on) K.Accent else Color.White.copy(alpha = 0.5f)
-                                if (i == feed) Box(Modifier.padding(horizontal = 3.dp)) { KueSettings.Icon(KueSettings.Icons.HUB, if (on) 12.dp else 10.dp, colour, 2.4f) }
+                                // Bigger (Kevin, 10 December 2026: "Page dots and home too small").
+                                if (i == feed) Box(Modifier.padding(horizontal = 5.dp)) { KueSettings.Icon(KueSettings.Icons.HUB, if (on) 19.dp else 16.dp, colour, 2.4f) }
                                 else {
-                                    val shape = if (feed == 1 && i == 0) RoundedCornerShape(2.dp) else CircleShape
-                                    Box(Modifier.padding(horizontal = 3.dp).size(if (on) 7.dp else 5.dp).clip(shape).background(colour))
+                                    val shape = if (feed == 1 && i == 0) RoundedCornerShape(3.dp) else CircleShape
+                                    Box(Modifier.padding(horizontal = 5.dp).size(if (on) 11.dp else 8.dp).clip(shape).background(colour))
                                 }
                             }
                         }
