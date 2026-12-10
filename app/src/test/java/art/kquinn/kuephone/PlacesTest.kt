@@ -122,6 +122,18 @@ class PlacesTest {
     }
 
     @Test
+    fun anAppDroppedOnTheCardGoesInWhereItIsLetGo() {
+        val l = Layout(home = apps("a", "b", "c")).normalize(g).fillCard(0).normalize(g)
+        assertEquals(listOf("app:a", "app:b", "app:c"), l.cardItems)
+        // From All apps, onto b: in before b.
+        val n = l.intoCard("app:z", AppItem("z"), "app:b").normalize(g)
+        assertEquals(listOf("app:a", "app:z", "app:b", "app:c"), n.cardItems)
+        assertTrue(n.home.any { it.id == "app:z" })
+        // Moved within the card: c before a.
+        assertEquals(listOf("app:c", "app:a", "app:z", "app:b"), n.intoCard("app:c", before = "app:a").cardItems)
+    }
+
+    @Test
     fun everyFolderKindHasItsOwnPicture() {
         // Each folder the sort makes gets a picture of its own; only Misc (and unknown names) use the four squares.
         val pictures = Categories.ORDER.associateWith { GroupIcons.forName(it) }

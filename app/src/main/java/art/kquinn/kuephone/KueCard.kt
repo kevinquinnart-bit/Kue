@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -69,7 +71,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v9, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v10, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -389,7 +391,13 @@ object KueCard {
         val layout = Store.layout
         val items = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
         val icon = intArrayOf(40, 50, 60)[Phone.cardAppSize]
-        Column(modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 8.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Drags.cardArea = androidx.compose.ui.geometry.Rect.Zero } }
+        Column(
+            modifier.fillMaxWidth().onGloballyPositioned { Drags.cardArea = it.boundsInRoot() }
+                .then(if (Drags.now != null) Modifier.border(1.dp, K.Accent.copy(alpha = 0.5f), RoundedCornerShape(16.dp)) else Modifier)
+                .padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.SpaceEvenly,
+        ) {
             if (items.isEmpty()) {
                 Words("Hold an app or folder and tap Into the card to put it here.", 12, K.Soft, modifier = Modifier.padding(8.dp))
                 return@Column
@@ -402,7 +410,11 @@ object KueCard {
                 androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(row.size, key = { row[it].id }) { i ->
                         val item = row[i]
-                        Home.Cell(item, null, layout.home.indexOf(item), Phone.labels, Modifier.width((icon + 26).dp), iconDp = icon)
+                        androidx.compose.runtime.DisposableEffect(item.id) { onDispose { Drags.cardCells.remove(item.id) } }
+                        Home.Cell(
+                            item, null, layout.home.indexOf(item), Phone.labels,
+                            Modifier.width((icon + 26).dp).onGloballyPositioned { Drags.cardCells[item.id] = it.boundsInRoot() }, iconDp = icon,
+                        )
                     }
                 }
             }

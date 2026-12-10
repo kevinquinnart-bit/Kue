@@ -283,15 +283,23 @@ fun Layout.packUp(g: GridSize): Layout {
     return packed.copy(pageCount = used)
 }
 
-/** Puts the app or folder [id] into the Kue card's rows (at the end), out of the grid. */
-fun Layout.intoCard(id: String): Layout {
-    val item = item(id) ?: return this
-    if (item !is AppItem && item !is FolderItem || id in cardItems) return this
+/**
+ * Puts the app or folder [id] (or [newItem], dragged out of All apps) into the Kue card's rows, out of the grid: just
+ * before [before] when it is dropped on another one there, else at the end. One already in the card moves.
+ */
+fun Layout.intoCard(id: String, newItem: Item? = null, before: String? = null): Layout {
+    val existing = item(id)
+    val item = existing ?: newItem ?: return this
+    if (item !is AppItem && item !is FolderItem) return this
+    if (existing == null && item is AppItem && contains(item.key)) return this
     val inDock = dock.any { it.id == id }
+    val rest = (cardItems - id).toMutableList()
+    val at = before?.let { rest.indexOf(it) }?.takeIf { it >= 0 } ?: rest.size
+    rest.add(at, id)
     return copy(
-        home = if (inDock) home + item else home,
+        home = if (existing == null || inDock) home + item else home,
         dock = if (inDock) dock.map { if (it.id == id) Gap(newGap()) else it } else dock,
-        cardItems = cardItems + id, spots = spots - id,
+        cardItems = rest, spots = spots - id,
     ).trimGaps()
 }
 

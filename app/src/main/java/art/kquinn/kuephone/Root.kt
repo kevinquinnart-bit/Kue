@@ -103,7 +103,7 @@ sealed class Sheet {
     data class AddWeb(val address: String = "") : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v12, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v13, 10 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -220,6 +220,9 @@ object Drags {
         }
     }
     val cells = HashMap<String, CellPlace>()
+    /** The Kue card's rows of apps on the screen, and each app or folder there (to drop into the card). */
+    var cardArea: Rect = Rect.Zero
+    val cardCells = HashMap<String, Rect>()
     var homeArea: Rect = Rect.Zero
     var dockArea: Rect = Rect.Zero
     /** Where an icon let go on an empty part of the page goes: just after the last item on the page showing. */
@@ -292,6 +295,15 @@ object Drags {
         }
         val newItem = if (d.fromDrawer) d.item else null
         if (d.fromDrawer) Nav.drawer = false
+        // Let go over the Kue card's rows of apps: into the card, before the one under the finger (Kevin, 10 December
+        // 2026: "I can't drag and drop any apps into the desktop now", with the card filling page 1).
+        if (Phone.cardApps && cardArea.contains(at)) {
+            val group = if (!d.fromDrawer && Pick.on && id in Pick.ids) Pick.ids.toList() else listOf(id)
+            val before = cardCells.entries.firstOrNull { it.key !in group && it.value.contains(at) }?.key
+            Store.update { l -> group.fold(l) { acc, g -> acc.intoCard(g, if (g == id) newItem else null, before) } }
+            Pick.done()
+            return
+        }
         // A ticked one dragged: every ticked app and folder goes there together.
         if (!d.fromDrawer && Pick.on && id in Pick.ids) {
             val group = Pick.ids.toList()
