@@ -1,0 +1,90 @@
+package art.kquinn.kuephone
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlacesTest {
+    // 4 rows by 3 across, the search bar on the first row of page 1, rows 60 dp.
+    private val g = GridSize(rows = 4, cols = 3, topRows = 1, rowDp = 60f)
+    private fun apps(vararg keys: String) = keys.map { AppItem(it) }
+
+    @Test
+    fun theOldOrderIsLaidOutAsItLooked() {
+        // An empty place stays empty and a page mark starts a new page.
+        val old = Layout(home = listOf(AppItem("a"), Gap("g"), AppItem("b"), PageBreak("p"), AppItem("c")))
+        val l = old.normalize(g)
+        assertEquals(Spot(0, 1, 0), l.spots["app:a"])
+        assertEquals(Spot(0, 1, 2), l.spots["app:b"])
+        assertEquals(Spot(1, 0, 0), l.spots["app:c"])
+        assertEquals(2, l.pageCount)
+        assertTrue(l.gridded)
+        // Fitting again changes nothing, and it is kept when saved.
+        assertEquals(l, l.normalize(g))
+        assertEquals(l, Layout.fromJson(l.toJson())!!.normalize(g))
+    }
+
+    @Test
+    fun anAppGoesExactlyWhereItIsDroppedAndNothingElseMoves() {
+        val l = Layout(home = apps("a", "b", "c")).normalize(g)
+        val m = l.moveTo("app:c", Spot(1, 3, 2), g)
+        assertEquals(Spot(1, 3, 2), m.spots["app:c"])
+        assertEquals(l.spots["app:a"], m.spots["app:a"])
+        assertEquals(l.spots["app:b"], m.spots["app:b"])
+        assertEquals(2, m.pageCount)
+        // Onto another app's place: the two swap.
+        val s = m.moveTo("app:a", m.spots["app:b"]!!, g)
+        assertEquals(m.spots["app:b"], s.spots["app:a"])
+        assertEquals(m.spots["app:a"], s.spots["app:b"])
+    }
+
+    @Test
+    fun aWidgetTakesItsPlacesAndOnlyWhatIsUnderItMoves() {
+        val l = Layout(home = apps("a", "b", "c", "d")).normalize(g)
+        // a b c on row 2, d on row 3: a widget 2 rows high and full width doesn't fit on page 1 around them, so it
+        // goes on a new page and no app moves.
+        val w = l.addWidget(WidgetSlot(7, 120, 100, 0)).normalize(g)
+        val ws = w.widgets.first()
+        assertEquals(1, ws.page)
+        assertEquals(0, ws.row)
+        assertEquals(l.spots, w.spots)
+        // Now put it on row 2 on purpose: the apps there move, the rest stay.
+        val p = w.placeWidgetAt(7, Spot(0, 1, 0), g)
+        val occ = p.occupancy(g)
+        for ((id, s) in p.spots) assertTrue(id + " under the widget", s.row !in 1..2 || s.page != 0)
+        assertEquals(4, p.spots.size)
+        assertNull(occ.firstArea(0, 3, 3))
+    }
+
+    @Test
+    fun aWidgetTooBigForThePageItIsAddedToGoesOnANewPage() {
+        val l = Layout(home = apps("a", "b", "c", "d", "e", "f", "g", "h", "i")).normalize(g)
+        // Page 1 is full (3 rows under the search bar). A Kue card 3 rows high goes on a new page.
+        val w = l.addWidget(WidgetSlot(KueCard.ID, 180, 100, 0)).normalize(g)
+        assertEquals(1, w.widgets.first().page)
+        assertEquals(l.spots, w.spots)
+        assertEquals(2, w.pageCount)
+    }
+
+    @Test
+    fun closeGapsPacksUpAndRemovingAPageKeepsItsApps() {
+        val l = Layout(home = apps("a", "b")).normalize(g).moveTo("app:b", Spot(2, 3, 2), g)
+        assertEquals(3, l.pageCount)
+        val p = l.packUp(g)
+        assertEquals(Spot(0, 1, 1), p.spots["app:b"])
+        assertEquals(1, p.pageCount)
+        val r = l.removePageAt(2, g)
+        assertEquals(2, r.pageCount)
+        assertEquals(1, r.spots["app:b"]!!.page)
+    }
+
+    @Test
+    fun aGroupFillsFreePlacesFromWhereItIsDropped() {
+        val l = Layout(home = apps("a", "b", "c")).normalize(g)
+        val m = l.moveGroupTo(listOf("app:a", "app:c"), Spot(1, 0, 0), g)
+        assertEquals(Spot(1, 0, 0), m.spots["app:a"])
+        assertEquals(Spot(1, 0, 1), m.spots["app:c"])
+        assertEquals(l.spots["app:b"], m.spots["app:b"])
+    }
+}

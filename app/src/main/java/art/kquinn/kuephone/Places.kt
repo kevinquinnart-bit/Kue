@@ -1,0 +1,291 @@
+package art.kquinn.kuephone
+
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+/**
+ * Exact places on the home screen (v1, 10 December 2026). Kevin, after apps kept flowing on to the next page whenever
+ * a widget was added or a row changed: "Yes rebuild". Every app and folder has a page, row and column; every widget on
+ * a home page a page, row and column and a size in rows and columns. Nothing moves unless it is moved, or something
+ * is put on top of it (then it goes to the nearest free place on its page, or the next page with room).
+ * Pure Kotlin, so it is tested on a computer.
+ */
+
+/** How many rows and columns a home widget covers on grid [g]. */
+fun WidgetSlot.span(g: GridSize): Pair<Int, Int> {
+    val rows = ceil(heightDp / g.rowDp.coerceAtLeast(1f) - 0.15f).toInt().coerceIn(1, g.rows.coerceAtLeast(1))
+    val cols = (widthPct * g.cols / 100f).roundToInt().coerceIn(1, g.cols.coerceAtLeast(1))
+    return rows to cols
+}
+
+/** Who is where on each page: the id of the app, folder or widget ("w:" + number) filling each place. */
+class Occupancy(private val g: GridSize) {
+    private val pages = HashMap<Int, Array<Array<String?>>>()
+    private fun page(p: Int) = pages.getOrPut(p) { Array(g.rows) { arrayOfNulls<String>(g.cols) } }
+
+    fun blocked(p: Int, r: Int): Boolean = p == 0 && r < g.topRows
+    fun at(p: Int, r: Int, c: Int): String? = if (r !in 0 until g.rows || c !in 0 until g.cols) "edge" else page(p)[r][c]
+    fun free(p: Int, r: Int, c: Int): Boolean = p >= 0 && r in 0 until g.rows && c in 0 until g.cols && !blocked(p, r) && page(p)[r][c] == null
+
+    fun areaFree(p: Int, r: Int, c: Int, rs: Int, cs: Int): Boolean {
+        if (p < 0 || r < 0 || c < 0 || r + rs > g.rows || c + cs > g.cols) return false
+        for (y in r until r + rs) for (x in c until c + cs) if (!free(p, y, x)) return false
+        return true
+    }
+
+    fun mark(p: Int, r: Int, c: Int, rs: Int, cs: Int, id: String) {
+        for (y in r until r + rs) for (x in c until c + cs) page(p)[y][x] = id
+    }
+
+    /** The first free place on page [p] in reading order, or null. */
+    fun firstFree(p: Int): Spot? {
+        for (r in 0 until g.rows) for (c in 0 until g.cols) if (free(p, r, c)) return Spot(p, r, c)
+        return null
+    }
+
+    /** The free place on page [p] nearest to row [r], column [c], or null. */
+    fun nearestFree(p: Int, r: Int, c: Int): Spot? {
+        var best: Spot? = null
+        var bestD = Int.MAX_VALUE
+        for (y in 0 until g.rows) for (x in 0 until g.cols) if (free(p, y, x)) {
+            val d = (y - r) * (y - r) * 4 + (x - c) * (x - c) * 3
+            if (d < bestD) { bestD = d; best = Spot(p, y, x) }
+        }
+        return best
+    }
+
+    /** The first place on page [p] where an area [rs] by [cs] is free, or null. */
+    fun firstArea(p: Int, rs: Int, cs: Int): Spot? {
+        for (r in 0 until g.rows) for (c in 0 until g.cols) if (areaFree(p, r, c, rs, cs)) return Spot(p, r, c)
+        return null
+    }
+}
+
+/**
+ * Makes the layout fit grid [g]: widgets first (an earlier one in the list keeps its place over a later one), then
+ * apps and folders in their places; anything without a free place goes to the nearest free place on its page, else
+ * the next page with room, else a new page. The first time (a layout from before places were kept) the old order is
+ * laid out as it looked: empty places stay empty and a page mark starts a new page.
+ * [hint] gives a page to look on first for an item that has lost its place.
+ */
+fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
+    if (g.rows < 1 || g.cols < 1) return this
+    val occ = Occupancy(g)
+    var pages = pageCount.coerceAtLeast(1)
+    pages = maxOf(pages, (widgets.filter { it.page >= 0 }.maxOfOrNull { it.page } ?: 0) + 1)
+    if (gridded) pages = maxOf(pages, (spots.values.maxOfOrNull { it.page } ?: 0) + 1)
+
+    // Widgets on home pages, in two goes: first every widget that has a place, which keeps it (an earlier widget wins
+    // over a later one; apps and folders under it move); later the ones without a place, put where they fit around
+    // the apps and folders, so adding a widget never moves an app (on a new page if there's no room).
+    val placedWidgets = widgets.toMutableList()
+    val waiting = ArrayList<Int>()
+    widgets.forEachIndexed { i, w ->
+        if (w.page < 0) return@forEachIndexed
+        val (rs, cs) = w.span(g)
+        if (w.row >= 0 && w.col >= 0 && occ.areaFree(w.page, w.row, w.col, rs, cs)) occ.mark(w.page, w.row, w.col, rs, cs, "w:" + w.widgetId)
+        else waiting += i
+    }
+    fun placeWaiting() {
+        for (i in waiting) {
+            val w = placedWidgets[i]
+            val (rs, cs) = w.span(g)
+            var p = w.page
+            var tries = 0
+            while (tries++ < 300) {
+                if (p >= pages) pages = p + 1
+                val s = occ.firstArea(p, rs, cs)
+                if (s != null) {
+                    occ.mark(p, s.row, s.col, rs, cs, "w:" + w.widgetId)
+                    placedWidgets[i] = w.copy(page = p, row = s.row, col = s.col)
+                    break
+                }
+                p++
+            }
+        }
+    }
+
+    val items = home.filter { it is AppItem || it is FolderItem }
+    val out = HashMap<String, Spot>()
+    fun placeFrom(start: Int, near: Spot?): Spot {
+        var p = start.coerceAtLeast(0)
+        val first = p
+        // Its own page (nearest to where it was), then later pages, then earlier ones, then a new page.
+        val order = (first until pages) + (0 until first)
+        for (q in order) {
+            val s = if (near != null && q == near.page) occ.nearestFree(q, near.row, near.col) else occ.firstFree(q)
+            if (s != null) return s
+        }
+        p = pages
+        while (true) {
+            pages = p + 1
+            occ.firstFree(p)?.let { return it }
+            p++
+        }
+    }
+
+    if (!gridded) {
+        // Laid out as before: widgets at the top, then in order, empty places kept, page marks start new pages.
+        placeWaiting()
+        var p = 0
+        var cell = 0
+        val per = g.rows * g.cols
+        fun nextFree(): Spot {
+            while (true) {
+                if (cell >= per) { p++; cell = 0 }
+                if (p >= pages) pages = p + 1
+                val r = cell / g.cols
+                val c = cell % g.cols
+                if (occ.free(p, r, c)) return Spot(p, r, c)
+                cell++
+            }
+        }
+        for (it in home) when (it) {
+            is PageBreak -> { p++; cell = 0; if (p >= pages) pages = p + 1 }
+            is Gap -> { nextFree(); cell++ }
+            is AppItem, is FolderItem -> {
+                val s = nextFree()
+                occ.mark(s.page, s.row, s.col, 1, 1, it.id)
+                out[it.id] = s
+                cell++
+            }
+        }
+    } else {
+        val lost = ArrayList<Item>()
+        for (it in items) {
+            val s = spots[it.id]
+            if (s != null && occ.free(s.page, s.row, s.col)) { occ.mark(s.page, s.row, s.col, 1, 1, it.id); out[it.id] = s } else lost += it
+        }
+        placeWaiting()
+        for (it in lost) {
+            val was = spots[it.id]
+            val s = placeFrom(hint[it.id] ?: was?.page ?: 0, was)
+            occ.mark(s.page, s.row, s.col, 1, 1, it.id)
+            out[it.id] = s
+        }
+    }
+    return copy(home = items, widgets = placedWidgets.toList(), spots = out, pageCount = pages.coerceAtLeast(1), gridded = true)
+}
+
+/** Who fills each place under grid [g] (call on a layout already made to fit it). */
+fun Layout.occupancy(g: GridSize, leaveOut: Set<String> = emptySet()): Occupancy {
+    val occ = Occupancy(g)
+    for (w in widgets) if (w.page >= 0 && w.row >= 0 && "w:" + w.widgetId !in leaveOut) {
+        val (rs, cs) = w.span(g)
+        occ.mark(w.page, w.row, w.col, rs.coerceAtMost(g.rows - w.row), cs.coerceAtMost(g.cols - w.col), "w:" + w.widgetId)
+    }
+    for ((id, s) in spots) if (id !in leaveOut && s.row in 0 until g.rows && s.col in 0 until g.cols) occ.mark(s.page, s.row, s.col, 1, 1, id)
+    return occ
+}
+
+/**
+ * Puts the app or folder [id] (or [newItem], dragged out of All apps) exactly at [to]. Something already there swaps
+ * into the place the dragged one came from on the home screen; from the dock or All apps, it goes to the nearest free
+ * place on its page instead. Out of the dock, the dock keeps an empty place.
+ */
+fun Layout.moveTo(id: String, to: Spot, g: GridSize, newItem: Item? = null): Layout {
+    val from = where(id)
+    val moving = from?.let { list(it.first)[it.second] } ?: newItem ?: return this
+    if (moving !is AppItem && moving !is FolderItem) return this
+    if (from == null && moving is AppItem && contains(moving.key)) return this
+    var l = this
+    if (from?.first == Zone.DOCK) l = l.copy(dock = l.dock.toMutableList().also { it[from.second] = Gap(newGap()) }).trimGaps()
+    if (from == null || from.first == Zone.DOCK) l = l.copy(home = l.home + moving)
+    val occupant = l.spots.entries.firstOrNull { it.value == to && it.key != moving.id }?.key
+    val sp = l.spots.toMutableMap()
+    val old = if (from?.first == Zone.HOME) sp[moving.id] else null
+    sp[moving.id] = to
+    val hint = HashMap<String, Int>()
+    if (occupant != null) {
+        if (old != null) sp[occupant] = old else { sp.remove(occupant); hint[occupant] = to.page }
+    }
+    return l.copy(spots = sp).normalize(g, hint)
+}
+
+/**
+ * Moves the apps and folders [ids] together to the home screen, filling free places from [to] on in reading order
+ * (then the next pages, then a new page), in their order on the screen.
+ */
+fun Layout.moveGroupTo(ids: Collection<String>, to: Spot, g: GridSize): Layout {
+    val set = ids.toSet()
+    val fromDock = dock.filter { it.id in set && (it is AppItem || it is FolderItem) }
+    val inHome = home.filter { it.id in set && (it is AppItem || it is FolderItem) }
+        .sortedWith(compareBy({ spots[it.id]?.page ?: 0 }, { spots[it.id]?.row ?: 0 }, { spots[it.id]?.col ?: 0 }))
+    val moving = inHome + fromDock
+    if (moving.isEmpty()) return this
+    var l = copy(home = home + fromDock, dock = dock.filter { it.id !in set }, spots = spots - set)
+    val occ = l.occupancy(g)
+    val sp = l.spots.toMutableMap()
+    var pages = l.pageCount
+    var p = to.page.coerceAtLeast(0)
+    var cell = to.row * g.cols + to.col
+    for (m in moving) {
+        while (true) {
+            if (cell >= g.rows * g.cols) { p++; cell = 0 }
+            if (p >= pages) pages = p + 1
+            val r = cell / g.cols
+            val c = cell % g.cols
+            cell++
+            if (occ.free(p, r, c)) { occ.mark(p, r, c, 1, 1, m.id); sp[m.id] = Spot(p, r, c); break }
+        }
+    }
+    l = l.copy(spots = sp, pageCount = pages)
+    return l.normalize(g)
+}
+
+/**
+ * Puts the home-page widget [widgetId] with its top left at [to] (kept inside the page). It goes first among the
+ * widgets, so it keeps that place; apps and folders under it go to the nearest free places on the page.
+ */
+fun Layout.placeWidgetAt(widgetId: Int, to: Spot, g: GridSize): Layout {
+    val w = widgets.firstOrNull { it.widgetId == widgetId } ?: return this
+    val moved = w.copy(page = to.page.coerceAtLeast(0))
+    val (rs, cs) = moved.span(g)
+    val top = if (moved.page == 0) g.topRows else 0
+    val row = to.row.coerceIn(top, (g.rows - rs).coerceAtLeast(top))
+    val col = to.col.coerceIn(0, (g.cols - cs).coerceAtLeast(0))
+    val placed = moved.copy(row = row, col = col)
+    val under = spots.filter { (_, s) -> s.page == placed.page && s.row in row until row + rs && s.col in col until col + cs }.keys
+    val hint = under.associateWith { placed.page }
+    return copy(widgets = listOf(placed) + widgets.filter { it.widgetId != widgetId }, spots = spots - under).normalize(g, hint)
+}
+
+/**
+ * Closes up every empty place: the apps and folders, in their order on the screens, fill the free places from the
+ * first page on (widgets stay where they are); pages left with nothing on them go.
+ */
+fun Layout.packUp(g: GridSize): Layout {
+    val ordered = home.filter { it is AppItem || it is FolderItem }
+        .sortedWith(compareBy({ spots[it.id]?.page ?: Int.MAX_VALUE }, { spots[it.id]?.row ?: 0 }, { spots[it.id]?.col ?: 0 }))
+    val packed = copy(home = ordered, spots = emptyMap(), gridded = true).normalize(g)
+    val used = maxOf(packed.spots.values.maxOfOrNull { it.page } ?: 0, packed.widgets.filter { it.page >= 0 }.maxOfOrNull { it.page } ?: 0) + 1
+    return packed.copy(pageCount = used)
+}
+
+/** A new empty page at the end. */
+fun Layout.newPage(): Layout = copy(pageCount = pageCount + 1)
+
+/**
+ * Takes home page [page] away: its apps, folders and widgets go to free places on the page before (or the next page
+ * with room), and later pages move back one.
+ */
+fun Layout.removePageAt(page: Int, g: GridSize): Layout {
+    if (pageCount <= 1) return this
+    val back = (page - 1).coerceAtLeast(0)
+    val hint = HashMap<String, Int>()
+    val sp = HashMap<String, Spot>()
+    for ((id, s) in spots) when {
+        s.page == page -> hint[id] = back
+        s.page > page -> sp[id] = s.copy(page = s.page - 1)
+        else -> sp[id] = s
+    }
+    val ws = widgets.map {
+        when {
+            it.page < 0 -> it
+            it.page == page -> it.copy(page = back, row = -1, col = -1)
+            it.page > page -> it.copy(page = it.page - 1)
+            else -> it
+        }
+    }
+    return copy(spots = sp, widgets = ws, pageCount = pageCount - 1).normalize(g, hint)
+}

@@ -552,8 +552,11 @@ object Store {
         layout = Layout.fromJson(p.getString("layout", null)) ?: Layout()
     }
 
+    /** The home grid as last drawn; every change is fitted to it (see Places.kt). Null until the home screen is drawn. */
+    var grid: GridSize? = null
+
     fun update(change: (Layout) -> Layout) {
-        val next = change(layout)
+        val next = change(layout).let { n -> grid?.let { n.normalize(it) } ?: n }
         if (next == layout) return
         layout = next
         prefs?.edit()?.putString("layout", next.toJson())?.apply()

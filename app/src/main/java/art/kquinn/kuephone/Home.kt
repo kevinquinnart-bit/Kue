@@ -75,9 +75,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v15, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
- * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
- * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
+ * The home screen (v16, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
+ * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
  */
@@ -86,14 +85,10 @@ object Home {
     private fun cellHeight(): Dp = (8 + Phone.iconDp + if (Phone.labels) 34 else 0).dp
     private val ROW_GAP: Dp get() = Phone.rowGapDp.dp
 
-    /** The room left for apps on each home page and one row's height (dp), as last drawn, for placing the Kue card. */
-    var roomDp: Map<Int, Float> = emptyMap()
-        private set
+    /** One row's height (dp) and the number of home pages, as last drawn. */
     var rowDp: Float = 0f
         private set
-
-    /** The pages as last drawn, for the home screen menu (Add page, Remove page). */
-    var spans: List<Paging.Span> = emptyList()
+    var pageCount: Int = 1
         private set
     /** The lighter band behind the dots line and the dock, edge to edge (dock look 3). */
     val band: Color get() = Color.White.copy(alpha = 0.08f)
@@ -134,44 +129,25 @@ object Home {
                     ),
             ) {
                 val columns = Phone.columns
-                val banner = if (!Nav.isHome && !Phone.homeBannerAway) 64.dp else 0.dp
-                val searchBar = if (Phone.homeSearchBar) 60.dp else 0.dp
+                val banner = !Nav.isHome && !Phone.homeBannerAway
                 val pageH = maxHeight - DOTS
-                // Rows: as many as fit, or the number chosen (the rows then share the page's height).
-                val cellH: Dp
-                val rowH: Dp
-                if (Phone.rows > 0) {
-                    rowH = (pageH - 16.dp) / Phone.rows
-                    // The chosen rows share the page's height: no extra gap between them, each cell is the whole row.
-                    cellH = rowH.coerceAtLeast(28.dp)
-                } else {
-                    cellH = cellHeight()
-                    rowH = cellH + ROW_GAP
+                val side = if (Phone.padding) 10.dp else 0.dp
+                // Every page is one grid of rows by columns (the rows share the page's height). On the first page the
+                // search bar, and the "make KuePhone your home screen" banner, each take the top row.
+                val gridH = pageH - 16.dp
+                val rows = if (Phone.rows > 0) Phone.rows else (gridH / (cellHeight() + ROW_GAP)).toInt().coerceAtLeast(3)
+                val rowH = gridH / rows
+                val cellW = (maxWidth - side * 2) / columns
+                val grid = GridSize(rows, columns, (if (Phone.homeSearchBar) 1 else 0) + (if (banner) 1 else 0), rowH.value)
+                LaunchedEffect(grid) {
+                    Store.grid = grid
+                    Store.update { it }
                 }
-                // The room left for apps on page n, under its widgets (and on page 1 the search bar, which with a set
-                // number of rows takes the first of them: Kevin's 10 rows, the bar is row 1).
-                val free = { n: Int ->
-                    val w = Paging.widgetHeight(layout.widgets.filter { it.page == n }, Phone.widgetGapDp).dp
-                    val top = if (n != 0) 0.dp else banner + if (Phone.rows > 0 && Phone.homeSearchBar) rowH else searchBar
-                    pageH - top - w - 16.dp
-                }
-                val rowsOn = { n: Int -> (free(n) / rowH + 0.001f).toInt().coerceAtLeast(0) }
-                // How many apps and folders fit on page n: fewer where widgets sit on it.
-                val capacity = { n: Int -> rowsOn(n) * columns }
-                // With a set number of rows the rows that fit share all the room left, so no strip is left over above or
-                // below that nothing can be put in (Kevin, 10 December 2026: "a large empty space top and bottom").
-                val cellOn = { n: Int -> if (Phone.rows > 0 && rowsOn(n) > 0) free(n) / rowsOn(n) else cellH }
-                val made = Paging.pages(layout.home, capacity).toMutableList()
-                // Pages that hold only widgets still show.
-                val widgetPages = (layout.widgets.maxOfOrNull { it.page } ?: 0) + 1
-                while (made.size < widgetPages) made += Paging.Span(layout.home.size until layout.home.size, null)
-                val pages: List<Paging.Span> = made
-                spans = pages
-                roomDp = pages.indices.associateWith { free(it).value }
+                pageCount = layout.pageCount
                 rowDp = rowH.value
                 // The feed, when on, is the first page; home page n is then pager page n + 1.
                 val feed = if (Phone.feedOn) 1 else 0
-                val total = pages.size + feed
+                val total = layout.pageCount + feed
                 val pager = rememberPagerState(initialPage = feed) { total }
                 // Reduce motion: pages jump rather than slide.
                 suspend fun turnTo(n: Int) { if (Phone.reduceMotion) pager.scrollToPage(n) else pager.animateScrollToPage(n) }
@@ -188,7 +164,9 @@ object Home {
                 // While an icon is dragged to an edge, the pages turn; past the last page, a new one is made.
                 val widthPx = constraints.maxWidth.toFloat()
                 val heightPx = constraints.maxHeight.toFloat()
-                val edge = with(LocalDensity.current) { 28.dp.toPx() }
+                // Kevin's report, 10 December 2026: every drag meant for page 1 was let go on page 2, over the next icon in:
+                // the old 28 dp edge was too thin to hit. Now the outer eighth of the screen (at least 44 dp) turns the page.
+                val edge = with(LocalDensity.current) { maxOf(44.dp.toPx(), constraints.maxWidth / 8f) }
                 val widgetDrag = Drags.widget != null
                 val dragging = (Drags.now != null && Drags.now?.folderId == null) || widgetDrag
                 LaunchedEffect(dragging) {
@@ -197,13 +175,13 @@ object Home {
                         val pos = if (Phone.verticalPages) at.y - Drags.homeArea.top else at.x
                         val size = if (Phone.verticalPages) heightPx else widthPx
                         val p = pager.currentPage
-                        val count = spans.size + feed
+                        val count = layout.pageCount + feed
                         when {
                             // A widget may go onto the feed too; apps and folders stop at the first home page.
                             pos < edge && p > (if (widgetDrag) 0 else feed) -> { pager.animateScrollToPage(p - 1); delay(650) }
                             pos > size - edge && p < count - 1 -> { pager.animateScrollToPage(p + 1); delay(650) }
                             pos > size - edge && p == count - 1 && !Phone.layoutLocked -> {
-                                Store.update { it.addPage(Store.newId()) }
+                                Store.update { it.newPage() }
                                 Nav.goToPage = p + 1 - feed
                                 delay(900)
                             }
@@ -211,11 +189,6 @@ object Home {
                         }
                     }
                 }
-                LaunchedEffect(pager.currentPage, pages, feed) {
-                    val r = pages.getOrNull(pager.currentPage - feed)?.range
-                    Drags.pageEnd = if (r == null) Int.MAX_VALUE else if (r.isEmpty()) r.first else r.last + 1
-                }
-                val side = if (Phone.padding) 10.dp else 0.dp
                 val pageContent: @Composable (Int) -> Unit = { pi ->
                     if (feed == 1 && pi == 0) Feed.Page() else {
                         val p = pi - feed
@@ -229,25 +202,7 @@ object Home {
                                 }
                                 .padding(top = 8.dp, start = side, end = side),
                         ) {
-                            if (p == 0) {
-                                if (banner > 0.dp) HomeBanner()
-                                if (Phone.homeSearchBar) {
-                                    if (Phone.rows > 0) Box(Modifier.fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) { SearchBar((rowH - 12.dp).coerceIn(36.dp, 48.dp)) }
-                                    else SearchBar()
-                                }
-                                if (layout.widgets.isEmpty() && layout.home.isEmpty() && Apps.loaded) {
-                                    Words("Hold an empty spot for widgets and to sort your apps into folders. Swipe up for all your apps.", 14, K.Ink, modifier = Modifier.padding(24.dp))
-                                }
-                            }
-                            val onPage = layout.widgets.filter { it.page == p }
-                            if (onPage.isNotEmpty()) WidgetArea(onPage)
-                            Spacer(Modifier.height(8.dp))
-                            val range = pages.getOrNull(p)?.range
-                            if (range != null) {
-                                val from = range.first.coerceIn(0, layout.home.size)
-                                val to = if (range.isEmpty()) from else (range.last + 1).coerceIn(from, layout.home.size)
-                                Grid(layout.home.subList(from, to), Zone.HOME, columns, Phone.labels, startIndex = from, cellH = cellOn(p), fit = Phone.rows > 0, slots = capacity(p))
-                            }
+                            HomePage(p, grid, rowH, cellW, banner)
                         }
                     }
                 }
@@ -400,6 +355,56 @@ object Home {
         }
     }
 
+    /**
+     * One home page: the search bar (and banner) on the top row of the first page, then every widget, app and folder
+     * at its own place in the grid, and an empty cell in every free place to drop onto.
+     */
+    @Composable
+    private fun HomePage(p: Int, g: GridSize, rowH: Dp, cellW: Dp, banner: Boolean) {
+        val layout = Store.layout
+        val widthPx = with(LocalDensity.current) { (cellW * g.cols).toPx() }
+        Box(Modifier.fillMaxWidth().height(rowH * g.rows)) {
+            if (p == 0) {
+                var top = 0
+                if (banner) {
+                    Box(Modifier.offset(y = rowH * top).fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) { HomeBanner() }
+                    top++
+                }
+                if (Phone.homeSearchBar) {
+                    Box(Modifier.offset(y = rowH * top).fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) { SearchBar((rowH - 12.dp).coerceIn(36.dp, 48.dp)) }
+                }
+            }
+            val occ = layout.occupancy(g)
+            for (w in layout.widgets) if (w.page == p && w.row >= 0) key("w" + w.widgetId) {
+                val (rs, cs) = w.span(g)
+                WidgetBox(w, widthPx, Modifier.offset(x = cellW * w.col, y = rowH * w.row), cellW * cs, rowH * rs)
+            }
+            layout.home.forEachIndexed { i, item ->
+                val s = layout.spots[item.id]
+                if (s != null && s.page == p) key(item.id) {
+                    Cell(item, Zone.HOME, i, Phone.labels, Modifier.offset(x = cellW * s.col, y = rowH * s.row).size(cellW, rowH), fitHeight = rowH, fitWidth = cellW, spot = s)
+                }
+            }
+            for (r in 0 until g.rows) for (c in 0 until g.cols) if (occ.free(p, r, c)) key("slot:$p:$r:$c") {
+                EmptyPlace(Spot(p, r, c), Modifier.offset(x = cellW * c, y = rowH * r).size(cellW, rowH))
+            }
+            if (p == 0 && layout.widgets.isEmpty() && layout.home.isEmpty() && Apps.loaded) {
+                Words("Hold an empty spot for widgets and to sort your apps into folders. Swipe up for all your apps.", 14, K.Ink, modifier = Modifier.offset(y = rowH * g.topRows).padding(24.dp))
+            }
+        }
+    }
+
+    /** A free place on a home page: nothing drawn (an outline while something is dragged), but it takes a drop. */
+    @Composable
+    private fun EmptyPlace(spot: Spot, modifier: Modifier) {
+        val id = "slot:" + spot.page + ":" + spot.row + ":" + spot.col
+        DisposableEffect(id) { onDispose { Drags.cells.remove(id) } }
+        Box(
+            modifier.onGloballyPositioned { Drags.cells[id] = CellPlace(Zone.HOME, -1, it.boundsInRoot(), spot = spot) }
+                .padding(6.dp).then(if (Drags.now != null || Drags.widget != null) Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
+        )
+    }
+
     /** An empty cell on a page: nothing drawn (an outline while something is dragged), but it takes a dropped icon. */
     @Composable
     private fun EmptyCell(at: Int, pad: Int, modifier: Modifier, zone: Zone = Zone.HOME) {
@@ -508,7 +513,7 @@ object Home {
     fun Cell(
         item: Item, zone: Zone?, index: Int, labels: Boolean, modifier: Modifier = Modifier,
         fromDrawer: Boolean = false, inFolder: String? = null, onOpened: () -> Unit = {}, iconDp: Int = Phone.iconDp,
-        fitHeight: Dp? = null, fitWidth: Dp? = null,
+        fitHeight: Dp? = null, fitWidth: Dp? = null, spot: Spot? = null,
     ) {
         val context = LocalContext.current
         val view = LocalView.current
@@ -554,7 +559,7 @@ object Home {
         }
         Column(
             modifier
-                .then(if (zone != null) Modifier.onGloballyPositioned { Drags.cells[item.id] = CellPlace(zone, index, it.boundsInRoot()) } else Modifier)
+                .then(if (zone != null) Modifier.onGloballyPositioned { Drags.cells[item.id] = CellPlace(zone, index, it.boundsInRoot(), spot = spot) } else Modifier)
                 .then(if (inFolder != null && item is AppItem) Modifier.onGloballyPositioned { Drags.folderCells[item.key] = it.boundsInRoot() } else Modifier)
                 .holdAndDrag(
                     key = item.id,
@@ -684,7 +689,7 @@ object Home {
      * drag the right edge for width, the bottom edge for height, the corner for both, then tap Done.
      */
     @Composable
-    private fun WidgetBox(slot: WidgetSlot, rowWidthPx: Float) {
+    private fun WidgetBox(slot: WidgetSlot, rowWidthPx: Float, at: Modifier? = null, cellsW: Dp? = null, cellsH: Dp? = null) {
         val info = remember(slot.widgetId) { Widgets.info(slot.widgetId) }
         val density = LocalDensity.current.density
         val resizing = Nav.resizing == slot.widgetId
@@ -700,8 +705,14 @@ object Home {
         val shownPct = if (resizing) livePct else slot.widthPct.toFloat()
         val dragged = Drags.widget?.widgetId == slot.widgetId
         DisposableEffect(slot.widgetId) { onDispose { Drags.widgetCells.remove(slot.widgetId) } }
+        val density2 = LocalDensity.current
+        // On a home page it fills the places it covers (its size snapped to rows and columns); while being resized it
+        // follows the finger. On the feed and in the dock it is as wide and tall as set.
+        val sizing = if (at != null && cellsW != null && cellsH != null) {
+            if (resizing) at.size(with(density2) { (rowWidthPx * shownPct / 100f).toDp() }, shownH.dp) else at.size(cellsW, cellsH)
+        } else Modifier.fillMaxWidth((shownPct / 100f).coerceIn(0.25f, 1f)).height(shownH.dp)
         BoxWithConstraints(
-            Modifier.fillMaxWidth((shownPct / 100f).coerceIn(0.25f, 1f)).height(shownH.dp)
+            sizing
                 .onGloballyPositioned { Drags.widgetCells[slot.widgetId] = slot.page to it.boundsInRoot() }
                 .graphicsLayer { alpha = if (dragged) 0.3f else 1f }
                 .padding(horizontal = (Phone.widgetGapDp / 2f).dp),
@@ -710,7 +721,7 @@ object Home {
             if (slot.widgetId == KueCard.ID) {
                 // KuePhone's own card: held still for its menu, held and moved to drag it, like any widget.
                 KueCard.Card(
-                    shownH.toInt(),
+                    maxHeight.value.toInt(),
                     Modifier.holdAndDrag(
                         key = "card" + slot.widgetId,
                         onTap = {},

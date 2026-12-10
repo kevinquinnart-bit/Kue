@@ -103,7 +103,7 @@ sealed class Sheet {
     data class AddWeb(val address: String = "") : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v10, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v11, 10 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -141,7 +141,7 @@ object Nav {
 
 /** A cell's place, for working out where a dragged icon lands. */
 /** A place an icon can be dropped: an app or folder, an empty place ([gap]), or an empty cell [pad] places after the page's last. */
-data class CellPlace(val zone: Zone, val index: Int, val bounds: Rect, val pad: Int = 0, val gap: Boolean = false)
+data class CellPlace(val zone: Zone, val index: Int, val bounds: Rect, val pad: Int = 0, val gap: Boolean = false, val spot: Spot? = null)
 
 /**
  * One icon being dragged: what it is, whether it came out of All apps (or out of the open folder [folderId]), and where
@@ -190,6 +190,15 @@ object Drags {
         val layout = Store.layout
         val slot = layout.widgets.firstOrNull { it.widgetId == w.widgetId } ?: return
         val hit = widgetCells.entries.firstOrNull { it.key != w.widgetId && it.value.second.contains(at) }
+        val g = Store.grid
+        // On a home page: its top left goes to the place under the finger (or, over another widget, that widget's top
+        // left); what is under it moves to free places nearby.
+        val place = cells.values.firstOrNull { it.zone == Zone.HOME && it.spot != null && it.bounds.contains(at) }?.spot
+            ?: hit?.let { (id, v) -> layout.widgets.firstOrNull { it.widgetId == id }?.takeIf { v.first >= 0 && it.row >= 0 }?.let { Spot(it.page, it.row, it.col) } }
+        if (place != null && g != null && !dockArea.contains(at)) {
+            Store.update { it.placeWidgetAt(w.widgetId, place, g) }
+            return
+        }
         when {
             hit != null -> {
                 val (page, b) = hit.value
@@ -205,8 +214,8 @@ object Drags {
                 Ui.say("Widget in the dock. Hold it, then Resize, to change its size.")
             }
             homeArea.contains(at) -> {
-                val page = if (Nav.onFeed) Layout.FEED_PAGE else Nav.page
-                Store.update { it.placeWidget(w.widgetId, page, null) }
+                if (Nav.onFeed) Store.update { it.placeWidget(w.widgetId, Layout.FEED_PAGE, null) }
+                else if (g != null) Store.update { it.placeWidgetAt(w.widgetId, Spot(Nav.page, 0, 0), g) }
             }
         }
     }
@@ -238,8 +247,8 @@ object Drags {
     private fun placeOf(id: String): String {
         val w = Store.layout.where(id) ?: return "nowhere"
         if (w.first == Zone.DOCK) return "dock place " + (w.second + 1)
-        val page = Home.spans.indexOfFirst { w.second in it.range }
-        return "page " + (if (page < 0) "?" else (page + 1).toString()) + " place " + (w.second + 1)
+        val s = Store.layout.spots[id] ?: return "home, no place yet"
+        return "page " + (s.page + 1) + " row " + (s.row + 1) + " column " + (s.col + 1)
     }
 
     /**
@@ -250,7 +259,8 @@ object Drags {
         val d = now ?: return
         val before = placeOf(d.item.id)
         val under = cells.entries.firstOrNull { it.value.bounds.contains(d.at) }?.let { (k, v) ->
-            (if (k.startsWith("slot:") || k.startsWith("dslot:")) "empty cell" else if (v.gap) "empty place" else "an icon") + " " + v.zone + " " + v.index + (if (v.pad > 0) " +" + v.pad else "")
+            (if (k.startsWith("slot:") || k.startsWith("dslot:")) "empty place" else "an icon") + " " +
+                (v.spot?.let { s -> "page " + (s.page + 1) + " row " + (s.row + 1) + " column " + (s.col + 1) } ?: (v.zone.toString() + " " + v.index))
         } ?: if (dockArea.contains(d.at)) "the dock, no cell" else if (homeArea.contains(d.at)) "the page, no cell" else "outside"
         val group = if (Pick.on && d.item.id in Pick.ids) Pick.ids.size else 0
         dropIt()
@@ -286,14 +296,16 @@ object Drags {
         if (!d.fromDrawer && Pick.on && id in Pick.ids) {
             val group = Pick.ids.toList()
             val spot = cells.entries.firstOrNull { it.key !in group && it.value.bounds.contains(at) }?.value
-            val (zone, index) = when {
-                spot != null -> spot.zone to spot.index + if (at.x > spot.bounds.center.x) 1 else 0
-                dockArea.contains(at) -> Zone.DOCK to Int.MAX_VALUE
-                else -> Zone.HOME to pageEnd
+            val g = Store.grid
+            when {
+                spot?.spot != null && g != null -> Store.update { it.moveGroupTo(group, spot.spot, g) }
+                spot != null && spot.zone == Zone.DOCK || dockArea.contains(at) -> {
+                    val next = Store.layout.moveGroup(group, Zone.DOCK, spot?.index ?: Int.MAX_VALUE, Phone.dockMax)
+                    if (next == Store.layout) Ui.say("The dock hasn't room for all " + group.size)
+                    Store.update { next }
+                }
+                homeArea.contains(at) && g != null -> Store.update { it.moveGroupTo(group, Spot(Nav.page, 0, 0), g) }
             }
-            val next = Store.layout.moveGroup(group, zone, index, Phone.dockMax)
-            if (next == Store.layout && zone == Zone.DOCK) Ui.say("The dock hasn't room for all " + group.size)
-            Store.update { next }
             Pick.done()
             return
         }
@@ -301,9 +313,10 @@ object Drags {
         if (hit != null) {
             val (targetId, place) = hit
             if (targetId == id) return
-            // An empty place or empty cell on a page: it goes exactly there, and nothing else moves.
-            if (place.zone == Zone.HOME && (place.gap || place.pad > 0 || targetId.startsWith("slot:"))) {
-                Store.update { it.placeAt(id, place.index, place.pad, newItem) }
+            val g = Store.grid
+            // A free place on a page: it goes exactly there, and nothing else moves.
+            if (place.zone == Zone.HOME && targetId.startsWith("slot:") && place.spot != null && g != null) {
+                Store.update { it.moveTo(id, place.spot, g, newItem) }
                 return
             }
             // The same in the dock (Kevin: "allow free movement").
@@ -319,8 +332,9 @@ object Drags {
             }
             val index = place.index + if (at.x > b.center.x) 1 else 0
             if (place.zone == Zone.HOME) {
-                // Onto an app or folder: it goes in beside it; where it came from stays empty.
-                Store.update { it.placeAt(id, index, 0, newItem) }
+                // Onto the edge of an app or folder: they swap places (from the dock or All apps, the one there moves
+                // to the nearest free place on the page).
+                if (place.spot != null && g != null) Store.update { it.moveTo(id, place.spot, g, newItem) }
                 return
             }
             // Beside something in the dock: in at that place; where it came from is left empty, so nothing shifts.
@@ -332,7 +346,13 @@ object Drags {
                 val dock = Store.layout.dock
                 intoDock(id, dock.indexOfFirst { it is Gap }.takeIf { it >= 0 } ?: dock.size, newItem)
             }
-            homeArea.contains(at) -> Store.update { it.placeAt(id, pageEnd, 0, newItem) }
+            // Let go on a page but not on a place (on the search bar): from All apps or the dock it goes to the first
+            // free place on that page; from the home screen it stays where it was.
+            homeArea.contains(at) && newItem != null || homeArea.contains(at) && Store.layout.where(id)?.first == Zone.DOCK -> {
+                val g = Store.grid ?: return
+                val free = Store.layout.occupancy(g).firstFree(Nav.page) ?: Spot(Nav.page, g.rows - 1, g.cols - 1)
+                Store.update { it.moveTo(id, free, g, newItem) }
+            }
         }
     }
 }
@@ -597,13 +617,15 @@ object Ui {
             Words(if (n == 1) "1 ticked. Tap more apps and folders to tick them, or drag to move." else "$n ticked. Drag any ticked one to move them all, or:", 14)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button("Move here", main = true, modifier = Modifier.weight(1f)) {
-                    Store.update { it.moveGroup(Pick.ids.toList(), Zone.HOME, if (Nav.onFeed) 0 else Drags.pageEnd, Phone.dockMax) }
+                    val g = Store.grid
+                    if (g != null) Store.update { it.moveGroupTo(Pick.ids.toList(), Spot(if (Nav.onFeed) 0 else Nav.page, 0, 0), g) }
                     say("Moved $n to this page")
                     Pick.done()
                 }
                 Button("New page", modifier = Modifier.weight(1f)) {
-                    val pages = Home.spans.size
-                    Store.update { it.addPage(Store.newId()).moveGroup(Pick.ids.toList(), Zone.HOME, Int.MAX_VALUE, Phone.dockMax) }
+                    val pages = Store.layout.pageCount
+                    val g = Store.grid
+                    if (g != null) Store.update { it.newPage().moveGroupTo(Pick.ids.toList(), Spot(pages, 0, 0), g) }
                     Nav.goToPage = pages
                     say("Moved $n to a new page")
                     Pick.done()

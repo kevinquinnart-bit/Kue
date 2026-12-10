@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v9, 10 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v10, 10 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -61,7 +61,20 @@ fun Item.keysIn(): List<String> = when (this) {
  * An Android widget: Android's own number for it, how tall it is drawn, how much of the width it takes (25 to 100
  * per cent; narrower widgets sit side by side), and which page it is on.
  */
-data class WidgetSlot(val widgetId: Int, val heightDp: Int, val widthPct: Int = 100, val page: Int = 0)
+data class WidgetSlot(val widgetId: Int, val heightDp: Int, val widthPct: Int = 100, val page: Int = 0, val row: Int = -1, val col: Int = -1)
+
+/**
+ * Where an app or folder sits on the home screen: its page, row and column. Every app keeps its exact place, as in
+ * Microsoft Launcher, so adding a widget or moving one app never shifts the others (Kevin, 10 December 2026: "Yes
+ * rebuild", after apps kept flowing on to the next page).
+ */
+data class Spot(val page: Int, val row: Int, val col: Int)
+
+/**
+ * The home grid: [rows] by [cols] on every page, [topRows] of them on the first page kept for the search bar, and one
+ * row's height in dp ([rowDp]), which turns a widget's height into rows.
+ */
+data class GridSize(val rows: Int, val cols: Int, val topRows: Int = 0, val rowDp: Float = 60f)
 
 /** The two places an app or folder can sit. */
 enum class Zone { HOME, DOCK }
@@ -72,6 +85,10 @@ data class Layout(
     val dock: List<Item> = emptyList(),
     /** Pop-up widgets: an app's key and the widget that rises when its icon is swiped up (Action Launcher's "Shutters"). */
     val shutters: Map<String, Int> = emptyMap(),
+    /** Each home app's and folder's place (see [Spot]); [pageCount] home pages; [gridded] once places are kept. */
+    val spots: Map<String, Spot> = emptyMap(),
+    val pageCount: Int = 1,
+    val gridded: Boolean = false,
 ) {
     companion object {
         /** The dock holds five, as on Kevin's phone. */
@@ -117,14 +134,21 @@ data class Layout(
                 }
                 val w = o.optJSONArray("widgets") ?: JSONArray()
                 val sh = o.optJSONObject("shutters") ?: JSONObject()
+                val sp = o.optJSONObject("spots") ?: JSONObject()
                 Layout(
                     widgets = (0 until w.length()).map {
                         val x = w.getJSONObject(it)
-                        WidgetSlot(x.getInt("id"), x.optInt("h", 160), x.optInt("w", 100).coerceIn(WIDGET_MIN_PCT, 100), x.optInt("p", 0).coerceAtLeast(DOCK_PAGE))
+                        WidgetSlot(
+                            x.getInt("id"), x.optInt("h", 160), x.optInt("w", 100).coerceIn(WIDGET_MIN_PCT, 100), x.optInt("p", 0).coerceAtLeast(DOCK_PAGE),
+                            x.optInt("r", -1), x.optInt("c", -1),
+                        )
                     },
                     home = items("home"),
                     dock = items("dock").take(DOCK_LIMIT),
                     shutters = sh.keys().asSequence().associateWith { sh.getInt(it) },
+                    spots = sp.keys().asSequence().associateWith { k -> sp.getJSONArray(k).let { a -> Spot(a.getInt(0), a.getInt(1), a.getInt(2)) } },
+                    pageCount = o.optInt("pages", 1).coerceAtLeast(1),
+                    gridded = o.optBoolean("grid", false),
                 )
             }.getOrNull()
         }
@@ -140,7 +164,10 @@ data class Layout(
 
     fun toJson(): String = JSONObject()
         .put("v", 1)
-        .put("widgets", JSONArray(widgets.map { JSONObject().put("id", it.widgetId).put("h", it.heightDp).put("w", it.widthPct).put("p", it.page) }))
+        .put("widgets", JSONArray(widgets.map { JSONObject().put("id", it.widgetId).put("h", it.heightDp).put("w", it.widthPct).put("p", it.page).put("r", it.row).put("c", it.col) }))
+        .put("spots", JSONObject().also { o -> spots.forEach { (k, s) -> o.put(k, JSONArray(listOf(s.page, s.row, s.col))) } })
+        .put("pages", pageCount)
+        .put("grid", gridded)
         .put("home", JSONArray(home.map { itemJson(it) }))
         .put("dock", JSONArray(dock.map { itemJson(it) }))
         .put("shutters", JSONObject().also { o -> shutters.forEach { (k, v) -> o.put(k, v) } })
@@ -220,7 +247,8 @@ data class Layout(
             }
             is AppItem -> {
                 val made = FolderItem(folderId, "Folder", listOf(target.key, dragged.key))
-                replace(targetId, made).leaveGap(dragId)
+                val kept = replace(targetId, made).leaveGap(dragId)
+                spots[targetId]?.let { s -> kept.copy(spots = kept.spots + (folderId to s)) } ?: kept
             }
             is PageBreak, is Gap -> this
         }
@@ -519,7 +547,9 @@ data class Layout(
         val kept = home.filter { it.id !in set }.toMutableList()
         val at = if (first < 0) kept.size else home.take(first).count { it.id !in set }
         kept.add(at.coerceIn(0, kept.size), FolderItem(folderId, name, apps))
-        return copy(home = kept, dock = dock.filter { it.id !in set })
+        // The new folder takes the place of the first of them on the home screen.
+        val place = home.firstOrNull { it.id in set }?.let { spots[it.id] }
+        return copy(home = kept, dock = dock.filter { it.id !in set }, spots = if (place == null) spots else spots + (folderId to place))
     }
 
     // ---- Smart Folders --------------------------------------------------------------------------------------------

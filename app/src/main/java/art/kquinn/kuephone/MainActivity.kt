@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v8, 10 December 2026), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v9, 10 December 2026), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -464,7 +464,8 @@ class MainActivity : ComponentActivity() {
             Nav.goToPage = -1
             return
         }
-        Store.update { it.addWidget(WidgetSlot(id, Widgets.startHeight(this, info))) }
+        // On the page showing, where there is room (else the next page with room, or a new page).
+        Store.update { it.addWidget(WidgetSlot(id, Widgets.startHeight(this, info), 100, Nav.page)) }
         Report.note("widget on: " + info.provider.flattenToShortString())
         Nav.home()
     }

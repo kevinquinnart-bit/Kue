@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v10, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v11, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -401,6 +401,8 @@ object Sheets {
         }
     }
 
+    private fun step(s: WidgetSlot): Int = if (s.page >= 0 && Home.rowDp > 0f) kotlin.math.round(Home.rowDp).toInt() else Layout.WIDGET_STEP_DP
+
     @Composable
     private fun WidgetMenu(widgetId: Int) {
         val context = LocalContext.current
@@ -418,7 +420,7 @@ object Sheets {
                 13, K.Soft,
             )
             Words("Tip: hold a widget and drag it to move it to another place, page, the feed or the dock.", 12, K.Soft)
-            val pages = Home.spans.size.coerceAtLeast(1)
+            val pages = Store.layout.pageCount.coerceAtLeast(1)
             val tiles = arrayListOf(
                 Tile(PhoneIcons.RESIZE, "Resize") { Nav.sheet = null; Nav.goToPage = slot?.page?.takeIf { it != Layout.DOCK_PAGE }; Nav.resizing = widgetId },
                 Tile(PhoneIcons.SHORTER, "Fit to content") {
@@ -427,8 +429,9 @@ object Sheets {
                     if (h == null || slot == null) Ui.say("This widget doesn't say how tall it is. Use Resize.")
                     else { Store.update { it.sizeWidget(widgetId, h, slot.widthPct) }; Ui.say("Fitted to its content: $h high"); Nav.sheet = null }
                 },
-                Tile(PhoneIcons.TALLER, "Taller") { Store.update { it.resizeWidget(widgetId, 1) } },
-                Tile(PhoneIcons.SHORTER, "Shorter") { Store.update { it.resizeWidget(widgetId, -1) } },
+                // On a home page a step is one row; on the feed and in the dock, 40 dp.
+                Tile(PhoneIcons.TALLER, "Taller") { slot?.let { s2 -> Store.update { it.sizeWidget(widgetId, s2.heightDp + step(s2), s2.widthPct) } } },
+                Tile(PhoneIcons.SHORTER, "Shorter") { slot?.let { s2 -> Store.update { it.sizeWidget(widgetId, s2.heightDp - step(s2), s2.widthPct) } } },
                 Tile(PhoneIcons.HALF, if ((slot?.widthPct ?: 100) > 50) "Half width" else "Full width") {
                     slot?.let { s2 -> Store.update { it.sizeWidget(widgetId, s2.heightDp, if (s2.widthPct > 50) 50 else 100) } }
                 },
@@ -448,8 +451,9 @@ object Sheets {
             }
             if (slot != null) tiles += Tile(KueSettings.Icons.CHEVRON, if (slot.page < 0) "To home screen" else if (slot.page + 1 < pages) "Next page" else "New page") {
                 val to = if (slot.page < 0) 0 else slot.page + 1
-                if (to >= pages) Store.update { it.addPage(Store.newId()) }
-                Store.update { it.placeWidget(widgetId, to, null) }
+                if (to >= pages) Store.update { it.newPage() }
+                val g = Store.grid
+                if (g != null) Store.update { it.placeWidgetAt(widgetId, Spot(to, 0, 0), g) } else Store.update { it.placeWidget(widgetId, to, null) }
                 Nav.goToPage = to
                 Nav.sheet = null
             }
@@ -477,8 +481,9 @@ object Sheets {
                 Tile(KueSettings.Icons.WEB, "Website") { Nav.sheet = Sheet.AddWeb() },
                 Tile(PhoneIcons.HOME_ADD, if (Phone.profiles.size > 1) Phone.activeProfile else "Profiles") { Nav.sheet = Sheet.ProfilePick },
                 Tile(KueSettings.Icons.PLUS, "Add page") {
-                    Store.update { it.addPage(Store.newId()) }
-                    Nav.goToPage = Home.spans.size
+                    val n = Store.layout.pageCount
+                    Store.update { it.newPage() }
+                    Nav.goToPage = n
                     Nav.sheet = null
                     Ui.say("New page added. Drag apps, folders or widgets on to it.")
                 },
@@ -486,14 +491,15 @@ object Sheets {
                 // Empty places left where apps were moved from stay put, and fill whole rows if enough pile up; this
                 // closes them all up in one go (Kevin, 10 December 2026: "can't fit it and icons on page 1").
                 Tile(KueSettings.Icons.SORT, "Close gaps") {
-                    val gaps = Store.layout.home.count { it is Gap } + Store.layout.dock.count { it is Gap }
+                    // Every app and folder, in its order on the screens, moves up into the free places from the first
+                    // page on; widgets stay where they are; empty pages go.
                     Nav.sheet = null
-                    if (gaps == 0) Ui.say("There are no empty places to close up")
-                    else {
-                        Phone.keepBeforeSort(Store.layout.toJson().toString())
-                        Store.update { it.closeGaps() }
-                        Report.note("closed up $gaps empty places")
-                        Ui.say("$gaps empty places closed up. Undo sort in this menu puts them back.")
+                    val g = Store.grid
+                    if (g != null) {
+                        Phone.keepBeforeSort(Store.layout.toJson())
+                        Store.update { it.packUp(g).copy(dock = it.dock.filter { d -> d !is Gap }) }
+                        Report.note("closed up the gaps")
+                        Ui.say("Gaps closed up. Undo sort in this menu puts them back.")
                     }
                 },
                 Tile(if (Phone.layoutLocked) PhoneIcons.UNLOCK else KueSettings.Icons.LOCK, if (Phone.layoutLocked) "Unlock layout" else "Lock layout") {
@@ -505,16 +511,14 @@ object Sheets {
                 Tile(PhoneIcons.APPS, "All apps") { Nav.sheet = null; Nav.drawer = true },
                 Tile(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = null; Nav.settings = true },
             )
-            // The page showing can be taken away if it was added by hand (pages made because the one before was full
-            // go by themselves when there is room).
-            val here = Home.spans.getOrNull(Nav.page)
-            val mark = here?.breakId
-            if (mark != null && !Phone.layoutLocked) tiles.add(4, Tile(PhoneIcons.CLEAR, "Remove page") {
+            // The page showing can be taken away; what was on it moves to the page before.
+            if (Store.layout.pageCount > 1 && !Phone.layoutLocked) tiles.add(4, Tile(PhoneIcons.CLEAR, "Remove page") {
                 val page = Nav.page
-                Store.update { it.removePage(mark, page) }
+                val g = Store.grid
+                if (g != null) Store.update { it.removePageAt(page, g) }
                 Nav.goToPage = (page - 1).coerceAtLeast(0)
                 Nav.sheet = null
-                Ui.say(if (here?.range?.isEmpty() == true) "Page removed" else "Page removed. Its apps joined the page before.")
+                Ui.say("Page removed. Anything on it moved to the page before.")
             })
             if (Phone.beforeSort() != null) tiles.add(3, Tile(PhoneIcons.UNDO, "Undo sort") {
                 Layout.fromJson(Phone.beforeSort())?.let { old -> Store.update { now -> old.copy(widgets = now.widgets, shutters = now.shutters) } }
@@ -586,15 +590,12 @@ object Sheets {
                         Ui.say("The Kue card is " + KueCard.where(have.page) + ". Hold it to move it.")
                     } else {
                         if (hidden) Store.update { it.removeWidget(KueCard.ID) }
-                        // On the page showing when it has room for the card and a row of apps; if not, a new empty page
-                        // after the last, so nothing is squeezed (Kevin: "if it hasn't room ... create a empty page").
-                        val page = when {
-                            feed && Phone.feedOn && "widgets" !in Phone.feedHidden -> Layout.FEED_PAGE
-                            (Home.roomDp[Nav.page] ?: 0f) >= KueCard.FULL_DP + Phone.widgetGapDp + Home.rowDp -> Nav.page
-                            else -> Home.spans.size
-                        }
-                        Store.update { it.addWidget(WidgetSlot(KueCard.ID, KueCard.FULL_DP, 100, page)) }
-                        Report.note("kue card on page " + page + " (room there " + Home.roomDp[Nav.page] + " dp, row " + Home.rowDp + " dp)")
+                        // On the page showing where there is room for it; if not, the next page with room, or a new one, so
+                        // nothing is squeezed (Kevin: "if it hasn't room ... create a empty page").
+                        val first = if (feed && Phone.feedOn && "widgets" !in Phone.feedHidden) Layout.FEED_PAGE else Nav.page
+                        Store.update { it.addWidget(WidgetSlot(KueCard.ID, KueCard.FULL_DP, 100, first)) }
+                        val page = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID }?.page ?: first
+                        Report.note("kue card on page " + page)
                         if (Phone.weatherPlace.isEmpty() && context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                             Host.ask(android.Manifest.permission.ACCESS_COARSE_LOCATION)
                         }
