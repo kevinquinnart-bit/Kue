@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v5, 10 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v6, 10 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -75,6 +75,10 @@ data class Layout(
         const val WIDGET_MIN_PCT = 25
         /** Widgets on this "page" are on the feed, left of the home screen. */
         const val FEED_PAGE = -1
+        /** A widget in the dock bar (Kevin, 10 December 2026: "allowed to fit into docking bar"). */
+        const val DOCK_PAGE = -2
+        /** The tallest a widget is made when it is put in the dock. */
+        const val DOCK_WIDGET_DP = 160
         const val WIDGET_STEP_DP = 40
 
         /** Reads a layout saved by [toJson]. Null when there is nothing readable. */
@@ -107,7 +111,7 @@ data class Layout(
                 Layout(
                     widgets = (0 until w.length()).map {
                         val x = w.getJSONObject(it)
-                        WidgetSlot(x.getInt("id"), x.optInt("h", 160), x.optInt("w", 100).coerceIn(WIDGET_MIN_PCT, 100), x.optInt("p", 0).coerceAtLeast(FEED_PAGE))
+                        WidgetSlot(x.getInt("id"), x.optInt("h", 160), x.optInt("w", 100).coerceIn(WIDGET_MIN_PCT, 100), x.optInt("p", 0).coerceAtLeast(DOCK_PAGE))
                     },
                     home = items("home"),
                     dock = items("dock").take(DOCK_LIMIT),
@@ -364,6 +368,51 @@ data class Layout(
         }
     }
 
+    /**
+     * A widget dragged to [page] (the feed, the dock or a home page): it goes just before the widget [beforeId], or after
+     * the last widget already on that page when [beforeId] is null.
+     */
+    fun placeWidget(widgetId: Int, page: Int, beforeId: Int?): Layout {
+        val slot = widgets.firstOrNull { it.widgetId == widgetId } ?: return this
+        val moved = slot.copy(page = page.coerceAtLeast(DOCK_PAGE))
+        val rest = widgets.filter { it.widgetId != widgetId }.toMutableList()
+        val before = beforeId?.let { b -> rest.indexOfFirst { it.widgetId == b } }?.takeIf { it >= 0 }
+        val at = before ?: (rest.indexOfLast { it.page == moved.page } + 1).takeIf { it > 0 } ?: rest.size
+        rest.add(at, moved)
+        return copy(widgets = rest)
+    }
+
+    // ---- Moving several at once ----------------------------------------------------------------------------------
+
+    /**
+     * Moves the apps and folders [ids] together, in their order on the screen, to place [index] of [zone] (counted as
+     * the screen was before the move). The dock only takes them if they all fit in [dockMax].
+     */
+    fun moveGroup(ids: Collection<String>, zone: Zone, index: Int, dockMax: Int = DOCK_MAX): Layout {
+        val set = ids.toSet()
+        val moving = (home + dock).filter { it.id in set && it !is PageBreak }
+        if (moving.isEmpty()) return this
+        val now = list(zone)
+        val before = now.take(index.coerceIn(0, now.size)).count { it.id in set }
+        val target = now.filter { it.id !in set }.toMutableList()
+        if (zone == Zone.DOCK && target.size + moving.size > dockMax) return this
+        target.addAll((index - before).coerceIn(0, target.size), moving)
+        val other = if (zone == Zone.HOME) Zone.DOCK else Zone.HOME
+        return with(zone, target).with(other, list(other).filter { it.id !in set })
+    }
+
+    /** Puts the apps of [ids] (apps and folders) into one new folder, where the first of them was on the home screen. */
+    fun groupFolder(ids: Collection<String>, folderId: String, name: String): Layout {
+        val set = ids.toSet()
+        val apps = (home + dock).filter { it.id in set }.flatMap { it.keysIn() }.distinct()
+        if (apps.size < 2) return this
+        val first = home.indexOfFirst { it.id in set }
+        val kept = home.filter { it.id !in set }.toMutableList()
+        val at = if (first < 0) kept.size else home.take(first).count { it.id !in set }
+        kept.add(at.coerceIn(0, kept.size), FolderItem(folderId, name, apps))
+        return copy(home = kept, dock = dock.filter { it.id !in set })
+    }
+
     // ---- Smart Folders --------------------------------------------------------------------------------------------
 
     /**
@@ -412,7 +461,7 @@ data class Layout(
 
     /** Moves a widget to another page. */
     fun widgetPage(widgetId: Int, page: Int): Layout =
-        copy(widgets = widgets.map { if (it.widgetId == widgetId) it.copy(page = page.coerceAtLeast(FEED_PAGE)) else it })
+        copy(widgets = widgets.map { if (it.widgetId == widgetId) it.copy(page = page.coerceAtLeast(DOCK_PAGE)) else it })
 
     fun addWidget(slot: WidgetSlot): Layout =
         if (widgets.any { it.widgetId == slot.widgetId }) this else copy(widgets = widgets + slot.copy(heightDp = slot.heightDp.coerceIn(WIDGET_MIN_DP, WIDGET_MAX_DP)))

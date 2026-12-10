@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -97,10 +98,12 @@ sealed class Sheet {
     data object NoDots : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v4, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v5, 10 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
+    /** Whether the feed page is the one showing. */
+    var onFeed by mutableStateOf(false)
     var drawer by mutableStateOf(false)
     var settings by mutableStateOf(false)
     var sheet by mutableStateOf<Sheet?>(null)
@@ -123,6 +126,7 @@ object Nav {
     fun home() {
         resizing = null
         dockOpen = false
+        Pick.done()
         drawer = false
         settings = false
         sheet = null
@@ -141,9 +145,65 @@ class Drag(val item: Item, val fromDrawer: Boolean, start: Offset, val folderId:
     var at by mutableStateOf(start)
 }
 
+/** A widget being dragged: Android's number for it and where the finger is. */
+class WidgetDrag(val widgetId: Int, start: Offset) {
+    var at by mutableStateOf(start)
+}
+
+/**
+ * Several apps and folders ticked to move together (Kevin, 10 December 2026: "let folders be selected on masses for group
+ * movement"). Hold one and tap Select; tap others to tick them; then drag any ticked one, or use the bar along the top.
+ */
+object Pick {
+    val ids = androidx.compose.runtime.mutableStateListOf<String>()
+    val on: Boolean get() = ids.isNotEmpty()
+    fun start(id: String) { ids.clear(); ids.add(id) }
+    fun flip(id: String) { if (id in ids) ids.remove(id) else ids.add(id) }
+    fun done() { ids.clear() }
+}
+
 object Drags {
     var now by mutableStateOf<Drag?>(null)
         private set
+    /** A widget being dragged, and every widget's page and place on the screen. */
+    var widget by mutableStateOf<WidgetDrag?>(null)
+        private set
+    val widgetCells = HashMap<Int, Pair<Int, Rect>>()
+
+    fun startWidget(widgetId: Int, at: Offset) { Nav.resizing = null; widget = WidgetDrag(widgetId, at) }
+    fun moveWidget(at: Offset) { widget?.at = at }
+
+    /**
+     * The finger has lifted from a dragged widget: onto another widget it goes before it (top half) or after it; into
+     * the dock it goes in the dock bar; anywhere else on a page it goes after that page's widgets.
+     */
+    fun dropWidget() {
+        val w = widget ?: return
+        widget = null
+        val at = w.at
+        val layout = Store.layout
+        val slot = layout.widgets.firstOrNull { it.widgetId == w.widgetId } ?: return
+        val hit = widgetCells.entries.firstOrNull { it.key != w.widgetId && it.value.second.contains(at) }
+        when {
+            hit != null -> {
+                val (page, b) = hit.value
+                val onPage = layout.widgets.filter { it.page == page && it.widgetId != w.widgetId }
+                val i = onPage.indexOfFirst { it.widgetId == hit.key }
+                val before = if (at.y < b.center.y) hit.key else onPage.getOrNull(i + 1)?.widgetId
+                Store.update { it.placeWidget(w.widgetId, page, before) }
+                if (page == Layout.DOCK_PAGE && slot.heightDp > Layout.DOCK_WIDGET_DP) Store.update { it.sizeWidget(w.widgetId, Layout.DOCK_WIDGET_DP, slot.widthPct) }
+            }
+            dockArea.contains(at) -> {
+                Store.update { it.placeWidget(w.widgetId, Layout.DOCK_PAGE, null) }
+                if (slot.heightDp > Layout.DOCK_WIDGET_DP) Store.update { it.sizeWidget(w.widgetId, Layout.DOCK_WIDGET_DP, slot.widthPct) }
+                Ui.say("Widget in the dock. Hold it, then Resize, to change its size.")
+            }
+            homeArea.contains(at) -> {
+                val page = if (Nav.onFeed) Layout.FEED_PAGE else Nav.page
+                Store.update { it.placeWidget(w.widgetId, page, null) }
+            }
+        }
+    }
     val cells = HashMap<String, CellPlace>()
     var homeArea: Rect = Rect.Zero
     var dockArea: Rect = Rect.Zero
@@ -184,6 +244,21 @@ object Drags {
         }
         val newItem = if (d.fromDrawer) d.item else null
         if (d.fromDrawer) Nav.drawer = false
+        // A ticked one dragged: every ticked app and folder goes there together.
+        if (!d.fromDrawer && Pick.on && id in Pick.ids) {
+            val group = Pick.ids.toList()
+            val spot = cells.entries.firstOrNull { it.key !in group && it.value.bounds.contains(at) }?.value
+            val (zone, index) = when {
+                spot != null -> spot.zone to spot.index + if (at.x > spot.bounds.center.x) 1 else 0
+                dockArea.contains(at) -> Zone.DOCK to Int.MAX_VALUE
+                else -> Zone.HOME to pageEnd
+            }
+            val next = Store.layout.moveGroup(group, zone, index, Phone.dockMax)
+            if (next == Store.layout && zone == Zone.DOCK) Ui.say("The dock hasn't room for all " + group.size)
+            Store.update { next }
+            Pick.done()
+            return
+        }
         val hit = cells.entries.firstOrNull { it.value.bounds.contains(at) }
         if (hit != null) {
             val (targetId, place) = hit
@@ -378,6 +453,7 @@ object Ui {
         BackHandler(enabled = Nav.drawer && Nav.sheet == null && !Nav.settings) { Nav.drawer = false }
         BackHandler(enabled = Nav.settings && Nav.sheet == null) { Nav.settings = false }
         BackHandler(enabled = Nav.resizing != null && Nav.sheet == null) { Nav.resizing = null }
+        BackHandler(enabled = Pick.on && Nav.sheet == null && !Nav.drawer && !Nav.settings) { Pick.done() }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = LocalDensity.current
@@ -407,6 +483,7 @@ object Ui {
                 DragLayer()
                 // What just happened, what the update is doing, and a newer KuePhone waiting: along the top.
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (Pick.on && !Nav.drawer && !Nav.settings) PickBar()
                     val line = told.ifEmpty { Updates.doing }
                     if (line.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Raised).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 10.dp)) { Words(line, 14) }
@@ -454,10 +531,61 @@ object Ui {
         }
     }
 
+    /**
+     * Along the top while apps and folders are ticked: how many, and what to do with them together. Move here puts
+     * them at the end of the page showing; New page puts them on a new last page; One folder gathers their apps.
+     */
+    @Composable
+    private fun PickBar() {
+        val n = Pick.ids.size
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Panel).border(2.dp, K.Accent, RoundedCornerShape(18.dp)).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Words(if (n == 1) "1 ticked. Tap more apps and folders to tick them, or drag to move." else "$n ticked. Drag any ticked one to move them all, or:", 14)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button("Move here", main = true, modifier = Modifier.weight(1f)) {
+                    Store.update { it.moveGroup(Pick.ids.toList(), Zone.HOME, if (Nav.onFeed) 0 else Drags.pageEnd, Phone.dockMax) }
+                    say("Moved $n to this page")
+                    Pick.done()
+                }
+                Button("New page", modifier = Modifier.weight(1f)) {
+                    val pages = Home.spans.size
+                    Store.update { it.addPage(Store.newId()).moveGroup(Pick.ids.toList(), Zone.HOME, Int.MAX_VALUE, Phone.dockMax) }
+                    Nav.goToPage = pages
+                    say("Moved $n to a new page")
+                    Pick.done()
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button("One folder", modifier = Modifier.weight(1f)) {
+                    val id = Store.newId()
+                    val next = Store.layout.groupFolder(Pick.ids.toList(), id, "Folder")
+                    if (next == Store.layout) say("Tick at least two apps for a folder")
+                    else { Store.update { next }; Pick.done(); Nav.sheet = Sheet.FolderStyle(id) }
+                }
+                Button("Done", modifier = Modifier.weight(1f)) { Pick.done() }
+            }
+        }
+    }
+
     /** The icon being dragged, under the finger, a little bigger and lifted. */
     @Composable
     private fun DragLayer() {
+        Drags.widget?.let { w ->
+            val context = LocalContext.current
+            val name = remember(w.widgetId) { runCatching { Widgets.info(w.widgetId)?.loadLabel(context.packageManager)?.toString() }.getOrNull() ?: "Widget" }
+            val half = with(LocalDensity.current) { 80.dp.toPx() }
+            Box(
+                Modifier.offset { IntOffset((w.at.x - half).roundToInt(), (w.at.y - half * 0.6f).roundToInt()) }
+                    .size(width = 160.dp, height = 96.dp).shadow(12.dp, RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(18.dp)).background(K.Panel.copy(alpha = 0.95f)).border(2.dp, K.Accent, RoundedCornerShape(18.dp)).padding(10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Words(name, 13, center = true) }
+        }
         val d = Drags.now ?: return
+        // Moving several: the count beside the icon.
+        val many = if (Pick.on && d.item.id in Pick.ids) Pick.ids.size else 0
         val size = Phone.iconDp.dp
         val half = with(LocalDensity.current) { (size * 1.15f / 2).toPx() }
         Box(
@@ -470,6 +598,10 @@ object Ui {
                 is FolderItem -> FolderIcon(item, size)
                 is PageBreak -> {}
             }
+            if (many > 1) Box(
+                Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-8).dp).size(24.dp).clip(CircleShape).background(K.Accent),
+                contentAlignment = Alignment.Center,
+            ) { Words(many.toString(), 12, K.Dark, bold = true) }
         }
     }
 }

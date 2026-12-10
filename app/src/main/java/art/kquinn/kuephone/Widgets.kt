@@ -15,7 +15,8 @@ import kotlin.math.abs
 
 /**
  * Android widgets on the home screen (BBC Weather, the clock, the battery, and the Kue apps' own as they get them):
- * KuePhone is their "host", asks Android for each one's number, and shows it. A hold on a widget opens its menu.
+ * KuePhone is their "host", asks Android for each one's number, and shows it. A hold on a widget opens its menu; a hold
+ * and drag moves it (v2, 10 December 2026).
  */
 object Widgets {
     private const val HOST_ID = 4711
@@ -76,27 +77,42 @@ class KueWidgetHost(context: Context, id: Int) : AppWidgetHost(context, id) {
 }
 
 /**
- * A widget's view that notices a hold: after the long-press time without moving, [onHold] is called and the rest of
- * that touch is kept from the widget, so the widget doesn't also take it as a tap.
+ * A widget's view that notices a hold: after the long-press time without moving, the rest of that touch is kept from
+ * the widget (so it doesn't also take it as a tap). Let go without moving: [onHold] (the widget's menu). Moved while
+ * held: the widget is dragged, [onDragStart], [onDrag] and [onDrop] with the finger's place on the screen (Kevin,
+ * 10 December 2026: "Widgets can't be dragged around ... let them be moved around and onto different pages").
  */
 class KueWidgetView(context: Context) : AppWidgetHostView(context) {
     var onHold: (() -> Unit)? = null
+    var onDragStart: ((Float, Float) -> Unit)? = null
+    var onDrag: ((Float, Float) -> Unit)? = null
+    var onDrop: (() -> Unit)? = null
     private val wait = ViewConfiguration.getLongPressTimeout().toLong()
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
     private var downY = 0f
     private var held = false
+    private var dragging = false
     private var childrenTold = false
     private val hold = Runnable {
         held = true
         if (Phone.buzz) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        onHold?.invoke()
+        // Asked not to let the page (or a scrolling list) take the touch from here on.
+        parent?.requestDisallowInterceptTouchEvent(true)
+    }
+
+    /** The finger's place on the screen, in the same terms as the home screen's own places. */
+    private fun onScreen(ev: MotionEvent): Pair<Float, Float> {
+        val root = IntArray(2)
+        rootView.getLocationOnScreen(root)
+        return (ev.rawX - root[0]) to (ev.rawY - root[1])
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 held = false
+                dragging = false
                 childrenTold = false
                 downX = ev.x
                 downY = ev.y
@@ -113,6 +129,27 @@ class KueWidgetView(context: Context) : AppWidgetHostView(context) {
                 cancel.action = MotionEvent.ACTION_CANCEL
                 super.dispatchTouchEvent(cancel)
                 cancel.recycle()
+            }
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val start = onDragStart
+                    if (!dragging && start != null && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop)) {
+                        dragging = true
+                        val (x, y) = onScreen(ev)
+                        start(x, y)
+                    }
+                    if (dragging) { val (x, y) = onScreen(ev); onDrag?.invoke(x, y) }
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (dragging) onDrop?.invoke() else onHold?.invoke()
+                    dragging = false
+                    held = false
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) onDrop?.invoke()
+                    dragging = false
+                    held = false
+                }
             }
             return true
         }

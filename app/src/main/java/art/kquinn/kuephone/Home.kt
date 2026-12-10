@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v5, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * The home screen (v6, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
  * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
  * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -162,21 +162,26 @@ object Home {
                     val target = if (want < 0) 0 else want + feed
                     if (target < total) { turnTo(target); Nav.goToPage = null }
                 }
-                LaunchedEffect(pager.currentPage, feed) { Nav.page = (pager.currentPage - feed).coerceAtLeast(0) }
+                LaunchedEffect(pager.currentPage, feed) {
+                    Nav.page = (pager.currentPage - feed).coerceAtLeast(0)
+                    Nav.onFeed = feed == 1 && pager.currentPage == 0
+                }
                 // While an icon is dragged to an edge, the pages turn; past the last page, a new one is made.
                 val widthPx = constraints.maxWidth.toFloat()
                 val heightPx = constraints.maxHeight.toFloat()
                 val edge = with(LocalDensity.current) { 28.dp.toPx() }
-                val dragging = Drags.now != null && Drags.now?.folderId == null
+                val widgetDrag = Drags.widget != null
+                val dragging = (Drags.now != null && Drags.now?.folderId == null) || widgetDrag
                 LaunchedEffect(dragging) {
                     while (dragging) {
-                        val at = Drags.now?.at ?: break
+                        val at = Drags.now?.at ?: Drags.widget?.at ?: break
                         val pos = if (Phone.verticalPages) at.y - Drags.homeArea.top else at.x
                         val size = if (Phone.verticalPages) heightPx else widthPx
                         val p = pager.currentPage
                         val count = spans.size + feed
                         when {
-                            pos < edge && p > feed -> { pager.animateScrollToPage(p - 1); delay(650) }
+                            // A widget may go onto the feed too; apps and folders stop at the first home page.
+                            pos < edge && p > (if (widgetDrag) 0 else feed) -> { pager.animateScrollToPage(p - 1); delay(650) }
                             pos > size - edge && p < count - 1 -> { pager.animateScrollToPage(p + 1); delay(650) }
                             pos > size - edge && p == count - 1 && !Phone.layoutLocked -> {
                                 Store.update { it.addPage(Store.newId()) }
@@ -424,6 +429,9 @@ object Home {
                     .onGloballyPositioned { Drags.dockArea = it.boundsInRoot() }.padding(vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                // Widgets put in the dock bar sit above its apps.
+                val dockWidgets = Store.layout.widgets.filter { it.page == Layout.DOCK_PAGE }
+                if (dockWidgets.isNotEmpty()) WidgetArea(dockWidgets)
                 // One row, or two when chosen; an empty second row still shows so apps can be dropped into it.
                 val rows: MutableList<List<Item>> = items.take(Phone.dockMax).chunked(across).toMutableList()
                 while (rows.size < Phone.dockRows) rows.add(emptyList())
@@ -478,6 +486,8 @@ object Home {
                     onTap = { from ->
                         val r = from?.let { android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
                         when {
+                            // Ticking several to move together: a tap ticks or unticks.
+                            Pick.on && zone != null -> Pick.flip(item.id)
                             item is AppItem -> { Apps.open(context, item.key, view, r); onOpened() }
                             cover != null -> Apps.open(context, cover.apps[0], view, r)
                             item is FolderItem -> Nav.sheet = Sheet.FolderView(item.id)
@@ -517,6 +527,14 @@ object Home {
                 // A small bar under icons that hide a pop-up widget or open a folder with a swipe up.
                 if (swipeUp != null) {
                     Box(Modifier.align(Alignment.BottomCenter).offset(y = 4.dp).size(width = 14.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.9f)))
+                }
+                if (Pick.on && zone != null) {
+                    val ticked = item.id in Pick.ids
+                    Box(
+                        Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp).size(22.dp).clip(CircleShape)
+                            .background(if (ticked) K.Accent else K.Page.copy(alpha = 0.8f)).border(2.dp, if (ticked) K.Dark else K.Ink, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { if (ticked) KueSettings.Icon(KueSettings.Icons.TICK, 14.dp, K.Dark, 2.6f) }
                 }
                 if (item is AppItem && item.key in Phone.locked) {
                     Box(Modifier.align(Alignment.BottomStart).offset(x = (-4).dp, y = 4.dp).size(18.dp).clip(CircleShape).background(K.Page), contentAlignment = Alignment.Center) {
@@ -602,7 +620,14 @@ object Home {
         }
         val shownH = if (resizing) liveH else slot.heightDp.toFloat()
         val shownPct = if (resizing) livePct else slot.widthPct.toFloat()
-        BoxWithConstraints(Modifier.fillMaxWidth((shownPct / 100f).coerceIn(0.25f, 1f)).height(shownH.dp).padding(horizontal = 4.dp)) {
+        val dragged = Drags.widget?.widgetId == slot.widgetId
+        DisposableEffect(slot.widgetId) { onDispose { Drags.widgetCells.remove(slot.widgetId) } }
+        BoxWithConstraints(
+            Modifier.fillMaxWidth((shownPct / 100f).coerceIn(0.25f, 1f)).height(shownH.dp)
+                .onGloballyPositioned { Drags.widgetCells[slot.widgetId] = slot.page to it.boundsInRoot() }
+                .graphicsLayer { alpha = if (dragged) 0.3f else 1f }
+                .padding(horizontal = 4.dp),
+        ) {
             val widthDp = maxWidth.value.toInt()
             if (info == null) {
                 Column(
@@ -615,7 +640,7 @@ object Home {
                     Button("Take it off") { Widgets.delete(slot.widgetId); Store.update { it.removeWidget(slot.widgetId) } }
                 }
             } else {
-                WidgetView(slot.widgetId, info, widthDp, slot.heightDp) { Nav.sheet = Sheet.WidgetMenu(slot.widgetId) }
+                WidgetView(slot.widgetId, info, widthDp, slot.heightDp, drags = !Phone.layoutLocked) { Nav.sheet = Sheet.WidgetMenu(slot.widgetId) }
             }
             if (resizing) {
                 val handle = K.Accent
@@ -660,14 +685,22 @@ object Home {
         }
     }
 
-    /** An Android widget's own view, told its size, with a hold calling [onHold]. */
+    /**
+     * An Android widget's own view, told its size. Held still and let go, [onHold] (its menu); held and moved, it is
+     * dragged (when [drags]), to another place, page, the feed or the dock.
+     */
     @Composable
-    fun WidgetView(widgetId: Int, info: android.appwidget.AppWidgetProviderInfo, widthDp: Int, heightDp: Int, onHold: (() -> Unit)?) {
+    fun WidgetView(widgetId: Int, info: android.appwidget.AppWidgetProviderInfo, widthDp: Int, heightDp: Int, drags: Boolean = false, onHold: (() -> Unit)?) {
         AndroidView(
             factory = { ctx -> Widgets.host.createView(ctx, widgetId, info).apply { setPadding(0, 0, 0, 0) } },
             modifier = Modifier.fillMaxSize(),
             update = { v ->
-                (v as? KueWidgetView)?.onHold = onHold
+                (v as? KueWidgetView)?.let { k ->
+                    k.onHold = onHold
+                    k.onDragStart = if (drags) { x, y -> Drags.startWidget(widgetId, Offset(x, y)) } else null
+                    k.onDrag = { x, y -> Drags.moveWidget(Offset(x, y)) }
+                    k.onDrop = { Drags.dropWidget() }
+                }
                 val size = "$widthDp x $heightDp"
                 if (v.tag != size) {
                     v.tag = size

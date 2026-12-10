@@ -43,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The newer sheets (v3, 10 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
+ * The newer sheets (v4, 10 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
  * gestures, sorting every app into folders, and icon packs and shapes.
  */
 object More {
@@ -212,7 +212,7 @@ object More {
             } else {
                 val h = Widgets.startHeight(context, info).coerceIn(140, 420)
                 BoxWithConstraints(Modifier.fillMaxWidth().height(h.dp).clip(RoundedCornerShape(18.dp))) {
-                    Home.WidgetView(widgetId, info, maxWidth.value.toInt(), h, null)
+                    Home.WidgetView(widgetId, info, maxWidth.value.toInt(), h, onHold = null)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

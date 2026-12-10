@@ -170,5 +170,43 @@ class LayoutTest {
         // Turned off: an ordinary folder again.
         assertEquals("", (out.smartFolder("n", "").home[0] as FolderItem).smart)
     }
+
+    @Test
+    fun widgetsAreDraggedToAnotherPageTheFeedOrTheDock() {
+        val l = Layout(widgets = listOf(WidgetSlot(1, 100), WidgetSlot(2, 100), WidgetSlot(3, 300, 100, 1)))
+        // Before widget 1 on the first page.
+        assertEquals(listOf(2, 1, 3), l.placeWidget(2, 0, 1).widgets.map { it.widgetId })
+        // To page 1, after the widget already there.
+        val p1 = l.placeWidget(1, 1, null)
+        assertEquals(listOf(2, 3, 1), p1.widgets.map { it.widgetId })
+        assertEquals(1, p1.widgets.first { it.widgetId == 1 }.page)
+        // Into the dock, kept when saved.
+        val dock = l.placeWidget(3, Layout.DOCK_PAGE, null)
+        assertEquals(Layout.DOCK_PAGE, Layout.fromJson(dock.toJson())!!.widgets.first { it.widgetId == 3 }.page)
+        // Onto the feed.
+        assertEquals(Layout.FEED_PAGE, l.placeWidget(2, Layout.FEED_PAGE, null).widgets.first { it.widgetId == 2 }.page)
+    }
+
+    @Test
+    fun severalAreMovedTogether() {
+        val l = Layout(
+            home = listOf(AppItem("a"), FolderItem("f", "News", listOf("n1", "n2")), AppItem("b"), PageBreak("p"), AppItem("c")),
+            dock = apps("d"),
+        )
+        // Folder f and app c to the start of the home screen, in screen order.
+        val m = l.moveGroup(listOf("app:c", "f"), Zone.HOME, 0)
+        assertEquals(listOf("f", "app:c", "app:a", "app:b", "p"), m.home.map { it.id })
+        // To the end of the first page (before the page break at place 3): counted as the screen was.
+        val e = l.moveGroup(listOf("app:a", "app:d"), Zone.HOME, 3)
+        assertEquals(listOf("f", "app:b", "app:a", "app:d", "p", "app:c"), e.home.map { it.id })
+        assertTrue(e.dock.isEmpty())
+        // Too many for the dock: nothing moves.
+        assertEquals(l, l.moveGroup(listOf("app:a", "app:b"), Zone.DOCK, 1, dockMax = 2))
+        // Into one folder, with the folder's apps.
+        val g = l.groupFolder(listOf("app:a", "f", "app:d"), "g", "Folder")
+        assertEquals(listOf("a", "n1", "n2", "d"), (g.home[0] as FolderItem).apps)
+        assertEquals(listOf("g", "app:b", "p", "app:c"), g.home.map { it.id })
+        assertTrue(g.dock.isEmpty())
+    }
 }
 

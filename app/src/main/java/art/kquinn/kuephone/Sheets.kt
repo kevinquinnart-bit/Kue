@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v3, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v4, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -282,6 +282,12 @@ object Sheets {
                 Ui.say(Apps.labelOf(s.key) + " is on the home screen")
             }
             if (onHome && !locked) tiles += Tile(KueSettings.Icons.CROSS, "Remove") { Store.update { it.remove(AppItem(s.key).id) }; Nav.sheet = null }
+            // Tick several apps and folders to move them together.
+            if (onHome && !locked && !s.fromDrawer) tiles += Tile(KueSettings.Icons.TICK, "Select") {
+                Pick.start(AppItem(s.key).id)
+                Nav.sheet = null
+                Ui.say("Tap other apps and folders to tick them too")
+            }
             if (!locked) tiles += Tile(PhoneIcons.FOLDER, "Folder") { Nav.sheet = Sheet.PickFolder(s.key) }
             if (entry != null) {
                 tiles += Tile(KueSettings.Icons.EDIT, "Rename") { Nav.sheet = Sheet.Rename(key = s.key) }
@@ -377,6 +383,11 @@ object Sheets {
             )
             if (!locked) {
                 tiles += Tile(PhoneIcons.APART, "Take apart") { Store.update { it.takeApart(id) }; Nav.sheet = null }
+                tiles += Tile(KueSettings.Icons.TICK, "Select") {
+                    Pick.start(id)
+                    Nav.sheet = null
+                    Ui.say("Tap other folders and apps to tick them too")
+                }
                 tiles += Tile(KueSettings.Icons.CROSS, "Remove") {
                     Store.update { it.remove(id) }
                     Nav.sheet = null
@@ -394,10 +405,18 @@ object Sheets {
         val name = info?.loadLabel(context.packageManager) ?: "Widget"
         val slot = Store.layout.widgets.firstOrNull { it.widgetId == widgetId }
         Frame(name) {
-            if (slot != null) Words(slot.widthPct.toString() + "% wide · " + slot.heightDp + " high · page " + (slot.page + 1), 13, K.Soft)
+            if (slot != null) Words(
+                slot.widthPct.toString() + "% wide · " + slot.heightDp + " high · " + when (slot.page) {
+                    Layout.DOCK_PAGE -> "in the dock"
+                    Layout.FEED_PAGE -> "on the feed"
+                    else -> "page " + (slot.page + 1)
+                },
+                13, K.Soft,
+            )
+            Words("Tip: hold a widget and drag it to move it to another place, page, the feed or the dock.", 12, K.Soft)
             val pages = Home.spans.size.coerceAtLeast(1)
             val tiles = arrayListOf(
-                Tile(PhoneIcons.RESIZE, "Resize") { Nav.sheet = null; Nav.goToPage = slot?.page; Nav.resizing = widgetId },
+                Tile(PhoneIcons.RESIZE, "Resize") { Nav.sheet = null; Nav.goToPage = slot?.page?.takeIf { it != Layout.DOCK_PAGE }; Nav.resizing = widgetId },
                 Tile(PhoneIcons.TALLER, "Taller") { Store.update { it.resizeWidget(widgetId, 1) } },
                 Tile(PhoneIcons.SHORTER, "Shorter") { Store.update { it.resizeWidget(widgetId, -1) } },
                 Tile(PhoneIcons.HALF, if ((slot?.widthPct ?: 100) > 50) "Half width" else "Full width") {
@@ -412,10 +431,16 @@ object Sheets {
             if (slot != null && slot.page == 0 && Phone.feedOn) tiles += Tile(KueSettings.Icons.BACK, "To the feed") {
                 Store.update { it.widgetPage(widgetId, Layout.FEED_PAGE) }; Nav.goToPage = -1; Nav.sheet = null
             }
+            if (slot != null && slot.page != Layout.DOCK_PAGE) tiles += Tile(PhoneIcons.APPS, "Into the dock") {
+                Store.update { it.placeWidget(widgetId, Layout.DOCK_PAGE, null) }
+                if (slot.heightDp > Layout.DOCK_WIDGET_DP) Store.update { it.sizeWidget(widgetId, Layout.DOCK_WIDGET_DP, slot.widthPct) }
+                Nav.sheet = null
+            }
             if (slot != null) tiles += Tile(KueSettings.Icons.CHEVRON, if (slot.page < 0) "To home screen" else if (slot.page + 1 < pages) "Next page" else "New page") {
-                if (slot.page + 1 >= pages) Store.update { it.addPage(Store.newId()) }
-                Store.update { it.widgetPage(widgetId, slot.page + 1) }
-                Nav.goToPage = slot.page + 1
+                val to = if (slot.page < 0) 0 else slot.page + 1
+                if (to >= pages) Store.update { it.addPage(Store.newId()) }
+                Store.update { it.placeWidget(widgetId, to, null) }
+                Nav.goToPage = to
                 Nav.sheet = null
             }
             tiles += Tile(KueSettings.Icons.BIN, "Remove") {
