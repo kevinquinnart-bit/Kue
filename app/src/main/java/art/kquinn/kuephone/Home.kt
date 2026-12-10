@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v6, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * The home screen (v7, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
  * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
  * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -133,7 +133,8 @@ object Home {
                 val rowH: Dp
                 if (Phone.rows > 0) {
                     rowH = (pageH - 16.dp) / Phone.rows
-                    cellH = (rowH - ROW_GAP).coerceAtLeast(28.dp)
+                    // The chosen rows share the page's height: no extra gap between them, each cell is the whole row.
+                    cellH = rowH.coerceAtLeast(28.dp)
                 } else {
                     cellH = cellHeight()
                     rowH = cellH + ROW_GAP
@@ -224,7 +225,7 @@ object Home {
                             if (range != null && !range.isEmpty()) {
                                 val from = range.first.coerceIn(0, layout.home.size)
                                 val to = (range.last + 1).coerceIn(from, layout.home.size)
-                                Grid(layout.home.subList(from, to), Zone.HOME, columns, Phone.labels, startIndex = from, cellH = cellH)
+                                Grid(layout.home.subList(from, to), Zone.HOME, columns, Phone.labels, startIndex = from, cellH = cellH, fit = Phone.rows > 0)
                             } else if (p > 0 && onPage.isEmpty()) {
                                 Words("An empty page. Drag apps or folders here, or hold an empty spot and tap Remove page.", 13, K.Soft, modifier = Modifier.padding(24.dp))
                             }
@@ -345,12 +346,12 @@ object Home {
 
     /** Apps and folders in rows of [columns], each with its place on the home screen recorded for dragging. */
     @Composable
-    fun Grid(items: List<Item>, zone: Zone, columns: Int, labels: Boolean, startIndex: Int = 0, cellH: Dp = cellHeight()) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
+    fun Grid(items: List<Item>, zone: Zone, columns: Int, labels: Boolean, startIndex: Int = 0, cellH: Dp = cellHeight(), fit: Boolean = false) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (fit) 0.dp else ROW_GAP)) {
             items.chunked(columns).forEachIndexed { r, row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEachIndexed { c, item ->
-                        key(item.id) { Cell(item, zone, startIndex + r * columns + c, labels, Modifier.weight(1f).height(cellH)) }
+                        key(item.id) { Cell(item, zone, startIndex + r * columns + c, labels, Modifier.weight(1f).height(cellH), fitHeight = if (fit) cellH else null) }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -456,10 +457,23 @@ object Home {
     fun Cell(
         item: Item, zone: Zone?, index: Int, labels: Boolean, modifier: Modifier = Modifier,
         fromDrawer: Boolean = false, inFolder: String? = null, onOpened: () -> Unit = {}, iconDp: Int = Phone.iconDp,
+        fitHeight: Dp? = null,
     ) {
         val context = LocalContext.current
         val view = LocalView.current
-        val size = iconDp.dp
+        // In a cell of fixed height (a set number of rows): the name gets one line and the icon shrinks if it must, so
+        // the name always shows in full height (Kevin, 10 December 2026: "Can't read the labels on the folders").
+        val oneLine = Phone.labelSp * 1.45f
+        val twoLines = Phone.labelSp * 2.5f
+        val gaps = if (fitHeight != null) 6f else 12f
+        val lines = when {
+            !labels -> 0
+            fitHeight == null -> 2
+            fitHeight.value >= iconDp + gaps + twoLines -> 2
+            else -> 1
+        }
+        val labelH = when (lines) { 0 -> 0f; 1 -> oneLine; else -> twoLines }
+        val size = if (fitHeight == null) iconDp.dp else minOf(iconDp.toFloat(), (fitHeight.value - gaps - labelH).coerceAtLeast(24f)).dp
         val dragging = Drags.now?.item?.id == item.id && !fromDrawer
         if (zone != null) DisposableEffect(item.id) { onDispose { Drags.cells.remove(item.id) } }
         if (item is PageBreak) return
@@ -510,7 +524,7 @@ object Home {
                     onSwipeUp = swipeUp,
                 )
                 .graphicsLayer { alpha = if (dragging) 0.25f else 1f }
-                .padding(vertical = 4.dp),
+                .padding(vertical = if (fitHeight != null) 2.dp else 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box {
@@ -543,8 +557,8 @@ object Home {
                 }
             }
             if (labels) {
-                Spacer(Modifier.height(4.dp))
-                Label(label)
+                Spacer(Modifier.height(if (fitHeight != null) 2.dp else 4.dp))
+                Label(label, lines)
             }
         }
     }
@@ -557,15 +571,15 @@ object Home {
 
     /** An icon's name: white with a soft shadow so it reads on any wallpaper; shrinks rather than being cut short. */
     @Composable
-    fun Label(text: String) {
+    fun Label(text: String, lines: Int = 2) {
         BasicText(
             text,
-            modifier = Modifier.fillMaxWidth().height((Phone.labelSp * 2.5f).dp).padding(horizontal = 2.dp),
+            modifier = Modifier.fillMaxWidth().height((Phone.labelSp * if (lines >= 2) 2.5f else 1.45f).dp).padding(horizontal = 2.dp),
             style = TextStyle(
                 color = Color.White, fontFamily = K.Poppins, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center,
                 lineHeight = (Phone.labelSp + 2).sp, shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1.5f), 5f),
             ),
-            maxLines = 2,
+            maxLines = lines.coerceIn(1, 2),
             autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = Phone.labelSp.sp, stepSize = 0.5.sp),
         )
     }
