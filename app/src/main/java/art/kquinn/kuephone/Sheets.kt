@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v11, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v12, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -292,6 +292,12 @@ object Sheets {
                 Ui.say("Tap other apps and folders to tick them too")
             }
             if (!locked) tiles += Tile(PhoneIcons.FOLDER, "Folder") { Nav.sheet = Sheet.PickFolder(s.key) }
+            // In and out of the Kue card's rows of apps.
+            val appId = AppItem(s.key).id
+            if (onHome && !locked && !s.fromDrawer && Phone.cardApps && layout.widgets.any { it.widgetId == KueCard.ID }) {
+                if (appId in layout.cardItems) tiles += Tile(KueSettings.Icons.BACK, "Out of the card") { Store.update { it.outOfCard(appId) }; Nav.sheet = null }
+                else tiles += Tile(KueSettings.Icons.KUE, "Into the card") { Store.update { it.intoCard(appId) }; Nav.sheet = null; Ui.say(Apps.labelOf(s.key) + " is in the Kue card") }
+            }
             if (entry != null) {
                 tiles += Tile(KueSettings.Icons.EDIT, "Rename") { Nav.sheet = Sheet.Rename(key = s.key) }
                 val shutter = layout.shutters[s.key]
@@ -386,6 +392,10 @@ object Sheets {
             )
             if (!locked) {
                 tiles += Tile(PhoneIcons.APART, "Take apart") { Store.update { it.takeApart(id) }; Nav.sheet = null }
+                if (Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID }) {
+                    if (id in Store.layout.cardItems) tiles += Tile(KueSettings.Icons.BACK, "Out of the card") { Store.update { it.outOfCard(id) }; Nav.sheet = null }
+                    else tiles += Tile(KueSettings.Icons.KUE, "Into the card") { Store.update { it.intoCard(id) }; Nav.sheet = null; Ui.say(folder.name + " is in the Kue card") }
+                }
                 tiles += Tile(KueSettings.Icons.TICK, "Select") {
                     Pick.start(id)
                     Nav.sheet = null

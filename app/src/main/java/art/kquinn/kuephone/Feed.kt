@@ -55,7 +55,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The feed (v3, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
+ * The feed (v4, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
  * the order the person chose: widgets, the calendar, to do, sticky notes, most used apps, recently opened apps and
  * screen time. Edit feed (top right) switches cards on and off and changes their order.
  */
@@ -135,19 +135,33 @@ object Feed {
         Button("Add a widget to the feed", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.WIDGET) { Nav.sheet = Sheet.ShutterPicker(KEY) }
     }
 
-    private data class Event(val id: Long, val title: String, val begin: Long, val allDay: Boolean, val place: String)
+    private data class Event(val id: Long, val title: String, val begin: Long, val allDay: Boolean, val place: String, val end: Long = 0L)
 
     fun calendarAllowed(context: Context): Boolean = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    /** The next [n] events in the coming two days, for the Kue card. */
+    /**
+     * Today's events, all of them (those already over too: Kevin, 10 December 2026, "show entries from today
+     * calendar"), then tomorrow's, up to [n], for the Kue card. Each says whether it is all day and whether it is over.
+     */
     fun nextEvents(context: Context, n: Int): List<Found> {
         if (!calendarAllowed(context)) return emptyList()
-        val until = System.currentTimeMillis() + 2L * 24 * 60 * 60 * 1000
-        return events(context).filter { it.begin < until }.take(n).map { Found(it.id, it.title, it.begin) }
+        val today = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+        val until = today + 2L * 24 * 60 * 60 * 1000
+        val found = events(context, today).filter { it.begin < until }
+        val now = System.currentTimeMillis()
+        val dayOf = { t: Long -> java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.UK).format(java.util.Date(t)) }
+        val todayKey = dayOf(now)
+        val list = found.map { Found(it.id, it.title, it.begin, it.allDay, !it.allDay && it.end in 1 until now, if (it.allDay) dayOfAllDay(it.begin) == todayKey else dayOf(it.begin) == todayKey) }
+        Report.note("calendar for the Kue card: " + found.size + " events today and tomorrow (" + list.count { it.today } + " today)")
+        return list.take(n)
     }
 
+    /** An all-day event's day: Android keeps it at midnight UTC. */
+    private fun dayOfAllDay(begin: Long): String =
+        java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.UK).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(begin))
+
     /** A calendar event found by search. */
-    data class Found(val id: Long, val title: String, val begin: Long)
+    data class Found(val id: Long, val title: String, val begin: Long, val allDay: Boolean = false, val over: Boolean = false, val today: Boolean = false)
 
     /** Calendar events in the past month and the coming year whose name holds [text] (none without the calendar yes). */
     fun findEvents(context: Context, text: String): List<Found> {
@@ -211,19 +225,19 @@ object Feed {
         }
     }
 
-    private fun events(context: Context): List<Event> = runCatching {
-        val now = System.currentTimeMillis()
+    private fun events(context: Context, from: Long = System.currentTimeMillis()): List<Event> = runCatching {
+        val now = from
         val b = CalendarContract.Instances.CONTENT_URI.buildUpon()
         ContentUris.appendId(b, now)
         ContentUris.appendId(b, now + 7L * 24 * 60 * 60 * 1000)
         val out = ArrayList<Event>()
         context.contentResolver.query(
             b.build(),
-            arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.EVENT_LOCATION),
+            arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.END),
             null, null, CalendarContract.Instances.BEGIN + " ASC",
         )?.use { c ->
-            while (c.moveToNext() && out.size < 8) {
-                out += Event(c.getLong(0), c.getString(1) ?: "(No title)", c.getLong(2), c.getInt(3) == 1, c.getString(4) ?: "")
+            while (c.moveToNext() && out.size < 20) {
+                out += Event(c.getLong(0), c.getString(1) ?: "(No title)", c.getLong(2), c.getInt(3) == 1, c.getString(4) ?: "", c.getLong(5))
             }
         }
         out

@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v18, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v19, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -742,14 +742,26 @@ object Home {
         ) {
             val widthDp = maxWidth.value.toInt()
             if (slot.widgetId == KueCard.ID) {
-                // KuePhone's own card: held still for its menu, held and moved to drag it, like any widget.
+                // KuePhone's own card: held still for its menu, held and moved to drag it, like any widget. With apps in
+                // it, it fills its page from the top row down (the apps that were on the page go into its rows once).
+                val g = Store.grid
+                val fill = Phone.cardApps && onGrid && slot.page >= 0 && g != null
+                if (fill && g != null) LaunchedEffect(slot.page, slot.row, slot.heightDp, g, KueCard.fillPending) {
+                    val top = if (slot.page == 0) g.topRows else 0
+                    val full = ((g.rows - top) * g.rowDp).toInt() - 2
+                    if (KueCard.fillPending) { KueCard.fillPending = false; Store.update { it.fillCard(slot.page) } }
+                    if (slot.row != top || slot.col != 0 || kotlin.math.abs(slot.heightDp - full) > 2 || slot.widthPct != 100) {
+                        Store.update { it.sizeWidget(slot.widgetId, full, 100).placeWidgetAt(slot.widgetId, Spot(slot.page, top, 0), g) }
+                    }
+                }
                 KueCard.Card(
+                    fill = fill,
                     onContentHeight = { h ->
                         // Always as tall as what it shows (plus the gap under it on a home page).
                         val want = h + if (onGrid) GAP_UNDER.value.toInt() else 0
                         if (!resizing && kotlin.math.abs(want - slot.heightDp) > 2) Store.update { it.sizeWidget(slot.widgetId, want, slot.widthPct) }
                     },
-                    modifier = Modifier.holdAndDrag(
+                    holdModifier = Modifier.holdAndDrag(
                         key = "card" + slot.widgetId,
                         onTap = {},
                         onHold = { Nav.sheet = Sheet.WidgetMenu(slot.widgetId) },

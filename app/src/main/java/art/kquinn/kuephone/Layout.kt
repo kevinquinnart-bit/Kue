@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v10, 10 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v11, 10 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -89,6 +89,8 @@ data class Layout(
     val spots: Map<String, Spot> = emptyMap(),
     val pageCount: Int = 1,
     val gridded: Boolean = false,
+    /** Apps and folders shown in the Kue card's rows instead of in the grid, in their order there. */
+    val cardItems: List<String> = emptyList(),
 ) {
     companion object {
         /** The dock holds five, as on Kevin's phone. */
@@ -149,6 +151,7 @@ data class Layout(
                     spots = sp.keys().asSequence().associateWith { k -> sp.getJSONArray(k).let { a -> Spot(a.getInt(0), a.getInt(1), a.getInt(2)) } },
                     pageCount = o.optInt("pages", 1).coerceAtLeast(1),
                     gridded = o.optBoolean("grid", false),
+                    cardItems = o.optJSONArray("card")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
                 )
             }.getOrNull()
         }
@@ -168,6 +171,7 @@ data class Layout(
         .put("spots", JSONObject().also { o -> spots.forEach { (k, s) -> o.put(k, JSONArray(listOf(s.page, s.row, s.col))) } })
         .put("pages", pageCount)
         .put("grid", gridded)
+        .put("card", JSONArray(cardItems))
         .put("home", JSONArray(home.map { itemJson(it) }))
         .put("dock", JSONArray(dock.map { itemJson(it) }))
         .put("shutters", JSONObject().also { o -> shutters.forEach { (k, v) -> o.put(k, v) } })

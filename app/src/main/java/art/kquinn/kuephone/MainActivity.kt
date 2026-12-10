@@ -160,6 +160,14 @@ class MainActivity : ComponentActivity() {
         Phone.init(this)
         Pins.init(this)
         Store.init(this)
+        // Once (Kevin, 10 December 2026: "include the app icons within the weather box"): with a Kue card on a home page,
+        // its apps go into the card's rows and the card runs the page's full length.
+        getSharedPreferences("kuecard", MODE_PRIVATE).let { p ->
+            if (!p.getBoolean("cardApps1", false)) {
+                if (Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }) { Phone.chooseCardApps(true); KueCard.fillPending = true }
+                p.edit().putBoolean("cardApps1", true).apply()
+            }
+        }
         // Once: every widget already on fits itself to what it draws (new ones do so when put on).
         getSharedPreferences("kuecard", MODE_PRIVATE).let { p ->
             if (!p.getBoolean("fitAll1", false)) {

@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v10, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v11, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -169,6 +169,15 @@ object SettingsPage {
                         ) { Nav.sheet = Sheet.WeatherPlace }
                         KueSettings.Choices("Steps goal", listOf("5,000", "7,500", "10,000", "12,500", "15,000"), listOf(5000, 7500, 10000, 12500, 15000).indexOf(Phone.stepGoal).coerceAtLeast(0), look) {
                             Phone.chooseStepGoal(listOf(5000, 7500, 10000, 12500, 15000)[it])
+                        }
+                        KueSettings.Toggle("Apps in the card", "Your apps and folders in rows inside the card, each row swiping sideways; the card runs the full page.", Phone.cardApps, look) { on ->
+                            Phone.chooseCardApps(on)
+                            if (on) KueCard.fillPending = true
+                            else Store.update { l -> l.copy(cardItems = emptyList()).sizeWidget(KueCard.ID, KueCard.FULL_DP, 100) }
+                        }
+                        if (Phone.cardApps) {
+                            KueSettings.Stepper("Rows of apps", Phone.cardAppRows, 1, 6, look) { Phone.chooseCardAppRows(it) }
+                            KueSettings.Choices("App size in the card", listOf("Small", "Medium", "Large"), Phone.cardAppSize, look) { Phone.chooseCardAppSize(it) }
                         }
                         KueSettings.Toggle("Hour by hour", "The next six hours: weather, temperature, chance of rain and wind.", Phone.cardHours, look) { Phone.chooseCard("hours", it) }
                         KueSettings.Toggle("Next events", "From your calendar, today and tomorrow.", Phone.cardEvents, look) { Phone.chooseCard("events", it) }

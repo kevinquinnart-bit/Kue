@@ -121,6 +121,13 @@ object Phone {
         private set
     var cardHours by mutableStateOf(true)
         private set
+    /** Apps and folders in the Kue card, in swipeable rows; how many rows (1 to 6) and how big (0 to 2). */
+    var cardApps by mutableStateOf(false)
+        private set
+    var cardAppRows by mutableIntStateOf(2)
+        private set
+    var cardAppSize by mutableIntStateOf(1)
+        private set
     var cardEvents by mutableStateOf(true)
         private set
     /** Room around and between widgets: 0 none, 1 a little, 2 more (Kevin, 10 December 2026: "adjust padding"). */
@@ -286,6 +293,9 @@ object Phone {
         cardMusic = p.getBoolean("cardMusic", true)
         cardCountdown = p.getBoolean("cardCountdown", true)
         cardHours = p.getBoolean("cardHours", true)
+        cardApps = p.getBoolean("cardApps", false)
+        cardAppRows = p.getInt("cardAppRows", 2).coerceIn(1, 6)
+        cardAppSize = p.getInt("cardAppSize", 1).coerceIn(0, 2)
         cardEvents = p.getBoolean("cardEvents", true)
         dockNames = p.getBoolean("dockNames", false)
         dockIconSame = p.getBoolean("dockIconSame", true)
@@ -379,6 +389,9 @@ object Phone {
     fun chooseWidgetGap(n: Int) { widgetGap = n.coerceIn(0, 2); save { putInt("widgetGap", widgetGap) } }
     fun chooseWeatherPlace(p: String) { weatherPlace = p; save { putString("weatherPlace", p) } }
     fun chooseStepGoal(n: Int) { stepGoal = n.coerceIn(1000, 50_000); save { putInt("stepGoal", stepGoal) } }
+    fun chooseCardApps(on: Boolean) { cardApps = on; save { putBoolean("cardApps", on) } }
+    fun chooseCardAppRows(n: Int) { cardAppRows = n.coerceIn(1, 6); save { putInt("cardAppRows", cardAppRows) } }
+    fun chooseCardAppSize(n: Int) { cardAppSize = n.coerceIn(0, 2); save { putInt("cardAppSize", cardAppSize) } }
     fun chooseCard(which: String, on: Boolean) {
         when (which) {
             "steps" -> cardSteps = on

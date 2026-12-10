@@ -106,6 +106,9 @@ fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
     }
 
     val items = home.filter { it is AppItem || it is FolderItem }
+    // Apps and folders in the Kue card's rows have no place in the grid.
+    val inCard = cardItems.filter { id -> items.any { it.id == id } }
+    val gridItems = items.filter { it.id !in inCard }
     val out = HashMap<String, Spot>()
     fun placeFrom(start: Int, near: Spot?): Spot {
         var p = start.coerceAtLeast(0)
@@ -140,7 +143,7 @@ fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
                 cell++
             }
         }
-        for (it in home) when (it) {
+        for (it in home.filter { x -> x.id !in inCard }) when (it) {
             is PageBreak -> { p++; cell = 0; if (p >= pages) pages = p + 1 }
             is Gap -> { nextFree(); cell++ }
             is AppItem, is FolderItem -> {
@@ -152,7 +155,7 @@ fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
         }
     } else {
         val lost = ArrayList<Item>()
-        for (it in items) {
+        for (it in gridItems) {
             val s = spots[it.id]
             if (s != null && occ.free(s.page, s.row, s.col)) { occ.mark(s.page, s.row, s.col, 1, 1, it.id); out[it.id] = s } else lost += it
         }
@@ -164,7 +167,7 @@ fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
             out[it.id] = s
         }
     }
-    return copy(home = items, widgets = placedWidgets.toList(), spots = out, pageCount = pages.coerceAtLeast(1), gridded = true)
+    return copy(home = items, widgets = placedWidgets.toList(), spots = out, cardItems = inCard, pageCount = pages.coerceAtLeast(1), gridded = true)
 }
 
 /** Who fills each place under grid [g] (call on a layout already made to fit it). */
@@ -188,7 +191,8 @@ fun Layout.moveTo(id: String, to: Spot, g: GridSize, newItem: Item? = null): Lay
     val moving = from?.let { list(it.first)[it.second] } ?: newItem ?: return this
     if (moving !is AppItem && moving !is FolderItem) return this
     if (from == null && moving is AppItem && contains(moving.key)) return this
-    var l = this
+    // Out of the Kue card's rows, if it was there.
+    var l = copy(cardItems = cardItems - moving.id)
     if (from?.first == Zone.DOCK) l = l.copy(dock = l.dock.toMutableList().also { it[from.second] = Gap(newGap()) }).trimGaps()
     if (from == null || from.first == Zone.DOCK) l = l.copy(home = l.home + moving)
     val occupant = l.spots.entries.firstOrNull { it.value == to && it.key != moving.id }?.key
@@ -213,7 +217,7 @@ fun Layout.moveGroupTo(ids: Collection<String>, to: Spot, g: GridSize): Layout {
         .sortedWith(compareBy({ spots[it.id]?.page ?: 0 }, { spots[it.id]?.row ?: 0 }, { spots[it.id]?.col ?: 0 }))
     val moving = inHome + fromDock
     if (moving.isEmpty()) return this
-    var l = copy(home = home + fromDock, dock = dock.filter { it.id !in set }, spots = spots - set)
+    var l = copy(home = home + fromDock, dock = dock.filter { it.id !in set }, spots = spots - set, cardItems = cardItems - set)
     val occ = l.occupancy(g)
     val sp = l.spots.toMutableMap()
     var pages = l.pageCount
@@ -261,6 +265,27 @@ fun Layout.packUp(g: GridSize): Layout {
     val used = maxOf(packed.spots.values.maxOfOrNull { it.page } ?: 0, packed.widgets.filter { it.page >= 0 }.maxOfOrNull { it.page } ?: 0) + 1
     return packed.copy(pageCount = used)
 }
+
+/** Puts the app or folder [id] into the Kue card's rows (at the end), out of the grid. */
+fun Layout.intoCard(id: String): Layout {
+    val item = item(id) ?: return this
+    if (item !is AppItem && item !is FolderItem || id in cardItems) return this
+    val inDock = dock.any { it.id == id }
+    return copy(
+        home = if (inDock) home + item else home,
+        dock = if (inDock) dock.map { if (it.id == id) Gap(newGap()) else it } else dock,
+        cardItems = cardItems + id, spots = spots - id,
+    ).trimGaps()
+}
+
+/** Every app and folder on home page [page] goes into the Kue card's rows, in reading order. */
+fun Layout.fillCard(page: Int): Layout {
+    val ids = spots.filter { it.value.page == page }.entries.sortedWith(compareBy({ it.value.row }, { it.value.col })).map { it.key }
+    return copy(cardItems = cardItems + ids.filter { it !in cardItems }, spots = spots - ids.toSet())
+}
+
+/** Takes [id] out of the Kue card's rows; it goes to the nearest free place in the grid. */
+fun Layout.outOfCard(id: String): Layout = copy(cardItems = cardItems - id)
 
 /** A new empty page at the end. */
 fun Layout.newPage(): Layout = copy(pageCount = pageCount + 1)

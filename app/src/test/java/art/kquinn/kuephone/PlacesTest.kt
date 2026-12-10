@@ -80,6 +80,26 @@ class PlacesTest {
     }
 
     @Test
+    fun appsInTheCardLeaveTheGridAndComeBack() {
+        val l = Layout(home = apps("a", "b", "c", "d")).normalize(g)
+        // a b c on page 1's second row, d on its third. Page 1's apps go into the card, in reading order.
+        val c = l.fillCard(0).normalize(g)
+        assertEquals(listOf("app:a", "app:b", "app:c", "app:d"), c.cardItems)
+        assertTrue(c.spots.isEmpty())
+        assertEquals(4, c.home.size)
+        // Kept when saved.
+        assertEquals(c, Layout.fromJson(c.toJson())!!.normalize(g))
+        // Dragged from the card to a place: out of the card, exactly there.
+        val m = c.moveTo("app:b", Spot(1, 0, 0), g)
+        assertEquals(Spot(1, 0, 0), m.spots["app:b"])
+        assertEquals(listOf("app:a", "app:c", "app:d"), m.cardItems)
+        // Out of the card from its menu: to a free place.
+        val o = m.outOfCard("app:a").normalize(g)
+        assertTrue(o.spots.containsKey("app:a"))
+        assertEquals(listOf("app:c", "app:d"), o.cardItems)
+    }
+
+    @Test
     fun everyFolderKindHasItsOwnPicture() {
         // Each folder the sort makes gets a picture of its own; only Misc (and unknown names) use the four squares.
         val pictures = Categories.ORDER.associateWith { GroupIcons.forName(it) }

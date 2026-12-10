@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -68,7 +69,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v7, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v8, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -82,6 +83,9 @@ object KueCard {
     /** Tall enough for everything it shows. */
     /** The height it starts at; it then fits itself to what it shows. */
     const val FULL_DP = 300
+
+    /** Set once (MainActivity): the apps on the card's page go into its rows when it is next drawn. */
+    var fillPending by mutableStateOf(false)
 
     /** Where the weather last came from, for the credit line. */
     var source by mutableStateOf("Open-Meteo")
@@ -240,7 +244,7 @@ object KueCard {
     // ---- The card -----------------------------------------------------------------------------------------------
 
     @Composable
-    fun Card(modifier: Modifier = Modifier, onContentHeight: (Int) -> Unit = {}) {
+    fun Card(modifier: Modifier = Modifier, onContentHeight: (Int) -> Unit = {}, holdModifier: Modifier = Modifier, fill: Boolean = false) {
         val context = LocalContext.current
         var minute by remember { mutableIntStateOf(0) }
         LaunchedEffect(Unit) {
@@ -272,96 +276,133 @@ object KueCard {
             value = withContext(Dispatchers.IO) { Feed.nextEvents(context, 2) }
         }
         // Fitted to what it shows (Kevin, 10 December 2026: "more compact"; "always default to fit to content"): the
-        // parts switched on in Settings › Kue card are shown, and the card is exactly as tall as they are.
+        // parts switched on in Settings › Kue card are shown, and the card is exactly as tall as they are. With apps in it,
+        // it runs the full length of its page and the rows of apps take what is left (Kevin: "it will need to go full length").
         val density = androidx.compose.ui.platform.LocalDensity.current
         Box(modifier.fillMaxSize()) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.85f)))
+                Modifier.fillMaxWidth().then(if (fill) Modifier.fillMaxHeight() else Modifier)
+                    .clip(RoundedCornerShape(20.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.85f)))
                     .border(1.dp, K.Edge, RoundedCornerShape(20.dp))
-                    .onSizeChanged { onContentHeight(with(density) { it.height.toDp().value.roundToInt() }) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .onSizeChanged { if (!fill) onContentHeight(with(density) { it.height.toDp().value.roundToInt() }) },
             ) {
-                // Time and date, and the weather now.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
-                            runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        },
-                    ) {
-                        Words(SimpleDateFormat("HH:mm", Locale.UK).format(now), 34, K.Ink, bold = true)
-                        Words(SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), 13, K.Soft)
-                    }
-                    val w = weather
-                    Column(
-                        Modifier.clip(RoundedCornerShape(12.dp)).cardTap("Weather") { Nav.sheet = Sheet.Weather }.padding(4.dp),
-                        horizontalAlignment = Alignment.End,
-                    ) {
-                        if (w == null) Words(weatherProblem.ifEmpty { "Getting the weather" }, 12, K.Soft)
-                        else {
-                            val (words, pic) = describe(w.code, w.day)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Words(pic, 22)
-                                Spacer(Modifier.width(4.dp))
-                                Words(Math.round(w.temp).toString() + "°", 26, K.Accent, bold = true)
-                            }
-                            Words(w.place + " · " + words, 11, K.Soft)
-                            w.days.firstOrNull()?.let { d -> Words("↑" + Math.round(d.high) + "°  ↓" + Math.round(d.low) + "°", 11, K.Ink) }
+                // The card's own part: held for its menu, or held and moved to drag the card.
+                Column(holdModifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (fill) 4.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Time and date; steps and battery, small, in the middle (Kevin: "make thinner", "move here"); the weather now.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
+                                runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            },
+                        ) {
+                            Words(SimpleDateFormat("HH:mm", Locale.UK).format(now), 34, K.Ink, bold = true)
+                            Words(SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), 13, K.Soft)
                         }
-                    }
-                }
-                // The coming hours, as in the BBC Weather app: time, picture, temperature, chance of rain and wind.
-                val hrs = weather?.hours.orEmpty()
-                if (Phone.cardHours && hrs.isNotEmpty()) Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised.copy(alpha = 0.5f)).cardTap("Hour by hour") { Nav.sheet = Sheet.Weather }
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    for (h in hrs.take(6)) HourCell(h)
-                }
-                // The next events.
-                if (Phone.cardEvents) {
-                    if (events.isEmpty()) Words(if (Feed.calendarAllowed(context)) "Nothing more on the calendar today or tomorrow" else "Calendar: allow it on the feed", 12, K.Soft)
-                    for (e in events) Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).cardTap(e.title) {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, e.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        if (Phone.cardSteps || Phone.cardBattery) Column(
+                            Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(10.dp))
+                                .cardTap("Steps") { if (!stepsAllowed(context)) Host.ask(Manifest.permission.ACTIVITY_RECOGNITION) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            if (Phone.cardSteps) {
+                                StepsRing(steps, Modifier.size(30.dp))
+                                Words(
+                                    when {
+                                        !hasStepCounter(context) -> "No counter"
+                                        !stepsAllowed(context) -> "Allow"
+                                        steps == null -> "Steps"
+                                        else -> "%,d".format(Locale.UK, steps)
+                                    },
+                                    10, K.Soft,
                                 )
                             }
-                        },
-                        verticalAlignment = Alignment.CenterVertically,
+                            if (Phone.cardBattery) Words("🔋" + battery(context).substringBefore(' '), 10, K.Soft)
+                        }
+                        val w = weather
+                        Column(
+                            Modifier.clip(RoundedCornerShape(12.dp)).cardTap("Weather") { Nav.sheet = Sheet.Weather }.padding(4.dp),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            if (w == null) Words(weatherProblem.ifEmpty { "Getting the weather" }, 12, K.Soft)
+                            else {
+                                val (words, pic) = describe(w.code, w.day)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Words(pic, 22)
+                                    Spacer(Modifier.width(4.dp))
+                                    Words(Math.round(w.temp).toString() + "°", 26, K.Accent, bold = true)
+                                }
+                                Words(w.place + " · " + words, 11, K.Soft)
+                                w.days.firstOrNull()?.let { d -> Words("↑" + Math.round(d.high) + "°  ↓" + Math.round(d.low) + "°", 11, K.Ink) }
+                            }
+                        }
+                    }
+                    // The coming hours, as in the BBC Weather app: time, picture, temperature, chance of rain and wind.
+                    val hrs = weather?.hours.orEmpty()
+                    if (Phone.cardHours && hrs.isNotEmpty()) Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised.copy(alpha = 0.5f)).cardTap("Hour by hour") { Nav.sheet = Sheet.Weather }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
-                        Box(Modifier.size(width = 3.dp, height = 20.dp).clip(RoundedCornerShape(2.dp)).background(K.KueBlue))
-                        Spacer(Modifier.width(8.dp))
-                        Words(SimpleDateFormat("EEE HH:mm", Locale.UK).format(Date(e.begin)), 11, K.Soft, modifier = Modifier.width(66.dp))
-                        Words(e.title, 13, modifier = Modifier.weight(1f))
+                        for (h in hrs.take(6)) HourCell(h)
                     }
-                }
-                // Steps and the extras, on one line where they fit.
-                val extras = buildList {
-                    if (Phone.cardAlarm) nextAlarm(context)?.let { add("⏰ $it") }
-                    if (Phone.cardBattery) add("🔋 " + battery(context))
-                    if (Phone.cardMusic && Media.title.isNotEmpty()) add("♪ " + Media.title)
-                    if (Phone.cardCountdown) Phone.countdowns.firstOrNull()?.let { c -> countdown(c)?.let { add("⏳ $it") } }
-                }
-                if (Phone.cardSteps || extras.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (Phone.cardSteps) StepsRing(steps, Modifier.size(38.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        if (Phone.cardSteps) Words(
-                            when {
-                                !hasStepCounter(context) -> "This phone has no step counter"
-                                !stepsAllowed(context) -> "Steps: tap to allow"
-                                steps == null -> "Steps: counting from your next step"
-                                else -> "%,d steps of %,d".format(Locale.UK, steps, Phone.stepGoal)
+                    // Today's calendar (those already over dimmed), then tomorrow's.
+                    if (Phone.cardEvents) {
+                        if (events.isEmpty()) Words(if (Feed.calendarAllowed(context)) "Nothing on the calendar today or tomorrow" else "Calendar: allow it on the feed", 12, K.Soft)
+                        for (e in events) Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).cardTap(e.title) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, e.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
                             },
-                            13, K.Ink,
-                            modifier = Modifier.cardTap("Steps") { if (!stepsAllowed(context)) Host.ask(Manifest.permission.ACTIVITY_RECOGNITION) },
-                        )
-                        if (extras.isNotEmpty()) Words(extras.joinToString("   "), 11, K.Soft)
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val ink = if (e.over) K.Soft else K.Ink
+                            Box(Modifier.size(width = 3.dp, height = 20.dp).clip(RoundedCornerShape(2.dp)).background(if (e.over) K.Edge else K.KueBlue))
+                            Spacer(Modifier.width(8.dp))
+                            val whenText = (if (e.today) "Today" else "Tmrw") + " " + if (e.allDay) "all day" else SimpleDateFormat("HH:mm", Locale.UK).format(Date(e.begin))
+                            Words(whenText, 11, K.Soft, modifier = Modifier.width(84.dp))
+                            Words(e.title, 13, ink, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    val extras = buildList {
+                        if (Phone.cardAlarm) nextAlarm(context)?.let { add("⏰ $it") }
+                        if (Phone.cardMusic && Media.title.isNotEmpty()) add("♪ " + Media.title)
+                        if (Phone.cardCountdown) Phone.countdowns.firstOrNull()?.let { c -> countdown(c)?.let { add("⏳ $it") } }
+                    }
+                    if (extras.isNotEmpty()) Words(extras.joinToString("   "), 11, K.Soft)
+                    if (weather != null) Words("Weather: $source", 9, K.Soft)
+                }
+                if (Phone.cardApps) AppRows(if (fill) Modifier.weight(1f) else Modifier)
+            }
+        }
+    }
+
+    /**
+     * The apps and folders in the card, in rows that each swipe sideways, as the rows in KueSounds do (Kevin, 10
+     * December 2026: "like in music you can swipe left right on row"). They are shared out over the rows in order.
+     */
+    @Composable
+    private fun AppRows(modifier: Modifier) {
+        val layout = Store.layout
+        val items = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
+        val icon = intArrayOf(40, 50, 60)[Phone.cardAppSize]
+        Column(modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 8.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+            if (items.isEmpty()) {
+                Words("Hold an app or folder and tap Into the card to put it here.", 12, K.Soft, modifier = Modifier.padding(8.dp))
+                return@Column
+            }
+            val rows = Phone.cardAppRows.coerceAtMost(items.size)
+            val per = (items.size + rows - 1) / rows
+            for (r in 0 until rows) {
+                val row = items.drop(r * per).take(per)
+                if (row.isEmpty()) continue
+                androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(row.size, key = { row[it].id }) { i ->
+                        val item = row[i]
+                        Home.Cell(item, null, layout.home.indexOf(item), Phone.labels, Modifier.width((icon + 26).dp), iconDp = icon)
                     }
                 }
-                if (weather != null) Words("Weather: $source", 9, K.Soft)
             }
         }
     }
@@ -400,12 +441,12 @@ object KueCard {
         val part = ((steps ?: 0).toFloat() / Phone.stepGoal.coerceAtLeast(1)).coerceIn(0f, 1f)
         Box(modifier, contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                val w = 6.dp.toPx()
+                val w = 3.dp.toPx()
                 val s = Size(size.width - w, size.height - w)
                 drawArc(K.Raised, -90f, 360f, false, Offset(w / 2, w / 2), s, style = Stroke(w))
                 drawArc(K.Accent, -90f, 360f * part, false, Offset(w / 2, w / 2), s, style = Stroke(w, cap = StrokeCap.Round))
             }
-            Words("👟", 18)
+            Words("👟", 12)
         }
     }
 
