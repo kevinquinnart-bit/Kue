@@ -183,6 +183,21 @@ object Updates {
 
     @Volatile private var fetching = false
 
+    /** Whether KueVault may open itself again once an update is on: Android's "Display over other apps". */
+    fun mayReopen(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || android.provider.Settings.canDrawOverlays(context)
+
+    /** Android's page to allow "Display over other apps" for KueVault. */
+    fun openReopenPermission(context: Context): Boolean = runCatching {
+        context.startActivity(
+            Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }.isSuccess
+
+    /** Asked for "Display over other apps" once already, from the update prompt; not asked again there. */
+    fun askedReopen(context: Context): Boolean = context.getSharedPreferences("updates-reopen-ask", Context.MODE_PRIVATE).getBoolean("asked", false)
+    fun markAskedReopen(context: Context) = context.getSharedPreferences("updates-reopen-ask", Context.MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+
     /** Whether updates can now go on without asking. */
     fun quiet(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !mayInstall(context)) return false
@@ -221,14 +236,15 @@ object Updates {
             tidy(context)
             return
         }
-        val asks = !quiet(context)
-        if (asks && latest.code == putOff) return
+        if (latest.code == putOff) return
         if (!fetching) {
             fetching = true
-            if (!asks) doing = "Getting KueVault " + latest.name
+            doing = "Getting KueVault " + latest.name
             try { fetch(context, latest) } finally { fetching = false; doing = "" }
         }
-        if (asks) offer = latest
+        // The prompt shows every time a newer version is ready, not only before updates went on by themselves (Kevin,
+        // 1 December 2026: "restore the update prompt"). Left alone, it still goes on when KueVault is left.
+        offer = latest
     }
 
     /**
@@ -237,12 +253,12 @@ object Updates {
      */
     suspend fun updateByHand(context: Context, say: (String) -> Unit): String {
         if (BuildConfig.STORE) return "Google Play keeps KueVault up to date."
-        // Asked within the last 5 minutes: not asked again.
-        val fresh = lastSeen?.takeIf { android.os.SystemClock.elapsedRealtime() - lastChecked < 5 * 60_000L }
-        if (fresh == null) say("Checking…")
-        val latest = fresh ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { check() }.getOrNull() }
+        // Always asked afresh (Kevin, 1 December 2026: Check for updates found nothing with 0.1.170 out. It reused what
+        // the download said when KueVault was opened, for 5 minutes, so a version put out in between was missed).
+        say("Checking…")
+        val latest = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { check() }.getOrNull() }
             ?: return "Couldn't reach the download. Check the internet and try again."
-        if (!isNewer(latest, BuildConfig.VERSION_CODE)) return "You have the newest version."
+        if (!isNewer(latest, BuildConfig.VERSION_CODE)) return "You have the newest version: " + BuildConfig.VERSION_NAME + " on this phone, " + latest.name + " on the download."
         if (!mayInstall(context)) {
             openInstallPermission(context)
             return "Version " + latest.name + " is ready. First allow KueVault to install updates on the page that opened, then tap Check for updates again."
@@ -317,15 +333,27 @@ class UpdateReceiver : android.content.BroadcastReceiver() {
             val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
             runCatching { context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         } else if (status != android.content.pm.PackageInstaller.STATUS_SUCCESS) {
-            // Tried again the next time KueVault opens.
-            Report.note("update didn't go on: " + intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE))
+            val said = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+            // "Session was abandoned" is KueVault itself clearing an update it had waiting, once the newer version is
+            // already on (Kevin's report, 29 November 2026: two to four of these at each opening after he put the new
+            // version on from the download link). Not a failure, so not written in the report.
+            if (status == android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED && "abandoned" in said.lowercase()) return
+            // Tried again the next time KueVault opens. Said in plain words beside Android's own.
+            val plain = when {
+                "rejected" in said.lowercase() -> "Android's \"Update this app?\" question was closed without Update"
+                "verification" in said.lowercase() -> "the phone's own security check (Play Protect) stopped it"
+                else -> "it didn't go on"
+            }
+            Report.note("update didn't go on: " + plain + " (" + said + ")")
         }
     }
 }
 
 /**
- * After an update pressed by hand: KueVault closes while it goes on, and the phone doesn't let an app open itself
- * again, so a notice says it is on; a tap opens KueVault (Kevin, 25 November 2026). Only within 10 minutes of Update.
+ * After an update pressed by hand: KueVault closes while it goes on, then opens again by itself when "Display over
+ * other apps" is allowed; without it, a notice says it is on and a tap opens KueVault (Kevin, 25 November 2026). Only
+ * within 10 minutes of Update, so an update put on after KueVault was left doesn't open it. Every update, including
+ * one that went on by itself, gives the "KueVault … is on" notice (v2, 10 December 2026).
  */
 object Reopen {
     private const val WITHIN_MS = 10 * 60_000L
@@ -340,7 +368,19 @@ object Reopen {
         val at = prefs.getLong("at", 0L)
         val name = prefs.getString("name", null) ?: BuildConfig.VERSION_NAME
         if (BuildConfig.VERSION_CODE >= prefs.getInt("build", 0)) prefs.edit().clear().apply()
-        if (at == 0L || System.currentTimeMillis() - at > WITHIN_MS) return
+        val byHand = at != 0L && System.currentTimeMillis() - at <= WITHIN_MS
+        // After Update pressed: opened again by itself where Android allows it: with "Display over other apps" on, an
+        // app may open its screen from behind (Android's own list of exceptions) (Kevin, 1 December 2026: "auto open
+        // the app again once install completed").
+        if (byHand && Updates.mayReopen(context)) {
+            val opened = runCatching {
+                context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            }
+            if (opened.isFailure) Report.note("update on, but KueVault couldn't open itself again: " + opened.exceptionOrNull()?.message)
+        }
+        // Every update gives the notice, including the ones that went on by themselves (Kevin, 10 December 2026: "auto
+        // find updates and install. They should give the notify too").
+        val shown = if (byHand) name else BuildConfig.VERSION_NAME
         val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(android.app.NotificationChannel("updates", "Updates", android.app.NotificationManager.IMPORTANCE_HIGH))
@@ -353,14 +393,15 @@ object Reopen {
         val notice = androidx.core.app.NotificationCompat.Builder(context, "updates")
             .setSmallIcon(R.drawable.kue_status)
             // The app's own logo beside it, not a plain letter (Kevin, 26 November 2026).
-            .setLargeIcon(androidx.core.content.ContextCompat.getDrawable(context, R.drawable.kue_app_vault)?.toBitmap(192, 192))
+            .setLargeIcon(androidx.core.content.ContextCompat.getDrawable(context, R.drawable.kue_app_phone)?.toBitmap(192, 192))
             .setColor(0xFFFFD23F.toInt())
             .addAction(R.drawable.kue_status, "Open", open)
-            .setContentTitle("KueVault " + name + " is on")
+            .setContentTitle("KueVault " + shown + " is on")
             .setContentText("Tap to open KueVault.")
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setTimeoutAfter(WITHIN_MS)
+            // After Update pressed it goes after 10 minutes; after an update that went on by itself it stays until seen.
+            .setTimeoutAfter(if (byHand) WITHIN_MS else 0L)
             .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
             .build()
         runCatching { manager.notify(4242, notice) }.onFailure { Report.note("update on, but the notice couldn't show: " + it.message) }
@@ -373,3 +414,20 @@ class UpdatedReceiver : android.content.BroadcastReceiver() {
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Reopen.afterUpdate(context.applicationContext)
     }
 }
+
+/**
+ * Every KueVault notice in the Kue look: the app's own coloured logo beside it and its yellow on the small sign, not
+ * Android's plain letter in a circle (Kevin, 1 December 2026: "coloured logo").
+ */
+fun androidx.core.app.NotificationCompat.Builder.kueLook(context: Context): androidx.core.app.NotificationCompat.Builder =
+    setLargeIcon(androidx.core.content.ContextCompat.getDrawable(context, R.drawable.kue_app_phone)?.toBitmap(192, 192))
+        .setColor(0xFFFFD23F.toInt())
+        // A tap on any KueVault notice opens KueVault (Kevin, 6 December 2026, on the genre-writing notice: "tap
+        // notifications to open app"). A notice that goes somewhere of its own sets that after this.
+        .setContentIntent(
+            android.app.PendingIntent.getActivity(
+                context, 70,
+                android.content.Intent(context, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        )

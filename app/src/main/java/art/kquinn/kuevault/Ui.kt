@@ -285,11 +285,38 @@ object Ui {
                 }
             }
             Updates.offer?.let { latest ->
+                // The same offer in every Kue app (Kevin, 10 December 2026: "Have them perform all the same way").
+                var updating by remember { mutableStateOf("") }
+                var reopenNote by remember { mutableStateOf("") }
                 Row(Modifier.fillMaxWidth().background(K.Panel).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Words("KueVault " + latest.name + " is ready", 14, modifier = Modifier.weight(1f))
-                    Button("Update", main = true) { Updates.offer = null; scope.launch { Work.told = Updates.updateByHand(context) { Work.doing = it }; Work.doing = "" } }
+                    val quietNow = Updates.quiet(context)
+                    Words(
+                        if (updating.isNotEmpty()) updating
+                        else if (reopenNote.isNotEmpty()) reopenNote
+                        else "KueVault " + latest.name + " is ready." + if (quietNow) " Update now, or it goes on when you leave KueVault." else "",
+                        14, modifier = Modifier.weight(1f),
+                    )
+                    if (updating.isEmpty()) Button("Update", main = true) {
+                        if (!Updates.mayInstall(context)) {
+                            Updates.openInstallPermission(context)
+                        } else if (!Updates.mayReopen(context) && !Updates.askedReopen(context)) {
+                            // Once: Android's switch that lets KueVault open itself again after the update. Turned down, the
+                            // update still goes on next tap, with a notice to open it.
+                            Updates.markAskedReopen(context)
+                            reopenNote = "Turn on \"Allow display over other apps\" so KueVault opens again by itself after updating, then come back and tap Update."
+                            Updates.openReopenPermission(context)
+                        } else {
+                            updating = "Putting version " + latest.name + " on…"
+                            scope.launch {
+                                val word = Updates.updateByHand(context) { updating = it }
+                                if (Updates.offer == null) Updates.offer = latest.takeIf { !word.startsWith("Putting") }
+                                updating = ""
+                                if (!word.startsWith("Putting")) Work.told = word
+                            }
+                        }
+                    }
                     Spacer(Modifier.width(8.dp))
-                    Button("Not now") { Updates.putOff = latest.code; Updates.offer = null }
+                    if (updating.isEmpty()) Button("Not now") { Updates.putOff = latest.code; Updates.offer = null }
                 }
             }
             Nav(screen) { screen = it }
@@ -838,6 +865,10 @@ object Ui {
                     KueSettings.Section("Version and updates", sectionOpen("help|Version and updates"), look, { flip("help|Version and updates") }) {
                     KueSettings.Fact("Version", BuildConfig.VERSION_NAME, look)
                     if (!BuildConfig.STORE) Button("Check for updates", modifier = Modifier.fillMaxWidth()) { scope.launch { Work.told = Updates.updateByHand(context) { Work.doing = it }; Work.doing = "" } }
+                    if (!BuildConfig.STORE) {
+                        KueSettings.Note("New versions are found each time KueVault opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
+                        if (!Updates.mayReopen(context)) Button("Open again by itself after updating", modifier = Modifier.fillMaxWidth()) { Updates.openReopenPermission(context) }
+                    }
                     }
                     KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
                     Button("Copy report for Claude", modifier = Modifier.fillMaxWidth()) {

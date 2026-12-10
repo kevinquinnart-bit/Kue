@@ -17,6 +17,8 @@
 
     <!-- Warranty reminders. The phone asks the person first (Android 13 on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- The phone's own voice, for reading manuals out loud. -->
     <queries>
