@@ -179,6 +179,18 @@ object SettingsPage {
                             KueSettings.Stepper("Rows of apps", Phone.cardAppRows, 1, 6, look) { Phone.chooseCardAppRows(it) }
                             KueSettings.Choices("App size in the card", listOf("Small", "Medium", "Large"), Phone.cardAppSize, look) { Phone.chooseCardAppSize(it) }
                         }
+                        // Which calendars the card reads: every one Android holds, from every account on the phone.
+                        val cals by androidx.compose.runtime.produceState(emptyList<Feed.Cal>(), Nav.resumes) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Feed.calendars(context) }
+                        }
+                        if (cals.isNotEmpty()) {
+                            KueSettings.GroupLabel("Calendars it reads", look)
+                            for (c in cals) KueSettings.Toggle(
+                                c.name.ifEmpty { "Calendar" },
+                                c.account + (if (!c.syncs) " · not syncing to this phone" else "") + (if (!c.visible) " · hidden in the Calendar app" else ""),
+                                c.id.toString() !in Phone.hiddenCalendars, look,
+                            ) { on -> Phone.chooseCalendarShown(c.id, on) }
+                        } else KueSettings.Note(if (Feed.calendarAllowed(context)) "No calendars on this phone. Add your Google account's calendar in the phone's Settings › Accounts." else "Calendar not allowed yet: allow it on the feed.", look)
                         KueSettings.Toggle("Hour by hour", "The next six hours: weather, temperature, chance of rain and wind.", Phone.cardHours, look) { Phone.chooseCard("hours", it) }
                         KueSettings.Toggle("Next events", "From your calendar, today and tomorrow.", Phone.cardEvents, look) { Phone.chooseCard("events", it) }
                         KueSettings.Toggle("Steps", if (KueCard.hasStepCounter(context)) "From the phone's own step counter." else "This phone has no step counter inside it.", Phone.cardSteps, look) { Phone.chooseCard("steps", it) }

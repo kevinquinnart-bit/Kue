@@ -18,6 +18,17 @@ fun WidgetSlot.span(g: GridSize): Pair<Int, Int> {
     return rows to cols
 }
 
+/**
+ * The same, on page [page]: never taller than the rows that page has (the first page has fewer, under the search bar),
+ * so a widget made too tall stays on its page instead of jumping to a new one (Kevin, 10 December 2026: "Touched resize
+ * and it sent it to 4th page").
+ */
+fun WidgetSlot.spanOn(g: GridSize, page: Int): Pair<Int, Int> {
+    val (rs, cs) = span(g)
+    val room = (g.rows - if (page == 0) g.topRows else 0).coerceAtLeast(1)
+    return rs.coerceAtMost(room) to cs
+}
+
 /** Who is where on each page: the id of the app, folder or widget ("w:" + number) filling each place. */
 class Occupancy(private val g: GridSize) {
     private val pages = HashMap<Int, Array<Array<String?>>>()
@@ -82,18 +93,24 @@ fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
     val waiting = ArrayList<Int>()
     widgets.forEachIndexed { i, w ->
         if (w.page < 0) return@forEachIndexed
-        val (rs, cs) = w.span(g)
-        if (w.row >= 0 && w.col >= 0 && occ.areaFree(w.page, w.row, w.col, rs, cs)) occ.mark(w.page, w.row, w.col, rs, cs, "w:" + w.widgetId)
-        else waiting += i
+        val (rs, cs) = w.spanOn(g, w.page)
+        // Grown past the page's foot or right edge: moved up or left just enough to fit, keeping its page.
+        val top = if (w.page == 0) g.topRows else 0
+        val r = w.row.coerceAtMost(g.rows - rs).coerceAtLeast(top)
+        val c = w.col.coerceAtMost(g.cols - cs).coerceAtLeast(0)
+        if (w.row >= 0 && w.col >= 0 && occ.areaFree(w.page, r, c, rs, cs)) {
+            occ.mark(w.page, r, c, rs, cs, "w:" + w.widgetId)
+            if (r != w.row || c != w.col) placedWidgets[i] = w.copy(row = r, col = c)
+        } else waiting += i
     }
     fun placeWaiting() {
         for (i in waiting) {
             val w = placedWidgets[i]
-            val (rs, cs) = w.span(g)
             var p = w.page
             var tries = 0
             while (tries++ < 300) {
                 if (p >= pages) pages = p + 1
+                val (rs, cs) = w.spanOn(g, p)
                 val s = occ.firstArea(p, rs, cs)
                 if (s != null) {
                     occ.mark(p, s.row, s.col, rs, cs, "w:" + w.widgetId)
@@ -174,7 +191,7 @@ fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
 fun Layout.occupancy(g: GridSize, leaveOut: Set<String> = emptySet()): Occupancy {
     val occ = Occupancy(g)
     for (w in widgets) if (w.page >= 0 && w.row >= 0 && "w:" + w.widgetId !in leaveOut) {
-        val (rs, cs) = w.span(g)
+        val (rs, cs) = w.spanOn(g, w.page)
         occ.mark(w.page, w.row, w.col, rs.coerceAtMost(g.rows - w.row), cs.coerceAtMost(g.cols - w.col), "w:" + w.widgetId)
     }
     for ((id, s) in spots) if (id !in leaveOut && s.row in 0 until g.rows && s.col in 0 until g.cols) occ.mark(s.page, s.row, s.col, 1, 1, id)
@@ -244,7 +261,7 @@ fun Layout.moveGroupTo(ids: Collection<String>, to: Spot, g: GridSize): Layout {
 fun Layout.placeWidgetAt(widgetId: Int, to: Spot, g: GridSize): Layout {
     val w = widgets.firstOrNull { it.widgetId == widgetId } ?: return this
     val moved = w.copy(page = to.page.coerceAtLeast(0))
-    val (rs, cs) = moved.span(g)
+    val (rs, cs) = moved.spanOn(g, moved.page)
     val top = if (moved.page == 0) g.topRows else 0
     val row = to.row.coerceIn(top, (g.rows - rs).coerceAtLeast(top))
     val col = to.col.coerceIn(0, (g.cols - cs).coerceAtLeast(0))
@@ -286,6 +303,25 @@ fun Layout.fillCard(page: Int): Layout {
 
 /** Takes [id] out of the Kue card's rows; it goes to the nearest free place in the grid. */
 fun Layout.outOfCard(id: String): Layout = copy(cardItems = cardItems - id)
+
+/**
+ * The Kue card back on the first page with the apps there in its rows, running the page's full length; empty pages at
+ * the end go (after 0.1.28 sent the card to a new fourth page and filled it from there, with nothing).
+ */
+fun Layout.cardHome(g: GridSize): Layout {
+    val card = widgets.firstOrNull { it.widgetId == KueCard.ID } ?: return this
+    val top = g.topRows
+    val full = ((g.rows - top) * g.rowDp).toInt() - 2
+    val filled = fillCard(0).copy(widgets = widgets.map { if (it.widgetId == card.widgetId) it.copy(page = 0, row = top, col = 0, heightDp = full, widthPct = 100) else it })
+    val placed = filled.placeWidgetAt(card.widgetId, Spot(0, top, 0), g)
+    return placed.trimPages()
+}
+
+/** Empty pages at the end go (none of their places used, no widget on them). */
+fun Layout.trimPages(): Layout {
+    val used = maxOf(spots.values.maxOfOrNull { it.page } ?: 0, widgets.filter { it.page >= 0 }.maxOfOrNull { it.page } ?: 0) + 1
+    return if (used < pageCount) copy(pageCount = used) else this
+}
 
 /** A new empty page at the end. */
 fun Layout.newPage(): Layout = copy(pageCount = pageCount + 1)

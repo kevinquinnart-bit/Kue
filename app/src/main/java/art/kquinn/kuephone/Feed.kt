@@ -55,7 +55,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The feed (v4, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
+ * The feed (v5, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
  * the order the person chose: widgets, the calendar, to do, sticky notes, most used apps, recently opened apps and
  * screen time. Edit feed (top right) switches cards on and off and changes their order.
  */
@@ -152,9 +152,32 @@ object Feed {
         val dayOf = { t: Long -> java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.UK).format(java.util.Date(t)) }
         val todayKey = dayOf(now)
         val list = found.map { Found(it.id, it.title, it.begin, it.allDay, !it.allDay && it.end in 1 until now, if (it.allDay) dayOfAllDay(it.begin) == todayKey else dayOf(it.begin) == todayKey) }
-        Report.note("calendar for the Kue card: " + found.size + " events today and tomorrow (" + list.count { it.today } + " today)")
+        Report.note(
+            "calendar for the Kue card: " + found.size + " events today and tomorrow (" + list.count { it.today } + " today). Calendars on the phone: " +
+                calendars(context).joinToString("; ") { c ->
+                    c.account + " › " + c.name + (if (c.id.toString() in Phone.hiddenCalendars) " (off in KuePhone)" else "") +
+                        (if (!c.syncs) " (not syncing)" else "") + (if (!c.visible) " (hidden in Calendar)" else "")
+                }.ifEmpty { "none" },
+        )
         return list.take(n)
     }
+
+    /**
+     * A calendar on the phone: its account (the Google address it belongs to), its name, whether Android shows it and
+     * syncs it. KuePhone reads every calendar Android holds, from every account on the phone, unless switched off in
+     * Settings › Kue card (Kevin, 10 December 2026: "Is it tied to the correct Google account diary").
+     */
+    data class Cal(val id: Long, val account: String, val name: String, val visible: Boolean, val syncs: Boolean)
+
+    fun calendars(context: Context): List<Cal> = if (!calendarAllowed(context)) emptyList() else runCatching {
+        val out = ArrayList<Cal>()
+        context.contentResolver.query(
+            CalendarContract.Calendars.CONTENT_URI,
+            arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.VISIBLE, CalendarContract.Calendars.SYNC_EVENTS),
+            null, null, CalendarContract.Calendars.ACCOUNT_NAME + " ASC",
+        )?.use { c -> while (c.moveToNext()) out += Cal(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getInt(3) == 1, c.getInt(4) == 1) }
+        out
+    }.getOrElse { Report.note("calendars: " + it.message); emptyList() }
 
     /** An all-day event's day: Android keeps it at midnight UTC. */
     private fun dayOfAllDay(begin: Long): String =
@@ -233,10 +256,11 @@ object Feed {
         val out = ArrayList<Event>()
         context.contentResolver.query(
             b.build(),
-            arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.END),
+            arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.END, CalendarContract.Instances.CALENDAR_ID),
             null, null, CalendarContract.Instances.BEGIN + " ASC",
         )?.use { c ->
             while (c.moveToNext() && out.size < 20) {
+                if (c.getLong(6).toString() in Phone.hiddenCalendars) continue
                 out += Event(c.getLong(0), c.getString(1) ?: "(No title)", c.getLong(2), c.getInt(3) == 1, c.getString(4) ?: "", c.getLong(5))
             }
         }

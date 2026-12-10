@@ -69,7 +69,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v8, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v9, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -86,6 +86,9 @@ object KueCard {
 
     /** Set once (MainActivity): the apps on the card's page go into its rows when it is next drawn. */
     var fillPending by mutableStateOf(false)
+
+    /** Set once (MainActivity): the card goes back to the first page with that page's apps in it. */
+    var homePending by mutableStateOf(false)
 
     /** Where the weather last came from, for the credit line. */
     var source by mutableStateOf("Open-Meteo")
@@ -288,7 +291,9 @@ object KueCard {
             ) {
                 // The card's own part: held for its menu, or held and moved to drag the card.
                 Column(holdModifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (fill) 4.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // Time and date; steps and battery, small, in the middle (Kevin: "make thinner", "move here"); the weather now.
+                    // The battery at the top left, bigger (Kevin, 10 December 2026: "leave the battery on top left but bigger").
+                    if (Phone.cardBattery) Words("🔋 " + battery(context), 15, K.Ink)
+                    // Time and date; the weather now, bigger (Kevin: "make the weather details bigger").
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
@@ -298,40 +303,21 @@ object KueCard {
                             Words(SimpleDateFormat("HH:mm", Locale.UK).format(now), 34, K.Ink, bold = true)
                             Words(SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), 13, K.Soft)
                         }
-                        if (Phone.cardSteps || Phone.cardBattery) Column(
-                            Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(10.dp))
-                                .cardTap("Steps") { if (!stepsAllowed(context)) Host.ask(Manifest.permission.ACTIVITY_RECOGNITION) },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            if (Phone.cardSteps) {
-                                StepsRing(steps, Modifier.size(30.dp))
-                                Words(
-                                    when {
-                                        !hasStepCounter(context) -> "No counter"
-                                        !stepsAllowed(context) -> "Allow"
-                                        steps == null -> "Steps"
-                                        else -> "%,d".format(Locale.UK, steps)
-                                    },
-                                    10, K.Soft,
-                                )
-                            }
-                            if (Phone.cardBattery) Words("🔋" + battery(context).substringBefore(' '), 10, K.Soft)
-                        }
                         val w = weather
                         Column(
                             Modifier.clip(RoundedCornerShape(12.dp)).cardTap("Weather") { Nav.sheet = Sheet.Weather }.padding(4.dp),
                             horizontalAlignment = Alignment.End,
                         ) {
-                            if (w == null) Words(weatherProblem.ifEmpty { "Getting the weather" }, 12, K.Soft)
+                            if (w == null) Words(weatherProblem.ifEmpty { "Getting the weather" }, 13, K.Soft)
                             else {
                                 val (words, pic) = describe(w.code, w.day)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Words(pic, 22)
-                                    Spacer(Modifier.width(4.dp))
-                                    Words(Math.round(w.temp).toString() + "°", 26, K.Accent, bold = true)
+                                    Words(pic, 30)
+                                    Spacer(Modifier.width(6.dp))
+                                    Words(Math.round(w.temp).toString() + "°", 36, K.Accent, bold = true)
                                 }
-                                Words(w.place + " · " + words, 11, K.Soft)
-                                w.days.firstOrNull()?.let { d -> Words("↑" + Math.round(d.high) + "°  ↓" + Math.round(d.low) + "°", 11, K.Ink) }
+                                Words(w.place + " · " + words, 14, K.Ink)
+                                w.days.firstOrNull()?.let { d -> Words("↑" + Math.round(d.high) + "°  ↓" + Math.round(d.low) + "°" + if (w.rainSoon > 0) "   ☔ " + w.rainSoon + "%" else "", 14, K.Ink) }
                             }
                         }
                     }
@@ -364,6 +350,22 @@ object KueCard {
                             Words(whenText, 11, K.Soft, modifier = Modifier.width(84.dp))
                             Words(e.title, 13, ink, modifier = Modifier.weight(1f))
                         }
+                    }
+                    // Steps, back down here (Kevin: "bring the step counter down from top"), thin ring.
+                    if (Phone.cardSteps) Row(
+                        Modifier.clip(RoundedCornerShape(10.dp)).cardTap("Steps") { if (!stepsAllowed(context)) Host.ask(Manifest.permission.ACTIVITY_RECOGNITION) },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        StepsRing(steps, Modifier.size(34.dp))
+                        Words(
+                            when {
+                                !hasStepCounter(context) -> "This phone has no step counter"
+                                !stepsAllowed(context) -> "Steps: tap to allow"
+                                steps == null -> "Steps: counting from your next step"
+                                else -> "%,d steps of %,d".format(Locale.UK, steps, Phone.stepGoal)
+                            },
+                            13, K.Ink,
+                        )
                     }
                     val extras = buildList {
                         if (Phone.cardAlarm) nextAlarm(context)?.let { add("⏰ $it") }

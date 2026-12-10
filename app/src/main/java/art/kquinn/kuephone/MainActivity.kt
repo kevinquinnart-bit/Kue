@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v10, 10 December 2026), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v11, 10 December 2026), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -166,6 +166,15 @@ class MainActivity : ComponentActivity() {
             if (!p.getBoolean("cardApps1", false)) {
                 if (Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }) { Phone.chooseCardApps(true); KueCard.fillPending = true }
                 p.edit().putBoolean("cardApps1", true).apply()
+            }
+        }
+        // Once: 0.1.28 sent the card to a new fourth page when Resize made it taller than page 1 (now it can't), and filled
+        // it from there with nothing. Back to page 1 with page 1's apps in it, and four rows of apps (Kevin: "room for 4 rows").
+        getSharedPreferences("kuecard", MODE_PRIVATE).let { p ->
+            if (!p.getBoolean("cardBack1", false)) {
+                if (Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }) KueCard.homePending = true
+                Phone.chooseCardAppRows(4)
+                p.edit().putBoolean("cardBack1", true).apply()
             }
         }
         // Once: every widget already on fits itself to what it draws (new ones do so when put on).

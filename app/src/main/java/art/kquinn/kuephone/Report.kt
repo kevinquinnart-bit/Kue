@@ -40,7 +40,7 @@ object Report {
                 val free = (0 until g.rows).sumOf { r -> (0 until g.cols).count { c -> occ.free(n, r, c) } }
                 "page " + (n + 1) + ": " + apps + " apps and folders, " + free + " free places" +
                     l.widgets.filter { it.page == n }.let { w ->
-                        if (w.isEmpty()) "" else ", widgets " + w.joinToString(" + ") { x -> val (rs, cs) = x.span(g); "row " + (x.row + 1) + " col " + (x.col + 1) + " " + rs + "x" + cs }
+                        if (w.isEmpty()) "" else ", widgets " + w.joinToString(" + ") { x -> val (rs, cs) = x.spanOn(g, x.page); "row " + (x.row + 1) + " col " + (x.col + 1) + " " + rs + "x" + cs }
                     }
             } + "\n"
     }

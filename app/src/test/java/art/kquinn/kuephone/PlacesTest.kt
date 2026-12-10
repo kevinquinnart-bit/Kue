@@ -100,6 +100,28 @@ class PlacesTest {
     }
 
     @Test
+    fun aWidgetTooTallForItsPageStaysOnIt() {
+        // Page 1 has 3 rows under the search bar: a widget made 4 rows tall stays on page 1, 3 rows high.
+        val l = Layout(home = apps("a")).normalize(g).addWidget(WidgetSlot(7, 120, 100, 0)).normalize(g)
+        val big = l.sizeWidget(7, 240, 100).normalize(g)
+        assertEquals(0, big.widgets.first().page)
+        assertEquals(3 to 3, big.widgets.first().spanOn(g, 0))
+        assertEquals(1, big.spots.values.map { it.page }.distinct().single())
+    }
+
+    @Test
+    fun theCardComesHomeWithPageOnesAppsInIt() {
+        val l = Layout(home = apps("a", "b")).normalize(g)
+            .addWidget(WidgetSlot(KueCard.ID, 120, 100, 3)).normalize(g)
+        assertEquals(4, l.pageCount)
+        val h = l.cardHome(g)
+        val card = h.widgets.first()
+        assertEquals(Spot(0, 1, 0), Spot(card.page, card.row, card.col))
+        assertEquals(listOf("app:a", "app:b"), h.cardItems)
+        assertEquals(1, h.pageCount)
+    }
+
+    @Test
     fun everyFolderKindHasItsOwnPicture() {
         // Each folder the sort makes gets a picture of its own; only Misc (and unknown names) use the four squares.
         val pictures = Categories.ORDER.associateWith { GroupIcons.forName(it) }

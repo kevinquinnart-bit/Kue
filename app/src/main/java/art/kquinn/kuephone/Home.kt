@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v19, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v20, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -389,7 +389,7 @@ object Home {
             }
             val occ = layout.occupancy(g)
             for (w in layout.widgets) if (w.page == p && w.row >= 0) key("w" + w.widgetId) {
-                val (rs, cs) = w.span(g)
+                val (rs, cs) = w.spanOn(g, p)
                 WidgetBox(w, widthPx, Modifier.offset(x = cellW * w.col, y = rowH * w.row), cellW * cs, rowH * rs)
             }
             layout.home.forEachIndexed { i, item ->
@@ -746,9 +746,16 @@ object Home {
                 // it, it fills its page from the top row down (the apps that were on the page go into its rows once).
                 val g = Store.grid
                 val fill = Phone.cardApps && onGrid && slot.page >= 0 && g != null
-                if (fill && g != null) LaunchedEffect(slot.page, slot.row, slot.heightDp, g, KueCard.fillPending) {
+                if (fill && g != null) LaunchedEffect(slot.page, slot.row, slot.heightDp, g, KueCard.fillPending, KueCard.homePending) {
                     val top = if (slot.page == 0) g.topRows else 0
                     val full = ((g.rows - top) * g.rowDp).toInt() - 2
+                    if (KueCard.homePending) {
+                        // Once: back to the first page with that page's apps in it (see Layout.cardHome).
+                        KueCard.homePending = false
+                        KueCard.fillPending = false
+                        Store.update { it.cardHome(g) }
+                        return@LaunchedEffect
+                    }
                     if (KueCard.fillPending) { KueCard.fillPending = false; Store.update { it.fillCard(slot.page) } }
                     if (slot.row != top || slot.col != 0 || kotlin.math.abs(slot.heightDp - full) > 2 || slot.widthPct != 100) {
                         Store.update { it.sizeWidget(slot.widgetId, full, 100).placeWidgetAt(slot.widgetId, Spot(slot.page, top, 0), g) }

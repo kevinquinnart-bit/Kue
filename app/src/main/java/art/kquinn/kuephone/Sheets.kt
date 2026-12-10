@@ -431,6 +431,9 @@ object Sheets {
             )
             Words("Tip: hold a widget and drag it to move it to another place, page, the feed or the dock.", 12, K.Soft)
             val pages = Store.layout.pageCount.coerceAtLeast(1)
+            // The Kue card with apps in it runs its page's full length: no resizing (its rows are set in Settings › Kue card).
+            val fixed = card && Phone.cardApps && (slot?.page ?: -1) >= 0
+            if (fixed) Words("The card runs the full page while it holds apps. Rows and app size: Settings › Kue card.", 12, K.Soft)
             val tiles = arrayListOf(
                 Tile(PhoneIcons.RESIZE, "Resize") { Nav.sheet = null; Nav.goToPage = slot?.page?.takeIf { it != Layout.DOCK_PAGE }; Nav.resizing = widgetId },
                 Tile(PhoneIcons.SHORTER, "Fit to content") {
@@ -448,6 +451,7 @@ object Sheets {
                 Tile(PhoneIcons.UP, "Move up") { Store.update { it.moveWidget(widgetId, -1) } },
                 Tile(PhoneIcons.DOWN, "Move down") { Store.update { it.moveWidget(widgetId, 1) } },
             )
+            if (fixed) tiles.removeAll { it.word in setOf("Resize", "Fit to content", "Taller", "Shorter", "Half width", "Full width", "Move up", "Move down") }
             if (slot != null && slot.page > 0) tiles += Tile(KueSettings.Icons.BACK, "Page before") {
                 Store.update { it.widgetPage(widgetId, slot.page - 1) }; Nav.goToPage = slot.page - 1; Nav.sheet = null
             }
