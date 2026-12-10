@@ -142,8 +142,8 @@ class LayoutTest {
     fun feedWidgetsAreKeptAndCanMoveToTheHomeScreen() {
         val l = Layout(widgets = listOf(WidgetSlot(3, 200, 100, Layout.FEED_PAGE), WidgetSlot(4, 120)))
         assertEquals(l, Layout.fromJson(l.toJson()))
-        // No page further left than the feed.
-        assertEquals(Layout.FEED_PAGE, l.widgetPage(3, -5).widgets.first { it.widgetId == 3 }.page)
+        // Nothing further than the dock (the feed is -1, the dock bar -2).
+        assertEquals(Layout.DOCK_PAGE, l.widgetPage(3, -5).widgets.first { it.widgetId == 3 }.page)
         assertEquals(0, l.widgetPage(3, 0).widgets.first { it.widgetId == 3 }.page)
         assertEquals(Layout.FEED_PAGE, l.widgetPage(4, Layout.FEED_PAGE).widgets.first { it.widgetId == 4 }.page)
     }
