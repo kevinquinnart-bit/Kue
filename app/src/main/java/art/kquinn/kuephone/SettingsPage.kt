@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v11, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v12, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -191,6 +191,7 @@ object SettingsPage {
                                 c.id.toString() !in Phone.hiddenCalendars, look,
                             ) { on -> Phone.chooseCalendarShown(c.id, on) }
                         } else KueSettings.Note(if (Feed.calendarAllowed(context)) "No calendars on this phone. Add your Google account's calendar in the phone's Settings › Accounts." else "Calendar not allowed yet: allow it on the feed.", look)
+                        KueSettings.Toggle("Status line", "The phone's status at the top of the card: apps with notifications, Bluetooth, Wi-Fi, signal, battery. Off: the battery as a ring beside the time.", Phone.cardStatus, look) { Phone.chooseCard("status", it) }
                         KueSettings.Toggle("Hour by hour", "The next six hours: weather, temperature, chance of rain and wind.", Phone.cardHours, look) { Phone.chooseCard("hours", it) }
                         KueSettings.Toggle("Next events", "From your calendar, today and tomorrow.", Phone.cardEvents, look) { Phone.chooseCard("events", it) }
                         KueSettings.Toggle("Steps", if (KueCard.hasStepCounter(context)) "From the phone's own step counter." else "This phone has no step counter inside it.", Phone.cardSteps, look) { Phone.chooseCard("steps", it) }

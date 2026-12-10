@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v11, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v12, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -120,6 +120,9 @@ object Phone {
     var cardCountdown by mutableStateOf(true)
         private set
     var cardHours by mutableStateOf(true)
+        private set
+    /** The phone's status line at the top of the Kue card (off: the battery as a ring beside the time). */
+    var cardStatus by mutableStateOf(true)
         private set
     /** Calendars (Android's numbers) switched off for KuePhone's calendar parts. */
     var hiddenCalendars by mutableStateOf<Set<String>>(emptySet())
@@ -296,6 +299,7 @@ object Phone {
         cardMusic = p.getBoolean("cardMusic", true)
         cardCountdown = p.getBoolean("cardCountdown", true)
         cardHours = p.getBoolean("cardHours", true)
+        cardStatus = p.getBoolean("cardStatus", true)
         hiddenCalendars = p.getStringSet("hiddenCalendars", emptySet())!!.toSet()
         cardApps = p.getBoolean("cardApps", false)
         cardAppRows = p.getInt("cardAppRows", 4).coerceIn(1, 6)
@@ -408,6 +412,7 @@ object Phone {
             "music" -> cardMusic = on
             "countdown" -> cardCountdown = on
             "hours" -> cardHours = on
+            "status" -> cardStatus = on
             "events" -> cardEvents = on
         }
         save { putBoolean("card" + which.replaceFirstChar { it.uppercase() }, on) }

@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
@@ -71,7 +72,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v10, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v11, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -294,7 +295,10 @@ object KueCard {
                 // The card's own part: held for its menu, or held and moved to drag the card.
                 Column(holdModifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (fill) 4.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // The battery at the top left, bigger (Kevin, 10 December 2026: "leave the battery on top left but bigger").
-                    if (Phone.cardBattery) Words("🔋 " + battery(context), 15, K.Ink)
+                    // The phone's status line, as at the top of the screen (Kevin, 10 December 2026: "replicate the top status
+                    // bar"): apps with notifications, Bluetooth, Wi-Fi, mobile signal, battery. Switched off in Settings, the
+                    // battery shows as a ring beside the time instead.
+                    if (Phone.cardStatus) StatusLine(minute)
                     // Time and date; the weather now, bigger (Kevin: "make the weather details bigger").
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(
@@ -302,7 +306,10 @@ object KueCard {
                                 runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             },
                         ) {
-                            Words(SimpleDateFormat("HH:mm", Locale.UK).format(now), 34, K.Ink, bold = true)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Words(SimpleDateFormat("HH:mm", Locale.UK).format(now), 34, K.Ink, bold = true)
+                                if (!Phone.cardStatus && Phone.cardBattery) { Spacer(Modifier.width(10.dp)); BatteryRing(minute) }
+                            }
                             Words(SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), 13, K.Soft)
                         }
                         val w = weather
@@ -390,10 +397,12 @@ object KueCard {
     private fun AppRows(modifier: Modifier) {
         val layout = Store.layout
         val items = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
-        val icon = intArrayOf(40, 50, 60)[Phone.cardAppSize]
+        val chosen = intArrayOf(40, 50, 60)[Phone.cardAppSize]
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Drags.cardArea = androidx.compose.ui.geometry.Rect.Zero } }
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val avail = if (maxHeight.value.isFinite() && maxHeight.value < 5000f) maxHeight - 8.dp else (chosen + 34).dp * Phone.cardAppRows
         Column(
-            modifier.fillMaxWidth().onGloballyPositioned { Drags.cardArea = it.boundsInRoot() }
+            Modifier.fillMaxSize().onGloballyPositioned { Drags.cardArea = it.boundsInRoot() }
                 .then(if (Drags.now != null) Modifier.border(1.dp, K.Accent.copy(alpha = 0.5f), RoundedCornerShape(16.dp)) else Modifier)
                 .padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.SpaceEvenly,
@@ -404,10 +413,20 @@ object KueCard {
             }
             val rows = Phone.cardAppRows.coerceAtMost(items.size)
             val per = (items.size + rows - 1) / rows
+            // Every row shows: the icons shrink when the rows chosen don't fit at the size chosen (Kevin, 10 December 2026:
+            // four rows asked for, two showed).
+            val labelDp = if (Phone.labels) 24 else 0
+            val rowDp = (avail.value / rows).toInt()
+            val icon = minOf(chosen, rowDp - labelDp - 10).coerceAtLeast(26)
             for (r in 0 until rows) {
                 val row = items.drop(r * per).take(per)
                 if (row.isEmpty()) continue
-                androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                // A sideways swipe stays in its row: what the row doesn't use isn't passed on to the pages, so only a
+                // deliberate swipe outside the rows turns the page (Kevin: "half moves to the next screen").
+                androidx.compose.foundation.lazy.LazyRow(
+                    Modifier.fillMaxWidth().nestedScroll(keepSideways),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     items(row.size, key = { row[it].id }) { i ->
                         val item = row[i]
                         androidx.compose.runtime.DisposableEffect(item.id) { onDispose { Drags.cardCells.remove(item.id) } }
@@ -419,6 +438,101 @@ object KueCard {
                 }
             }
         }
+        }
+    }
+
+    /** Battery level (per cent) and whether it is charging. */
+    private fun batteryNow(context: Context): Pair<Int, Boolean> = runCatching {
+        val i = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val status = i?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+        (level * 100 / scale.coerceAtLeast(1)) to (status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL)
+    }.getOrDefault(-1 to false)
+
+    /** Wi-Fi and mobile signal (0 to 4, or -1 when not connected or not known) and whether Bluetooth is on. */
+    private data class Signals(val wifi: Int, val mobile: Int, val bluetooth: Boolean)
+
+    private fun signals(context: Context): Signals {
+        val wifi = runCatching {
+            val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            if (caps == null || !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) -1
+            else {
+                val rssi = if (android.os.Build.VERSION.SDK_INT >= 29) caps.signalStrength else Int.MIN_VALUE
+                when {
+                    rssi == Int.MIN_VALUE -> 3
+                    rssi >= -55 -> 4
+                    rssi >= -66 -> 3
+                    rssi >= -77 -> 2
+                    rssi >= -88 -> 1
+                    else -> 0
+                }
+            }
+        }.getOrDefault(-1)
+        val mobile = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 28) context.getSystemService(android.telephony.TelephonyManager::class.java).signalStrength?.level ?: -1 else -1
+        }.getOrDefault(-1)
+        val bt = runCatching { context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter?.isEnabled == true }.getOrDefault(false)
+        return Signals(wifi, mobile, bt)
+    }
+
+    @Composable
+    private fun StatusLine(minute: Int) {
+        val context = LocalContext.current
+        val sig = remember(minute, Nav.resumes) { signals(context) }
+        val (level, charging) = remember(minute, Nav.resumes) { batteryNow(context) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Apps with notifications, as their icons.
+            val noted = Dots.counts.filterValues { it > 0 }.keys.mapNotNull { pkg -> Apps.all.firstOrNull { it.pkg == pkg }?.key }.take(7)
+            for (k in noted) AppIcon(k, 16.dp)
+            Spacer(Modifier.weight(1f))
+            if (sig.bluetooth) KueSettings.Icon(BLUETOOTH, 16.dp, K.Ink, 2f)
+            if (sig.wifi >= 0) Bars(sig.wifi, wifi = true)
+            if (sig.mobile >= 0) Bars(sig.mobile, wifi = false)
+            if (Phone.cardBattery && level >= 0) Words((if (charging) "⚡" else "🔋") + level + "%", 15, K.Ink)
+        }
+    }
+
+    private const val BLUETOOTH = "M7 7l10 10-5 4V3l5 4L7 17"
+    private const val WIFI = "M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"
+
+    /** Signal as four bars, the ones reached bright (Wi-Fi with its fan beside them). */
+    @Composable
+    private fun Bars(level: Int, wifi: Boolean) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+            if (wifi) { KueSettings.Icon(WIFI, 15.dp, K.Ink, 2f); Spacer(Modifier.width(2.dp)) }
+            for (b in 1..4) Box(Modifier.size(width = 3.dp, height = (3 + b * 3).dp).clip(RoundedCornerShape(1.dp)).background(if (b <= level) K.Ink else K.Ink.copy(alpha = 0.25f)))
+        }
+    }
+
+    /** The battery as a ring with its number inside; while charging a light runs round it. */
+    @Composable
+    private fun BatteryRing(minute: Int) {
+        val context = LocalContext.current
+        val (level, charging) = remember(minute, Nav.resumes) { batteryNow(context) }
+        if (level < 0) return
+        val part by androidx.compose.animation.core.animateFloatAsState(level / 100f, androidx.compose.animation.core.tween(900), label = "battery")
+        val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "charging")
+        val turn by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2400, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
+        val colour = when { level <= 15 -> androidx.compose.ui.graphics.Color(0xFFFF6B6B); charging -> androidx.compose.ui.graphics.Color(0xFF7CE38B); else -> K.Accent }
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = 3.5f.dp.toPx()
+                val s = Size(size.width - w, size.height - w)
+                drawArc(K.Raised, -90f, 360f, false, Offset(w / 2, w / 2), s, style = Stroke(w))
+                drawArc(colour, -90f, 360f * part, false, Offset(w / 2, w / 2), s, style = Stroke(w, cap = StrokeCap.Round))
+                if (charging) drawArc(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f), turn - 90f, 18f, false, Offset(w / 2, w / 2), s, style = Stroke(w, cap = StrokeCap.Round))
+            }
+            Words(level.toString(), 12, K.Ink, bold = true)
+        }
+    }
+
+    /** Keeps a row's sideways swipe in the row: whatever the row can't scroll is used up here, not passed to the pages. */
+    private val keepSideways = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset = Offset(available.x, 0f)
+        override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity =
+            androidx.compose.ui.unit.Velocity(available.x, 0f)
     }
 
     /**
