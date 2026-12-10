@@ -129,7 +129,10 @@ class MainActivity : ComponentActivity() {
                     if (fresh.isNotEmpty()) Store.update { it.fillSmart(fresh) }
                 }
                 if (Phone.newAppsHome && user == Process.myUserHandle()) {
-                    Apps.all.firstOrNull { it.pkg == packageName && !it.otherProfile }?.let { e -> Store.update { it.addApp(e.key) } }
+                    Apps.all.firstOrNull { it.pkg == packageName && !it.otherProfile }?.let { e ->
+                        Store.update { KueCard.addNew(it, e.key) }
+                        Report.note("new app " + packageName + ": " + KueCard.whereIs(e.key))
+                    }
                 }
             }
         }

@@ -98,6 +98,29 @@ object KueCard {
     var source by mutableStateOf("Open-Meteo")
         private set
 
+    /**
+     * A new app or shortcut on the home screen (installed, or sent by Chrome's "Add to home screen" or "Install app"):
+     * into the Kue card's rows when the card holds apps, so it is on page 1 where it is seen (Kevin, 10 December 2026:
+     * "the install app and shortcut from web goes to the phone launcher"); else the first free place.
+     */
+    fun addNew(l: Layout, key: String): Layout {
+        if (l.contains(key)) return l
+        val item = AppItem(key)
+        return if (Phone.cardApps && l.widgets.any { it.widgetId == ID && it.page >= 0 }) l.intoCard(item.id, item) else l.addApp(key)
+    }
+
+    /** Where the app or shortcut [key] ended up, in words, for the notice and the report. */
+    fun whereIs(key: String): String {
+        val id = AppItem(key).id
+        val l = Store.layout
+        return when {
+            id in l.cardItems -> "in the Kue card"
+            l.spots[id] != null -> "on page " + (l.spots[id]!!.page + 1)
+            l.contains(key) -> "on your KuePhone home screen"
+            else -> "not on the home screen"
+        }
+    }
+
     /** Where a widget on [page] is, in words. */
     fun where(page: Int): String = when (page) {
         Layout.FEED_PAGE -> "on the feed"

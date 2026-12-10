@@ -20,7 +20,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Shortcuts on the home screen (v2, 10 December 2026): web pages put there from Chrome ("Add to home screen"), and an
+ * Shortcuts on the home screen (v3, 10 December 2026): web pages put there from Chrome ("Add to home screen"), and an
  * app's own shortcuts the person pinned from its hold menu. Each is kept as a key "pin:<app>:<id>" so it can sit in the
  * grid, the dock and folders like any app. Its name and picture are kept too, so it still shows if Android stops
  * handing over shortcuts (when KuePhone isn't the chosen home screen).
@@ -148,15 +148,18 @@ class PinActivity : Activity() {
         Widgets.init(this)
         val la = getSystemService(LauncherApps::class.java)
         val req = runCatching { la.getPinItemRequest(intent) }.getOrNull()
+        // Every request written to the report, so a shortcut that doesn't arrive can be traced.
+        Report.note("pin request: " + (if (req == null) "none in it" else if (!req.isValid) "no longer valid" else if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) "shortcut from " + req.shortcutInfo?.`package` else "widget"))
         if (req != null && req.isValid) {
             when (req.requestType) {
                 LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> {
                     val s = req.shortcutInfo
                     if (s != null && runCatching { req.accept() }.getOrDefault(false)) {
                         val key = Pins.remember(this, s)
-                        Store.update { it.addApp(key) }
-                        Report.note("shortcut added: " + s.`package`)
-                        Toast.makeText(this, (s.shortLabel ?: "Shortcut").toString() + " is on your KuePhone home screen", Toast.LENGTH_SHORT).show()
+                        Store.update { KueCard.addNew(it, key) }
+                        val where = KueCard.whereIs(key)
+                        Report.note("shortcut added: " + s.`package` + ", " + where)
+                        Toast.makeText(this, (s.shortLabel ?: "Shortcut").toString() + " is " + where, Toast.LENGTH_LONG).show()
                     }
                 }
                 LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET -> {
@@ -165,7 +168,8 @@ class PinActivity : Activity() {
                     if (info != null && id != null) {
                         val ok = runCatching { req.accept(Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id) }) }.getOrDefault(false)
                         if (ok) {
-                            Store.update { it.addWidget(WidgetSlot(id, Widgets.startHeight(this, info))) }
+                            Store.update { it.addWidget(WidgetSlot(id, Widgets.startHeight(this, info), 100, Nav.page)) }
+                            Widgets.fitPending += id
                             Toast.makeText(this, "Widget added to your KuePhone home screen", Toast.LENGTH_SHORT).show()
                         } else Widgets.delete(id)
                     }
