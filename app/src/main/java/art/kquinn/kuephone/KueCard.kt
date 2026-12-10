@@ -75,7 +75,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v15, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v16, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -369,6 +369,12 @@ object KueCard {
                     ) {
                         for (h in hrs.take(6)) HourCell(h)
                     }
+                    // Chance of rain and wind behind a tab (Kevin: "put behind tab"): tap to show or hide them.
+                    if (Phone.cardHours && hrs.isNotEmpty()) Row(
+                        Modifier.clip(RoundedCornerShape(10.dp)).background(K.Raised.copy(alpha = if (Phone.cardHourDetail) 0.8f else 0.4f))
+                            .cardTap("Rain and wind") { Phone.chooseCard("hourDetail", !Phone.cardHourDetail) }.padding(horizontal = 10.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { Words("☔ Rain and wind " + if (Phone.cardHourDetail) "▴" else "▾", 12, K.Soft) }
                     // Today's calendar (those already over dimmed), then tomorrow's.
                     if (Phone.cardEvents) {
                         if (events.isEmpty()) {
@@ -461,8 +467,10 @@ object KueCard {
                 Words("Hold an app or folder and tap Into the card to put it here.", 12, K.Soft, modifier = Modifier.padding(8.dp))
                 return@Column
             }
-            val rows = Phone.cardAppRows.coerceAtMost(items.size)
-            val per = (items.size + rows - 1) / rows
+            // Each row takes up to "apps in a row" (8 to start; Kevin, 10 December 2026: "allow up to 7/8, lateral scroll"),
+            // then the next row; with more apps than the rows hold at that, the rows share them out.
+            val per = maxOf(Phone.cardPerRow, (items.size + Phone.cardAppRows - 1) / Phone.cardAppRows)
+            val rows = ((items.size + per - 1) / per).coerceIn(1, Phone.cardAppRows)
             // Icons at the size chosen (Kevin, 10 December 2026: shrunk to fit they went "tiny"); rows that don't all fit
             // scroll up and down inside the card.
             val icon = chosen
@@ -617,13 +625,13 @@ object KueCard {
 
     /** One hour: its time, picture, temperature, chance of rain and wind (mph, the arrow pointing where it blows). */
     @Composable
-    private fun HourCell(h: Forecast.Hour) {
+    private fun HourCell(h: Forecast.Hour, detail: Boolean = Phone.cardHourDetail) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Words(h.time.take(2), 11, K.Soft)
             Words(describe(h.code, h.day).second, 16)
             Words(Math.round(h.temp).toString() + "°", 13, K.Ink, bold = true)
-            Words(h.rain.toString() + "%", 10, if (h.rain >= 50) K.KueBlue else K.Soft)
-            if (h.wind >= 0) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (detail) Words(h.rain.toString() + "%", 10, if (h.rain >= 50) K.KueBlue else K.Soft)
+            if (detail && h.wind >= 0) Row(verticalAlignment = Alignment.CenterVertically) {
                 Words(Math.round(h.wind).toString(), 10, K.Soft)
                 Box(Modifier.rotate(h.windFrom + 180f)) { Words("↑", 10, K.Soft) }
             }
@@ -681,7 +689,7 @@ object KueCard {
                     Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(K.look) }).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    for (h in w.hours) HourCell(h)
+                    for (h in w.hours) HourCell(h, detail = true)
                 }
                 for (d in w.days) {
                     val (dw, dp) = describe(d.code)

@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v11, 10 December 2026), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v12, 10 December 2026), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -178,6 +178,14 @@ class MainActivity : ComponentActivity() {
                 if (Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }) KueCard.homePending = true
                 Phone.chooseCardAppRows(4)
                 p.edit().putBoolean("cardBack1", true).apply()
+            }
+        }
+        // Once (Kevin, 10 December 2026: dock "too squashed, 5 max", "remove gap"): the dock 5 across, its empty places closed.
+        getSharedPreferences("kuecard", MODE_PRIVATE).let { p ->
+            if (!p.getBoolean("dock5", false)) {
+                Phone.chooseDockColumns(5)
+                Store.update { it.copy(dock = it.dock.filter { d -> d !is Gap }) }
+                p.edit().putBoolean("dock5", true).apply()
             }
         }
         // Once: every widget already on fits itself to what it draws (new ones do so when put on).

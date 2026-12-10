@@ -210,7 +210,8 @@ fun Layout.moveTo(id: String, to: Spot, g: GridSize, newItem: Item? = null): Lay
     if (from == null && moving is AppItem && contains(moving.key)) return this
     // Out of the Kue card's rows, if it was there.
     var l = copy(cardItems = cardItems - moving.id)
-    if (from?.first == Zone.DOCK) l = l.copy(dock = l.dock.toMutableList().also { it[from.second] = Gap(newGap()) }).trimGaps()
+    // Out of the dock: the dock closes up (Kevin, 10 December 2026: "remove gap").
+    if (from?.first == Zone.DOCK) l = l.copy(dock = l.dock.toMutableList().also { it.removeAt(from.second) }).trimGaps()
     if (from == null || from.first == Zone.DOCK) l = l.copy(home = l.home + moving)
     val occupant = l.spots.entries.firstOrNull { it.value == to && it.key != moving.id }?.key
     val sp = l.spots.toMutableMap()
@@ -298,7 +299,7 @@ fun Layout.intoCard(id: String, newItem: Item? = null, before: String? = null): 
     rest.add(at, id)
     return copy(
         home = if (existing == null || inDock) home + item else home,
-        dock = if (inDock) dock.map { if (it.id == id) Gap(newGap()) else it } else dock,
+        dock = if (inDock) dock.filter { it.id != id } else dock,
         cardItems = rest, spots = spots - id,
     ).trimGaps()
 }

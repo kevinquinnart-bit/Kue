@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v11, 10 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v12, 10 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -434,7 +434,7 @@ data class Layout(
         val i = home.indexOfFirst { it.id == id }
         if (i >= 0) return copy(home = home.toMutableList().also { it[i] = Gap(gapId) }).trimGaps()
         val j = dock.indexOfFirst { it.id == id }
-        if (j >= 0) return copy(dock = dock.toMutableList().also { it[j] = Gap(gapId) }).trimGaps()
+        if (j >= 0) return copy(dock = dock.toMutableList().also { it.removeAt(j) }).trimGaps()
         return remove(id)
     }
 
@@ -482,7 +482,7 @@ data class Layout(
         val h = home.toMutableList()
         val d = dock.toMutableList()
         if (from != null) {
-            if (from.first == Zone.HOME) h[from.second] = Gap(newGap()) else d[from.second] = Gap(newGap())
+            if (from.first == Zone.HOME) h[from.second] = Gap(newGap()) else d.removeAt(from.second)
         }
         var i = at.coerceIn(0, h.size)
         repeat(pad.coerceAtLeast(0)) { h.add(i, Gap(newGap())); i++ }

@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v12, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v13, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -120,6 +120,12 @@ object Phone {
     var cardCountdown by mutableStateOf(true)
         private set
     var cardHours by mutableStateOf(true)
+        private set
+    /** The hours' chance of rain and wind shown (else behind the "Rain and wind" tab). */
+    var cardHourDetail by mutableStateOf(false)
+        private set
+    /** Apps in a row of the Kue card before the next row starts (each row swipes sideways). */
+    var cardPerRow by mutableIntStateOf(8)
         private set
     /** The phone's status line at the top of the Kue card (off: the battery as a ring beside the time). */
     var cardStatus by mutableStateOf(true)
@@ -287,7 +293,8 @@ object Phone {
         folderLikeIcons = p.getBoolean("folderLikeIcons", false)
         folderFull = p.getBoolean("folderFull", true)
         folderPages = p.getBoolean("folderPages", false)
-        dockColumns = p.getInt("dockColumns", 5).coerceIn(4, 7)
+        // At most 5 across (Kevin, 10 December 2026: seven were "too squashed, 5 max").
+        dockColumns = p.getInt("dockColumns", 5).coerceIn(4, 5)
         dockRows = p.getInt("dockRows", 2).coerceIn(1, 2)
         dockExpand = p.getBoolean("dockExpand", true)
         widgetGap = p.getInt("widgetGap", 1).coerceIn(0, 2)
@@ -299,6 +306,8 @@ object Phone {
         cardMusic = p.getBoolean("cardMusic", true)
         cardCountdown = p.getBoolean("cardCountdown", true)
         cardHours = p.getBoolean("cardHours", true)
+        cardHourDetail = p.getBoolean("cardHourDetail", false)
+        cardPerRow = p.getInt("cardPerRow", 8).coerceIn(4, 12)
         cardStatus = p.getBoolean("cardStatus", true)
         hiddenCalendars = p.getStringSet("hiddenCalendars", emptySet())!!.toSet()
         cardApps = p.getBoolean("cardApps", false)
@@ -390,7 +399,7 @@ object Phone {
     fun chooseFolderShape(n: Int) { folderShape = n.coerceIn(1, IconLook.SHAPES.size - 1); save { putInt("folderShape", folderShape) } }
     fun chooseFolderFull(on: Boolean) { folderFull = on; save { putBoolean("folderFull", on) } }
     fun chooseFolderPages(on: Boolean) { folderPages = on; save { putBoolean("folderPages", on) } }
-    fun chooseDockColumns(n: Int) { dockColumns = n.coerceIn(4, 7); save { putInt("dockColumns", dockColumns) } }
+    fun chooseDockColumns(n: Int) { dockColumns = n.coerceIn(4, 5); save { putInt("dockColumns", dockColumns) } }
     fun chooseDockRows(n: Int) { dockRows = n.coerceIn(1, 2); save { putInt("dockRows", dockRows) } }
     fun chooseDockNames(on: Boolean) { dockNames = on; save { putBoolean("dockNames", on) } }
     fun chooseDockExpand(on: Boolean) { dockExpand = on; save { putBoolean("dockExpand", on) } }
@@ -401,6 +410,7 @@ object Phone {
         hiddenCalendars = if (on) hiddenCalendars - id.toString() else hiddenCalendars + id.toString()
         save { putStringSet("hiddenCalendars", hiddenCalendars) }
     }
+    fun chooseCardPerRow(n: Int) { cardPerRow = n.coerceIn(4, 12); save { putInt("cardPerRow", cardPerRow) } }
     fun chooseCardApps(on: Boolean) { cardApps = on; save { putBoolean("cardApps", on) } }
     fun chooseCardAppRows(n: Int) { cardAppRows = n.coerceIn(1, 6); save { putInt("cardAppRows", cardAppRows) } }
     fun chooseCardAppSize(n: Int) { cardAppSize = n.coerceIn(0, 2); save { putInt("cardAppSize", cardAppSize) } }
@@ -412,6 +422,7 @@ object Phone {
             "music" -> cardMusic = on
             "countdown" -> cardCountdown = on
             "hours" -> cardHours = on
+            "hourDetail" -> cardHourDetail = on
             "status" -> cardStatus = on
             "events" -> cardEvents = on
         }
