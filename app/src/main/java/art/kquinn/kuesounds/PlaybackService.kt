@@ -599,11 +599,14 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
-    /** Swiping KueSounds away stops it only when nothing is playing. */
+    /**
+     * Swiping KueSounds away from the recent apps stops everything and closes the player, playing or not (Kevin,
+     * 10 December 2026: "it is also continuing to play once swiped away from background. That should kill it").
+     */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = session?.player
-        Scanner.note("KueSounds swiped away; music " + (if (player?.playWhenReady == true) "kept playing" else "not playing, player closed"))
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+        val playing = session?.player?.playWhenReady == true
+        Scanner.note("KueSounds swiped away: " + (if (playing) "playing stopped, " else "") + "player closed")
+        pauseAllPlayersAndStopSelf()
     }
 
     override fun onDestroy() {
