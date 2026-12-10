@@ -188,6 +188,18 @@ class MainActivity : ComponentActivity() {
                 p.edit().putBoolean("dock5", true).apply()
             }
         }
+        // Once: the starter folder in the dock was called "Folder"; it holds the phone's dialer, so it is named for that
+        // and its picture says so (Kevin, 10 December 2026: "can't find phone dialer or contacts").
+        getSharedPreferences("kuecard", MODE_PRIVATE).let { p ->
+            if (!p.getBoolean("folderName1", false)) {
+                val dialer = runCatching { getSystemService(android.telecom.TelecomManager::class.java).defaultDialerPackage }.getOrNull()
+                if (dialer != null) {
+                    val f = (Store.layout.dock + Store.layout.home).filterIsInstance<FolderItem>().firstOrNull { f -> f.name.trim().equals("Folder", true) && f.apps.any { it.startsWith("$dialer/") } }
+                    if (f != null) Store.update { it.renameFolder(f.id, "Phone & Contacts") }
+                }
+                p.edit().putBoolean("folderName1", true).apply()
+            }
+        }
         // Once: every widget already on fits itself to what it draws (new ones do so when put on).
         getSharedPreferences("kuecard", MODE_PRIVATE).let { p ->
             if (!p.getBoolean("fitAll1", false)) {

@@ -1,7 +1,7 @@
 package art.kquinn.kuephone
 
 /**
- * A picture for each kind of folder (v1, 10 December 2026). Kevin: folders with "a front cover of the sector group
+ * A picture for each kind of folder (v2, 10 December 2026). Kevin: folders with "a front cover of the sector group
  * icon", "shaped like the icon". Line drawings on a 24 by 24 grid, drawn in the folder's colour with the app icons'
  * shape (FolderIcon, look 3). The folder's name picks the picture, so a renamed folder keeps a fitting one where it can.
  */
@@ -29,6 +29,13 @@ object GroupIcons {
     const val TOOLS = "M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"
     const val KUE = "M6 4v16M18 4l-9 8 9 8"
     const val MISC = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"
+
+    /**
+     * The picture for a folder whose name says what it holds, or null when the name says nothing (a folder just called
+     * "Folder"): that folder shows its apps instead, so what is in it can be seen (Kevin, 10 December 2026: "can't find
+     * phone dialer or contacts", which were in the dock's folder called "Folder", then showing four squares).
+     */
+    fun forNameOrNull(name: String): String? = forName(name).takeIf { it != MISC || "misc" in name.lowercase() }
 
     /** The picture for a folder called [name]. */
     fun forName(name: String): String {
