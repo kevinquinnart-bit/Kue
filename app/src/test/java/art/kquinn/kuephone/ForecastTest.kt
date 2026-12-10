@@ -43,7 +43,8 @@ class ForecastTest {
         val json = """
             {"current":{"temperature_2m":11.0,"weather_code":3,"is_day":1},
              "hourly":{"time":["2026-12-10T08:00","2026-12-10T09:00","2026-12-10T10:00","2026-12-10T11:00"],
-                       "temperature_2m":[10.0,11.2,null,12.6],"weather_code":[3,3,61,80],"precipitation_probability":[5,10,60,40],"is_day":[0,1,1,1]},
+                       "temperature_2m":[10.0,11.2,null,12.6],"weather_code":[3,3,61,80],"precipitation_probability":[5,10,60,40],"is_day":[0,1,1,1],
+                       "wind_speed_10m":[14.0,15.2,16.0,null],"wind_direction_10m":[200,210,220,230]},
              "daily":{"time":["2026-12-10","2026-12-11"],"weather_code":[3,0],"temperature_2m_max":[12.0,null],"temperature_2m_min":[3.0,null],
                       "sunrise":["2026-12-10T07:56","2026-12-11T07:57"],"sunset":["2026-12-10T15:51","2026-12-11T15:51"],"precipitation_probability_max":[60,5]}}
         """.trimIndent()
@@ -52,6 +53,10 @@ class ForecastTest {
         assertEquals(listOf("09:00", "11:00"), w.hours.map { it.time })
         assertEquals(12.6, w.hours[1].temp, 0.001)
         assertEquals(40, w.hours[1].rain)
+        // Wind in mph and where it comes from; an hour with no wind reads -1 (not shown).
+        assertEquals(15.2, w.hours[0].wind, 0.001)
+        assertEquals(210f, w.hours[0].windFrom, 0.001f)
+        assertEquals(-1.0, w.hours[1].wind, 0.001)
         // A day with no high and low (the end of the Met Office's range) is left out.
         assertEquals(1, w.days.size)
         assertEquals(60, w.rainSoon)

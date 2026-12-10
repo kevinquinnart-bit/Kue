@@ -16,7 +16,7 @@ import kotlin.math.abs
 /**
  * Android widgets on the home screen (BBC Weather, the clock, the battery, and the Kue apps' own as they get them):
  * KuePhone is their "host", asks Android for each one's number, and shows it. A hold on a widget opens its menu; a hold
- * and drag moves it; Fit to content measures it; KuePhone's own cards are left alone (v5, 10 December 2026).
+ * and drag moves it; Fit to content measures it; KuePhone's own cards are left alone; a widget just put on fits itself once drawn (v6, 10 December 2026).
  */
 object Widgets {
     private const val HOST_ID = 4711
@@ -106,6 +106,9 @@ object Widgets {
         Report.note("fit widget $id: drawn ${Math.round(lowest / density)} dp, asks ${Math.round(measured / density)} dp, box ${Math.round(box / density)} dp → $dp dp")
         if (px <= 0) null else dp
     }.getOrNull()
+
+    /** Widgets just put on, waiting to fit themselves to what they draw. */
+    val fitPending = androidx.compose.runtime.mutableStateListOf<Int>()
 
     fun delete(id: Int) {
         if (id < 0) return // KuePhone's own cards aren't Android's widgets.

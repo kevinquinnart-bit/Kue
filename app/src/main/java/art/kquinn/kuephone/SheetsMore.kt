@@ -114,7 +114,7 @@ object More {
             }
             Words("The last swatch takes the colour of your wallpaper.", 12, K.Soft)
 
-            KueSettings.Choices("Icon", listOf("Four apps", "Nine apps", "First big"), folder.look, K.look) { n ->
+            KueSettings.Choices("Icon", listOf("Four apps", "Nine apps", "First big", "Group picture"), folder.look, K.look) { n ->
                 Store.update { it.setFolder(id) { f -> f.copy(look = n) } }
             }
             KueSettings.Toggle(

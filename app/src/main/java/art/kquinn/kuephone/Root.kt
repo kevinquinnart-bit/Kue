@@ -103,7 +103,7 @@ sealed class Sheet {
     data class AddWeb(val address: String = "") : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v11, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v12, 10 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -713,7 +713,18 @@ fun folderColour(f: FolderItem): Color = when {
  */
 @Composable
 fun FolderIcon(folder: FolderItem, size: androidx.compose.ui.unit.Dp) {
-    val shape = IconLook.composeShape(Phone.folderShape)
+    // Shaped like the app icons when chosen (Kevin, 10 December 2026: "the folder actually shaped like the icon").
+    val shape = IconLook.composeShape(if (Phone.folderLikeIcons && Phone.iconShape != 0) Phone.iconShape else Phone.folderShape)
+    if (folder.look == 3) {
+        // The group's own picture on the folder's colour, as big as an app icon and in the app icons' shape, so the folder
+        // reads like an app (Kevin: "a front cover of the sector group icon").
+        val iconShape = IconLook.composeShape(if (Phone.iconShape != 0) Phone.iconShape else Phone.folderShape)
+        val fill = if (folder.colour == 0L) K.Raised else folderColour(folder)
+        Box(Modifier.size(size).clip(iconShape).background(fill), contentAlignment = Alignment.Center) {
+            KueSettings.Icon(GroupIcons.forName(folder.name), size * 0.56f, Color.White, 2f)
+        }
+        return
+    }
     Box(
         Modifier.size(size).clip(shape).background(folderColour(folder)).border(1.dp, K.Edge, shape).padding(size * 0.08f),
         contentAlignment = Alignment.Center,

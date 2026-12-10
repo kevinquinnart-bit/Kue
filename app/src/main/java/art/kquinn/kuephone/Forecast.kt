@@ -3,13 +3,13 @@ package art.kquinn.kuephone
 import org.json.JSONObject
 
 /**
- * The Kue card's weather, read from Open-Meteo's answer (v2, 10 December 2026: hour by hour too). Pure Kotlin, so it is tested without a
+ * The Kue card's weather, read from Open-Meteo's answer (v3, 10 December 2026: hour by hour, with rain and wind). Pure Kotlin, so it is tested without a
  * phone. Codes and names from Open-Meteo's own table of WMO weather codes.
  */
 object Forecast {
     data class Day(val date: String, val code: Int, val high: Double, val low: Double, val rain: Int, val sunrise: String, val sunset: String)
     /** One hour: its clock time ("14:00"), weather code, temperature, chance of rain (per cent) and whether it is day. */
-    data class Hour(val time: String, val code: Int, val temp: Double, val rain: Int, val day: Boolean)
+    data class Hour(val time: String, val code: Int, val temp: Double, val rain: Int, val day: Boolean, val wind: Double = -1.0, val windFrom: Float = 0f)
     data class Weather(
         val place: String, val temp: Double, val code: Int, val day: Boolean, val rainSoon: Int, val days: List<Day>, val at: Long,
         val hours: List<Hour> = emptyList(),
@@ -49,13 +49,19 @@ object Forecast {
             val temps = hourly.optJSONArray("temperature_2m")
             val codes = hourly.optJSONArray("weather_code")
             val days = hourly.optJSONArray("is_day")
+            val winds = hourly.optJSONArray("wind_speed_10m")
+            val dirs = hourly.optJSONArray("wind_direction_10m")
             val start = (0 until times.length()).firstOrNull { times.getString(it) >= nowHour } ?: 0
             for (i in start until minOf(start + 3, times.length())) rainSoon = maxOf(rainSoon, probs?.optInt(i, 0) ?: 0)
             // The next 24 hours, from this hour on (an hour with no temperature is left out).
             if (temps != null) for (i in start until minOf(start + 24, times.length())) {
                 val t = temps.optDouble(i, Double.NaN)
                 if (t.isNaN()) continue
-                hours += Hour(times.getString(i).substringAfter('T'), codes?.optInt(i, -1) ?: -1, t, probs?.optInt(i, 0) ?: 0, (days?.optInt(i, 1) ?: 1) == 1)
+                val wind = winds?.optDouble(i, Double.NaN)?.takeIf { !it.isNaN() } ?: -1.0
+                hours += Hour(
+                    times.getString(i).substringAfter('T'), codes?.optInt(i, -1) ?: -1, t, probs?.optInt(i, 0) ?: 0, (days?.optInt(i, 1) ?: 1) == 1,
+                    wind, (dirs?.optDouble(i, 0.0) ?: 0.0).toFloat(),
+                )
             }
         }
         val d = o.getJSONObject("daily")

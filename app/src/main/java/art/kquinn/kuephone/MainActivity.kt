@@ -160,6 +160,13 @@ class MainActivity : ComponentActivity() {
         Phone.init(this)
         Pins.init(this)
         Store.init(this)
+        // Once: every widget already on fits itself to what it draws (new ones do so when put on).
+        getSharedPreferences("kuecard", MODE_PRIVATE).let { p ->
+            if (!p.getBoolean("fitAll1", false)) {
+                Widgets.fitPending += Store.layout.widgets.filter { it.widgetId != KueCard.ID && it.page != Layout.DOCK_PAGE }.map { it.widgetId }
+                p.edit().putBoolean("fitAll1", true).apply()
+            }
+        }
         // A Kue card at an earlier full size (320, 270) is brought to today's, which has room for the hours.
         Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID && (it.heightDp == 320 || it.heightDp == 270) }?.let { c ->
             Store.update { it.sizeWidget(KueCard.ID, KueCard.FULL_DP, c.widthPct) }
@@ -460,12 +467,14 @@ class MainActivity : ComponentActivity() {
             // A widget on the feed page.
             Store.update { it.addWidget(WidgetSlot(id, Widgets.startHeight(this, info), 100, Layout.FEED_PAGE)) }
             Report.note("feed widget on: " + info.provider.flattenToShortString())
+            Widgets.fitPending += id
             Nav.sheet = null
             Nav.goToPage = -1
             return
         }
         // On the page showing, where there is room (else the next page with room, or a new page).
         Store.update { it.addWidget(WidgetSlot(id, Widgets.startHeight(this, info), 100, Nav.page)) }
+        Widgets.fitPending += id
         Report.note("widget on: " + info.provider.flattenToShortString())
         Nav.home()
     }

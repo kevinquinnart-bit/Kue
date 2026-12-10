@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v17, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v18, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -90,6 +90,9 @@ object Home {
         private set
     var pageCount: Int = 1
         private set
+    /** The room under a widget on a home page, before the row below. */
+    private val GAP_UNDER = 8.dp
+
     /** The lighter band behind the dots line and the dock, edge to edge (dock look 3). */
     val band: Color get() = Color.White.copy(alpha = 0.08f)
 
@@ -718,9 +721,19 @@ object Home {
         val density2 = LocalDensity.current
         // On a home page it fills the places it covers (its size snapped to rows and columns); while being resized it
         // follows the finger. On the feed and in the dock it is as wide and tall as set.
-        val sizing = if (at != null && cellsW != null && cellsH != null) {
-            if (resizing) at.size(with(density2) { (rowWidthPx * shownPct / 100f).toDp() }, shownH.dp) else at.size(cellsW, cellsH)
+        val onGrid = at != null && cellsW != null && cellsH != null
+        // On a home page a small gap under every widget, so it doesn't sit on the row below (Kevin, 10 December 2026).
+        val sizing = if (onGrid) {
+            (if (resizing) at!!.size(with(density2) { (rowWidthPx * shownPct / 100f).toDp() }, shownH.dp) else at!!.size(cellsW!!, cellsH!!)).padding(bottom = GAP_UNDER)
         } else Modifier.fillMaxWidth((shownPct / 100f).coerceIn(0.25f, 1f)).height(shownH.dp)
+        // A widget just put on fits itself to what it draws, once it has drawn (Kevin: "always default to fit to content").
+        LaunchedEffect(slot.widgetId, slot.widgetId in Widgets.fitPending) {
+            if (slot.widgetId !in Widgets.fitPending || slot.widgetId == KueCard.ID) return@LaunchedEffect
+            delay(1800)
+            Widgets.fitPending -= slot.widgetId
+            val h = Widgets.contentHeightDp(slot.widgetId) ?: return@LaunchedEffect
+            Store.update { it.sizeWidget(slot.widgetId, h + if (onGrid) GAP_UNDER.value.toInt() else 0, slot.widthPct) }
+        }
         BoxWithConstraints(
             sizing
                 .onGloballyPositioned { Drags.widgetCells[slot.widgetId] = slot.page to it.boundsInRoot() }
@@ -731,8 +744,12 @@ object Home {
             if (slot.widgetId == KueCard.ID) {
                 // KuePhone's own card: held still for its menu, held and moved to drag it, like any widget.
                 KueCard.Card(
-                    maxHeight.value.toInt(),
-                    Modifier.holdAndDrag(
+                    onContentHeight = { h ->
+                        // Always as tall as what it shows (plus the gap under it on a home page).
+                        val want = h + if (onGrid) GAP_UNDER.value.toInt() else 0
+                        if (!resizing && kotlin.math.abs(want - slot.heightDp) > 2) Store.update { it.sizeWidget(slot.widgetId, want, slot.widthPct) }
+                    },
+                    modifier = Modifier.holdAndDrag(
                         key = "card" + slot.widgetId,
                         onTap = {},
                         onHold = { Nav.sheet = Sheet.WidgetMenu(slot.widgetId) },

@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v10, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v11, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -85,6 +85,9 @@ object Phone {
     var folderShape by mutableIntStateOf(1)
         private set
     /** Open folders over the whole screen rather than as a sheet. */
+    /** Folders drawn in the same shape as the app icons, rather than their own shape. */
+    var folderLikeIcons by mutableStateOf(false)
+        private set
     var folderFull by mutableStateOf(true)
         private set
     /** Inside a folder, swipe sideways between pages of apps. */
@@ -115,6 +118,10 @@ object Phone {
     var cardMusic by mutableStateOf(true)
         private set
     var cardCountdown by mutableStateOf(true)
+        private set
+    var cardHours by mutableStateOf(true)
+        private set
+    var cardEvents by mutableStateOf(true)
         private set
     /** Room around and between widgets: 0 none, 1 a little, 2 more (Kevin, 10 December 2026: "adjust padding"). */
     var widgetGap by mutableIntStateOf(1)
@@ -264,6 +271,7 @@ object Phone {
         labelSize = p.getInt("labelSize", 1).coerceIn(0, 2)
         padding = p.getBoolean("padding", true)
         folderShape = p.getInt("folderShape", 1).coerceIn(1, IconLook.SHAPES.size - 1)
+        folderLikeIcons = p.getBoolean("folderLikeIcons", false)
         folderFull = p.getBoolean("folderFull", true)
         folderPages = p.getBoolean("folderPages", false)
         dockColumns = p.getInt("dockColumns", 5).coerceIn(4, 7)
@@ -277,6 +285,8 @@ object Phone {
         cardBattery = p.getBoolean("cardBattery", false)
         cardMusic = p.getBoolean("cardMusic", true)
         cardCountdown = p.getBoolean("cardCountdown", true)
+        cardHours = p.getBoolean("cardHours", true)
+        cardEvents = p.getBoolean("cardEvents", true)
         dockNames = p.getBoolean("dockNames", false)
         dockIconSame = p.getBoolean("dockIconSame", true)
         verticalPages = p.getBoolean("verticalPages", false)
@@ -358,6 +368,7 @@ object Phone {
     fun chooseRows(n: Int) { rows = if (n == 0) 0 else n.coerceIn(4, 12); save { putInt("rows", rows) } }
     fun chooseLabelSize(n: Int) { labelSize = n.coerceIn(0, 2); save { putInt("labelSize", labelSize) } }
     fun choosePadding(on: Boolean) { padding = on; save { putBoolean("padding", on) } }
+    fun chooseFolderLikeIcons(on: Boolean) { folderLikeIcons = on; save { putBoolean("folderLikeIcons", on) } }
     fun chooseFolderShape(n: Int) { folderShape = n.coerceIn(1, IconLook.SHAPES.size - 1); save { putInt("folderShape", folderShape) } }
     fun chooseFolderFull(on: Boolean) { folderFull = on; save { putBoolean("folderFull", on) } }
     fun chooseFolderPages(on: Boolean) { folderPages = on; save { putBoolean("folderPages", on) } }
@@ -375,6 +386,8 @@ object Phone {
             "battery" -> cardBattery = on
             "music" -> cardMusic = on
             "countdown" -> cardCountdown = on
+            "hours" -> cardHours = on
+            "events" -> cardEvents = on
         }
         save { putBoolean("card" + which.replaceFirstChar { it.uppercase() }, on) }
     }

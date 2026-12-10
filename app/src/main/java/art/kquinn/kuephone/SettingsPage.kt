@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v9, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v10, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -151,12 +151,18 @@ object SettingsPage {
                     }
                     KueSettings.Section("Folders", sectionOpen("app|Folders"), look, { flip("app|Folders") }, note = IconLook.SHAPES[Phone.folderShape]) {
                         KueSettings.Choices("Shape", IconLook.SHAPES.drop(1), Phone.folderShape - 1, look) { Phone.chooseFolderShape(it + 1) }
+                        KueSettings.Toggle("Same shape as the app icons", "Folders take the shape chosen for app icons in Look.", Phone.folderLikeIcons, look) { Phone.chooseFolderLikeIcons(it) }
+                        // One look for every folder at once (each folder can still be changed on its own: hold it).
+                        val looks = (Store.layout.home + Store.layout.dock).filterIsInstance<FolderItem>().map { it.look }.distinct()
+                        KueSettings.Choices("Every folder shows", listOf("Four apps", "Nine apps", "First big", "Group picture"), looks.singleOrNull() ?: -1, look) { n ->
+                            Store.update { l -> l.copy(home = l.home.map { (it as? FolderItem)?.copy(look = n) ?: it }, dock = l.dock.map { (it as? FolderItem)?.copy(look = n) ?: it }) }
+                        }
                         KueSettings.Toggle("Open full screen", "An open folder fills the screen.", Phone.folderFull, look) { Phone.chooseFolderFull(it) }
                         KueSettings.Toggle("Pages in big folders", "Swipe sideways through a big folder's apps, a page at a time.", Phone.folderPages, look) { Phone.chooseFolderPages(it) }
                         KueSettings.Note("Hold a folder to rename it, change its colour or its look.", look)
                     }
                     KueSettings.Section("Kue card", sectionOpen("app|Kue card"), look, { flip("app|Kue card") }, note = Phone.weatherPlace.substringBefore('|').ifEmpty { "Phone's location" }) {
-                        KueSettings.Note("KuePhone's own card: time, date, weather, your next events, steps. Add it: hold an empty spot, Widgets, Kue card. Make it taller to see more.", look)
+                        KueSettings.Note("KuePhone's own card: time, date, weather hour by hour, your next events, steps. Add it: hold an empty spot, Widgets, Kue card. It is always as tall as what it shows: switch parts on and off here.", look)
                         Sheets.LinkRow(
                             "Weather for: " + Phone.weatherPlace.substringBefore('|').ifEmpty { "where the phone is" },
                             picture = { KueSettings.Icon(KueSettings.Icons.WEB, 22.dp, K.KueBlue) },
@@ -164,6 +170,8 @@ object SettingsPage {
                         KueSettings.Choices("Steps goal", listOf("5,000", "7,500", "10,000", "12,500", "15,000"), listOf(5000, 7500, 10000, 12500, 15000).indexOf(Phone.stepGoal).coerceAtLeast(0), look) {
                             Phone.chooseStepGoal(listOf(5000, 7500, 10000, 12500, 15000)[it])
                         }
+                        KueSettings.Toggle("Hour by hour", "The next six hours: weather, temperature, chance of rain and wind.", Phone.cardHours, look) { Phone.chooseCard("hours", it) }
+                        KueSettings.Toggle("Next events", "From your calendar, today and tomorrow.", Phone.cardEvents, look) { Phone.chooseCard("events", it) }
                         KueSettings.Toggle("Steps", if (KueCard.hasStepCounter(context)) "From the phone's own step counter." else "This phone has no step counter inside it.", Phone.cardSteps, look) { Phone.chooseCard("steps", it) }
                         KueSettings.Toggle("Next alarm", "", Phone.cardAlarm, look) { Phone.chooseCard("alarm", it) }
                         KueSettings.Toggle("What's playing", "", Phone.cardMusic, look) { Phone.chooseCard("music", it) }

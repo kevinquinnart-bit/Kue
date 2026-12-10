@@ -80,6 +80,14 @@ class PlacesTest {
     }
 
     @Test
+    fun everyFolderKindHasItsOwnPicture() {
+        // Each folder the sort makes gets a picture of its own; only Misc (and unknown names) use the four squares.
+        val pictures = Categories.ORDER.associateWith { GroupIcons.forName(it) }
+        assertEquals(GroupIcons.MISC, pictures["Misc"])
+        assertEquals(Categories.ORDER.size, pictures.values.distinct().size)
+    }
+
+    @Test
     fun aGroupFillsFreePlacesFromWhereItIsDropped() {
         val l = Layout(home = apps("a", "b", "c")).normalize(g)
         val m = l.moveGroupTo(listOf("app:a", "app:c"), Spot(1, 0, 0), g)

@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 
 /** How many rows and columns a home widget covers on grid [g]. */
 fun WidgetSlot.span(g: GridSize): Pair<Int, Int> {
-    val rows = ceil(heightDp / g.rowDp.coerceAtLeast(1f) - 0.15f).toInt().coerceIn(1, g.rows.coerceAtLeast(1))
+    val rows = ceil(heightDp / g.rowDp.coerceAtLeast(1f) - 0.04f).toInt().coerceIn(1, g.rows.coerceAtLeast(1))
     val cols = (widthPct * g.cols / 100f).roundToInt().coerceIn(1, g.cols.coerceAtLeast(1))
     return rows to cols
 }
