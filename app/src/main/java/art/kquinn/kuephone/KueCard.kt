@@ -77,7 +77,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v18, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v19, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -325,7 +325,14 @@ object KueCard {
                     .onSizeChanged { if (!fill) onContentHeight(with(density) { it.height.toDp().value.roundToInt() }) },
             ) {
                 // The card's own part: held for its menu, or held and moved to drag the card.
-                Column(holdModifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (fill) 4.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // With apps in it, this part takes what room the rows of apps leave (cut at its foot if it must), so the
+                // app icons keep their size whatever the calendar holds (Kevin, 10 December 2026: "icons resized after
+                // diary delete").
+                Column(
+                    holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.weight(1f).clipToBounds() else Modifier)
+                        .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (fill) 4.dp else 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     // The battery at the top left, bigger (Kevin, 10 December 2026: "leave the battery on top left but bigger").
                     // The phone's status line, as at the top of the screen (Kevin, 10 December 2026: "replicate the top status
                     // bar"): apps with notifications, Bluetooth, Wi-Fi, mobile signal, battery. Switched off in Settings, the
@@ -379,28 +386,8 @@ object KueCard {
                     ) { Words("☔ Rain and wind " + if (Phone.cardHourDetail) "▴" else "▾", 12, K.Soft) }
                     // Today's calendar (those already over dimmed), then tomorrow's.
                     if (Phone.cardEvents) {
-                        if (events.isEmpty()) {
-                            Words(if (Feed.calendarAllowed(context)) "Nothing on the calendar today or tomorrow" else "Calendar: allow it on the feed", 15, K.Soft)
-                            // Which Google accounts' calendars this phone holds, so a missing entry's account can be seen
-                            // (Kevin: "My diary Google calendar entry for later today is not showing").
-                            // One short line: how many calendars, how many syncing, how many entries Android holds for today and
-                            // tomorrow; the full list, account by account, is in Settings › Kue card.
-                            val reading by produceState("", Nav.resumes) {
-                                value = withContext(Dispatchers.IO) {
-                                    val cals = Feed.calendars(context).filter { it.id.toString() !in Phone.hiddenCalendars }
-                                    val counts = Feed.countsByCalendar(context)
-                                    val month = Feed.countsByCalendar(context, 30)
-                                    val off = cals.map { it.account to it.accountType }.distinct().count { (n, t) -> t.isNotEmpty() && t != android.provider.CalendarContract.ACCOUNT_TYPE_LOCAL && Feed.accountSyncs(n, t) == false }
-                                    when {
-                                        Feed.calendarProblem.isNotEmpty() -> "Couldn't read the calendar: " + Feed.calendarProblem
-                                        cals.isEmpty() -> "No calendars on this phone yet"
-                                        else -> "The phone holds " + counts.values.sum() + " entries for today and tomorrow, " + month.values.sum() + " in the next 30 days" +
-                                            (if (off > 0) ". Calendar sync is off for $off of your accounts" else "") + ". Settings › Kue card shows each calendar."
-                                    }
-                                }
-                            }
-                            if (reading.isNotEmpty() && Feed.calendarAllowed(context)) Words(reading, 11, K.Soft)
-                        }
+                        // One line when there is nothing (Kevin, 10 December 2026: the counts line "take out").
+                        if (events.isEmpty()) Words(if (Feed.calendarAllowed(context)) "Nothing on the calendar today or tomorrow" else "Calendar: allow it on the feed", 14, K.Soft)
                         for (e in events) Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).cardTap(e.title) {
                                 runCatching {
@@ -451,7 +438,7 @@ object KueCard {
                     if (extras.isNotEmpty()) Words(extras.joinToString("   "), 11, K.Soft)
                     if (weather != null) Words("Weather: $source", 9, K.Soft)
                 }
-                if (Phone.cardApps) AppRows(if (fill) Modifier.weight(1f) else Modifier)
+                if (Phone.cardApps) AppRows(Modifier)
             }
         }
     }
@@ -466,12 +453,11 @@ object KueCard {
         val items = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
         val chosen = intArrayOf(44, 52, 62)[Phone.cardAppSize]
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
-        val boxH = if (constraints.hasBoundedHeight) maxHeight.value else -1f
         Column(
             // Scrolls up and down only where its height is set (the card running its page): on the feed, which scrolls
             // itself, it is as tall as its rows.
             // At most two rows, so no scrolling up and down (Kevin: "max 2 rows, no scroll"); each row swipes sideways.
-            (if (constraints.hasBoundedHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+            Modifier.fillMaxWidth()
                 .padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -483,10 +469,8 @@ object KueCard {
             // then the next row; with more apps than the rows hold at that, the rows share them out.
             val per = maxOf(Phone.cardPerRow, (items.size + Phone.cardAppRows - 1) / Phone.cardAppRows)
             val rows = ((items.size + per - 1) / per).coerceIn(1, Phone.cardAppRows)
-            // Icons at the size chosen, made just small enough for both rows to show whole (with two rows and no scrolling,
-            // the second row was cut in half, 10 December 2026); never below 38 dp (at 26 they were "tiny").
-            val labelDp = if (Phone.labels) 24 else 0
-            val icon = if (boxH > 0f) minOf(chosen, (boxH / rows).toInt() - labelDp - 14).coerceAtLeast(38) else chosen
+            // Icons always at the size chosen; the rows keep their own height and the card's top part gives way.
+            val icon = chosen
             for (r in 0 until rows) {
                 val row = items.drop(r * per).take(per)
                 if (row.isEmpty()) continue
