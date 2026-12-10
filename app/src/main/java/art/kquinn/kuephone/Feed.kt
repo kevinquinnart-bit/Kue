@@ -55,7 +55,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The feed (v2, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
+ * The feed (v3, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
  * the order the person chose: widgets, the calendar, to do, sticky notes, most used apps, recently opened apps and
  * screen time. Edit feed (top right) switches cards on and off and changes their order.
  */
@@ -136,6 +136,15 @@ object Feed {
     }
 
     private data class Event(val id: Long, val title: String, val begin: Long, val allDay: Boolean, val place: String)
+
+    fun calendarAllowed(context: Context): Boolean = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    /** The next [n] events in the coming two days, for the Kue card. */
+    fun nextEvents(context: Context, n: Int): List<Found> {
+        if (!calendarAllowed(context)) return emptyList()
+        val until = System.currentTimeMillis() + 2L * 24 * 60 * 60 * 1000
+        return events(context).filter { it.begin < until }.take(n).map { Found(it.id, it.title, it.begin) }
+    }
 
     /** A calendar event found by search. */
     data class Found(val id: Long, val title: String, val begin: Long)

@@ -96,11 +96,14 @@ sealed class Sheet {
     data class ProfileEdit(val name: String) : Sheet()
     /** Apps whose notification dots are off. */
     data object NoDots : Sheet()
+    /** The Kue card's week of weather, and where its weather is for. */
+    data object Weather : Sheet()
+    data object WeatherPlace : Sheet()
     /** Putting a website on the home screen ([address] filled in when it came from search). */
     data class AddWeb(val address: String = "") : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v7, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v8, 10 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -416,6 +419,8 @@ object Host {
     var reset: () -> Unit = {}
     /** Opens the phone's page for choosing another home screen app. */
     var switchLauncher: () -> Unit = {}
+    /** Asks Android for one permission (location, physical activity…); the screen looks again after the answer. */
+    var ask: (String) -> Unit = {}
     /** Puts back a backup kept on the phone (see Backups). */
     var restoreKept: (java.io.File) -> Unit = {}
     /** Asks for the yes to show notices (the update notice), or opens the phone's notice settings for KuePhone. */

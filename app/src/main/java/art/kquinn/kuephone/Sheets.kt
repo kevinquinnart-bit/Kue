@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v6, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v7, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -129,6 +129,8 @@ object Sheets {
                     is Sheet.ProfileEdit -> More.ProfileEdit(s.name)
                     Sheet.NoDots -> More.NoDots()
                     is Sheet.AddWeb -> More.AddWeb(s.address)
+                    Sheet.Weather -> KueCard.WeekSheet()
+                    Sheet.WeatherPlace -> KueCard.PlaceSheet()
                     null -> {}
                 }
             }
@@ -520,6 +522,24 @@ object Sheets {
         val feed = forKey == Feed.KEY
         Frame(if (forKey == null) "Add a widget" else if (feed) "Add a widget to the feed" else "Pop-up widget for " + Apps.labelOf(forKey)) {
             if (forKey != null && !feed) Words("Swipe up on the app's icon and this widget pops up over the home screen.", 13, K.Soft)
+            // KuePhone's own card first: time, weather, calendar and steps.
+            if (forKey == null || feed) {
+                val have = Store.layout.widgets.any { it.widgetId == KueCard.ID }
+                LinkRow(
+                    if (have) "Kue card · already on your screens" else "Kue card · time, weather, calendar, steps",
+                    picture = { KueSettings.Icon(PhoneIcons.WIDGET, 22.dp, K.Accent) },
+                ) {
+                    if (have) Ui.say("The Kue card is already on. Hold it to move it.")
+                    else {
+                        Store.update { it.addWidget(WidgetSlot(KueCard.ID, 320, 100, if (feed) Layout.FEED_PAGE else Nav.page)) }
+                        if (Phone.weatherPlace.isEmpty() && context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            Host.ask(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
+                        Nav.home()
+                        if (feed) Nav.goToPage = -1
+                    }
+                }
+            }
             val list = offers
             when {
                 list == null -> Working("Finding widgets")

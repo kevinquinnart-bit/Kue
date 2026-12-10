@@ -1,0 +1,382 @@
+package art.kquinn.kuephone
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.LocationManager
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.coroutines.resume
+
+/**
+ * The Kue card (v1, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
+ * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
+ * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
+ * Weather from Open-Meteo (free, no key, credited on the card).
+ */
+object KueCard {
+    /** Its number among the widgets: below any number Android gives a real widget. */
+    const val ID = -100
+
+    // ---- Weather ------------------------------------------------------------------------------------------------
+
+    var weather by mutableStateOf<Forecast.Weather?>(null)
+        private set
+    var weatherProblem by mutableStateOf("")
+        private set
+
+    fun describe(code: Int, day: Boolean = true) = Forecast.describe(code, day)
+    private fun read(json: String, place: String, nowHour: String, at: Long) = Forecast.read(json, place, nowHour, at)
+
+    /** Places matching [name] from Open-Meteo's place search: (shown name, latitude, longitude). */
+    fun searchPlaces(name: String): List<Triple<String, Double, Double>> = runCatching {
+        val url = "https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=" + android.net.Uri.encode(name.trim())
+        val body = Net.http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { it.body.string() }
+        val a = JSONObject(body).optJSONArray("results") ?: return emptyList()
+        (0 until a.length()).map { i ->
+            val r = a.getJSONObject(i)
+            Triple(listOfNotNull(r.optString("name"), r.optString("admin1").ifEmpty { null }, r.optString("country").ifEmpty { null }).joinToString(", "), r.getDouble("latitude"), r.getDouble("longitude"))
+        }
+    }.getOrElse { Report.note("place search: " + it.message); emptyList() }
+
+    /** Where the weather is for: the place picked, or the phone's last known place (null when neither). */
+    private fun where(context: Context): Triple<String, Double, Double>? {
+        Phone.weatherPlace.split('|').takeIf { it.size == 3 }?.let { p ->
+            val lat = p[1].toDoubleOrNull()
+            val lon = p[2].toDoubleOrNull()
+            if (lat != null && lon != null) return Triple(p[0], lat, lon)
+        }
+        if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+        val lm = context.getSystemService(LocationManager::class.java) ?: return null
+        val fix = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER, LocationManager.GPS_PROVIDER)
+            .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time } ?: return null
+        val name = runCatching {
+            @Suppress("DEPRECATION")
+            android.location.Geocoder(context, Locale.UK).getFromLocation(fix.latitude, fix.longitude, 1)?.firstOrNull()?.let { it.subLocality ?: it.locality }
+        }.getOrNull() ?: "Here"
+        return Triple(name, fix.latitude, fix.longitude)
+    }
+
+    /** Fetches the weather when it is older than half an hour (or [now] asks). Call off the main thread. */
+    fun refresh(context: Context, now: Boolean = false) {
+        val have = weather
+        if (!now && have != null && System.currentTimeMillis() - have.at < 30 * 60 * 1000L) return
+        val place = where(context)
+        if (place == null) {
+            weatherProblem = if (Phone.weatherPlace.isEmpty()) "Allow location, or pick a place" else "Couldn't read the place"
+            return
+        }
+        runCatching {
+            val url = "https://api.open-meteo.com/v1/forecast?latitude=" + place.second + "&longitude=" + place.third +
+                "&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability" +
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=auto&forecast_days=7"
+            val body = Net.http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { it.body.string() }
+            val hour = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.UK).format(Date())
+            val w = read(body, place.first, hour, System.currentTimeMillis())
+            if (w != null) { weather = w; weatherProblem = ""; context.getSharedPreferences("kuecard", Context.MODE_PRIVATE).edit().putString("w", body).putString("wp", place.first).apply() }
+            else weatherProblem = "The weather couldn't be read"
+        }.onFailure { weatherProblem = "No weather: check the internet"; Report.note("weather: " + it.message) }
+    }
+
+    /** The last weather kept, shown straight away while a newer one is fetched. */
+    fun restore(context: Context) {
+        if (weather != null) return
+        val p = context.getSharedPreferences("kuecard", Context.MODE_PRIVATE)
+        val body = p.getString("w", null) ?: return
+        weather = read(body, p.getString("wp", "") ?: "", SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.UK).format(Date()), 0L)
+    }
+
+    // ---- Steps --------------------------------------------------------------------------------------------------
+
+    /** Whether the phone has a step counter inside it. */
+    fun hasStepCounter(context: Context): Boolean =
+        context.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
+
+    fun stepsAllowed(context: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT < 29 || context.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Steps today. The phone's counter counts from when it was last switched on; KuePhone keeps the count it saw at the
+     * start of each day (the last count from the day before), so today's steps are the difference. Null when it can't
+     * be read. Call off the main thread.
+     */
+    suspend fun stepsToday(context: Context): Int? {
+        if (!hasStepCounter(context) || !stepsAllowed(context)) return null
+        val sm = context.getSystemService(SensorManager::class.java) ?: return null
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return null
+        val count = withTimeoutOrNull(4000) {
+            suspendCancellableCoroutine<Float> { c ->
+                val l = object : SensorEventListener {
+                    override fun onSensorChanged(e: SensorEvent) { sm.unregisterListener(this); if (c.isActive) c.resume(e.values[0]) }
+                    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+                }
+                sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+                c.invokeOnCancellation { sm.unregisterListener(l) }
+            }
+        } ?: return null
+        val p = context.getSharedPreferences("kuecard", Context.MODE_PRIVATE)
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.UK).format(Date())
+        val last = p.getFloat("stepsLast", -1f)
+        var base = p.getFloat("stepsBase", -1f)
+        if (p.getString("stepsDay", "") != today || base < 0f || count < base) {
+            // A new day: counted from the last count seen yesterday (or now, the first time; or after a restart, 0).
+            base = when {
+                count < base || (last >= 0f && count < last) -> 0f
+                last >= 0f && p.getString("stepsDay", "") != today -> last
+                else -> count
+            }
+            p.edit().putString("stepsDay", today).putFloat("stepsBase", base).apply()
+        }
+        p.edit().putFloat("stepsLast", count).apply()
+        return (count - base).toInt().coerceAtLeast(0)
+    }
+
+    // ---- The card -----------------------------------------------------------------------------------------------
+
+    @Composable
+    fun Card(heightDp: Int, modifier: Modifier = Modifier) {
+        val context = LocalContext.current
+        var minute by remember { mutableIntStateOf(0) }
+        LaunchedEffect(Unit) {
+            restore(context)
+            while (true) {
+                withContext(Dispatchers.IO) { refresh(context) }
+                delay(60_000L - System.currentTimeMillis() % 60_000L)
+                minute++
+            }
+        }
+        LaunchedEffect(Nav.resumes, Phone.weatherPlace) { withContext(Dispatchers.IO) { refresh(context, now = false) } }
+        val now = remember(minute, Nav.resumes) { Date() }
+        val steps by produceState<Int?>(null, minute / 5, Nav.resumes) { value = withContext(Dispatchers.IO) { stepsToday(context) } }
+        val events by produceState(emptyList<Feed.Found>(), Nav.resumes, minute / 15) {
+            value = withContext(Dispatchers.IO) { Feed.nextEvents(context, 2) }
+        }
+        val roomy = heightDp >= 210
+        val full = heightDp >= 300
+        Column(
+            modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.85f)))
+                .border(1.dp, K.Edge, RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Time and date, and the weather now.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Clock") {
+                        runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    },
+                ) {
+                    Words(SimpleDateFormat("HH:mm", Locale.UK).format(now), 40, K.Ink, bold = true)
+                    Words(SimpleDateFormat("EEEE d MMMM", Locale.UK).format(now), 14, K.Soft)
+                }
+                val w = weather
+                Column(
+                    Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Weather") { Nav.sheet = Sheet.Weather }.padding(6.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    if (w == null) Words(weatherProblem.ifEmpty { "Getting the weather" }, 13, K.Soft)
+                    else {
+                        val (words, pic) = describe(w.code, w.day)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Words(pic, 26)
+                            Spacer(Modifier.width(6.dp))
+                            Words(Math.round(w.temp).toString() + "°", 30, K.Accent, bold = true)
+                        }
+                        Words(w.place + " · " + words, 12, K.Soft)
+                        w.days.firstOrNull()?.let { d ->
+                            Words("↑" + Math.round(d.high) + "°  ↓" + Math.round(d.low) + "°" + if (w.rainSoon >= 20) "  ☔ " + w.rainSoon + "%" else "", 12, K.Ink)
+                        }
+                    }
+                }
+            }
+            // The next events.
+            if (roomy) {
+                if (events.isEmpty()) Words(if (Feed.calendarAllowed(context)) "Nothing more on the calendar today or tomorrow" else "Calendar: allow it on the feed", 13, K.Soft)
+                for (e in events) Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, e.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    }.padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(width = 4.dp, height = 26.dp).clip(RoundedCornerShape(2.dp)).background(K.KueBlue))
+                    Spacer(Modifier.width(8.dp))
+                    Words(SimpleDateFormat("EEE HH:mm", Locale.UK).format(Date(e.begin)), 12, K.Soft, modifier = Modifier.width(72.dp))
+                    Words(e.title, 14, modifier = Modifier.weight(1f))
+                }
+            }
+            // Steps and the extras.
+            if (full) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (Phone.cardSteps) StepsRing(steps, Modifier.size(56.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (Phone.cardSteps) Words(
+                            when {
+                                !hasStepCounter(context) -> "This phone has no step counter"
+                                !stepsAllowed(context) -> "Steps: tap to allow"
+                                steps == null -> "Counting steps"
+                                else -> "%,d steps of %,d".format(Locale.UK, steps, Phone.stepGoal)
+                            },
+                            14, K.Ink,
+                            modifier = Modifier.clickable(role = Role.Button) { if (!stepsAllowed(context)) Host.ask(Manifest.permission.ACTIVITY_RECOGNITION) },
+                        )
+                        if (Phone.cardAlarm) nextAlarm(context)?.let { Words("⏰ $it", 13, K.Soft) }
+                        if (Phone.cardBattery) Words("🔋 " + battery(context), 13, K.Soft)
+                        if (Phone.cardMusic && Media.title.isNotEmpty()) Words("♪ " + Media.title, 13, K.Soft)
+                        if (Phone.cardCountdown) Phone.countdowns.firstOrNull()?.let { c -> countdown(c)?.let { Words("⏳ $it", 13, K.Soft) } }
+                    }
+                }
+            }
+            if (weather != null && roomy) Words("Weather: Open-Meteo", 10, K.Soft)
+        }
+    }
+
+    @Composable
+    private fun StepsRing(steps: Int?, modifier: Modifier) {
+        val part = ((steps ?: 0).toFloat() / Phone.stepGoal.coerceAtLeast(1)).coerceIn(0f, 1f)
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = 6.dp.toPx()
+                val s = Size(size.width - w, size.height - w)
+                drawArc(K.Raised, -90f, 360f, false, Offset(w / 2, w / 2), s, style = Stroke(w))
+                drawArc(K.Accent, -90f, 360f * part, false, Offset(w / 2, w / 2), s, style = Stroke(w, cap = StrokeCap.Round))
+            }
+            Words("👟", 18)
+        }
+    }
+
+    private fun nextAlarm(context: Context): String? = runCatching {
+        val a = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock ?: return null
+        SimpleDateFormat("EEE HH:mm", Locale.UK).format(Date(a.triggerTime))
+    }.getOrNull()
+
+    private fun battery(context: Context): String = runCatching {
+        val i = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val status = i?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
+        (level * 100 / scale.coerceAtLeast(1)).toString() + "%" + if (charging) " · charging" else ""
+    }.getOrDefault("")
+
+    private fun countdown(c: String): String? = runCatching {
+        val date = SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(c.substringBefore('|'))!!.time
+        val today = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        val days = Math.round((date - today) / 86_400_000.0).toInt()
+        if (days < 0) null else c.substringAfter('|') + ": " + if (days == 0) "today" else if (days == 1) "tomorrow" else "$days days"
+    }.getOrNull()
+
+    /** The weather for the coming week, opened by tapping the weather. */
+    @Composable
+    fun WeekSheet() {
+        val context = LocalContext.current
+        LaunchedEffect(Unit) { withContext(Dispatchers.IO) { refresh(context) } }
+        val w = weather
+        Sheets.Frame(if (w == null) "Weather" else "Weather · " + w.place, end = { IconButton(KueSettings.Icons.EDIT, "Pick a place") { Nav.sheet = Sheet.WeatherPlace } }) {
+            if (w == null) Words(weatherProblem.ifEmpty { "Getting the weather" }, 14, K.Soft)
+            else {
+                val (words, pic) = describe(w.code, w.day)
+                Words(pic + "  " + Math.round(w.temp) + "° now, " + words.lowercase(Locale.UK) + if (w.rainSoon > 0) ". Rain in the next 3 hours: " + w.rainSoon + "%" else "", 15)
+                for (d in w.days) {
+                    val (dw, dp) = describe(d.code)
+                    val name = runCatching { SimpleDateFormat("EEE d", Locale.UK).format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d.date)!!) }.getOrDefault(d.date)
+                    Row(Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(K.look) }).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Words(name, 14, modifier = Modifier.width(64.dp))
+                        Words(dp, 20, modifier = Modifier.width(36.dp))
+                        Column(Modifier.weight(1f)) {
+                            Words(dw, 14)
+                            Words("Sunrise " + d.sunrise + " · sunset " + d.sunset, 11, K.Soft)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Words(Math.round(d.high).toString() + "° / " + Math.round(d.low) + "°", 14, K.Accent)
+                            if (d.rain > 0) Words("☔ " + d.rain + "%", 12, K.KueBlue)
+                        }
+                    }
+                }
+                Words("Weather: Open-Meteo (open-meteo.com), CC BY 4.0", 11, K.Soft)
+            }
+        }
+    }
+
+    /** Where the weather is for: the phone's location, or a place searched for by name. */
+    @Composable
+    fun PlaceSheet() {
+        val context = LocalContext.current
+        var typed by remember { mutableStateOf("") }
+        val found by produceState(emptyList<Triple<String, Double, Double>>(), typed) {
+            value = if (typed.trim().length < 3) emptyList() else { delay(350); withContext(Dispatchers.IO) { searchPlaces(typed) } }
+        }
+        Sheets.Frame("Weather for") {
+            More.ChoiceRow("Where the phone is", Phone.weatherPlace.isEmpty()) {
+                Phone.chooseWeatherPlace("")
+                if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) Host.ask(Manifest.permission.ACCESS_COARSE_LOCATION)
+                weather = null
+                Nav.sheet = Sheet.Weather
+            }
+            if (Phone.weatherPlace.isNotEmpty()) More.ChoiceRow(Phone.weatherPlace.substringBefore('|'), true) {}
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Raised).padding(horizontal = 14.dp, vertical = 14.dp)) {
+                if (typed.isEmpty()) Words("Or type a place, such as Whetstone", 15, K.Soft)
+                androidx.compose.foundation.text.BasicTextField(
+                    value = typed, onValueChange = { typed = it }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(K.Accent), modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            for ((name, lat, lon) in found) More.ChoiceRow(name, false) {
+                Phone.chooseWeatherPlace(name.substringBefore(',') + "|" + lat + "|" + lon)
+                weather = null
+                Nav.sheet = Sheet.Weather
+            }
+        }
+    }
+}

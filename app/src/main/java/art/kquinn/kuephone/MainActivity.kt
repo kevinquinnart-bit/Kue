@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v6, 10 December 2026), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v7, 10 December 2026), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -77,6 +77,11 @@ class MainActivity : ComponentActivity() {
         if (prefs.getBoolean("asked", false)) return
         prefs.edit().putBoolean("asked", true).apply()
         askNotices.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private val askOne = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
+        Report.note("permission yes: $yes")
+        Nav.resumes++
     }
 
     private val askCalendar = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
@@ -163,6 +168,7 @@ class MainActivity : ComponentActivity() {
         Host.restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }
         Host.sortApps = { sortApps() }
         Host.askCalendar = { askCalendar.launch(Manifest.permission.READ_CALENDAR) }
+        Host.ask = { p -> runCatching { askOne.launch(p) } }
         Host.applyWindow = ::applyWindow
         Host.wallpaperNow = {
             Ui.say("Setting today's picture")

@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v5, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v6, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -155,6 +155,21 @@ object SettingsPage {
                         KueSettings.Toggle("Open full screen", "An open folder fills the screen.", Phone.folderFull, look) { Phone.chooseFolderFull(it) }
                         KueSettings.Toggle("Pages in big folders", "Swipe sideways through a big folder's apps, a page at a time.", Phone.folderPages, look) { Phone.chooseFolderPages(it) }
                         KueSettings.Note("Hold a folder to rename it, change its colour or its look.", look)
+                    }
+                    KueSettings.Section("Kue card", sectionOpen("app|Kue card"), look, { flip("app|Kue card") }, note = Phone.weatherPlace.substringBefore('|').ifEmpty { "Phone's location" }) {
+                        KueSettings.Note("KuePhone's own card: time, date, weather, your next events, steps. Add it: hold an empty spot, Widgets, Kue card. Make it taller to see more.", look)
+                        Sheets.LinkRow(
+                            "Weather for: " + Phone.weatherPlace.substringBefore('|').ifEmpty { "where the phone is" },
+                            picture = { KueSettings.Icon(KueSettings.Icons.WEB, 22.dp, K.KueBlue) },
+                        ) { Nav.sheet = Sheet.WeatherPlace }
+                        KueSettings.Choices("Steps goal", listOf("5,000", "7,500", "10,000", "12,500", "15,000"), listOf(5000, 7500, 10000, 12500, 15000).indexOf(Phone.stepGoal).coerceAtLeast(0), look) {
+                            Phone.chooseStepGoal(listOf(5000, 7500, 10000, 12500, 15000)[it])
+                        }
+                        KueSettings.Toggle("Steps", if (KueCard.hasStepCounter(context)) "From the phone's own step counter." else "This phone has no step counter inside it.", Phone.cardSteps, look) { Phone.chooseCard("steps", it) }
+                        KueSettings.Toggle("Next alarm", "", Phone.cardAlarm, look) { Phone.chooseCard("alarm", it) }
+                        KueSettings.Toggle("What's playing", "", Phone.cardMusic, look) { Phone.chooseCard("music", it) }
+                        KueSettings.Toggle("First countdown", "From the feed's countdowns.", Phone.cardCountdown, look) { Phone.chooseCard("countdown", it) }
+                        KueSettings.Toggle("Battery", "", Phone.cardBattery, look) { Phone.chooseCard("battery", it) }
                     }
                     KueSettings.Section("Feed", sectionOpen("app|Feed"), look, { flip("app|Feed") }, note = if (Phone.feedOn) "On" else "Off") {
                         KueSettings.Toggle("Feed page", "A page to the left of your home screen with your calendar, to do, notes, widgets and screen time.", Phone.feedOn, look) { Phone.chooseFeedOn(it) }

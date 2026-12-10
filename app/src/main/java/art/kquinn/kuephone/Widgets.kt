@@ -16,7 +16,7 @@ import kotlin.math.abs
 /**
  * Android widgets on the home screen (BBC Weather, the clock, the battery, and the Kue apps' own as they get them):
  * KuePhone is their "host", asks Android for each one's number, and shows it. A hold on a widget opens its menu; a hold
- * and drag moves it; Fit to content measures it (v4, 10 December 2026).
+ * and drag moves it; Fit to content measures it; KuePhone's own cards are left alone (v5, 10 December 2026).
  */
 object Widgets {
     private const val HOST_ID = 4711
@@ -108,6 +108,7 @@ object Widgets {
     }.getOrNull()
 
     fun delete(id: Int) {
+        if (id < 0) return // KuePhone's own cards aren't Android's widgets.
         runCatching { host.deleteAppWidgetId(id) }
     }
 }

@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v6, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v7, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -98,6 +98,22 @@ object Phone {
         private set
     /** With two dock rows: the second shows after a swipe up on the dock (Microsoft Launcher's "Swipe up to expand dock"). */
     var dockExpand by mutableStateOf(true)
+        private set
+    /** The Kue card: where its weather is for ("" the phone's location, else "name|latitude|longitude"), the steps
+     * goal, and which extras it shows. */
+    var weatherPlace by mutableStateOf("")
+        private set
+    var stepGoal by mutableIntStateOf(10_000)
+        private set
+    var cardSteps by mutableStateOf(true)
+        private set
+    var cardAlarm by mutableStateOf(true)
+        private set
+    var cardBattery by mutableStateOf(false)
+        private set
+    var cardMusic by mutableStateOf(true)
+        private set
+    var cardCountdown by mutableStateOf(true)
         private set
     /** Room around and between widgets: 0 none, 1 a little, 2 more (Kevin, 10 December 2026: "adjust padding"). */
     var widgetGap by mutableIntStateOf(1)
@@ -242,6 +258,13 @@ object Phone {
         dockRows = p.getInt("dockRows", 2).coerceIn(1, 2)
         dockExpand = p.getBoolean("dockExpand", true)
         widgetGap = p.getInt("widgetGap", 1).coerceIn(0, 2)
+        weatherPlace = p.getString("weatherPlace", "") ?: ""
+        stepGoal = p.getInt("stepGoal", 10_000).coerceIn(1000, 50_000)
+        cardSteps = p.getBoolean("cardSteps", true)
+        cardAlarm = p.getBoolean("cardAlarm", true)
+        cardBattery = p.getBoolean("cardBattery", false)
+        cardMusic = p.getBoolean("cardMusic", true)
+        cardCountdown = p.getBoolean("cardCountdown", true)
         dockNames = p.getBoolean("dockNames", false)
         dockIconSame = p.getBoolean("dockIconSame", true)
         verticalPages = p.getBoolean("verticalPages", false)
@@ -331,6 +354,18 @@ object Phone {
     fun chooseDockNames(on: Boolean) { dockNames = on; save { putBoolean("dockNames", on) } }
     fun chooseDockExpand(on: Boolean) { dockExpand = on; save { putBoolean("dockExpand", on) } }
     fun chooseWidgetGap(n: Int) { widgetGap = n.coerceIn(0, 2); save { putInt("widgetGap", widgetGap) } }
+    fun chooseWeatherPlace(p: String) { weatherPlace = p; save { putString("weatherPlace", p) } }
+    fun chooseStepGoal(n: Int) { stepGoal = n.coerceIn(1000, 50_000); save { putInt("stepGoal", stepGoal) } }
+    fun chooseCard(which: String, on: Boolean) {
+        when (which) {
+            "steps" -> cardSteps = on
+            "alarm" -> cardAlarm = on
+            "battery" -> cardBattery = on
+            "music" -> cardMusic = on
+            "countdown" -> cardCountdown = on
+        }
+        save { putBoolean("card" + which.replaceFirstChar { it.uppercase() }, on) }
+    }
     fun chooseDockIconSame(on: Boolean) { dockIconSame = on; save { putBoolean("dockIconSame", on) }; Apps.redrawIcons() }
     fun chooseVerticalPages(on: Boolean) { verticalPages = on; save { putBoolean("verticalPages", on) } }
     fun choosePageDots(on: Boolean) { pageDots = on; save { putBoolean("pageDots", on) } }
