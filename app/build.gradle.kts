@@ -110,6 +110,8 @@ dependencies {
     implementation(files("libs/openvpn-engine.aar"))
     implementation("androidx.core:core:1.19.0")
     implementation("androidx.annotation:annotation:1.10.0")
+    // Talks to the TV's own ADB debugging, once, so KueTV can switch on "Open KueTV when the TV switches on" with no computer.
+    implementation("dev.mobile:dadb:1.2.10")
     testImplementation("junit:junit:4.13.2")
     // The checks that press remote keys on the real screens, on a pretend TV, without a device.
     testImplementation(platform("androidx.compose:compose-bom:2026.08.00"))

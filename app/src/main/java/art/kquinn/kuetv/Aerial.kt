@@ -30,14 +30,36 @@ object Aerial {
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("aerial", Context.MODE_PRIVATE)
 
-    /** The TV's built-in tuner, or null when this device has none (a phone, a Fire TV stick). */
-    fun tuner(context: Context): TvInputInfo? {
-        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_LIVE_TV)) return null
-        val tim = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager ?: return null
+    /**
+     * Fire TV's own inputs that call themselves tuners but are not the aerial. Seen on Kevin's JVC Fire TV
+     * (10 December 2026): its only system "tuners" were News by Fire TV and the Satellite Receiver (the set-top box
+     * control), and KueTV took News by Fire TV for the aerial. Fire TV Recast is a box of its own, not the TV's aerial.
+     */
+    internal val NOT_AERIAL = setOf("com.amazon.hedwig", "com.amazon.tv.devicecontrol", "com.amazon.franktvinput")
+
+    /** One input as the TV lists it, for choosing among them. */
+    internal class Seen(val pkg: String, val system: Boolean)
+
+    /** The TV maker's own tuner, not one an app (ITVX, Pluto TV) has added for its internet channels, nor one of [NOT_AERIAL]. */
+    internal fun pickTuner(tuners: List<Seen>): Seen? {
+        val ok = tuners.filter { it.pkg !in NOT_AERIAL }
+        return ok.firstOrNull { it.system } ?: ok.firstOrNull { it.pkg.startsWith("com.amazon") }
+    }
+
+    /** Every input the TV lists as a tuner (not a socket passed through). */
+    private fun tunerInputs(context: Context): List<TvInputInfo> {
+        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_LIVE_TV)) return emptyList()
+        val tim = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager ?: return emptyList()
         val inputs = runCatching { tim.tvInputList }.getOrDefault(emptyList())
-        // The TV maker's own tuner, not one an app (ITVX, Pluto TV) has added for its internet channels.
-        val tuners = inputs.filter { it.type == TvInputInfo.TYPE_TUNER && !it.isPassthroughInput }
-        return tuners.firstOrNull { isSystem(it) } ?: tuners.firstOrNull { it.serviceInfo.packageName.startsWith("com.amazon") }
+        return inputs.filter { it.type == TvInputInfo.TYPE_TUNER && !it.isPassthroughInput }
+    }
+
+    /** The TV's built-in aerial tuner, or null when KueTV can't see one (a phone, a Fire TV stick, a Fire TV that hides it). */
+    fun tuner(context: Context): TvInputInfo? {
+        val tuners = tunerInputs(context)
+        val seen = tuners.map { Seen(it.serviceInfo.packageName, isSystem(it)) }
+        val pick = pickTuner(seen) ?: return null
+        return tuners[seen.indexOf(pick)]
     }
 
     private fun isSystem(info: TvInputInfo): Boolean =
@@ -49,21 +71,29 @@ object Aerial {
         val tim = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager ?: return "no TV input service"
         val inputs = runCatching { tim.tvInputList }.getOrDefault(emptyList())
         if (inputs.isEmpty()) return "no inputs listed"
-        return inputs.joinToString("; ") { i -> i.id + " type " + i.type + (if (i.isPassthroughInput) " passthrough" else "") + (if (isSystem(i)) " system" else "") }
+        // The aerial KueTV settled on first, so the report shows it whatever the list's length.
+        val aerial = runCatching { tuner(context)?.id }.getOrNull() ?: "none seen (opens through Fire TV's Live TV player)"
+        return "aerial: " + aerial + "; " + inputs.joinToString("; ") { i -> i.id + " type " + i.type + (if (i.isPassthroughInput) " passthrough" else "") + (if (isSystem(i)) " system" else "") }
     }
 
-    /** Whether this TV has an aerial tuner KueTV can hand over to. */
-    fun available(context: Context): Boolean = tuner(context) != null
+    /**
+     * Whether this TV has an aerial KueTV can hand over to: one it can see, or a Fire TV whose own tuners are all
+     * hidden behind its Live TV player (as on the JVC, whose aerial opened by number all the same). Unchanged from
+     * before for which TVs show Aerial TV: any tuner the TV maker put on it.
+     */
+    fun available(context: Context): Boolean = tunerInputs(context).any { isSystem(it) || it.serviceInfo.packageName.startsWith("com.amazon") }
 
-    /** The tuner's name as the TV gives it, for Settings: "Antenna", "Live TV". */
-    fun name(context: Context): String? = tuner(context)?.let { runCatching { it.loadLabel(context).toString() }.getOrNull() }
+    /** The tuner's name as the TV gives it, for Settings: "Antenna", "Live TV"; "Aerial" when the TV hides it. */
+    fun name(context: Context): String? =
+        tuner(context)?.let { runCatching { it.loadLabel(context).toString() }.getOrNull() } ?: if (available(context)) "Aerial" else null
 
     /**
      * Opens the TV's own aerial viewer. The ways a TV can be asked are tried in turn, best first; the first one
-     * the TV takes is remembered and tried first next time. False when none worked.
+     * the TV takes is remembered and tried first next time. A TV that hides its tuner (the JVC) opens on the first
+     * channel of its aerial numbers instead, through Fire TV's Live TV player. False when none worked.
      */
     fun open(context: Context): Boolean {
-        val tuner = tuner(context) ?: return false
+        val tuner = tuner(context) ?: return firstChannel()?.let { openChannel(context, it) } ?: false
         val ways = ways(context, tuner)
         val first = prefs(context).getString("way", "").orEmpty()
         for ((name, intent) in ways.sortedBy { if (it.first == first) 0 else 1 }) {
@@ -140,6 +170,9 @@ object Aerial {
         Report.note("Aerial", "aerial channel $number wouldn't open")
         return false
     }
+
+    /** The lowest aerial number in use (the viewer's own first), for opening the aerial with no channel in mind. */
+    fun firstChannel(): Int? = AerialLists.own?.channels?.minOfOrNull { it.number } ?: AerialLists.current?.channels?.minOfOrNull { it.number }
 
     /** "On Freely" on a Freely TV (its channels come over the aerial and the internet both), else "On aerial". */
     fun onLabel(): String = if (AerialLists.current?.id == "GB-freely" && AerialLists.own == null) "On Freely" else "On aerial"
@@ -259,9 +292,18 @@ object AerialLists {
      * country setting. Where it is comes first (Kevin, 29 November 2026: the list must fit each TV): a TV set to
      * the UK but plugged into an aerial in Ireland gets Ireland's list.
      */
-    private fun country(context: Context): String =
-        Weather.country?.uppercase()?.takeIf { it.isNotBlank() }
+    private fun country(context: Context): String {
+        val p = prefs(context)
+        val now = Weather.country?.uppercase()?.takeIf { it.isNotBlank() }
+        if (now != null) {
+            if (p.getString("where", "") != now) p.edit().putString("where", now).apply()
+            return now
+        }
+        // Where the TV was last found to be, until it is found again: the JVC (set to Ireland, in London) opened on
+        // Ireland's numbers for a minute or two each time, until its whereabouts came in (Kevin, 10 December 2026).
+        return p.getString("where", "").orEmpty().ifBlank { null }
             ?: runCatching { context.resources.configuration.locales[0].country }.getOrDefault("").uppercase()
+    }
 
     /** Picks again, once where the TV is becomes known or changes. Off the screen's thread. */
     fun repick(context: Context) {
@@ -354,10 +396,53 @@ object AerialLists {
 
     private fun useOwn(context: Context) {
         val p = prefs(context)
-        val all = ownChannels(p.getString("ownFetched", "").orEmpty()) + ownChannels(p.getString("ownText", "").orEmpty())
-        // Lines typed in come after the link's, so a typed number wins over the link's for the same channel.
+        val all = ownChannels(p.getString("ownFetched", "").orEmpty()) + ownChannels(p.getString("ownText", "").orEmpty()) +
+            ownChannels(p.getString("setupText", "").orEmpty())
+        // Lines typed in come after the link's, and the set-up's after both, so the newest word on a channel wins.
         own = if (all.isEmpty()) null else Plan("own", "Your own numbers", emptyList(), null, all.reversed())
         Aerial.bump()
+    }
+
+    /** The aerial set-up screen in Settings › This TV. */
+    var setupOpen by mutableStateOf(false)
+
+    /**
+     * Aerial set-up (Kevin, 10 December 2026: "adapts to the user's aerial set-up"): a TV that won't show KueTV its
+     * own channel list (the JVC showed none) gets its numbers from the viewer, one channel at a time, kept on this
+     * TV only. [names] are every name the channel goes by in the list, so each spelling a provider uses finds it.
+     */
+    fun setNumber(context: Context, names: List<String>, number: Int) {
+        val keys = names.map { Aerial.key(it) }.toSet()
+        val kept = setupLines(prefs(context).getString("setupText", "").orEmpty()).filter { (_, name) -> Aerial.key(name) !in keys }
+        val text = (kept + names.map { number to it }).joinToString("\n") { (n, name) -> "$n\t$name" }
+        prefs(context).edit().putString("setupText", text).apply()
+        Report.note("Aerial", "set-up: " + names.firstOrNull().orEmpty() + " is $number on this TV")
+        useOwn(context)
+    }
+
+    /** Whether the set-up has a number for this channel name. */
+    fun setUp(context: Context, name: String): Boolean =
+        Aerial.key(name).let { k -> setupLines(prefs(context).getString("setupText", "").orEmpty()).any { Aerial.key(it.second) == k } }
+
+    /** How many channels the set-up has numbers for. */
+    fun setUpCount(context: Context): Int = setupLines(prefs(context).getString("setupText", "").orEmpty()).map { it.first }.distinct().size
+
+    fun clearSetup(context: Context) {
+        prefs(context).edit().remove("setupText").apply()
+        Report.note("Aerial", "set-up numbers cleared")
+        useOwn(context)
+    }
+
+    private fun setupLines(text: String): List<Pair<Int, String>> = ownChannels(text).map { it.number to it.name }
+
+    /**
+     * The other lists for the same country that give this channel this number: a TV whose BBC One turns out to be 1
+     * numbers its channels the Freely way, so one channel put right can put every channel right.
+     */
+    fun listsWith(name: String, number: Int): List<Plan> {
+        val here = current ?: return emptyList()
+        val k = Aerial.key(name)
+        return plans.filter { it.id != here.id && it.countries.any { c -> c in here.countries } && it.numbers[k] == number }
     }
 
     private fun loadOwn(context: Context) {

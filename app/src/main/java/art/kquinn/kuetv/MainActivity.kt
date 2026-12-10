@@ -976,6 +976,8 @@ private fun App() {
             stremioOpen -> StremioScreen(onDone = { stremioOpen = false })
             Vpn.screenOpen -> VpnScreen(onDone = { Vpn.screenOpen = false })
             AerialLists.ownOpen -> AerialOwnScreen(onDone = { AerialLists.ownOpen = false })
+            AerialLists.setupOpen -> AerialSetupScreen(onDone = { AerialLists.setupOpen = false })
+            AutoStart.screenOpen -> AutoStartScreen(onDone = { AutoStart.screenOpen = false })
             addLinkOpen -> AddLinkScreen(onDone = { addLinkOpen = false })
             addOnsOpen -> AddOnsScreen(onDone = { addOnsOpen = false })
             reportOpen -> ReportScreen(onDone = { reportOpen = false })
@@ -3153,6 +3155,10 @@ private fun MainScreen(
                                 fold("Aerial TV") {
                                     FocusRow("Watch aerial TV", { if (!Aerial.open(context)) kueToast(context, "The TV's aerial channels wouldn't open.") },
                                         first(), look = Look.OTHER, below = "The digital channels from the aerial plugged into the TV. They work with no internet")
+                                    // Each TV numbers its aerial channels its own way: the set-up takes them from the viewer (Kevin, 10 December 2026).
+                                    val setUp = remember(Aerial.changes) { AerialLists.setUpCount(context) }
+                                    FocusRow("Aerial set-up" + if (setUp > 0) " ($setUp set)" else "", { AerialLists.setupOpen = true }, look = Look.OTHER,
+                                        below = "Check each channel opens the right one on this TV, and put any wrong number right")
                                     val offer = remember(Aerial.changes) { Aerial.offerWhenOffline(context) }
                                     FocusRow("Offer aerial TV when the internet goes: " + if (offer) "on" else "off", { Aerial.offerWhenOffline(context, !offer) },
                                         look = Look.OTHER, below = "OK to change")
@@ -3184,6 +3190,13 @@ private fun MainScreen(
                                         }
                                     }
                                 }
+                            }
+                            // KueTV coming up by itself when the TV switches on (Kevin, 10 December 2026: the JVC never had it).
+                            if (AutoStart.fireTv(context)) fold("Starting up") {
+                                val autoOn = remember(AutoStart.changes, Resumes.count) { AutoStart.on(context) }
+                                FocusRow("Open KueTV when the TV switches on: " + if (autoOn) "on" else "off", { AutoStart.screenOpen = true },
+                                    if (aerialName == null) first() else Modifier, look = Look.OTHER,
+                                    below = "Also brings KueTV back when Home is pressed. OK to change")
                             }
                             // The TV's own quick panel (Home held) and programme guide. Picture, sound and the sleep timer
                             // can't be opened one by one: Fire TV refuses that to other apps (tried on Kevin's TV, 23 November 2026).
@@ -7522,6 +7535,156 @@ private fun AerialOwnScreen(onDone: () -> Unit) {
             }
             }
         }
+        FocusRow("Done", onDone, look = Look.OTHER)
+    }
+}
+
+// --------------------------------------------------------------------------------------------- Aerial set-up
+
+/**
+ * Aerial set-up (Kevin, 10 December 2026): each TV numbers its aerial channels its own way, and a TV like the JVC
+ * won't show KueTV its list. So each channel of the list in use is opened on the aerial here, and the viewer puts any
+ * wrong number right. The numbers are kept on this TV and come before the list's. One channel put right can show the
+ * TV numbers the way another list does (BBC One on 1 is Freely's way), and that list is offered for every channel.
+ */
+@Composable
+private fun AerialSetupScreen(onDone: () -> Unit) {
+    val context = LocalContext.current
+    val phone = LocalPhone.current
+    val tick = Aerial.changes
+    val plan = remember(tick) { AerialLists.current }
+    val own = remember(tick) { AerialLists.own }
+    // Each channel of the list once: its number in the list, and every name it goes by.
+    val channels = remember(plan) {
+        plan?.channels.orEmpty().groupBy { it.number }.toSortedMap().map { (n, cs) -> n to cs.map { it.name }.distinct() }
+    }
+    var open by remember { mutableStateOf<Int?>(null) }
+    var typed by remember { mutableStateOf("") }
+    var said by remember { mutableStateOf<String?>(null) }
+    var offer by remember { mutableStateOf<AerialLists.Plan?>(null) }
+    BackHandler { onDone() }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        if (!phone) runCatching { first.requestFocus() }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (phone) 12.dp else 220.dp, vertical = if (phone) 12.dp else 36.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Aerial set-up", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
+        Note("Every TV numbers its aerial channels its own way. Press OK on a channel, then Watch it. " +
+            "If the TV shows the wrong channel, come back and type the right number. It is kept on this TV only.")
+        if (plan == null) {
+            Note("KueTV has no aerial list for this country. Add your own numbers instead, in Settings › This TV.")
+        }
+        FocusRow("Done", onDone, Modifier.focusRequester(first), look = Look.MAIN,
+            below = "Using the " + (plan?.label ?: "no") + " numbers, with yours first")
+        said?.let { StatusBox(Status(it, if (it.startsWith("Saved")) Status.OK else Status.INFO)) }
+        offer?.let { other ->
+            FocusRow("Use the " + other.label + " numbers for every channel", {
+                AerialLists.choose(context, other.id)
+                said = "Now using the " + other.label + " numbers. Check a few more to be sure."
+                offer = null
+                open = null
+            }, look = Look.MAIN, below = "This TV looks like it numbers its channels that way")
+        }
+        channels.forEach { (listNumber, names) ->
+            val name = names.first()
+            val number = own?.numbers?.get(Aerial.key(name)) ?: listNumber
+            val mine = remember(tick, name) { AerialLists.setUp(context, name) }
+            FocusRow((if (mine) "✓ " else "") + number.toString() + "  " + name, {
+                open = if (open == listNumber) null else listNumber
+                typed = number.toString()
+                said = null
+            }, look = Look.OTHER, arrow = open == listNumber, below = if (mine) "Set on this TV" else null)
+            if (open == listNumber) {
+                FocusRow("Watch it on $number", {
+                    if (!Aerial.openChannel(context, number)) kueToast(context, "Aerial channel $number wouldn't open.")
+                }, look = Look.OTHER, below = "Back comes here again")
+                FocusRow("It's right", {
+                    AerialLists.setNumber(context, names, number)
+                    said = "Saved: $name is $number on this TV."
+                    open = null
+                }, look = Look.OTHER)
+                Field("The right number for $name", typed, onDone = null) { typed = it.filter { c -> c.isDigit() }.take(4) }
+                FocusRow("Save this number", {
+                    val n = typed.toIntOrNull()
+                    if (n == null || n <= 0) {
+                        said = "Type the number the TV shows for $name."
+                    } else {
+                        AerialLists.setNumber(context, names, n)
+                        said = "Saved: $name is $n on this TV."
+                        // Another list giving this channel the same number: offered for all of them.
+                        offer = if (n != listNumber) AerialLists.listsWith(name, n).firstOrNull() else null
+                        open = null
+                    }
+                }, look = Look.OTHER)
+            }
+        }
+        if (remember(tick) { AerialLists.setUpCount(context) } > 0) {
+            FocusRow("Clear this TV's set-up", { AerialLists.clearSetup(context); said = "Cleared. The list's numbers are used again." }, look = Look.OTHER)
+        }
+    }
+}
+
+// --------------------------------------------------------------------------------------------- Starting up
+
+/**
+ * Open KueTV when the TV switches on (Kevin, 10 December 2026). It is the Home button watcher, which Fire TV only
+ * lets an app switch on with leave from the TV's debugging connection: once, through the TV's own ADB debugging,
+ * with the viewer pressing Allow on the TV. No computer.
+ */
+@Composable
+private fun AutoStartScreen(onDone: () -> Unit) {
+    val context = LocalContext.current
+    val phone = LocalPhone.current
+    val scope = rememberCoroutineScope()
+    val tick = AutoStart.changes
+    val on = remember(tick, Resumes.count) { AutoStart.on(context) }
+    val leave = remember(tick, Resumes.count) { AutoStart.canSwitch(context) }
+    val debugging = remember(tick, Resumes.count) { AutoStart.debuggingOn(context) }
+    var busy by remember { mutableStateOf(false) }
+    var said by remember { mutableStateOf<Status?>(null) }
+    BackHandler { onDone() }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        if (!phone) runCatching { first.requestFocus() }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (phone) 12.dp else 220.dp, vertical = if (phone) 12.dp else 36.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Open KueTV when the TV switches on", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
+        Note("Now: " + if (on) "on. KueTV comes up when the TV switches on, and when Home is pressed." else "off.")
+        when {
+            on -> FocusRow("Switch it off", {
+                said = if (AutoStart.set(context, false)) Status("Switched off.", Status.OK) else Status("It wouldn't switch off.", Status.FAIL)
+            }, Modifier.focusRequester(first), look = Look.MAIN)
+            leave -> FocusRow("Switch it on", {
+                said = if (AutoStart.set(context, true)) Status("Switched on.", Status.OK) else Status("It wouldn't switch on.", Status.FAIL)
+            }, Modifier.focusRequester(first), look = Look.MAIN)
+            else -> {
+                Note("Fire TV asks for this once, through its ADB debugging. Two steps:")
+                FocusRow(if (debugging) "✓ 1. ADB debugging: on" else "1. ADB debugging: off. OK to open the TV's Developer options", {
+                    if (!Launcher.openTvSettings(context, developer = true)) kueToast(context, "Developer options wouldn't open. Settings › My Fire TV › Developer options.")
+                }, if (!debugging) Modifier.focusRequester(first) else Modifier, look = Look.OTHER,
+                    below = "Turn on ADB debugging, then Back. No Developer options? Settings › My Fire TV › About: press OK on the TV's name 7 times")
+                FocusRow(if (busy) "2. Waiting for Allow on the TV…" else "2. Switch it on", {
+                    if (!busy) {
+                        busy = true
+                        said = Status("When the TV asks \"Allow USB debugging?\", tick Always allow, then OK.", Status.BUSY)
+                        scope.launch {
+                            said = withContext(Dispatchers.IO) { AutoStart.getLeave(context) }.let { (ok, text) -> Status(text, if (ok) Status.OK else Status.FAIL) }
+                            busy = false
+                        }
+                    }
+                }, if (debugging) Modifier.focusRequester(first) else Modifier, look = Look.MAIN,
+                    below = "Once it's on, ADB debugging can be turned off again")
+            }
+        }
+        said?.let { StatusBox(it) }
         FocusRow("Done", onDone, look = Look.OTHER)
     }
 }
