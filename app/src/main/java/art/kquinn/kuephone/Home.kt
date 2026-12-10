@@ -676,7 +676,7 @@ object Home {
             if (slot.widgetId == KueCard.ID) {
                 // KuePhone's own card: held still for its menu, held and moved to drag it, like any widget.
                 KueCard.Card(
-                    slot.heightDp,
+                    shownH.toInt(),
                     Modifier.holdAndDrag(
                         key = "card" + slot.widgetId,
                         onTap = {},

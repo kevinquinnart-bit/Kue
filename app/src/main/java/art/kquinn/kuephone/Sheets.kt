@@ -405,7 +405,8 @@ object Sheets {
     private fun WidgetMenu(widgetId: Int) {
         val context = LocalContext.current
         val info = remember(widgetId) { Widgets.info(widgetId) }
-        val name = info?.loadLabel(context.packageManager) ?: "Widget"
+        val card = widgetId == KueCard.ID
+        val name = if (card) "Kue card" else info?.loadLabel(context.packageManager)?.toString() ?: "Widget"
         val slot = Store.layout.widgets.firstOrNull { it.widgetId == widgetId }
         Frame(name) {
             if (slot != null) Words(
@@ -421,7 +422,8 @@ object Sheets {
             val tiles = arrayListOf(
                 Tile(PhoneIcons.RESIZE, "Resize") { Nav.sheet = null; Nav.goToPage = slot?.page?.takeIf { it != Layout.DOCK_PAGE }; Nav.resizing = widgetId },
                 Tile(PhoneIcons.SHORTER, "Fit to content") {
-                    val h = Widgets.contentHeightDp(widgetId)
+                    // The Kue card has three sizes: time and weather; plus events; plus steps. Fit gives it all three.
+                    val h = if (card) 320 else Widgets.contentHeightDp(widgetId)
                     if (h == null || slot == null) Ui.say("This widget doesn't say how tall it is. Use Resize.")
                     else { Store.update { it.sizeWidget(widgetId, h, slot.widthPct) }; Ui.say("Fitted to its content: $h high"); Nav.sheet = null }
                 },
@@ -451,6 +453,7 @@ object Sheets {
                 Nav.goToPage = to
                 Nav.sheet = null
             }
+            if (card) tiles += Tile(KueSettings.Icons.WEB, "Weather place") { Nav.sheet = Sheet.WeatherPlace }
             tiles += Tile(KueSettings.Icons.BIN, "Remove") {
                 Widgets.delete(widgetId)
                 Store.update { it.removeWidget(widgetId) }
@@ -527,7 +530,7 @@ object Sheets {
                 val have = Store.layout.widgets.any { it.widgetId == KueCard.ID }
                 LinkRow(
                     if (have) "Kue card · already on your screens" else "Kue card · time, weather, calendar, steps",
-                    picture = { KueSettings.Icon(PhoneIcons.WIDGET, 22.dp, K.Accent) },
+                    picture = { KueSettings.Icon(KueSettings.Icons.KUE, 22.dp, K.Accent) },
                 ) {
                     if (have) Ui.say("The Kue card is already on. Hold it to move it.")
                     else {

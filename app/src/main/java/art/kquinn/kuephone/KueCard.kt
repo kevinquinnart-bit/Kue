@@ -40,7 +40,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -209,7 +216,7 @@ object KueCard {
             // Time and date, and the weather now.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Clock") {
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
                         runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     },
                 ) {
@@ -218,7 +225,7 @@ object KueCard {
                 }
                 val w = weather
                 Column(
-                    Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Weather") { Nav.sheet = Sheet.Weather }.padding(6.dp),
+                    Modifier.clip(RoundedCornerShape(12.dp)).cardTap("Weather") { Nav.sheet = Sheet.Weather }.padding(6.dp),
                     horizontalAlignment = Alignment.End,
                 ) {
                     if (w == null) Words(weatherProblem.ifEmpty { "Getting the weather" }, 13, K.Soft)
@@ -240,7 +247,7 @@ object KueCard {
             if (roomy) {
                 if (events.isEmpty()) Words(if (Feed.calendarAllowed(context)) "Nothing more on the calendar today or tomorrow" else "Calendar: allow it on the feed", 13, K.Soft)
                 for (e in events) Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) {
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).cardTap(e.title) {
                         runCatching {
                             context.startActivity(
                                 Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, e.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -268,7 +275,7 @@ object KueCard {
                                 else -> "%,d steps of %,d".format(Locale.UK, steps, Phone.stepGoal)
                             },
                             14, K.Ink,
-                            modifier = Modifier.clickable(role = Role.Button) { if (!stepsAllowed(context)) Host.ask(Manifest.permission.ACTIVITY_RECOGNITION) },
+                            modifier = Modifier.cardTap("Steps") { if (!stepsAllowed(context)) Host.ask(Manifest.permission.ACTIVITY_RECOGNITION) },
                         )
                         if (Phone.cardAlarm) nextAlarm(context)?.let { Words("⏰ $it", 13, K.Soft) }
                         if (Phone.cardBattery) Words("🔋 " + battery(context), 13, K.Soft)
@@ -280,6 +287,19 @@ object KueCard {
             if (weather != null && roomy) Words("Weather: Open-Meteo", 10, K.Soft)
         }
     }
+
+    /**
+     * A part of the card that does something when tapped. A press held past the hold time is the card's own hold (its
+     * menu, or a drag), so it does nothing here: otherwise letting go of a hold would also open the clock or weather.
+     */
+    private fun Modifier.cardTap(label: String, action: () -> Unit): Modifier =
+        semantics { role = Role.Button; onClick(label) { action(); true } }.pointerInput(label, action) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val up = waitForUpOrCancellation()
+                if (up != null && up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) action()
+            }
+        }
 
     @Composable
     private fun StepsRing(steps: Int?, modifier: Modifier) {
