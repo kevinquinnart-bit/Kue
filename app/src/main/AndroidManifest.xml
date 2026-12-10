@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The Kue card: whether each account's calendar sync is on, to say why an entry isn't on the phone. -->
+    <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
     <!-- The Kue card's status line: whether Bluetooth is on (Android 11 and older need this to ask). -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- Putting a newer KuePhone on. The phone asks first. -->

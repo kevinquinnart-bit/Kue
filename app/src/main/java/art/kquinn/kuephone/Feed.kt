@@ -55,7 +55,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The feed (v6, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
+ * The feed (v7, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
  * the order the person chose: widgets, the calendar, to do, sticky notes, most used apps, recently opened apps and
  * screen time. Edit feed (top right) switches cards on and off and changes their order.
  */
@@ -167,15 +167,15 @@ object Feed {
      * syncs it. KuePhone reads every calendar Android holds, from every account on the phone, unless switched off in
      * Settings › Kue card (Kevin, 10 December 2026: "Is it tied to the correct Google account diary").
      */
-    data class Cal(val id: Long, val account: String, val name: String, val visible: Boolean, val syncs: Boolean)
+    data class Cal(val id: Long, val account: String, val name: String, val visible: Boolean, val syncs: Boolean, val accountType: String = "")
 
     fun calendars(context: Context): List<Cal> = if (!calendarAllowed(context)) emptyList() else runCatching {
         val out = ArrayList<Cal>()
         context.contentResolver.query(
             CalendarContract.Calendars.CONTENT_URI,
-            arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.VISIBLE, CalendarContract.Calendars.SYNC_EVENTS),
+            arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.VISIBLE, CalendarContract.Calendars.SYNC_EVENTS, CalendarContract.Calendars.ACCOUNT_TYPE),
             null, null, CalendarContract.Calendars.ACCOUNT_NAME + " ASC",
-        )?.use { c -> while (c.moveToNext()) out += Cal(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getInt(3) == 1, c.getInt(4) == 1) }
+        )?.use { c -> while (c.moveToNext()) out += Cal(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getInt(3) == 1, c.getInt(4) == 1, c.getString(5) ?: "") }
         out
     }.getOrElse { Report.note("calendars: " + it.message); emptyList() }
 
@@ -183,12 +183,35 @@ object Feed {
     var calendarProblem by androidx.compose.runtime.mutableStateOf("")
         private set
 
-    /** How many entries each calendar (Android's number) has today and tomorrow, all of them (no limit). */
-    fun countsByCalendar(context: Context): Map<Long, Int> = if (!calendarAllowed(context)) emptyMap() else runCatching {
+    /**
+     * Whether the phone syncs this account's calendar by itself: null when it can't be told. Kevin's card read 37
+     * calendars and found no entry today, while Google Calendar showed "Test entry" (10 December 2026): an account whose
+     * calendar sync is off on the phone never hands its entries to other apps.
+     */
+    fun accountSyncs(name: String, type: String): Boolean? = runCatching {
+        android.content.ContentResolver.getMasterSyncAutomatically() &&
+            android.content.ContentResolver.getSyncAutomatically(android.accounts.Account(name, type), CalendarContract.AUTHORITY)
+    }.getOrNull()
+
+    /** Asks the phone to sync every account's calendar now. Gives back how many accounts were asked. */
+    fun syncNow(context: Context): Int {
+        val accounts = calendars(context).filter { it.accountType.isNotEmpty() && it.accountType != CalendarContract.ACCOUNT_TYPE_LOCAL }.map { it.account to it.accountType }.distinct()
+        for ((name, type) in accounts) runCatching {
+            android.content.ContentResolver.requestSync(
+                android.accounts.Account(name, type), CalendarContract.AUTHORITY,
+                android.os.Bundle().apply { putBoolean(android.content.ContentResolver.SYNC_EXTRAS_MANUAL, true); putBoolean(android.content.ContentResolver.SYNC_EXTRAS_EXPEDITED, true) },
+            )
+        }.onFailure { Report.note("calendar sync ask: " + it.message) }
+        Report.note("asked " + accounts.size + " accounts to sync their calendars")
+        return accounts.size
+    }
+
+    /** How many entries each calendar (Android's number) has from the start of today for [days] days, all of them. */
+    fun countsByCalendar(context: Context, days: Int = 2): Map<Long, Int> = if (!calendarAllowed(context)) emptyMap() else runCatching {
         val today = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
         val b = CalendarContract.Instances.CONTENT_URI.buildUpon()
         ContentUris.appendId(b, today)
-        ContentUris.appendId(b, today + 2L * 24 * 60 * 60 * 1000)
+        ContentUris.appendId(b, today + days * 24L * 60 * 60 * 1000)
         val out = HashMap<Long, Int>()
         context.contentResolver.query(b.build(), arrayOf(CalendarContract.Instances.CALENDAR_ID), null, null, null)?.use { c ->
             while (c.moveToNext()) out[c.getLong(0)] = (out[c.getLong(0)] ?: 0) + 1

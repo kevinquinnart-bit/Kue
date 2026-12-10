@@ -75,7 +75,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v14, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v15, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -381,11 +381,13 @@ object KueCard {
                                 value = withContext(Dispatchers.IO) {
                                     val cals = Feed.calendars(context).filter { it.id.toString() !in Phone.hiddenCalendars }
                                     val counts = Feed.countsByCalendar(context)
+                                    val month = Feed.countsByCalendar(context, 30)
+                                    val off = cals.map { it.account to it.accountType }.distinct().count { (n, t) -> t.isNotEmpty() && t != android.provider.CalendarContract.ACCOUNT_TYPE_LOCAL && Feed.accountSyncs(n, t) == false }
                                     when {
                                         Feed.calendarProblem.isNotEmpty() -> "Couldn't read the calendar: " + Feed.calendarProblem
                                         cals.isEmpty() -> "No calendars on this phone yet"
-                                        else -> "Reading " + cals.size + " calendars (" + cals.count { it.syncs } + " syncing), " + counts.values.sum() +
-                                            " entries today and tomorrow. Each one: Settings › Kue card."
+                                        else -> "The phone holds " + counts.values.sum() + " entries for today and tomorrow, " + month.values.sum() + " in the next 30 days" +
+                                            (if (off > 0) ". Calendar sync is off for $off of your accounts" else "") + ". Settings › Kue card shows each calendar."
                                     }
                                 }
                             }

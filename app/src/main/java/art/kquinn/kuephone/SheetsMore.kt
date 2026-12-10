@@ -43,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The newer sheets (v5, 10 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
+ * The newer sheets (v6, 10 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
  * gestures, sorting every app into folders, and icon packs and shapes.
  */
 object More {
@@ -148,6 +148,16 @@ object More {
                     Ui.say(folder.name + " sorted A to Z")
                 }
             }
+            // Moved here from the folder's hold menu, which keeps only the main few.
+            if (!Phone.layoutLocked) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button("Take apart", modifier = Modifier.weight(1f), icon = PhoneIcons.APART) { saveName(); Store.update { it.takeApart(id) }; Nav.sheet = null }
+                Button("Select", modifier = Modifier.weight(1f), icon = KueSettings.Icons.TICK) {
+                    saveName()
+                    Pick.start(id)
+                    Nav.sheet = null
+                    Ui.say("Tap other folders and apps to tick them too")
+                }
+            }
         }
     }
 
@@ -156,18 +166,14 @@ object More {
     fun FolderPick(id: String) {
         val folder = Store.layout.folder(id)
         if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
+        // Every tick is kept as it is made, no Save (Kevin, 10 December 2026: "auto save ticks"). The list keeps the order
+        // it opened with, so an app unticked stays where it was.
+        val first = remember(id) { folder.apps }
         var picked by remember(id) { mutableStateOf(folder.apps) }
         var typed by remember { mutableStateOf("") }
-        val others = remember(Apps.all) { Apps.all.filter { it.key !in Phone.hidden && it.key !in folder.apps } }
+        val others = remember(Apps.all) { Apps.all.filter { it.key !in Phone.hidden && it.key !in first } }
         Sheets.Frame("Apps in " + folder.name) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Words(picked.size.toString() + " ticked", 14, K.Soft, modifier = Modifier.weight(1f))
-                Button("Save", main = true) {
-                    Store.update { it.folderApps(id, picked) }
-                    Nav.sheet = if (Store.layout.folder(id) != null) Sheet.FolderView(id) else null
-                    Ui.say(folder.name + " now has " + picked.size + " apps")
-                }
-            }
+            Words(picked.size.toString() + " ticked · each tick is kept straight away", 14, K.Soft)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(K.Raised).border(1.dp, K.Edge, RoundedCornerShape(23.dp)).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -183,13 +189,17 @@ object More {
                     )
                 }
             }
-            val shown = (folder.apps.map { it to Apps.labelOf(it) } + others.map { it.key to it.label })
+            val shown = (first.map { it to Apps.labelOf(it) } + others.map { it.key to it.label })
                 .filter { (_, label) -> Alphabet.matches(label, typed) }
             for ((key, label) in shown) androidx.compose.runtime.key(key) {
                 val on = key in picked
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .clickable(role = Role.Checkbox) { picked = if (on) picked - key else picked + key }.padding(horizontal = 6.dp, vertical = 4.dp),
+                        .clickable(role = Role.Checkbox) {
+                            val next = if (on) picked - key else picked + key
+                            if (next.isEmpty()) Ui.say("A folder keeps at least one app. To take the folder off, hold it and tap Remove.")
+                            else { picked = next; Store.update { it.folderApps(id, next) } }
+                        }.padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AppIcon(key, 36.dp)

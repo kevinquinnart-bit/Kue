@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v12, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v13, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -384,22 +384,16 @@ object Sheets {
         if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
         val locked = Phone.layoutLocked
         Frame(folder.name) {
+            // The few things done most, one row (Kevin, 10 December 2026: "less buttons, app spec only"); A to Z, Take
+            // apart and Select are in Customise. Tapping the folder opens it.
             val tiles = arrayListOf(
-                Tile(PhoneIcons.FOLDER, "Open") { Nav.sheet = Sheet.FolderView(id) },
                 Tile(PhoneIcons.PALETTE, "Customise") { Nav.sheet = Sheet.FolderStyle(id) },
                 Tile(KueSettings.Icons.PLUS, "Choose apps") { Nav.sheet = Sheet.FolderPick(id) },
-                Tile(KueSettings.Icons.SORT, "A to Z") { Store.update { it.sortFolder(id) { k -> Apps.labelOf(k) } }; Ui.say(folder.name + " sorted A to Z") },
             )
             if (!locked) {
-                tiles += Tile(PhoneIcons.APART, "Take apart") { Store.update { it.takeApart(id) }; Nav.sheet = null }
                 if (Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID }) {
                     if (id in Store.layout.cardItems) tiles += Tile(KueSettings.Icons.BACK, "Out of the card") { Store.update { it.outOfCard(id) }; Nav.sheet = null }
                     else tiles += Tile(KueSettings.Icons.KUE, "Into the card") { Store.update { it.intoCard(id) }; Nav.sheet = null; Ui.say(folder.name + " is in the Kue card") }
-                }
-                tiles += Tile(KueSettings.Icons.TICK, "Select") {
-                    Pick.start(id)
-                    Nav.sheet = null
-                    Ui.say("Tap other folders and apps to tick them too")
                 }
                 tiles += Tile(KueSettings.Icons.CROSS, "Remove") {
                     Store.update { it.remove(id) }
