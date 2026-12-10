@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v12, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * The home screen (v13, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
  * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
  * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -139,13 +139,19 @@ object Home {
                     cellH = cellHeight()
                     rowH = cellH + ROW_GAP
                 }
-                // How many apps and folders fit on page n: fewer where widgets sit on it.
-                val capacity = { n: Int ->
+                // The room left for apps on page n, under its widgets (and on page 1 the search bar, which with a set
+                // number of rows takes the first of them: Kevin's 10 rows, the bar is row 1).
+                val free = { n: Int ->
                     val w = Paging.widgetHeight(layout.widgets.filter { it.page == n }, Phone.widgetGapDp).dp
-                    // With a set number of rows the search bar takes the first of them (Kevin's 10 rows: the bar is row 1).
                     val top = if (n != 0) 0.dp else banner + if (Phone.rows > 0 && Phone.homeSearchBar) rowH else searchBar
-                    ((pageH - top - w - 16.dp) / rowH + 0.001f).toInt().coerceAtLeast(0) * columns
+                    pageH - top - w - 16.dp
                 }
+                val rowsOn = { n: Int -> (free(n) / rowH + 0.001f).toInt().coerceAtLeast(0) }
+                // How many apps and folders fit on page n: fewer where widgets sit on it.
+                val capacity = { n: Int -> rowsOn(n) * columns }
+                // With a set number of rows the rows that fit share all the room left, so no strip is left over above or
+                // below that nothing can be put in (Kevin, 10 December 2026: "a large empty space top and bottom").
+                val cellOn = { n: Int -> if (Phone.rows > 0 && rowsOn(n) > 0) free(n) / rowsOn(n) else cellH }
                 val made = Paging.pages(layout.home, capacity).toMutableList()
                 // Pages that hold only widgets still show.
                 val widgetPages = (layout.widgets.maxOfOrNull { it.page } ?: 0) + 1
@@ -229,7 +235,7 @@ object Home {
                             if (range != null) {
                                 val from = range.first.coerceIn(0, layout.home.size)
                                 val to = if (range.isEmpty()) from else (range.last + 1).coerceIn(from, layout.home.size)
-                                Grid(layout.home.subList(from, to), Zone.HOME, columns, Phone.labels, startIndex = from, cellH = cellH, fit = Phone.rows > 0, slots = capacity(p))
+                                Grid(layout.home.subList(from, to), Zone.HOME, columns, Phone.labels, startIndex = from, cellH = cellOn(p), fit = Phone.rows > 0, slots = capacity(p))
                             }
                         }
                     }
@@ -362,12 +368,15 @@ object Home {
         // The page's empty cells after its last app or folder, up to [slots] cells in all: each takes a dropped icon
         // exactly there (Kevin, 10 December 2026: icons "snapping back to an order to left").
         val cells: List<Item?> = items + List((slots - items.size).coerceAtLeast(0)) { null }
+        // Up to 12 across: an icon is never wider than its cell, so the icons shrink rather than overlap.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cellW = maxWidth / columns.coerceAtLeast(1)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (fit) 0.dp else ROW_GAP)) {
             cells.chunked(columns).forEachIndexed { r, row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEachIndexed { c, item ->
                         val n = r * columns + c
-                        if (item != null) key(item.id) { Cell(item, zone, startIndex + n, labels, Modifier.weight(1f).height(cellH), fitHeight = if (fit) cellH else null) }
+                        if (item != null) key(item.id) { Cell(item, zone, startIndex + n, labels, Modifier.weight(1f).height(cellH), fitHeight = if (fit) cellH else null, fitWidth = cellW) }
                         else key("slot:" + (startIndex + items.size) + ":" + (n - items.size)) {
                             EmptyCell(startIndex + items.size, n - items.size, Modifier.weight(1f).height(cellH))
                         }
@@ -375,6 +384,7 @@ object Home {
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+        }
         }
     }
 
@@ -486,7 +496,7 @@ object Home {
     fun Cell(
         item: Item, zone: Zone?, index: Int, labels: Boolean, modifier: Modifier = Modifier,
         fromDrawer: Boolean = false, inFolder: String? = null, onOpened: () -> Unit = {}, iconDp: Int = Phone.iconDp,
-        fitHeight: Dp? = null,
+        fitHeight: Dp? = null, fitWidth: Dp? = null,
     ) {
         val context = LocalContext.current
         val view = LocalView.current
@@ -503,7 +513,8 @@ object Home {
             else -> 1
         }
         val labelH = when (lines) { 0 -> 0f; 1 -> oneLine; else -> twoLines }
-        val size = if (fitHeight == null) iconDp.dp else minOf(iconDp.toFloat(), (fitHeight.value - gaps - labelH).coerceAtLeast(24f)).dp
+        val tall = if (fitHeight == null) iconDp.toFloat() else minOf(iconDp.toFloat(), (fitHeight.value - gaps - labelH).coerceAtLeast(16f))
+        val size = (if (fitWidth == null) tall else minOf(tall, (fitWidth.value - 8f).coerceAtLeast(16f))).dp
         val dragging = Drags.now?.item?.id == item.id && !fromDrawer
         if (zone != null) DisposableEffect(item.id) { onDispose { Drags.cells.remove(item.id) } }
         if (item is PageBreak) return

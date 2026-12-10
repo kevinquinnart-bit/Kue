@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -64,7 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Kue settings (v1, 24 Nov 2026): one settings layout for every Kue app. The same eight groups in the same
+ * Kue settings (v2, 10 Dec 2026: Stepper added in KuePhone; v1 24 Nov 2026): one settings layout for every Kue app. The same eight groups in the same
  * order with the same drawn icons: Account, the app itself, Look and feel, Notifications, Backup and sync,
  * Privacy and storage, Your Kue apps, Help and about. Each group opens in place, one at a time.
  *
@@ -727,6 +728,27 @@ object KueSettings {
                 }
             }
             Say("Aa", 20, look.ink, look, bold = true)
+        }
+    }
+
+    /** A number with − and + either side, from [min] to [max] ([zeroWord] shown for 0, when 0 is allowed). */
+    @Composable
+    fun Stepper(label: String, value: Int, min: Int, max: Int, look: Look, zeroWord: String? = null, onChange: (Int) -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(look.raised).padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Say(label, 15, look.ink, look, modifier = Modifier.weight(1f))
+            val down = if (zeroWord != null && value == min) 0 else (value - 1).coerceAtLeast(min)
+            val up = if (zeroWord != null && value == 0) min else (value + 1).coerceAtMost(max)
+            for ((sign, to) in listOf("−" to down, "+" to up)) {
+                if (sign == "+") Say(if (value == 0 && zeroWord != null) zeroWord else value.toString(), 18, look.ink, look, bold = true, modifier = Modifier.width(56.dp).wrapContentWidth())
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).border(2.dp, look.soft().copy(alpha = 0.55f), CircleShape)
+                        .clickable(role = Role.Button, onClickLabel = if (sign == "+") "More" else "Fewer") { if (to != value) onChange(to) },
+                    contentAlignment = Alignment.Center,
+                ) { Say(sign, 20, look.ink, look, bold = true) }
+            }
         }
     }
 

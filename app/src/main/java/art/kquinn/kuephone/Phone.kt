@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v8, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v9, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -71,7 +71,7 @@ object Phone {
         private set
     // ---- From Kevin's Microsoft Launcher settings (screenshots, 10 December 2026) ---------------------------------
 
-    /** Rows on each home page: 0 as many as fit, or 4 to 10. */
+    /** Rows on each home page: 0 as many as fit, or 4 to 12. */
     var rows by mutableIntStateOf(10)
         private set
     /** Size of the names under icons: 0 small, 1 medium, 2 large. */
@@ -223,8 +223,8 @@ object Phone {
     fun init(context: Context) {
         val p = context.applicationContext.getSharedPreferences("phone", Context.MODE_PRIVATE)
         prefs = p
-        // Kevin, 10 December 2026: "10x6 maximum" (rows by apps across).
-        columns = p.getInt("columns", 5).coerceIn(3, 6)
+        // Up to 12 by 12, as in Microsoft Launcher (Kevin, 10 December 2026: "really able to be pushed to the limits").
+        columns = p.getInt("columns", 5).coerceIn(3, 12)
         // 0.1.1 and 0.1.2 had five sizes (0 to 4); now seven, with one smaller and one larger.
         // Defaults from Kevin's Microsoft Launcher (10 December 2026): one size above the middle.
         iconStep = when {
@@ -249,7 +249,7 @@ object Phone {
         frequentRow = p.getBoolean("frequentRow", true)
         contactsSearch = p.getBoolean("contactsSearch", true)
         mediaStrip = p.getBoolean("mediaStrip", true)
-        rows = p.getInt("rows", 10).let { if (it == 0) 0 else it.coerceIn(4, 10) }
+        rows = p.getInt("rows", 10).let { if (it == 0) 0 else it.coerceIn(4, 12) }
         // Kevin's screenshot, 10 December 2026: "10 rows". Put on once for a phone already set up with the old 8.
         if (!p.getBoolean("rows10", false)) {
             if (rows == 8) rows = 10
@@ -333,7 +333,7 @@ object Phone {
 
     private fun save(edit: SharedPreferences.Editor.() -> Unit) { prefs?.edit()?.apply(edit)?.apply() }
 
-    fun chooseColumns(n: Int) { columns = n.coerceIn(3, 6); save { putInt("columns", columns) } }
+    fun chooseColumns(n: Int) { columns = n.coerceIn(3, 12); save { putInt("columns", columns) } }
     fun chooseIconStep(n: Int) { iconStep = n.coerceIn(0, 6); save { putInt("iconSize7", iconStep) }; Apps.redrawIcons() }
     fun chooseRowGap(n: Int) { rowGap = n.coerceIn(0, 2); save { putInt("rowGap", rowGap) } }
     fun chooseLabels(on: Boolean) { labels = on; save { putBoolean("labels", on) } }
@@ -349,7 +349,7 @@ object Phone {
     fun chooseContactsSearch(on: Boolean) { contactsSearch = on; save { putBoolean("contactsSearch", on) } }
     fun chooseMediaStrip(on: Boolean) { mediaStrip = on; save { putBoolean("mediaStrip", on) } }
 
-    fun chooseRows(n: Int) { rows = if (n == 0) 0 else n.coerceIn(4, 10); save { putInt("rows", rows) } }
+    fun chooseRows(n: Int) { rows = if (n == 0) 0 else n.coerceIn(4, 12); save { putInt("rows", rows) } }
     fun chooseLabelSize(n: Int) { labelSize = n.coerceIn(0, 2); save { putInt("labelSize", labelSize) } }
     fun choosePadding(on: Boolean) { padding = on; save { putBoolean("padding", on) } }
     fun chooseFolderShape(n: Int) { folderShape = n.coerceIn(1, IconLook.SHAPES.size - 1); save { putInt("folderShape", folderShape) } }
