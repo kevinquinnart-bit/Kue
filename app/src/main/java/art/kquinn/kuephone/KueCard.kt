@@ -366,6 +366,20 @@ object KueCard {
         }
     }
 
+    /**
+     * A part of the card that does something when tapped. A press held past the hold time is the card's own hold (its
+     * menu, or a drag), so it does nothing here: otherwise letting go of a hold would also open the clock or weather.
+     */
+    private fun Modifier.cardTap(label: String, action: () -> Unit): Modifier =
+        semantics { role = Role.Button; onClick(label) { action(); true } }.pointerInput(label, action) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val up = waitForUpOrCancellation()
+                if (up != null && up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) action()
+            }
+        }
+
+
     /** One hour: its time, picture, temperature, chance of rain and wind (mph, the arrow pointing where it blows). */
     @Composable
     private fun HourCell(h: Forecast.Hour) {
