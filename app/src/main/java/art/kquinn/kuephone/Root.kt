@@ -103,7 +103,7 @@ sealed class Sheet {
     data class AddWeb(val address: String = "") : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v9, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v10, 10 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -234,7 +234,33 @@ object Drags {
         else Store.update { next }
     }
 
+    /** Which page (1 = first home page) and place an item is on now, for the report. */
+    private fun placeOf(id: String): String {
+        val w = Store.layout.where(id) ?: return "nowhere"
+        if (w.first == Zone.DOCK) return "dock place " + (w.second + 1)
+        val page = Home.spans.indexOfFirst { w.second in it.range }
+        return "page " + (if (page < 0) "?" else (page + 1).toString()) + " place " + (w.second + 1)
+    }
+
+    /**
+     * Every drop written to the report: where it started, what was under the finger, the page showing, where it ended
+     * up (Kevin, 10 December 2026: folders on page 2 "won't move" back to page 1; the cause wasn't provable without this).
+     */
     fun drop() {
+        val d = now ?: return
+        val before = placeOf(d.item.id)
+        val under = cells.entries.firstOrNull { it.value.bounds.contains(d.at) }?.let { (k, v) ->
+            (if (k.startsWith("slot:") || k.startsWith("dslot:")) "empty cell" else if (v.gap) "empty place" else "an icon") + " " + v.zone + " " + v.index + (if (v.pad > 0) " +" + v.pad else "")
+        } ?: if (dockArea.contains(d.at)) "the dock, no cell" else if (homeArea.contains(d.at)) "the page, no cell" else "outside"
+        val group = if (Pick.on && d.item.id in Pick.ids) Pick.ids.size else 0
+        dropIt()
+        Report.note(
+            "drop " + (if (d.item is FolderItem) "folder" else "app") + (if (group > 1) " with $group ticked" else "") + ": from " + before +
+                ", onto " + under + ", showing page " + (if (Nav.onFeed) "feed" else (Nav.page + 1).toString()) + " → " + placeOf(d.item.id),
+        )
+    }
+
+    private fun dropIt() {
         val d = now ?: return
         now = null
         val at = d.at
