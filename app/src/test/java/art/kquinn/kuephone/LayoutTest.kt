@@ -253,4 +253,12 @@ class LayoutTest {
         // Kept when saved.
         assertEquals(keys(two), keys(Layout.fromJson(two.toJson())!!))
     }
+
+    @Test
+    fun closeGapsClosesUpEveryEmptyPlace() {
+        val l = Layout(home = listOf(Gap("g1"), Gap("g2"), AppItem("a"), Gap("g3"), PageBreak("p"), AppItem("b")), dock = listOf(Gap("d1"), AppItem("c")))
+        val c = l.closeGaps()
+        assertEquals(listOf("app:a", "p", "app:b"), c.home.map { it.id })
+        assertEquals(listOf("app:c"), c.dock.map { it.id })
+    }
 }

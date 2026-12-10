@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v8, 10 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v9, 10 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -467,6 +467,9 @@ data class Layout(
         h.add(from.second.coerceIn(0, h.size), Gap(newGap()))
         return next.copy(home = h).trimGaps()
     }
+
+    /** Every empty place goes, on the home screen and in the dock: what is left closes up in order. */
+    fun closeGaps(): Layout = copy(home = home.filter { it !is Gap }, dock = dock.filter { it !is Gap })
 
     /** Empty places with nothing after them on their page (before a page mark, or at the very end) go. */
     fun trimGaps(): Layout {

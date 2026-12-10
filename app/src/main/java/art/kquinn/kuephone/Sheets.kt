@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v9, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v10, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -423,7 +423,7 @@ object Sheets {
                 Tile(PhoneIcons.RESIZE, "Resize") { Nav.sheet = null; Nav.goToPage = slot?.page?.takeIf { it != Layout.DOCK_PAGE }; Nav.resizing = widgetId },
                 Tile(PhoneIcons.SHORTER, "Fit to content") {
                     // The Kue card has three sizes: time and weather; plus events; plus steps. Fit gives it all three.
-                    val h = if (card) 320 else Widgets.contentHeightDp(widgetId)
+                    val h = if (card) KueCard.FULL_DP else Widgets.contentHeightDp(widgetId)
                     if (h == null || slot == null) Ui.say("This widget doesn't say how tall it is. Use Resize.")
                     else { Store.update { it.sizeWidget(widgetId, h, slot.widthPct) }; Ui.say("Fitted to its content: $h high"); Nav.sheet = null }
                 },
@@ -483,6 +483,19 @@ object Sheets {
                     Ui.say("New page added. Drag apps, folders or widgets on to it.")
                 },
                 Tile(PhoneIcons.PALETTE, "Icons") { Nav.sheet = Sheet.IconPacks },
+                // Empty places left where apps were moved from stay put, and fill whole rows if enough pile up; this
+                // closes them all up in one go (Kevin, 10 December 2026: "can't fit it and icons on page 1").
+                Tile(KueSettings.Icons.SORT, "Close gaps") {
+                    val gaps = Store.layout.home.count { it is Gap } + Store.layout.dock.count { it is Gap }
+                    Nav.sheet = null
+                    if (gaps == 0) Ui.say("There are no empty places to close up")
+                    else {
+                        Phone.keepBeforeSort(Store.layout.toJson().toString())
+                        Store.update { it.closeGaps() }
+                        Report.note("closed up $gaps empty places")
+                        Ui.say("$gaps empty places closed up. Undo sort in this menu puts them back.")
+                    }
+                },
                 Tile(if (Phone.layoutLocked) PhoneIcons.UNLOCK else KueSettings.Icons.LOCK, if (Phone.layoutLocked) "Unlock layout" else "Lock layout") {
                     Phone.chooseLayoutLocked(!Phone.layoutLocked)
                     Nav.sheet = null
@@ -577,10 +590,10 @@ object Sheets {
                         // after the last, so nothing is squeezed (Kevin: "if it hasn't room ... create a empty page").
                         val page = when {
                             feed && Phone.feedOn && "widgets" !in Phone.feedHidden -> Layout.FEED_PAGE
-                            (Home.roomDp[Nav.page] ?: 0f) >= 320f + Phone.widgetGapDp + Home.rowDp -> Nav.page
+                            (Home.roomDp[Nav.page] ?: 0f) >= KueCard.FULL_DP + Phone.widgetGapDp + Home.rowDp -> Nav.page
                             else -> Home.spans.size
                         }
-                        Store.update { it.addWidget(WidgetSlot(KueCard.ID, 320, 100, page)) }
+                        Store.update { it.addWidget(WidgetSlot(KueCard.ID, KueCard.FULL_DP, 100, page)) }
                         Report.note("kue card on page " + page + " (room there " + Home.roomDp[Nav.page] + " dp, row " + Home.rowDp + " dp)")
                         if (Phone.weatherPlace.isEmpty() && context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                             Host.ask(android.Manifest.permission.ACCESS_COARSE_LOCATION)

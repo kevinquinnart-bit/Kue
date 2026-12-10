@@ -63,7 +63,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v4, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v5, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -72,6 +72,9 @@ import kotlin.coroutines.resume
 object KueCard {
     /** Its number among the widgets: below any number Android gives a real widget. */
     const val ID = -100
+
+    /** Tall enough for everything it shows. */
+    const val FULL_DP = 270
 
     /** Where a widget on [page] is, in words. */
     fun where(page: Int): String = when (page) {
@@ -223,8 +226,10 @@ object KueCard {
         val events by produceState(emptyList<Feed.Found>(), Nav.resumes, minute / 15) {
             value = withContext(Dispatchers.IO) { Feed.nextEvents(context, 2) }
         }
-        val roomy = heightDp >= 210
-        val full = heightDp >= 300
+        // Kevin's phone, 10 December 2026: at 320 the card had a band of nothing at its foot; his screenshot measures its
+        // full set at about 255 dp (search bar 48 dp = 92 px, so 1.92 px a dp).
+        val roomy = heightDp >= 170
+        val full = heightDp >= 240
         Column(
             modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.85f)))
                 .border(1.dp, K.Edge, RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
