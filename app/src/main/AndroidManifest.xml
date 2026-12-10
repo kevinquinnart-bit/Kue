@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     <!-- The "KuePhotos is on" notice after an update. The phone asks first (Android 13 on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <queries>
         <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->

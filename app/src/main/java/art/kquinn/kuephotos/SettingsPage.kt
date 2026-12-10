@@ -141,6 +141,10 @@ object SettingsPage {
                         if (!BuildConfig.STORE) Button("Check for updates", modifier = Modifier.fillMaxWidth()) {
                             scope.launch { Media.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
                         }
+                        if (!BuildConfig.STORE) {
+                            KueSettings.Note("New versions are found each time KuePhotos opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
+                            if (!Updates.mayReopen(context)) Button("Open again by itself after updating", modifier = Modifier.fillMaxWidth()) { Updates.openReopenPermission(context) }
+                        }
                     }
                     KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
                         Button("Copy report for Claude", modifier = Modifier.fillMaxWidth()) {

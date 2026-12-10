@@ -276,11 +276,38 @@ object Ui {
                         Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Updates.doing, 14) }
                     }
                     Updates.offer?.let { latest ->
+                        // The same offer in every Kue app (Kevin, 10 December 2026: "Have them perform all the same way").
+                        var updating by remember { mutableStateOf("") }
+                        var reopenNote by remember { mutableStateOf("") }
                         Row(Modifier.fillMaxWidth().background(K.Panel).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Words("KuePhotos " + latest.name + " is ready", 14, modifier = Modifier.weight(1f))
-                            Button("Update", main = true) { Updates.offer = null; scope.launch { Media.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" } }
+                            val quietNow = Updates.quiet(context)
+                            Words(
+                                if (updating.isNotEmpty()) updating
+                                else if (reopenNote.isNotEmpty()) reopenNote
+                                else "KuePhotos " + latest.name + " is ready." + if (quietNow) " Update now, or it goes on when you leave KuePhotos." else "",
+                                14, modifier = Modifier.weight(1f),
+                            )
+                            if (updating.isEmpty()) Button("Update", main = true) {
+                                if (!Updates.mayInstall(context)) {
+                                    Updates.openInstallPermission(context)
+                                } else if (!Updates.mayReopen(context) && !Updates.askedReopen(context)) {
+                                    // Once: Android's switch that lets KuePhotos open itself again after the update. Turned down, the
+                                    // update still goes on next tap, with a notice to open it.
+                                    Updates.markAskedReopen(context)
+                                    reopenNote = "Turn on \"Allow display over other apps\" so KuePhotos opens again by itself after updating, then come back and tap Update."
+                                    Updates.openReopenPermission(context)
+                                } else {
+                                    updating = "Putting version " + latest.name + " on…"
+                                    scope.launch {
+                                        val word = Updates.updateByHand(context) { updating = it }
+                                        if (Updates.offer == null) Updates.offer = latest.takeIf { !word.startsWith("Putting") }
+                                        updating = ""
+                                        if (!word.startsWith("Putting")) Media.told = word
+                                    }
+                                }
+                            }
                             Spacer(Modifier.width(8.dp))
-                            Button("Not now") { Updates.putOff = latest.code; Updates.offer = null }
+                            if (updating.isEmpty()) Button("Not now") { Updates.putOff = latest.code; Updates.offer = null }
                         }
                     }
                     if (screen in listOf(Screen.Photos, Screen.Albums, Screen.Favourites, Screen.Search)) Nav(screen) { screen = it }
