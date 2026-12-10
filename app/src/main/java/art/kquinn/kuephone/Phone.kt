@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v14, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v15, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -120,6 +120,9 @@ object Phone {
     var cardCountdown by mutableStateOf(true)
         private set
     var cardHours by mutableStateOf(true)
+        private set
+    /** A camera button on the Kue card. */
+    var cardCamera by mutableStateOf(true)
         private set
     /** The hours' chance of rain and wind shown (else behind the "Rain and wind" tab). */
     var cardHourDetail by mutableStateOf(false)
@@ -306,6 +309,7 @@ object Phone {
         cardMusic = p.getBoolean("cardMusic", true)
         cardCountdown = p.getBoolean("cardCountdown", true)
         cardHours = p.getBoolean("cardHours", true)
+        cardCamera = p.getBoolean("cardCamera", true)
         cardHourDetail = p.getBoolean("cardHourDetail", false)
         cardPerRow = p.getInt("cardPerRow", 8).coerceIn(4, 12)
         cardStatus = p.getBoolean("cardStatus", true)
@@ -423,6 +427,7 @@ object Phone {
             "music" -> cardMusic = on
             "countdown" -> cardCountdown = on
             "hours" -> cardHours = on
+            "camera" -> cardCamera = on
             "hourDetail" -> cardHourDetail = on
             "status" -> cardStatus = on
             "events" -> cardEvents = on

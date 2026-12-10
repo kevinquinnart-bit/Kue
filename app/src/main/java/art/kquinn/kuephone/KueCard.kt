@@ -41,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clipToBounds
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInRoot
@@ -75,7 +77,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v17, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v18, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -418,20 +420,28 @@ object KueCard {
                         }
                     }
                     // Steps, back down here (Kevin: "bring the step counter down from top"), thin ring.
-                    if (Phone.cardSteps) Row(
-                        Modifier.clip(RoundedCornerShape(10.dp)).cardTap("Steps") { if (!stepsAllowed(context)) Host.ask(Manifest.permission.ACTIVITY_RECOGNITION) },
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        StepsRing(steps, Modifier.size(34.dp))
-                        Words(
-                            when {
-                                !hasStepCounter(context) -> "This phone has no step counter"
-                                !stepsAllowed(context) -> "Steps: tap to allow"
-                                steps == null -> "Steps: counting from your next step"
-                                else -> "%,d steps of %,d".format(Locale.UK, steps, Phone.stepGoal)
-                            },
-                            13, K.Ink,
-                        )
+                    // Steps, and the camera button at the right (Kevin, 10 December 2026: "camera", marked in the space there).
+                    if (Phone.cardSteps || Phone.cardCamera) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (Phone.cardSteps) Row(
+                            Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).cardTap("Steps") { if (!stepsAllowed(context)) Host.ask(Manifest.permission.ACTIVITY_RECOGNITION) },
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            StepsRing(steps, Modifier.size(34.dp))
+                            Words(
+                                when {
+                                    !hasStepCounter(context) -> "This phone has no step counter"
+                                    !stepsAllowed(context) -> "Steps: tap to allow"
+                                    steps == null -> "Steps: counting from your next step"
+                                    else -> "%,d steps of %,d".format(Locale.UK, steps, Phone.stepGoal)
+                                },
+                                13, K.Ink,
+                            )
+                        } else Spacer(Modifier.weight(1f))
+                        if (Phone.cardCamera) Box(
+                            Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(K.Raised)
+                                .border(1.dp, K.Edge, androidx.compose.foundation.shape.CircleShape).cardTap("Camera") { openCamera(context) },
+                            contentAlignment = Alignment.Center,
+                        ) { KueSettings.Icon(CAMERA, 24.dp, K.Ink, 2f) }
                     }
                     val extras = buildList {
                         if (Phone.cardAlarm) nextAlarm(context)?.let { add("⏰ $it") }
@@ -472,9 +482,10 @@ object KueCard {
             // then the next row; with more apps than the rows hold at that, the rows share them out.
             val per = maxOf(Phone.cardPerRow, (items.size + Phone.cardAppRows - 1) / Phone.cardAppRows)
             val rows = ((items.size + per - 1) / per).coerceIn(1, Phone.cardAppRows)
-            // Icons at the size chosen (Kevin, 10 December 2026: shrunk to fit they went "tiny"); rows that don't all fit
-            // scroll up and down inside the card.
-            val icon = chosen
+            // Icons at the size chosen, made just small enough for both rows to show whole (with two rows and no scrolling,
+            // the second row was cut in half, 10 December 2026); never below 38 dp (at 26 they were "tiny").
+            val labelDp = if (Phone.labels) 24 else 0
+            val icon = if (constraints.hasBoundedHeight) minOf(chosen, (maxHeight.value / rows).toInt() - labelDp - 14).coerceAtLeast(38) else chosen
             for (r in 0 until rows) {
                 val row = items.drop(r * per).take(per)
                 if (row.isEmpty()) continue
@@ -543,7 +554,10 @@ object KueCard {
             // Apps with notifications, as their icons.
             // Tap an app's icon: its newest notification opens (or the app). Tap the rest of the line: the phone's
             // notifications come down (Kevin, 10 December 2026: "can the notifications be picked up from there").
+            // The icons take what room is left once the right-hand group (Bluetooth, Wi-Fi, signal, battery) has its own, so
+            // the battery never wraps (it did with seven icons, 10 December 2026).
             val noted = Dots.counts.filterValues { it > 0 }.keys.mapNotNull { pkg -> Apps.all.firstOrNull { it.pkg == pkg } }.take(7)
+            Row(Modifier.weight(1f).clipToBounds(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             for (e in noted) Box(
                 Modifier.clip(RoundedCornerShape(6.dp)).cardTap(e.label) {
                     val note = Dots.notes[e.pkg]?.firstOrNull()
@@ -551,11 +565,23 @@ object KueCard {
                 }.padding(2.dp),
             ) { AppIcon(e.key, 20.dp) }
             Spacer(Modifier.weight(1f).height(24.dp).cardTap("Notifications") { pullDownNotifications(context) })
+            }
             if (sig.bluetooth) KueSettings.Icon(BLUETOOTH, 16.dp, K.Ink, 2f)
             if (sig.wifi >= 0) Bars(sig.wifi, wifi = true)
             if (sig.mobile >= 0) Bars(sig.mobile, wifi = false)
-            if (Phone.cardBattery && level >= 0) Words((if (charging) "⚡" else "🔋") + level + "%", 15, K.Ink)
+            if (Phone.cardBattery && level >= 0) Text(
+                (if (charging) "⚡" else "🔋") + level + "%", color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
+            )
         }
+    }
+
+    private const val CAMERA = "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+
+    /** Opens the camera for a photo (or, failing that, any camera app). */
+    private fun openCamera(context: Context) {
+        val tries = listOf(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
+        for (i in tries) if (runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+        Ui.say("No camera app found")
     }
 
     private const val BLUETOOTH = "M7 7l10 10-5 4V3l5 4L7 17"
