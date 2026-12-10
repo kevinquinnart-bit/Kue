@@ -103,7 +103,7 @@ sealed class Sheet {
     data class AddWeb(val address: String = "") : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v14, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v15, 10 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -247,6 +247,19 @@ object Drags {
     }
 
     /** Which page (1 = first home page) and place an item is on now, for the report. */
+    /**
+     * Whether the Kue card is on the page showing. A page swiped away keeps the last place it was seen on screen, so
+     * without this a drop on page 2 landed in the card on page 1, which had been drawn there (Kevin, 10 December 2026:
+     * "Can't drag and drop apps to 2nd page again now").
+     */
+    private fun cardShowing(): Boolean {
+        val card = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID } ?: return false
+        return if (card.page == Layout.FEED_PAGE) Nav.onFeed else !Nav.onFeed && card.page == Nav.page
+    }
+
+    /** A home place counts only on the page showing (for the same reason); the dock and others always count. */
+    private fun onShowingPage(p: CellPlace): Boolean = p.spot == null || (!Nav.onFeed && p.spot.page == Nav.page)
+
     private fun placeOf(id: String): String {
         val w = Store.layout.where(id) ?: return "nowhere"
         if (w.first == Zone.DOCK) return "dock place " + (w.second + 1)
@@ -261,7 +274,7 @@ object Drags {
     fun drop() {
         val d = now ?: return
         val before = placeOf(d.item.id)
-        val under = cells.entries.firstOrNull { it.value.bounds.contains(d.at) }?.let { (k, v) ->
+        val under = cells.entries.firstOrNull { onShowingPage(it.value) && it.value.bounds.contains(d.at) }?.let { (k, v) ->
             (if (k.startsWith("slot:") || k.startsWith("dslot:")) "empty place" else "an icon") + " " +
                 (v.spot?.let { s -> "page " + (s.page + 1) + " row " + (s.row + 1) + " column " + (s.col + 1) } ?: (v.zone.toString() + " " + v.index))
         } ?: if (dockArea.contains(d.at)) "the dock, no cell" else if (homeArea.contains(d.at)) "the page, no cell" else "outside"
@@ -297,7 +310,7 @@ object Drags {
         if (d.fromDrawer) Nav.drawer = false
         // Let go over the Kue card's rows of apps: into the card, before the one under the finger (Kevin, 10 December
         // 2026: "I can't drag and drop any apps into the desktop now", with the card filling page 1).
-        if (Phone.cardApps && cardArea.contains(at)) {
+        if (Phone.cardApps && cardShowing() && cardArea.contains(at)) {
             val group = if (!d.fromDrawer && Pick.on && id in Pick.ids) Pick.ids.toList() else listOf(id)
             val before = cardCells.entries.firstOrNull { it.key !in group && it.value.contains(at) }?.key
             Store.update { l -> group.fold(l) { acc, g -> acc.intoCard(g, if (g == id) newItem else null, before) } }
@@ -307,7 +320,7 @@ object Drags {
         // A ticked one dragged: every ticked app and folder goes there together.
         if (!d.fromDrawer && Pick.on && id in Pick.ids) {
             val group = Pick.ids.toList()
-            val spot = cells.entries.firstOrNull { it.key !in group && it.value.bounds.contains(at) }?.value
+            val spot = cells.entries.firstOrNull { it.key !in group && onShowingPage(it.value) && it.value.bounds.contains(at) }?.value
             val g = Store.grid
             when {
                 spot?.spot != null && g != null -> Store.update { it.moveGroupTo(group, spot.spot, g) }
@@ -321,7 +334,7 @@ object Drags {
             Pick.done()
             return
         }
-        val hit = cells.entries.firstOrNull { it.value.bounds.contains(at) }
+        val hit = cells.entries.firstOrNull { onShowingPage(it.value) && it.value.bounds.contains(at) }
         if (hit != null) {
             val (targetId, place) = hit
             if (targetId == id) return
