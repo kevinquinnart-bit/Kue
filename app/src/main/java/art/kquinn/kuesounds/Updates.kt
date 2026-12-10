@@ -350,7 +350,8 @@ class UpdateReceiver : android.content.BroadcastReceiver() {
 /**
  * After an update pressed by hand: KueSounds closes while it goes on, then opens again by itself when "Display over
  * other apps" is allowed; without it, a notice says it is on and a tap opens KueSounds (Kevin, 25 November 2026). Only
- * within 10 minutes of Update, so an update put on after KueSounds was left doesn't open it.
+ * within 10 minutes of Update, so an update put on after KueSounds was left doesn't open it. Every update, including
+ * one that went on by itself, gives the "KueSounds … is on" notice (10 December 2026).
  */
 object Reopen {
     private const val WITHIN_MS = 10 * 60_000L
@@ -365,17 +366,19 @@ object Reopen {
         val at = prefs.getLong("at", 0L)
         val name = prefs.getString("name", null) ?: BuildConfig.VERSION_NAME
         if (BuildConfig.VERSION_CODE >= prefs.getInt("build", 0)) prefs.edit().clear().apply()
-        if (at == 0L || System.currentTimeMillis() - at > WITHIN_MS) return
-        // Opened again by itself where Android allows it: with "Display over other apps" on, an app may open its screen
-        // from behind (Android's own list of exceptions). Otherwise the notice below, a tap away (Kevin, 1 December 2026:
-        // "auto open the app again once install completed").
-        if (Updates.mayReopen(context)) {
+        val byHand = at != 0L && System.currentTimeMillis() - at <= WITHIN_MS
+        // After Update pressed: opened again by itself where Android allows it: with "Display over other apps" on, an
+        // app may open its screen from behind (Android's own list of exceptions) (Kevin, 1 December 2026: "auto open
+        // the app again once install completed").
+        if (byHand && Updates.mayReopen(context)) {
             val opened = runCatching {
                 context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
             }
-            if (opened.isSuccess) return
-            Scanner.note("update on, but KueSounds couldn't open itself again: " + opened.exceptionOrNull()?.message)
+            if (opened.isFailure) Scanner.note("update on, but KueSounds couldn't open itself again: " + opened.exceptionOrNull()?.message)
         }
+        // Every update gives the notice, including the ones that went on by themselves, the same in every Kue app
+        // (Kevin, 10 December 2026: "They should give the notify too" ... "Have them perform all the same way").
+        val shown = if (byHand) name else BuildConfig.VERSION_NAME
         val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(android.app.NotificationChannel("updates", "Updates", android.app.NotificationManager.IMPORTANCE_HIGH))
@@ -391,11 +394,12 @@ object Reopen {
             .setLargeIcon(androidx.core.content.ContextCompat.getDrawable(context, R.drawable.kue_app_sounds)?.toBitmap(192, 192))
             .setColor(0xFFFFD23F.toInt())
             .addAction(R.drawable.kue_status, "Open", open)
-            .setContentTitle("KueSounds " + name + " is on")
+            .setContentTitle("KueSounds " + shown + " is on")
             .setContentText("Tap to open KueSounds.")
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setTimeoutAfter(WITHIN_MS)
+            // After Update pressed it goes after 10 minutes; after an update that went on by itself it stays until seen.
+            .setTimeoutAfter(if (byHand) WITHIN_MS else 0L)
             .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
             .build()
         runCatching { manager.notify(4242, notice) }.onFailure { Scanner.note("update on, but the notice couldn't show: " + it.message) }

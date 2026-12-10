@@ -146,6 +146,17 @@ class MainActivity : ComponentActivity() {
         Backup.init(this)
         SpotifyLink.init(this)
         takeShared(intent)
+        // Asked once on first open, the same in every Kue app, so the "KueSounds … is on" update notice can show
+        // (Kevin, 10 December 2026: "Have them perform all the same way"). Shares "asked" with the other asks.
+        run {
+            val prefs = getSharedPreferences("notices", MODE_PRIVATE)
+            if (android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false) &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                prefs.edit().putBoolean("asked", true).apply()
+                noticesPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
         Playing.connect(this)
         // The player in the pull-down while music plays (Kevin, 30 November 2026: "we need a notification ... to say
         // playing"). Android 13 and later show it only once notifications are allowed, and KueSounds only asked from
