@@ -208,5 +208,26 @@ class LayoutTest {
         assertEquals(listOf("g", "app:b", "p", "app:c"), g.home.map { it.id })
         assertTrue(g.dock.isEmpty())
     }
+
+    @Test
+    fun appsStayWhereTheyArePut() {
+        val l = Layout(home = apps("a", "b", "c", "d"), dock = apps("e"))
+        // b dragged to an empty place two along after d: its old place stays empty, nothing slides left.
+        val m = l.placeAt("app:b", 4, pad = 2)
+        assertEquals(listOf("app:a", "gap", "app:c", "app:d", "gap", "gap", "app:b"), m.home.map { if (it is Gap) "gap" else it.id })
+        // Dropped into an empty place: it fills it.
+        val gapAt = m.home.indexOfFirst { it is Gap }
+        val n = m.placeAt("app:e", gapAt)
+        assertEquals(listOf("app:a", "app:e", "app:c", "app:d", "gap", "gap", "app:b"), n.home.map { if (it is Gap) "gap" else it.id })
+        assertTrue(n.dock.isEmpty())
+        // The last one moved away: the empty places left at the end go.
+        val o = n.placeAt("app:b", 0)
+        assertEquals(listOf("app:b", "app:a", "app:e", "app:c", "app:d"), o.home.map { it.id })
+        // Empty places are saved and read back.
+        assertEquals(m, Layout.fromJson(m.toJson()))
+        // Before a page mark, empty places with nothing after them go too.
+        val p = Layout(home = listOf(AppItem("a"), Gap("g1"), PageBreak("p"), AppItem("b"))).trimGaps()
+        assertEquals(listOf("app:a", "p", "app:b"), p.home.map { it.id })
+    }
 }
 

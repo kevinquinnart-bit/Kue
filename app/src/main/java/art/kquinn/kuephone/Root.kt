@@ -100,7 +100,7 @@ sealed class Sheet {
     data class AddWeb(val address: String = "") : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v6, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v7, 10 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -137,7 +137,8 @@ object Nav {
 }
 
 /** A cell's place, for working out where a dragged icon lands. */
-data class CellPlace(val zone: Zone, val index: Int, val bounds: Rect)
+/** A place an icon can be dropped: an app or folder, an empty place ([gap]), or an empty cell [pad] places after the page's last. */
+data class CellPlace(val zone: Zone, val index: Int, val bounds: Rect, val pad: Int = 0, val gap: Boolean = false)
 
 /**
  * One icon being dragged: what it is, whether it came out of All apps (or out of the open folder [folderId]), and where
@@ -265,6 +266,11 @@ object Drags {
         if (hit != null) {
             val (targetId, place) = hit
             if (targetId == id) return
+            // An empty place or empty cell on a page: it goes exactly there, and nothing else moves.
+            if (place.zone == Zone.HOME && (place.gap || place.pad > 0 || targetId.startsWith("slot:"))) {
+                Store.update { it.placeAt(id, place.index, place.pad, newItem) }
+                return
+            }
             val b = place.bounds
             val middle = Rect(b.left + b.width * 0.22f, b.top + b.height * 0.12f, b.right - b.width * 0.22f, b.bottom - b.height * 0.25f)
             if (d.item is AppItem && middle.contains(at)) {
@@ -272,19 +278,19 @@ object Drags {
                 return
             }
             var index = place.index + if (at.x > b.center.x) 1 else 0
+            if (place.zone == Zone.HOME) {
+                // Onto an app or folder: it goes in beside it; where it came from stays empty.
+                Store.update { it.placeAt(id, index, 0, newItem) }
+                return
+            }
             val from = Store.layout.where(id)
             if (from != null && from.first == place.zone && from.second < index) index -= 1
-            Store.update { it.move(id, place.zone, index, newItem, Phone.dockMax) }
+            Store.update { it.moveToDock(id, index, newItem, Phone.dockMax) }
             return
         }
         when {
-            dockArea.contains(at) -> Store.update { it.move(id, Zone.DOCK, Int.MAX_VALUE, newItem, Phone.dockMax) }
-            homeArea.contains(at) -> {
-                var index = pageEnd
-                val from = Store.layout.where(id)
-                if (from != null && from.first == Zone.HOME && from.second < index) index -= 1
-                Store.update { it.move(id, Zone.HOME, index, newItem, Phone.dockMax) }
-            }
+            dockArea.contains(at) -> Store.update { it.moveToDock(id, Int.MAX_VALUE, newItem, Phone.dockMax) }
+            homeArea.contains(at) -> Store.update { it.placeAt(id, pageEnd, 0, newItem) }
         }
     }
 }
@@ -598,7 +604,7 @@ object Ui {
             when (val item = d.item) {
                 is AppItem -> AppIcon(item.key, size)
                 is FolderItem -> FolderIcon(item, size)
-                is PageBreak -> {}
+                is PageBreak, is Gap -> {}
             }
             if (many > 1) Box(
                 Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-8).dp).size(24.dp).clip(CircleShape).background(K.Accent),

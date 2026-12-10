@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v7, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * The home screen (v8, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
  * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
  * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -222,12 +222,10 @@ object Home {
                             if (onPage.isNotEmpty()) WidgetArea(onPage)
                             Spacer(Modifier.height(8.dp))
                             val range = pages.getOrNull(p)?.range
-                            if (range != null && !range.isEmpty()) {
+                            if (range != null) {
                                 val from = range.first.coerceIn(0, layout.home.size)
-                                val to = (range.last + 1).coerceIn(from, layout.home.size)
-                                Grid(layout.home.subList(from, to), Zone.HOME, columns, Phone.labels, startIndex = from, cellH = cellH, fit = Phone.rows > 0)
-                            } else if (p > 0 && onPage.isEmpty()) {
-                                Words("An empty page. Drag apps or folders here, or hold an empty spot and tap Remove page.", 13, K.Soft, modifier = Modifier.padding(24.dp))
+                                val to = if (range.isEmpty()) from else (range.last + 1).coerceIn(from, layout.home.size)
+                                Grid(layout.home.subList(from, to), Zone.HOME, columns, Phone.labels, startIndex = from, cellH = cellH, fit = Phone.rows > 0, slots = capacity(p))
                             }
                         }
                     }
@@ -346,17 +344,38 @@ object Home {
 
     /** Apps and folders in rows of [columns], each with its place on the home screen recorded for dragging. */
     @Composable
-    fun Grid(items: List<Item>, zone: Zone, columns: Int, labels: Boolean, startIndex: Int = 0, cellH: Dp = cellHeight(), fit: Boolean = false) {
+    fun Grid(
+        items: List<Item>, zone: Zone, columns: Int, labels: Boolean, startIndex: Int = 0, cellH: Dp = cellHeight(), fit: Boolean = false,
+        slots: Int = 0,
+    ) {
+        // The page's empty cells after its last app or folder, up to [slots] cells in all: each takes a dropped icon
+        // exactly there (Kevin, 10 December 2026: icons "snapping back to an order to left").
+        val cells: List<Item?> = items + List((slots - items.size).coerceAtLeast(0)) { null }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (fit) 0.dp else ROW_GAP)) {
-            items.chunked(columns).forEachIndexed { r, row ->
+            cells.chunked(columns).forEachIndexed { r, row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEachIndexed { c, item ->
-                        key(item.id) { Cell(item, zone, startIndex + r * columns + c, labels, Modifier.weight(1f).height(cellH), fitHeight = if (fit) cellH else null) }
+                        val n = r * columns + c
+                        if (item != null) key(item.id) { Cell(item, zone, startIndex + n, labels, Modifier.weight(1f).height(cellH), fitHeight = if (fit) cellH else null) }
+                        else key("slot:" + (startIndex + items.size) + ":" + (n - items.size)) {
+                            EmptyCell(startIndex + items.size, n - items.size, Modifier.weight(1f).height(cellH))
+                        }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
+    }
+
+    /** An empty cell on a page: nothing drawn (an outline while something is dragged), but it takes a dropped icon. */
+    @Composable
+    private fun EmptyCell(at: Int, pad: Int, modifier: Modifier) {
+        val id = "slot:$at:$pad"
+        DisposableEffect(id) { onDispose { Drags.cells.remove(id) } }
+        Box(
+            modifier.onGloballyPositioned { Drags.cells[id] = CellPlace(Zone.HOME, at, it.boundsInRoot(), pad = pad) }
+                .padding(6.dp).then(if (Drags.now != null) Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
+        )
     }
 
     /** What is playing, with back, play or pause, and skip. Tap the words to open the app. */
@@ -477,10 +496,18 @@ object Home {
         val dragging = Drags.now?.item?.id == item.id && !fromDrawer
         if (zone != null) DisposableEffect(item.id) { onDispose { Drags.cells.remove(item.id) } }
         if (item is PageBreak) return
+        // An empty place: nothing drawn (an outline while something is dragged), but an icon can be dropped into it.
+        if (item is Gap) {
+            Box(
+                modifier.then(if (zone != null) Modifier.onGloballyPositioned { Drags.cells[item.id] = CellPlace(zone, index, it.boundsInRoot(), gap = true) } else Modifier)
+                    .padding(6.dp).then(if (Drags.now != null) Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
+            )
+            return
+        }
         val label = when (item) {
             is AppItem -> Apps.labelOf(item.key)
             is FolderItem -> item.name
-            is PageBreak -> ""
+            is PageBreak, is Gap -> ""
         }
         // Inside an open folder an app can be dragged too: to change the order, or out of the folder.
         if (inFolder != null && item is AppItem) DisposableEffect(item.key) { onDispose { Drags.folderCells.remove(item.key) } }
@@ -511,7 +538,7 @@ object Home {
                         Nav.sheet = when (item) {
                             is AppItem -> Sheet.AppMenu(item.key, inFolder, fromDrawer)
                             is FolderItem -> Sheet.FolderMenu(item.id)
-                            is PageBreak -> null
+                            is PageBreak, is Gap -> null
                         }
                     },
                     onDragStart = when {
@@ -531,7 +558,7 @@ object Home {
                 when (item) {
                     is AppItem -> AppIcon(item.key, size)
                     is FolderItem -> FolderIcon(item, size)
-                    is PageBreak -> {}
+                    is PageBreak, is Gap -> {}
                 }
                 val count = if (!Phone.dots) 0 else item.keysIn().sumOf { countFor(it) }
                 if (count > 0) Badge(count, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp))

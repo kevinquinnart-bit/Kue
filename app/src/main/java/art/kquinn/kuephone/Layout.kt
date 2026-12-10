@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v6, 10 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v7, 10 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -42,11 +42,19 @@ data class FolderItem(
 /** Where a new home screen page starts (Kevin, 10 December 2026: "a way to add more pages"). Never drawn. */
 data class PageBreak(override val id: String) : Item()
 
+/**
+ * An empty place on the home screen (Kevin, 10 December 2026: "icons and folders are snapping back to an order to left
+ * when being dragged and relocated"). Left where an app or folder was dragged from, and put before one dropped further
+ * along a page, so everything stays where it was put. Drawn as an empty cell.
+ */
+data class Gap(override val id: String) : Item()
+
 /** The app keys an item holds: one for an app, a folder's apps, none for a page break. */
 fun Item.keysIn(): List<String> = when (this) {
     is AppItem -> listOf(key)
     is FolderItem -> apps
     is PageBreak -> emptyList()
+    is Gap -> emptyList()
 }
 
 /**
@@ -93,6 +101,7 @@ data class Layout(
                         when (x.optString("t")) {
                             "app" -> AppItem(x.getString("k"))
                             "page" -> PageBreak(x.getString("id"))
+                            "gap" -> Gap(x.getString("id"))
                             "folder" -> {
                                 val apps = x.optJSONArray("a") ?: JSONArray()
                                 FolderItem(
@@ -125,6 +134,7 @@ data class Layout(
             is FolderItem -> JSONObject().put("t", "folder").put("id", item.id).put("n", item.name).put("a", JSONArray(item.apps))
                 .put("c", item.colour).put("l", item.look).put("cv", item.cover).put("sm", item.smart).put("out", JSONArray(item.out))
             is PageBreak -> JSONObject().put("t", "page").put("id", item.id)
+            is Gap -> JSONObject().put("t", "gap").put("id", item.id)
         }
     }
 
@@ -206,13 +216,13 @@ data class Layout(
         return when (target) {
             is FolderItem -> {
                 val inside = if (dragged.key in target.apps) target.apps else target.apps + dragged.key
-                replace(targetId, target.copy(apps = inside)).remove(dragId)
+                replace(targetId, target.copy(apps = inside)).leaveGap(dragId)
             }
             is AppItem -> {
                 val made = FolderItem(folderId, "Folder", listOf(target.key, dragged.key))
-                replace(targetId, made).remove(dragId)
+                replace(targetId, made).leaveGap(dragId)
             }
-            is PageBreak -> this
+            is PageBreak, is Gap -> this
         }
     }
 
@@ -284,6 +294,7 @@ data class Layout(
                     is AppItem -> if (it.key == key) null else it
                     is FolderItem -> if (key in it.apps) it.copy(apps = it.apps - key).leaving(key) else it
                     is PageBreak -> it
+                    is Gap -> it
                 }
             }
         }
@@ -313,6 +324,7 @@ data class Layout(
                     is AppItem -> if (it.key in installed) it else null
                     is FolderItem -> it.copy(apps = it.apps.filter { k -> k in installed })
                     is PageBreak -> it
+                    is Gap -> it
                 }
             }
         }
@@ -348,6 +360,7 @@ data class Layout(
                     is AppItem -> if (it.key == key) null else it
                     is FolderItem -> if (it.id == folderId || key !in it.apps) it else it.copy(apps = it.apps - key).leaving(key)
                     is PageBreak -> it
+                    is Gap -> it
                 }
             }
         }
@@ -382,6 +395,56 @@ data class Layout(
         return copy(widgets = rest)
     }
 
+    // ---- Places on the page ----------------------------------------------------------------------------------------
+
+    /** Takes [id] off: on the home screen an empty place is left (so nothing after it moves); in the dock it just goes. */
+    fun leaveGap(id: String, gapId: String = newGap()): Layout {
+        val i = home.indexOfFirst { it.id == id }
+        if (i < 0) return remove(id)
+        return copy(home = home.toMutableList().also { it[i] = Gap(gapId) }).trimGaps()
+    }
+
+    /**
+     * Puts [id] (or [newItem], dragged out of All apps) at place [at] in the home list, after [pad] empty places: an
+     * empty place there is filled; otherwise it goes in before what is there. Where it came from on the home screen is
+     * left empty, so nothing else on the page moves.
+     */
+    fun placeAt(id: String, at: Int, pad: Int = 0, newItem: Item? = null): Layout {
+        val from = where(id)
+        val moving = from?.let { list(it.first)[it.second] } ?: newItem ?: return this
+        if (from == null && moving is AppItem && contains(moving.key)) return this
+        val h = home.toMutableList()
+        var d = dock
+        if (from != null) {
+            if (from.first == Zone.HOME) h[from.second] = Gap(newGap()) else d = dock.filterIndexed { i, _ -> i != from.second }
+        }
+        var i = at.coerceIn(0, h.size)
+        repeat(pad.coerceAtLeast(0)) { h.add(i, Gap(newGap())); i++ }
+        if (i < h.size && h[i] is Gap) h[i] = moving else h.add(i, moving)
+        return copy(home = h, dock = d).trimGaps()
+    }
+
+    /** Into the dock; an app or folder taken from the home screen leaves an empty place there. */
+    fun moveToDock(id: String, index: Int, newItem: Item? = null, dockMax: Int = DOCK_MAX): Layout {
+        val from = where(id)
+        val next = move(id, Zone.DOCK, index, newItem, dockMax)
+        if (from?.first != Zone.HOME || next.home.size >= home.size) return next
+        val h = next.home.toMutableList()
+        h.add(from.second.coerceIn(0, h.size), Gap(newGap()))
+        return next.copy(home = h).trimGaps()
+    }
+
+    /** Empty places with nothing after them on their page (before a page mark, or at the very end) go. */
+    fun trimGaps(): Layout {
+        val h = home.toMutableList()
+        var i = h.size - 1
+        while (i >= 0) {
+            if (h[i] is Gap && (i == h.size - 1 || h[i + 1] is PageBreak)) h.removeAt(i)
+            i--
+        }
+        return if (h.size == home.size) this else copy(home = h)
+    }
+
     // ---- Moving several at once ----------------------------------------------------------------------------------
 
     /**
@@ -390,7 +453,7 @@ data class Layout(
      */
     fun moveGroup(ids: Collection<String>, zone: Zone, index: Int, dockMax: Int = DOCK_MAX): Layout {
         val set = ids.toSet()
-        val moving = (home + dock).filter { it.id in set && it !is PageBreak }
+        val moving = (home + dock).filter { it.id in set && it !is PageBreak && it !is Gap }
         if (moving.isEmpty()) return this
         val now = list(zone)
         val before = now.take(index.coerceIn(0, now.size)).count { it.id in set }
@@ -595,3 +658,6 @@ object Alphabet {
 
 /** A Smart Folder remembers an app taken out of it, so it isn't put back by itself. */
 fun FolderItem.leaving(key: String): FolderItem = if (smart.isEmpty() || key in out) this else copy(out = out + key)
+
+/** A new empty place's own id. */
+fun newGap(): String = "gap:" + java.util.UUID.randomUUID().toString().take(12)

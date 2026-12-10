@@ -45,7 +45,7 @@ data class AppEntry(
 )
 
 /**
- * Every app on the phone that has an icon to open (v3, 10 December 2026), read through Android's own launcher service
+ * Every app on the phone that has an icon to open (v4, 10 December 2026), read through Android's own launcher service
  * (LauncherApps), the work profile included. Kept fresh as apps are put on, taken off or updated.
  */
 object Apps {
@@ -86,7 +86,7 @@ object Apps {
                 val serial = um.getSerialNumberForUser(user)
                 val acts = runCatching { la.getActivityList(null, user) }.getOrDefault(emptyList())
                 for (a in acts) {
-                    if (a.componentName.packageName == app.packageName) continue
+                    // KuePhone lists itself too (Kevin, 10 December 2026: "I can't find KuePhone app"); tapped, it opens its Settings.
                     val key = keyOf(a.componentName, user, serial, user == me)
                     found[key] = a
                     val ai = a.applicationInfo
@@ -158,7 +158,8 @@ object Apps {
         val name = labelOf(key)
         val go = {
             Phone.opened(key)
-            if (Pins.isPin(key)) Pins.open(context, key, from)
+            if (byKey[key]?.pkg == context.packageName) { Nav.drawer = false; Nav.sheet = null; Nav.settings = true }
+            else if (Pins.isPin(key)) Pins.open(context, key, from)
             else byKey[key]?.let { e ->
                 // Reduce motion: the app opens without growing out of its icon.
                 val opts = if (!Phone.reduceMotion && view != null && from != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
