@@ -96,9 +96,11 @@ sealed class Sheet {
     data class ProfileEdit(val name: String) : Sheet()
     /** Apps whose notification dots are off. */
     data object NoDots : Sheet()
+    /** Putting a website on the home screen ([address] filled in when it came from search). */
+    data class AddWeb(val address: String = "") : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v5, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v6, 10 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)

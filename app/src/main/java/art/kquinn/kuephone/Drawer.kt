@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v4, 10 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v5, 10 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -228,6 +228,12 @@ object Drawer {
                             act?.let { a ->
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "act") {
                                     DoRow(PhoneIcons.GESTURE, Ask.describe(a), K.Accent) { doIt(context, a, close) }
+                                }
+                            }
+                            // A web address typed: put that site on the home screen.
+                            if (' ' !in typed && '.' in typed && typed.length > 4 && sum == null && results.isEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "addweb") {
+                                    DoRow(KueSettings.Icons.WEB, "Put $typed on the home screen", K.KueBlue) { close(); Nav.sheet = Sheet.AddWeb(typed) }
                                 }
                             }
                             for (st in settingsFound) item(span = { GridItemSpan(maxLineSpan) }, key = "set" + st.name) {

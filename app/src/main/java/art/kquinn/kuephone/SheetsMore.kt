@@ -43,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The newer sheets (v4, 10 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
+ * The newer sheets (v5, 10 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
  * gestures, sorting every app into folders, and icon packs and shapes.
  */
 object More {
@@ -546,4 +546,42 @@ object More {
             }
         }
     }
+
+    /**
+     * A website on the home screen: its address and (if wanted) its name. Shortcuts another home screen app made (such as
+     * Microsoft Launcher's) can't be read by KuePhone: Android keeps each home screen's to itself.
+     */
+    @Composable
+    fun AddWeb(start: String) {
+        val context = LocalContext.current
+        var address by remember(start) { mutableStateOf(start) }
+        var name by remember { mutableStateOf("") }
+        @Composable
+        fun field(value: String, hint: String, onChange: (String) -> Unit) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(14.dp)).background(K.Raised).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Words(hint, 15, K.Soft)
+                BasicTextField(
+                    value = value, onValueChange = onChange, singleLine = true,
+                    textStyle = TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins), cursorBrush = SolidColor(K.Accent),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Sheets.Frame("Website on the home screen") {
+            field(address, "Address, such as bbc.co.uk/sport") { address = it }
+            field(name, "Name (optional)") { name = it }
+            Button("Put it on the home screen", main = true, modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.PLUS) {
+                val key = Pins.addWeb(context, address, name)
+                if (key == null) Ui.say("That doesn't look like a web address")
+                else {
+                    Store.update { it.addApp(key) }
+                    Ui.say(Pins.label(key) + " is on your home screen")
+                    Nav.home()
+                }
+            }
+            Words("It opens in your search browser (Settings › KuePhone › Search). Its picture comes from the site.", 12, K.Soft)
+            Words("Websites saved on Microsoft Launcher can't be brought over: Android keeps each home screen's shortcuts to itself. Add them here, or in Chrome with ⋮ › Add to home screen. Web apps installed from Chrome are already in All apps.", 12, K.Soft)
+        }
+    }
 }
+

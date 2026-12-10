@@ -20,7 +20,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Shortcuts on the home screen (v1, 9 December 2026): web pages put there from Chrome ("Add to home screen"), and an
+ * Shortcuts on the home screen (v2, 10 December 2026): web pages put there from Chrome ("Add to home screen"), and an
  * app's own shortcuts the person pinned from its hold menu. Each is kept as a key "pin:<app>:<id>" so it can sit in the
  * grid, the dock and folders like any app. Its name and picture are kept too, so it still shows if Android stops
  * handing over shortcuts (when KuePhone isn't the chosen home screen).
@@ -50,6 +50,37 @@ object Pins {
     }
 
     fun isPin(key: String) = key.startsWith("pin:")
+    fun isWeb(key: String) = key.startsWith("pin:web:")
+
+    /**
+     * A website of the person's own choosing, put on the home screen from KuePhone itself (Kevin, 10 December 2026: "Can
+     * we pull web apps too to desktop"): kept as "pin:web:<address>" with its name; the site's own picture is fetched
+     * out of sight. Gives back its key.
+     */
+    fun addWeb(context: Context, address: String, name: String): String? {
+        val a = address.trim()
+        if (a.isEmpty() || ' ' in a || '.' !in a) return null
+        val url = if (a.startsWith("http://") || a.startsWith("https://")) a else "https://$a"
+        val key = "pin:web:$url"
+        val host = runCatching { android.net.Uri.parse(url).host }.getOrNull()?.removePrefix("www.") ?: url
+        val label = name.trim().ifEmpty { host.substringBefore('.').replaceFirstChar { it.uppercase() } }
+        pins = pins + (key to Pin("web", url, label, -1L))
+        save()
+        val app = context.applicationContext
+        Thread({
+            runCatching {
+                val req = okhttp3.Request.Builder().url("https://www.google.com/s2/favicons?sz=128&domain_url=" + android.net.Uri.encode(url)).build()
+                Net.http.newCall(req).execute().use { r ->
+                    val bytes = r.body.bytes()
+                    val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    if (b != null) file(app, key).outputStream().use { Bitmap.createScaledBitmap(b, 192, 192, true).compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
+                android.os.Handler(android.os.Looper.getMainLooper()).post { Apps.redrawIcons() }
+            }.onFailure { Report.note("website picture: " + it.message) }
+        }, "web-icon").start()
+        Report.note("website added: $host")
+        return key
+    }
     fun keys(): Set<String> = pins.keys
     fun label(key: String): String? = pins[key]?.label
 
@@ -86,6 +117,13 @@ object Pins {
 
     fun open(context: Context, key: String, from: Rect?) {
         val p = pins[key] ?: return
+        // A website added in KuePhone: opened in the chosen browser (Settings › Search browser), else the phone's own.
+        if (p.pkg == "web") {
+            val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.id)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            Phone.searchBrowser?.let { i.setPackage(it) }
+            if (runCatching { context.startActivity(i) }.isFailure) runCatching { context.startActivity(i.setPackage(null)) }.onFailure { Ui.say("No browser could open " + p.label) }
+            return
+        }
         val um = context.getSystemService(UserManager::class.java)
         val user = um.getUserForSerialNumber(p.serial) ?: Process.myUserHandle()
         runCatching { context.getSystemService(LauncherApps::class.java).startShortcut(p.pkg, p.id, from, null, user) }

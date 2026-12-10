@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v4, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v5, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -128,6 +128,7 @@ object Sheets {
                     Sheet.ProfileAdd -> More.ProfileAdd()
                     is Sheet.ProfileEdit -> More.ProfileEdit(s.name)
                     Sheet.NoDots -> More.NoDots()
+                    is Sheet.AddWeb -> More.AddWeb(s.address)
                     null -> {}
                 }
             }
@@ -463,6 +464,7 @@ object Sheets {
                     runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 },
                 Tile(PhoneIcons.SORT_FOLDERS, "Sort apps") { Nav.sheet = Sheet.SortAsk },
+                Tile(KueSettings.Icons.WEB, "Website") { Nav.sheet = Sheet.AddWeb() },
                 Tile(PhoneIcons.HOME_ADD, if (Phone.profiles.size > 1) Phone.activeProfile else "Profiles") { Nav.sheet = Sheet.ProfilePick },
                 Tile(KueSettings.Icons.PLUS, "Add page") {
                     Store.update { it.addPage(Store.newId()) }

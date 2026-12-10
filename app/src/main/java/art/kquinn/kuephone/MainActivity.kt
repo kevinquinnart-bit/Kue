@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v5, 10 December 2026), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v6, 10 December 2026), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
         // The wallpaper shows through, with light writing in the status and navigation bars.
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         Report.init(this)
+        CrashLog.install(this)
         KueSettings.init(this)
         Phone.init(this)
         Pins.init(this)
