@@ -92,6 +92,17 @@ object PhoneIcons {
     const val HOME_ADD = "M4 11l8-7 8 7M6 9.5V20h5M18 9.5V13M17 16v6M14 19h6"
     const val APART = "M4 4h6v6H4zM14 14h6v6h-6zM14 4h6v6h-6zM4 14h6v6H4z"
     const val APPS = "M5 5h2v2H5zM11 5h2v2h-2zM17 5h2v2h-2zM5 11h2v2H5zM11 11h2v2h-2zM17 11h2v2h-2zM5 17h2v2H5zM11 17h2v2h-2zM17 17h2v2h-2z"
+    const val PAUSE = "M8 5v14M16 5v14"
+    const val SORT_FOLDERS = "M3.5 6.5h6l2 2h9v10h-17zM8 13h8M8 16h5"
+    const val PALETTE = "M12 3a9 9 0 0 0 0 18c1.2 0 2-.8 2-2 0-.6-.3-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3c2.6 0 4.7-2.1 4.7-4.7C22 6.1 17.5 3 12 3zM7.5 12a1.3 1.3 0 1 0 0-.01M10 8a1.3 1.3 0 1 0 0-.01M15 8a1.3 1.3 0 1 0 0-.01"
+    const val UNDO = "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"
+    const val UNLOCK = "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2"
+    const val GESTURE = "M9 11V5.5a1.5 1.5 0 0 1 3 0V11M12 10V4.5a1.5 1.5 0 0 1 3 0V11M15 10.5V6a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 13.5a1.5 1.5 0 0 1 2.4-1.8L9 15"
+    const val PIN = "M9 4h6l-1 6 3 3H7l3-3zM12 13v7"
+    const val CLEAR = "M6.5 6.5l11 11M17.5 6.5l-11 11"
+    const val CONTACT = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0"
+    const val MESSAGE = "M4 5h16v11H9l-5 4z"
+    const val CALL = "M6.6 3.5l2.8.3 1.3 4-2 1.6a12 12 0 0 0 6 6l1.6-2 4 1.3.3 2.8c0 1.2-1 2-2.2 2A17.6 17.6 0 0 1 4.5 5.7c0-1.2.9-2.2 2.1-2.2z"
 }
 
 /** Words, never cut short with "…" (every Kue app). */

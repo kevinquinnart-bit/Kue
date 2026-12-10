@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v1, 9 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v2, 9 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -21,8 +21,19 @@ data class AppItem(val key: String) : Item() {
     override val id: String get() = "app:$key"
 }
 
-/** A folder: its own id, the name the person gave it, and its apps in order. */
-data class FolderItem(override val id: String, val name: String, val apps: List<String>) : Item()
+/**
+ * A folder: its own id, the name the person gave it, and its apps in order. [colour] is its background (0: the
+ * standard dark), [look] how its icon is drawn (0: four apps, 1: nine apps, 2: the first app large), and [cover] makes
+ * a tap open the first app while a swipe up opens the folder (Action Launcher's "Covers").
+ */
+data class FolderItem(
+    override val id: String,
+    val name: String,
+    val apps: List<String>,
+    val colour: Long = 0L,
+    val look: Int = 0,
+    val cover: Boolean = false,
+) : Item()
 
 /** An Android widget: Android's own number for it, and how tall it is drawn. */
 data class WidgetSlot(val widgetId: Int, val heightDp: Int)
@@ -34,6 +45,8 @@ data class Layout(
     val widgets: List<WidgetSlot> = emptyList(),
     val home: List<Item> = emptyList(),
     val dock: List<Item> = emptyList(),
+    /** Pop-up widgets: an app's key and the widget that rises when its icon is swiped up (Action Launcher's "Shutters"). */
+    val shutters: Map<String, Int> = emptyMap(),
 ) {
     companion object {
         /** The dock holds five, as on Kevin's phone. */
@@ -55,17 +68,22 @@ data class Layout(
                             "app" -> AppItem(x.getString("k"))
                             "folder" -> {
                                 val apps = x.optJSONArray("a") ?: JSONArray()
-                                FolderItem(x.getString("id"), x.optString("n", "Folder"), (0 until apps.length()).map { apps.getString(it) })
+                                FolderItem(
+                                    x.getString("id"), x.optString("n", "Folder"), (0 until apps.length()).map { apps.getString(it) },
+                                    colour = x.optLong("c", 0L), look = x.optInt("l", 0), cover = x.optBoolean("cv", false),
+                                )
                             }
                             else -> null
                         }
                     }
                 }
                 val w = o.optJSONArray("widgets") ?: JSONArray()
+                val sh = o.optJSONObject("shutters") ?: JSONObject()
                 Layout(
                     widgets = (0 until w.length()).map { val x = w.getJSONObject(it); WidgetSlot(x.getInt("id"), x.optInt("h", 160)) },
                     home = items("home"),
                     dock = items("dock").take(DOCK_MAX),
+                    shutters = sh.keys().asSequence().associateWith { sh.getInt(it) },
                 )
             }.getOrNull()
         }
@@ -73,6 +91,7 @@ data class Layout(
         private fun itemJson(item: Item): JSONObject = when (item) {
             is AppItem -> JSONObject().put("t", "app").put("k", item.key)
             is FolderItem -> JSONObject().put("t", "folder").put("id", item.id).put("n", item.name).put("a", JSONArray(item.apps))
+                .put("c", item.colour).put("l", item.look).put("cv", item.cover)
         }
     }
 
@@ -81,6 +100,7 @@ data class Layout(
         .put("widgets", JSONArray(widgets.map { JSONObject().put("id", it.widgetId).put("h", it.heightDp) }))
         .put("home", JSONArray(home.map { itemJson(it) }))
         .put("dock", JSONArray(dock.map { itemJson(it) }))
+        .put("shutters", JSONObject().also { o -> shutters.forEach { (k, v) -> o.put(k, v) } })
         .toString()
 
     // ---- Finding things -----------------------------------------------------------------------------------------
@@ -262,12 +282,53 @@ data class Layout(
         return copy(home = keep(home), dock = keep(dock)).tidyFolders()
     }
 
+    /** Changes the folder [folderId] with [change] (its name, colour, look, cover). */
+    fun setFolder(folderId: String, change: (FolderItem) -> FolderItem): Layout {
+        val f = folder(folderId) ?: return this
+        return replace(folderId, change(f))
+    }
+
+    /**
+     * Makes the folder hold exactly [keys], in that order: apps added are taken from wherever they were on the home
+     * screen; apps left out leave the folder (they stay in All apps).
+     */
+    fun folderApps(folderId: String, keys: List<String>): Layout {
+        val f = folder(folderId) ?: return this
+        val wanted = keys.distinct()
+        var next = this
+        for (k in wanted) if (k !in f.apps) next = next.takeOutExcept(k, folderId)
+        val now = next.folder(folderId) ?: return next
+        return next.replace(folderId, now.copy(apps = wanted)).tidyFolders()
+    }
+
+    /** Takes [key] off the home screen everywhere except inside [folderId]. */
+    private fun takeOutExcept(key: String, folderId: String): Layout {
+        val gone = { list: List<Item> ->
+            list.mapNotNull {
+                when (it) {
+                    is AppItem -> if (it.key == key) null else it
+                    is FolderItem -> if (it.id == folderId) it else it.copy(apps = it.apps - key)
+                }
+            }
+        }
+        return copy(home = gone(home), dock = gone(dock))
+    }
+
+    /** Puts the folder's apps in A to Z order by [label]. */
+    fun sortFolder(folderId: String, label: (String) -> String): Layout =
+        setFolder(folderId) { f -> f.copy(apps = f.apps.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { label(it) })) }
+
+    /** Sets (or with null, takes away) the pop-up widget for the app [key]. */
+    fun shutter(key: String, widgetId: Int?): Layout =
+        copy(shutters = if (widgetId == null) shutters - key else shutters + (key to widgetId))
+
     // ---- Widgets -----------------------------------------------------------------------------------------------
 
     fun addWidget(slot: WidgetSlot): Layout =
         if (widgets.any { it.widgetId == slot.widgetId }) this else copy(widgets = widgets + slot.copy(heightDp = slot.heightDp.coerceIn(WIDGET_MIN_DP, WIDGET_MAX_DP)))
 
-    fun removeWidget(widgetId: Int): Layout = copy(widgets = widgets.filter { it.widgetId != widgetId })
+    fun removeWidget(widgetId: Int): Layout =
+        copy(widgets = widgets.filter { it.widgetId != widgetId }, shutters = shutters.filterValues { it != widgetId })
 
     /** Makes the widget taller ([steps] above 0) or shorter, a step at a time, within the limits. */
     fun resizeWidget(widgetId: Int, steps: Int): Layout = copy(
@@ -286,6 +347,27 @@ data class Layout(
         val w = list.removeAt(at)
         list.add(to, w)
         return copy(widgets = list)
+    }
+}
+
+/** Splitting the home screen's apps and folders over pages. */
+object Paging {
+    /**
+     * The places of [count] items on pages when the first page has room for [first] (less, as the widgets sit there)
+     * and every other page for [per]. Always at least one page, even when empty.
+     */
+    fun split(count: Int, first: Int, per: Int): List<IntRange> {
+        val pages = ArrayList<IntRange>()
+        val one = first.coerceAtLeast(0)
+        val each = per.coerceAtLeast(1)
+        pages += 0 until minOf(one, count)
+        var at = minOf(one, count)
+        while (at < count) {
+            val end = minOf(at + each, count)
+            pages += at until end
+            at = end
+        }
+        return pages
     }
 }
 

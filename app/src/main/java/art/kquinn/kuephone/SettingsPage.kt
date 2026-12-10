@@ -36,6 +36,20 @@ object SettingsPage {
         KueSettings.Place("app", "KuePhone", "Home screen", "Background"),
         KueSettings.Place("app", "KuePhone", "Home screen", "Widgets"),
         KueSettings.Place("app", "KuePhone", "Gestures", "Swipe down"),
+        KueSettings.Place("app", "KuePhone", "Gestures", "Swipe up"),
+        KueSettings.Place("app", "KuePhone", "Gestures", "Double tap"),
+        KueSettings.Place("app", "KuePhone", "Gestures", "Lock the screen"),
+        KueSettings.Place("app", "KuePhone", "Icons", "Icon pack"),
+        KueSettings.Place("app", "KuePhone", "Icons", "Icon shape"),
+        KueSettings.Place("app", "KuePhone", "Home screen", "Dock"),
+        KueSettings.Place("app", "KuePhone", "Home screen", "Lock the layout"),
+        KueSettings.Place("app", "KuePhone", "Home screen", "Playing now strip"),
+        KueSettings.Place("app", "KuePhone", "Home screen", "Sort my apps into folders"),
+        KueSettings.Place("app", "KuePhone", "All apps", "Most used row"),
+        KueSettings.Place("app", "KuePhone", "All apps", "Contacts in search"),
+        KueSettings.Place("app", "KuePhone", "All apps", "Order"),
+        KueSettings.Place("app", "KuePhone", "Notification dots", "Dot style"),
+        KueSettings.Place("backup", "Backup and sync", null, "Save a backup file"),
         KueSettings.Place("app", "KuePhone", "Gestures", "Keyboard with All apps"),
         KueSettings.Place("app", "KuePhone", "All apps", "New apps on the home screen"),
         KueSettings.Place("app", "KuePhone", "All apps", "Hidden apps"),
@@ -57,7 +71,7 @@ object SettingsPage {
     )
 
     @Composable
-    fun Show(onBack: () -> Unit, onChooseHome: () -> Unit) {
+    fun Show(onBack: () -> Unit) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val look = K.look
@@ -70,8 +84,9 @@ object SettingsPage {
         var query by rememberSaveable { mutableStateOf("") }
         var searching by rememberSaveable { mutableStateOf(false) }
         var dotsAllowed by rememberSaveable { mutableStateOf(Dots.allowed(context)) }
-        // Coming back from the phone's own settings page: read again what was allowed there.
-        LaunchedEffect(Nav.isHome) { dotsAllowed = Dots.allowed(context) }
+        var accessOn by rememberSaveable { mutableStateOf(KueAccess.enabled(context)) }
+        // Coming back from the phone's own settings pages: read again what was allowed there.
+        LaunchedEffect(Nav.resumes) { dotsAllowed = Dots.allowed(context); accessOn = KueAccess.enabled(context) }
         BackHandler(enabled = searching) { searching = false; query = "" }
         BackHandler(enabled = !searching && Nav.sheet == null, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -94,22 +109,44 @@ object SettingsPage {
                 KueSettings.Group(KueSettings.Icons.APP, "KuePhone", summary, open == "app", look, { toggle("app") }) {
                     KueSettings.Section("Home screen", sectionOpen("app|Home screen"), look, { flip("app|Home screen") }, note = if (Nav.isHome) "" else "Not chosen yet") {
                         if (Nav.isHome) KueSettings.Fact("Home screen", "KuePhone", look)
-                        else Button("Make KuePhone your home screen", main = true, modifier = Modifier.fillMaxWidth(), onClick = onChooseHome)
+                        else Button("Make KuePhone your home screen", main = true, modifier = Modifier.fillMaxWidth(), onClick = { Host.chooseHome() })
                         KueSettings.Choices("Apps across", listOf("4", "5", "6"), Phone.columns - 4, look) { Phone.chooseColumns(it + 4) }
                         KueSettings.Scale("Icon size", 5, Phone.iconStep, look) { Phone.chooseIconStep(it) }
                         KueSettings.Toggle("Names under icons", "Off: icons only, for a cleaner look.", Phone.labels, look) { Phone.chooseLabels(it) }
                         KueSettings.Choices("Background", listOf("Wallpaper", "Darker", "Kue dark"), Phone.background, look) { Phone.chooseBackground(it) }
+                        KueSettings.Choices("Dock", listOf("Dark", "Clear", "Wallpaper colour"), Phone.dockStyle, look) { Phone.chooseDockStyle(it) }
+                        KueSettings.Toggle("Lock the layout", "Nothing can be moved or removed by accident until you unlock it.", Phone.layoutLocked, look) { Phone.chooseLayoutLocked(it) }
+                        KueSettings.Toggle("Playing now strip", "What is playing, with play, pause and skip, above the dock. Needs notification access.", Phone.mediaStrip, look) { Phone.chooseMediaStrip(it) }
                         Button("Add a widget", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.WIDGET) { Nav.sheet = Sheet.WidgetPicker }
+                        Button("Sort my apps into folders", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.SORT_FOLDERS) { Nav.sheet = Sheet.SortAsk }
                         KueSettings.Note("Or hold an empty spot on the home screen.", look)
                     }
+                    KueSettings.Section("Icons", sectionOpen("app|Icons"), look, { flip("app|Icons") }, note = IconLook.SHAPES[Phone.iconShape]) {
+                        KueSettings.Fact("Shape", IconLook.SHAPES[Phone.iconShape], look)
+                        KueSettings.Fact("Icon pack", Phone.iconPack?.let { p -> Apps.all.firstOrNull { it.pkg == p }?.label ?: p } ?: "The apps' own", look)
+                        Button("Change icons", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.PALETTE) { Nav.sheet = Sheet.IconPacks }
+                    }
                     KueSettings.Section("Gestures", sectionOpen("app|Gestures"), look, { flip("app|Gestures") }) {
-                        KueSettings.Choices("Swipe down", listOf("Notifications", "Search apps"), Phone.swipeDown, look) { Phone.chooseSwipeDown(it) }
-                        KueSettings.Note("Swipe up anywhere on the home screen for All apps.", look)
+                        for ((g, words) in Actions.GESTURES) {
+                            Sheets.LinkRow(words + ": " + Actions.describe(g), picture = { KueSettings.Icon(PhoneIcons.GESTURE, 22.dp, K.KueBlue) }) { Nav.sheet = Sheet.Gesture(g) }
+                        }
+                        if (!accessOn) {
+                            KueSettings.Note("Lock the screen, recent apps, screenshot and power menu need KuePhone switched on in the phone's Accessibility settings. If Android says it is a restricted setting: open KuePhone's App info, tap the three dots, then Allow restricted settings.", look)
+                            Button("Open Accessibility", modifier = Modifier.fillMaxWidth()) { Actions.openAccessibility(context) }
+                        } else KueSettings.Fact("Accessibility", "On", look)
                         KueSettings.Toggle("Keyboard with All apps", "The keyboard comes up as soon as All apps opens.", Phone.keyboardFirst, look) { Phone.chooseKeyboardFirst(it) }
                     }
                     val hidden = Phone.hidden.mapNotNull { Apps.byKey[it] }
                     KueSettings.Section("All apps", sectionOpen("app|All apps"), look, { flip("app|All apps") }, note = if (hidden.isEmpty()) "" else hidden.size.toString() + " hidden") {
                         KueSettings.Toggle("New apps on the home screen", "A new app goes on the home screen as well as All apps.", Phone.newAppsHome, look) { Phone.chooseNewAppsHome(it) }
+                        KueSettings.Choices("Order", listOf("A to Z", "By kind"), Phone.drawerMode, look) { Phone.chooseDrawerMode(it) }
+                        KueSettings.Toggle("Most used row", "Your most used apps in a row at the top of All apps.", Phone.frequentRow, look) { Phone.chooseFrequentRow(it) }
+                        KueSettings.Toggle("Contacts in search", "Search finds people too, with Call and Text. Asks for the contacts yes.", Phone.contactsSearch, look) {
+                            Phone.chooseContactsSearch(it)
+                            if (it && !Contacts.allowed(context)) Host.askContacts()
+                        }
+                        val lockedApps = Phone.locked.mapNotNull { Apps.byKey[it] }
+                        if (lockedApps.isNotEmpty()) KueSettings.Note("Locked apps: " + lockedApps.joinToString(", ") { it.label } + ". Hold one and tap Unlock to change it.", look)
                         if (hidden.isEmpty()) KueSettings.Note("No hidden apps. Hold an app in All apps and tap Hide.", look)
                         for (a in hidden) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -154,6 +191,9 @@ object SettingsPage {
                 // 5. Backup and sync
                 KueSettings.Group(KueSettings.Icons.BACKUP, "Backup and sync", "Kept by Android's own backup", open == "backup", look, { toggle("backup") }) {
                     KueSettings.Note("Android's own backup keeps your home screen layout and these settings, and brings them back on a new phone. Widgets are added again there: Android doesn't carry them over.", look)
+                    Button("Save a backup file", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.BACKUP) { Host.backup() }
+                    Button("Restore from a backup file", modifier = Modifier.fillMaxWidth()) { Host.restore() }
+                    KueSettings.Note("The file holds your folders, dock, settings and shortcuts. Keep it on your Google Drive or computer.", look)
                 }
 
                 // 6. Privacy and storage
@@ -191,10 +231,11 @@ object SettingsPage {
     @Composable
     private fun DotsSetting(allowed: Boolean) {
         val context = LocalContext.current
-        KueSettings.Toggle("Notification dots", "A count on the icon of each app with notifications.", Phone.dots, K.look) { Phone.chooseDots(it) }
+        KueSettings.Toggle("Notification dots", "A count on the icon of each app with notifications. Hold an app to read and open them.", Phone.dots, K.look) { Phone.chooseDots(it) }
+        KueSettings.Choices("Dot style", listOf("Number", "Dot"), Phone.dotStyle, K.look) { Phone.chooseDotStyle(it) }
         if (Phone.dots && !allowed) {
             Button("Allow notification access for the dots", main = true, modifier = Modifier.fillMaxWidth()) { Dots.ask(context) }
-            KueSettings.Note("On the page that opens, switch KuePhone on. KuePhone only counts them.", K.look)
+            KueSettings.Note("On the page that opens, switch KuePhone on. If Android says it is a restricted setting: open KuePhone's App info, tap the three dots, then Allow restricted settings.", K.look)
         }
     }
 }

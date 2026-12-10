@@ -61,9 +61,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps: rises from the bottom over the home screen. A search box at the top (the keyboard's Go opens the first
- * match), every app A to Z under its letter, and a letter bar down the right to jump. Pull down at the top to close.
- * Hold an app for its menu, or hold and drag it out onto the home screen.
+ * All apps (v2, 9 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
+ * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
+ * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
+ * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
  */
 object Drawer {
     /** Opened by a swipe down set to search: the keyboard comes up at once. */
@@ -107,7 +108,22 @@ object Drawer {
             val typed = query.trim()
             val visible = remember(all, Phone.hidden) { all.filter { it.key !in Phone.hidden } }
             val results = remember(all, typed) { if (typed.isEmpty()) emptyList() else Alphabet.search(all, typed) { it.label } }
-            val groups = remember(visible) { Alphabet.group(visible) { it.label } }
+            val mode = Phone.drawerMode
+            val groups = remember(visible, mode) {
+                if (mode == 1) {
+                    val byKind = visible.groupBy { Categories.folderOf(Categories.Facts(it.key, it.label, it.pkg, it.declared, it.game, it.browser)) }
+                    Categories.ORDER.mapNotNull { k -> byKind[k]?.let { k to it } }
+                } else Alphabet.group(visible) { it.label }
+            }
+            // The most used apps, as a row at the top.
+            val frequent = remember(visible, Phone.frequentRow, open) {
+                if (!Phone.frequentRow) emptyList() else visible.filter { Phone.usesOf(it.key) > 0 }.sortedByDescending { Phone.usesOf(it.key) }.take(Phone.columns)
+            }
+            val sum = remember(typed) { Calc.answer(typed) }
+            val people = androidx.compose.runtime.produceState(emptyList<Contacts.Person>(), typed, Phone.contactsSearch) {
+                value = if (!Phone.contactsSearch || typed.length < 2) emptyList()
+                else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Contacts.search(context, typed) }
+            }.value
             val rows = remember(groups) { groups.flatMap { (l, list) -> listOf<Entry>(Entry.Letter(l)) + list.map { Entry.App(it) } } }
             val letterAt = remember(rows) { rows.withIndex().filter { it.value is Entry.Letter }.associate { (it.value as Entry.Letter).letter to it.index } }
             val grid = rememberLazyGridState()
@@ -133,7 +149,7 @@ object Drawer {
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Go),
                                 keyboardActions = KeyboardActions(onGo = {
                                     val first = results.firstOrNull()
-                                    if (first != null) Apps.open(context, first) else if (typed.isNotEmpty()) webSearch(context, typed)
+                                    if (first != null) Apps.open(context, first.key) else if (typed.isNotEmpty()) webSearch(context, typed)
                                     close()
                                 }),
                                 modifier = Modifier.fillMaxWidth().focusRequester(asks),
@@ -145,7 +161,11 @@ object Drawer {
                             }
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(4.dp))
+                    IconButton(KueSettings.Icons.SORT, if (mode == 1) "A to Z" else "By kind") {
+                        Phone.chooseDrawerMode(1 - mode)
+                        Ui.say(if (mode == 1) "All apps A to Z" else "All apps grouped by kind")
+                    }
                     IconButton(KueSettings.Icons.GEAR, "KuePhone settings") { close(); Nav.settings = true }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -157,6 +177,44 @@ object Drawer {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (typed.isNotEmpty()) {
+                            if (sum != null) item(span = { GridItemSpan(maxLineSpan) }, key = "sum") {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                                        .clickable(role = Role.Button, onClickLabel = "Copy the answer") {
+                                            context.getSystemService(android.content.ClipboardManager::class.java)
+                                                ?.setPrimaryClip(android.content.ClipData.newPlainText("Answer", sum))
+                                            Ui.say("$sum copied")
+                                        }.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Words("= ", 22, K.Soft)
+                                    Words(sum, 22, K.Accent, bold = true, modifier = Modifier.weight(1f))
+                                }
+                            }
+                            for (person in people) item(span = { GridItemSpan(maxLineSpan) }, key = "c" + person.id) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                                        .clickable(role = Role.Button) { Contacts.show(context, person.id); close() }.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    KueSettings.Icon(PhoneIcons.CONTACT, 22.dp, K.KueBlue)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Words(person.name, 15)
+                                        person.number?.let { Words(it, 12, K.Soft) }
+                                    }
+                                    person.number?.let { n ->
+                                        IconButton(PhoneIcons.CALL, "Call " + person.name) { Contacts.call(context, n); close() }
+                                        IconButton(PhoneIcons.MESSAGE, "Text " + person.name) { Contacts.text(context, n); close() }
+                                    }
+                                }
+                            }
+                            if (Phone.contactsSearch && !Contacts.allowed(context)) item(span = { GridItemSpan(maxLineSpan) }, key = "askc") {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Words("Find contacts here too?", 14, K.Soft, modifier = Modifier.weight(1f))
+                                    Button("Allow") { Host.askContacts() }
+                                }
+                            }
                             items(results.size, key = { "r" + results[it].key }) { i ->
                                 Home.Cell(AppItem(results[i].key), null, i, labels = true, fromDrawer = true, onOpened = { close() })
                             }
@@ -175,6 +233,14 @@ object Drawer {
                                 Words("No app called that.", 14, K.Soft, modifier = Modifier.padding(16.dp))
                             }
                         } else {
+                            if (frequent.isNotEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "mh") {
+                                    KueSettings.GroupLabel("Most used", K.look, Modifier.padding(start = 10.dp, top = 4.dp, bottom = 2.dp))
+                                }
+                                items(frequent.size, key = { "m" + frequent[it].key }) { i ->
+                                    Home.Cell(AppItem(frequent[i].key), null, i, labels = true, fromDrawer = true, onOpened = { close() })
+                                }
+                            }
                             items(rows.size, key = { i -> when (val r = rows[i]) { is Entry.Letter -> "l" + r.letter; is Entry.App -> r.entry.key } },
                                 span = { i -> if (rows[i] is Entry.Letter) GridItemSpan(maxLineSpan) else GridItemSpan(1) }) { i ->
                                 when (val r = rows[i]) {
@@ -184,7 +250,10 @@ object Drawer {
                             }
                         }
                     }
-                    if (typed.isEmpty() && letterAt.size > 1) LetterBar(letterAt.keys.toList()) { l -> letterAt[l]?.let { scope.launch { grid.scrollToItem(it) } } }
+                    if (typed.isEmpty() && mode == 0 && letterAt.size > 1) LetterBar(letterAt.keys.toList()) { l ->
+                        val before = if (frequent.isNotEmpty()) frequent.size + 1 else 0
+                        letterAt[l]?.let { scope.launch { grid.scrollToItem(it + before) } }
+                    }
                 }
             }
         }

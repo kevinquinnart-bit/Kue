@@ -1,10 +1,19 @@
 package art.kquinn.kuephone
 
+import android.app.ActivityOptions
 import android.app.Notification
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -14,32 +23,79 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Counts each app's notifications for the dots on its icon (and later, missed calls and texts shown large). Android
- * runs it only once the person has allowed KuePhone "notification access". Nothing is kept or sent anywhere: only
- * how many each app has right now.
+ * Notifications for the home screen (v2, 9 December 2026): the counts on icons, each app's notifications in its hold
+ * menu (open or clear them there, as Niagara does), and what is playing for the strip above the dock. Android runs it
+ * only once the person has allowed KuePhone "notification access". Nothing is kept or sent anywhere.
  */
 class Dots : NotificationListenerService() {
-    override fun onListenerConnected() { connected = true; refresh() }
-    override fun onListenerDisconnected() { connected = false; counts = emptyMap() }
+    override fun onListenerConnected() {
+        instance = this
+        connected = true
+        refresh()
+        Media.start(this)
+    }
+
+    override fun onListenerDisconnected() {
+        instance = null
+        connected = false
+        counts = emptyMap()
+        notes = emptyMap()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
 
     private fun refresh() {
         val list = runCatching { activeNotifications }.getOrNull() ?: return
-        counts = list
-            .filter { !it.isOngoing && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
-            .groupingBy { it.packageName }
-            .eachCount()
+        val shown = list.filter { !it.isOngoing && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+        counts = shown.groupingBy { it.packageName }.eachCount()
+        notes = shown.sortedByDescending { it.postTime }.groupBy { it.packageName }.mapValues { (_, l) ->
+            l.take(6).map { sbn ->
+                val x = sbn.notification.extras
+                Note(
+                    key = sbn.key,
+                    title = x?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                    text = (x?.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: x?.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty(),
+                    time = sbn.postTime,
+                    open = sbn.notification.contentIntent,
+                    clearable = sbn.isClearable,
+                )
+            }
+        }
     }
 
+    /** One notification as shown in an app's hold menu. */
+    data class Note(val key: String, val title: String, val text: String, val time: Long, val open: PendingIntent?, val clearable: Boolean)
+
     companion object {
+        private var instance: Dots? = null
+
         /** How many notifications each app (by package) has now. */
         var counts by mutableStateOf<Map<String, Int>>(emptyMap())
+            private set
+        /** Each app's newest notifications. */
+        var notes by mutableStateOf<Map<String, List<Note>>>(emptyMap())
             private set
         var connected by mutableStateOf(false)
             private set
 
         fun allowed(context: Context): Boolean = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+        /** Opens what the notification points to (the chat, the email). */
+        fun open(context: Context, note: Note) {
+            val pi = note.open ?: return
+            runCatching {
+                if (Build.VERSION.SDK_INT >= 34) {
+                    val o = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                    pi.send(context, 0, null, null, null, null, o.toBundle())
+                } else pi.send()
+            }.onFailure { Report.note("notification open: " + it.message) }
+        }
+
+        /** Clears the notification from the phone. */
+        fun clear(note: Note) {
+            runCatching { instance?.cancelNotification(note.key) }
+        }
 
         /** Opens the phone's page where KuePhone's notification access is switched on. */
         fun ask(context: Context) {
@@ -52,5 +108,78 @@ class Dots : NotificationListenerService() {
                 if (runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
             }
         }
+    }
+}
+
+/**
+ * What is playing (KueSounds, Spotify, YouTube...), for the strip above the dock: title, artist, picture and play,
+ * pause and skip. Read through Android's media sessions, which it shares with apps that have notification access.
+ */
+object Media {
+    var controller by mutableStateOf<MediaController?>(null)
+        private set
+    var title by mutableStateOf("")
+        private set
+    var artist by mutableStateOf("")
+        private set
+    var art by mutableStateOf<Bitmap?>(null)
+        private set
+    var playing by mutableStateOf(false)
+        private set
+
+    private var started = false
+    private val main = Handler(Looper.getMainLooper())
+
+    private val watch = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) = read()
+        override fun onPlaybackStateChanged(state: PlaybackState?) = read()
+        override fun onSessionDestroyed() { pick(null) }
+    }
+
+    /** Starts listening for what plays. Needs notification access. */
+    fun start(context: Context) {
+        if (started) return
+        val msm = context.getSystemService(MediaSessionManager::class.java) ?: return
+        val me = ComponentName(context, Dots::class.java)
+        runCatching {
+            msm.addOnActiveSessionsChangedListener({ list -> pick(list) }, me, main)
+            pick(msm.getActiveSessions(me))
+            started = true
+        }.onFailure { Report.note("media sessions: " + it.message) }
+    }
+
+    /** The session to show: the one playing, otherwise the newest. */
+    private fun pick(list: List<MediaController>?) {
+        val chosen = list?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list?.firstOrNull()
+        if (chosen?.sessionToken == controller?.sessionToken && chosen != null) return
+        controller?.unregisterCallback(watch)
+        controller = chosen
+        chosen?.registerCallback(watch, main)
+        read()
+    }
+
+    private fun read() {
+        val c = controller
+        val m = c?.metadata
+        title = m?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+        artist = (m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)).orEmpty()
+        art = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        playing = c?.playbackState?.state == PlaybackState.STATE_PLAYING
+    }
+
+    fun playPause() {
+        val t = controller?.transportControls ?: return
+        if (playing) t.pause() else t.play()
+    }
+
+    fun next() { controller?.transportControls?.skipToNext() }
+    fun previous() { controller?.transportControls?.skipToPrevious() }
+
+    /** Opens the app that is playing. */
+    fun openApp(context: Context) {
+        val c = controller ?: return
+        val pi = c.sessionActivity
+        if (pi != null) runCatching { pi.send() }.onFailure { Report.note("media open: " + it.message) }
+        else runCatching { context.packageManager.getLaunchIntentForPackage(c.packageName)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
 }

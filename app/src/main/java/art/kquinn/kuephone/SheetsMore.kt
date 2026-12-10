@@ -1,0 +1,297 @@
+package art.kquinn.kuephone
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The newer sheets (v1, 9 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
+ * gestures, sorting every app into folders, and icon packs and shapes.
+ */
+object More {
+    /** A choice in a list, with a tick when it is the one chosen. */
+    @Composable
+    fun ChoiceRow(text: String, chosen: Boolean, detail: String = "", picture: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (picture != null) { picture(); Spacer(Modifier.width(12.dp)) }
+            Column(Modifier.weight(1f)) {
+                Words(text, 15, if (chosen) K.Accent else K.Ink, bold = chosen)
+                if (detail.isNotEmpty()) Words(detail, 12, K.Soft)
+            }
+            if (chosen) KueSettings.Icon(KueSettings.Icons.TICK, 20.dp, K.Accent, 2.2f)
+        }
+    }
+
+    /** A folder's name, colour, icon look and cover, with its icon shown as it changes. */
+    @Composable
+    fun FolderStyle(id: String) {
+        val folder = Store.layout.folder(id)
+        if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
+        var name by remember(id) { mutableStateOf(folder.name) }
+        val saveName = { if (name.isNotBlank() && name.trim() != folder.name) Store.update { it.renameFolder(id, name) } }
+        Sheets.Frame("Customise folder") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FolderIcon(folder, 64.dp)
+                Spacer(Modifier.width(14.dp))
+                BasicTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = K.Ink, fontSize = 17.sp, fontFamily = K.Poppins),
+                    cursorBrush = SolidColor(K.Accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { saveName() }),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(K.Raised)
+                        .border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 14.dp),
+                )
+            }
+            if (name.trim() != folder.name && name.isNotBlank()) Button("Save the name", main = true, modifier = Modifier.fillMaxWidth()) { saveName() }
+
+            KueSettings.GroupLabel("Colour", K.look)
+            // Swatches, wrapping onto rows of six; the last takes the wallpaper's own colour.
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (row in FOLDER_COLOURS.chunked(6)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (c in row) {
+                            val chosen = folder.colour == c
+                            val fill = when (c) {
+                                0L -> Brush.linearGradient(listOf(Color(0xFF0A0F1A), Color(0xFF0A0F1A)))
+                                -1L -> Brush.linearGradient(listOf(Color(0xFFEF9F27), Color(0xFF2F6FED), Color(0xFF9B4DDB)))
+                                else -> Brush.linearGradient(listOf(Color(c.toInt()), Color(c.toInt())))
+                            }
+                            Box(
+                                Modifier.size(42.dp).clip(CircleShape).background(fill)
+                                    .border(if (chosen) 3.dp else 1.dp, if (chosen) K.Accent else K.Edge, CircleShape)
+                                    .clickable(role = Role.RadioButton, onClickLabel = if (c == -1L) "Wallpaper colour" else "Colour") {
+                                        Store.update { it.setFolder(id) { f -> f.copy(colour = c) } }
+                                    },
+                            )
+                        }
+                    }
+                }
+            }
+            Words("The last swatch takes the colour of your wallpaper.", 12, K.Soft)
+
+            KueSettings.Choices("Icon", listOf("Four apps", "Nine apps", "First big"), folder.look, K.look) { n ->
+                Store.update { it.setFolder(id) { f -> f.copy(look = n) } }
+            }
+            KueSettings.Toggle(
+                "Tap opens the first app",
+                "A swipe up on the folder opens it. Handy for a favourite app with its friends tucked behind.",
+                folder.cover, K.look,
+            ) { on -> Store.update { it.setFolder(id) { f -> f.copy(cover = on) } } }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button("Choose apps", modifier = Modifier.weight(1f), icon = KueSettings.Icons.PLUS) { saveName(); Nav.sheet = Sheet.FolderPick(id) }
+                Button("A to Z", modifier = Modifier.weight(1f), icon = KueSettings.Icons.SORT) {
+                    Store.update { it.sortFolder(id) { k -> Apps.labelOf(k) } }
+                    Ui.say(folder.name + " sorted A to Z")
+                }
+            }
+        }
+    }
+
+    /** Ticking the apps a folder holds: its own first, then every other app A to Z, with a search box. */
+    @Composable
+    fun FolderPick(id: String) {
+        val folder = Store.layout.folder(id)
+        if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
+        var picked by remember(id) { mutableStateOf(folder.apps) }
+        var typed by remember { mutableStateOf("") }
+        val others = remember(Apps.all) { Apps.all.filter { it.key !in Phone.hidden && it.key !in folder.apps } }
+        Sheets.Frame("Apps in " + folder.name) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Words(picked.size.toString() + " ticked", 14, K.Soft, modifier = Modifier.weight(1f))
+                Button("Save", main = true) {
+                    Store.update { it.folderApps(id, picked) }
+                    Nav.sheet = if (Store.layout.folder(id) != null) Sheet.FolderView(id) else null
+                    Ui.say(folder.name + " now has " + picked.size + " apps")
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(K.Raised).border(1.dp, K.Edge, RoundedCornerShape(23.dp)).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KueSettings.Icon(KueSettings.Icons.SEARCH, 18.dp, K.Soft)
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    if (typed.isEmpty()) Words("Find an app", 14, K.Soft)
+                    BasicTextField(
+                        value = typed, onValueChange = { typed = it }, singleLine = true,
+                        textStyle = TextStyle(color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins), cursorBrush = SolidColor(K.Accent),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            val shown = (folder.apps.map { it to Apps.labelOf(it) } + others.map { it.key to it.label })
+                .filter { (_, label) -> Alphabet.matches(label, typed) }
+            for ((key, label) in shown) androidx.compose.runtime.key(key) {
+                val on = key in picked
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .clickable(role = Role.Checkbox) { picked = if (on) picked - key else picked + key }.padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppIcon(key, 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Words(label, 15, modifier = Modifier.weight(1f))
+                    KueSettings.Icon(if (on) KueSettings.Icons.BOX_TICK else KueSettings.Icons.BOX, 24.dp, if (on) K.Accent else K.Soft)
+                }
+            }
+        }
+    }
+
+    /** An app's pop-up widget, risen from its icon (Action Launcher's "Shutters"). */
+    @Composable
+    fun Shutter(key: String, widgetId: Int) {
+        val context = LocalContext.current
+        val info = remember(widgetId) { Widgets.info(widgetId) }
+        Sheets.Frame(Apps.labelOf(key)) {
+            if (info == null) {
+                Words("This pop-up widget is no longer available.", 14, K.Soft)
+            } else {
+                val h = Widgets.startHeight(context, info).coerceIn(140, 420)
+                BoxWithConstraints(Modifier.fillMaxWidth().height(h.dp).clip(RoundedCornerShape(18.dp))) {
+                    Home.WidgetView(widgetId, info, maxWidth.value.toInt(), h, null)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button("Open " + Apps.labelOf(key), main = true, modifier = Modifier.weight(1f)) { Nav.sheet = null; Apps.open(context, key) }
+                IconButton(KueSettings.Icons.EDIT, "Change the pop-up widget") { Nav.sheet = Sheet.ShutterPicker(key) }
+            }
+        }
+    }
+
+    /** What one gesture does. */
+    @Composable
+    fun Gesture(name: String) {
+        val context = LocalContext.current
+        val title = Actions.GESTURES.firstOrNull { it.first == name }?.second ?: "Gesture"
+        val now = Phone.gestures[name] ?: Actions.NOTHING
+        Sheets.Frame(title) {
+            Actions.NAMES.forEachIndexed { a, words ->
+                val detail = when {
+                    a == Actions.OPEN_APP && now == a -> Actions.describe(name)
+                    Actions.needsAccess(a) && !KueAccess.enabled(context) -> "Needs KuePhone on in Accessibility"
+                    else -> ""
+                }
+                ChoiceRow(words, now == a, detail) {
+                    if (a == Actions.OPEN_APP) Nav.sheet = Sheet.GestureApp(name)
+                    else {
+                        Phone.chooseGesture(name, a)
+                        Nav.sheet = null
+                        if (Actions.needsAccess(a) && !KueAccess.enabled(context)) {
+                            Ui.say("Switch KuePhone on in Accessibility for this. Opening it now.")
+                            Actions.openAccessibility(context)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The app a gesture opens. */
+    @Composable
+    fun GestureApp(name: String) {
+        Sheets.Frame("Which app?") {
+            for (e in Apps.all.filter { it.key !in Phone.hidden }) androidx.compose.runtime.key(e.key) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .clickable(role = Role.Button) { Phone.chooseGesture(name, Actions.OPEN_APP, e.key); Nav.sheet = null; Ui.say(Actions.describe(name)) }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppIcon(e.key, 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Words(e.label, 15, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+
+    /** Sorting every app into folders: what will happen, the folders it will make, and one button. */
+    @Composable
+    fun SortAsk() {
+        val plan by produceState<List<Pair<String, Int>>?>(null, Apps.all) {
+            value = withContext(Dispatchers.Default) { Categories.sort(Apps.facts()).map { it.first to it.second.size } }
+        }
+        Sheets.Frame("Sort apps into folders") {
+            Words("Every app goes into a folder by kind, like your Microsoft Launcher folders. Your widgets and dock stay as they are. Undo sort in this menu puts the home screen back.", 14)
+            val p = plan
+            if (p == null) Working("Sorting") else {
+                Words(p.size.toString() + " folders:", 14, K.Soft)
+                Words(p.joinToString(" · ") { (n, c) -> "$n $c" }, 13, K.Ink)
+            }
+            Button("Sort my apps now", main = true, modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.SORT_FOLDERS) {
+                Nav.sheet = null
+                Host.sortApps()
+            }
+        }
+    }
+
+    /** Icon shape and icon pack. */
+    @Composable
+    fun IconPacks() {
+        val context = LocalContext.current
+        val packs by produceState<List<IconLook.Pack>?>(null) { value = withContext(Dispatchers.IO) { IconLook.packs(context) } }
+        Sheets.Frame("Icons") {
+            KueSettings.GroupLabel("Shape", K.look)
+            IconLook.SHAPES.forEachIndexed { i, words -> ChoiceRow(words, Phone.iconShape == i) { Phone.chooseIconShape(i) } }
+            KueSettings.GroupLabel("Icon pack", K.look)
+            ChoiceRow("The apps' own icons", Phone.iconPack == null) { Phone.chooseIconPack(null) }
+            val list = packs
+            when {
+                list == null -> Working("Finding icon packs")
+                list.isEmpty() -> Words("No icon packs on this phone yet. Get one from the Play Store (search \"icon pack\") and it shows here.", 13, K.Soft)
+                else -> list.forEach { pack ->
+                    ChoiceRow(pack.label, Phone.iconPack == pack.pkg, picture = {
+                        val e = Apps.all.firstOrNull { it.pkg == pack.pkg }
+                        if (e != null) AppIcon(e.key, 32.dp)
+                    }) { Phone.chooseIconPack(pack.pkg); Ui.say(pack.label + " icons on") }
+                }
+            }
+            Words("Apps the pack doesn't cover keep their own icon, in the shape above.", 12, K.Soft)
+        }
+    }
+}

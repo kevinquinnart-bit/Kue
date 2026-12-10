@@ -80,7 +80,7 @@ object Sheets {
     class Tile(val icon: String, val word: String, val action: () -> Unit)
 
     @Composable
-    fun Show(onAddWidget: (AppWidgetProviderInfo) -> Unit) {
+    fun Show() {
         val now = Nav.sheet
         var last by remember { mutableStateOf<Sheet?>(null) }
         if (now != null) last = now
@@ -99,11 +99,19 @@ object Sheets {
                     is Sheet.AppMenu -> AppMenu(s)
                     is Sheet.FolderView -> FolderView(s.id)
                     is Sheet.FolderMenu -> FolderMenu(s.id)
+                    is Sheet.FolderStyle -> More.FolderStyle(s.id)
+                    is Sheet.FolderPick -> More.FolderPick(s.id)
                     is Sheet.WidgetMenu -> WidgetMenu(s.widgetId)
                     Sheet.HomeMenu -> HomeMenu()
-                    Sheet.WidgetPicker -> WidgetPicker(onAddWidget)
+                    Sheet.WidgetPicker -> WidgetPicker(null)
+                    is Sheet.ShutterPicker -> WidgetPicker(s.key)
+                    is Sheet.Shutter -> More.Shutter(s.key, s.widgetId)
                     is Sheet.PickFolder -> PickFolder(s.key)
                     is Sheet.Rename -> Rename(s)
+                    is Sheet.Gesture -> More.Gesture(s.name)
+                    is Sheet.GestureApp -> More.GestureApp(s.name)
+                    Sheet.SortAsk -> More.SortAsk()
+                    Sheet.IconPacks -> More.IconPacks()
                     null -> {}
                 }
             }
@@ -202,44 +210,82 @@ object Sheets {
     private fun AppMenu(s: Sheet.AppMenu) {
         val context = LocalContext.current
         val entry = Apps.byKey[s.key]
-        if (entry == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
+        val pin = Pins.isPin(s.key)
+        if (entry == null && !pin) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
         val layout = Store.layout
         val onHome = layout.where(AppItem(s.key).id) != null
         val shortcuts by produceState(emptyList<android.content.pm.ShortcutInfo>(), s.key) {
-            value = withContext(Dispatchers.IO) { Apps.shortcuts(context, entry) }
+            value = if (entry == null) emptyList() else withContext(Dispatchers.IO) { Apps.shortcuts(context, entry) }
         }
-        val builtIn = remember(entry.pkg) { Apps.builtIn(context, entry) }
-        Frame(entry.label) {
-            // The app's own shortcuts first (once KuePhone is the home screen, Android hands them over).
+        val builtIn = remember(s.key) { entry != null && Apps.builtIn(context, entry) }
+        val notes = entry?.let { Dots.notes[it.pkg] }.orEmpty()
+        val locked = Phone.layoutLocked
+        Frame(Apps.labelOf(s.key)) {
+            // The app's notifications first: tap one to open it, or clear it (Niagara does this).
+            for (n in notes) androidx.compose.runtime.key(n.key) {
+                Row(
+                    Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(K.look) })
+                        .clickable(role = Role.Button) { Nav.sheet = null; Nav.drawer = false; Dots.open(context, n) }.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        if (n.title.isNotEmpty()) Words(n.title, 14, bold = true)
+                        if (n.text.isNotEmpty()) Words(n.text.take(160), 13, K.Soft)
+                    }
+                    if (n.clearable) IconButton(PhoneIcons.CLEAR, "Clear") { Dots.clear(n) }
+                }
+            }
+            // Then the app's own shortcuts (once KuePhone is the home screen, Android hands them over).
             for (sc in shortcuts) androidx.compose.runtime.key(sc.id) {
                 val icon by produceState<ImageBitmap?>(null, sc.id) { value = withContext(Dispatchers.IO) { Apps.shortcutIcon(context, sc, 96) } }
-                LinkRow(sc.shortLabel?.toString() ?: sc.id, picture = {
-                    val bmp = icon
-                    if (bmp != null) Image(bmp, null, Modifier.size(32.dp)) else KueSettings.Icon(KueSettings.Icons.OPEN, 24.dp, K.KueBlue)
-                }) { Nav.sheet = null; Nav.drawer = false; Apps.openShortcut(context, sc) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        LinkRow(sc.shortLabel?.toString() ?: sc.id, picture = {
+                            val bmp = icon
+                            if (bmp != null) Image(bmp, null, Modifier.size(32.dp)) else KueSettings.Icon(KueSettings.Icons.OPEN, 24.dp, K.KueBlue)
+                        }) { Nav.sheet = null; Nav.drawer = false; Apps.openShortcut(context, sc) }
+                    }
+                    IconButton(PhoneIcons.PIN, "Put on the home screen") { Nav.sheet = null; Nav.drawer = false; Apps.pinShortcut(context, sc) }
+                }
             }
             val tiles = ArrayList<Tile>()
-            if (s.folderId != null) tiles += Tile(KueSettings.Icons.BACK, "Take out") { Store.update { it.outOfFolder(s.key, s.folderId) }; Nav.sheet = null }
+            if (s.folderId != null && !locked) tiles += Tile(KueSettings.Icons.BACK, "Take out") { Store.update { it.outOfFolder(s.key, s.folderId) }; Nav.sheet = null }
             if (!layout.contains(s.key)) tiles += Tile(PhoneIcons.HOME_ADD, "Add to home") {
                 Store.update { it.addApp(s.key) }
                 Nav.sheet = null
                 Nav.drawer = false
-                Ui.say(entry.label + " is on the home screen")
+                Ui.say(Apps.labelOf(s.key) + " is on the home screen")
             }
-            if (onHome) tiles += Tile(KueSettings.Icons.CROSS, "Remove") { Store.update { it.remove(AppItem(s.key).id) }; Nav.sheet = null }
-            tiles += Tile(PhoneIcons.FOLDER, "Folder") { Nav.sheet = Sheet.PickFolder(s.key) }
-            tiles += Tile(KueSettings.Icons.EDIT, "Rename") { Nav.sheet = Sheet.Rename(key = s.key) }
-            if (s.fromDrawer) {
-                val hidden = s.key in Phone.hidden
-                tiles += Tile(if (hidden) PhoneIcons.SHOW else PhoneIcons.HIDE, if (hidden) "Show" else "Hide") {
-                    Phone.hide(s.key, !hidden)
+            if (onHome && !locked) tiles += Tile(KueSettings.Icons.CROSS, "Remove") { Store.update { it.remove(AppItem(s.key).id) }; Nav.sheet = null }
+            if (!locked) tiles += Tile(PhoneIcons.FOLDER, "Folder") { Nav.sheet = Sheet.PickFolder(s.key) }
+            if (entry != null) {
+                tiles += Tile(KueSettings.Icons.EDIT, "Rename") { Nav.sheet = Sheet.Rename(key = s.key) }
+                val shutter = layout.shutters[s.key]
+                tiles += Tile(PhoneIcons.WIDGET, if (shutter == null) "Pop-up widget" else "Change pop-up") { Nav.sheet = Sheet.ShutterPicker(s.key) }
+                if (shutter != null) tiles += Tile(PhoneIcons.CLEAR, "No pop-up") {
+                    Widgets.delete(shutter)
+                    Store.update { it.shutter(s.key, null) }
                     Nav.sheet = null
-                    Ui.say(if (hidden) entry.label + " shows in All apps again" else entry.label + " is hidden. Search still finds it.")
                 }
+                val isLocked = s.key in Phone.locked
+                tiles += Tile(if (isLocked) PhoneIcons.UNLOCK else KueSettings.Icons.LOCK, if (isLocked) "Unlock" else "Lock") {
+                    if (isLocked) Guard.ask("Unlock " + entry.label) { Phone.lock(s.key, false); Ui.say(entry.label + " opens without asking") }
+                    else { Phone.lock(s.key, true); Ui.say(entry.label + " asks for your fingerprint or screen lock") }
+                    Nav.sheet = null
+                }
+                if (s.fromDrawer) {
+                    val hidden = s.key in Phone.hidden
+                    tiles += Tile(if (hidden) PhoneIcons.SHOW else PhoneIcons.HIDE, if (hidden) "Show" else "Hide") {
+                        Phone.hide(s.key, !hidden)
+                        Nav.sheet = null
+                        Ui.say(if (hidden) entry.label + " shows in All apps again" else entry.label + " is hidden. Search still finds it.")
+                    }
+                }
+                tiles += Tile(KueSettings.Icons.INFO, "App info") { Nav.sheet = null; Apps.details(context, entry) }
+                if (!builtIn) tiles += Tile(KueSettings.Icons.BIN, "Uninstall") { Nav.sheet = null; Apps.uninstall(context, entry) }
             }
-            tiles += Tile(KueSettings.Icons.INFO, "App info") { Nav.sheet = null; Apps.details(context, entry) }
-            if (!builtIn) tiles += Tile(KueSettings.Icons.BIN, "Uninstall") { Nav.sheet = null; Apps.uninstall(context, entry) }
             Tiles(tiles)
+            if (shortcuts.isEmpty() && entry != null && !Nav.isHome) Words("The app's own shortcuts show here once KuePhone is your home screen.", 12, K.Soft)
         }
     }
 
@@ -247,7 +293,7 @@ object Sheets {
     private fun FolderView(id: String) {
         val folder = Store.layout.folder(id)
         if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
-        Frame(folder.name, end = { IconButton(KueSettings.Icons.EDIT, "Rename the folder") { Nav.sheet = Sheet.Rename(folderId = id) } }) {
+        Frame(folder.name, end = { IconButton(PhoneIcons.PALETTE, "Change the folder") { Nav.sheet = Sheet.FolderStyle(id) } }) {
             for (row in folder.apps.chunked(4)) {
                 Row(Modifier.fillMaxWidth()) {
                     for (k in row) androidx.compose.runtime.key(k) {
@@ -256,7 +302,7 @@ object Sheets {
                     repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Words("Drag an app onto this folder on the home screen to add it.", 13, K.Soft)
+            Button("Choose its apps", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.PLUS) { Nav.sheet = Sheet.FolderPick(id) }
         }
     }
 
@@ -264,19 +310,23 @@ object Sheets {
     private fun FolderMenu(id: String) {
         val folder = Store.layout.folder(id)
         if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
+        val locked = Phone.layoutLocked
         Frame(folder.name) {
-            Tiles(
-                listOf(
-                    Tile(PhoneIcons.FOLDER, "Open") { Nav.sheet = Sheet.FolderView(id) },
-                    Tile(KueSettings.Icons.EDIT, "Rename") { Nav.sheet = Sheet.Rename(folderId = id) },
-                    Tile(PhoneIcons.APART, "Take apart") { Store.update { it.takeApart(id) }; Nav.sheet = null },
-                    Tile(KueSettings.Icons.CROSS, "Remove") {
-                        Store.update { it.remove(id) }
-                        Nav.sheet = null
-                        Ui.say(folder.name + " taken off the home screen. Its apps are still in All apps.")
-                    },
-                ),
+            val tiles = arrayListOf(
+                Tile(PhoneIcons.FOLDER, "Open") { Nav.sheet = Sheet.FolderView(id) },
+                Tile(PhoneIcons.PALETTE, "Customise") { Nav.sheet = Sheet.FolderStyle(id) },
+                Tile(KueSettings.Icons.PLUS, "Choose apps") { Nav.sheet = Sheet.FolderPick(id) },
+                Tile(KueSettings.Icons.SORT, "A to Z") { Store.update { it.sortFolder(id) { k -> Apps.labelOf(k) } }; Ui.say(folder.name + " sorted A to Z") },
             )
+            if (!locked) {
+                tiles += Tile(PhoneIcons.APART, "Take apart") { Store.update { it.takeApart(id) }; Nav.sheet = null }
+                tiles += Tile(KueSettings.Icons.CROSS, "Remove") {
+                    Store.update { it.remove(id) }
+                    Nav.sheet = null
+                    Ui.say(folder.name + " taken off the home screen. Its apps are still in All apps.")
+                }
+            }
+            Tiles(tiles)
         }
     }
 
@@ -308,38 +358,55 @@ object Sheets {
     private fun HomeMenu() {
         val context = LocalContext.current
         Frame("Home screen") {
-            Tiles(
-                listOf(
-                    Tile(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },
-                    Tile(PhoneIcons.WALLPAPER, "Wallpaper") {
-                        Nav.sheet = null
-                        runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    },
-                    Tile(PhoneIcons.APPS, "All apps") { Nav.sheet = null; Nav.drawer = true },
-                    Tile(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = null; Nav.settings = true },
-                ),
+            val tiles = arrayListOf(
+                Tile(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },
+                Tile(PhoneIcons.WALLPAPER, "Wallpaper") {
+                    Nav.sheet = null
+                    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                },
+                Tile(PhoneIcons.SORT_FOLDERS, "Sort apps") { Nav.sheet = Sheet.SortAsk },
+                Tile(PhoneIcons.PALETTE, "Icons") { Nav.sheet = Sheet.IconPacks },
+                Tile(if (Phone.layoutLocked) PhoneIcons.UNLOCK else KueSettings.Icons.LOCK, if (Phone.layoutLocked) "Unlock layout" else "Lock layout") {
+                    Phone.chooseLayoutLocked(!Phone.layoutLocked)
+                    Nav.sheet = null
+                    Ui.say(if (Phone.layoutLocked) "Home screen locked: nothing moves until you unlock it" else "Home screen unlocked")
+                },
+                Tile(PhoneIcons.GESTURE, "Gestures") { Nav.sheet = null; Nav.settings = true },
+                Tile(PhoneIcons.APPS, "All apps") { Nav.sheet = null; Nav.drawer = true },
+                Tile(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = null; Nav.settings = true },
             )
+            if (Phone.beforeSort() != null) tiles.add(3, Tile(PhoneIcons.UNDO, "Undo sort") {
+                Layout.fromJson(Phone.beforeSort())?.let { old -> Store.update { now -> old.copy(widgets = now.widgets, shutters = now.shutters) } }
+                Phone.keepBeforeSort(null)
+                Nav.sheet = null
+                Ui.say("Home screen put back as it was before the sort")
+            })
+            Tiles(tiles)
         }
     }
 
     /** Every widget on the phone, by app: tap an app to see its widgets, tap a widget to put it on. */
     @Composable
-    private fun WidgetPicker(onAddWidget: (AppWidgetProviderInfo) -> Unit) {
+    private fun WidgetPicker(forKey: String?) {
         val context = LocalContext.current
-        val offers by produceState<List<Widgets.Offer>?>(null) { value = withContext(Dispatchers.IO) { Widgets.offers(context) } }
-        var openApp by remember { mutableStateOf<String?>(null) }
-        Frame("Add a widget") {
+        val pkg = forKey?.let { Apps.byKey[it]?.pkg }
+        val offers by produceState<List<Widgets.Offer>?>(null, pkg) {
+            value = withContext(Dispatchers.IO) { Widgets.offers(context) }.let { all -> if (pkg == null) all else all.filter { it.pkg == pkg } }
+        }
+        var openApp by remember { mutableStateOf(pkg) }
+        Frame(if (forKey == null) "Add a widget" else "Pop-up widget for " + Apps.labelOf(forKey)) {
+            if (forKey != null) Words("Swipe up on the app's icon and this widget pops up over the home screen.", 13, K.Soft)
             val list = offers
             when {
                 list == null -> Working("Finding widgets")
-                list.isEmpty() -> Words("No app on this phone offers a widget.", 14, K.Soft)
+                list.isEmpty() -> Words(if (forKey == null) "No app on this phone offers a widget." else "This app has no widgets of its own.", 14, K.Soft)
                 else -> list.forEach { offer ->
                     val open = openApp == offer.pkg
                     LinkRow(offer.app + " · " + offer.widgets.size, picture = {
                         val entry = Apps.all.firstOrNull { it.pkg == offer.pkg && !it.otherProfile }
                         if (entry != null) AppIcon(entry.key, 32.dp) else KueSettings.Icon(PhoneIcons.WIDGET, 24.dp, K.KueBlue)
                     }) { openApp = if (open) null else offer.pkg }
-                    if (open) for (w in offer.widgets) WidgetChoice(w) { Nav.sheet = null; onAddWidget(w) }
+                    if (open) for (w in offer.widgets) WidgetChoice(w) { Nav.sheet = null; Host.addWidget(w, forKey) }
                 }
             }
         }

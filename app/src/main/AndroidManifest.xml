@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Uninstall from an app's hold menu: Android asks the person first. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Contacts found by the search box. The phone asks first. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Locked apps ask for a fingerprint or the screen lock before opening. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- The "KuePhone is on" notice after an update. The phone asks first (Android 13 on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -20,6 +24,9 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Icon packs announce themselves these ways. -->
+        <intent><action android:name="org.adw.launcher.THEMES" /></intent>
+        <intent><action android:name="com.novalauncher.THEME" /></intent>
     </queries>
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -54,6 +61,32 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Android's "put this on the home screen?" from Chrome and other apps: shortcuts and widgets. -->
+        <activity
+            android:name=".PinActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+            </intent-filter>
+        </activity>
+
+        <!-- Lock screen, recent apps, screenshot and power menu for the home screen gestures. Off until the person
+             switches it on in the phone's Accessibility settings. -->
+        <service
+            android:name=".KueAccess"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/kue_access" />
+        </service>
 
         <!-- Counts each app's notifications for the dots on its icon. Works only once the person allows it. -->
         <service

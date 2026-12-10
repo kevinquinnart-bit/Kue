@@ -1,11 +1,16 @@
 package art.kquinn.kuephone
 
+import android.Manifest
+import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -20,10 +25,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
+/** KuePhone's one screen, the home screen (v2, 9 December 2026), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
+    /** The app whose pop-up widget is being set up, or null for a home screen widget. */
+    private var pendingFor: String? = null
 
     private val askHome = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         Nav.isHome = isDefaultHome(this)
@@ -43,6 +56,40 @@ class MainActivity : ComponentActivity() {
             Widgets.delete(id)
             pendingWidget = -1
         }
+    }
+
+    private val askContacts = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
+        Report.note("contacts yes: $yes")
+        if (!yes) Ui.say("Contacts stay out of search. You can allow them later in Settings › KuePhone › All apps.")
+    }
+
+    private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val o = JSONObject()
+            .put("kuephone", 1)
+            .put("version", BuildConfig.VERSION_NAME)
+            .put("layout", Store.layout.toJson())
+            .put("settings", Phone.export())
+        val ok = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(o.toString(2).toByteArray()) } }.isSuccess
+        Ui.say(if (ok) "Backup saved" else "The backup couldn't be saved there")
+        Report.note("backup saved: $ok")
+    }
+
+    private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val text = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+        val o = text?.let { runCatching { JSONObject(it) }.getOrNull() }
+        if (o == null || !o.has("kuephone")) { Ui.say("That isn't a KuePhone backup file"); return@registerForActivityResult }
+        // Widgets are numbered by Android on each phone: the backup's ones can't be brought back.
+        val restored = Layout.fromJson(o.optString("layout"))?.copy(widgets = emptyList(), shutters = emptyMap())
+        o.optJSONObject("settings")?.let { Phone.restore(this, it) }
+        if (restored != null) {
+            Phone.keepBeforeSort(Store.layout.toJson())
+            Store.update { now -> restored.copy(widgets = now.widgets, shutters = now.shutters) }
+        }
+        lifecycleScope.launch { Apps.load(this@MainActivity) }
+        Ui.say("Backup restored. Undo sort in the home screen menu puts back what was there.")
+        Report.note("backup restored")
     }
 
     private val appsChanged = object : LauncherApps.Callback() {
@@ -83,45 +130,68 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingWidget = savedInstanceState?.getInt("pendingWidget", -1) ?: -1
+        pendingFor = savedInstanceState?.getString("pendingFor")
         // The wallpaper shows through, with light writing in the status and navigation bars.
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         Report.init(this)
         KueSettings.init(this)
         Phone.init(this)
+        Pins.init(this)
         Store.init(this)
         Widgets.init(this)
+        Host.addWidget = ::addWidget
+        Host.chooseHome = ::chooseHome
+        Host.askContacts = { askContacts.launch(Manifest.permission.READ_CONTACTS) }
+        Host.backup = { saveBackup.launch("KuePhone backup " + SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.UK).format(Date()) + ".json") }
+        Host.restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }
+        Host.sortApps = { sortApps() }
+        Guard.asker = ::unlock
         runCatching { getSystemService(LauncherApps::class.java).registerCallback(appsChanged, Handler(Looper.getMainLooper())) }
         lifecycleScope.launch {
             Apps.load(this@MainActivity)
             starterLayout()
+            // KuePhone 0.1.2 sorts every app into folders once by itself (Kevin, 9 December 2026). Undo sort puts it back.
+            if (!Phone.sortedOnce()) {
+                Phone.markSortedOnce()
+                sortApps()
+            }
         }
-        setContent { Ui.App(onAddWidget = ::addWidget, onChooseHome = ::chooseHome) }
+        setContent { Ui.App() }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("pendingWidget", pendingWidget)
+        outState.putString("pendingFor", pendingFor)
     }
 
     override fun onDestroy() {
         runCatching { getSystemService(LauncherApps::class.java).unregisterCallback(appsChanged) }
+        if (Guard.asker != null) Guard.asker = null
         super.onDestroy()
     }
 
-    /** Home pressed while KuePhone is showing: close whatever is open and go back to the top. */
+    /** Home pressed while KuePhone is showing: close whatever is open, or do the Home button gesture. */
     override fun onNewIntent(intent: Intent) {
+        val alreadyHome = hasWindowFocus() && !Nav.anythingOpen
         super.onNewIntent(intent)
-        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) Nav.home()
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            Nav.home()
+            if (alreadyHome) Actions.run(this, "home")
+        }
     }
 
     override fun onStart() {
         super.onStart()
         runCatching { Widgets.host.startListening() }.onFailure { Report.note("widgets couldn't start: " + it.message) }
+        if (Dots.allowed(this)) Media.start(this)
     }
 
     override fun onResume() {
         super.onResume()
         Nav.isHome = isDefaultHome(this)
+        Nav.resumes++
+        readWallpaperColour()
         // Not every visit home: at most once an hour, so the home screen never waits on the internet.
         val now = SystemClock.elapsedRealtime()
         if (lastUpdateCheck == 0L || now - lastUpdateCheck > 60 * 60_000L) {
@@ -142,6 +212,33 @@ class MainActivity : ComponentActivity() {
             Apps.load(this@MainActivity)
             then()
         }
+    }
+
+    /** The wallpaper's main colour, for a dock or folder set to "wallpaper colour". */
+    private fun readWallpaperColour() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return
+        lifecycleScope.launch {
+            val c = withContext(Dispatchers.IO) {
+                runCatching { WallpaperManager.getInstance(this@MainActivity).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor?.toArgb() }.getOrNull()
+            }
+            Phone.wallColour = c?.toLong()?.and(0xFFFFFFFFL) ?: 0L
+        }
+    }
+
+    /**
+     * Every app sorted into folders by kind (News, Sport, AI...). The dock and widgets stay; the home screen as it was is
+     * kept for Undo sort.
+     */
+    private fun sortApps() {
+        if (!Apps.loaded || Apps.all.isEmpty()) { Ui.say("Still reading your apps. Try again in a moment."); return }
+        val before = Store.layout
+        val pinsOnHome = before.keys().filter { Pins.isPin(it) }
+        Phone.keepBeforeSort(before.toJson())
+        Store.update { Categories.layoutFrom(it, Apps.facts(), pinsOnHome) { Store.newId() } }
+        val folders = Store.layout.home.count { it is FolderItem }
+        Report.note("sorted " + Apps.all.size + " apps into $folders folders")
+        Ui.say("Your apps are sorted into $folders folders. Hold an empty spot, then Undo sort, to put it back.")
+        Nav.home()
     }
 
     /**
@@ -170,6 +267,32 @@ class MainActivity : ComponentActivity() {
         Report.note("starter layout: dock " + dock.size + ", Kue apps " + kue.size)
     }
 
+    /** A locked app: the phone's own fingerprint or screen lock question, then [then] if it was passed. */
+    private fun unlock(title: String, then: () -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) { then(); return }
+        val b = BiometricPrompt.Builder(this).setTitle(title)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            @Suppress("DEPRECATION")
+            b.setDeviceCredentialAllowed(true)
+        } else {
+            b.setNegativeButton("Cancel", mainExecutor) { _, _ -> }
+        }
+        runCatching {
+            b.build().authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = then()
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                    Report.note("unlock: $errorCode $errString")
+                }
+            })
+        }.onFailure {
+            Report.note("unlock couldn't ask: " + it.message)
+            Ui.say("This phone has no fingerprint or screen lock set, so locked apps open as normal")
+            then()
+        }
+    }
+
     // ---- Choosing KuePhone as the home screen -------------------------------------------------------------------
 
     private fun chooseHome() {
@@ -192,14 +315,18 @@ class MainActivity : ComponentActivity() {
 
     // ---- Putting a widget on ------------------------------------------------------------------------------------
 
-    /** Asks Android for a number for the widget, then its app's yes, then its own set-up page, then puts it on. */
-    private fun addWidget(info: AppWidgetProviderInfo) {
+    /**
+     * Asks Android for a number for the widget, then its app's yes, then its own set-up page, then puts it on the
+     * home screen (or, with [forKey], makes it that app's pop-up widget).
+     */
+    private fun addWidget(info: AppWidgetProviderInfo, forKey: String?) {
         val id = runCatching { Widgets.host.allocateAppWidgetId() }.getOrElse {
             Report.note("widget number refused: " + it.message)
             Ui.say("Android didn't give the widget a place. Try again.")
             return
         }
         pendingWidget = id
+        pendingFor = forKey
         val allowed = runCatching { Widgets.manager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null) }.getOrDefault(false)
         if (allowed) { configure(id, info); return }
         val ask = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
@@ -227,6 +354,17 @@ class MainActivity : ComponentActivity() {
 
     private fun place(id: Int, info: AppWidgetProviderInfo) {
         pendingWidget = -1
+        val forKey = pendingFor
+        pendingFor = null
+        if (forKey != null) {
+            // An app's pop-up widget: the old one (if any) goes.
+            Store.layout.shutters[forKey]?.let { Widgets.delete(it) }
+            Store.update { it.shutter(forKey, id) }
+            Ui.say("Swipe up on " + Apps.labelOf(forKey) + " to see its widget")
+            Report.note("pop-up widget on " + forKey + ": " + info.provider.flattenToShortString())
+            Nav.sheet = Sheet.Shutter(forKey, id)
+            return
+        }
         Store.update { it.addWidget(WidgetSlot(id, Widgets.startHeight(this, info))) }
         Report.note("widget on: " + info.provider.flattenToShortString())
         Nav.home()
@@ -245,6 +383,7 @@ class MainActivity : ComponentActivity() {
             Report.note("widget set-up cancelled")
             Widgets.delete(id)
             pendingWidget = -1
+            pendingFor = null
         }
     }
 

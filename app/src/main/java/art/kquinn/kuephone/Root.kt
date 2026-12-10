@@ -59,12 +59,26 @@ sealed class Sheet {
     data class AppMenu(val key: String, val folderId: String? = null, val fromDrawer: Boolean = false) : Sheet()
     data class FolderView(val id: String) : Sheet()
     data class FolderMenu(val id: String) : Sheet()
+    /** A folder's look: name, colour, icon, cover, and which apps are in it. */
+    data class FolderStyle(val id: String) : Sheet()
+    data class FolderPick(val id: String) : Sheet()
     data class WidgetMenu(val widgetId: Int) : Sheet()
     data object HomeMenu : Sheet()
     data object WidgetPicker : Sheet()
+    /** Choosing an app's pop-up widget (shown when its icon is swiped up). */
+    data class ShutterPicker(val key: String) : Sheet()
+    /** An app's pop-up widget, risen from its icon. */
+    data class Shutter(val key: String, val widgetId: Int) : Sheet()
     data class PickFolder(val key: String) : Sheet()
     /** Renaming an app ([key]) or a folder ([folderId]). */
     data class Rename(val key: String? = null, val folderId: String? = null) : Sheet()
+    /** Choosing what a gesture does. */
+    data class Gesture(val name: String) : Sheet()
+    /** Choosing the app a gesture opens. */
+    data class GestureApp(val name: String) : Sheet()
+    /** Sorting every app into folders: the question first. */
+    data object SortAsk : Sheet()
+    data object IconPacks : Sheet()
 }
 
 /** Where the person is: the home screen, All apps over it, Settings, a sheet. */
@@ -77,6 +91,11 @@ object Nav {
         private set
     /** Whether KuePhone is the phone's chosen home screen (read again each time it comes back). */
     var isHome by mutableStateOf(true)
+    /** Goes up each time KuePhone comes back to the front, so screens can read the phone's settings again. */
+    var resumes by mutableIntStateOf(0)
+
+    /** Whether anything is open over the home screen. */
+    val anythingOpen: Boolean get() = drawer || settings || sheet != null
 
     fun home() {
         drawer = false
@@ -100,6 +119,8 @@ object Drags {
     val cells = HashMap<String, CellPlace>()
     var homeArea: Rect = Rect.Zero
     var dockArea: Rect = Rect.Zero
+    /** Where an icon let go on an empty part of the page goes: just after the last item on the page showing. */
+    var pageEnd: Int = Int.MAX_VALUE
 
     fun start(item: Item, fromDrawer: Boolean, at: Offset) {
         now = Drag(item, fromDrawer, at)
@@ -135,24 +156,31 @@ object Drags {
         }
         when {
             dockArea.contains(at) -> Store.update { it.move(id, Zone.DOCK, Int.MAX_VALUE, newItem) }
-            homeArea.contains(at) -> Store.update { it.move(id, Zone.HOME, Int.MAX_VALUE, newItem) }
+            homeArea.contains(at) -> {
+                var index = pageEnd
+                val from = Store.layout.where(id)
+                if (from != null && from.first == Zone.HOME && from.second < index) index -= 1
+                Store.update { it.move(id, Zone.HOME, index, newItem) }
+            }
         }
     }
 }
 
 /**
- * A tap, a hold, and a hold then drag, on one icon (every Kue launcher icon): a quick tap calls [onTap]; holding
- * still and letting go calls [onHold] (the menu); holding then moving calls [onDragStart], [onDrag] as the finger
- * moves (places on the screen), and [onDrop] when it lifts. A scroll that starts on the icon is left to the page.
+ * A tap, a hold, a hold then drag, and a swipe up, on one icon (every Kue launcher icon): a quick tap calls [onTap];
+ * holding still and letting go calls [onHold] (the menu); holding then moving calls [onDragStart], [onDrag] as the
+ * finger moves (places on the screen), and [onDrop] when it lifts. With [onSwipeUp], a quick swipe up on the icon calls
+ * it (pop-up widgets, folder covers); without it, a swipe that starts on the icon is left to the page.
  */
 @Composable
 fun Modifier.holdAndDrag(
     key: Any,
-    onTap: () -> Unit,
+    onTap: (Rect?) -> Unit,
     onHold: () -> Unit,
     onDragStart: ((Offset) -> Unit)? = null,
     onDrag: (Offset) -> Unit = {},
     onDrop: () -> Unit = {},
+    onSwipeUp: (() -> Unit)? = null,
 ): Modifier {
     val where = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val tap by rememberUpdatedState(onTap)
@@ -160,23 +188,52 @@ fun Modifier.holdAndDrag(
     val start by rememberUpdatedState(onDragStart)
     val drag by rememberUpdatedState(onDrag)
     val drop by rememberUpdatedState(onDrop)
+    val swipe by rememberUpdatedState(onSwipeUp)
     val haptic = LocalHapticFeedback.current
     return this.onGloballyPositioned { where[0] = it }.pointerInput(key) {
         val slop = viewConfiguration.touchSlop
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             down.consume()
-            var cancelled = false
-            val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                val r = waitForUpOrCancellation()
-                if (r == null) cancelled = true
-                r
+            // 0 still waiting, 1 tapped, 2 left to the page, 3 swiped up.
+            var outcome = 0
+            withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (outcome == 0) {
+                    val ev = awaitPointerEvent()
+                    val c = ev.changes.firstOrNull { it.id == down.id }
+                    if (c == null) { outcome = 2; break }
+                    if (!c.pressed) { c.consume(); outcome = 1; break }
+                    val moved = c.position - down.position
+                    if (swipe != null && moved.y < -slop * 1.5f && kotlin.math.abs(moved.y) > kotlin.math.abs(moved.x)) {
+                        c.consume()
+                        outcome = 3
+                        break
+                    }
+                    if (moved.getDistance() > slop) { outcome = 2; break }
+                    // The page (scroll, pager) took the touch.
+                    val after = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                    if (after.changes.any { it.id == down.id && it.isConsumed }) { outcome = 2; break }
+                    if (after.changes.any { it.id == down.id && !it.pressed }) { outcome = 1; break }
+                }
             }
-            if (cancelled) return@awaitEachGesture
-            if (up != null) {
-                up.consume()
-                tap()
-                return@awaitEachGesture
+            fun bounds(): Rect? = where[0]?.takeIf { it.isAttached }?.let { c ->
+                val o = c.localToWindow(Offset.Zero)
+                Rect(o.x, o.y, o.x + c.size.width, o.y + c.size.height)
+            }
+            when (outcome) {
+                1 -> { tap(bounds()); return@awaitEachGesture }
+                2 -> return@awaitEachGesture
+                3 -> {
+                    // Keep the rest of the swipe so the page doesn't also take it.
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        c.consume()
+                        if (!c.pressed) break
+                    }
+                    swipe?.invoke()
+                    return@awaitEachGesture
+                }
             }
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             fun onScreen(p: Offset): Offset = where[0]?.takeIf { it.isAttached }?.localToRoot(p) ?: p
@@ -202,6 +259,24 @@ fun Modifier.holdAndDrag(
             }
         }
     }
+}
+
+/**
+ * What only the activity can do (Android's yes/no pages and file pickers), handed to the screens. MainActivity fills
+ * these in when it starts.
+ */
+object Host {
+    /** Puts a widget on the home screen, or as the pop-up widget of the app [forKey]. */
+    var addWidget: (android.appwidget.AppWidgetProviderInfo, String?) -> Unit = { _, _ -> }
+    var chooseHome: () -> Unit = {}
+    /** Saves the home screen and settings to a file the person picks. */
+    var backup: () -> Unit = {}
+    /** Puts them back from such a file. */
+    var restore: () -> Unit = {}
+    /** Asks for the yes to read contacts, for search. */
+    var askContacts: () -> Unit = {}
+    /** Sorts every app into folders (keeping the old home screen for Undo). */
+    var sortApps: () -> Unit = {}
 }
 
 /** Whether KuePhone is the phone's chosen home screen. */
@@ -234,7 +309,7 @@ object Ui {
     fun say(text: String) { told = text }
 
     @Composable
-    fun App(onAddWidget: (android.appwidget.AppWidgetProviderInfo) -> Unit, onChooseHome: () -> Unit) {
+    fun App() {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         LaunchedEffect(told) { if (told.isNotEmpty()) { delay(2500); told = "" } }
@@ -254,7 +329,7 @@ object Ui {
                     1 -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
                     2 -> Box(Modifier.fillMaxSize().background(K.Page))
                 }
-                Home.Screen(onChooseHome)
+                Home.Screen()
                 Drawer.Panel()
                 if (Nav.settings) {
                     Box(Modifier.fillMaxSize().background(K.Page)) {
@@ -262,12 +337,12 @@ object Ui {
                         // app until it is finished). Not on the home screen, where a hold moves icons.
                         androidx.compose.foundation.text.selection.SelectionContainer {
                             Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                                SettingsPage.Show(onBack = { Nav.settings = false }, onChooseHome = onChooseHome)
+                                SettingsPage.Show(onBack = { Nav.settings = false })
                             }
                         }
                     }
                 }
-                Sheets.Show(onAddWidget)
+                Sheets.Show()
                 DragLayer()
                 // What just happened, what the update is doing, and a newer KuePhone waiting: along the top.
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -310,33 +385,60 @@ object Ui {
     }
 }
 
-/** An app's own icon, read off the main thread and kept; a soft square until it is ready. */
+/** An app's (or a shortcut's) icon, read off the main thread and kept; a soft square until it is ready. */
 @Composable
 fun AppIcon(key: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }
     val known = Apps.byKey[key]
-    val bmp = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key, px, known) {
+    val round = Apps.iconRound
+    val bmp = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key, px, known, round) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Apps.icon(context, key, px) }
     }.value
     if (bmp != null) Image(bmp, contentDescription = null, modifier = modifier.size(size))
     else Box(modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(K.Raised.copy(alpha = 0.6f)))
 }
 
-/** A folder's icon: a dark rounded square with its first four apps small inside, as on Kevin's phone. */
+/** The colours a folder can be (0 is the standard dark). */
+val FOLDER_COLOURS = listOf(
+    0L, 0xFF2F6FEDL, 0xFF1D9E75L, 0xFFEF9F27L, 0xFF9B4DDBL, 0xFFE5527AL, 0xFFE24B4AL, 0xFF00A3C4L, 0xFF5F6B7AL, 0xFFF2F2F2L, -1L,
+)
+
+/** A folder's background: its own colour, the wallpaper's colour (-1), or the standard dark. */
+fun folderColour(f: FolderItem): Color = when {
+    f.colour == -1L && Phone.wallColour != 0L -> Color(Phone.wallColour.toInt()).copy(alpha = 0.85f)
+    f.colour != 0L && f.colour != -1L -> Color(f.colour.toInt()).copy(alpha = 0.88f)
+    else -> Color(0xD90A0F1A)
+}
+
+/**
+ * A folder's icon, as chosen for it: its first four apps small (as on Kevin's phone), its first nine, or its first app
+ * large with the others peeking, on the folder's colour.
+ */
 @Composable
 fun FolderIcon(folder: FolderItem, size: androidx.compose.ui.unit.Dp) {
     val shape = RoundedCornerShape(size * 0.28f)
     Box(
-        Modifier.size(size).clip(shape).background(Color(0xD90A0F1A)).border(1.dp, K.Edge, shape).padding(size * 0.1f),
+        Modifier.size(size).clip(shape).background(folderColour(folder)).border(1.dp, K.Edge, shape).padding(size * 0.08f),
         contentAlignment = Alignment.Center,
     ) {
-        val mini = size * 0.36f
-        Column(verticalArrangement = Arrangement.spacedBy(size * 0.06f)) {
-            for (row in folder.apps.take(4).chunked(2)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(size * 0.06f)) {
-                    for (k in row) AppIcon(k, mini)
-                    if (row.size == 1) Spacer(Modifier.size(mini))
+        when (folder.look) {
+            2 -> {
+                AppIcon(folder.apps.firstOrNull() ?: "", size * 0.62f, Modifier.align(Alignment.TopStart))
+                Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(size * 0.03f)) {
+                    for (k in folder.apps.drop(1).take(2)) AppIcon(k, size * 0.24f)
+                }
+            }
+            else -> {
+                val per = if (folder.look == 1) 3 else 2
+                val mini = if (per == 3) size * 0.24f else size * 0.36f
+                Column(verticalArrangement = Arrangement.spacedBy(size * 0.04f)) {
+                    for (row in folder.apps.take(per * per).chunked(per)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(size * 0.04f)) {
+                            for (k in row) AppIcon(k, mini)
+                            repeat(per - row.size) { Spacer(Modifier.size(mini)) }
+                        }
+                    }
                 }
             }
         }

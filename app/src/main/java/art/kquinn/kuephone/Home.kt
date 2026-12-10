@@ -1,10 +1,12 @@
 package art.kquinn.kuephone
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
@@ -22,12 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,100 +44,162 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
 
 /**
- * The home screen (Kevin, 9 December 2026, from his Microsoft Launcher screens: "the quickest way for me to find what
- * I need"): widgets at the top, the grid of apps and folders under them, the dock along the bottom. Swipe up for All
- * apps, swipe down for the notifications, hold an empty spot for widgets, wallpaper and settings.
+ * The home screen (v2, 9 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
+ * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
+ * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
+ * wallpaper, sorting and settings.
  */
 object Home {
+    /** How tall one icon with its name is, and the room between rows. */
+    private fun cellHeight(): Dp = (8 + Phone.iconDp + if (Phone.labels) 34 else 0).dp
+    private val ROW_GAP = 10.dp
+    private val DOTS = 18.dp
+
     @Composable
-    fun Screen(onChooseHome: () -> Unit) {
+    fun Screen() {
         val context = LocalContext.current
         val layout = Store.layout
-        val scroll = rememberScrollState()
-        LaunchedEffect(Nav.homePresses) { scroll.animateScrollTo(0) }
-        val far = with(LocalDensity.current) { 90.dp.toPx() }
-        // Swipe up past the end opens All apps; swipe down past the top pulls the notifications down (or opens search).
-        val swipes = remember {
-            object : NestedScrollConnection {
-                var pulled = 0f
-                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                    if (source == NestedScrollSource.UserInput) pulled += available.y
-                    return Offset.Zero
-                }
-                override suspend fun onPreFling(available: Velocity): Velocity {
-                    val p = pulled
-                    pulled = 0f
-                    when {
-                        p < -far -> Nav.drawer = true
-                        p > far -> if (Phone.swipeDown == 1) { Drawer.searchFirst = true; Nav.drawer = true } else pullDownNotifications(context)
-                    }
-                    return Velocity.Zero
-                }
-            }
-        }
+        val far = with(LocalDensity.current) { 80.dp.toPx() }
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            Column(
+            BoxWithConstraints(
                 Modifier.weight(1f).fillMaxWidth()
-                    .nestedScroll(swipes)
-                    .pointerInput(Unit) { detectTapGestures(onLongPress = { Nav.sheet = Sheet.HomeMenu }) }
                     .onGloballyPositioned { Drags.homeArea = it.boundsInRoot() }
-                    .verticalScroll(scroll)
-                    .padding(top = 8.dp, bottom = 12.dp),
+                    // Swipe up and swipe down anywhere on the page.
+                    .pointerInput(Unit) {
+                        var pulled = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { pulled = 0f },
+                            onDragEnd = {
+                                when {
+                                    pulled < -far -> Actions.run(context, "up")
+                                    pulled > far -> Actions.run(context, "down")
+                                }
+                                pulled = 0f
+                            },
+                        ) { change, amount -> change.consume(); pulled += amount }
+                    },
             ) {
-                if (!Nav.isHome && !Phone.homeBannerAway) HomeBanner(onChooseHome)
-                for (slot in layout.widgets) key(slot.widgetId) { WidgetBox(slot) }
-                if (layout.widgets.isEmpty() && layout.home.isEmpty() && Apps.loaded) {
-                    Words("Hold an empty spot for widgets. Swipe up for all your apps.", 14, K.Ink, modifier = Modifier.padding(24.dp))
+                val columns = Phone.columns
+                val rowH = cellHeight() + ROW_GAP
+                val banner = if (!Nav.isHome && !Phone.homeBannerAway) 64.dp else 0.dp
+                val widgetsH = layout.widgets.fold(0.dp) { acc, w -> acc + (w.heightDp + 8).dp }
+                val pageH = maxHeight - DOTS
+                val firstRows = ((pageH - banner - widgetsH - 16.dp) / rowH).toInt().coerceAtLeast(0)
+                val otherRows = ((pageH - 8.dp) / rowH).toInt().coerceAtLeast(1)
+                val pages = Paging.split(layout.home.size, firstRows * columns, otherRows * columns)
+                val pager = rememberPagerState { pages.size }
+                LaunchedEffect(Nav.homePresses) { if (Nav.homePresses > 0) pager.animateScrollToPage(0) }
+                // While an icon is dragged to the left or right edge, the pages turn.
+                val widthPx = constraints.maxWidth.toFloat()
+                val edge = with(LocalDensity.current) { 28.dp.toPx() }
+                val dragging = Drags.now != null
+                LaunchedEffect(dragging, pages.size) {
+                    while (dragging) {
+                        val x = Drags.now?.at?.x ?: break
+                        val p = pager.currentPage
+                        when {
+                            x < edge && p > 0 -> { pager.animateScrollToPage(p - 1); delay(650) }
+                            x > widthPx - edge && p < pages.size - 1 -> { pager.animateScrollToPage(p + 1); delay(650) }
+                            else -> delay(80)
+                        }
+                    }
                 }
-                Spacer(Modifier.height(8.dp))
-                Grid(layout.home, Zone.HOME, Phone.columns, Phone.labels)
+                LaunchedEffect(pager.currentPage, pages) {
+                    val r = pages.getOrNull(pager.currentPage)
+                    Drags.pageEnd = if (r == null || r.isEmpty()) (r?.first ?: Int.MAX_VALUE) else r.last + 1
+                }
+                Column(Modifier.fillMaxSize()) {
+                    HorizontalPager(
+                        state = pager,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        // Every page stays ready, so an icon dragged across pages keeps its place.
+                        beyondViewportPageCount = pages.size,
+                        key = { it },
+                    ) { p ->
+                        Column(
+                            Modifier.fillMaxSize()
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onDoubleTap = { Actions.run(context, "double") },
+                                        onLongPress = { Nav.sheet = Sheet.HomeMenu },
+                                    )
+                                }
+                                .padding(top = 8.dp),
+                        ) {
+                            if (p == 0) {
+                                if (banner > 0.dp) HomeBanner()
+                                for (slot in layout.widgets) key(slot.widgetId) { WidgetBox(slot) }
+                                if (layout.widgets.isEmpty() && layout.home.isEmpty() && Apps.loaded) {
+                                    Words("Hold an empty spot for widgets and to sort your apps into folders. Swipe up for all your apps.", 14, K.Ink, modifier = Modifier.padding(24.dp))
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            val range = pages.getOrNull(p)
+                            if (range != null && !range.isEmpty()) {
+                                val from = range.first.coerceIn(0, layout.home.size)
+                                val to = (range.last + 1).coerceIn(from, layout.home.size)
+                                Grid(layout.home.subList(from, to), Zone.HOME, columns, Phone.labels, startIndex = from)
+                            }
+                        }
+                    }
+                    // The page dots: which page is showing, out of how many.
+                    Row(Modifier.fillMaxWidth().height(DOTS), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        if (pages.size > 1) for (i in pages.indices) {
+                            val on = i == pager.currentPage
+                            Box(Modifier.padding(horizontal = 3.dp).size(if (on) 8.dp else 6.dp).clip(CircleShape).background(Color.White.copy(alpha = if (on) 0.95f else 0.45f)))
+                        }
+                    }
+                }
             }
+            if (Phone.mediaStrip && Media.controller != null && Media.title.isNotEmpty()) MediaStrip()
             Dock(layout.dock)
         }
     }
 
     /** Until KuePhone is the phone's home screen: one line and one button that makes it so. */
     @Composable
-    private fun HomeBanner(onChooseHome: () -> Unit) {
+    private fun HomeBanner() {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp))
                 .background(K.Panel.copy(alpha = 0.92f)).border(1.dp, K.Edge, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Words("Make KuePhone your home screen", 14, modifier = Modifier.weight(1f))
-            Button("Choose", main = true, onClick = onChooseHome)
+            Button("Choose", main = true, onClick = { Host.chooseHome() })
             Spacer(Modifier.width(6.dp))
             KueSettings.CloseButton(K.look, "Not now", 40.dp) { Phone.homeBannerAway = true }
         }
     }
 
-    /** Apps and folders in rows of [columns], each with its place recorded for dragging. */
+    /** Apps and folders in rows of [columns], each with its place on the home screen recorded for dragging. */
     @Composable
-    fun Grid(items: List<Item>, zone: Zone, columns: Int, labels: Boolean) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    fun Grid(items: List<Item>, zone: Zone, columns: Int, labels: Boolean, startIndex: Int = 0) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
             items.chunked(columns).forEachIndexed { r, row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEachIndexed { c, item ->
-                        key(item.id) { Cell(item, zone, r * columns + c, labels, Modifier.weight(1f)) }
+                        key(item.id) { Cell(item, zone, startIndex + r * columns + c, labels, Modifier.weight(1f).height(cellHeight())) }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -143,11 +207,40 @@ object Home {
         }
     }
 
-    /** The dock: up to five, no names, on a soft dark strip; swipe up on it for All apps. */
+    /** What is playing, with back, play or pause, and skip. Tap the words to open the app. */
+    @Composable
+    private fun MediaStrip() {
+        val context = LocalContext.current
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(22.dp))
+                .background(Color(0xB3000000)).padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val art = Media.art
+            if (art != null) Image(art.asImageBitmap(), null, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+            else Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(K.Raised), contentAlignment = Alignment.Center) {
+                KueSettings.Icon(KueSettings.Icons.MUSIC, 20.dp, K.Soft)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp).clickable(role = Role.Button, onClickLabel = "Open the player") { Media.openApp(context) }) {
+                Words(Media.title, 14, bold = true)
+                if (Media.artist.isNotEmpty()) Words(Media.artist, 12, K.Soft)
+            }
+            IconButton(KueSettings.Icons.BACK, "Back a track") { Media.previous() }
+            IconButton(if (Media.playing) PhoneIcons.PAUSE else KueSettings.Icons.PLAY, if (Media.playing) "Pause" else "Play") { Media.playPause() }
+            IconButton(KueSettings.Icons.CHEVRON, "Next track") { Media.next() }
+        }
+    }
+
+    /** The dock: up to five, no names; swipe up on it for All apps. */
     @Composable
     private fun Dock(items: List<Item>) {
-        var pulled by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        var pulled by remember { mutableFloatStateOf(0f) }
         val far = with(LocalDensity.current) { 50.dp.toPx() }
+        val strip = when (Phone.dockStyle) {
+            1 -> Color.Transparent
+            2 -> if (Phone.wallColour != 0L) Color(Phone.wallColour.toInt()).copy(alpha = 0.75f) else Color(0x99000000)
+            else -> Color(0x99000000)
+        }
         Column(
             Modifier.fillMaxWidth()
                 .draggable(
@@ -157,7 +250,6 @@ object Home {
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // The handle: a tap opens All apps too.
             Box(
                 Modifier.size(width = 72.dp, height = 22.dp).clip(RoundedCornerShape(11.dp))
                     .clickable(role = Role.Button, onClickLabel = "All apps") { Nav.drawer = true },
@@ -165,7 +257,7 @@ object Home {
             ) { Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.85f))) }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).clip(RoundedCornerShape(26.dp))
-                    .background(Color(0x99000000)).heightIn(min = (Phone.iconDp + 20).dp)
+                    .background(strip).heightIn(min = (Phone.iconDp + 20).dp)
                     .onGloballyPositioned { Drags.dockArea = it.boundsInRoot() }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -176,29 +268,42 @@ object Home {
     }
 
     /**
-     * One app or folder: its icon (with a count when it has notifications), its name under it, and tap, hold and drag.
-     * [zone] is null for All apps and folders, where it can't be dropped onto.
+     * One app, shortcut or folder: its icon (with a count when it has notifications), its name under it, and tap,
+     * hold, drag and swipe up. [zone] is null for All apps and folders, where it can't be dropped onto.
      */
     @Composable
-    fun Cell(item: Item, zone: Zone?, index: Int, labels: Boolean, modifier: Modifier = Modifier, fromDrawer: Boolean = false, inFolder: String? = null, onOpened: () -> Unit = {}) {
+    fun Cell(
+        item: Item, zone: Zone?, index: Int, labels: Boolean, modifier: Modifier = Modifier,
+        fromDrawer: Boolean = false, inFolder: String? = null, onOpened: () -> Unit = {},
+    ) {
         val context = LocalContext.current
+        val view = LocalView.current
         val size = Phone.iconDp.dp
         val dragging = Drags.now?.item?.id == item.id && !fromDrawer
         if (zone != null) DisposableEffect(item.id) { onDispose { Drags.cells.remove(item.id) } }
         val label = when (item) {
-            is AppItem -> Apps.byKey[item.key]?.label ?: ""
+            is AppItem -> Apps.labelOf(item.key)
             is FolderItem -> item.name
         }
-        val canDrag = inFolder == null
+        val canDrag = inFolder == null && !Phone.layoutLocked
+        val shutter = (item as? AppItem)?.let { Store.layout.shutters[it.key] }
+        val cover = (item as? FolderItem)?.takeIf { it.cover && it.apps.isNotEmpty() }
+        val swipeUp: (() -> Unit)? = when {
+            shutter != null && item is AppItem -> { { Nav.sheet = Sheet.Shutter(item.key, shutter) } }
+            cover != null -> { { Nav.sheet = Sheet.FolderView(cover.id) } }
+            else -> null
+        }
         Column(
             modifier
                 .then(if (zone != null) Modifier.onGloballyPositioned { Drags.cells[item.id] = CellPlace(zone, index, it.boundsInRoot()) } else Modifier)
                 .holdAndDrag(
                     key = item.id,
-                    onTap = {
-                        when (item) {
-                            is AppItem -> Apps.byKey[item.key]?.let { Apps.open(context, it); onOpened() }
-                            is FolderItem -> Nav.sheet = Sheet.FolderView(item.id)
+                    onTap = { from ->
+                        val r = from?.let { android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
+                        when {
+                            item is AppItem -> { Apps.open(context, item.key, view, r); onOpened() }
+                            cover != null -> Apps.open(context, cover.apps[0], view, r)
+                            item is FolderItem -> Nav.sheet = Sheet.FolderView(item.id)
                         }
                     },
                     onHold = {
@@ -210,6 +315,7 @@ object Home {
                     onDragStart = if (canDrag) { at: Offset -> Drags.start(item, fromDrawer, at) } else null,
                     onDrag = { Drags.move(it) },
                     onDrop = { Drags.drop() },
+                    onSwipeUp = swipeUp,
                 )
                 .graphicsLayer { alpha = if (dragging) 0.25f else 1f }
                 .padding(vertical = 4.dp),
@@ -221,12 +327,21 @@ object Home {
                     is FolderItem -> FolderIcon(item, size)
                 }
                 val count = if (!Phone.dots) 0 else when (item) {
-                    is AppItem -> Apps.byKey[item.key]?.pkg?.let { Dots.counts[it] } ?: 0
-                    is FolderItem -> item.apps.sumOf { k -> Apps.byKey[k]?.pkg?.let { Dots.counts[it] } ?: 0 }
+                    is AppItem -> countFor(item.key)
+                    is FolderItem -> item.apps.sumOf { countFor(it) }
                 }
                 if (count > 0) Badge(count, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp))
                 if (fromDrawer && item is AppItem) Apps.byKey[item.key]?.takeIf { Phone.isNew(it) }?.let {
                     Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(CircleShape).background(K.KueBlue).border(2.dp, K.Page, CircleShape))
+                }
+                // A small bar under icons that hide a pop-up widget or open a folder with a swipe up.
+                if (swipeUp != null) {
+                    Box(Modifier.align(Alignment.BottomCenter).offset(y = 4.dp).size(width = 14.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.9f)))
+                }
+                if (item is AppItem && item.key in Phone.locked) {
+                    Box(Modifier.align(Alignment.BottomStart).offset(x = (-4).dp, y = 4.dp).size(18.dp).clip(CircleShape).background(K.Page), contentAlignment = Alignment.Center) {
+                        KueSettings.Icon(KueSettings.Icons.LOCK, 12.dp, K.Ink)
+                    }
                 }
             }
             if (labels) {
@@ -236,24 +351,33 @@ object Home {
         }
     }
 
+    private fun countFor(key: String): Int {
+        val pkg = Apps.byKey[key]?.pkg ?: return 0
+        return Dots.counts[pkg] ?: 0
+    }
+
     /** An icon's name: white with a soft shadow so it reads on any wallpaper; shrinks rather than being cut short. */
     @Composable
     fun Label(text: String) {
         BasicText(
             text,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            modifier = Modifier.fillMaxWidth().height(30.dp).padding(horizontal = 2.dp),
             style = TextStyle(
                 color = Color.White, fontFamily = K.Poppins, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center,
                 lineHeight = 14.sp, shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1.5f), 5f),
             ),
             maxLines = 2,
-            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
         )
     }
 
-    /** How many notifications an app has, in a small yellow circle. */
+    /** How many notifications an app has: a number in a small yellow circle, or just a dot. */
     @Composable
     fun Badge(count: Int, modifier: Modifier = Modifier) {
+        if (Phone.dotStyle == 1) {
+            Box(modifier.size(12.dp).clip(CircleShape).background(K.Accent).border(1.5.dp, K.Page, CircleShape))
+            return
+        }
         Box(
             modifier.heightIn(min = 20.dp).clip(CircleShape).background(K.Accent).border(1.5.dp, K.Page, CircleShape).padding(horizontal = 5.dp),
             contentAlignment = Alignment.Center,
@@ -277,19 +401,25 @@ object Home {
                     Button("Take it off") { Widgets.delete(slot.widgetId); Store.update { it.removeWidget(slot.widgetId) } }
                 }
             } else {
-                AndroidView(
-                    factory = { ctx -> Widgets.host.createView(ctx, slot.widgetId, info).apply { setPadding(0, 0, 0, 0) } },
-                    modifier = Modifier.fillMaxSize(),
-                    update = { v ->
-                        (v as? KueWidgetView)?.onHold = { Nav.sheet = Sheet.WidgetMenu(slot.widgetId) }
-                        val size = "$widthDp x ${slot.heightDp}"
-                        if (v.tag != size) {
-                            v.tag = size
-                            Widgets.tellSize(v, widthDp, slot.heightDp)
-                        }
-                    },
-                )
+                WidgetView(slot.widgetId, info, widthDp, slot.heightDp) { Nav.sheet = Sheet.WidgetMenu(slot.widgetId) }
             }
         }
+    }
+
+    /** An Android widget's own view, told its size, with a hold calling [onHold]. */
+    @Composable
+    fun WidgetView(widgetId: Int, info: android.appwidget.AppWidgetProviderInfo, widthDp: Int, heightDp: Int, onHold: (() -> Unit)?) {
+        AndroidView(
+            factory = { ctx -> Widgets.host.createView(ctx, widgetId, info).apply { setPadding(0, 0, 0, 0) } },
+            modifier = Modifier.fillMaxSize(),
+            update = { v ->
+                (v as? KueWidgetView)?.onHold = onHold
+                val size = "$widthDp x $heightDp"
+                if (v.tag != size) {
+                    v.tag = size
+                    Widgets.tellSize(v, widthDp, heightDp)
+                }
+            },
+        )
     }
 }

@@ -1,17 +1,23 @@
 package art.kquinn.kuephone
 
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.view.View
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
@@ -31,11 +37,16 @@ data class AppEntry(
     /** On the work profile or Private Space, not the person's own. */
     val otherProfile: Boolean,
     val installedAt: Long,
+    /** The kind its maker declared to Android (ApplicationInfo.CATEGORY_*), -1 when none. */
+    val declared: Int = -1,
+    val game: Boolean = false,
+    /** The phone can open web pages with it. */
+    val browser: Boolean = false,
 )
 
 /**
- * Every app on the phone that has an icon to open, read through Android's own launcher service (LauncherApps), the
- * work profile included. Kept fresh as apps are put on, taken off or updated.
+ * Every app on the phone that has an icon to open (v2, 9 December 2026), read through Android's own launcher service
+ * (LauncherApps), the work profile included. Kept fresh as apps are put on, taken off or updated.
  */
 object Apps {
     var all by mutableStateOf<List<AppEntry>>(emptyList())
@@ -43,6 +54,9 @@ object Apps {
     var byKey by mutableStateOf<Map<String, AppEntry>>(emptyMap())
         private set
     var loaded by mutableStateOf(false)
+        private set
+    /** Goes up whenever icons should be drawn again (icon pack or shape changed). */
+    var iconRound by mutableIntStateOf(0)
         private set
 
     private val icons = ConcurrentHashMap<String, ImageBitmap>()
@@ -53,7 +67,7 @@ object Apps {
 
     private fun launcher(context: Context) = context.getSystemService(LauncherApps::class.java)
 
-    /** Reads every app again. Call off the main thread is not needed: it hops off itself. */
+    /** Reads every app again. Hops off the main thread itself. */
     suspend fun load(context: Context) {
         val app = context.applicationContext
         val (list, found) = withContext(Dispatchers.IO) {
@@ -61,6 +75,11 @@ object Apps {
             val um = app.getSystemService(UserManager::class.java)
             val me = Process.myUserHandle()
             val profiles = runCatching { um.userProfiles }.getOrDefault(listOf(me))
+            // The apps the phone offers for opening a web page: the browsers.
+            val browsers = runCatching {
+                val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
+                app.packageManager.queryIntentActivities(web, PackageManager.MATCH_ALL).map { it.activityInfo.packageName }.toSet()
+            }.getOrDefault(emptySet())
             val found = HashMap<String, LauncherActivityInfo>()
             val list = ArrayList<AppEntry>()
             for (user in profiles) {
@@ -70,9 +89,13 @@ object Apps {
                     if (a.componentName.packageName == app.packageName) continue
                     val key = keyOf(a.componentName, user, serial, user == me)
                     found[key] = a
+                    val ai = a.applicationInfo
+                    @Suppress("DEPRECATION")
+                    val game = ai.category == ApplicationInfo.CATEGORY_GAME || ai.flags and ApplicationInfo.FLAG_IS_GAME != 0
                     list += AppEntry(
                         key = key, label = Phone.renamed(key) ?: a.label.toString().trim(), pkg = a.componentName.packageName,
                         component = a.componentName, user = user, otherProfile = user != me, installedAt = a.firstInstallTime,
+                        declared = ai.category, game = game, browser = a.componentName.packageName in browsers,
                     )
                 }
             }
@@ -82,34 +105,72 @@ object Apps {
         infos.clear()
         infos.putAll(found)
         // An updated app may have a new icon.
-        icons.keys.retainAll(found.keys)
+        icons.keys.retainAll(found.keys + Pins.keys())
         all = list
         byKey = list.associateBy { it.key }
         loaded = true
     }
 
-    /** An app changed (put on, updated, taken off): its old icon goes, then everything is read again. */
+    /** An app changed (put on, updated, taken off): its old icon goes. */
     fun forget(pkg: String) {
         icons.keys.removeAll { it.startsWith("$pkg/") }
     }
 
-    /** The app's icon, drawn at [px] across, kept for quick drawing. Call off the main thread. */
+    /** Every icon is drawn again (a new icon pack or shape was chosen). */
+    fun redrawIcons() {
+        icons.clear()
+        iconRound++
+    }
+
+    /** What sorting needs to know about each app. */
+    fun facts(): List<Categories.Facts> = all.filter { it.key !in Phone.hidden }.map {
+        Categories.Facts(it.key, it.label, it.pkg, it.declared, it.game, it.browser)
+    }
+
+    /** The icon for [key] (an app, or a web shortcut), drawn at [px] across and kept. Call off the main thread. */
     fun icon(context: Context, key: String, px: Int): ImageBitmap? {
         icons[key]?.let { if (it.width >= px) return it }
+        if (Pins.isPin(key)) return Pins.icon(context, key, px)?.also { icons[key] = it }
         val info = infos[key] ?: return null
-        val d = runCatching { info.getBadgedIcon(context.resources.displayMetrics.densityDpi) }.getOrNull() ?: return null
-        val bmp = runCatching { d.toBitmap(px, px).asImageBitmap() }.getOrNull() ?: return null
+        val density = context.resources.displayMetrics.densityDpi
+        val own = !key.contains('@')
+        val bmp = runCatching {
+            // The chosen icon pack's own picture first; then the app's icon, in the chosen shape.
+            val fromPack = if (own) IconLook.packIcon(context, info.componentName) else null
+            when {
+                fromPack != null -> fromPack.toBitmap(px, px)
+                own && Phone.iconShape != 0 -> IconLook.shaped(info.getIcon(density), px, Phone.iconShape)
+                else -> info.getBadgedIcon(density).toBitmap(px, px)
+            }.asImageBitmap()
+        }.getOrNull() ?: return null
         icons[key] = bmp
         return bmp
     }
 
-    fun open(context: Context, entry: AppEntry, from: Rect? = null) {
-        Phone.opened(entry.key)
-        runCatching { launcher(context).startMainActivity(entry.component, entry.user, from, null) }
-            .onFailure {
-                Report.note("couldn't open " + entry.pkg + ": " + it.message)
-                Ui.say("Couldn't open " + entry.label)
+    /** The name shown for [key]: the app's (or the person's rename), or a web shortcut's. */
+    fun labelOf(key: String): String = byKey[key]?.label ?: Pins.label(key) ?: ""
+
+    /**
+     * Opens the app (or web shortcut) [key]. A locked app asks for a fingerprint or the screen lock first. [view] and
+     * [from] let the app grow out of its icon as it opens.
+     */
+    fun open(context: Context, key: String, view: View? = null, from: Rect? = null) {
+        val name = labelOf(key)
+        val go = {
+            Phone.opened(key)
+            if (Pins.isPin(key)) Pins.open(context, key, from)
+            else byKey[key]?.let { e ->
+                val opts = if (view != null && from != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    runCatching { ActivityOptions.makeClipRevealAnimation(view, from.left, from.top, from.width(), from.height()).toBundle() }.getOrNull()
+                } else null
+                runCatching { launcher(context).startMainActivity(e.component, e.user, from, opts) }
+                    .onFailure {
+                        Report.note("couldn't open " + e.pkg + ": " + it.message)
+                        Ui.say("Couldn't open " + e.label)
+                    }
             }
+        }
+        if (key in Phone.locked) Guard.ask("Open $name") { go() } else go()
     }
 
     /** The app's page in the phone's settings: permissions, storage, force stop. */
@@ -131,7 +192,7 @@ object Apps {
     /** Whether the app came with the phone and can't be taken off. */
     fun builtIn(context: Context, entry: AppEntry): Boolean = runCatching {
         val flags = context.packageManager.getApplicationInfo(entry.pkg, 0).flags
-        flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 && flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP == 0
+        flags and ApplicationInfo.FLAG_SYSTEM != 0 && flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP == 0
     }.getOrDefault(false)
 
     /**
@@ -160,18 +221,43 @@ object Apps {
             .onFailure { Report.note("shortcut " + s.`package` + ": " + it.message); Ui.say("Couldn't open that shortcut") }
     }
 
+    /** Puts one of an app's own shortcuts on the home screen, as its own icon. */
+    fun pinShortcut(context: Context, s: ShortcutInfo) {
+        val la = launcher(context)
+        runCatching {
+            val already = la.getShortcuts(
+                LauncherApps.ShortcutQuery().setPackage(s.`package`).setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED),
+                s.userHandle,
+            ).orEmpty().map { it.id }
+            la.pinShortcuts(s.`package`, (already + s.id).distinct(), s.userHandle)
+        }.onFailure { Report.note("pin shortcut: " + it.message) }
+        val key = Pins.remember(context, s)
+        Store.update { it.addApp(key) }
+        Ui.say((s.shortLabel ?: "Shortcut").toString() + " is on the home screen")
+    }
+
     /**
      * The app the phone opens for [intent] (calls, texts, the web, the camera), as one on the home screen: used to
      * fill the dock the first time KuePhone opens.
      */
     fun forIntent(context: Context, intent: Intent): AppEntry? {
         val pkg = runCatching {
-            context.packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
         }.getOrNull()
         val chosen = pkg?.takeIf { it != "android" }?.let { p -> all.firstOrNull { it.pkg == p && !it.otherProfile } }
         if (chosen != null) return chosen
         // No single choice (Android would ask): the first app that can do it.
         val any = runCatching { context.packageManager.queryIntentActivities(intent, 0).map { it.activityInfo.packageName } }.getOrDefault(emptyList())
         return any.firstNotNullOfOrNull { p -> all.firstOrNull { it.pkg == p && !it.otherProfile } }
+    }
+}
+
+/** Asking for a fingerprint or the screen lock before a locked app opens. MainActivity does the asking. */
+object Guard {
+    var asker: ((String, () -> Unit) -> Unit)? = null
+
+    fun ask(title: String, then: () -> Unit) {
+        val a = asker
+        if (a == null) Ui.say("Unlock KuePhone to open that") else a(title, then)
     }
 }
