@@ -75,7 +75,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v16, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v17, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -459,7 +459,8 @@ object KueCard {
         Column(
             // Scrolls up and down only where its height is set (the card running its page): on the feed, which scrolls
             // itself, it is as tall as its rows.
-            (if (constraints.hasBoundedHeight) Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier.fillMaxWidth())
+            // At most two rows, so no scrolling up and down (Kevin: "max 2 rows, no scroll"); each row swipes sideways.
+            (if (constraints.hasBoundedHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {

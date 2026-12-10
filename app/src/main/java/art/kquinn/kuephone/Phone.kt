@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v13, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v14, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -136,7 +136,7 @@ object Phone {
     /** Apps and folders in the Kue card, in swipeable rows; how many rows (1 to 6) and how big (0 to 2). */
     var cardApps by mutableStateOf(false)
         private set
-    var cardAppRows by mutableIntStateOf(4)
+    var cardAppRows by mutableIntStateOf(2)
         private set
     var cardAppSize by mutableIntStateOf(1)
         private set
@@ -311,7 +311,8 @@ object Phone {
         cardStatus = p.getBoolean("cardStatus", true)
         hiddenCalendars = p.getStringSet("hiddenCalendars", emptySet())!!.toSet()
         cardApps = p.getBoolean("cardApps", false)
-        cardAppRows = p.getInt("cardAppRows", 4).coerceIn(1, 6)
+        // At most 2 rows, no scrolling up and down (Kevin, 10 December 2026: "max 2 rows, no scroll").
+        cardAppRows = p.getInt("cardAppRows", 2).coerceIn(1, 2)
         cardAppSize = p.getInt("cardAppSize", 1).coerceIn(0, 2)
         cardEvents = p.getBoolean("cardEvents", true)
         dockNames = p.getBoolean("dockNames", false)
@@ -412,7 +413,7 @@ object Phone {
     }
     fun chooseCardPerRow(n: Int) { cardPerRow = n.coerceIn(4, 12); save { putInt("cardPerRow", cardPerRow) } }
     fun chooseCardApps(on: Boolean) { cardApps = on; save { putBoolean("cardApps", on) } }
-    fun chooseCardAppRows(n: Int) { cardAppRows = n.coerceIn(1, 6); save { putInt("cardAppRows", cardAppRows) } }
+    fun chooseCardAppRows(n: Int) { cardAppRows = n.coerceIn(1, 2); save { putInt("cardAppRows", cardAppRows) } }
     fun chooseCardAppSize(n: Int) { cardAppSize = n.coerceIn(0, 2); save { putInt("cardAppSize", cardAppSize) } }
     fun chooseCard(which: String, on: Boolean) {
         when (which) {
