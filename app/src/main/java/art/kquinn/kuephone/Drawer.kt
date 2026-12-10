@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v3, 10 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v4, 10 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -119,7 +119,36 @@ object Drawer {
             val frequent = remember(visible, Phone.frequentRow, open) {
                 if (!Phone.frequentRow) emptyList() else visible.filter { Phone.usesOf(it.key) > 0 }.sortedByDescending { Phone.usesOf(it.key) }.take(Phone.columns)
             }
-            val sum = remember(typed) { Calc.answer(typed) }
+            val sum = remember(typed) { Calc.answer(typed) ?: Units.convert(typed) }
+            // Action Search (Kevin's launcher blueprint): something to do, and the phone's settings pages.
+            val act = remember(typed) { Ask.parse(typed) }
+            val settingsFound = remember(typed) { Ask.settings(typed) }
+            // Every app's shortcuts (read once each time All apps opens), and calendar events, found by their names.
+            val allShortcuts = androidx.compose.runtime.produceState(emptyList<Pair<AppEntry, android.content.pm.ShortcutInfo>>(), open) {
+                if (open) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { all.filter { it.key !in Phone.hidden }.flatMap { e -> Apps.shortcuts(context, e).map { e to it } } }.getOrDefault(emptyList())
+                }
+            }.value
+            val shortcutsFound = remember(typed, allShortcuts) {
+                if (typed.length < 2) emptyList() else allShortcuts.filter { (_, sc) ->
+                    Alphabet.matches(sc.shortLabel?.toString() ?: "", typed) || Alphabet.matches(sc.longLabel?.toString() ?: "", typed)
+                }.take(4)
+            }
+            val eventsFound = androidx.compose.runtime.produceState(emptyList<Feed.Found>(), typed) {
+                value = if (typed.length < 3) emptyList() else {
+                    kotlinx.coroutines.delay(250)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Feed.findEvents(context, typed) }
+                }
+            }.value
+            // New on the phone in the last week, newest first.
+            val fresh = remember(visible, open) {
+                val week = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+                visible.filter { it.installedAt > week }.sortedByDescending { it.installedAt }.take(Phone.columns)
+            }
+            // Speaking instead of typing.
+            val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+                r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { query = it }
+            }
             val people = androidx.compose.runtime.produceState(emptyList<Contacts.Person>(), typed, Phone.contactsSearch) {
                 value = if (!Phone.contactsSearch || typed.length < 2) emptyList()
                 else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Contacts.search(context, typed) }
@@ -168,6 +197,16 @@ object Drawer {
                             Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button, onClickLabel = "Clear") { query = "" }, contentAlignment = Alignment.Center) {
                                 KueSettings.Icon(KueSettings.Icons.CROSS, 16.dp, K.Soft, 2f)
                             }
+                        } else {
+                            Box(
+                                Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClickLabel = "Speak") {
+                                    val ask = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "en-GB")
+                                    runCatching { voice.launch(ask) }.onFailure { Ui.say("This phone has no voice typing") }
+                                },
+                                contentAlignment = Alignment.Center,
+                            ) { KueSettings.Icon(KueSettings.Icons.MIC, 20.dp, K.Soft) }
                         }
                     }
                     Spacer(Modifier.width(4.dp))
@@ -186,6 +225,18 @@ object Drawer {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (typed.isNotEmpty()) {
+                            act?.let { a ->
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "act") {
+                                    DoRow(PhoneIcons.GESTURE, Ask.describe(a), K.Accent) { doIt(context, a, close) }
+                                }
+                            }
+                            for (st in settingsFound) item(span = { GridItemSpan(maxLineSpan) }, key = "set" + st.name) {
+                                DoRow(KueSettings.Icons.GEAR, "Phone settings: " + st.name, K.KueBlue) {
+                                    val go = runCatching { context.startActivity(android.content.Intent(st.action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                    if (go.isFailure) runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                    close()
+                                }
+                            }
                             if (sum != null) item(span = { GridItemSpan(maxLineSpan) }, key = "sum") {
                                 Row(
                                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
@@ -225,6 +276,31 @@ object Drawer {
                                 }
                             }
                             items(results.size, key = { "r" + results[it].key }) { i -> App(results[i].key, i, list, iconDp) { close() } }
+                            for ((e, sc) in shortcutsFound) item(span = { GridItemSpan(maxLineSpan) }, key = "sc" + e.key + sc.id) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                                        .clickable(role = Role.Button) { Apps.openShortcut(context, sc); close() }.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    AppIcon(e.key, 30.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Words(sc.shortLabel?.toString() ?: "", 15)
+                                        Words(e.label, 12, K.Soft)
+                                    }
+                                }
+                            }
+                            for (ev in eventsFound) item(span = { GridItemSpan(maxLineSpan) }, key = "ev" + ev.id + "-" + ev.begin) {
+                                DoRow(KueSettings.Icons.CALENDAR, ev.title + " · " + java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.UK).format(java.util.Date(ev.begin)), K.KueBlue) {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, ev.id))
+                                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                    close()
+                                }
+                            }
                             item(span = { GridItemSpan(maxLineSpan) }, key = "web") {
                                 Row(
                                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
@@ -272,6 +348,12 @@ object Drawer {
                                     }
                                 }
                             }
+                            if (fresh.isNotEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "nh") {
+                                    KueSettings.GroupLabel("New on your phone", K.look, Modifier.padding(start = 10.dp, top = 4.dp, bottom = 2.dp))
+                                }
+                                items(fresh.size, key = { "n" + fresh[it].key }) { i -> App(fresh[i].key, i, list, iconDp) { close() } }
+                            }
                             if (frequent.isNotEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "mh") {
                                     KueSettings.GroupLabel("Most used", K.look, Modifier.padding(start = 10.dp, top = 4.dp, bottom = 2.dp))
@@ -288,7 +370,8 @@ object Drawer {
                         }
                     }
                     if (typed.isEmpty() && mode == 0 && letterAt.size > 1) LetterBar(letterAt.keys.toList()) { l ->
-                        val before = if (frequent.isNotEmpty()) frequent.size + 1 else 0
+                        val before = (if (frequent.isNotEmpty()) frequent.size + 1 else 0) + (if (fresh.isNotEmpty()) fresh.size + 1 else 0) +
+                            (if (Phone.recentSearches.isNotEmpty()) 2 else 0)
                         letterAt[l]?.let { scope.launch { grid.scrollToItem(it + before) } }
                     }
                 }
@@ -315,6 +398,52 @@ object Drawer {
             ) {
                 for (l in letters) Words(l, 11, if (l == on) K.Accent else K.Soft, bold = l == on)
             }
+        }
+    }
+
+    /** A row in search results that does something when tapped. */
+    @Composable
+    private fun DoRow(icon: String, words: String, colour: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.Icon(icon, 22.dp, colour)
+            Spacer(Modifier.width(12.dp))
+            Words(words, 15, modifier = Modifier.weight(1f))
+        }
+    }
+
+    /** Does what Action Search read: through the phone's own clock, contacts and maps apps. */
+    private fun doIt(context: android.content.Context, a: Ask.Act, close: () -> Unit) {
+        fun start(i: android.content.Intent) {
+            val went = runCatching { context.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            if (went.isFailure) Ui.say("No app on this phone can do that") else close()
+        }
+        when (a) {
+            is Ask.Act.Call, is Ask.Act.Text -> {
+                val who = if (a is Ask.Act.Call) a.who else (a as Ask.Act.Text).who
+                if (!Contacts.allowed(context)) { Host.askContacts(); Ui.say("Allow contacts, then try again"); return }
+                val person = runCatching { Contacts.search(context, who, 5) }.getOrDefault(emptyList()).firstOrNull { it.number != null }
+                if (person == null) { Ui.say("No contact called $who with a number"); return }
+                if (a is Ask.Act.Call) Contacts.call(context, person.number!!) else Contacts.text(context, person.number!!)
+                close()
+            }
+            is Ask.Act.Timer -> start(
+                android.content.Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, a.seconds).putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false),
+            )
+            is Ask.Act.Alarm -> start(
+                android.content.Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
+                    .putExtra(android.provider.AlarmClock.EXTRA_HOUR, a.hour).putExtra(android.provider.AlarmClock.EXTRA_MINUTES, a.minute),
+            )
+            is Ask.Act.Todo -> {
+                Phone.chooseTodos(Phone.todos + a.text)
+                Ui.say("Added to your to do on the feed")
+                close()
+            }
+            is Ask.Act.Place -> start(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(a.place))))
         }
     }
 

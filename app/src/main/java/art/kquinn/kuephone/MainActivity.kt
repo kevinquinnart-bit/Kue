@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v4, 10 December 2026), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v5, 10 December 2026), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -87,11 +87,7 @@ class MainActivity : ComponentActivity() {
 
     private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@registerForActivityResult
-        val o = JSONObject()
-            .put("kuephone", 1)
-            .put("version", BuildConfig.VERSION_NAME)
-            .put("layout", Store.layout.toJson())
-            .put("settings", Phone.export())
+        val o = Backups.json()
         val ok = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(o.toString(2).toByteArray()) } }.isSuccess
         Ui.say(if (ok) "Backup saved" else "The backup couldn't be saved there")
         Report.note("backup saved: $ok")
@@ -101,14 +97,7 @@ class MainActivity : ComponentActivity() {
         if (uri == null) return@registerForActivityResult
         val text = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
         val o = text?.let { runCatching { JSONObject(it) }.getOrNull() }
-        if (o == null || !o.has("kuephone")) { Ui.say("That isn't a KuePhone backup file"); return@registerForActivityResult }
-        // Widgets are numbered by Android on each phone: the backup's ones can't be brought back.
-        val restored = Layout.fromJson(o.optString("layout"))?.copy(widgets = emptyList(), shutters = emptyMap())
-        o.optJSONObject("settings")?.let { Phone.restore(this, it) }
-        if (restored != null) {
-            Phone.keepBeforeSort(Store.layout.toJson())
-            Store.update { now -> restored.copy(widgets = now.widgets, shutters = now.shutters) }
-        }
+        if (o == null || !Backups.restore(this, o)) { Ui.say("That isn't a KuePhone backup file"); return@registerForActivityResult }
         lifecycleScope.launch { Apps.load(this@MainActivity) }
         Ui.say("Backup restored. Undo sort in the home screen menu puts back what was there.")
         Report.note("backup restored")
@@ -129,6 +118,11 @@ class MainActivity : ComponentActivity() {
         override fun onPackageAdded(packageName: String, user: UserHandle) {
             Apps.forget(packageName)
             reload {
+                // Smart Folders take a new app of their kind first (Kevin's launcher blueprint).
+                if (user == Process.myUserHandle()) {
+                    val fresh = Apps.facts().filter { it.pkg == packageName }.map { it.key to Categories.folderOf(it) }
+                    if (fresh.isNotEmpty()) Store.update { it.fillSmart(fresh) }
+                }
                 if (Phone.newAppsHome && user == Process.myUserHandle()) {
                     Apps.all.firstOrNull { it.pkg == packageName && !it.otherProfile }?.let { e -> Store.update { it.addApp(e.key) } }
                 }
@@ -178,6 +172,14 @@ class MainActivity : ComponentActivity() {
         }
         Host.reset = ::resetAll
         Host.switchLauncher = ::openHomeSettings
+        Host.restoreKept = { file ->
+            val o = runCatching { JSONObject(file.readText()) }.getOrNull()
+            if (o != null && Backups.restore(this, o)) {
+                lifecycleScope.launch { Apps.load(this@MainActivity) }
+                Ui.say("Backup from " + Backups.day(file) + " restored. Undo sort in the home screen menu puts back what was there.")
+                Report.note("kept backup restored: " + file.name)
+            } else Ui.say("That backup couldn't be read")
+        }
         // Settings › Notifications › Update notice: Android's question the first time; after that (Android won't ask
         // twice), the phone's own notification settings for KuePhone (as KueSounds does).
         Host.askNotices = {
@@ -244,6 +246,10 @@ class MainActivity : ComponentActivity() {
         // needs to auto find updates and install"). Off the main thread, so the home screen never waits on it.
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
         askNoticesOnce()
+        // Profiles: the timed one for now, if it changed. And one backup kept each day, out of sight.
+        Profiles.start()
+        Profiles.check()
+        lifecycleScope.launch(Dispatchers.IO) { Backups.daily(applicationContext) }
     }
 
     /** Leaving the home screen (an app opened): widgets stop updating, and a downloaded update goes on. */

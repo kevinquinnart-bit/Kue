@@ -45,7 +45,7 @@ data class AppEntry(
 )
 
 /**
- * Every app on the phone that has an icon to open (v2, 9 December 2026), read through Android's own launcher service
+ * Every app on the phone that has an icon to open (v3, 10 December 2026), read through Android's own launcher service
  * (LauncherApps), the work profile included. Kept fresh as apps are put on, taken off or updated.
  */
 object Apps {
@@ -160,7 +160,8 @@ object Apps {
             Phone.opened(key)
             if (Pins.isPin(key)) Pins.open(context, key, from)
             else byKey[key]?.let { e ->
-                val opts = if (view != null && from != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                // Reduce motion: the app opens without growing out of its icon.
+                val opts = if (!Phone.reduceMotion && view != null && from != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     runCatching { ActivityOptions.makeClipRevealAnimation(view, from.left, from.top, from.width(), from.height()).toBundle() }.getOrNull()
                 } else null
                 runCatching { launcher(context).startMainActivity(e.component, e.user, from, opts) }

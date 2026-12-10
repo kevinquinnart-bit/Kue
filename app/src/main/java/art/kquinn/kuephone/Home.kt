@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v4, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * The home screen (v5, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
  * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
  * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -154,11 +154,13 @@ object Home {
                 val feed = if (Phone.feedOn) 1 else 0
                 val total = pages.size + feed
                 val pager = rememberPagerState(initialPage = feed) { total }
-                LaunchedEffect(Nav.homePresses) { if (Nav.homePresses > 0) pager.animateScrollToPage(feed) }
+                // Reduce motion: pages jump rather than slide.
+                suspend fun turnTo(n: Int) { if (Phone.reduceMotion) pager.scrollToPage(n) else pager.animateScrollToPage(n) }
+                LaunchedEffect(Nav.homePresses) { if (Nav.homePresses > 0) turnTo(feed) }
                 LaunchedEffect(Nav.goToPage, total) {
                     val want = Nav.goToPage ?: return@LaunchedEffect
                     val target = if (want < 0) 0 else want + feed
-                    if (target < total) { pager.animateScrollToPage(target); Nav.goToPage = null }
+                    if (target < total) { turnTo(target); Nav.goToPage = null }
                 }
                 LaunchedEffect(pager.currentPage, feed) { Nav.page = (pager.currentPage - feed).coerceAtLeast(0) }
                 // While an icon is dragged to an edge, the pages turn; past the last page, a new one is made.
@@ -388,12 +390,25 @@ object Home {
         }
         val across = Phone.dockColumns
         val iconDp = Phone.dockIconDp
+        val hidesRow = Phone.dockRows == 2 && Phone.dockExpand
+        // While something is being dragged, both rows show so an app can be dropped into either.
+        val showRows = if (hidesRow && !Nav.dockOpen && Drags.now == null) 1 else Phone.dockRows
         Column(
             Modifier.fillMaxWidth()
                 .draggable(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { d -> pulled += d },
-                    onDragStopped = { v -> if (pulled < -far || v < -1200f) Nav.drawer = true; pulled = 0f },
+                    onDragStopped = { v ->
+                        val up = pulled < -far || v < -1200f
+                        val down = pulled > far || v > 1200f
+                        // Two rows with "swipe up to expand": the first swipe up shows the second row, the next opens All apps.
+                        when {
+                            up && hidesRow && !Nav.dockOpen -> Nav.dockOpen = true
+                            up -> { Nav.dockOpen = false; Nav.drawer = true }
+                            down -> Nav.dockOpen = false
+                        }
+                        pulled = 0f
+                    },
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -412,6 +427,7 @@ object Home {
                 // One row, or two when chosen; an empty second row still shows so apps can be dropped into it.
                 val rows: MutableList<List<Item>> = items.take(Phone.dockMax).chunked(across).toMutableList()
                 while (rows.size < Phone.dockRows) rows.add(emptyList())
+                while (rows.size > showRows) rows.removeAt(rows.size - 1)
                 rows.forEachIndexed { r, row ->
                     Row(Modifier.fillMaxWidth().heightIn(min = (iconDp + 8).dp), verticalAlignment = Alignment.CenterVertically) {
                         row.forEachIndexed { c, item ->
@@ -517,6 +533,7 @@ object Home {
 
     private fun countFor(key: String): Int {
         val pkg = Apps.byKey[key]?.pkg ?: return 0
+        if (pkg in Phone.noDots) return 0
         return Dots.counts[pkg] ?: 0
     }
 
@@ -535,15 +552,18 @@ object Home {
         )
     }
 
-    /** How many notifications an app has: a number in a small yellow circle, or just a dot. */
+    /** The dots' colour as chosen (Kue yellow to start with). */
+    private fun dotColour(): Color = Color(Phone.DOT_COLOURS[Phone.dotColour].toInt())
+
+    /** How many notifications an app has: a number in a small circle, or just a dot. */
     @Composable
     fun Badge(count: Int, modifier: Modifier = Modifier) {
         if (Phone.dotStyle == 1) {
-            Box(modifier.size(12.dp).clip(CircleShape).background(K.Accent).border(1.5.dp, K.Page, CircleShape))
+            Box(modifier.size(12.dp).clip(CircleShape).background(dotColour()).border(1.5.dp, K.Page, CircleShape))
             return
         }
         Box(
-            modifier.heightIn(min = 20.dp).clip(CircleShape).background(K.Accent).border(1.5.dp, K.Page, CircleShape).padding(horizontal = 5.dp),
+            modifier.heightIn(min = 20.dp).clip(CircleShape).background(dotColour()).border(1.5.dp, K.Page, CircleShape).padding(horizontal = 5.dp),
             contentAlignment = Alignment.Center,
         ) { BasicText(if (count > 99) "99+" else count.toString(), style = TextStyle(color = K.Dark, fontSize = 11.sp, fontFamily = K.Poppins, fontWeight = FontWeight.Bold)) }
     }

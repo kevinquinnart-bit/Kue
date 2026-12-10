@@ -55,14 +55,16 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The feed (v1, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
+ * The feed (v2, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
  * the order the person chose: widgets, the calendar, to do, sticky notes, most used apps, recently opened apps and
  * screen time. Edit feed (top right) switches cards on and off and changes their order.
  */
 object Feed {
-    val ALL = listOf("widgets", "calendar", "todo", "notes", "frequent", "recent", "screentime")
+    /** In the order of Kevin's Microsoft Launcher feed (Glance), then KuePhone's own cards. */
+    val ALL = listOf("widgets", "calendar", "todo", "notes", "frequent", "screentime", "recent", "countdowns", "battery")
     val NAMES = mapOf(
         "widgets" to "Widgets", "calendar" to "Calendar", "todo" to "To do", "notes" to "Sticky notes",
+        "countdowns" to "Countdowns", "battery" to "Battery",
         "frequent" to "Most used apps", "recent" to "Recently opened", "screentime" to "Screen time",
     )
 
@@ -73,9 +75,20 @@ object Feed {
     fun Page() {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // A greeting for the time of day (blueprint: "contextual greetings").
+                val hour = remember(Nav.resumes) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
                 Column(Modifier.weight(1f)) {
-                    Words("Your feed", 22, bold = true)
+                    Words(
+                        when (hour) {
+                            in 5..11 -> "Good morning"
+                            in 12..17 -> "Good afternoon"
+                            in 18..22 -> "Good evening"
+                            else -> "Good night"
+                        },
+                        22, bold = true,
+                    )
                     Words(SimpleDateFormat("EEEE d MMMM", Locale.UK).format(Date()), 14, K.Soft)
+                    if (Phone.profiles.size > 1) Words(Phone.activeProfile + " profile", 13, K.KueBlue)
                 }
                 IconButton(KueSettings.Icons.EDIT, "Edit feed") { Nav.sheet = Sheet.FeedEdit }
             }
@@ -90,6 +103,8 @@ object Feed {
                         "frequent" -> AppsCard("Most used apps", Apps.all.filter { Phone.usesOf(it.key) > 0 }.sortedByDescending { Phone.usesOf(it.key) }.take(Phone.columns).map { it.key })
                         "recent" -> AppsCard("Recently opened", Phone.recent().filter { Apps.byKey[it] != null || Pins.isPin(it) }.take(Phone.columns))
                         "screentime" -> ScreenTimeCard()
+                        "battery" -> BatteryCard()
+                        "countdowns" -> CountdownsCard()
                     }
                 }
             }
@@ -121,6 +136,31 @@ object Feed {
     }
 
     private data class Event(val id: Long, val title: String, val begin: Long, val allDay: Boolean, val place: String)
+
+    /** A calendar event found by search. */
+    data class Found(val id: Long, val title: String, val begin: Long)
+
+    /** Calendar events in the past month and the coming year whose name holds [text] (none without the calendar yes). */
+    fun findEvents(context: Context, text: String): List<Found> {
+        if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return emptyList()
+        return runCatching {
+            val now = System.currentTimeMillis()
+            val b = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            ContentUris.appendId(b, now - 30L * 24 * 60 * 60 * 1000)
+            ContentUris.appendId(b, now + 365L * 24 * 60 * 60 * 1000)
+            val out = ArrayList<Found>()
+            context.contentResolver.query(
+                b.build(),
+                arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN),
+                CalendarContract.Instances.TITLE + " LIKE ?", arrayOf("%" + text.trim() + "%"), CalendarContract.Instances.BEGIN + " ASC",
+            )?.use { c ->
+                while (c.moveToNext() && out.size < 12) out += Found(c.getLong(0), c.getString(1) ?: "", c.getLong(2))
+            }
+            // The next ones first, then the most recent past ones.
+            val (coming, past) = out.partition { it.begin >= now }
+            (coming + past.reversed()).take(3)
+        }.getOrElse { Report.note("calendar search: " + it.message); emptyList() }
+    }
 
     @Composable
     private fun CalendarCard() {
@@ -235,6 +275,105 @@ object Feed {
             Row(Modifier.fillMaxWidth()) {
                 for (k in keys) androidx.compose.runtime.key(k) { Home.Cell(AppItem(k), null, 0, labels = true, modifier = Modifier.weight(1f)) }
                 repeat(Phone.columns - keys.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+
+    /** The battery: how full, and whether it is charging (blueprint: "charging indicators"). Read each minute. */
+    @Composable
+    private fun BatteryCard() {
+        val context = LocalContext.current
+        var tick by remember { mutableStateOf(0) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); tick++ } }
+        val state = remember(tick, Nav.resumes) {
+            runCatching {
+                val i = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                val level = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+                val status = i?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+                val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
+                val left = if (charging && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    context.getSystemService(android.os.BatteryManager::class.java)?.computeChargeTimeRemaining() ?: -1L
+                } else -1L
+                Triple(if (level >= 0 && scale > 0) level * 100 / scale else -1, charging, left)
+            }.getOrDefault(Triple(-1, false, -1L))
+        }
+        val (pct, charging, left) = state
+        if (pct < 0) return
+        Card("Battery") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Words("$pct%", 26, if (pct <= 15 && !charging) androidx.compose.ui.graphics.Color(0xFFE24B4A) else K.Accent, bold = true)
+                Spacer(Modifier.width(12.dp))
+                Words(
+                    when {
+                        charging && pct >= 100 -> "Full"
+                        charging && left > 0 -> "Charging · full in " + time(left)
+                        charging -> "Charging"
+                        else -> "On battery"
+                    },
+                    14, K.Soft,
+                )
+            }
+            Box(Modifier.fillMaxWidth().heightIn(min = 8.dp, max = 8.dp).clip(RoundedCornerShape(4.dp)).background(K.Raised)) {
+                Box(Modifier.fillMaxWidth(pct.coerceIn(1, 100) / 100f).heightIn(min = 8.dp, max = 8.dp).clip(RoundedCornerShape(4.dp)).background(if (charging) K.KueBlue else K.Accent))
+            }
+        }
+    }
+
+    /** Countdowns to dates the person chose, soonest first (blueprint: "countdowns"). */
+    @Composable
+    private fun CountdownsCard() {
+        val context = LocalContext.current
+        var naming by remember { mutableStateOf("") }
+        var adding by remember { mutableStateOf(false) }
+        val today = remember(Nav.resumes) {
+            Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        }
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.UK)
+        Card("Countdowns", end = { IconButton(KueSettings.Icons.PLUS, "New countdown") { adding = !adding } }) {
+            if (Phone.countdowns.isEmpty() && !adding) Words("Tap + to count down to a day: a holiday, a birthday, a match.", 14, K.Soft)
+            for (c in Phone.countdowns) androidx.compose.runtime.key(c) {
+                val date = runCatching { day.parse(c.substringBefore('|'))?.time }.getOrNull() ?: today
+                val name = c.substringAfter('|')
+                val days = Math.round((date - today) / 86_400_000.0).toInt()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Words(name, 15)
+                        Words(SimpleDateFormat("EEEE d MMMM yyyy", Locale.UK).format(Date(date)), 12, K.Soft)
+                    }
+                    Words(
+                        when {
+                            days > 1 -> "$days days"
+                            days == 1 -> "Tomorrow"
+                            days == 0 -> "Today"
+                            else -> "Passed"
+                        },
+                        16, if (days in 0..7) K.Accent else K.Ink, bold = true,
+                    )
+                    IconButton(PhoneIcons.CLEAR, "Remove") { Phone.chooseCountdowns(Phone.countdowns - c) }
+                }
+            }
+            if (adding) Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(K.Raised).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                    if (naming.isEmpty()) Words("What is it?", 14, K.Soft)
+                    BasicTextField(
+                        value = naming, onValueChange = { naming = it }, singleLine = true,
+                        textStyle = TextStyle(color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins), cursorBrush = SolidColor(K.Accent),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Button("Pick the day", main = true) {
+                    val name = naming.trim().ifEmpty { "Countdown" }
+                    val c = Calendar.getInstance()
+                    runCatching {
+                        android.app.DatePickerDialog(context, { _, y, m, d ->
+                            Phone.chooseCountdowns(Phone.countdowns + (String.format(Locale.UK, "%04d-%02d-%02d", y, m + 1, d) + "|" + name))
+                            naming = ""
+                            adding = false
+                        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+                    }
+                }
             }
         }
     }

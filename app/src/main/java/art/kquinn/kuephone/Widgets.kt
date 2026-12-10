@@ -89,7 +89,7 @@ class KueWidgetView(context: Context) : AppWidgetHostView(context) {
     private var childrenTold = false
     private val hold = Runnable {
         held = true
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (Phone.buzz) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         onHold?.invoke()
     }
 

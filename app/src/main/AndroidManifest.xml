@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- KuePhone opening again by itself after an update pressed by hand, as KueSounds does ("Display over other apps"). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Action Search: "timer 10 min" and "alarm 7:30" through the phone's own clock app. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- The feed's calendar card. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- The daily Bing wallpaper. -->

@@ -153,5 +153,22 @@ class LayoutTest {
         val big = Layout(dock = (1..20).map { AppItem("k$it") })
         assertEquals(Layout.DOCK_LIMIT, Layout.fromJson(big.toJson())!!.dock.size)
     }
+
+    @Test
+    fun smartFoldersFillThemselvesAndRememberWhatWasTakenOut() {
+        val l = Layout(home = listOf(FolderItem("n", "News", listOf("bbc"), smart = "News"), AppItem("sky")))
+        // A Smart Folder with one app stays a folder.
+        assertTrue(l.tidyFolders().home[0] is FolderItem)
+        val filled = l.fillSmart(listOf("guardian" to "News", "sky" to "News", "strava" to "Health & Fitness"))
+        assertEquals(listOf("bbc", "guardian"), (filled.home[0] as FolderItem).apps)
+        // Taken out: it stays out when apps are filled in again.
+        val out = filled.outOfFolder("guardian", "n").takeOut("guardian")
+        assertEquals(listOf("guardian"), (out.home[0] as FolderItem).out)
+        assertEquals(listOf("bbc"), (out.fillSmart(listOf("guardian" to "News")).home[0] as FolderItem).apps)
+        // Saved and read back with its kind and what was taken out.
+        assertEquals(out, Layout.fromJson(out.toJson()))
+        // Turned off: an ordinary folder again.
+        assertEquals("", (out.smartFolder("n", "").home[0] as FolderItem).smart)
+    }
 }
 

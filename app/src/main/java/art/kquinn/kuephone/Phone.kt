@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v4, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v5, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -16,7 +16,7 @@ object Phone {
     var columns by mutableIntStateOf(5)
         private set
     /** Icon size, 0 to 6; 3 is normal. */
-    var iconStep by mutableIntStateOf(3)
+    var iconStep by mutableIntStateOf(4)
         private set
     /** Room between rows of icons: 0 tight, 1 normal, 2 roomy. */
     var rowGap by mutableIntStateOf(1)
@@ -31,7 +31,7 @@ object Phone {
     var keyboardFirst by mutableStateOf(false)
         private set
     /** A newly put-on app is put on the home screen as well as in All apps. */
-    var newAppsHome by mutableStateOf(false)
+    var newAppsHome by mutableStateOf(true)
         private set
     /** Counts on the icons of apps with notifications. */
     var dots by mutableStateOf(true)
@@ -52,10 +52,10 @@ object Phone {
     var iconPack by mutableStateOf<String?>(null)
         private set
     /** Index into [IconLook.SHAPES]. */
-    var iconShape by mutableIntStateOf(0)
+    var iconShape by mutableIntStateOf(1)
         private set
     /** The dock: 0 dark strip, 1 clear, 2 in the wallpaper's own colour. */
-    var dockStyle by mutableIntStateOf(0)
+    var dockStyle by mutableIntStateOf(1)
         private set
     /** All apps: 0 A to Z, 1 in the same kinds as the folders. */
     var drawerMode by mutableIntStateOf(0)
@@ -72,7 +72,7 @@ object Phone {
     // ---- From Kevin's Microsoft Launcher settings (screenshots, 10 December 2026) ---------------------------------
 
     /** Rows on each home page: 0 as many as fit, or 4 to 10. */
-    var rows by mutableIntStateOf(0)
+    var rows by mutableIntStateOf(8)
         private set
     /** Size of the names under icons: 0 small, 1 medium, 2 large. */
     var labelSize by mutableIntStateOf(1)
@@ -84,7 +84,7 @@ object Phone {
     var folderShape by mutableIntStateOf(1)
         private set
     /** Open folders over the whole screen rather than as a sheet. */
-    var folderFull by mutableStateOf(false)
+    var folderFull by mutableStateOf(true)
         private set
     /** Inside a folder, swipe sideways between pages of apps. */
     var folderPages by mutableStateOf(false)
@@ -92,9 +92,12 @@ object Phone {
     /** Dock: apps across (4 to 7), rows (1 or 2), names, and icons the size of the home screen's (or a little smaller). */
     var dockColumns by mutableIntStateOf(5)
         private set
-    var dockRows by mutableIntStateOf(1)
+    var dockRows by mutableIntStateOf(2)
         private set
     var dockNames by mutableStateOf(false)
+        private set
+    /** With two dock rows: the second shows after a swipe up on the dock (Microsoft Launcher's "Swipe up to expand dock"). */
+    var dockExpand by mutableStateOf(true)
         private set
     var dockIconSame by mutableStateOf(true)
         private set
@@ -108,7 +111,7 @@ object Phone {
     var rotation by mutableStateOf(false)
         private set
     /** All apps, menus and sheets: how solid their background is (0 to 7) and whether what is behind them is blurred. */
-    var opacity by mutableIntStateOf(6)
+    var opacity by mutableIntStateOf(5)
         private set
     var blur by mutableStateOf(false)
         private set
@@ -133,7 +136,7 @@ object Phone {
      * web searches open in (null: the phone's choice), and recent searches. */
     var searchEngine by mutableIntStateOf(0)
         private set
-    var homeSearchBar by mutableStateOf(true)
+    var homeSearchBar by mutableStateOf(false)
         private set
     var suggestions by mutableStateOf(true)
         private set
@@ -144,6 +147,31 @@ object Phone {
     /** A new wallpaper every day: Bing's picture of the day. */
     var dailyWallpaper by mutableStateOf(false)
         private set
+    /** Notification dots switched off for these packages; the dots' colour (an index into [DOT_COLOURS]); and the
+     * words of notifications kept out of hold menus (blueprint: "privacy controls for hiding sensitive content"). */
+    var noDots by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var dotColour by mutableIntStateOf(0)
+        private set
+    var hideWords by mutableStateOf(false)
+        private set
+    /** Reduce motion: apps open and pages turn without sliding. Buzz: the small buzz when an icon is held. */
+    var reduceMotion by mutableStateOf(false)
+        private set
+    var buzz by mutableStateOf(true)
+        private set
+    /** Profiles (see [Profiles]): all of them, the one showing, why it was switched to, and the timed one last seen. */
+    var profiles by mutableStateOf<List<Profiles.Profile>>(emptyList())
+        private set
+    var activeProfile by mutableStateOf("")
+        private set
+    var profileWhy by mutableStateOf("")
+        private set
+    var profileDue by mutableStateOf("-")
+        private set
+    /** Countdowns on the feed: "yyyy-MM-dd|name". */
+    var countdowns by mutableStateOf<List<String>>(emptyList())
+        private set
 
     /** How many the dock holds. */
     val dockMax: Int get() = dockColumns * dockRows
@@ -152,6 +180,9 @@ object Phone {
     val drawerIconDp: Int get() = if (drawerIconStep < 0) iconDp else intArrayOf(34, 40, 46, 52, 58, 64, 70)[drawerIconStep]
     /** The background strength for [opacity]. */
     val panelAlpha: Float get() = floatArrayOf(0.55f, 0.62f, 0.7f, 0.78f, 0.86f, 0.92f, 0.97f, 1f)[opacity]
+    /** Notification dot colours: Kue yellow, Kue blue, red, white. */
+    val DOT_COLOURS = listOf(0xFFFFD23FL, 0xFF5CCEFFL, 0xFFE24B4AL, 0xFFFFFFFFL)
+    val DOT_NAMES = listOf("Kue yellow", "Kue blue", "Red", "White")
     /** The largest size for names under icons, in sp. */
     val labelSp: Int get() = intArrayOf(10, 12, 14)[labelSize]
 
@@ -173,39 +204,45 @@ object Phone {
         prefs = p
         columns = p.getInt("columns", 5).coerceIn(3, 8)
         // 0.1.1 and 0.1.2 had five sizes (0 to 4); now seven, with one smaller and one larger.
-        iconStep = if (p.contains("iconSize7")) p.getInt("iconSize7", 3).coerceIn(0, 6) else p.getInt("iconStep", 2).coerceIn(0, 4) + 1
+        // Defaults from Kevin's Microsoft Launcher (10 December 2026): one size above the middle.
+        iconStep = when {
+            p.contains("iconSize7") -> p.getInt("iconSize7", 4).coerceIn(0, 6)
+            p.contains("iconStep") -> p.getInt("iconStep", 2).coerceIn(0, 4) + 1
+            else -> 4
+        }
         rowGap = p.getInt("rowGap", 1).coerceIn(0, 2)
         labels = p.getBoolean("labels", true)
         background = p.getInt("background", 0).coerceIn(0, 2)
         keyboardFirst = p.getBoolean("keyboardFirst", false)
-        newAppsHome = p.getBoolean("newAppsHome", false)
+        newAppsHome = p.getBoolean("newAppsHome", true)
         dots = p.getBoolean("dots", true)
         dotStyle = p.getInt("dotStyle", 0).coerceIn(0, 1)
         hidden = p.getStringSet("hidden", emptySet())!!.toSet()
         locked = p.getStringSet("locked", emptySet())!!.toSet()
         layoutLocked = p.getBoolean("layoutLocked", false)
         iconPack = p.getString("iconPack", null)
-        iconShape = p.getInt("iconShape", 0).coerceIn(0, IconLook.SHAPES.size - 1)
-        dockStyle = p.getInt("dockStyle", 0).coerceIn(0, 2)
+        iconShape = p.getInt("iconShape", 1).coerceIn(0, IconLook.SHAPES.size - 1)
+        dockStyle = p.getInt("dockStyle", 1).coerceIn(0, 2)
         drawerMode = p.getInt("drawerMode", 0).coerceIn(0, 1)
         frequentRow = p.getBoolean("frequentRow", true)
         contactsSearch = p.getBoolean("contactsSearch", true)
         mediaStrip = p.getBoolean("mediaStrip", true)
-        rows = p.getInt("rows", 0).let { if (it == 0) 0 else it.coerceIn(4, 10) }
+        rows = p.getInt("rows", 8).let { if (it == 0) 0 else it.coerceIn(4, 10) }
         labelSize = p.getInt("labelSize", 1).coerceIn(0, 2)
         padding = p.getBoolean("padding", true)
         folderShape = p.getInt("folderShape", 1).coerceIn(1, IconLook.SHAPES.size - 1)
-        folderFull = p.getBoolean("folderFull", false)
+        folderFull = p.getBoolean("folderFull", true)
         folderPages = p.getBoolean("folderPages", false)
         dockColumns = p.getInt("dockColumns", 5).coerceIn(4, 7)
-        dockRows = p.getInt("dockRows", 1).coerceIn(1, 2)
+        dockRows = p.getInt("dockRows", 2).coerceIn(1, 2)
+        dockExpand = p.getBoolean("dockExpand", true)
         dockNames = p.getBoolean("dockNames", false)
         dockIconSame = p.getBoolean("dockIconSame", true)
         verticalPages = p.getBoolean("verticalPages", false)
         pageDots = p.getBoolean("pageDots", true)
         statusBar = p.getBoolean("statusBar", true)
         rotation = p.getBoolean("rotation", false)
-        opacity = p.getInt("opacity", 6).coerceIn(0, 7)
+        opacity = p.getInt("opacity", 5).coerceIn(0, 7)
         blur = p.getBoolean("blur", false)
         drawerLayout = p.getInt("drawerLayout", 0).coerceIn(0, 1)
         drawerIconStep = p.getInt("drawerIconStep", -1).coerceIn(-1, 6)
@@ -215,18 +252,29 @@ object Phone {
         notes = readList(p.getString("notes", "[]"))
         todos = readList(p.getString("todos", "[]"))
         searchEngine = p.getInt("searchEngine", 0).coerceIn(0, Search.ENGINES.size - 1)
-        homeSearchBar = p.getBoolean("homeSearchBar", true)
+        homeSearchBar = p.getBoolean("homeSearchBar", false)
         suggestions = p.getBoolean("suggestions", true)
         searchBrowser = p.getString("searchBrowser", null)
         recentSearches = readList(p.getString("recentSearches", "[]"))
         dailyWallpaper = p.getBoolean("dailyWallpaper", false)
+        noDots = p.getStringSet("noDots", emptySet())!!.toSet()
+        dotColour = p.getInt("dotColour", 0).coerceIn(0, DOT_COLOURS.size - 1)
+        hideWords = p.getBoolean("hideWords", false)
+        reduceMotion = p.getBoolean("reduceMotion", false)
+        buzz = p.getBoolean("buzz", true)
+        profiles = Profiles.fromJson(p.getString("profiles", "[]"))
+        activeProfile = p.getString("activeProfile", "") ?: ""
+        profileWhy = p.getString("profileWhy", "") ?: ""
+        profileDue = p.getString("profileDue", "-") ?: "-"
+        countdowns = readList(p.getString("countdowns", "[]"))
         openedKeys = p.getStringSet("opened", emptySet())!!.toSet()
         recentOpened = readList(p.getString("recentOpened", "[]"))
         renames = readMap(p.getString("renames", "{}")) { o, k -> o.getString(k) }
         uses = readMap(p.getString("uses", "{}")) { o, k -> o.getInt(k) }
         gestureApps = readMap(p.getString("gestureApps", "{}")) { o, k -> o.getString(k) }
         // 0.1.1 had one swipe-down choice: 0 notifications, 1 search.
-        val oldDown = if (p.getInt("swipeDown", 0) == 1) Actions.SEARCH else Actions.NOTIFICATIONS
+        // Swipe down searches, as on Kevin's Microsoft Launcher; 0.1.1's choice of notifications is kept.
+        val oldDown = if (p.contains("swipeDown") && p.getInt("swipeDown", 0) == 0) Actions.NOTIFICATIONS else Actions.SEARCH
         gestures = mapOf(
             "up" to Actions.ALL_APPS, "down" to oldDown, "double" to Actions.LOCK, "home" to Actions.NOTHING,
             "two_up" to Actions.NOTHING, "two_down" to Actions.HIDDEN_APPS, "dtap_up" to Actions.NOTHING, "dtap_down" to Actions.NOTHING,
@@ -275,6 +323,7 @@ object Phone {
     fun chooseDockColumns(n: Int) { dockColumns = n.coerceIn(4, 7); save { putInt("dockColumns", dockColumns) } }
     fun chooseDockRows(n: Int) { dockRows = n.coerceIn(1, 2); save { putInt("dockRows", dockRows) } }
     fun chooseDockNames(on: Boolean) { dockNames = on; save { putBoolean("dockNames", on) } }
+    fun chooseDockExpand(on: Boolean) { dockExpand = on; save { putBoolean("dockExpand", on) } }
     fun chooseDockIconSame(on: Boolean) { dockIconSame = on; save { putBoolean("dockIconSame", on) }; Apps.redrawIcons() }
     fun chooseVerticalPages(on: Boolean) { verticalPages = on; save { putBoolean("verticalPages", on) } }
     fun choosePageDots(on: Boolean) { pageDots = on; save { putBoolean("pageDots", on) } }
@@ -304,6 +353,19 @@ object Phone {
     }
     fun clearSearches() { recentSearches = emptyList(); save { putString("recentSearches", "[]") } }
     fun chooseDailyWallpaper(on: Boolean) { dailyWallpaper = on; save { putBoolean("dailyWallpaper", on) } }
+    fun chooseNoDots(pkg: String, off: Boolean) { noDots = if (off) noDots + pkg else noDots - pkg; save { putStringSet("noDots", noDots) } }
+    fun chooseDotColour(n: Int) { dotColour = n.coerceIn(0, DOT_COLOURS.size - 1); save { putInt("dotColour", dotColour) } }
+    fun chooseHideWords(on: Boolean) { hideWords = on; save { putBoolean("hideWords", on) } }
+    fun chooseReduceMotion(on: Boolean) { reduceMotion = on; save { putBoolean("reduceMotion", on) } }
+    fun chooseBuzz(on: Boolean) { buzz = on; save { putBoolean("buzz", on) } }
+    fun chooseProfiles(list: List<Profiles.Profile>, active: String, why: String) {
+        profiles = list
+        activeProfile = active
+        profileWhy = why
+        save { putString("profiles", Profiles.toJson(list)); putString("activeProfile", active); putString("profileWhy", why) }
+    }
+    fun chooseProfileDue(name: String) { profileDue = name; save { putString("profileDue", name) } }
+    fun chooseCountdowns(l: List<String>) { countdowns = l.sorted(); save { putString("countdowns", listJson(countdowns)) } }
     /** The day (yyyy-MM-dd) the daily wallpaper was last set. */
     fun wallpaperDay(): String = prefs?.getString("wallpaperDay", "") ?: ""
     fun markWallpaperDay(day: String) = save { putString("wallpaperDay", day) }

@@ -89,10 +89,18 @@ sealed class Sheet {
     data class Note(val index: Int) : Sheet()
     /** The browser web searches open in. */
     data object SearchBrowser : Sheet()
+    /** Profiles: switch to one, add one, or set one's time. */
+    data object ProfilePick : Sheet()
+    data object ProfileAdd : Sheet()
+    data class ProfileEdit(val name: String) : Sheet()
+    /** Apps whose notification dots are off. */
+    data object NoDots : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v3, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v4, 10 December 2026) */
 object Nav {
+    /** The dock's second row showing (after a swipe up on the dock). */
+    var dockOpen by mutableStateOf(false)
     var drawer by mutableStateOf(false)
     var settings by mutableStateOf(false)
     var sheet by mutableStateOf<Sheet?>(null)
@@ -114,6 +122,7 @@ object Nav {
 
     fun home() {
         resizing = null
+        dockOpen = false
         drawer = false
         settings = false
         sheet = null
@@ -272,7 +281,7 @@ fun Modifier.holdAndDrag(
                     return@awaitEachGesture
                 }
             }
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (Phone.buzz) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             fun onScreen(p: Offset): Offset = where[0]?.takeIf { it.isAttached }?.localToRoot(p) ?: p
             var moved = false
             var total = Offset.Zero
@@ -324,6 +333,8 @@ object Host {
     var reset: () -> Unit = {}
     /** Opens the phone's page for choosing another home screen app. */
     var switchLauncher: () -> Unit = {}
+    /** Puts back a backup kept on the phone (see Backups). */
+    var restoreKept: (java.io.File) -> Unit = {}
     /** Asks for the yes to show notices (the update notice), or opens the phone's notice settings for KuePhone. */
     var askNotices: () -> Unit = {}
 }

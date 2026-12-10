@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v2, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v3, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -89,14 +89,19 @@ object Sheets {
         val close = { Nav.sheet = null }
         BackHandler(enabled = now != null) { close() }
         // The dark wash behind: a tap on it closes the sheet.
-        AnimatedVisibility(visible = now != null, enter = fadeIn(), exit = fadeOut()) {
+        val still = Phone.reduceMotion
+        AnimatedVisibility(visible = now != null, enter = if (still) androidx.compose.animation.EnterTransition.None else fadeIn(), exit = if (still) androidx.compose.animation.ExitTransition.None else fadeOut()) {
             Box(
                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { close() },
             )
         }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            AnimatedVisibility(visible = now != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+            AnimatedVisibility(
+                visible = now != null,
+                enter = if (still) androidx.compose.animation.EnterTransition.None else slideInVertically { it } + fadeIn(),
+                exit = if (still) androidx.compose.animation.ExitTransition.None else slideOutVertically { it } + fadeOut(),
+            ) {
                 when (val s = now ?: last) {
                     is Sheet.AppMenu -> AppMenu(s)
                     is Sheet.FolderView -> FolderView(s.id)
@@ -119,6 +124,10 @@ object Sheets {
                     Sheet.ResetAsk -> More.ResetAsk()
                     is Sheet.Note -> More.NoteEdit(s.index)
                     Sheet.SearchBrowser -> More.SearchBrowser()
+                    Sheet.ProfilePick -> More.ProfilePick()
+                    Sheet.ProfileAdd -> More.ProfileAdd()
+                    is Sheet.ProfileEdit -> More.ProfileEdit(s.name)
+                    Sheet.NoDots -> More.NoDots()
                     null -> {}
                 }
             }
@@ -241,8 +250,12 @@ object Sheets {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        if (n.title.isNotEmpty()) Words(n.title, 14, bold = true)
-                        if (n.text.isNotEmpty()) Words(n.text.take(160), 13, K.Soft)
+                        // Hide notification words (Privacy Centre): only that there is one shows.
+                        if (Phone.hideWords) Words("Notification · words hidden", 14, K.Soft)
+                        else {
+                            if (n.title.isNotEmpty()) Words(n.title, 14, bold = true)
+                            if (n.text.isNotEmpty()) Words(n.text.take(160), 13, K.Soft)
+                        }
                     }
                     if (n.clearable) IconButton(PhoneIcons.CLEAR, "Clear") { Dots.clear(n) }
                 }
@@ -285,6 +298,12 @@ object Sheets {
                     else { Phone.lock(s.key, true); Ui.say(entry.label + " asks for your fingerprint or screen lock") }
                     Nav.sheet = null
                 }
+                val dotsOff = entry.pkg in Phone.noDots
+                tiles += Tile(KueSettings.Icons.DOT, if (dotsOff) "Dots on" else "Dots off") {
+                    Phone.chooseNoDots(entry.pkg, !dotsOff)
+                    Nav.sheet = null
+                    Ui.say(if (dotsOff) entry.label + " shows its notification dot again" else entry.label + " shows no notification dot")
+                }
                 if (s.fromDrawer) {
                     val hidden = s.key in Phone.hidden
                     tiles += Tile(if (hidden) PhoneIcons.SHOW else PhoneIcons.HIDE, if (hidden) "Show" else "Hide") {
@@ -305,7 +324,8 @@ object Sheets {
     private fun FolderView(id: String) {
         val folder = Store.layout.folder(id)
         if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
-        val across = Phone.columns.coerceIn(3, 6)
+        // One fewer across than the home screen, as Microsoft Launcher's folders (four across with five on the home screen).
+        val across = (Phone.columns - 1).coerceIn(3, 6)
         Frame(
             folder.name,
             end = { IconButton(PhoneIcons.PALETTE, "Change the folder") { Nav.sheet = Sheet.FolderStyle(id) } },
@@ -418,6 +438,7 @@ object Sheets {
                     runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 },
                 Tile(PhoneIcons.SORT_FOLDERS, "Sort apps") { Nav.sheet = Sheet.SortAsk },
+                Tile(PhoneIcons.HOME_ADD, if (Phone.profiles.size > 1) Phone.activeProfile else "Profiles") { Nav.sheet = Sheet.ProfilePick },
                 Tile(KueSettings.Icons.PLUS, "Add page") {
                     Store.update { it.addPage(Store.newId()) }
                     Nav.goToPage = Home.spans.size

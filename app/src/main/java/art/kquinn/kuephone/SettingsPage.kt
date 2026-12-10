@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -24,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v3, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v4, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -108,6 +109,12 @@ object SettingsPage {
                 // 2. KuePhone itself
                 val summary = (if (Nav.isHome) "Your home screen" else "Not your home screen yet") + " · " + Phone.columns + " across"
                 KueSettings.Group(KueSettings.Icons.APP, "KuePhone", summary, open == "app", look, { toggle("app") }) {
+                    KueSettings.Section("Profiles", sectionOpen("app|Profiles"), look, { flip("app|Profiles") }, note = if (Phone.profiles.size > 1) Phone.activeProfile else "") {
+                        KueSettings.Note("Each profile is its own home screen (Home, Work, Weekend, Bedtime…). Switch by hand, or let one switch in by itself at set times.", look)
+                        if (Phone.profiles.size > 1) KueSettings.Fact("Showing", Phone.activeProfile, look)
+                        if (Phone.profileWhy.isNotEmpty()) KueSettings.Note("Switched to " + Phone.activeProfile + ": " + Phone.profileWhy, look)
+                        Button("Profiles", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.HOME_ADD) { Nav.sheet = Sheet.ProfilePick }
+                    }
                     KueSettings.Section("Home screen", sectionOpen("app|Home screen"), look, { flip("app|Home screen") }, note = if (Nav.isHome) "" else "Not chosen yet") {
                         if (Nav.isHome) KueSettings.Fact("Home screen", "KuePhone", look)
                         else Button("Make KuePhone your home screen", main = true, modifier = Modifier.fillMaxWidth(), onClick = { Host.chooseHome() })
@@ -137,6 +144,7 @@ object SettingsPage {
                         KueSettings.Choices("Look", listOf("Kue dark", "Clear", "Wallpaper colour"), Phone.dockStyle, look) { Phone.chooseDockStyle(it) }
                         KueSettings.Choices("Apps across", listOf("4", "5", "6", "7"), Phone.dockColumns - 4, look) { Phone.chooseDockColumns(it + 4) }
                         KueSettings.Choices("Rows", listOf("1", "2"), Phone.dockRows - 1, look) { Phone.chooseDockRows(it + 1) }
+                        if (Phone.dockRows == 2) KueSettings.Toggle("Swipe up to show the second row", "Off: both rows always show.", Phone.dockExpand, look) { Phone.chooseDockExpand(it) }
                         KueSettings.Toggle("Names in the dock", "Show each app's name under its icon in the dock.", Phone.dockNames, look) { Phone.chooseDockNames(it) }
                         KueSettings.Toggle("Same size as the home screen", "Off: dock icons a little smaller.", Phone.dockIconSame, look) { Phone.chooseDockIconSame(it) }
                     }
@@ -227,6 +235,8 @@ object SettingsPage {
                         if (android.os.Build.VERSION.SDK_INT >= 31) "Blur the home screen behind All apps, menus and settings." else "Needs Android 12 or newer.",
                         Phone.blur, look,
                     ) { Phone.chooseBlur(it) }
+                    KueSettings.Toggle("Reduce motion", "Apps open and pages turn without sliding or growing.", Phone.reduceMotion, look) { Phone.chooseReduceMotion(it) }
+                    KueSettings.Toggle("Buzz when holding", "A small buzz when you hold an icon or widget.", Phone.buzz, look) { Phone.chooseBuzz(it) }
                 }
 
                 // 4. Notifications
@@ -242,12 +252,21 @@ object SettingsPage {
                     KueSettings.Note("Android's own backup keeps your home screen layout and these settings, and brings them back on a new phone. Widgets are added again there: Android doesn't carry them over.", look)
                     Button("Save a backup file", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.BACKUP) { Host.backup() }
                     Button("Restore from a backup file", modifier = Modifier.fillMaxWidth()) { Host.restore() }
-                    KueSettings.Note("The file holds your folders, dock, settings and shortcuts. Keep it on your Google Drive or computer.", look)
+                    KueSettings.Note("The file holds your folders, dock, settings, profiles and shortcuts. Keep it on your Google Drive or computer.", look)
+                    // A backup kept on the phone each day by itself, the last seven.
+                    val kept = remember(Nav.resumes, open) { Backups.list(context) }
+                    KueSettings.GroupLabel("Kept on this phone each day", look)
+                    if (kept.isEmpty()) KueSettings.Note("The first one is kept the next time you come back to the home screen.", look)
+                    for (f in kept) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Words(Backups.day(f), 15, modifier = Modifier.weight(1f))
+                        Button("Restore") { Host.restoreKept(f) }
+                    }
                 }
 
                 // 6. Privacy and storage
                 KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Nothing leaves this phone", open == "privacy", look, { toggle("privacy") }) {
                     KueSettings.Note("There is no KuePhone server, no ads and no tracking. KuePhone only asks GitHub whether a newer KuePhone is out. Notification dots count notifications on this phone and keep nothing.", look)
+                    PrivacyCentre(dotsAllowed, accessOn)
                     Button("Device permissions", modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
                 }
 
@@ -285,11 +304,72 @@ object SettingsPage {
     }
 
     /** Notification dots: on or off, and the phone's own yes they need. */
+    /**
+     * Privacy Centre (Kevin's launcher blueprint, 10 December 2026): every permission KuePhone can use, what it is for,
+     * and whether it is on, with the way to change it; hidden and locked apps; the notification words.
+     */
+    @Composable
+    private fun PrivacyCentre(dotsAllowed: Boolean, accessOn: Boolean) {
+        val context = LocalContext.current
+        val look = K.look
+        val calendar = remember(Nav.resumes) { context.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        val notices = remember(Nav.resumes) {
+            android.os.Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        val usage = remember(Nav.resumes) { Feed.usageAllowed(context) }
+        val contacts = remember(Nav.resumes) { Contacts.allowed(context) }
+        val reopen = remember(Nav.resumes) { Updates.mayReopen(context) }
+        val install = remember(Nav.resumes) { Updates.mayInstall(context) }
+        val appPage = {
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + context.packageName))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            Unit
+        }
+        KueSettings.GroupLabel("Privacy Centre", look)
+        KueSettings.Note("What KuePhone may use, what for, and whether it is on. Nothing here is sent anywhere.", look)
+        @Composable
+        fun row(name: String, why: String, on: Boolean, fix: () -> Unit) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Words(name + ": " + if (on) "on" else "off", 15, if (on) K.Ink else K.Soft)
+                    Words(why, 12, K.Soft)
+                }
+                Button(if (on) "Change" else "Turn on") { fix() }
+            }
+        }
+        row("Contacts", "Search finds people, with Call and Text.", contacts) { if (contacts) appPage() else Host.askContacts() }
+        row("Calendar", "Your next week's events on the feed, and in search.", calendar) { if (calendar) appPage() else Host.askCalendar() }
+        row("Notification access", "Dots on icons, notifications in hold menus, the playing-now strip.", dotsAllowed) { Dots.ask(context) }
+        row("Notifications", "The notice when a new KuePhone is on.", notices) { Host.askNotices() }
+        row("Usage access", "Screen time on the feed.", usage) {
+            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+        row("Accessibility", "Lock screen, recent apps, screenshot and power menu gestures.", accessOn) { Actions.openAccessibility(context) }
+        row("Display over other apps", "KuePhone opening again by itself after an update.", reopen) { Updates.openReopenPermission(context) }
+        row("Install updates", "New KuePhone versions going on by themselves.", install) { Updates.openInstallPermission(context) }
+        KueSettings.Note("Hiding an app keeps it off your screens only: it doesn't protect the app. Lock an app (hold it, then Lock) to need your fingerprint or screen lock to open it.", look)
+        val lockedApps = Phone.locked.mapNotNull { Apps.byKey[it]?.label }
+        KueSettings.Fact("Hidden apps", Phone.hidden.size.toString(), look)
+        KueSettings.Fact("Locked apps", if (lockedApps.isEmpty()) "none" else lockedApps.joinToString(", "), look)
+        Button("Choose hidden apps", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.HIDE) { Nav.sheet = Sheet.HiddenApps }
+        KueSettings.Toggle("Hide notification words", "Hold menus show that there is a notification, not what it says.", Phone.hideWords, look) { Phone.chooseHideWords(it) }
+    }
+
     @Composable
     private fun DotsSetting(allowed: Boolean) {
         val context = LocalContext.current
         KueSettings.Toggle("Notification dots", "A count on the icon of each app with notifications. Hold an app to read and open them.", Phone.dots, K.look) { Phone.chooseDots(it) }
         KueSettings.Choices("Dot style", listOf("Number", "Dot"), Phone.dotStyle, K.look) { Phone.chooseDotStyle(it) }
+        KueSettings.Choices("Dot colour", Phone.DOT_NAMES, Phone.dotColour, K.look) { Phone.chooseDotColour(it) }
+        Sheets.LinkRow(
+            "Dots off for: " + if (Phone.noDots.isEmpty()) "no apps" else Phone.noDots.size.toString() + " apps",
+            picture = { KueSettings.Icon(KueSettings.Icons.DOT, 22.dp, K.KueBlue) },
+        ) { Nav.sheet = Sheet.NoDots }
+        KueSettings.Toggle("Hide notification words", "Hold menus show that there is a notification, not what it says.", Phone.hideWords, K.look) { Phone.chooseHideWords(it) }
         if (Phone.dots && !allowed) {
             Button("Allow notification access for the dots", main = true, modifier = Modifier.fillMaxWidth()) { Dots.ask(context) }
             KueSettings.Note("On the page that opens, switch KuePhone on. If Android says it is a restricted setting: open KuePhone's App info, tap the three dots, then Allow restricted settings.", K.look)

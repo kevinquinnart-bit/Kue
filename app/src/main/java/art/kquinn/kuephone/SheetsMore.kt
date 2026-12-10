@@ -43,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The newer sheets (v2, 10 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
+ * The newer sheets (v3, 10 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
  * gestures, sorting every app into folders, and icon packs and shapes.
  */
 object More {
@@ -122,6 +122,25 @@ object More {
                 "A swipe up on the folder opens it. Handy for a favourite app with its friends tucked behind.",
                 folder.cover, K.look,
             ) { on -> Store.update { it.setFolder(id) { f -> f.copy(cover = on) } } }
+            // Smart Folder (Kevin's launcher blueprint): new apps of its kind go in by themselves.
+            val guess = Categories.ORDER.firstOrNull { it.equals(folder.name.trim(), true) }
+            KueSettings.Toggle(
+                "Smart Folder",
+                if (folder.smart.isEmpty()) "New apps of one kind go in by themselves. Apps you take out stay out."
+                else "New " + folder.smart + " apps go in by themselves." + if (folder.out.isNotEmpty()) " " + folder.out.size + " taken out stay out." else "",
+                folder.smart.isNotEmpty(), K.look,
+            ) { on ->
+                val kind = if (on) guess ?: Categories.ORDER.first() else ""
+                Store.update { l -> l.smartFolder(id, kind).let { if (on) it.fillSmart(Apps.facts().map { f -> f.key to Categories.folderOf(f) }) else it } }
+            }
+            if (folder.smart.isNotEmpty()) {
+                KueSettings.GroupLabel("Fills with", K.look)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (kind in Categories.ORDER) ChoiceRow(kind, folder.smart == kind) {
+                        Store.update { l -> l.smartFolder(id, kind).fillSmart(Apps.facts().map { f -> f.key to Categories.folderOf(f) }) }
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button("Choose apps", modifier = Modifier.weight(1f), icon = KueSettings.Icons.PLUS) { saveName(); Nav.sheet = Sheet.FolderPick(id) }
                 Button("A to Z", modifier = Modifier.weight(1f), icon = KueSettings.Icons.SORT) {
@@ -410,6 +429,121 @@ object More {
             Words("This puts KuePhone back to how it was the first time: your folders, pages, widgets, gestures and settings go, and your apps are sorted into folders again. Your apps themselves stay on the phone.", 14)
             Words("Tip: save a backup file first (Settings › Backup and sync).", 13, K.Soft)
             Button("Reset KuePhone now", main = true, modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.UNDO) { Nav.sheet = null; Host.reset() }
+        }
+    }
+
+    /** Profiles: tap one to switch to it; each can have its own time. */
+    @Composable
+    fun ProfilePick() {
+        LaunchedEffect(Unit) { Profiles.start() }
+        Sheets.Frame("Profiles") {
+            Words("Each profile is its own home screen: apps, folders, pages, widgets and dock. Tap one to switch.", 13, K.Soft)
+            for (p in Phone.profiles) androidx.compose.runtime.key(p.name) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                        .clickable(role = Role.RadioButton) { Profiles.switchTo(p.name, "") }.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Words(p.name, 16, if (p.name == Phone.activeProfile) K.Accent else K.Ink, bold = p.name == Phone.activeProfile)
+                        Words(if (p.name == Phone.activeProfile) "Showing now · " + Profiles.describe(p) else Profiles.describe(p), 12, K.Soft)
+                    }
+                    IconButton(KueSettings.Icons.EDIT, "Time and settings for " + p.name) { Nav.sheet = Sheet.ProfileEdit(p.name) }
+                }
+            }
+            if (Phone.profileWhy.isNotEmpty()) Words("Switched to " + Phone.activeProfile + ": " + Phone.profileWhy, 12, K.Soft)
+            Button("Add a profile", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.PLUS) { Nav.sheet = Sheet.ProfileAdd }
+        }
+    }
+
+    /** A new profile: one of the usual names, or any name. It starts with this home screen's apps and folders. */
+    @Composable
+    fun ProfileAdd() {
+        var typed by remember { mutableStateOf("") }
+        val add: (String) -> Unit = { name ->
+            if (Profiles.add(name)) { Ui.say(name.trim() + " profile added. Tap it to switch and make it your own."); Nav.sheet = Sheet.ProfilePick }
+            else Ui.say("There is already a profile called " + name.trim())
+        }
+        Sheets.Frame("Add a profile") {
+            Words("It starts with the apps, folders and dock you have now (not the widgets). Change it once you switch to it.", 13, K.Soft)
+            for (name in Profiles.SUGGESTED.filter { n -> Phone.profiles.none { it.name.equals(n, true) } }) ChoiceRow(name, false) { add(name) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(K.Raised).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                    if (typed.isEmpty()) Words("Or type a name", 14, K.Soft)
+                    BasicTextField(
+                        value = typed, onValueChange = { typed = it }, singleLine = true,
+                        textStyle = TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins), cursorBrush = SolidColor(K.Accent),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Button("Add", main = true) { if (typed.isNotBlank()) add(typed) }
+            }
+        }
+    }
+
+    /** A profile's time: from, to and which days; or by hand only. And taking it away. */
+    @Composable
+    fun ProfileEdit(name: String) {
+        val context = LocalContext.current
+        val p = Phone.profiles.firstOrNull { it.name == name }
+        if (p == null) { LaunchedEffect(Unit) { Nav.sheet = Sheet.ProfilePick }; return }
+        val first = Phone.profiles.firstOrNull()?.name == name
+        fun pickTime(start: Int, then: (Int) -> Unit) {
+            runCatching {
+                android.app.TimePickerDialog(context, { _, h, m -> then(h * 60 + m) }, (if (start < 0) 540 else start) / 60, (if (start < 0) 540 else start) % 60, true).show()
+            }
+        }
+        Sheets.Frame(name) {
+            if (first) Words("This is where KuePhone goes back to when a timed profile ends.", 13, K.Soft)
+            KueSettings.Toggle("Switch by itself at set times", "Checked each time you come back to the home screen.", p.timed, K.look) { on ->
+                if (on) Profiles.setTime(name, if (p.from < 0) 540 else p.from, if (p.to < 0) 1050 else p.to, if (p.days == 0) Profiles.WEEKDAYS else p.days)
+                else Profiles.setTime(name, -1, -1, p.days)
+            }
+            if (p.timed) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button("From " + Profiles.clock(p.from), modifier = Modifier.weight(1f)) { pickTime(p.from) { m -> Profiles.setTime(name, m, p.to, p.days) } }
+                    Button("To " + Profiles.clock(p.to), modifier = Modifier.weight(1f)) { pickTime(p.to) { m -> Profiles.setTime(name, p.from, m, p.days) } }
+                }
+                KueSettings.GroupLabel("Days", K.look)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for ((i, d) in Profiles.DAY_NAMES.withIndex()) {
+                        val on = p.days and (1 shl i) != 0
+                        Box(
+                            Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Raised)
+                                .clickable(role = Role.Checkbox) { Profiles.setTime(name, p.from, p.to, p.days xor (1 shl i)) },
+                            contentAlignment = Alignment.Center,
+                        ) { Words(d, 13, if (on) K.Dark else K.Ink) }
+                    }
+                }
+                Words(Profiles.describe(p), 13, K.Soft)
+            }
+            if (name != Phone.activeProfile) Button("Switch to $name now", main = true, modifier = Modifier.fillMaxWidth()) { Profiles.switchTo(name, "") }
+            if (name != Phone.activeProfile && !first) Button("Remove this profile", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.BIN) {
+                if (Profiles.remove(name)) { Ui.say("$name profile removed"); Nav.sheet = Sheet.ProfilePick }
+            }
+            if (name == Phone.activeProfile) Words("To remove it, switch to another profile first.", 12, K.Soft)
+        }
+    }
+
+    /** Notification dots off for chosen apps, as a tick list. */
+    @Composable
+    fun NoDots() {
+        Sheets.Frame("Notification dots") {
+            Words("Ticked apps show no dot. Their notifications still come as usual.", 13, K.Soft)
+            val list = Apps.all.filter { !it.otherProfile }.distinctBy { it.pkg }.sortedBy { if (it.pkg in Phone.noDots) 0 else 1 }
+            for (e in list) androidx.compose.runtime.key(e.key) {
+                val off = e.pkg in Phone.noDots
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Checkbox) { Phone.chooseNoDots(e.pkg, !off) }.padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppIcon(e.key, 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Words(e.label, 15, modifier = Modifier.weight(1f))
+                    KueSettings.Icon(if (off) KueSettings.Icons.BOX_TICK else KueSettings.Icons.BOX, 24.dp, if (off) K.Accent else K.Soft)
+                }
+            }
         }
     }
 }

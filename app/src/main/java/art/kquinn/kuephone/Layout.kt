@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v4, 10 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v5, 10 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -24,7 +24,9 @@ data class AppItem(val key: String) : Item() {
 /**
  * A folder: its own id, the name the person gave it, and its apps in order. [colour] is its background (0: the
  * standard dark), [look] how its icon is drawn (0: four apps, 1: nine apps, 2: the first app large), and [cover] makes
- * a tap open the first app while a swipe up opens the folder (Action Launcher's "Covers").
+ * a tap open the first app while a swipe up opens the folder (Action Launcher's "Covers"). A Smart Folder ([smart] the
+ * kind of app, such as "News") takes new apps of that kind by itself; apps taken out of it are kept in [out] so they
+ * aren't put back (Kevin's launcher blueprint, 10 December 2026).
  */
 data class FolderItem(
     override val id: String,
@@ -33,6 +35,8 @@ data class FolderItem(
     val colour: Long = 0L,
     val look: Int = 0,
     val cover: Boolean = false,
+    val smart: String = "",
+    val out: List<String> = emptyList(),
 ) : Item()
 
 /** Where a new home screen page starts (Kevin, 10 December 2026: "a way to add more pages"). Never drawn. */
@@ -90,6 +94,8 @@ data class Layout(
                                 FolderItem(
                                     x.getString("id"), x.optString("n", "Folder"), (0 until apps.length()).map { apps.getString(it) },
                                     colour = x.optLong("c", 0L), look = x.optInt("l", 0), cover = x.optBoolean("cv", false),
+                                    smart = x.optString("sm", ""),
+                                    out = x.optJSONArray("out")?.let { o -> (0 until o.length()).map { o.getString(it) } } ?: emptyList(),
                                 )
                             }
                             else -> null
@@ -113,7 +119,7 @@ data class Layout(
         private fun itemJson(item: Item): JSONObject = when (item) {
             is AppItem -> JSONObject().put("t", "app").put("k", item.key)
             is FolderItem -> JSONObject().put("t", "folder").put("id", item.id).put("n", item.name).put("a", JSONArray(item.apps))
-                .put("c", item.colour).put("l", item.look).put("cv", item.cover)
+                .put("c", item.colour).put("l", item.look).put("cv", item.cover).put("sm", item.smart).put("out", JSONArray(item.out))
             is PageBreak -> JSONObject().put("t", "page").put("id", item.id)
         }
     }
@@ -243,7 +249,7 @@ data class Layout(
         val (zone, at) = where(folderId) ?: return this
         val left = f.apps - key
         val items = list(zone).toMutableList()
-        items[at] = f.copy(apps = left)
+        items[at] = f.copy(apps = left).leaving(key)
         var next = with(zone, items)
         val home = next.home.toMutableList()
         val after = if (zone == Zone.HOME) at + 1 else home.size
@@ -272,7 +278,7 @@ data class Layout(
             list.mapNotNull {
                 when (it) {
                     is AppItem -> if (it.key == key) null else it
-                    is FolderItem -> it.copy(apps = it.apps - key)
+                    is FolderItem -> if (key in it.apps) it.copy(apps = it.apps - key).leaving(key) else it
                     is PageBreak -> it
                 }
             }
@@ -280,13 +286,14 @@ data class Layout(
         return copy(home = gone(home), dock = gone(dock)).tidyFolders()
     }
 
-    /** A folder left with one app becomes that app; an empty folder goes. */
+    /** A folder left with one app becomes that app (not a Smart Folder); an empty folder goes. */
     fun tidyFolders(): Layout {
         val tidy = { list: List<Item> ->
             list.mapNotNull {
-                if (it is FolderItem) when (it.apps.size) {
-                    0 -> null
-                    1 -> AppItem(it.apps[0])
+                if (it is FolderItem) when {
+                    it.apps.isEmpty() -> null
+                    // A Smart Folder stays a folder with one app: more of its kind may come.
+                    it.apps.size == 1 && it.smart.isEmpty() -> AppItem(it.apps[0])
                     else -> it
                 } else it
             }
@@ -324,7 +331,9 @@ data class Layout(
         var next = this
         for (k in wanted) if (k !in f.apps) next = next.takeOutExcept(k, folderId)
         val now = next.folder(folderId) ?: return next
-        return next.replace(folderId, now.copy(apps = wanted)).tidyFolders()
+        val dropped = now.apps.filter { it !in wanted }
+        val out = if (now.smart.isEmpty()) now.out else (now.out - wanted.toSet() + dropped).distinct()
+        return next.replace(folderId, now.copy(apps = wanted, out = out)).tidyFolders()
     }
 
     /** Takes [key] off the home screen everywhere except inside [folderId]. */
@@ -333,7 +342,7 @@ data class Layout(
             list.mapNotNull {
                 when (it) {
                     is AppItem -> if (it.key == key) null else it
-                    is FolderItem -> if (it.id == folderId) it else it.copy(apps = it.apps - key)
+                    is FolderItem -> if (it.id == folderId || key !in it.apps) it else it.copy(apps = it.apps - key).leaving(key)
                     is PageBreak -> it
                 }
             }
@@ -354,6 +363,25 @@ data class Layout(
             f.copy(apps = list)
         }
     }
+
+    // ---- Smart Folders --------------------------------------------------------------------------------------------
+
+    /**
+     * Fills every Smart Folder from [apps] (each app's key and its kind, in the order to add them): an app of the
+     * folder's kind goes in unless it is already somewhere on the home screen or was taken out of that folder.
+     */
+    fun fillSmart(apps: List<Pair<String, String>>): Layout {
+        var next = this
+        for ((key, kind) in apps) {
+            if (next.contains(key)) continue
+            val f = (next.home + next.dock).firstOrNull { it is FolderItem && it.smart == kind && key !in it.out } as? FolderItem ?: continue
+            next = next.replace(f.id, f.copy(apps = f.apps + key))
+        }
+        return next
+    }
+
+    /** Makes the folder [folderId] a Smart Folder for apps of [kind] ("" to stop), forgetting what was taken out. */
+    fun smartFolder(folderId: String, kind: String): Layout = setFolder(folderId) { it.copy(smart = kind, out = emptyList()) }
 
     // ---- Pages -------------------------------------------------------------------------------------------------
 
@@ -515,3 +543,6 @@ object Alphabet {
         )
     }
 }
+
+/** A Smart Folder remembers an app taken out of it, so it isn't put back by itself. */
+fun FolderItem.leaving(key: String): FolderItem = if (smart.isEmpty() || key in out) this else copy(out = out + key)
