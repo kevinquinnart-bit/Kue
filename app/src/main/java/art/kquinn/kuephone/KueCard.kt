@@ -466,6 +466,7 @@ object KueCard {
         val items = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
         val chosen = intArrayOf(44, 52, 62)[Phone.cardAppSize]
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val boxH = if (constraints.hasBoundedHeight) maxHeight.value else -1f
         Column(
             // Scrolls up and down only where its height is set (the card running its page): on the feed, which scrolls
             // itself, it is as tall as its rows.
@@ -485,7 +486,7 @@ object KueCard {
             // Icons at the size chosen, made just small enough for both rows to show whole (with two rows and no scrolling,
             // the second row was cut in half, 10 December 2026); never below 38 dp (at 26 they were "tiny").
             val labelDp = if (Phone.labels) 24 else 0
-            val icon = if (constraints.hasBoundedHeight) minOf(chosen, (maxHeight.value / rows).toInt() - labelDp - 14).coerceAtLeast(38) else chosen
+            val icon = if (boxH > 0f) minOf(chosen, (boxH / rows).toInt() - labelDp - 14).coerceAtLeast(38) else chosen
             for (r in 0 until rows) {
                 val row = items.drop(r * per).take(per)
                 if (row.isEmpty()) continue
