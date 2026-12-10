@@ -63,7 +63,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v2, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v3, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -72,6 +72,13 @@ import kotlin.coroutines.resume
 object KueCard {
     /** Its number among the widgets: below any number Android gives a real widget. */
     const val ID = -100
+
+    /** Where a widget on [page] is, in words. */
+    fun where(page: Int): String = when (page) {
+        Layout.FEED_PAGE -> "on the feed"
+        Layout.DOCK_PAGE -> "in the dock"
+        else -> "on page " + (page + 1)
+    }
 
     // ---- Weather ------------------------------------------------------------------------------------------------
 

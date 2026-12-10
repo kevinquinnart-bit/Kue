@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v13, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * The home screen (v14, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
  * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
  * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -85,6 +85,12 @@ object Home {
     /** How tall one icon with its name is, and the room between rows. */
     private fun cellHeight(): Dp = (8 + Phone.iconDp + if (Phone.labels) 34 else 0).dp
     private val ROW_GAP: Dp get() = Phone.rowGapDp.dp
+
+    /** The room left for apps on each home page and one row's height (dp), as last drawn, for placing the Kue card. */
+    var roomDp: Map<Int, Float> = emptyMap()
+        private set
+    var rowDp: Float = 0f
+        private set
 
     /** The pages as last drawn, for the home screen menu (Add page, Remove page). */
     var spans: List<Paging.Span> = emptyList()
@@ -158,6 +164,8 @@ object Home {
                 while (made.size < widgetPages) made += Paging.Span(layout.home.size until layout.home.size, null)
                 val pages: List<Paging.Span> = made
                 spans = pages
+                roomDp = pages.indices.associateWith { free(it).value }
+                rowDp = rowH.value
                 // The feed, when on, is the first page; home page n is then pager page n + 1.
                 val feed = if (Phone.feedOn) 1 else 0
                 val total = pages.size + feed

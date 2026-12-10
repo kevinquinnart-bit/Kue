@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v8, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v9, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -527,19 +527,35 @@ object Sheets {
             if (forKey != null && !feed) Words("Swipe up on the app's icon and this widget pops up over the home screen.", 13, K.Soft)
             // KuePhone's own card first: time, weather, calendar and steps.
             if (forKey == null || feed) {
-                val have = Store.layout.widgets.any { it.widgetId == KueCard.ID }
+                val have = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID }
                 LinkRow(
-                    if (have) "Kue card · already on your screens" else "Kue card · time, weather, calendar, steps",
+                    if (have != null) "Kue card · show me where it is" else "Kue card · time, weather, calendar, steps",
                     picture = { KueSettings.Icon(KueSettings.Icons.KUE, 22.dp, K.Accent) },
                 ) {
-                    if (have) Ui.say("The Kue card is already on. Hold it to move it.")
-                    else {
-                        Store.update { it.addWidget(WidgetSlot(KueCard.ID, 320, 100, if (feed) Layout.FEED_PAGE else Nav.page)) }
+                    // Kevin, 10 December 2026: "Says Kue card is on screen but it's not". Now it is always taken to and
+                    // shown; somewhere it can't be seen (the feed switched off, or its widgets hidden) it comes home.
+                    val hidden = have != null && have.page == Layout.FEED_PAGE && (!Phone.feedOn || "widgets" in Phone.feedHidden)
+                    if (have != null && !hidden) {
+                        Nav.home()
+                        Nav.goToPage = if (have.page == Layout.FEED_PAGE) -1 else if (have.page == Layout.DOCK_PAGE) null else have.page
+                        Ui.say("The Kue card is " + KueCard.where(have.page) + ". Hold it to move it.")
+                    } else {
+                        if (hidden) Store.update { it.removeWidget(KueCard.ID) }
+                        // On the page showing when it has room for the card and a row of apps; if not, a new empty page
+                        // after the last, so nothing is squeezed (Kevin: "if it hasn't room ... create a empty page").
+                        val page = when {
+                            feed && Phone.feedOn && "widgets" !in Phone.feedHidden -> Layout.FEED_PAGE
+                            (Home.roomDp[Nav.page] ?: 0f) >= 320f + Phone.widgetGapDp + Home.rowDp -> Nav.page
+                            else -> Home.spans.size
+                        }
+                        Store.update { it.addWidget(WidgetSlot(KueCard.ID, 320, 100, page)) }
+                        Report.note("kue card on page " + page + " (room there " + Home.roomDp[Nav.page] + " dp, row " + Home.rowDp + " dp)")
                         if (Phone.weatherPlace.isEmpty() && context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                             Host.ask(android.Manifest.permission.ACCESS_COARSE_LOCATION)
                         }
                         Nav.home()
-                        if (feed) Nav.goToPage = -1
+                        Nav.goToPage = if (page == Layout.FEED_PAGE) -1 else page
+                        Ui.say("Kue card added " + KueCard.where(page) + ". Hold it to move or resize it.")
                     }
                 }
             }
