@@ -24,7 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app. */
+/** Settings: the same eight groups in the same order as every Kue app (v2, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -114,15 +114,57 @@ object SettingsPage {
                         KueSettings.Choices("Apps across", listOf("3", "4", "5", "6", "7", "8"), Phone.columns - 3, look) { Phone.chooseColumns(it + 3) }
                         KueSettings.Scale("Icon size", 7, Phone.iconStep, look) { Phone.chooseIconStep(it) }
                         KueSettings.Choices("Room between rows", listOf("Tight", "Normal", "Roomy"), Phone.rowGap, look) { Phone.chooseRowGap(it) }
+                        KueSettings.Choices("Rows on a page", listOf("Fit", "4", "5", "6", "7", "8"), if (Phone.rows == 0) 0 else (Phone.rows - 3).coerceIn(1, 5), look) {
+                            Phone.chooseRows(if (it == 0) 0 else it + 3)
+                        }
+                        KueSettings.Choices("Size of names", listOf("Small", "Medium", "Large"), Phone.labelSize, look) { Phone.chooseLabelSize(it) }
+                        KueSettings.Toggle("Room at the sides", "A little space between the icons and the edges of the screen.", Phone.padding, look) { Phone.choosePadding(it) }
+                        KueSettings.Toggle("Search bar", "A search bar at the top of your first page.", Phone.homeSearchBar, look) { Phone.chooseHomeSearchBar(it) }
+                        KueSettings.Toggle("Pages go up and down", "Swipe up and down between pages instead of sideways.", Phone.verticalPages, look) { Phone.chooseVerticalPages(it) }
+                        KueSettings.Toggle("Page dots", "Dots above the dock showing which page you're on.", Phone.pageDots, look) { Phone.choosePageDots(it) }
+                        KueSettings.Toggle("Status bar", "Off: the time and battery bar at the top hides; swipe down from the top to see it.", Phone.statusBar, look) { Phone.chooseStatusBar(it); Host.applyWindow() }
+                        KueSettings.Toggle("Turn with the phone", "The home screen turns sideways when the phone does.", Phone.rotation, look) { Phone.chooseRotation(it); Host.applyWindow() }
                         KueSettings.Note("Fewer rows or smaller icons fit more on each page. Pages: hold an empty spot, then Add page or Remove page.", look)
                         KueSettings.Toggle("Names under icons", "Off: icons only, for a cleaner look.", Phone.labels, look) { Phone.chooseLabels(it) }
                         KueSettings.Choices("Background", listOf("Wallpaper", "Darker", "Kue dark"), Phone.background, look) { Phone.chooseBackground(it) }
-                        KueSettings.Choices("Dock", listOf("Dark", "Clear", "Wallpaper colour"), Phone.dockStyle, look) { Phone.chooseDockStyle(it) }
                         KueSettings.Toggle("Lock the layout", "Nothing can be moved or removed by accident until you unlock it.", Phone.layoutLocked, look) { Phone.chooseLayoutLocked(it) }
                         KueSettings.Toggle("Playing now strip", "What is playing, with play, pause and skip, above the dock. Needs notification access.", Phone.mediaStrip, look) { Phone.chooseMediaStrip(it) }
                         Button("Add a widget", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.WIDGET) { Nav.sheet = Sheet.WidgetPicker }
                         Button("Sort my apps into folders", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.SORT_FOLDERS) { Nav.sheet = Sheet.SortAsk }
                         KueSettings.Note("Or hold an empty spot on the home screen.", look)
+                    }
+                    KueSettings.Section("Dock", sectionOpen("app|Dock"), look, { flip("app|Dock") }, note = Phone.dockColumns.toString() + " × " + Phone.dockRows) {
+                        KueSettings.Choices("Look", listOf("Kue dark", "Clear", "Wallpaper colour"), Phone.dockStyle, look) { Phone.chooseDockStyle(it) }
+                        KueSettings.Choices("Apps across", listOf("4", "5", "6", "7"), Phone.dockColumns - 4, look) { Phone.chooseDockColumns(it + 4) }
+                        KueSettings.Choices("Rows", listOf("1", "2"), Phone.dockRows - 1, look) { Phone.chooseDockRows(it + 1) }
+                        KueSettings.Toggle("Names in the dock", "Show each app's name under its icon in the dock.", Phone.dockNames, look) { Phone.chooseDockNames(it) }
+                        KueSettings.Toggle("Same size as the home screen", "Off: dock icons a little smaller.", Phone.dockIconSame, look) { Phone.chooseDockIconSame(it) }
+                    }
+                    KueSettings.Section("Folders", sectionOpen("app|Folders"), look, { flip("app|Folders") }, note = IconLook.SHAPES[Phone.folderShape]) {
+                        KueSettings.Choices("Shape", IconLook.SHAPES.drop(1), Phone.folderShape - 1, look) { Phone.chooseFolderShape(it + 1) }
+                        KueSettings.Toggle("Open full screen", "An open folder fills the screen.", Phone.folderFull, look) { Phone.chooseFolderFull(it) }
+                        KueSettings.Toggle("Pages in big folders", "Swipe sideways through a big folder's apps, a page at a time.", Phone.folderPages, look) { Phone.chooseFolderPages(it) }
+                        KueSettings.Note("Hold a folder to rename it, change its colour or its look.", look)
+                    }
+                    KueSettings.Section("Feed", sectionOpen("app|Feed"), look, { flip("app|Feed") }, note = if (Phone.feedOn) "On" else "Off") {
+                        KueSettings.Toggle("Feed page", "A page to the left of your home screen with your calendar, to do, notes, widgets and screen time.", Phone.feedOn, look) { Phone.chooseFeedOn(it) }
+                        Button("Choose and order the cards", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.EDIT) { Nav.sheet = Sheet.FeedEdit }
+                    }
+                    KueSettings.Section("Search", sectionOpen("app|Search"), look, { flip("app|Search") }, note = Search.ENGINES[Phone.searchEngine].first) {
+                        KueSettings.Choices("Search engine", Search.ENGINES.map { it.first }, Phone.searchEngine, look) { Phone.chooseSearchEngine(it) }
+                        KueSettings.Toggle("Suggestions as you type", "Web suggestions under the search box (from DuckDuckGo, which keeps no record of who asked).", Phone.suggestions, look) { Phone.chooseSuggestions(it) }
+                        Sheets.LinkRow(
+                            "Search browser: " + (Phone.searchBrowser?.let { p -> Apps.all.firstOrNull { it.pkg == p }?.label ?: p } ?: "the phone's own choice"),
+                            picture = { KueSettings.Icon(KueSettings.Icons.WEB, 22.dp, K.KueBlue) },
+                        ) { Nav.sheet = Sheet.SearchBrowser }
+                        Button("Clear recent searches", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.BIN) { Phone.clearSearches(); Ui.say("Recent searches cleared") }
+                    }
+                    KueSettings.Section("Wallpaper", sectionOpen("app|Wallpaper"), look, { flip("app|Wallpaper") }, note = if (Phone.dailyWallpaper) "Daily picture" else "") {
+                        KueSettings.Toggle("New wallpaper every day", "Bing's picture of the day, set each morning.", Phone.dailyWallpaper, look) {
+                            Phone.chooseDailyWallpaper(it)
+                            if (it) Host.wallpaperNow()
+                        }
+                        Button("Set today's picture now", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.WALLPAPER) { Host.wallpaperNow() }
                     }
                     KueSettings.Section("Icons", sectionOpen("app|Icons"), look, { flip("app|Icons") }, note = IconLook.SHAPES[Phone.iconShape]) {
                         KueSettings.Fact("Shape", IconLook.SHAPES[Phone.iconShape], look)
@@ -143,6 +185,12 @@ object SettingsPage {
                     KueSettings.Section("All apps", sectionOpen("app|All apps"), look, { flip("app|All apps") }, note = if (hidden.isEmpty()) "" else hidden.size.toString() + " hidden") {
                         KueSettings.Toggle("New apps on the home screen", "A new app goes on the home screen as well as All apps.", Phone.newAppsHome, look) { Phone.chooseNewAppsHome(it) }
                         KueSettings.Choices("Order", listOf("A to Z", "By kind"), Phone.drawerMode, look) { Phone.chooseDrawerMode(it) }
+                        KueSettings.Choices("Layout", listOf("Grid", "List"), Phone.drawerLayout, look) { Phone.chooseDrawerLayout(it) }
+                        KueSettings.Toggle("Same icon size as the home screen", "Off: choose a size for All apps on its own.", Phone.drawerIconStep < 0, look) {
+                            Phone.chooseDrawerIconStep(if (it) -1 else Phone.iconStep)
+                        }
+                        if (Phone.drawerIconStep >= 0) KueSettings.Scale("Icon size in All apps", 7, Phone.drawerIconStep, look) { Phone.chooseDrawerIconStep(it) }
+                        Button("Choose hidden apps", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.HIDE) { Nav.sheet = Sheet.HiddenApps }
                         KueSettings.Toggle("Most used row", "Your most used apps in a row at the top of All apps.", Phone.frequentRow, look) { Phone.chooseFrequentRow(it) }
                         KueSettings.Toggle("Contacts in search", "Search finds people too, with Call and Text. Asks for the contacts yes.", Phone.contactsSearch, look) {
                             Phone.chooseContactsSearch(it)
@@ -173,6 +221,12 @@ object SettingsPage {
                 ) {
                     KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                     KueSettings.Toggle("Stronger contrast", "Grey writing drawn nearly white, easier to read.", KueSettings.contrast, look) { KueSettings.chooseContrast(it) }
+                    KueSettings.Scale("How solid menus and All apps are", 8, Phone.opacity, look) { Phone.chooseOpacity(it) }
+                    KueSettings.Toggle(
+                        "Blur behind",
+                        if (android.os.Build.VERSION.SDK_INT >= 31) "Blur the home screen behind All apps, menus and settings." else "Needs Android 12 or newer.",
+                        Phone.blur, look,
+                    ) { Phone.chooseBlur(it) }
                 }
 
                 // 4. Notifications
@@ -217,6 +271,10 @@ object SettingsPage {
                         if (!BuildConfig.STORE) Button("Check for updates", modifier = Modifier.fillMaxWidth()) {
                             scope.launch { Ui.say(Updates.updateByHand(context) { Updates.doing = it }); Updates.doing = "" }
                         }
+                    }
+                    KueSettings.Section("Start again", sectionOpen("help|Start again"), look, { flip("help|Start again") }) {
+                        Button("Switch to another home screen", modifier = Modifier.fillMaxWidth()) { Host.switchLauncher() }
+                        Button("Reset KuePhone", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.UNDO) { Nav.sheet = Sheet.ResetAsk }
                     }
                     KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
                         Button("Copy report for Claude", modifier = Modifier.fillMaxWidth()) {

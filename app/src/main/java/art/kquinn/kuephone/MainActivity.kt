@@ -31,7 +31,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v2, 9 December 2026), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v3, 10 December 2026), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -61,6 +61,12 @@ class MainActivity : ComponentActivity() {
     private val askContacts = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
         Report.note("contacts yes: $yes")
         if (!yes) Ui.say("Contacts stay out of search. You can allow them later in Settings › KuePhone › All apps.")
+    }
+
+    private val askCalendar = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
+        Report.note("calendar yes: $yes")
+        Nav.resumes++
+        if (!yes) Ui.say("The calendar stays off the feed. You can allow it later from the feed.")
     }
 
     private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -145,6 +151,17 @@ class MainActivity : ComponentActivity() {
         Host.backup = { saveBackup.launch("KuePhone backup " + SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.UK).format(Date()) + ".json") }
         Host.restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }
         Host.sortApps = { sortApps() }
+        Host.askCalendar = { askCalendar.launch(Manifest.permission.READ_CALENDAR) }
+        Host.applyWindow = ::applyWindow
+        Host.wallpaperNow = {
+            Ui.say("Setting today's picture")
+            lifecycleScope.launch {
+                val done = withContext(Dispatchers.IO) { Daily.run(applicationContext, now = true) }
+                Ui.say(if (done) "Today's picture is your wallpaper" else "Couldn't get today's picture. Check the internet and try again.")
+            }
+        }
+        Host.reset = ::resetAll
+        Host.switchLauncher = ::openHomeSettings
         Guard.asker = ::unlock
         runCatching { getSystemService(LauncherApps::class.java).registerCallback(appsChanged, Handler(Looper.getMainLooper())) }
         lifecycleScope.launch {
@@ -192,6 +209,9 @@ class MainActivity : ComponentActivity() {
         Nav.isHome = isDefaultHome(this)
         Nav.resumes++
         readWallpaperColour()
+        applyWindow()
+        // The daily wallpaper: Daily.run changes it at most once a day.
+        if (Phone.dailyWallpaper) lifecycleScope.launch(Dispatchers.IO) { if (Daily.run(applicationContext)) withContext(Dispatchers.Main) { readWallpaperColour() } }
         // Not every visit home: at most once an hour, so the home screen never waits on the internet.
         val now = SystemClock.elapsedRealtime()
         if (lastUpdateCheck == 0L || now - lastUpdateCheck > 60 * 60_000L) {
@@ -212,6 +232,34 @@ class MainActivity : ComponentActivity() {
             Apps.load(this@MainActivity)
             then()
         }
+    }
+
+    /** The status bar shown or hidden (a swipe down from the top brings it back for a moment), and turning with the phone. */
+    private fun applyWindow() {
+        runCatching {
+            val c = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            if (Phone.statusBar) c.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            else {
+                c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                c.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            }
+            requestedOrientation = if (Phone.rotation) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }.onFailure { Report.note("window: " + it.message) }
+    }
+
+    /** Reset KuePhone: every widget, setting and the layout go, then it starts as the first time (apps sorted into folders). */
+    private fun resetAll() {
+        val l = Store.layout
+        (l.widgets.map { it.widgetId } + l.shutters.values).forEach { Widgets.delete(it) }
+        Phone.restore(this, JSONObject())
+        Store.update { Layout() }
+        Nav.home()
+        applyWindow()
+        starterLayout()
+        Phone.markSortedOnce()
+        sortApps()
+        Report.note("reset")
+        Ui.say("KuePhone is back to how it started")
     }
 
     /** The wallpaper's main colour, for a dock or folder set to "wallpaper colour". */
@@ -356,13 +404,21 @@ class MainActivity : ComponentActivity() {
         pendingWidget = -1
         val forKey = pendingFor
         pendingFor = null
-        if (forKey != null) {
+        if (forKey != null && forKey != Feed.KEY) {
             // An app's pop-up widget: the old one (if any) goes.
             Store.layout.shutters[forKey]?.let { Widgets.delete(it) }
             Store.update { it.shutter(forKey, id) }
             Ui.say("Swipe up on " + Apps.labelOf(forKey) + " to see its widget")
             Report.note("pop-up widget on " + forKey + ": " + info.provider.flattenToShortString())
             Nav.sheet = Sheet.Shutter(forKey, id)
+            return
+        }
+        if (forKey == Feed.KEY) {
+            // A widget on the feed page.
+            Store.update { it.addWidget(WidgetSlot(id, Widgets.startHeight(this, info), 100, Layout.FEED_PAGE)) }
+            Report.note("feed widget on: " + info.provider.flattenToShortString())
+            Nav.sheet = null
+            Nav.goToPage = -1
             return
         }
         Store.update { it.addWidget(WidgetSlot(id, Widgets.startHeight(this, info))) }

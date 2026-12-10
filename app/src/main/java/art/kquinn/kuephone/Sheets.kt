@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close. Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v2, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -114,6 +114,11 @@ object Sheets {
                     is Sheet.GestureApp -> More.GestureApp(s.name)
                     Sheet.SortAsk -> More.SortAsk()
                     Sheet.IconPacks -> More.IconPacks()
+                    Sheet.HiddenApps -> More.HiddenApps()
+                    Sheet.FeedEdit -> More.FeedEdit()
+                    Sheet.ResetAsk -> More.ResetAsk()
+                    is Sheet.Note -> More.NoteEdit(s.index)
+                    Sheet.SearchBrowser -> More.SearchBrowser()
                     null -> {}
                 }
             }
@@ -122,14 +127,18 @@ object Sheets {
 
     /** The sheet itself: the Kue header (pull it down to close), then [content]. */
     @Composable
-    fun Frame(title: String, end: (@Composable () -> Unit)? = null, onBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, content: @Composable () -> Unit) {
+    fun Frame(
+        title: String, end: (@Composable () -> Unit)? = null, onBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
+        full: Boolean = false, content: @Composable () -> Unit,
+    ) {
         var pulled by remember { mutableFloatStateOf(0f) }
         val closeAt = with(LocalDensity.current) { 110.dp.toPx() }
-        val maxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.85f).dp
+        val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+        val maxHeight = (screen * if (full) 1f else 0.85f).dp
         Column(
-            Modifier.fillMaxWidth().heightIn(max = maxHeight)
+            Modifier.fillMaxWidth().heightIn(min = if (full) (screen * 0.92f).dp else 0.dp, max = maxHeight)
                 .graphicsLayer { translationY = pulled }
-                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(K.Panel)
+                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.9f)))
                 .border(1.dp, K.Edge, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 // Taps inside the sheet stay in it.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
@@ -301,15 +310,34 @@ object Sheets {
             folder.name,
             end = { IconButton(PhoneIcons.PALETTE, "Change the folder") { Nav.sheet = Sheet.FolderStyle(id) } },
             onBounds = { Drags.folderArea = it },
+            full = Phone.folderFull,
         ) {
-            for (row in folder.apps.chunked(across)) {
-                Row(Modifier.fillMaxWidth()) {
-                    for (k in row) androidx.compose.runtime.key(k) {
-                        Home.Cell(AppItem(k), null, 0, labels = true, modifier = Modifier.weight(1f), inFolder = id, onOpened = { Nav.sheet = null })
+            @Composable
+            fun grid(apps: List<String>) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (row in apps.chunked(across)) {
+                        Row(Modifier.fillMaxWidth()) {
+                            for (k in row) androidx.compose.runtime.key(k) {
+                                Home.Cell(AppItem(k), null, 0, labels = true, modifier = Modifier.weight(1f), inFolder = id, onOpened = { Nav.sheet = null })
+                            }
+                            repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
                     }
-                    repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            val perPage = across * 4
+            if (Phone.folderPages && folder.apps.size > perPage) {
+                // Pages of apps, swiped sideways, with dots.
+                val chunks = folder.apps.chunked(perPage)
+                val pager = androidx.compose.foundation.pager.rememberPagerState { chunks.size }
+                androidx.compose.foundation.pager.HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth()) { p -> grid(chunks[p]) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    for (i in chunks.indices) Box(
+                        Modifier.padding(horizontal = 3.dp).size(if (i == pager.currentPage) 8.dp else 6.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(K.Ink.copy(alpha = if (i == pager.currentPage) 0.95f else 0.4f)),
+                    )
+                }
+            } else grid(folder.apps)
             if (!Phone.layoutLocked) Words("Hold and drag an app to move it. Drop it outside the folder to take it out.", 12, K.Soft)
             Button("Choose its apps", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.PLUS) { Nav.sheet = Sheet.FolderPick(id) }
         }
@@ -361,7 +389,10 @@ object Sheets {
             if (slot != null && slot.page > 0) tiles += Tile(KueSettings.Icons.BACK, "Page before") {
                 Store.update { it.widgetPage(widgetId, slot.page - 1) }; Nav.goToPage = slot.page - 1; Nav.sheet = null
             }
-            if (slot != null) tiles += Tile(KueSettings.Icons.CHEVRON, if (slot.page + 1 < pages) "Next page" else "New page") {
+            if (slot != null && slot.page == 0 && Phone.feedOn) tiles += Tile(KueSettings.Icons.BACK, "To the feed") {
+                Store.update { it.widgetPage(widgetId, Layout.FEED_PAGE) }; Nav.goToPage = -1; Nav.sheet = null
+            }
+            if (slot != null) tiles += Tile(KueSettings.Icons.CHEVRON, if (slot.page < 0) "To home screen" else if (slot.page + 1 < pages) "Next page" else "New page") {
                 if (slot.page + 1 >= pages) Store.update { it.addPage(Store.newId()) }
                 Store.update { it.widgetPage(widgetId, slot.page + 1) }
                 Nav.goToPage = slot.page + 1
@@ -433,12 +464,13 @@ object Sheets {
             value = withContext(Dispatchers.IO) { Widgets.offers(context) }.let { all -> if (pkg == null) all else all.filter { it.pkg == pkg } }
         }
         var openApp by remember { mutableStateOf(pkg) }
-        Frame(if (forKey == null) "Add a widget" else "Pop-up widget for " + Apps.labelOf(forKey)) {
-            if (forKey != null) Words("Swipe up on the app's icon and this widget pops up over the home screen.", 13, K.Soft)
+        val feed = forKey == Feed.KEY
+        Frame(if (forKey == null) "Add a widget" else if (feed) "Add a widget to the feed" else "Pop-up widget for " + Apps.labelOf(forKey)) {
+            if (forKey != null && !feed) Words("Swipe up on the app's icon and this widget pops up over the home screen.", 13, K.Soft)
             val list = offers
             when {
                 list == null -> Working("Finding widgets")
-                list.isEmpty() -> Words(if (forKey == null) "No app on this phone offers a widget." else "This app has no widgets of its own.", 14, K.Soft)
+                list.isEmpty() -> Words(if (forKey == null || feed) "No app on this phone offers a widget." else "This app has no widgets of its own.", 14, K.Soft)
                 else -> list.forEach { offer ->
                     val open = openApp == offer.pkg
                     LinkRow(offer.app + " · " + offer.widgets.size, picture = {

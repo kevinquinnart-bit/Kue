@@ -43,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The newer sheets (v1, 9 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
+ * The newer sheets (v2, 10 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
  * gestures, sorting every app into folders, and icon packs and shapes.
  */
 object More {
@@ -97,7 +97,7 @@ object More {
                         for (c in row) {
                             val chosen = folder.colour == c
                             val fill = when (c) {
-                                0L -> Brush.linearGradient(listOf(Color(0xFF0A0F1A), Color(0xFF0A0F1A)))
+                                0L -> Brush.linearGradient(listOf(K.Panel, K.Panel))
                                 -1L -> Brush.linearGradient(listOf(Color(0xFFEF9F27), Color(0xFF2F6FED), Color(0xFF9B4DDB)))
                                 else -> Brush.linearGradient(listOf(Color(c.toInt()), Color(c.toInt())))
                             }
@@ -292,6 +292,124 @@ object More {
                 }
             }
             Words("Apps the pack doesn't cover keep their own icon, in the shape above.", 12, K.Soft)
+        }
+    }
+
+    /** Hiding apps from All apps (search still finds them), as a tick list. */
+    @Composable
+    fun HiddenApps() {
+        var typed by remember { mutableStateOf("") }
+        Sheets.Frame("Hidden apps") {
+            Words(Phone.hidden.size.toString() + " hidden. Ticked apps stay off All apps; search still finds them.", 13, K.Soft)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(K.Raised).border(1.dp, K.Edge, RoundedCornerShape(23.dp)).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KueSettings.Icon(KueSettings.Icons.SEARCH, 18.dp, K.Soft)
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    if (typed.isEmpty()) Words("Find an app", 14, K.Soft)
+                    BasicTextField(
+                        value = typed, onValueChange = { typed = it }, singleLine = true,
+                        textStyle = TextStyle(color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins), cursorBrush = SolidColor(K.Accent),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            val list = Apps.all.filter { Alphabet.matches(it.label, typed) }.sortedBy { if (it.key in Phone.hidden) 0 else 1 }
+            for (e in list) androidx.compose.runtime.key(e.key) {
+                val on = e.key in Phone.hidden
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Checkbox) { Phone.hide(e.key, !on) }.padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppIcon(e.key, 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Words(e.label, 15, modifier = Modifier.weight(1f))
+                    KueSettings.Icon(if (on) KueSettings.Icons.BOX_TICK else KueSettings.Icons.BOX, 24.dp, if (on) K.Accent else K.Soft)
+                }
+            }
+        }
+    }
+
+    /** The feed's cards: tick to show, arrows to change the order. */
+    @Composable
+    fun FeedEdit() {
+        Sheets.Frame("Edit feed") {
+            KueSettings.Toggle("Show the feed", "A page to the left of your home screen, like Microsoft Launcher's.", Phone.feedOn, K.look) { Phone.chooseFeedOn(it) }
+            val order = Phone.feedCards
+            for ((i, card) in order.withIndex()) androidx.compose.runtime.key(card) {
+                val on = card !in Phone.feedHidden
+                Row(
+                    Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(K.look) }).padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Checkbox) {
+                            Phone.chooseFeedCards(order, if (on) Phone.feedHidden + card else Phone.feedHidden - card)
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) { KueSettings.Icon(if (on) KueSettings.Icons.BOX_TICK else KueSettings.Icons.BOX, 24.dp, if (on) K.Accent else K.Soft) }
+                    Words(Feed.NAMES[card] ?: card, 15, modifier = Modifier.weight(1f))
+                    if (i > 0) IconButton(PhoneIcons.UP, "Move up") {
+                        Phone.chooseFeedCards(order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }, Phone.feedHidden)
+                    }
+                    if (i < order.size - 1) IconButton(PhoneIcons.DOWN, "Move down") {
+                        Phone.chooseFeedCards(order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }, Phone.feedHidden)
+                    }
+                }
+            }
+        }
+    }
+
+    /** A sticky note: write or change it; empty and saved, it goes. */
+    @Composable
+    fun NoteEdit(index: Int) {
+        val start = Phone.notes.getOrNull(index) ?: ""
+        var text by remember(index) { mutableStateOf(start) }
+        Sheets.Frame(if (index < 0) "New note" else "Note") {
+            BasicTextField(
+                value = text, onValueChange = { text = it },
+                textStyle = TextStyle(color = K.Dark, fontSize = 16.sp, fontFamily = K.Poppins), cursorBrush = SolidColor(K.Dark),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp).clip(RoundedCornerShape(14.dp)).background(K.Accent).padding(14.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (index >= 0) Button("Delete", modifier = Modifier.weight(1f), icon = KueSettings.Icons.BIN) {
+                    Phone.chooseNotes(Phone.notes.filterIndexed { j, _ -> j != index }); Nav.sheet = null
+                }
+                Button("Save", main = true, modifier = Modifier.weight(1f)) {
+                    val t = text.trim()
+                    val list = Phone.notes.toMutableList()
+                    when {
+                        index < 0 && t.isNotEmpty() -> list.add(0, t)
+                        index >= 0 && t.isEmpty() -> list.removeAt(index)
+                        index >= 0 -> list[index] = t
+                    }
+                    Phone.chooseNotes(list)
+                    Nav.sheet = null
+                }
+            }
+        }
+    }
+
+    /** The browser web searches open in. */
+    @Composable
+    fun SearchBrowser() {
+        Sheets.Frame("Search browser") {
+            ChoiceRow("The phone's own choice", Phone.searchBrowser == null) { Phone.chooseSearchBrowser(null); Nav.sheet = null }
+            for (b in Search.browsers()) ChoiceRow(b.label, Phone.searchBrowser == b.pkg, picture = { AppIcon(b.key, 32.dp) }) {
+                Phone.chooseSearchBrowser(b.pkg); Nav.sheet = null
+            }
+        }
+    }
+
+    /** Starting again: what goes, and one button. */
+    @Composable
+    fun ResetAsk() {
+        Sheets.Frame("Reset KuePhone") {
+            Words("This puts KuePhone back to how it was the first time: your folders, pages, widgets, gestures and settings go, and your apps are sorted into folders again. Your apps themselves stay on the phone.", 14)
+            Words("Tip: save a backup file first (Settings › Backup and sync).", 13, K.Soft)
+            Button("Reset KuePhone now", main = true, modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.UNDO) { Nav.sheet = null; Host.reset() }
         }
     }
 }

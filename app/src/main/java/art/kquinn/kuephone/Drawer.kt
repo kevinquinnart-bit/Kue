@@ -1,12 +1,12 @@
 package art.kquinn.kuephone
 
-import android.app.SearchManager
-import android.content.Intent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v2, 9 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v3, 10 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -102,7 +102,7 @@ object Drawer {
                 translationY = (1f - shown) * size.height
                 // Dragging an app out: All apps steps aside so the home screen shows where it will land.
                 alpha = if (draggingOut) 0f else 1f
-            }.background(K.Page.copy(alpha = 0.97f)),
+            }.background(K.Page.copy(alpha = maxOf(Phone.panelAlpha, 0.9f))),
         ) {
             val all = Apps.all
             val typed = query.trim()
@@ -124,6 +124,15 @@ object Drawer {
                 value = if (!Phone.contactsSearch || typed.length < 2) emptyList()
                 else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Contacts.search(context, typed) }
             }.value
+            // Web suggestions as you type, a moment after the typing stops.
+            val suggested = androidx.compose.runtime.produceState(emptyList<String>(), typed, Phone.suggestions) {
+                value = if (!Phone.suggestions || typed.length < 2 || sum != null) emptyList() else {
+                    kotlinx.coroutines.delay(300)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Search.suggest(typed) }
+                }
+            }.value
+            val list = Phone.drawerLayout == 1
+            val iconDp = Phone.drawerIconDp
             val rows = remember(groups) { groups.flatMap { (l, list) -> listOf<Entry>(Entry.Letter(l)) + list.map { Entry.App(it) } } }
             val letterAt = remember(rows) { rows.withIndex().filter { it.value is Entry.Letter }.associate { (it.value as Entry.Letter).letter to it.index } }
             val grid = rememberLazyGridState()
@@ -149,7 +158,7 @@ object Drawer {
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Go),
                                 keyboardActions = KeyboardActions(onGo = {
                                     val first = results.firstOrNull()
-                                    if (first != null) Apps.open(context, first.key) else if (typed.isNotEmpty()) webSearch(context, typed)
+                                    if (first != null) Apps.open(context, first.key) else if (typed.isNotEmpty()) Search.web(context, typed)
                                     close()
                                 }),
                                 modifier = Modifier.fillMaxWidth().focusRequester(asks),
@@ -170,7 +179,7 @@ object Drawer {
                 }
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(Phone.columns),
+                        columns = GridCells.Fixed(if (list) 1 else Phone.columns),
                         state = grid,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 6.dp, end = 2.dp, bottom = 24.dp),
@@ -215,37 +224,65 @@ object Drawer {
                                     Button("Allow") { Host.askContacts() }
                                 }
                             }
-                            items(results.size, key = { "r" + results[it].key }) { i ->
-                                Home.Cell(AppItem(results[i].key), null, i, labels = true, fromDrawer = true, onOpened = { close() })
-                            }
+                            items(results.size, key = { "r" + results[it].key }) { i -> App(results[i].key, i, list, iconDp) { close() } }
                             item(span = { GridItemSpan(maxLineSpan) }, key = "web") {
                                 Row(
                                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
-                                        .clickable(role = Role.Button) { webSearch(context, typed); close() }.padding(14.dp),
+                                        .clickable(role = Role.Button) { Search.web(context, typed); close() }.padding(14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     KueSettings.Icon(KueSettings.Icons.WEB, 22.dp, K.KueBlue)
                                     Spacer(Modifier.width(12.dp))
-                                    Words("Search the web for \"$typed\"", 15, modifier = Modifier.weight(1f))
+                                    Words("Search " + Search.ENGINES[Phone.searchEngine].first + " for \"$typed\"", 15, modifier = Modifier.weight(1f))
+                                }
+                            }
+                            for (sug in suggested) item(span = { GridItemSpan(maxLineSpan) }, key = "s" + sug) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp))
+                                        .clickable(role = Role.Button) { Search.web(context, sug); close() }.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    KueSettings.Icon(KueSettings.Icons.SEARCH, 18.dp, K.Soft)
+                                    Spacer(Modifier.width(12.dp))
+                                    Words(sug, 15, modifier = Modifier.weight(1f))
+                                    IconButton(PhoneIcons.UP, "Put in the search box") { query = sug }
                                 }
                             }
                             if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "none") {
                                 Words("No app called that.", 14, K.Soft, modifier = Modifier.padding(16.dp))
                             }
                         } else {
+                            if (Phone.recentSearches.isNotEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "rsh") {
+                                    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        KueSettings.GroupLabel("Recent searches", K.look, Modifier.weight(1f))
+                                        Box(
+                                            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { Phone.clearSearches() }.padding(horizontal = 12.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) { Words("Clear", 13, K.Accent) }
+                                    }
+                                }
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "rs") {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        for (r in Phone.recentSearches) Box(
+                                            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(20.dp))
+                                                .clickable(role = Role.Button) { query = r }.padding(horizontal = 14.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) { Words(r, 13) }
+                                    }
+                                }
+                            }
                             if (frequent.isNotEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "mh") {
                                     KueSettings.GroupLabel("Most used", K.look, Modifier.padding(start = 10.dp, top = 4.dp, bottom = 2.dp))
                                 }
-                                items(frequent.size, key = { "m" + frequent[it].key }) { i ->
-                                    Home.Cell(AppItem(frequent[i].key), null, i, labels = true, fromDrawer = true, onOpened = { close() })
-                                }
+                                items(frequent.size, key = { "m" + frequent[it].key }) { i -> App(frequent[i].key, i, list, iconDp) { close() } }
                             }
                             items(rows.size, key = { i -> when (val r = rows[i]) { is Entry.Letter -> "l" + r.letter; is Entry.App -> r.entry.key } },
                                 span = { i -> if (rows[i] is Entry.Letter) GridItemSpan(maxLineSpan) else GridItemSpan(1) }) { i ->
                                 when (val r = rows[i]) {
                                     is Entry.Letter -> KueSettings.GroupLabel(r.letter, K.look, Modifier.padding(start = 10.dp, top = 8.dp, bottom = 2.dp))
-                                    is Entry.App -> Home.Cell(AppItem(r.entry.key), null, i, labels = true, fromDrawer = true, onOpened = { close() })
+                                    is Entry.App -> App(r.entry.key, i, list, iconDp) { close() }
                                 }
                             }
                         }
@@ -281,10 +318,33 @@ object Drawer {
         }
     }
 
-    /** The phone's own web search for [text]. */
-    fun webSearch(context: android.content.Context, text: String) {
-        val search = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val web = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(text))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (runCatching { context.startActivity(search) }.isFailure) runCatching { context.startActivity(web) }
+    /** One app in All apps: an icon with its name under it, or (in the list layout) a row with the name beside it. */
+    @Composable
+    private fun App(key: String, index: Int, list: Boolean, iconDp: Int, close: () -> Unit) {
+        if (!list) { Home.Cell(AppItem(key), null, index, labels = true, fromDrawer = true, onOpened = close, iconDp = iconDp); return }
+        val context = LocalContext.current
+        val view = androidx.compose.ui.platform.LocalView.current
+        val item = AppItem(key)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(16.dp))
+                .holdAndDrag(
+                    key = item.id,
+                    onTap = { from ->
+                        val r = from?.let { android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
+                        Apps.open(context, key, view, r); close()
+                    },
+                    onHold = { Nav.sheet = Sheet.AppMenu(key, null, true) },
+                    onDragStart = if (Phone.layoutLocked) null else { at -> Drags.start(item, true, at) },
+                    onDrag = { Drags.move(it) },
+                    onDrop = { Drags.drop() },
+                )
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppIcon(key, iconDp.dp)
+            Spacer(Modifier.width(14.dp))
+            Words(Apps.labelOf(key), 16, modifier = Modifier.weight(1f))
+            Apps.byKey[key]?.takeIf { Phone.isNew(it) }?.let { Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(K.KueBlue)) }
+        }
     }
 }

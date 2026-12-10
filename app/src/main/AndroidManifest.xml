@@ -18,6 +18,12 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- The "KuePhone is on" notice after an update. The phone asks first (Android 13 on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The feed's calendar card. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- The daily Bing wallpaper. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- The feed's screen time card (the person switches it on in the phone's Usage access page). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     <queries>
         <intent>

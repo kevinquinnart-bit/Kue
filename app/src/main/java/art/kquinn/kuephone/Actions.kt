@@ -11,7 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * What a home screen gesture can do (v1, 9 December 2026): swipe up, swipe down, double tap, and Home pressed while
+ * What a home screen gesture can do (v2, 10 December 2026): swipe up, swipe down, double tap, and Home pressed while
  * already home (Nova Launcher Prime's gestures).
  */
 object Actions {
@@ -26,14 +26,22 @@ object Actions {
     const val SETTINGS = 8
     const val SCREENSHOT = 9
     const val POWER = 10
+    const val HIDDEN_APPS = 11
+    const val HOME_MENU = 12
+    const val FEED = 13
 
     val NAMES = listOf(
         "Nothing", "All apps", "Search", "Notifications", "Quick settings", "Lock the screen", "Recent apps", "Open an app",
-        "KuePhone settings", "Screenshot", "Power menu",
+        "KuePhone settings", "Screenshot", "Power menu", "Hidden apps", "Edit the home screen", "Your feed",
     )
 
     /** The gestures, with what each is called on screen. */
-    val GESTURES = listOf("up" to "Swipe up", "down" to "Swipe down", "double" to "Double tap", "home" to "Home button on the home screen")
+    val GESTURES = listOf(
+        "home" to "Home button on the home screen", "up" to "Swipe up", "down" to "Swipe down",
+        "two_up" to "Two fingers swipe up", "two_down" to "Two fingers swipe down", "double" to "Double tap",
+        "dtap_up" to "Double tap and swipe up", "dtap_down" to "Double tap and swipe down",
+        "pinch_in" to "Pinch in", "pinch_out" to "Pinch out",
+    )
 
     /** Whether the action needs KuePhone switched on under Accessibility in the phone's settings. */
     fun needsAccess(action: Int) = action in setOf(LOCK, RECENTS, SCREENSHOT, POWER)
@@ -59,6 +67,9 @@ object Actions {
             POWER -> access(context, AccessibilityService.GLOBAL_ACTION_POWER_DIALOG, a)
             OPEN_APP -> Phone.gestureApps[name]?.let { Apps.open(context, it) } ?: Ui.say("Choose the app in Settings › KuePhone › Gestures")
             SETTINGS -> Nav.settings = true
+            HIDDEN_APPS -> Guard.ask("Hidden apps") { Nav.sheet = Sheet.HiddenApps }
+            HOME_MENU -> Nav.sheet = Sheet.HomeMenu
+            FEED -> if (Phone.feedOn) Nav.goToPage = -1 else Ui.say("The feed is switched off in Settings › KuePhone › Feed")
         }
     }
 

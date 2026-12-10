@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v3, 10 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v4, 10 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -64,9 +64,13 @@ data class Layout(
     companion object {
         /** The dock holds five, as on Kevin's phone. */
         const val DOCK_MAX = 5
+        /** The most the dock can ever hold (7 across, 2 rows). */
+        const val DOCK_LIMIT = 14
         const val WIDGET_MIN_DP = 48
         const val WIDGET_MAX_DP = 1400
         const val WIDGET_MIN_PCT = 25
+        /** Widgets on this "page" are on the feed, left of the home screen. */
+        const val FEED_PAGE = -1
         const val WIDGET_STEP_DP = 40
 
         /** Reads a layout saved by [toJson]. Null when there is nothing readable. */
@@ -97,10 +101,10 @@ data class Layout(
                 Layout(
                     widgets = (0 until w.length()).map {
                         val x = w.getJSONObject(it)
-                        WidgetSlot(x.getInt("id"), x.optInt("h", 160), x.optInt("w", 100).coerceIn(WIDGET_MIN_PCT, 100), x.optInt("p", 0).coerceAtLeast(0))
+                        WidgetSlot(x.getInt("id"), x.optInt("h", 160), x.optInt("w", 100).coerceIn(WIDGET_MIN_PCT, 100), x.optInt("p", 0).coerceAtLeast(FEED_PAGE))
                     },
                     home = items("home"),
-                    dock = items("dock").take(DOCK_MAX),
+                    dock = items("dock").take(DOCK_LIMIT),
                     shutters = sh.keys().asSequence().associateWith { sh.getInt(it) },
                 )
             }.getOrNull()
@@ -156,14 +160,14 @@ data class Layout(
      * (dragged out of All apps). A full dock swaps: the item that was at the place goes back where the moved one
      * came from (or to the end of the grid when it came from All apps).
      */
-    fun move(id: String, zone: Zone, index: Int, newItem: Item? = null): Layout {
+    fun move(id: String, zone: Zone, index: Int, newItem: Item? = null, dockMax: Int = DOCK_MAX): Layout {
         val from = where(id)
         val moving = from?.let { list(it.first)[it.second] } ?: newItem ?: return this
         // An app already sitting inside a folder isn't put down a second time.
         if (from == null && moving is AppItem && contains(moving.key)) return this
         var next = remove(id)
         val target = next.list(zone).toMutableList()
-        if (zone == Zone.DOCK && target.size >= DOCK_MAX) {
+        if (zone == Zone.DOCK && target.size >= dockMax) {
             val swapAt = index.coerceIn(0, target.size - 1)
             val pushed = target.removeAt(swapAt)
             target.add(swapAt, moving)
@@ -380,7 +384,7 @@ data class Layout(
 
     /** Moves a widget to another page. */
     fun widgetPage(widgetId: Int, page: Int): Layout =
-        copy(widgets = widgets.map { if (it.widgetId == widgetId) it.copy(page = page.coerceAtLeast(0)) else it })
+        copy(widgets = widgets.map { if (it.widgetId == widgetId) it.copy(page = page.coerceAtLeast(FEED_PAGE)) else it })
 
     fun addWidget(slot: WidgetSlot): Layout =
         if (widgets.any { it.widgetId == slot.widgetId }) this else copy(widgets = widgets + slot.copy(heightDp = slot.heightDp.coerceIn(WIDGET_MIN_DP, WIDGET_MAX_DP)))

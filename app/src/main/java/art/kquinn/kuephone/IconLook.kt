@@ -14,7 +14,7 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
 /**
- * How icons look (v1, 9 December 2026): icon packs from the Play Store (the kind Nova, Smart Launcher and others use)
+ * How icons look (v2, 10 December 2026): icon packs from the Play Store (the kind Nova, Smart Launcher and others use)
  * and icon shapes (rounded square, circle, squircle).
  */
 object IconLook {
@@ -26,7 +26,16 @@ object IconLook {
         "com.gau.go.launcherex.theme", "com.anddoes.launcher.THEME", "com.fede.launcher.THEME_ICONPACK",
     )
 
-    val SHAPES = listOf("As the app has it", "Rounded square", "Circle", "Squircle")
+    val SHAPES = listOf("As the app has it", "Rounded square", "Circle", "Squircle", "Square", "Teardrop")
+
+    /** The same shapes for drawing in the app (folders, placeholders). */
+    fun composeShape(shape: Int): androidx.compose.ui.graphics.Shape = when (shape) {
+        2 -> androidx.compose.foundation.shape.CircleShape
+        3 -> androidx.compose.foundation.shape.RoundedCornerShape(38)
+        4 -> androidx.compose.foundation.shape.RoundedCornerShape(6)
+        5 -> androidx.compose.foundation.shape.RoundedCornerShape(topStartPercent = 50, topEndPercent = 50, bottomEndPercent = 12, bottomStartPercent = 50)
+        else -> androidx.compose.foundation.shape.RoundedCornerShape(24)
+    }
 
     /** Every icon pack on the phone. */
     fun packs(context: Context): List<Pack> {
@@ -109,6 +118,13 @@ object IconLook {
                     cubicTo(k, s, 0f, s - k, 0f, s / 2)
                     cubicTo(0f, k, k, 0f, s / 2, 0f)
                     close()
+                }
+                4 -> addRoundRect(RectF(0f, 0f, s, s), s * 0.06f, s * 0.06f, Path.Direction.CW)
+                5 -> {
+                    // A teardrop: round, with the bottom right corner nearly square.
+                    val r = s / 2
+                    val k = s * 0.12f
+                    addRoundRect(RectF(0f, 0f, s, s), floatArrayOf(r, r, r, r, k, k, r, r), Path.Direction.CW)
                 }
                 else -> addRoundRect(RectF(0f, 0f, s, s), s * 0.24f, s * 0.24f, Path.Direction.CW)
             }

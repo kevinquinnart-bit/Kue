@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v3, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v4, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -69,6 +69,92 @@ object Phone {
     /** A playing-now strip above the dock with play, pause and skip. */
     var mediaStrip by mutableStateOf(true)
         private set
+    // ---- From Kevin's Microsoft Launcher settings (screenshots, 10 December 2026) ---------------------------------
+
+    /** Rows on each home page: 0 as many as fit, or 4 to 10. */
+    var rows by mutableIntStateOf(0)
+        private set
+    /** Size of the names under icons: 0 small, 1 medium, 2 large. */
+    var labelSize by mutableIntStateOf(1)
+        private set
+    /** Room at the sides of the home screen. */
+    var padding by mutableStateOf(true)
+        private set
+    /** A folder's shape: an index into [IconLook.SHAPES] (1 to 5). */
+    var folderShape by mutableIntStateOf(1)
+        private set
+    /** Open folders over the whole screen rather than as a sheet. */
+    var folderFull by mutableStateOf(false)
+        private set
+    /** Inside a folder, swipe sideways between pages of apps. */
+    var folderPages by mutableStateOf(false)
+        private set
+    /** Dock: apps across (4 to 7), rows (1 or 2), names, and icons the size of the home screen's (or a little smaller). */
+    var dockColumns by mutableIntStateOf(5)
+        private set
+    var dockRows by mutableIntStateOf(1)
+        private set
+    var dockNames by mutableStateOf(false)
+        private set
+    var dockIconSame by mutableStateOf(true)
+        private set
+    /** Pages turn up and down instead of left and right. */
+    var verticalPages by mutableStateOf(false)
+        private set
+    var pageDots by mutableStateOf(true)
+        private set
+    var statusBar by mutableStateOf(true)
+        private set
+    var rotation by mutableStateOf(false)
+        private set
+    /** All apps, menus and sheets: how solid their background is (0 to 7) and whether what is behind them is blurred. */
+    var opacity by mutableIntStateOf(6)
+        private set
+    var blur by mutableStateOf(false)
+        private set
+    /** All apps: 0 grid, 1 list. Icon size there: -1 the same as the home screen, or 0 to 6. */
+    var drawerLayout by mutableIntStateOf(0)
+        private set
+    var drawerIconStep by mutableIntStateOf(-1)
+        private set
+    /** The feed page to the left of the home screen, and its cards in order (the ones switched on). */
+    var feedOn by mutableStateOf(true)
+        private set
+    var feedCards by mutableStateOf<List<String>>(Feed.ALL)
+        private set
+    var feedHidden by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var notes by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** To do items: the words, with "1|" in front when done. */
+    var todos by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** Search: which engine (index into [Search.ENGINES]), a search bar on the home screen, web suggestions, the browser
+     * web searches open in (null: the phone's choice), and recent searches. */
+    var searchEngine by mutableIntStateOf(0)
+        private set
+    var homeSearchBar by mutableStateOf(true)
+        private set
+    var suggestions by mutableStateOf(true)
+        private set
+    var searchBrowser by mutableStateOf<String?>(null)
+        private set
+    var recentSearches by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** A new wallpaper every day: Bing's picture of the day. */
+    var dailyWallpaper by mutableStateOf(false)
+        private set
+
+    /** How many the dock holds. */
+    val dockMax: Int get() = dockColumns * dockRows
+    /** Icon sizes for the dock and All apps. */
+    val dockIconDp: Int get() = if (dockIconSame) iconDp else (iconDp * 0.85f).toInt()
+    val drawerIconDp: Int get() = if (drawerIconStep < 0) iconDp else intArrayOf(34, 40, 46, 52, 58, 64, 70)[drawerIconStep]
+    /** The background strength for [opacity]. */
+    val panelAlpha: Float get() = floatArrayOf(0.55f, 0.62f, 0.7f, 0.78f, 0.86f, 0.92f, 0.97f, 1f)[opacity]
+    /** The largest size for names under icons, in sp. */
+    val labelSp: Int get() = intArrayOf(10, 12, 14)[labelSize]
+
     /** The wallpaper's main colour, read when KuePhone comes back (0 when not known). */
     var wallColour by mutableStateOf(0L)
 
@@ -105,7 +191,37 @@ object Phone {
         frequentRow = p.getBoolean("frequentRow", true)
         contactsSearch = p.getBoolean("contactsSearch", true)
         mediaStrip = p.getBoolean("mediaStrip", true)
+        rows = p.getInt("rows", 0).let { if (it == 0) 0 else it.coerceIn(4, 10) }
+        labelSize = p.getInt("labelSize", 1).coerceIn(0, 2)
+        padding = p.getBoolean("padding", true)
+        folderShape = p.getInt("folderShape", 1).coerceIn(1, IconLook.SHAPES.size - 1)
+        folderFull = p.getBoolean("folderFull", false)
+        folderPages = p.getBoolean("folderPages", false)
+        dockColumns = p.getInt("dockColumns", 5).coerceIn(4, 7)
+        dockRows = p.getInt("dockRows", 1).coerceIn(1, 2)
+        dockNames = p.getBoolean("dockNames", false)
+        dockIconSame = p.getBoolean("dockIconSame", true)
+        verticalPages = p.getBoolean("verticalPages", false)
+        pageDots = p.getBoolean("pageDots", true)
+        statusBar = p.getBoolean("statusBar", true)
+        rotation = p.getBoolean("rotation", false)
+        opacity = p.getInt("opacity", 6).coerceIn(0, 7)
+        blur = p.getBoolean("blur", false)
+        drawerLayout = p.getInt("drawerLayout", 0).coerceIn(0, 1)
+        drawerIconStep = p.getInt("drawerIconStep", -1).coerceIn(-1, 6)
+        feedOn = p.getBoolean("feedOn", true)
+        feedCards = (p.getString("feedCards", null)?.split(",")?.filter { it in Feed.ALL } ?: Feed.ALL).let { saved -> saved + Feed.ALL.filter { it !in saved } }
+        feedHidden = p.getStringSet("feedHidden", emptySet())!!.toSet()
+        notes = readList(p.getString("notes", "[]"))
+        todos = readList(p.getString("todos", "[]"))
+        searchEngine = p.getInt("searchEngine", 0).coerceIn(0, Search.ENGINES.size - 1)
+        homeSearchBar = p.getBoolean("homeSearchBar", true)
+        suggestions = p.getBoolean("suggestions", true)
+        searchBrowser = p.getString("searchBrowser", null)
+        recentSearches = readList(p.getString("recentSearches", "[]"))
+        dailyWallpaper = p.getBoolean("dailyWallpaper", false)
         openedKeys = p.getStringSet("opened", emptySet())!!.toSet()
+        recentOpened = readList(p.getString("recentOpened", "[]"))
         renames = readMap(p.getString("renames", "{}")) { o, k -> o.getString(k) }
         uses = readMap(p.getString("uses", "{}")) { o, k -> o.getInt(k) }
         gestureApps = readMap(p.getString("gestureApps", "{}")) { o, k -> o.getString(k) }
@@ -113,6 +229,8 @@ object Phone {
         val oldDown = if (p.getInt("swipeDown", 0) == 1) Actions.SEARCH else Actions.NOTIFICATIONS
         gestures = mapOf(
             "up" to Actions.ALL_APPS, "down" to oldDown, "double" to Actions.LOCK, "home" to Actions.NOTHING,
+            "two_up" to Actions.NOTHING, "two_down" to Actions.HIDDEN_APPS, "dtap_up" to Actions.NOTHING, "dtap_down" to Actions.NOTHING,
+            "pinch_in" to Actions.HOME_MENU, "pinch_out" to Actions.RECENTS,
         ) + readMap(p.getString("gestures", "{}")) { o, k -> o.getInt(k) }
     }
 
@@ -120,6 +238,13 @@ object Phone {
         val o = JSONObject(text ?: "{}")
         o.keys().asSequence().associateWith { get(o, it) }
     }.getOrDefault(emptyMap())
+
+    private fun readList(text: String?): List<String> = runCatching {
+        val a = org.json.JSONArray(text ?: "[]")
+        (0 until a.length()).map { a.getString(it) }
+    }.getOrDefault(emptyList())
+
+    private fun listJson(l: List<String>): String = org.json.JSONArray(l).toString()
 
     private fun mapJson(m: Map<String, Any>): String = JSONObject().also { o -> m.forEach { (k, v) -> o.put(k, v) } }.toString()
 
@@ -140,6 +265,52 @@ object Phone {
     fun chooseFrequentRow(on: Boolean) { frequentRow = on; save { putBoolean("frequentRow", on) } }
     fun chooseContactsSearch(on: Boolean) { contactsSearch = on; save { putBoolean("contactsSearch", on) } }
     fun chooseMediaStrip(on: Boolean) { mediaStrip = on; save { putBoolean("mediaStrip", on) } }
+
+    fun chooseRows(n: Int) { rows = if (n == 0) 0 else n.coerceIn(4, 10); save { putInt("rows", rows) } }
+    fun chooseLabelSize(n: Int) { labelSize = n.coerceIn(0, 2); save { putInt("labelSize", labelSize) } }
+    fun choosePadding(on: Boolean) { padding = on; save { putBoolean("padding", on) } }
+    fun chooseFolderShape(n: Int) { folderShape = n.coerceIn(1, IconLook.SHAPES.size - 1); save { putInt("folderShape", folderShape) } }
+    fun chooseFolderFull(on: Boolean) { folderFull = on; save { putBoolean("folderFull", on) } }
+    fun chooseFolderPages(on: Boolean) { folderPages = on; save { putBoolean("folderPages", on) } }
+    fun chooseDockColumns(n: Int) { dockColumns = n.coerceIn(4, 7); save { putInt("dockColumns", dockColumns) } }
+    fun chooseDockRows(n: Int) { dockRows = n.coerceIn(1, 2); save { putInt("dockRows", dockRows) } }
+    fun chooseDockNames(on: Boolean) { dockNames = on; save { putBoolean("dockNames", on) } }
+    fun chooseDockIconSame(on: Boolean) { dockIconSame = on; save { putBoolean("dockIconSame", on) }; Apps.redrawIcons() }
+    fun chooseVerticalPages(on: Boolean) { verticalPages = on; save { putBoolean("verticalPages", on) } }
+    fun choosePageDots(on: Boolean) { pageDots = on; save { putBoolean("pageDots", on) } }
+    fun chooseStatusBar(on: Boolean) { statusBar = on; save { putBoolean("statusBar", on) } }
+    fun chooseRotation(on: Boolean) { rotation = on; save { putBoolean("rotation", on) } }
+    fun chooseOpacity(n: Int) { opacity = n.coerceIn(0, 7); save { putInt("opacity", opacity) } }
+    fun chooseBlur(on: Boolean) { blur = on; save { putBoolean("blur", on) } }
+    fun chooseDrawerLayout(n: Int) { drawerLayout = n.coerceIn(0, 1); save { putInt("drawerLayout", drawerLayout) } }
+    fun chooseDrawerIconStep(n: Int) { drawerIconStep = n.coerceIn(-1, 6); save { putInt("drawerIconStep", drawerIconStep) }; Apps.redrawIcons() }
+    fun chooseFeedOn(on: Boolean) { feedOn = on; save { putBoolean("feedOn", on) } }
+    fun chooseFeedCards(order: List<String>, hidden: Set<String>) {
+        feedCards = order
+        feedHidden = hidden
+        save { putString("feedCards", order.joinToString(",")); putStringSet("feedHidden", hidden) }
+    }
+    fun chooseNotes(l: List<String>) { notes = l; save { putString("notes", listJson(l)) } }
+    fun chooseTodos(l: List<String>) { todos = l; save { putString("todos", listJson(l)) } }
+    fun chooseSearchEngine(n: Int) { searchEngine = n.coerceIn(0, Search.ENGINES.size - 1); save { putInt("searchEngine", searchEngine) } }
+    fun chooseHomeSearchBar(on: Boolean) { homeSearchBar = on; save { putBoolean("homeSearchBar", on) } }
+    fun chooseSuggestions(on: Boolean) { suggestions = on; save { putBoolean("suggestions", on) } }
+    fun chooseSearchBrowser(pkg: String?) { searchBrowser = pkg; save { if (pkg == null) remove("searchBrowser") else putString("searchBrowser", pkg) } }
+    fun searched(text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        recentSearches = (listOf(t) + recentSearches.filter { !it.equals(t, true) }).take(12)
+        save { putString("recentSearches", listJson(recentSearches)) }
+    }
+    fun clearSearches() { recentSearches = emptyList(); save { putString("recentSearches", "[]") } }
+    fun chooseDailyWallpaper(on: Boolean) { dailyWallpaper = on; save { putBoolean("dailyWallpaper", on) } }
+    /** The day (yyyy-MM-dd) the daily wallpaper was last set. */
+    fun wallpaperDay(): String = prefs?.getString("wallpaperDay", "") ?: ""
+    fun markWallpaperDay(day: String) = save { putString("wallpaperDay", day) }
+
+    /** Recently opened apps, newest first. */
+    fun recent(): List<String> = recentOpened
+    private var recentOpened: List<String> = emptyList()
 
     fun chooseIconPack(pkg: String?) {
         iconPack = pkg
@@ -186,6 +357,8 @@ object Phone {
 
     /** An app was opened: no longer marked new, and counted for "most used". */
     fun opened(key: String) {
+        recentOpened = (listOf(key) + recentOpened.filter { it != key }).take(10)
+        save { putString("recentOpened", listJson(recentOpened)) }
         uses = uses + (key to (uses[key] ?: 0) + 1)
         val first = key !in openedKeys
         if (first) openedKeys = openedKeys + key

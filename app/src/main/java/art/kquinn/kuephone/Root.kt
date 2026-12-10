@@ -79,9 +79,19 @@ sealed class Sheet {
     /** Sorting every app into folders: the question first. */
     data object SortAsk : Sheet()
     data object IconPacks : Sheet()
+    /** Hiding and showing apps in All apps, as a tick list. */
+    data object HiddenApps : Sheet()
+    /** Choosing and ordering the feed's cards. */
+    data object FeedEdit : Sheet()
+    /** Starting KuePhone again from the beginning: the question first. */
+    data object ResetAsk : Sheet()
+    /** A sticky note being written or changed ([index] -1 for a new one). */
+    data class Note(val index: Int) : Sheet()
+    /** The browser web searches open in. */
+    data object SearchBrowser : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v2, 10 December 2026) */
 object Nav {
     var drawer by mutableStateOf(false)
     var settings by mutableStateOf(false)
@@ -178,16 +188,16 @@ object Drags {
             var index = place.index + if (at.x > b.center.x) 1 else 0
             val from = Store.layout.where(id)
             if (from != null && from.first == place.zone && from.second < index) index -= 1
-            Store.update { it.move(id, place.zone, index, newItem) }
+            Store.update { it.move(id, place.zone, index, newItem, Phone.dockMax) }
             return
         }
         when {
-            dockArea.contains(at) -> Store.update { it.move(id, Zone.DOCK, Int.MAX_VALUE, newItem) }
+            dockArea.contains(at) -> Store.update { it.move(id, Zone.DOCK, Int.MAX_VALUE, newItem, Phone.dockMax) }
             homeArea.contains(at) -> {
                 var index = pageEnd
                 val from = Store.layout.where(id)
                 if (from != null && from.first == Zone.HOME && from.second < index) index -= 1
-                Store.update { it.move(id, Zone.HOME, index, newItem) }
+                Store.update { it.move(id, Zone.HOME, index, newItem, Phone.dockMax) }
             }
         }
     }
@@ -304,6 +314,16 @@ object Host {
     var askContacts: () -> Unit = {}
     /** Sorts every app into folders (keeping the old home screen for Undo). */
     var sortApps: () -> Unit = {}
+    /** Asks for the yes to read the calendar, for the feed. */
+    var askCalendar: () -> Unit = {}
+    /** Shows or hides the status bar and lets the screen turn, as set. */
+    var applyWindow: () -> Unit = {}
+    /** Sets today's Bing picture as the wallpaper now. */
+    var wallpaperNow: () -> Unit = {}
+    /** Starts KuePhone again from the beginning (asked first). */
+    var reset: () -> Unit = {}
+    /** Opens the phone's page for choosing another home screen app. */
+    var switchLauncher: () -> Unit = {}
 }
 
 /** Whether KuePhone is the phone's chosen home screen. */
@@ -425,19 +445,20 @@ fun AppIcon(key: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier =
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Apps.icon(context, key, px) }
     }.value
     if (bmp != null) Image(bmp, contentDescription = null, modifier = modifier.size(size))
-    else Box(modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(K.Raised.copy(alpha = 0.6f)))
+    else Box(modifier.size(size).clip(IconLook.composeShape(Phone.iconShape)).background(K.Raised.copy(alpha = 0.6f)))
 }
 
 /** The colours a folder can be (0 is the standard dark). */
+/** Folder colours: Kue's own first (0 is the standard Kue dark blue), then the Kue apps' colours, then the wallpaper's (-1). */
 val FOLDER_COLOURS = listOf(
-    0L, 0xFF2F6FEDL, 0xFF1D9E75L, 0xFFEF9F27L, 0xFF9B4DDBL, 0xFFE5527AL, 0xFFE24B4AL, 0xFF00A3C4L, 0xFF5F6B7AL, 0xFFF2F2F2L, -1L,
+    0L, 0xFF5CCEFFL, 0xFFFFD23FL, 0xFF263A63L, 0xFF2F6FEDL, 0xFF1D9E75L, 0xFFEF9F27L, 0xFF9B4DDBL, 0xFFE5527AL, 0xFFE24B4AL, 0xFF5F6B7AL, -1L,
 )
 
-/** A folder's background: its own colour, the wallpaper's colour (-1), or the standard dark. */
+/** A folder's background: its own colour, the wallpaper's colour (-1), or the standard Kue dark blue. */
 fun folderColour(f: FolderItem): Color = when {
     f.colour == -1L && Phone.wallColour != 0L -> Color(Phone.wallColour.toInt()).copy(alpha = 0.85f)
     f.colour != 0L && f.colour != -1L -> Color(f.colour.toInt()).copy(alpha = 0.88f)
-    else -> Color(0xD90A0F1A)
+    else -> K.Panel.copy(alpha = 0.9f)
 }
 
 /**
@@ -446,7 +467,7 @@ fun folderColour(f: FolderItem): Color = when {
  */
 @Composable
 fun FolderIcon(folder: FolderItem, size: androidx.compose.ui.unit.Dp) {
-    val shape = RoundedCornerShape(size * 0.28f)
+    val shape = IconLook.composeShape(Phone.folderShape)
     Box(
         Modifier.size(size).clip(shape).background(folderColour(folder)).border(1.dp, K.Edge, shape).padding(size * 0.08f),
         contentAlignment = Alignment.Center,
