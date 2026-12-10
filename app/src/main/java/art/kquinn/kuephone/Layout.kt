@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v2, 9 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v3, 10 December 2026), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -35,8 +35,21 @@ data class FolderItem(
     val cover: Boolean = false,
 ) : Item()
 
-/** An Android widget: Android's own number for it, and how tall it is drawn. */
-data class WidgetSlot(val widgetId: Int, val heightDp: Int)
+/** Where a new home screen page starts (Kevin, 10 December 2026: "a way to add more pages"). Never drawn. */
+data class PageBreak(override val id: String) : Item()
+
+/** The app keys an item holds: one for an app, a folder's apps, none for a page break. */
+fun Item.keysIn(): List<String> = when (this) {
+    is AppItem -> listOf(key)
+    is FolderItem -> apps
+    is PageBreak -> emptyList()
+}
+
+/**
+ * An Android widget: Android's own number for it, how tall it is drawn, how much of the width it takes (25 to 100
+ * per cent; narrower widgets sit side by side), and which page it is on.
+ */
+data class WidgetSlot(val widgetId: Int, val heightDp: Int, val widthPct: Int = 100, val page: Int = 0)
 
 /** The two places an app or folder can sit. */
 enum class Zone { HOME, DOCK }
@@ -51,8 +64,9 @@ data class Layout(
     companion object {
         /** The dock holds five, as on Kevin's phone. */
         const val DOCK_MAX = 5
-        const val WIDGET_MIN_DP = 60
-        const val WIDGET_MAX_DP = 640
+        const val WIDGET_MIN_DP = 48
+        const val WIDGET_MAX_DP = 1400
+        const val WIDGET_MIN_PCT = 25
         const val WIDGET_STEP_DP = 40
 
         /** Reads a layout saved by [toJson]. Null when there is nothing readable. */
@@ -66,6 +80,7 @@ data class Layout(
                         val x = a.getJSONObject(i)
                         when (x.optString("t")) {
                             "app" -> AppItem(x.getString("k"))
+                            "page" -> PageBreak(x.getString("id"))
                             "folder" -> {
                                 val apps = x.optJSONArray("a") ?: JSONArray()
                                 FolderItem(
@@ -80,7 +95,10 @@ data class Layout(
                 val w = o.optJSONArray("widgets") ?: JSONArray()
                 val sh = o.optJSONObject("shutters") ?: JSONObject()
                 Layout(
-                    widgets = (0 until w.length()).map { val x = w.getJSONObject(it); WidgetSlot(x.getInt("id"), x.optInt("h", 160)) },
+                    widgets = (0 until w.length()).map {
+                        val x = w.getJSONObject(it)
+                        WidgetSlot(x.getInt("id"), x.optInt("h", 160), x.optInt("w", 100).coerceIn(WIDGET_MIN_PCT, 100), x.optInt("p", 0).coerceAtLeast(0))
+                    },
                     home = items("home"),
                     dock = items("dock").take(DOCK_MAX),
                     shutters = sh.keys().asSequence().associateWith { sh.getInt(it) },
@@ -92,12 +110,13 @@ data class Layout(
             is AppItem -> JSONObject().put("t", "app").put("k", item.key)
             is FolderItem -> JSONObject().put("t", "folder").put("id", item.id).put("n", item.name).put("a", JSONArray(item.apps))
                 .put("c", item.colour).put("l", item.look).put("cv", item.cover)
+            is PageBreak -> JSONObject().put("t", "page").put("id", item.id)
         }
     }
 
     fun toJson(): String = JSONObject()
         .put("v", 1)
-        .put("widgets", JSONArray(widgets.map { JSONObject().put("id", it.widgetId).put("h", it.heightDp) }))
+        .put("widgets", JSONArray(widgets.map { JSONObject().put("id", it.widgetId).put("h", it.heightDp).put("w", it.widthPct).put("p", it.page) }))
         .put("home", JSONArray(home.map { itemJson(it) }))
         .put("dock", JSONArray(dock.map { itemJson(it) }))
         .put("shutters", JSONObject().also { o -> shutters.forEach { (k, v) -> o.put(k, v) } })
@@ -123,7 +142,7 @@ data class Layout(
     fun folder(id: String): FolderItem? = item(id) as? FolderItem
 
     /** Every app key anywhere on the home screen: in the grid, the dock and inside folders. */
-    fun keys(): Set<String> = (home + dock).flatMap { if (it is FolderItem) it.apps else listOf((it as AppItem).key) }.toSet()
+    fun keys(): Set<String> = (home + dock).flatMap { it.keysIn() }.toSet()
 
     fun contains(key: String): Boolean = key in keys()
 
@@ -179,6 +198,7 @@ data class Layout(
                 val made = FolderItem(folderId, "Folder", listOf(target.key, dragged.key))
                 replace(targetId, made).remove(dragId)
             }
+            is PageBreak -> this
         }
     }
 
@@ -249,6 +269,7 @@ data class Layout(
                 when (it) {
                     is AppItem -> if (it.key == key) null else it
                     is FolderItem -> it.copy(apps = it.apps - key)
+                    is PageBreak -> it
                 }
             }
         }
@@ -276,6 +297,7 @@ data class Layout(
                 when (it) {
                     is AppItem -> if (it.key in installed) it else null
                     is FolderItem -> it.copy(apps = it.apps.filter { k -> k in installed })
+                    is PageBreak -> it
                 }
             }
         }
@@ -308,6 +330,7 @@ data class Layout(
                 when (it) {
                     is AppItem -> if (it.key == key) null else it
                     is FolderItem -> if (it.id == folderId) it else it.copy(apps = it.apps - key)
+                    is PageBreak -> it
                 }
             }
         }
@@ -318,11 +341,46 @@ data class Layout(
     fun sortFolder(folderId: String, label: (String) -> String): Layout =
         setFolder(folderId) { f -> f.copy(apps = f.apps.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { label(it) })) }
 
+    /** Moves the app [key] to place [to] inside the folder [folderId] (dragging inside an open folder). */
+    fun folderMove(folderId: String, key: String, to: Int): Layout = setFolder(folderId) { f ->
+        if (key !in f.apps) f else {
+            val list = f.apps.toMutableList()
+            list.remove(key)
+            list.add(to.coerceIn(0, list.size), key)
+            f.copy(apps = list)
+        }
+    }
+
+    // ---- Pages -------------------------------------------------------------------------------------------------
+
+    /** Adds an empty page at the end. */
+    fun addPage(breakId: String): Layout = copy(home = home + PageBreak(breakId))
+
+    /**
+     * Takes page [pageIndex] away (the one that starts at the mark [breakId]): the mark goes, so its apps and folders
+     * join the page before, its widgets move to the page before, and later widgets move back one page with their page.
+     */
+    fun removePage(breakId: String, pageIndex: Int): Layout = copy(
+        home = home.filter { it.id != breakId },
+        widgets = widgets.map { if (it.page >= pageIndex && it.page > 0) it.copy(page = it.page - 1) else it },
+    )
+
     /** Sets (or with null, takes away) the pop-up widget for the app [key]. */
     fun shutter(key: String, widgetId: Int?): Layout =
         copy(shutters = if (widgetId == null) shutters - key else shutters + (key to widgetId))
 
     // ---- Widgets -----------------------------------------------------------------------------------------------
+
+    /** Sets a widget's size: height in dp and width in per cent, within the limits. */
+    fun sizeWidget(widgetId: Int, heightDp: Int, widthPct: Int): Layout = copy(
+        widgets = widgets.map {
+            if (it.widgetId == widgetId) it.copy(heightDp = heightDp.coerceIn(WIDGET_MIN_DP, WIDGET_MAX_DP), widthPct = widthPct.coerceIn(WIDGET_MIN_PCT, 100)) else it
+        },
+    )
+
+    /** Moves a widget to another page. */
+    fun widgetPage(widgetId: Int, page: Int): Layout =
+        copy(widgets = widgets.map { if (it.widgetId == widgetId) it.copy(page = page.coerceAtLeast(0)) else it })
 
     fun addWidget(slot: WidgetSlot): Layout =
         if (widgets.any { it.widgetId == slot.widgetId }) this else copy(widgets = widgets + slot.copy(heightDp = slot.heightDp.coerceIn(WIDGET_MIN_DP, WIDGET_MAX_DP)))
@@ -352,23 +410,62 @@ data class Layout(
 
 /** Splitting the home screen's apps and folders over pages. */
 object Paging {
+    /** One page: the places in the home list it shows, and the page mark it starts with (null for the first page,
+     * and for pages made only because the one before was full). */
+    data class Span(val range: IntRange, val breakId: String?)
+
     /**
-     * The places of [count] items on pages when the first page has room for [first] (less, as the widgets sit there)
-     * and every other page for [per]. Always at least one page, even when empty.
+     * The pages of [home]: a new page starts at every page mark, and when a page is full ([capacity] gives how many
+     * items fit on page n, fewer where widgets sit) the rest carry on to the next page. Always at least one page.
      */
-    fun split(count: Int, first: Int, per: Int): List<IntRange> {
-        val pages = ArrayList<IntRange>()
-        val one = first.coerceAtLeast(0)
-        val each = per.coerceAtLeast(1)
-        pages += 0 until minOf(one, count)
-        var at = minOf(one, count)
-        while (at < count) {
-            val end = minOf(at + each, count)
-            pages += at until end
-            at = end
+    fun pages(home: List<Item>, capacity: (Int) -> Int): List<Span> {
+        val segments = ArrayList<Triple<Int, Int, String?>>()
+        var start = 0
+        var mark: String? = null
+        home.forEachIndexed { i, item ->
+            if (item is PageBreak) {
+                segments += Triple(start, i, mark)
+                mark = item.id
+                start = i + 1
+            }
         }
-        return pages
+        segments += Triple(start, home.size, mark)
+        val spans = ArrayList<Span>()
+        for ((s, e, m) in segments) {
+            var at = s
+            var first = true
+            do {
+                val n = spans.size
+                val cap = capacity(n).let { if (it <= 0 && n > 40) 1 else it.coerceAtLeast(0) }
+                val end = minOf(e, at + cap)
+                spans += Span(at until end, if (first) m else null)
+                first = false
+                at = end
+            } while (at < e)
+        }
+        return spans
     }
+
+    /** The old count-only split, kept for its tests: [first] fit on page one, [per] on every other. */
+    fun split(count: Int, first: Int, per: Int): List<IntRange> =
+        pages(List(count) { AppItem("x$it") }) { if (it == 0) first else per }.map { it.range }
+
+    /** Widgets packed into rows left to right: a row holds widgets until their widths pass 100 per cent. */
+    fun widgetRows(slots: List<WidgetSlot>): List<List<WidgetSlot>> {
+        val rows = ArrayList<List<WidgetSlot>>()
+        var row = ArrayList<WidgetSlot>()
+        var used = 0
+        for (w in slots) {
+            if (row.isNotEmpty() && used + w.widthPct > 100) { rows += row; row = ArrayList(); used = 0 }
+            row += w
+            used += w.widthPct
+        }
+        if (row.isNotEmpty()) rows += row
+        return rows
+    }
+
+    /** How tall the widgets on a page are together, in dp, with [gap] between rows. */
+    fun widgetHeight(slots: List<WidgetSlot>, gap: Int): Int = widgetRows(slots).sumOf { r -> r.maxOf { it.heightDp } + gap }
 }
 
 /** The apps in All apps, grouped under their first letter (anything not A to Z under "#"), in A to Z order. */

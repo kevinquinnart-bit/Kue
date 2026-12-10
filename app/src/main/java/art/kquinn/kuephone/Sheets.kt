@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -120,7 +122,7 @@ object Sheets {
 
     /** The sheet itself: the Kue header (pull it down to close), then [content]. */
     @Composable
-    fun Frame(title: String, end: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    fun Frame(title: String, end: (@Composable () -> Unit)? = null, onBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, content: @Composable () -> Unit) {
         var pulled by remember { mutableFloatStateOf(0f) }
         val closeAt = with(LocalDensity.current) { 110.dp.toPx() }
         val maxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.85f).dp
@@ -131,6 +133,7 @@ object Sheets {
                 .border(1.dp, K.Edge, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 // Taps inside the sheet stay in it.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+                .then(if (onBounds != null) Modifier.onGloballyPositioned { onBounds(it.boundsInRoot()) } else Modifier)
                 .navigationBarsPadding().imePadding(),
         ) {
             Column(
@@ -293,15 +296,21 @@ object Sheets {
     private fun FolderView(id: String) {
         val folder = Store.layout.folder(id)
         if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
-        Frame(folder.name, end = { IconButton(PhoneIcons.PALETTE, "Change the folder") { Nav.sheet = Sheet.FolderStyle(id) } }) {
-            for (row in folder.apps.chunked(4)) {
+        val across = Phone.columns.coerceIn(3, 6)
+        Frame(
+            folder.name,
+            end = { IconButton(PhoneIcons.PALETTE, "Change the folder") { Nav.sheet = Sheet.FolderStyle(id) } },
+            onBounds = { Drags.folderArea = it },
+        ) {
+            for (row in folder.apps.chunked(across)) {
                 Row(Modifier.fillMaxWidth()) {
                     for (k in row) androidx.compose.runtime.key(k) {
                         Home.Cell(AppItem(k), null, 0, labels = true, modifier = Modifier.weight(1f), inFolder = id, onOpened = { Nav.sheet = null })
                     }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            if (!Phone.layoutLocked) Words("Hold and drag an app to move it. Drop it outside the folder to take it out.", 12, K.Soft)
             Button("Choose its apps", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.PLUS) { Nav.sheet = Sheet.FolderPick(id) }
         }
     }
@@ -337,20 +346,33 @@ object Sheets {
         val name = info?.loadLabel(context.packageManager) ?: "Widget"
         val slot = Store.layout.widgets.firstOrNull { it.widgetId == widgetId }
         Frame(name) {
-            if (slot != null) Words("Height " + slot.heightDp + " · tap Taller or Shorter to size it", 13, K.Soft)
-            Tiles(
-                listOf(
-                    Tile(PhoneIcons.TALLER, "Taller") { Store.update { it.resizeWidget(widgetId, 1) } },
-                    Tile(PhoneIcons.SHORTER, "Shorter") { Store.update { it.resizeWidget(widgetId, -1) } },
-                    Tile(PhoneIcons.UP, "Move up") { Store.update { it.moveWidget(widgetId, -1) } },
-                    Tile(PhoneIcons.DOWN, "Move down") { Store.update { it.moveWidget(widgetId, 1) } },
-                    Tile(KueSettings.Icons.BIN, "Remove") {
-                        Widgets.delete(widgetId)
-                        Store.update { it.removeWidget(widgetId) }
-                        Nav.sheet = null
-                    },
-                ),
+            if (slot != null) Words(slot.widthPct.toString() + "% wide · " + slot.heightDp + " high · page " + (slot.page + 1), 13, K.Soft)
+            val pages = Home.spans.size.coerceAtLeast(1)
+            val tiles = arrayListOf(
+                Tile(PhoneIcons.RESIZE, "Resize") { Nav.sheet = null; Nav.goToPage = slot?.page; Nav.resizing = widgetId },
+                Tile(PhoneIcons.TALLER, "Taller") { Store.update { it.resizeWidget(widgetId, 1) } },
+                Tile(PhoneIcons.SHORTER, "Shorter") { Store.update { it.resizeWidget(widgetId, -1) } },
+                Tile(PhoneIcons.HALF, if ((slot?.widthPct ?: 100) > 50) "Half width" else "Full width") {
+                    slot?.let { s2 -> Store.update { it.sizeWidget(widgetId, s2.heightDp, if (s2.widthPct > 50) 50 else 100) } }
+                },
+                Tile(PhoneIcons.UP, "Move up") { Store.update { it.moveWidget(widgetId, -1) } },
+                Tile(PhoneIcons.DOWN, "Move down") { Store.update { it.moveWidget(widgetId, 1) } },
             )
+            if (slot != null && slot.page > 0) tiles += Tile(KueSettings.Icons.BACK, "Page before") {
+                Store.update { it.widgetPage(widgetId, slot.page - 1) }; Nav.goToPage = slot.page - 1; Nav.sheet = null
+            }
+            if (slot != null) tiles += Tile(KueSettings.Icons.CHEVRON, if (slot.page + 1 < pages) "Next page" else "New page") {
+                if (slot.page + 1 >= pages) Store.update { it.addPage(Store.newId()) }
+                Store.update { it.widgetPage(widgetId, slot.page + 1) }
+                Nav.goToPage = slot.page + 1
+                Nav.sheet = null
+            }
+            tiles += Tile(KueSettings.Icons.BIN, "Remove") {
+                Widgets.delete(widgetId)
+                Store.update { it.removeWidget(widgetId) }
+                Nav.sheet = null
+            }
+            Tiles(tiles)
         }
     }
 
@@ -365,6 +387,12 @@ object Sheets {
                     runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 },
                 Tile(PhoneIcons.SORT_FOLDERS, "Sort apps") { Nav.sheet = Sheet.SortAsk },
+                Tile(KueSettings.Icons.PLUS, "Add page") {
+                    Store.update { it.addPage(Store.newId()) }
+                    Nav.goToPage = Home.spans.size
+                    Nav.sheet = null
+                    Ui.say("New page added. Drag apps, folders or widgets on to it.")
+                },
                 Tile(PhoneIcons.PALETTE, "Icons") { Nav.sheet = Sheet.IconPacks },
                 Tile(if (Phone.layoutLocked) PhoneIcons.UNLOCK else KueSettings.Icons.LOCK, if (Phone.layoutLocked) "Unlock layout" else "Lock layout") {
                     Phone.chooseLayoutLocked(!Phone.layoutLocked)
@@ -375,6 +403,17 @@ object Sheets {
                 Tile(PhoneIcons.APPS, "All apps") { Nav.sheet = null; Nav.drawer = true },
                 Tile(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = null; Nav.settings = true },
             )
+            // The page showing can be taken away if it was added by hand (pages made because the one before was full
+            // go by themselves when there is room).
+            val here = Home.spans.getOrNull(Nav.page)
+            val mark = here?.breakId
+            if (mark != null && !Phone.layoutLocked) tiles.add(4, Tile(PhoneIcons.CLEAR, "Remove page") {
+                val page = Nav.page
+                Store.update { it.removePage(mark, page) }
+                Nav.goToPage = (page - 1).coerceAtLeast(0)
+                Nav.sheet = null
+                Ui.say(if (here?.range?.isEmpty() == true) "Page removed" else "Page removed. Its apps joined the page before.")
+            })
             if (Phone.beforeSort() != null) tiles.add(3, Tile(PhoneIcons.UNDO, "Undo sort") {
                 Layout.fromJson(Phone.beforeSort())?.let { old -> Store.update { now -> old.copy(widgets = now.widgets, shutters = now.shutters) } }
                 Phone.keepBeforeSort(null)

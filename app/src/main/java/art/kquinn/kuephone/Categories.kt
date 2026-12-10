@@ -168,7 +168,7 @@ object Categories {
      * are kept as they were.
      */
     fun layoutFrom(old: Layout, apps: List<Facts>, shortcuts: List<String> = emptyList(), newId: () -> String): Layout {
-        val inDock = old.dock.flatMap { if (it is FolderItem) it.apps else listOf((it as AppItem).key) }.toSet()
+        val inDock = old.dock.flatMap { it.keysIn() }.toSet()
         val home = sort(apps.filter { it.key !in inDock }).map { (name, list) ->
             if (list.size == 1) AppItem(list[0].key) else FolderItem(newId(), name, list.map { it.key })
         }.toMutableList()

@@ -93,11 +93,17 @@ object Nav {
     var isHome by mutableStateOf(true)
     /** Goes up each time KuePhone comes back to the front, so screens can read the phone's settings again. */
     var resumes by mutableIntStateOf(0)
+    /** The home screen page showing, and a page asked for (the pager turns to it). */
+    var page by mutableIntStateOf(0)
+    var goToPage by mutableStateOf<Int?>(null)
+    /** The widget whose size is being changed with handles, or null. */
+    var resizing by mutableStateOf<Int?>(null)
 
     /** Whether anything is open over the home screen. */
-    val anythingOpen: Boolean get() = drawer || settings || sheet != null
+    val anythingOpen: Boolean get() = drawer || settings || sheet != null || resizing != null
 
     fun home() {
+        resizing = null
         drawer = false
         settings = false
         sheet = null
@@ -108,8 +114,11 @@ object Nav {
 /** A cell's place, for working out where a dragged icon lands. */
 data class CellPlace(val zone: Zone, val index: Int, val bounds: Rect)
 
-/** One icon being dragged: what it is, whether it came out of All apps, and where the finger is (on the screen). */
-class Drag(val item: Item, val fromDrawer: Boolean, start: Offset) {
+/**
+ * One icon being dragged: what it is, whether it came out of All apps (or out of the open folder [folderId]), and where
+ * the finger is (on the screen).
+ */
+class Drag(val item: Item, val fromDrawer: Boolean, start: Offset, val folderId: String? = null) {
     var at by mutableStateOf(start)
 }
 
@@ -121,9 +130,12 @@ object Drags {
     var dockArea: Rect = Rect.Zero
     /** Where an icon let go on an empty part of the page goes: just after the last item on the page showing. */
     var pageEnd: Int = Int.MAX_VALUE
+    /** In an open folder: each app's place, and the folder sheet's own area. */
+    val folderCells = HashMap<String, Rect>()
+    var folderArea: Rect = Rect.Zero
 
-    fun start(item: Item, fromDrawer: Boolean, at: Offset) {
-        now = Drag(item, fromDrawer, at)
+    fun start(item: Item, fromDrawer: Boolean, at: Offset, folderId: String? = null) {
+        now = Drag(item, fromDrawer, at, folderId)
     }
 
     fun move(at: Offset) { now?.at = at }
@@ -136,6 +148,21 @@ object Drags {
         now = null
         val at = d.at
         val id = d.item.id
+        // Inside an open folder: drop on another app to change the order; let go outside the folder to take it out.
+        val fid = d.folderId
+        if (fid != null && d.item is AppItem) {
+            val key = d.item.key
+            if (folderArea.contains(at)) {
+                val hit = folderCells.entries.firstOrNull { it.value.contains(at) }?.key
+                val apps = Store.layout.folder(fid)?.apps ?: return
+                if (hit != null && hit != key) Store.update { it.folderMove(fid, key, apps.indexOf(hit)) }
+                return
+            }
+            Nav.sheet = null
+            Store.update { it.outOfFolder(key, fid) }
+            Ui.say(Apps.labelOf(key) + " is out of the folder, next to it on the home screen")
+            return
+        }
         val newItem = if (d.fromDrawer) d.item else null
         if (d.fromDrawer) Nav.drawer = false
         val hit = cells.entries.firstOrNull { it.value.bounds.contains(at) }
@@ -317,6 +344,7 @@ object Ui {
         BackHandler(enabled = true) { }
         BackHandler(enabled = Nav.drawer && Nav.sheet == null && !Nav.settings) { Nav.drawer = false }
         BackHandler(enabled = Nav.settings && Nav.sheet == null) { Nav.settings = false }
+        BackHandler(enabled = Nav.resizing != null && Nav.sheet == null) { Nav.resizing = null }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = LocalDensity.current
@@ -380,6 +408,7 @@ object Ui {
             when (val item = d.item) {
                 is AppItem -> AppIcon(item.key, size)
                 is FolderItem -> FolderIcon(item, size)
+                is PageBreak -> {}
             }
         }
     }

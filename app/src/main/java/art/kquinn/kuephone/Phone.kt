@@ -8,15 +8,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v2, 9 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v3, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
-    /** Apps across the home screen: 4, 5 or 6. */
+    /** Apps across the home screen: 3 to 8. */
     var columns by mutableIntStateOf(5)
         private set
-    /** Icon size, 0 to 4; 2 is normal. */
-    var iconStep by mutableIntStateOf(2)
+    /** Icon size, 0 to 6; 3 is normal. */
+    var iconStep by mutableIntStateOf(3)
+        private set
+    /** Room between rows of icons: 0 tight, 1 normal, 2 roomy. */
+    var rowGap by mutableIntStateOf(1)
         private set
     /** Names under the icons on the home screen. */
     var labels by mutableStateOf(true)
@@ -82,8 +85,10 @@ object Phone {
     fun init(context: Context) {
         val p = context.applicationContext.getSharedPreferences("phone", Context.MODE_PRIVATE)
         prefs = p
-        columns = p.getInt("columns", 5).coerceIn(4, 6)
-        iconStep = p.getInt("iconStep", 2).coerceIn(0, 4)
+        columns = p.getInt("columns", 5).coerceIn(3, 8)
+        // 0.1.1 and 0.1.2 had five sizes (0 to 4); now seven, with one smaller and one larger.
+        iconStep = if (p.contains("iconSize7")) p.getInt("iconSize7", 3).coerceIn(0, 6) else p.getInt("iconStep", 2).coerceIn(0, 4) + 1
+        rowGap = p.getInt("rowGap", 1).coerceIn(0, 2)
         labels = p.getBoolean("labels", true)
         background = p.getInt("background", 0).coerceIn(0, 2)
         keyboardFirst = p.getBoolean("keyboardFirst", false)
@@ -120,8 +125,9 @@ object Phone {
 
     private fun save(edit: SharedPreferences.Editor.() -> Unit) { prefs?.edit()?.apply(edit)?.apply() }
 
-    fun chooseColumns(n: Int) { columns = n.coerceIn(4, 6); save { putInt("columns", columns) } }
-    fun chooseIconStep(n: Int) { iconStep = n.coerceIn(0, 4); save { putInt("iconStep", iconStep) } }
+    fun chooseColumns(n: Int) { columns = n.coerceIn(3, 8); save { putInt("columns", columns) } }
+    fun chooseIconStep(n: Int) { iconStep = n.coerceIn(0, 6); save { putInt("iconSize7", iconStep) }; Apps.redrawIcons() }
+    fun chooseRowGap(n: Int) { rowGap = n.coerceIn(0, 2); save { putInt("rowGap", rowGap) } }
     fun chooseLabels(on: Boolean) { labels = on; save { putBoolean("labels", on) } }
     fun chooseBackground(n: Int) { background = n.coerceIn(0, 2); save { putInt("background", background) } }
     fun chooseKeyboardFirst(on: Boolean) { keyboardFirst = on; save { putBoolean("keyboardFirst", on) } }
@@ -165,7 +171,10 @@ object Phone {
     }
 
     /** The icon size in dp for [iconStep]. */
-    val iconDp: Int get() = intArrayOf(40, 46, 52, 58, 64)[iconStep]
+    val iconDp: Int get() = intArrayOf(34, 40, 46, 52, 58, 64, 70)[iconStep]
+
+    /** The room between rows in dp for [rowGap]. */
+    val rowGapDp: Int get() = intArrayOf(4, 10, 18)[rowGap]
 
     /** The name the person gave an app, if they renamed it. */
     fun renamed(key: String): String? = renames[key]

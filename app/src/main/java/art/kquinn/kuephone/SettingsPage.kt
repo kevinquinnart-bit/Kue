@@ -42,6 +42,7 @@ object SettingsPage {
         KueSettings.Place("app", "KuePhone", "Icons", "Icon pack"),
         KueSettings.Place("app", "KuePhone", "Icons", "Icon shape"),
         KueSettings.Place("app", "KuePhone", "Home screen", "Dock"),
+        KueSettings.Place("app", "KuePhone", "Home screen", "Room between rows"),
         KueSettings.Place("app", "KuePhone", "Home screen", "Lock the layout"),
         KueSettings.Place("app", "KuePhone", "Home screen", "Playing now strip"),
         KueSettings.Place("app", "KuePhone", "Home screen", "Sort my apps into folders"),
@@ -110,8 +111,10 @@ object SettingsPage {
                     KueSettings.Section("Home screen", sectionOpen("app|Home screen"), look, { flip("app|Home screen") }, note = if (Nav.isHome) "" else "Not chosen yet") {
                         if (Nav.isHome) KueSettings.Fact("Home screen", "KuePhone", look)
                         else Button("Make KuePhone your home screen", main = true, modifier = Modifier.fillMaxWidth(), onClick = { Host.chooseHome() })
-                        KueSettings.Choices("Apps across", listOf("4", "5", "6"), Phone.columns - 4, look) { Phone.chooseColumns(it + 4) }
-                        KueSettings.Scale("Icon size", 5, Phone.iconStep, look) { Phone.chooseIconStep(it) }
+                        KueSettings.Choices("Apps across", listOf("3", "4", "5", "6", "7", "8"), Phone.columns - 3, look) { Phone.chooseColumns(it + 3) }
+                        KueSettings.Scale("Icon size", 7, Phone.iconStep, look) { Phone.chooseIconStep(it) }
+                        KueSettings.Choices("Room between rows", listOf("Tight", "Normal", "Roomy"), Phone.rowGap, look) { Phone.chooseRowGap(it) }
+                        KueSettings.Note("Fewer rows or smaller icons fit more on each page. Pages: hold an empty spot, then Add page or Remove page.", look)
                         KueSettings.Toggle("Names under icons", "Off: icons only, for a cleaner look.", Phone.labels, look) { Phone.chooseLabels(it) }
                         KueSettings.Choices("Background", listOf("Wallpaper", "Darker", "Kue dark"), Phone.background, look) { Phone.chooseBackground(it) }
                         KueSettings.Choices("Dock", listOf("Dark", "Clear", "Wallpaper colour"), Phone.dockStyle, look) { Phone.chooseDockStyle(it) }
