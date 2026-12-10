@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v16, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v17, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -164,18 +164,25 @@ object Home {
                 // While an icon is dragged to an edge, the pages turn; past the last page, a new one is made.
                 val widthPx = constraints.maxWidth.toFloat()
                 val heightPx = constraints.maxHeight.toFloat()
-                // Kevin's report, 10 December 2026: every drag meant for page 1 was let go on page 2, over the next icon in:
-                // the old 28 dp edge was too thin to hit. Now the outer eighth of the screen (at least 44 dp) turns the page.
-                val edge = with(LocalDensity.current) { maxOf(44.dp.toPx(), constraints.maxWidth / 8f) }
+                // Kevin's report, 10 December 2026: every drag meant for page 1 was let go on page 2 (the 28 dp edge was too
+                // thin to hit); then with a wide edge, icons dragged to the right-hand column "run to next page". Now the
+                // page turns only when the finger rests in the outer twelfth of the screen (at least 36 dp) for half a second.
+                val edge = with(LocalDensity.current) { maxOf(36.dp.toPx(), constraints.maxWidth / 12f) }
                 val widgetDrag = Drags.widget != null
                 val dragging = (Drags.now != null && Drags.now?.folderId == null) || widgetDrag
                 LaunchedEffect(dragging) {
+                    var since = 0L
                     while (dragging) {
                         val at = Drags.now?.at ?: Drags.widget?.at ?: break
                         val pos = if (Phone.verticalPages) at.y - Drags.homeArea.top else at.x
                         val size = if (Phone.verticalPages) heightPx else widthPx
                         val p = pager.currentPage
                         val count = layout.pageCount + feed
+                        val atEdge = pos < edge || pos > size - edge
+                        val now = System.currentTimeMillis()
+                        if (!atEdge) since = 0L else if (since == 0L) since = now
+                        if (!atEdge || now - since < 500) { delay(60); continue }
+                        since = 0L
                         when {
                             // A widget may go onto the feed too; apps and folders stop at the first home page.
                             pos < edge && p > (if (widgetDrag) 0 else feed) -> { pager.animateScrollToPage(p - 1); delay(650) }
@@ -213,7 +220,8 @@ object Home {
                     } else {
                         HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = total, key = { it }) { pageContent(it) }
                     }
-                    // One flat line: the page dots (the feed's is a small square), then the yellow All apps bar beside them.
+                    // One flat line of page dots: the feed's a small square, the first home page a little house (Kevin's
+                    // screenshot, 10 December 2026: "home icon"; the yellow All apps bar beside them: "remove"). Tap it: All apps.
                     Row(
                         Modifier.fillMaxWidth().then(if (Phone.dockStyle == 3) Modifier.background(band) else Modifier).height(DOTS)
                             .clickable(role = Role.Button, onClickLabel = "All apps") { Nav.drawer = true },
@@ -222,12 +230,14 @@ object Home {
                         if (Phone.pageDots && total > 1) {
                             for (i in 0 until total) {
                                 val on = i == pager.currentPage
-                                val shape = if (feed == 1 && i == 0) RoundedCornerShape(2.dp) else CircleShape
-                                Box(Modifier.padding(horizontal = 3.dp).size(if (on) 7.dp else 5.dp).clip(shape).background(if (on) K.Accent else Color.White.copy(alpha = 0.5f)))
+                                val colour = if (on) K.Accent else Color.White.copy(alpha = 0.5f)
+                                if (i == feed) Box(Modifier.padding(horizontal = 3.dp)) { KueSettings.Icon(KueSettings.Icons.HUB, if (on) 12.dp else 10.dp, colour, 2.4f) }
+                                else {
+                                    val shape = if (feed == 1 && i == 0) RoundedCornerShape(2.dp) else CircleShape
+                                    Box(Modifier.padding(horizontal = 3.dp).size(if (on) 7.dp else 5.dp).clip(shape).background(colour))
+                                }
                             }
-                            Spacer(Modifier.width(10.dp))
                         }
-                        Box(Modifier.size(width = 28.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(K.Accent.copy(alpha = 0.9f)))
                     }
                 }
             }

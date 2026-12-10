@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v9, 10 December 2026), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v10, 10 December 2026), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -160,8 +160,8 @@ class MainActivity : ComponentActivity() {
         Phone.init(this)
         Pins.init(this)
         Store.init(this)
-        // A Kue card put on at the first size (320) is brought to its full-content size, so no empty band at its foot.
-        Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID && it.heightDp == 320 }?.let { c ->
+        // A Kue card at an earlier full size (320, 270) is brought to today's, which has room for the hours.
+        Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID && (it.heightDp == 320 || it.heightDp == 270) }?.let { c ->
             Store.update { it.sizeWidget(KueCard.ID, KueCard.FULL_DP, c.widthPct) }
         }
         Widgets.init(this)

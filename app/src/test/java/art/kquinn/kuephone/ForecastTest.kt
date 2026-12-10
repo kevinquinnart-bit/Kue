@@ -37,4 +37,23 @@ class ForecastTest {
         assertEquals("Thunder", Forecast.describe(95).first)
         assertNull(Forecast.read("not json", "x", "2026-12-10T07:00", 0L))
     }
+
+    @Test
+    fun theHoursAreReadFromThisHourOn() {
+        val json = """
+            {"current":{"temperature_2m":11.0,"weather_code":3,"is_day":1},
+             "hourly":{"time":["2026-12-10T08:00","2026-12-10T09:00","2026-12-10T10:00","2026-12-10T11:00"],
+                       "temperature_2m":[10.0,11.2,null,12.6],"weather_code":[3,3,61,80],"precipitation_probability":[5,10,60,40],"is_day":[0,1,1,1]},
+             "daily":{"time":["2026-12-10","2026-12-11"],"weather_code":[3,0],"temperature_2m_max":[12.0,null],"temperature_2m_min":[3.0,null],
+                      "sunrise":["2026-12-10T07:56","2026-12-11T07:57"],"sunset":["2026-12-10T15:51","2026-12-11T15:51"],"precipitation_probability_max":[60,5]}}
+        """.trimIndent()
+        val w = Forecast.read(json, "Whetstone", "2026-12-10T09:00", 1L)!!
+        // 09:00 on; the 10:00 hour has no temperature, so it is left out.
+        assertEquals(listOf("09:00", "11:00"), w.hours.map { it.time })
+        assertEquals(12.6, w.hours[1].temp, 0.001)
+        assertEquals(40, w.hours[1].rain)
+        // A day with no high and low (the end of the Met Office's range) is left out.
+        assertEquals(1, w.days.size)
+        assertEquals(60, w.rainSoon)
+    }
 }

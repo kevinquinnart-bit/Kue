@@ -12,6 +12,8 @@ import android.location.LocationManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,18 +65,23 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v5, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v6, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
- * Weather from Open-Meteo (free, no key, credited on the card).
+ * Weather: the Met Office's own models (the source BBC Weather uses since its Met Office partnership), through
+ * Open-Meteo (free, no key); Open-Meteo's usual mix if the Met Office answer can't be read. Credited on the card.
  */
 object KueCard {
     /** Its number among the widgets: below any number Android gives a real widget. */
     const val ID = -100
 
     /** Tall enough for everything it shows. */
-    const val FULL_DP = 270
+    const val FULL_DP = 340
+
+    /** Where the weather last came from, for the credit line. */
+    var source by mutableStateOf("Open-Meteo")
+        private set
 
     /** Where a widget on [page] is, in words. */
     fun where(page: Int): String = when (page) {
@@ -142,14 +149,28 @@ object KueCard {
             return
         }
         runCatching {
-            val url = "https://api.open-meteo.com/v1/forecast?latitude=" + place.second + "&longitude=" + place.third +
-                "&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability" +
+            val base = "https://api.open-meteo.com/v1/forecast?latitude=" + place.second + "&longitude=" + place.third +
+                "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,precipitation_probability,is_day" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=auto&forecast_days=7"
-            val body = Net.http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { it.body.string() }
             val hour = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.UK).format(Date())
-            val w = read(body, place.first, hour, System.currentTimeMillis())
-            if (w != null) { weather = w; weatherProblem = ""; context.getSharedPreferences("kuecard", Context.MODE_PRIVATE).edit().putString("w", body).putString("wp", place.first).apply() }
-            else weatherProblem = "The weather couldn't be read"
+            fun get(url: String) = runCatching { Net.http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { it.body.string() } }.getOrNull()
+            // The Met Office first (Kevin, 10 December 2026: hour by hour "like the BBC app"); if its answer can't be read,
+            // Open-Meteo's usual mix.
+            var body = get("$base&models=ukmo_seamless")
+            var w = body?.let { read(it, place.first, hour, System.currentTimeMillis()) }
+            var from = "Met Office via Open-Meteo"
+            if (w == null || w.hours.isEmpty()) {
+                Report.note("weather: the Met Office answer couldn't be read; using Open-Meteo's usual mix")
+                body = get(base)
+                w = body?.let { read(it, place.first, hour, System.currentTimeMillis()) }
+                from = "Open-Meteo"
+            }
+            if (w != null && body != null) {
+                weather = w
+                source = from
+                weatherProblem = ""
+                context.getSharedPreferences("kuecard", Context.MODE_PRIVATE).edit().putString("w", body).putString("wp", place.first).putString("ws", from).apply()
+            } else weatherProblem = "No weather: check the internet"
         }.onFailure { weatherProblem = "No weather: check the internet"; Report.note("weather: " + it.message) }
     }
 
@@ -158,6 +179,7 @@ object KueCard {
         if (weather != null) return
         val p = context.getSharedPreferences("kuecard", Context.MODE_PRIVATE)
         val body = p.getString("w", null) ?: return
+        source = p.getString("ws", null) ?: "Open-Meteo"
         weather = read(body, p.getString("wp", "") ?: "", SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.UK).format(Date()), 0L)
     }
 
@@ -189,6 +211,11 @@ object KueCard {
                 c.invokeOnCancellation { sm.unregisterListener(l) }
             }
         } ?: return null
+        return countToday(context, count)
+    }
+
+    /** Today's steps from the counter's reading [count] (see [stepsToday]); keeps the day's starting count. */
+    fun countToday(context: Context, count: Float): Int {
         val p = context.getSharedPreferences("kuecard", Context.MODE_PRIVATE)
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.UK).format(Date())
         val last = p.getFloat("stepsLast", -1f)
@@ -222,14 +249,29 @@ object KueCard {
         }
         LaunchedEffect(Nav.resumes, Phone.weatherPlace) { withContext(Dispatchers.IO) { refresh(context, now = false) } }
         val now = remember(minute, Nav.resumes) { Date() }
-        val steps by produceState<Int?>(null, minute / 5, Nav.resumes) { value = withContext(Dispatchers.IO) { stepsToday(context) } }
+        var steps by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(minute / 5, Nav.resumes) { withContext(Dispatchers.IO) { stepsToday(context) }?.let { steps = it } }
+        // While the card shows, every new count from the step counter goes straight on (Kevin's card sat on "Counting
+        // steps": the counter only answers when there is a new step, so one quick look can come back with nothing).
+        val allowed = stepsAllowed(context) && hasStepCounter(context)
+        androidx.compose.runtime.DisposableEffect(allowed, Nav.resumes) {
+            val sm = context.getSystemService(SensorManager::class.java)
+            val sensor = sm?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+            val l = object : SensorEventListener {
+                override fun onSensorChanged(e: SensorEvent) { steps = countToday(context, e.values[0]) }
+                override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+            }
+            if (allowed && sm != null && sensor != null) sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+            onDispose { sm?.unregisterListener(l) }
+        }
         val events by produceState(emptyList<Feed.Found>(), Nav.resumes, minute / 15) {
             value = withContext(Dispatchers.IO) { Feed.nextEvents(context, 2) }
         }
-        // Kevin's phone, 10 December 2026: at 320 the card had a band of nothing at its foot; his screenshot measures its
-        // full set at about 255 dp (search bar 48 dp = 92 px, so 1.92 px a dp).
-        val roomy = heightDp >= 170
-        val full = heightDp >= 240
+        // Taller shows more: the hours from 170 dp, the next events from 240, steps and the extras from 320. (Kevin's
+        // phone, 10 December 2026: the set without hours measured about 255 dp, at 1.92 px a dp.)
+        val hourly = heightDp >= 170
+        val roomy = heightDp >= 240
+        val full = heightDp >= 320
         Column(
             modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.85f)))
                 .border(1.dp, K.Edge, RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -264,6 +306,15 @@ object KueCard {
                         }
                     }
                 }
+            }
+            // The coming hours, as in the BBC Weather app: time, picture, temperature, and the chance of rain when it's 20% or more.
+            val hrs = weather?.hours.orEmpty()
+            if (hourly && hrs.isNotEmpty()) Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised.copy(alpha = 0.5f)).cardTap("Hour by hour") { Nav.sheet = Sheet.Weather }
+                    .padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                for (h in hrs.take(6)) HourCell(h)
             }
             // The next events.
             if (roomy) {
@@ -306,7 +357,7 @@ object KueCard {
                     }
                 }
             }
-            if (weather != null && roomy) Words("Weather: Open-Meteo", 10, K.Soft)
+            if (weather != null && roomy) Words("Weather: $source", 10, K.Soft)
         }
     }
 
@@ -322,6 +373,17 @@ object KueCard {
                 if (up != null && up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) action()
             }
         }
+
+    /** One hour: its time, picture, temperature and (20% or more) chance of rain. */
+    @Composable
+    private fun HourCell(h: Forecast.Hour) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Words(h.time.take(2), 12, K.Soft)
+            Words(describe(h.code, h.day).second, 18)
+            Words(Math.round(h.temp).toString() + "°", 14, K.Ink, bold = true)
+            Words(if (h.rain >= 20) h.rain.toString() + "%" else " ", 11, K.KueBlue)
+        }
+    }
 
     @Composable
     private fun StepsRing(steps: Int?, modifier: Modifier) {
@@ -369,6 +431,13 @@ object KueCard {
             else {
                 val (words, pic) = describe(w.code, w.day)
                 Words(pic + "  " + Math.round(w.temp) + "° now, " + words.lowercase(Locale.UK) + if (w.rainSoon > 0) ". Rain in the next 3 hours: " + w.rainSoon + "%" else "", 15)
+                // The next 24 hours, swiped along.
+                if (w.hours.isNotEmpty()) Row(
+                    Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(K.look) }).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    for (h in w.hours) HourCell(h)
+                }
                 for (d in w.days) {
                     val (dw, dp) = describe(d.code)
                     val name = runCatching { SimpleDateFormat("EEE d", Locale.UK).format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d.date)!!) }.getOrDefault(d.date)
@@ -385,7 +454,7 @@ object KueCard {
                         }
                     }
                 }
-                Words("Weather: Open-Meteo (open-meteo.com), CC BY 4.0", 11, K.Soft)
+                Words(if (source.startsWith("Met Office")) "Weather: UK Met Office (CC BY-SA 4.0), through Open-Meteo (open-meteo.com)" else "Weather: Open-Meteo (open-meteo.com), CC BY 4.0", 11, K.Soft)
             }
         }
     }
