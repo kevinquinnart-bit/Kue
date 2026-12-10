@@ -63,7 +63,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v3, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v4, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -114,9 +114,17 @@ object KueCard {
         val lm = context.getSystemService(LocationManager::class.java) ?: return null
         val fix = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER, LocationManager.GPS_PROVIDER)
             .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time } ?: return null
+        // The place's name: the most local name the phone's lookup gives. Kevin's card showed "Here" (10 December 2026),
+        // so neither district nor town came back; which names do come back goes in the report.
         val name = runCatching {
             @Suppress("DEPRECATION")
-            android.location.Geocoder(context, Locale.UK).getFromLocation(fix.latitude, fix.longitude, 1)?.firstOrNull()?.let { it.subLocality ?: it.locality }
+            val a = android.location.Geocoder(context, Locale.UK).getFromLocation(fix.latitude, fix.longitude, 1)?.firstOrNull()
+            Report.note(
+                "weather place names: " + (if (a == null) "none came back" else listOf(
+                    "district" to a.subLocality, "town" to a.locality, "area" to a.subAdminArea, "county" to a.adminArea, "postcode" to a.postalCode,
+                ).joinToString(", ") { (k, v) -> k + (if (v.isNullOrBlank()) " no" else " yes") }),
+            )
+            a?.subLocality ?: a?.locality ?: a?.subAdminArea ?: a?.postalCode?.substringBefore(' ')
         }.getOrNull() ?: "Here"
         return Triple(name, fix.latitude, fix.longitude)
     }
