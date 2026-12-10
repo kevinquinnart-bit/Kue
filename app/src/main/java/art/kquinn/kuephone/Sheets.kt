@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v5, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v6, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -418,6 +418,11 @@ object Sheets {
             val pages = Home.spans.size.coerceAtLeast(1)
             val tiles = arrayListOf(
                 Tile(PhoneIcons.RESIZE, "Resize") { Nav.sheet = null; Nav.goToPage = slot?.page?.takeIf { it != Layout.DOCK_PAGE }; Nav.resizing = widgetId },
+                Tile(PhoneIcons.SHORTER, "Fit to content") {
+                    val h = Widgets.contentHeightDp(widgetId)
+                    if (h == null || slot == null) Ui.say("This widget doesn't say how tall it is. Use Resize.")
+                    else { Store.update { it.sizeWidget(widgetId, h, slot.widthPct) }; Ui.say("Fitted to its content: $h high"); Nav.sheet = null }
+                },
                 Tile(PhoneIcons.TALLER, "Taller") { Store.update { it.resizeWidget(widgetId, 1) } },
                 Tile(PhoneIcons.SHORTER, "Shorter") { Store.update { it.resizeWidget(widgetId, -1) } },
                 Tile(PhoneIcons.HALF, if ((slot?.widthPct ?: 100) > 50) "Half width" else "Full width") {

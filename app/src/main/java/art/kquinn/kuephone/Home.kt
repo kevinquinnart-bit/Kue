@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v8, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * The home screen (v9, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
  * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
  * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -85,7 +85,6 @@ object Home {
     /** How tall one icon with its name is, and the room between rows. */
     private fun cellHeight(): Dp = (8 + Phone.iconDp + if (Phone.labels) 34 else 0).dp
     private val ROW_GAP: Dp get() = Phone.rowGapDp.dp
-    private const val WIDGET_GAP = 8
 
     /** The pages as last drawn, for the home screen menu (Add page, Remove page). */
     var spans: List<Paging.Span> = emptyList()
@@ -141,7 +140,7 @@ object Home {
                 }
                 // How many apps and folders fit on page n: fewer where widgets sit on it.
                 val capacity = { n: Int ->
-                    val w = Paging.widgetHeight(layout.widgets.filter { it.page == n }, WIDGET_GAP).dp
+                    val w = Paging.widgetHeight(layout.widgets.filter { it.page == n }, Phone.widgetGapDp).dp
                     val top = if (n == 0) banner + searchBar else 0.dp
                     ((pageH - top - w - 16.dp) / rowH).toInt().coerceAtLeast(0) * columns
                 }
@@ -482,8 +481,9 @@ object Home {
         val view = LocalView.current
         // In a cell of fixed height (a set number of rows): the name gets one line and the icon shrinks if it must, so
         // the name always shows in full height (Kevin, 10 December 2026: "Can't read the labels on the folders").
-        val oneLine = Phone.labelSp * 1.45f
-        val twoLines = Phone.labelSp * 2.5f
+        val fontScale = LocalDensity.current.fontScale
+        val oneLine = Phone.labelSp * 1.45f * fontScale
+        val twoLines = Phone.labelSp * 2.5f * fontScale
         val gaps = if (fitHeight != null) 6f else 12f
         val lines = when {
             !labels -> 0
@@ -599,15 +599,18 @@ object Home {
     /** An icon's name: white with a soft shadow so it reads on any wallpaper; shrinks rather than being cut short. */
     @Composable
     fun Label(text: String, lines: Int = 2) {
+        // Every name the same size (Kevin, 10 December 2026: "Folder labels are irregular text sizes. Needs uniformity"):
+        // the size chosen in Settings, and a name too long for its place ends in "…", as Microsoft Launcher does.
+        val boxH = with(LocalDensity.current) { (Phone.labelSp * if (lines >= 2) 2.5f else 1.45f).sp.toDp() }
         BasicText(
             text,
-            modifier = Modifier.fillMaxWidth().height((Phone.labelSp * if (lines >= 2) 2.5f else 1.45f).dp).padding(horizontal = 2.dp),
+            modifier = Modifier.fillMaxWidth().height(boxH).padding(horizontal = 2.dp),
             style = TextStyle(
                 color = Color.White, fontFamily = K.Poppins, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center,
-                lineHeight = (Phone.labelSp + 2).sp, shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1.5f), 5f),
+                fontSize = Phone.labelSp.sp, lineHeight = (Phone.labelSp + 2).sp, shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1.5f), 5f),
             ),
             maxLines = lines.coerceIn(1, 2),
-            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = Phone.labelSp.sp, stepSize = 0.5.sp),
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 
@@ -634,9 +637,9 @@ object Home {
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
     fun WidgetArea(slots: List<WidgetSlot>) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = (Phone.widgetGapDp / 2f).dp)) {
             val rowWidthPx = constraints.maxWidth.toFloat()
-            FlowRow(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(WIDGET_GAP.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Phone.widgetGapDp.dp)) {
                 for (slot in slots) key(slot.widgetId) { WidgetBox(slot, rowWidthPx) }
             }
         }
@@ -667,7 +670,7 @@ object Home {
             Modifier.fillMaxWidth((shownPct / 100f).coerceIn(0.25f, 1f)).height(shownH.dp)
                 .onGloballyPositioned { Drags.widgetCells[slot.widgetId] = slot.page to it.boundsInRoot() }
                 .graphicsLayer { alpha = if (dragged) 0.3f else 1f }
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = (Phone.widgetGapDp / 2f).dp),
         ) {
             val widthDp = maxWidth.value.toInt()
             if (info == null) {
@@ -733,7 +736,7 @@ object Home {
     @Composable
     fun WidgetView(widgetId: Int, info: android.appwidget.AppWidgetProviderInfo, widthDp: Int, heightDp: Int, drags: Boolean = false, onHold: (() -> Unit)?) {
         AndroidView(
-            factory = { ctx -> Widgets.host.createView(ctx, widgetId, info).apply { setPadding(0, 0, 0, 0) } },
+            factory = { ctx -> Widgets.host.createView(ctx, widgetId, info).apply { setPadding(0, 0, 0, 0) }.also { Widgets.views[widgetId] = java.lang.ref.WeakReference(it) } },
             modifier = Modifier.fillMaxSize(),
             update = { v ->
                 (v as? KueWidgetView)?.let { k ->

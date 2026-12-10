@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v4, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v5, 10 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -125,6 +125,8 @@ object SettingsPage {
                             Phone.chooseRows(if (it == 0) 0 else it + 3)
                         }
                         KueSettings.Choices("Size of names", listOf("Small", "Medium", "Large"), Phone.labelSize, look) { Phone.chooseLabelSize(it) }
+                        KueSettings.Choices("Room around widgets", listOf("None", "A little", "More"), Phone.widgetGap, look) { Phone.chooseWidgetGap(it) }
+                        KueSettings.Note("To make a widget only as tall as what it shows: hold it, let go, then Fit to content.", look)
                         KueSettings.Toggle("Room at the sides", "A little space between the icons and the edges of the screen.", Phone.padding, look) { Phone.choosePadding(it) }
                         KueSettings.Toggle("Search bar", "A search bar at the top of your first page.", Phone.homeSearchBar, look) { Phone.chooseHomeSearchBar(it) }
                         KueSettings.Toggle("Pages go up and down", "Swipe up and down between pages instead of sideways.", Phone.verticalPages, look) { Phone.chooseVerticalPages(it) }

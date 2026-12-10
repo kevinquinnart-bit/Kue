@@ -16,7 +16,7 @@ import kotlin.math.abs
 /**
  * Android widgets on the home screen (BBC Weather, the clock, the battery, and the Kue apps' own as they get them):
  * KuePhone is their "host", asks Android for each one's number, and shows it. A hold on a widget opens its menu; a hold
- * and drag moves it (v2, 10 December 2026).
+ * and drag moves it; Fit to content measures it (v3, 10 December 2026).
  */
 object Widgets {
     private const val HOST_ID = 4711
@@ -66,6 +66,27 @@ object Widgets {
     }
 
     /** Takes a widget off for good: Android forgets its number. */
+    /** Each widget's view as last drawn, so "Fit to its content" can measure it. */
+    val views = HashMap<Int, java.lang.ref.WeakReference<android.view.View>>()
+
+    /**
+     * How tall the widget's own content is at its width, in dp (Kevin, 10 December 2026: "adjust padding + allow minimal"
+     * on BBC Weather, which drew far less than the room it was given). Null when it can't be told.
+     */
+    fun contentHeightDp(id: Int): Int? = runCatching {
+        val v = views[id]?.get() as? android.view.ViewGroup ?: return null
+        val child = v.getChildAt(0) ?: return null
+        val w = v.width - v.paddingLeft - v.paddingRight
+        if (w <= 0) return null
+        child.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED),
+        )
+        val px = child.measuredHeight + v.paddingTop + v.paddingBottom
+        v.requestLayout()
+        if (px <= 0) null else Math.round(px / v.resources.displayMetrics.density)
+    }.getOrNull()
+
     fun delete(id: Int) {
         runCatching { host.deleteAppWidgetId(id) }
     }

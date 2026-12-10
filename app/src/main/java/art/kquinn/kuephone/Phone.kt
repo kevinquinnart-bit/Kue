@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v5, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v6, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -99,6 +99,9 @@ object Phone {
     /** With two dock rows: the second shows after a swipe up on the dock (Microsoft Launcher's "Swipe up to expand dock"). */
     var dockExpand by mutableStateOf(true)
         private set
+    /** Room around and between widgets: 0 none, 1 a little, 2 more (Kevin, 10 December 2026: "adjust padding"). */
+    var widgetGap by mutableIntStateOf(1)
+        private set
     var dockIconSame by mutableStateOf(true)
         private set
     /** Pages turn up and down instead of left and right. */
@@ -183,7 +186,9 @@ object Phone {
     /** Notification dot colours: Kue yellow, Kue blue, red, white. */
     val DOT_COLOURS = listOf(0xFFFFD23FL, 0xFF5CCEFFL, 0xFFE24B4AL, 0xFFFFFFFFL)
     val DOT_NAMES = listOf("Kue yellow", "Kue blue", "Red", "White")
-    /** The largest size for names under icons, in sp. */
+    /** The room around widgets for [widgetGap], in dp. */
+    val widgetGapDp: Int get() = intArrayOf(0, 4, 8)[widgetGap]
+    /** The size of names under icons, in sp. */
     val labelSp: Int get() = intArrayOf(10, 12, 14)[labelSize]
 
     /** The wallpaper's main colour, read when KuePhone comes back (0 when not known). */
@@ -236,6 +241,7 @@ object Phone {
         dockColumns = p.getInt("dockColumns", 5).coerceIn(4, 7)
         dockRows = p.getInt("dockRows", 2).coerceIn(1, 2)
         dockExpand = p.getBoolean("dockExpand", true)
+        widgetGap = p.getInt("widgetGap", 1).coerceIn(0, 2)
         dockNames = p.getBoolean("dockNames", false)
         dockIconSame = p.getBoolean("dockIconSame", true)
         verticalPages = p.getBoolean("verticalPages", false)
@@ -324,6 +330,7 @@ object Phone {
     fun chooseDockRows(n: Int) { dockRows = n.coerceIn(1, 2); save { putInt("dockRows", dockRows) } }
     fun chooseDockNames(on: Boolean) { dockNames = on; save { putBoolean("dockNames", on) } }
     fun chooseDockExpand(on: Boolean) { dockExpand = on; save { putBoolean("dockExpand", on) } }
+    fun chooseWidgetGap(n: Int) { widgetGap = n.coerceIn(0, 2); save { putInt("widgetGap", widgetGap) } }
     fun chooseDockIconSame(on: Boolean) { dockIconSame = on; save { putBoolean("dockIconSame", on) }; Apps.redrawIcons() }
     fun chooseVerticalPages(on: Boolean) { verticalPages = on; save { putBoolean("verticalPages", on) } }
     fun choosePageDots(on: Boolean) { pageDots = on; save { putBoolean("pageDots", on) } }
