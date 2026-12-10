@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v7, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v8, 10 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */

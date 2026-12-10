@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v10, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
+ * The home screen (v11, 10 December 2026). Kevin: folders like his Microsoft Launcher home screen that "can extend to next
  * page". Widgets at the top of the first page, the grid of apps and folders under them flowing on to further pages
  * (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,

@@ -63,7 +63,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v1, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v2, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -90,7 +90,9 @@ object KueCard {
         val a = JSONObject(body).optJSONArray("results") ?: return emptyList()
         (0 until a.length()).map { i ->
             val r = a.getJSONObject(i)
-            Triple(listOfNotNull(r.optString("name"), r.optString("admin1").ifEmpty { null }, r.optString("country").ifEmpty { null }).joinToString(", "), r.getDouble("latitude"), r.getDouble("longitude"))
+            // The county (admin2) tells the two Whetstones apart: Greater London and Leicestershire (seen 10 Dec 2026).
+            val area = r.optString("admin2").ifEmpty { r.optString("admin1") }.ifEmpty { null }
+            Triple(listOfNotNull(r.optString("name"), area, r.optString("country").ifEmpty { null }).joinToString(", "), r.getDouble("latitude"), r.getDouble("longitude"))
         }
     }.getOrElse { Report.note("place search: " + it.message); emptyList() }
 
