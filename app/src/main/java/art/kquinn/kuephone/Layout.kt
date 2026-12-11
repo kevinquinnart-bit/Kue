@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v12, 10 December 2026), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v13, 11 December 2026: an app goes into a one-app folder), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -271,9 +271,11 @@ data class Layout(
     fun addToFolder(key: String, folderId: String): Layout {
         val f = folder(folderId) ?: return this
         if (key in f.apps) return this
-        val without = takeOut(key)
+        // Tidied only after the app is in: a folder holding one app would otherwise turn into that app first and the
+        // new one would go nowhere (found 11 December 2026, filing Chrome into a one-app Browsers folder).
+        val without = lifted(key)
         val folderNow = without.folder(folderId) ?: return this
-        return without.replace(folderId, folderNow.copy(apps = folderNow.apps + key))
+        return without.replace(folderId, folderNow.copy(apps = folderNow.apps + key)).tidyFolders()
     }
 
     /** Makes a new folder called [name] holding [key], where the app was (or at the end of the grid). */
@@ -319,7 +321,10 @@ data class Layout(
     }
 
     /** Takes the app [key] off the home screen wherever it is: grid, dock or inside a folder. */
-    fun takeOut(key: String): Layout {
+    fun takeOut(key: String): Layout = lifted(key).tidyFolders()
+
+    /** [takeOut] without tidying the folders afterwards. */
+    private fun lifted(key: String): Layout {
         val gone = { list: List<Item> ->
             list.mapNotNull {
                 when (it) {
@@ -330,7 +335,7 @@ data class Layout(
                 }
             }
         }
-        return copy(home = gone(home), dock = gone(dock)).tidyFolders()
+        return copy(home = gone(home), dock = gone(dock))
     }
 
     /** A folder left with one app becomes that app (not a Smart Folder); an empty folder goes. */
