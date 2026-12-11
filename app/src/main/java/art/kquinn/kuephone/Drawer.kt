@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -61,7 +62,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v8, 11 December 2026: drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v9, 11 December 2026: search box stays in view with the keyboard up; v8 drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -169,7 +170,9 @@ object Drawer {
             val letterAt = remember(rows) { rows.withIndex().filter { it.value is Entry.Letter }.associate { (it.value as Entry.Letter).letter to it.index } }
             val grid = rememberLazyGridState()
             LaunchedEffect(typed) { grid.scrollToItem(0) }
-            Column(Modifier.fillMaxSize().systemBarsPadding().nestedScroll(KueSettings.rememberPullToClose { close() })) {
+            // The keyboard no longer pushes the whole screen up (Kevin, 11 December 2026: "search box covered"); the list
+            // stops above it instead.
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().nestedScroll(KueSettings.rememberPullToClose { close() })) {
                 // The search box and Settings.
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -107,7 +108,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v18, 11 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v19, 11 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -605,7 +606,7 @@ object Ui {
                         // Words in Settings can be held to select and copy (Kevin, 6 December 2026: text grab in every Kue
                         // app until it is finished). Not on the home screen, where a hold moves icons.
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                                 SettingsPage.Show(onBack = { Nav.settings = false })
                             }
                         }
