@@ -101,9 +101,11 @@ sealed class Sheet {
     data object WeatherPlace : Sheet()
     /** Putting a website on the home screen ([address] filled in when it came from search). */
     data class AddWeb(val address: String = "") : Sheet()
+    /** Where the app [key] should be filed: the folder suggested, another, or left as it is; then the next in [queue]. */
+    data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v15, 10 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v16, 11 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)

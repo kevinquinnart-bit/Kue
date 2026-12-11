@@ -7,7 +7,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * (v5, 10 December 2026: lists each widget and where it is, maps the pages by row and column.) What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings. Holds no notification
+ * (v6, 11 December 2026: names the apps the sort leaves in Misc; v5 lists each widget and maps the pages.) What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings. Holds no notification
  * words and no contacts: only what KuePhone did and what came back.
  */
 object Report {
@@ -45,6 +45,12 @@ object Report {
             } + "\n"
     }
 
+    /** The apps the sort can't place (Misc), by name and package, so the rules can be widened from real ones. */
+    private fun miscLine(): String {
+        val misc = Apps.facts().filter { Categories.folderOf(it) == Categories.MISC }
+        return "Sort leaves in Misc (" + misc.size + "): " + misc.take(80).joinToString("; ") { it.label + " " + it.pkg + (if (it.roles.isEmpty()) "" else " [" + it.roles.joinToString(",") + "]") } + "\n"
+    }
+
     fun text(context: Context): String = synchronized(lines) {
         val l = Store.layout
         "KuePhone " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n" +
@@ -54,7 +60,7 @@ object Report {
             (if (l.widgets.isEmpty()) "" else " (" + l.widgets.joinToString(", ") { (if (it.widgetId == KueCard.ID) "Kue card" else "#" + it.widgetId) + " " + KueCard.where(it.page) + " " + it.heightDp + " dp" } + ")") + "\n" +
             "Dots: " + (if (Phone.dots) "on" else "off") + ", access " + (if (Dots.allowed(context)) "allowed" else "not allowed") + " · " +
             Phone.columns + " across · icon " + Phone.iconDp + " dp\n" +
-            pageMap() + "\n" +
+            pageMap() + miscLine() + "\n" +
             lines.takeLast(150).joinToString("\n")
     }
 }

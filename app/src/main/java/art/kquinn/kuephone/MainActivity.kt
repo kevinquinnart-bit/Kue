@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v12, 10 December 2026), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v13, 11 December 2026: one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -132,6 +132,14 @@ class MainActivity : ComponentActivity() {
                     Apps.all.firstOrNull { it.pkg == packageName && !it.otherProfile }?.let { e ->
                         Store.update { KueCard.addNew(it, e.key) }
                         Report.note("new app " + packageName + ": " + KueCard.whereIs(e.key))
+                        // Kevin, 10 December 2026: "Upon installation of new app give the category and have the user accept
+                        // it change. Where it should be filed". Several at once wait their turn.
+                        if (Phone.askNewApps && !Phone.layoutLocked) {
+                            Nav.sheet = when (val open = Nav.sheet) {
+                                is Sheet.FileApp -> if (open.key == e.key || e.key in open.queue) open else open.copy(queue = open.queue + e.key)
+                                else -> Sheet.FileApp(e.key)
+                            }
+                        }
                     }
                 }
             }
@@ -255,6 +263,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             Apps.load(this@MainActivity)
             starterLayout()
+            tidyFolders()
             // KuePhone 0.1.2 sorts every app into folders once by itself (Kevin, 9 December 2026). Undo sort puts it back.
             if (!Phone.sortedOnce()) {
                 Phone.markSortedOnce()
@@ -360,6 +369,47 @@ class MainActivity : ComponentActivity() {
                 runCatching { WallpaperManager.getInstance(this@MainActivity).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor?.toArgb() }.getOrNull()
             }
             Phone.wallColour = c?.toLong()?.and(0xFFFFFFFFL) ?: 0L
+        }
+    }
+
+    /**
+     * Once each, with the apps read (Kevin, 10 December 2026): "Combine all the phone apps into one" (the phone folders
+     * made one; an app in it that sorts elsewhere, such as Chrome, goes to its own folder, but never the phone's own
+     * calls or texts app); and the sort "missed a lot" (each app in Misc that the sort now places goes to that folder).
+     * Every move is in the report.
+     */
+    private fun tidyFolders() {
+        val p = getSharedPreferences("kuecard", MODE_PRIVATE)
+        if (!Apps.loaded || Apps.all.isEmpty()) return
+        val facts = Apps.facts().associateBy { it.key }
+        val card = Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }
+        fun name(k: String) = Apps.byKey[k]?.label ?: k
+        if (!p.getBoolean("phoneOne1", false)) {
+            val keep = setOfNotNull(
+                runCatching { getSystemService(android.telecom.TelecomManager::class.java).defaultDialerPackage }.getOrNull(),
+                runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull(),
+            )
+            val merged = Categories.mergePhone(Store.layout)
+            val phone = Categories.folderNamed(merged, Categories.PHONE)
+            val out = phone?.apps.orEmpty().mapNotNull { k ->
+                val f = facts[k] ?: return@mapNotNull null
+                val kind = Categories.folderOf(f)
+                if (f.pkg in keep || kind == Categories.PHONE || kind == Categories.MISC) null else k to kind
+            }
+            Store.update { Categories.refile(Categories.mergePhone(it), out, card) { Store.newId() } }
+            Report.note(
+                "phone folders made one: " + (Categories.folderNamed(Store.layout, Categories.PHONE)?.apps?.joinToString(", ") { name(it) } ?: "none found") +
+                    (if (out.isEmpty()) "" else "; moved out: " + out.joinToString(", ") { (k, kind) -> name(k) + " to " + kind }),
+            )
+            p.edit().putBoolean("phoneOne1", true).apply()
+        }
+        if (!p.getBoolean("miscOut1", false)) {
+            val misc = (Store.layout.dock + Store.layout.home).filterIsInstance<FolderItem>().filter { it.name.trim().equals(Categories.MISC, true) }
+            val moves = misc.flatMap { it.apps }.distinct().mapNotNull { k -> facts[k]?.let { f -> Categories.folderOf(f).takeIf { it != Categories.MISC }?.let { k to it } } }
+            if (moves.isNotEmpty()) Store.update { Categories.refile(it, moves, card) { Store.newId() } }
+            Report.note("misc: moved " + moves.size + (if (moves.isEmpty()) "" else " (" + moves.joinToString(", ") { (k, kind) -> name(k) + " to " + kind } + ")"))
+            if (moves.isNotEmpty()) Ui.say(moves.size.toString() + " apps moved out of Misc into their folders")
+            p.edit().putBoolean("miscOut1", true).apply()
         }
     }
 

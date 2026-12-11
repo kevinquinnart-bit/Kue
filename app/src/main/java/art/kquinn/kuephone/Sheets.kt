@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v13, 10 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v14, 11 December 2026). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -131,6 +131,7 @@ object Sheets {
                     is Sheet.AddWeb -> More.AddWeb(s.address)
                     Sheet.Weather -> KueCard.WeekSheet()
                     Sheet.WeatherPlace -> KueCard.PlaceSheet()
+                    is Sheet.FileApp -> More.FileApp(s.key, s.queue)
                     null -> {}
                 }
             }
@@ -390,6 +391,11 @@ object Sheets {
                 Tile(PhoneIcons.PALETTE, "Customise") { Nav.sheet = Sheet.FolderStyle(id) },
                 Tile(KueSettings.Icons.PLUS, "Choose apps") { Nav.sheet = Sheet.FolderPick(id) },
             )
+            // Misc only: go through its apps one at a time, choosing each one's folder (Kevin, 10 December 2026: the sort
+            // "missed a lot").
+            if (!locked && folder.name.trim().equals(Categories.MISC, true) && folder.apps.isNotEmpty()) {
+                tiles += Tile(PhoneIcons.SORT_FOLDERS, "File each app") { Nav.sheet = Sheet.FileApp(folder.apps[0], folder.apps.drop(1)) }
+            }
             if (!locked) {
                 if (Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID }) {
                     if (id in Store.layout.cardItems) tiles += Tile(KueSettings.Icons.BACK, "Out of the card") { Store.update { it.outOfCard(id) }; Nav.sheet = null }

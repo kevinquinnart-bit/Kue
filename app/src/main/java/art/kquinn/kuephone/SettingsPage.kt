@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v17, 10 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v18, 11 December 2026). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -256,6 +256,7 @@ object SettingsPage {
                     val hidden = Phone.hidden.mapNotNull { Apps.byKey[it] }
                     KueSettings.Section("All apps", sectionOpen("app|All apps"), look, { flip("app|All apps") }, note = if (hidden.isEmpty()) "" else hidden.size.toString() + " hidden") {
                         KueSettings.Toggle("New apps on the home screen", "A new app goes on the home screen as well as All apps.", Phone.newAppsHome, look) { Phone.chooseNewAppsHome(it) }
+                        if (Phone.newAppsHome) KueSettings.Toggle("Ask where new apps go", "A new app shows the folder it fits; tap to put it there or choose another.", Phone.askNewApps, look) { Phone.chooseAskNewApps(it) }
                         KueSettings.Choices("Order", listOf("A to Z", "By kind"), Phone.drawerMode, look) { Phone.chooseDrawerMode(it) }
                         KueSettings.Choices("Layout", listOf("Grid", "List"), Phone.drawerLayout, look) { Phone.chooseDrawerLayout(it) }
                         KueSettings.Toggle("Same icon size as the home screen", "Off: choose a size for All apps on its own.", Phone.drawerIconStep < 0, look) {

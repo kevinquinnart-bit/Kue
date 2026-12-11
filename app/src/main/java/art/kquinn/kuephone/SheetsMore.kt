@@ -43,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The newer sheets (v6, 10 December 2026): customising a folder and choosing its apps, an app's pop-up widget, the
+ * The newer sheets (v7, 11 December 2026: where an app should go): customising a folder and choosing its apps, an app's pop-up widget, the
  * gestures, sorting every app into folders, and icon packs and shapes.
  */
 object More {
@@ -275,6 +275,59 @@ object More {
                     Spacer(Modifier.width(12.dp))
                     Words(e.label, 15, modifier = Modifier.weight(1f))
                 }
+            }
+        }
+    }
+
+    /**
+     * Where an app should go (Kevin, 10 December 2026: "Upon installation of new app give the category and have the user
+     * accept it change. Where it should be filed"): the folder it sorts into, one tap to put it there; Somewhere else
+     * lists every folder; Leave it keeps it where it is. A folder chosen is kept for every later sort.
+     */
+    @Composable
+    fun FileApp(key: String, queue: List<String>) {
+        val entry = Apps.byKey[key]
+        val next = { Nav.sheet = queue.firstOrNull()?.let { Sheet.FileApp(it, queue.drop(1)) } }
+        if (entry == null) { LaunchedEffect(key) { next() }; return }
+        val facts = remember(key, Apps.all) { Apps.facts().firstOrNull { it.key == key } ?: Categories.Facts(key, entry.label, entry.pkg) }
+        val suggest = remember(facts, Phone.filedAs) { Categories.folderOf(facts) }
+        var more by remember(key) { mutableStateOf(false) }
+        val layout = Store.layout
+        val inFolder = (layout.home + layout.dock).filterIsInstance<FolderItem>().firstOrNull { key in it.apps }
+        val put = { kind: String ->
+            Phone.fileAs(entry.pkg, kind)
+            val card = Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }
+            Store.update { Categories.file(it, key, kind, Store.newId(), card) }
+            Report.note("filed " + entry.pkg + " in " + kind + if (kind == suggest) " (suggested)" else " (chosen; suggested $suggest)")
+            Ui.say(entry.label + " is in " + kind)
+            next()
+        }
+        Sheets.Frame("Where should " + entry.label + " go?") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(key, 48.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Words(entry.label, 16, bold = true)
+                    Words("Now " + (inFolder?.let { "in " + it.name } ?: KueCard.whereIs(key)), 13, K.Soft)
+                }
+            }
+            Button("Put it in $suggest", main = true, modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.SORT_FOLDERS) { put(suggest) }
+            if (!more) {
+                Button("Somewhere else", modifier = Modifier.fillMaxWidth()) { more = true }
+            } else {
+                val onScreen = (layout.dock + layout.home).filterIsInstance<FolderItem>().distinctBy { it.name.trim().lowercase() }
+                for (f in onScreen) {
+                    ChoiceRow(f.name, f.name.trim().equals(suggest, true), detail = f.apps.size.toString() + " apps", picture = { FolderIcon(f, 34.dp) }) { put(f.name.trim()) }
+                }
+                val names = onScreen.map { it.name.trim().lowercase() }.toSet()
+                for (kind in Categories.ORDER.filter { it.lowercase() !in names }) {
+                    ChoiceRow(kind, kind == suggest, detail = "New folder", picture = { KueSettings.Icon(GroupIcons.forName(kind), 30.dp, K.Soft, 2f) }) { put(kind) }
+                }
+            }
+            Button(if (queue.isEmpty()) "Leave it where it is" else "Leave this one", modifier = Modifier.fillMaxWidth()) { next() }
+            if (queue.isNotEmpty()) {
+                Words(queue.size.toString() + " more after this one", 12, K.Soft)
+                Button("Stop here", modifier = Modifier.fillMaxWidth()) { Nav.sheet = null }
             }
         }
     }

@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v15, 10 December 2026), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v16, 11 December 2026: where new apps go), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -32,6 +32,12 @@ object Phone {
         private set
     /** A newly put-on app is put on the home screen as well as in All apps. */
     var newAppsHome by mutableStateOf(true)
+        private set
+    /** A new app asks where it should be filed (Kevin, 10 December 2026: "give the category and have the user accept it"). */
+    var askNewApps by mutableStateOf(true)
+        private set
+    /** The folder Kevin chose for an app, by package: every sort after keeps it there. */
+    var filedAs by mutableStateOf<Map<String, String>>(emptyMap())
         private set
     /** Counts on the icons of apps with notifications. */
     var dots by mutableStateOf(true)
@@ -267,6 +273,12 @@ object Phone {
         background = p.getInt("background", 0).coerceIn(0, 2)
         keyboardFirst = p.getBoolean("keyboardFirst", false)
         newAppsHome = p.getBoolean("newAppsHome", true)
+        askNewApps = p.getBoolean("askNewApps", true)
+        filedAs = runCatching {
+            val o = JSONObject(p.getString("filedAs", null) ?: "{}")
+            o.keys().asSequence().associateWith { o.getString(it) }
+        }.getOrDefault(emptyMap())
+        Categories.chosen = filedAs
         dots = p.getBoolean("dots", true)
         dotStyle = p.getInt("dotStyle", 0).coerceIn(0, 1)
         hidden = p.getStringSet("hidden", emptySet())!!.toSet()
@@ -388,6 +400,13 @@ object Phone {
     fun chooseBackground(n: Int) { background = n.coerceIn(0, 2); save { putInt("background", background) } }
     fun chooseKeyboardFirst(on: Boolean) { keyboardFirst = on; save { putBoolean("keyboardFirst", on) } }
     fun chooseNewAppsHome(on: Boolean) { newAppsHome = on; save { putBoolean("newAppsHome", on) } }
+    fun chooseAskNewApps(on: Boolean) { askNewApps = on; save { putBoolean("askNewApps", on) } }
+    /** Keeps [folder] as the folder for the app [pkg] from now on. */
+    fun fileAs(pkg: String, folder: String) {
+        filedAs = filedAs + (pkg to folder)
+        Categories.chosen = filedAs
+        save { putString("filedAs", JSONObject(filedAs).toString()) }
+    }
     fun chooseDots(on: Boolean) { dots = on; save { putBoolean("dots", on) } }
     fun chooseDotStyle(n: Int) { dotStyle = n.coerceIn(0, 1); save { putInt("dotStyle", dotStyle) } }
     fun chooseLayoutLocked(on: Boolean) { layoutLocked = on; save { putBoolean("layoutLocked", on) } }

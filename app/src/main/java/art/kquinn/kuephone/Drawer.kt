@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v6, 10 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v7, 11 December 2026: sorting reads what each app can do; v6 10 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -114,7 +114,7 @@ object Drawer {
             val mode = Phone.drawerMode
             val groups = remember(visible, mode) {
                 if (mode == 1) {
-                    val byKind = visible.groupBy { Categories.folderOf(Categories.Facts(it.key, it.label, it.pkg, it.declared, it.game, it.browser)) }
+                    val byKind = visible.groupBy { Categories.folderOf(Categories.Facts(it.key, it.label, it.pkg, it.declared, it.game, it.browser, it.roles)) }
                     Categories.ORDER.mapNotNull { k -> byKind[k]?.let { k to it } }
                 } else Alphabet.group(visible) { it.label }
             }

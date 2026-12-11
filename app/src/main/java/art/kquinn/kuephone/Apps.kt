@@ -42,10 +42,12 @@ data class AppEntry(
     val game: Boolean = false,
     /** The phone can open web pages with it. */
     val browser: Boolean = false,
+    /** What the phone says it can do (Categories.ROLE_*), for sorting it into a folder. */
+    val roles: Set<String> = emptySet(),
 )
 
 /**
- * Every app on the phone that has an icon to open (v4, 10 December 2026), read through Android's own launcher service
+ * Every app on the phone that has an icon to open (v5, 11 December 2026: what each app can do, for sorting; v4 10 December 2026), read through Android's own launcher service
  * (LauncherApps), the work profile included. Kept fresh as apps are put on, taken off or updated.
  */
 object Apps {
@@ -80,6 +82,7 @@ object Apps {
                 val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
                 app.packageManager.queryIntentActivities(web, PackageManager.MATCH_ALL).map { it.activityInfo.packageName }.toSet()
             }.getOrDefault(emptySet())
+            val roles = roles(app)
             val found = HashMap<String, LauncherActivityInfo>()
             val list = ArrayList<AppEntry>()
             for (user in profiles) {
@@ -96,6 +99,7 @@ object Apps {
                         key = key, label = Phone.renamed(key) ?: a.label.toString().trim(), pkg = a.componentName.packageName,
                         component = a.componentName, user = user, otherProfile = user != me, installedAt = a.firstInstallTime,
                         declared = ai.category, game = game, browser = a.componentName.packageName in browsers,
+                        roles = roles[a.componentName.packageName] ?: emptySet(),
                     )
                 }
             }
@@ -124,7 +128,51 @@ object Apps {
 
     /** What sorting needs to know about each app. */
     fun facts(): List<Categories.Facts> = all.filter { it.key !in Phone.hidden }.map {
-        Categories.Facts(it.key, it.label, it.pkg, it.declared, it.game, it.browser)
+        Categories.Facts(it.key, it.label, it.pkg, it.declared, it.game, it.browser, it.roles)
+    }
+
+    /**
+     * What each app can do, by package, as the phone itself reports it: which apps say they are the phone's music,
+     * messages, contacts, email, calendar, maps, calculator, files, weather, fitness or app store, and which open phone
+     * numbers, texts, email addresses, the camera, places, music, videos, pictures or PDFs (Kevin, 10 December 2026: the
+     * sort "missed a lot"). Used only for apps that no name or package rule places.
+     */
+    private fun roles(context: Context): Map<String, Set<String>> {
+        val pm = context.packageManager
+        val out = HashMap<String, MutableSet<String>>()
+        fun mark(role: String, intent: Intent) {
+            runCatching { pm.queryIntentActivities(intent, PackageManager.MATCH_ALL) }.getOrDefault(emptyList())
+                .forEach { out.getOrPut(it.activityInfo.packageName) { HashSet() } += role }
+        }
+        fun main(category: String) = Intent(Intent.ACTION_MAIN).addCategory(category)
+        fun view(uri: String, type: String? = null): Intent {
+            val i = Intent(Intent.ACTION_VIEW)
+            if (type == null) i.setData(Uri.parse(uri)) else i.setDataAndType(Uri.parse(uri), type)
+            return i
+        }
+        mark(Categories.ROLE_MUSIC, main(Intent.CATEGORY_APP_MUSIC))
+        mark(Categories.ROLE_GALLERY, main(Intent.CATEGORY_APP_GALLERY))
+        mark(Categories.ROLE_MESSAGING, main(Intent.CATEGORY_APP_MESSAGING))
+        mark(Categories.ROLE_CONTACTS, main(Intent.CATEGORY_APP_CONTACTS))
+        mark(Categories.ROLE_EMAIL, main(Intent.CATEGORY_APP_EMAIL))
+        mark(Categories.ROLE_CALENDAR, main(Intent.CATEGORY_APP_CALENDAR))
+        mark(Categories.ROLE_MAPS, main(Intent.CATEGORY_APP_MAPS))
+        mark(Categories.ROLE_CALCULATOR, main(Intent.CATEGORY_APP_CALCULATOR))
+        mark(Categories.ROLE_MARKET, main(Intent.CATEGORY_APP_MARKET))
+        // Named in full: these three came in later Androids than KuePhone's oldest (8).
+        mark(Categories.ROLE_FILES, main("android.intent.category.APP_FILES"))
+        mark(Categories.ROLE_WEATHER, main("android.intent.category.APP_WEATHER"))
+        mark(Categories.ROLE_FITNESS, main("android.intent.category.APP_FITNESS"))
+        mark(Categories.ROLE_DIAL, Intent(Intent.ACTION_DIAL, Uri.parse("tel:123")))
+        mark(Categories.ROLE_SMS, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:123")))
+        mark(Categories.ROLE_EMAIL, Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:a@example.com")))
+        mark(Categories.ROLE_CAMERA, Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
+        mark(Categories.ROLE_MAPS, view("geo:0,0?q=London"))
+        mark(Categories.ROLE_AUDIO, view("content://kue/a", "audio/*"))
+        mark(Categories.ROLE_VIDEO, view("content://kue/v", "video/*"))
+        mark(Categories.ROLE_IMAGE, view("content://kue/i", "image/*"))
+        mark(Categories.ROLE_PDF, view("content://kue/d", "application/pdf"))
+        return out
     }
 
     /** The icon for [key] (an app, or a web shortcut), drawn at [px] across and kept. Call off the main thread. */

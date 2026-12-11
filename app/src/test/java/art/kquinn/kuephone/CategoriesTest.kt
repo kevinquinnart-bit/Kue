@@ -46,6 +46,81 @@ class CategoriesTest {
     }
 
     @Test
+    fun moreAppsFoundAndWhatThePhoneSaysTheyDo() {
+        assertEquals("Food & Drink", Categories.folderOf(f("Uber Eats", "com.ubercab.eats")))
+        assertEquals("Google", Categories.folderOf(f("Google Play Store", "com.android.vending")))
+        assertEquals("Tools", Categories.folderOf(f("SIM Toolkit", "com.android.stk")))
+        assertEquals("Smart Home", Categories.folderOf(f("SmartLife", "com.example.abc")))
+        assertEquals("Travel", Categories.folderOf(f("Trainline", "com.example.abc")))
+        assertEquals("Browsers", Categories.folderOf(f("Chrome", "com.android.chrome", browser = true)))
+        // Nothing in the name or package: what the phone says the app does decides.
+        fun r(vararg roles: String) = Categories.Facts("p/.M", "Qwzx", "com.example.qwzx", roles = roles.toSet())
+        assertEquals("Phone & Messages", Categories.folderOf(r(Categories.ROLE_DIAL)))
+        assertEquals("Music & Video", Categories.folderOf(r(Categories.ROLE_AUDIO)))
+        assertEquals("Photos & Camera", Categories.folderOf(r(Categories.ROLE_CAMERA, Categories.ROLE_PDF)))
+        assertEquals("Office", Categories.folderOf(r(Categories.ROLE_PDF)))
+        assertEquals("Misc", Categories.folderOf(r()))
+        // A rule's answer isn't changed by what the phone says.
+        assertEquals("AI", Categories.folderOf(Categories.Facts("c/.M", "Claude", "com.anthropic.claude", roles = setOf(Categories.ROLE_PDF))))
+    }
+
+    @Test
+    fun kevinsOwnChoiceWins() {
+        try {
+            Categories.chosen = mapOf("com.example.qwzx" to "Tools", "com.whatsapp" to "Social Media")
+            assertEquals("Tools", Categories.folderOf(f("Qwzx", "com.example.qwzx")))
+            assertEquals("Social Media", Categories.folderOf(f("WhatsApp", "com.whatsapp")))
+        } finally {
+            Categories.chosen = emptyMap()
+        }
+    }
+
+    @Test
+    fun theTwoPhoneFoldersBecomeOneAndChromeGoesToItsFolder() {
+        val l = Layout(
+            home = listOf(FolderItem("b", "Browsers", listOf("firefox")), AppItem("x")),
+            dock = listOf(FolderItem("pc", "Phone & Contacts", listOf("chrome", "dialer", "msgs", "contacts")), AppItem("cam"), FolderItem("pm", "Phone & Messages", listOf("orca", "tg", "wa", "cv"))),
+        )
+        val one = Categories.mergePhone(l)
+        assertEquals(2, one.dock.size)
+        val phone = one.dock[0] as FolderItem
+        assertEquals("Phone & Messages", phone.name)
+        assertEquals(listOf("chrome", "dialer", "msgs", "contacts", "orca", "tg", "wa", "cv"), phone.apps)
+        val moved = Categories.refile(one, listOf("chrome" to "Browsers"), card = false) { "new" }
+        assertEquals(listOf("dialer", "msgs", "contacts", "orca", "tg", "wa", "cv"), moved.folder("pc")!!.apps)
+        assertEquals(listOf("firefox", "chrome"), moved.folder("b")!!.apps)
+        assertEquals(1, moved.keys().count { it == "chrome" })
+    }
+
+    @Test
+    fun miscAppsGoToTheirFoldersOrSitAlone() {
+        val l = Layout(home = listOf(FolderItem("m", "Misc", listOf("a", "b", "c", "d", "e")), FolderItem("t", "Tools", listOf("t1", "t2"))))
+        var n = 0
+        val out = Categories.refile(l, listOf("a" to "Tools", "b" to "Travel", "c" to "Travel", "d" to "News"), card = false) { "n" + n++ }
+        assertEquals(listOf("t1", "t2", "a"), out.folder("t")!!.apps)
+        val travel = out.home.filterIsInstance<FolderItem>().first { it.name == "Travel" }
+        assertEquals(listOf("b", "c"), travel.apps)
+        assertTrue(out.home.contains(AppItem("d")))
+        // Misc is down to one app, so it is that app on its own.
+        assertTrue(out.home.contains(AppItem("e")))
+        assertEquals(setOf("a", "b", "c", "d", "e", "t1", "t2"), out.keys())
+    }
+
+    @Test
+    fun filingANewAppMakesItsFolderWhereItWas() {
+        val l = Layout(home = listOf(AppItem("x"), FolderItem("t", "Tools", listOf("t1", "t2"))), spots = mapOf("app:x" to Spot(0, 3, 2)))
+        val inTools = Categories.file(l, "x", "Tools", "f", card = false)
+        assertEquals(listOf("t1", "t2", "x"), inTools.folder("t")!!.apps)
+        val made = Categories.file(l, "x", "Travel", "f", card = false)
+        val travel = made.folder("f")!!
+        assertEquals("Travel", travel.name)
+        assertEquals(listOf("x"), travel.apps)
+        assertEquals(Spot(0, 3, 2), made.spots["f"])
+        // A folder made for one app stays a folder when tidied.
+        assertEquals(travel, made.tidyFolders().folder("f"))
+    }
+
+    @Test
     fun aLoneAppSitsOnItsOwnAndTheDockIsKept() {
         var n = 0
         val apps = listOf(
