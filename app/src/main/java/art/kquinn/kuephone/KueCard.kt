@@ -77,7 +77,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v19, 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v20, 11 December 2026: calendar read again as soon as it changes; v19 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -306,7 +306,10 @@ object KueCard {
             if (allowed && sm != null && sensor != null) sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
             onDispose { sm?.unregisterListener(l) }
         }
-        val events by produceState(emptyList<Feed.Found>(), Nav.resumes, minute / 15) {
+        // Read again at once when the phone's calendar changes or a calendar is switched on or off (Kevin, 11 December
+        // 2026: "DELETED, NEED TO REFRESH"), as well as every 15 minutes.
+        LaunchedEffect(Unit) { Feed.watchCalendar(context) }
+        val events by produceState(emptyList<Feed.Found>(), Nav.resumes, minute / 15, Feed.calendarChanges, Phone.hiddenCalendars, Phone.shownCalendars) {
             value = withContext(Dispatchers.IO) { Feed.nextEvents(context, 2) }
         }
         // Fitted to what it shows (Kevin, 10 December 2026: "more compact"; "always default to fit to content"): the

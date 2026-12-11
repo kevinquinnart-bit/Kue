@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -56,7 +57,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The feed (v8, 11 December 2026: calendars not active on the phone left out; v7 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
+ * The feed (v9, 11 December 2026: reads the calendar again as soon as it changes; calendars not active on the phone left out; v7 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
  * the order the person chose: widgets, the calendar, to do, sticky notes, most used apps, recently opened apps and
  * screen time. Edit feed (top right) switches cards on and off and changes their order.
  */
@@ -223,6 +224,28 @@ object Feed {
         out
     }.getOrElse { Report.note("calendars: " + it.message); emptyList() }
 
+    /**
+     * Counts each change to the phone's calendar store (an entry or calendar added, changed or removed, a sync), so the
+     * Kue card and the feed read it again at once (Kevin, 11 December 2026: a calendar "DELETED, NEED TO REFRESH").
+     */
+    var calendarChanges by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+    private var watching = false
+
+    /** Starts watching the phone's calendar store, once (when calendar reading is allowed). */
+    fun watchCalendar(context: Context) {
+        if (watching || !calendarAllowed(context)) return
+        runCatching {
+            context.applicationContext.contentResolver.registerContentObserver(
+                CalendarContract.CONTENT_URI, true,
+                object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+                    override fun onChange(selfChange: Boolean) { calendarChanges++ }
+                },
+            )
+            watching = true
+        }.onFailure { Report.note("calendar watch: " + it.message) }
+    }
+
     /** Why the calendar last couldn't be read ("" when it could), shown on the Kue card. */
     var calendarProblem by androidx.compose.runtime.mutableStateOf("")
         private set
@@ -296,7 +319,8 @@ object Feed {
     private fun CalendarCard() {
         val context = LocalContext.current
         val allowed = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
-        val events by produceState<List<Event>?>(null, allowed, Nav.resumes) {
+        LaunchedEffect(allowed) { watchCalendar(context) }
+        val events by produceState<List<Event>?>(null, allowed, Nav.resumes, calendarChanges, Phone.hiddenCalendars, Phone.shownCalendars) {
             value = if (!allowed) emptyList() else withContext(Dispatchers.IO) { events(context) }
         }
         Card("Calendar") {
