@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v17, 11 December 2026: search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v18, 11 December 2026: most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -135,6 +135,9 @@ object Phone {
         private set
     /** Apps in a row of the Kue card before the next row starts (each row swipes sideways). */
     var cardPerRow by mutableIntStateOf(8)
+        private set
+    /** How many of the most used apps and folders go first in the Kue card's rows (0: none, kept as placed). */
+    var cardMostUsed by mutableIntStateOf(4)
         private set
     /** The phone's status line at the top of the Kue card (off: the battery as a ring beside the time). */
     var cardStatus by mutableStateOf(true)
@@ -330,6 +333,7 @@ object Phone {
         cardCamera = p.getBoolean("cardCamera", true)
         cardHourDetail = p.getBoolean("cardHourDetail", false)
         cardPerRow = p.getInt("cardPerRow", 8).coerceIn(4, 12)
+        cardMostUsed = p.getInt("cardMostUsed", 4).coerceIn(0, 8)
         cardStatus = p.getBoolean("cardStatus", true)
         hiddenCalendars = p.getStringSet("hiddenCalendars", emptySet())!!.toSet()
         shownCalendars = p.getStringSet("shownCalendars", emptySet())!!.toSet()
@@ -445,6 +449,7 @@ object Phone {
     }
     fun chooseSearchAtBottom(on: Boolean) { searchAtBottom = on; save { putBoolean("searchAtBottom", on) } }
     fun chooseCardPerRow(n: Int) { cardPerRow = n.coerceIn(4, 12); save { putInt("cardPerRow", cardPerRow) } }
+    fun chooseCardMostUsed(n: Int) { cardMostUsed = n.coerceIn(0, 8); save { putInt("cardMostUsed", cardMostUsed) } }
     fun chooseCardApps(on: Boolean) { cardApps = on; save { putBoolean("cardApps", on) } }
     fun chooseCardAppRows(n: Int) { cardAppRows = n.coerceIn(1, 2); save { putInt("cardAppRows", cardAppRows) } }
     fun chooseCardAppSize(n: Int) { cardAppSize = n.coerceIn(0, 2); save { putInt("cardAppSize", cardAppSize) } }

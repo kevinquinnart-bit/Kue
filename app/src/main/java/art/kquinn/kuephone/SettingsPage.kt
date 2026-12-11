@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v19, 11 December 2026: search bar at the foot). */
+/** Settings: the same eight groups in the same order as every Kue app (v20, 11 December 2026: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -180,6 +180,7 @@ object SettingsPage {
                         if (Phone.cardApps) {
                             KueSettings.Stepper("Rows of apps", Phone.cardAppRows, 1, 2, look) { Phone.chooseCardAppRows(it) }
                             KueSettings.Stepper("Apps in a row (swipe along)", Phone.cardPerRow, 4, 12, look) { Phone.chooseCardPerRow(it) }
+                            KueSettings.Stepper("Most used first (0 = off)", Phone.cardMostUsed, 0, 8, look) { Phone.chooseCardMostUsed(it) }
                             KueSettings.Choices("App size in the card", listOf("Small", "Medium", "Large"), Phone.cardAppSize, look) { Phone.chooseCardAppSize(it) }
                         }
                         // Which calendars the card reads: every active one Android holds, from every account on the phone.

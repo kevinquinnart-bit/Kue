@@ -77,7 +77,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v20, 11 December 2026: calendar read again as soon as it changes; v19 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v21, 11 December 2026: most used first in its rows; calendar read again as soon as it changes; v19 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -453,7 +453,14 @@ object KueCard {
     @Composable
     private fun AppRows(modifier: Modifier) {
         val layout = Store.layout
-        val items = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
+        val placed = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
+        // The most used first (Kevin, 11 December 2026: "setting to show 4 most used 1st"); a folder counts its apps'
+        // opens. Only the order shown: the rest stay as placed, and nothing moves underneath.
+        val items = if (Phone.cardMostUsed <= 0) placed else {
+            fun uses(i: Item) = i.keysIn().sumOf { Phone.usesOf(it) }
+            val top = placed.filter { uses(it) > 0 }.sortedByDescending { uses(it) }.take(Phone.cardMostUsed)
+            top + placed.filter { it !in top }
+        }
         val chosen = intArrayOf(44, 52, 62)[Phone.cardAppSize]
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         Column(
