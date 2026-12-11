@@ -77,7 +77,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v21, 11 December 2026: most used first in its rows; calendar read again as soon as it changes; v19 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
+ * The Kue card (v22, 11 December 2026: no edge line; status line only when the phone's own bar is off; one long row of apps
+ * while the player strip shows. v21: most used first in its rows; calendar read again as soon as it changes; v19 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
  * time and date and the weather; then the next events; then steps and the extras chosen in Settings.
@@ -322,8 +323,9 @@ object KueCard {
                 Modifier.fillMaxWidth().then(if (fill) Modifier.fillMaxHeight() else Modifier)
                     .clip(RoundedCornerShape(20.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.85f)))
                     // The whole card takes a dropped app or folder while it holds apps (Kevin, 10 December 2026: "can't drag
-                    // drop icon", let go over the card's top part with the keyboard over its rows); outlined while dragging.
-                    .border(if (Phone.cardApps && Drags.now != null) 2.dp else 1.dp, if (Phone.cardApps && Drags.now != null) K.Accent else K.Edge, RoundedCornerShape(20.dp))
+                    // drop icon", let go over the card's top part with the keyboard over its rows); outlined only while
+                    // dragging. No edge line otherwise (Kevin, 11 December 2026: "remove all borders").
+                    .then(if (Phone.cardApps && Drags.now != null) Modifier.border(2.dp, K.Accent, RoundedCornerShape(20.dp)) else Modifier)
                     .onGloballyPositioned { if (Phone.cardApps) Drags.cardArea = it.boundsInRoot() }
                     .onSizeChanged { if (!fill) onContentHeight(with(density) { it.height.toDp().value.roundToInt() }) },
             ) {
@@ -333,14 +335,18 @@ object KueCard {
                 // diary delete").
                 Column(
                     holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.weight(1f).clipToBounds() else Modifier)
-                        .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = if (fill) 4.dp else 10.dp),
+                        // A clear gap above the rows of apps, so their counts don't sit on the steps line (Kevin, 11 December
+                        // 2026: "all squashed").
+                        .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     // The battery at the top left, bigger (Kevin, 10 December 2026: "leave the battery on top left but bigger").
                     // The phone's status line, as at the top of the screen (Kevin, 10 December 2026: "replicate the top status
                     // bar"): apps with notifications, Bluetooth, Wi-Fi, mobile signal, battery. Switched off in Settings, the
                     // battery shows as a ring beside the time instead.
-                    if (Phone.cardStatus) StatusLine(minute)
+                    // Only when the phone's own status bar is off (Kevin, 11 December 2026: "these shouldn't show when top bar
+                    // on phone is" showing): with the bar showing they were there twice.
+                    if (Phone.cardStatus && !Phone.statusBar) StatusLine(minute)
                     // Time and date; the weather now, bigger (Kevin: "make the weather details bigger").
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(
@@ -429,7 +435,7 @@ object KueCard {
                         } else Spacer(Modifier.weight(1f))
                         if (Phone.cardCamera) Box(
                             Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(K.Raised)
-                                .border(1.dp, K.Edge, androidx.compose.foundation.shape.CircleShape).cardTap("Camera") { openCamera(context) },
+                                .cardTap("Camera") { openCamera(context) },
                             contentAlignment = Alignment.Center,
                         ) { KueSettings.Icon(CAMERA, 24.dp, K.Ink, 2f) }
                     }
@@ -441,7 +447,7 @@ object KueCard {
                     if (extras.isNotEmpty()) Words(extras.joinToString("   "), 11, K.Soft)
                     if (weather != null) Words("Weather: $source", 9, K.Soft)
                 }
-                if (Phone.cardApps) AppRows(Modifier)
+                if (Phone.cardApps) AppRows(Modifier, fill)
             }
         }
     }
@@ -451,7 +457,7 @@ object KueCard {
      * December 2026: "like in music you can swipe left right on row"). They are shared out over the rows in order.
      */
     @Composable
-    private fun AppRows(modifier: Modifier) {
+    private fun AppRows(modifier: Modifier, fill: Boolean = false) {
         val layout = Store.layout
         val placed = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
         // The most used first (Kevin, 11 December 2026: "setting to show 4 most used 1st"); a folder counts its apps'
@@ -477,8 +483,12 @@ object KueCard {
             }
             // Each row takes up to "apps in a row" (8 to start; Kevin, 10 December 2026: "allow up to 7/8, lateral scroll"),
             // then the next row; with more apps than the rows hold at that, the rows share them out.
-            val per = maxOf(Phone.cardPerRow, (items.size + Phone.cardAppRows - 1) / Phone.cardAppRows)
-            val rows = ((items.size + per - 1) / per).coerceIn(1, Phone.cardAppRows)
+            // While the player strip shows under the pages, the card running its page has one long row holding every
+            // app and folder, swiped sideways, so nothing above it is squashed (Kevin, 11 December 2026: "with mini player
+            // on just one long row"). The second row comes back when the strip goes.
+            val most = if (fill && Media.stripShowing) 1 else Phone.cardAppRows
+            val per = if (most == 1) items.size else maxOf(Phone.cardPerRow, (items.size + most - 1) / most)
+            val rows = ((items.size + per - 1) / per).coerceIn(1, most)
             // Icons always at the size chosen; the rows keep their own height and the card's top part gives way.
             val icon = chosen
             for (r in 0 until rows) {

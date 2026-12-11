@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v14, 11 December 2026: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v15, 11 December 2026: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -134,11 +134,10 @@ class MainActivity : ComponentActivity() {
                         Report.note("new app " + packageName + ": " + KueCard.whereIs(e.key))
                         // Kevin, 10 December 2026: "Upon installation of new app give the category and have the user accept
                         // it change. Where it should be filed". Several at once wait their turn.
+                        // Kept until KuePhone is showing: asked at once if it is, else when it comes back (onResume).
                         if (Phone.askNewApps && !Phone.layoutLocked) {
-                            Nav.sheet = when (val open = Nav.sheet) {
-                                is Sheet.FileApp -> if (open.key == e.key || e.key in open.queue) open else open.copy(queue = open.queue + e.key)
-                                else -> Sheet.FileApp(e.key)
-                            }
+                            if (e.key !in Nav.toFile) Nav.toFile = Nav.toFile + e.key
+                            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) Nav.askToFile()
                         }
                     }
                 }
@@ -318,6 +317,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Nav.isHome = isDefaultHome(this)
         Nav.resumes++
+        // New apps put on while KuePhone was behind: asked now, after the Home press that brought it back (which closes
+        // whatever was open) has been dealt with.
+        Nav.askToFile()
         readWallpaperColour()
         applyWindow()
         // The daily wallpaper: Daily.run changes it at most once a day.

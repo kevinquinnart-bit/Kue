@@ -108,7 +108,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v19, 11 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -129,6 +129,24 @@ object Nav {
     var goToPage by mutableStateOf<Int?>(null)
     /** The widget whose size is being changed with handles, or null. */
     var resizing by mutableStateOf<Int?>(null)
+
+    /**
+     * New apps still to be asked about ("Where should X go?"). An app is put on from another app (the Play Store), so the
+     * question used to be set while KuePhone was behind, and the Home press that brings KuePhone back closed it before it
+     * was seen (Kevin, 11 December 2026: "New app suggest folder"). They now wait here and are asked when KuePhone shows.
+     */
+    var toFile by mutableStateOf<List<String>>(emptyList())
+
+    /** Asks about the new apps waiting, after anything already being asked. */
+    fun askToFile() {
+        val q = toFile
+        if (q.isEmpty()) return
+        toFile = emptyList()
+        sheet = when (val open = sheet) {
+            is Sheet.FileApp -> open.copy(queue = open.queue + q.filter { it != open.key && it !in open.queue })
+            else -> Sheet.FileApp(q[0], q.drop(1))
+        }
+    }
 
     /** Whether anything is open over the home screen. */
     val anythingOpen: Boolean get() = drawer || settings || sheet != null || resizing != null

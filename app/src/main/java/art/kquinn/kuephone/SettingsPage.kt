@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v20, 11 December 2026: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v21, 11 December 2026: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -185,7 +185,7 @@ object SettingsPage {
                         }
                         // Which calendars the card reads: every active one Android holds, from every account on the phone.
                         Feed.CalendarChoices(look)
-                        KueSettings.Toggle("Status line", "The phone's status at the top of the card: apps with notifications, Bluetooth, Wi-Fi, signal, battery. Off: the battery as a ring beside the time.", Phone.cardStatus, look) { Phone.chooseCard("status", it) }
+                        KueSettings.Toggle("Status line", "The phone's status at the top of the card, shown when the phone's own status bar is off. Off: the battery as a ring beside the time.", Phone.cardStatus, look) { Phone.chooseCard("status", it) }
                         KueSettings.Toggle("Camera button", "Opens the camera from the card.", Phone.cardCamera, look) { Phone.chooseCard("camera", it) }
                         KueSettings.Toggle("Hour by hour", "The next six hours: weather, temperature, chance of rain and wind.", Phone.cardHours, look) { Phone.chooseCard("hours", it) }
                         KueSettings.Toggle("Next events", "From your calendar, today and tomorrow.", Phone.cardEvents, look) { Phone.chooseCard("events", it) }

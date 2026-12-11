@@ -23,7 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Notifications for the home screen (v2, 9 December 2026): the counts on icons, each app's notifications in its hold
+ * Notifications for the home screen (v3, 11 December 2026: Media.stripShowing; v2, 9 December 2026): the counts on icons, each app's notifications in its hold
  * menu (open or clear them there, as Niagara does), and what is playing for the strip above the dock. Android runs it
  * only once the person has allowed KuePhone "notification access". Nothing is kept or sent anywhere.
  */
@@ -126,6 +126,9 @@ object Media {
         private set
     var playing by mutableStateOf(false)
         private set
+
+    /** Whether the player strip shows on the home screen (something playing, and the strip switched on). */
+    val stripShowing: Boolean get() = Phone.mediaStrip && controller != null && title.isNotEmpty()
 
     private var started = false
     private val main = Handler(Looper.getMainLooper())

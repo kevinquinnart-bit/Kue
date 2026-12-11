@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v14, 11 December 2026). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v15, 11 December 2026: an app's hold menu offers the folder it fits; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -331,6 +331,17 @@ object Sheets {
                 }
                 tiles += Tile(KueSettings.Icons.INFO, "App info") { Nav.sheet = null; Apps.details(context, entry) }
                 if (!builtIn) tiles += Tile(KueSettings.Icons.BIN, "Uninstall") { Nav.sheet = null; Apps.uninstall(context, entry) }
+            }
+            // The folder the app fits, first, when it isn't in it yet (Kevin, 11 December 2026: "New app suggest folder").
+            // Tap: in it, and kept there in every later sort. The Folder tile still picks any other.
+            if (entry != null && !locked) {
+                val suggest = remember(s.key, Apps.all, Phone.filedAs) { More.suggestedFolder(s.key) }
+                val inIt = suggest != null && (layout.home + layout.dock).filterIsInstance<FolderItem>()
+                    .any { it.name.trim().equals(suggest, true) && s.key in it.apps }
+                if (suggest != null && !inIt) Button("Put it in $suggest", main = true, modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.SORT_FOLDERS) {
+                    More.fileInto(s.key, suggest, suggest)
+                    Nav.sheet = null
+                }
             }
             Tiles(tiles)
             if (shortcuts.isEmpty() && entry != null && !Nav.isHome) Words("The app's own shortcuts show here once KuePhone is your home screen.", 12, K.Soft)

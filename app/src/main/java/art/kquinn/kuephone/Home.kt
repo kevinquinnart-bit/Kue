@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v24, 11 December 2026: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v25, 11 December 2026: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -253,7 +253,7 @@ object Home {
                     }
                 }
             }
-            if (Phone.mediaStrip && Media.controller != null && Media.title.isNotEmpty()) MediaStrip()
+            if (Media.stripShowing) MediaStrip()
             Dock(layout.dock)
         }
     }
@@ -322,7 +322,7 @@ object Home {
     private fun SearchBar(barH: Dp = 48.dp) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp).height(barH).clip(RoundedCornerShape(24.dp))
-                .background(K.Panel.copy(alpha = Phone.panelAlpha)).border(1.dp, K.Edge, RoundedCornerShape(24.dp))
+                .background(K.Panel.copy(alpha = Phone.panelAlpha))
                 .clickable(role = Role.Button, onClickLabel = "Search") { Drawer.searchFirst = true; Nav.drawer = true }
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -338,7 +338,7 @@ object Home {
     private fun HomeBanner() {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp))
-                .background(K.Panel.copy(alpha = 0.92f)).border(1.dp, K.Edge, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                .background(K.Panel.copy(alpha = 0.92f)).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Words("Make KuePhone your home screen", 14, modifier = Modifier.weight(1f))
@@ -447,7 +447,7 @@ object Home {
         val context = LocalContext.current
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(22.dp))
-                .background(K.Panel.copy(alpha = Phone.panelAlpha)).border(1.dp, K.Edge, RoundedCornerShape(22.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
+                .background(K.Panel.copy(alpha = Phone.panelAlpha)).padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val art = Media.art

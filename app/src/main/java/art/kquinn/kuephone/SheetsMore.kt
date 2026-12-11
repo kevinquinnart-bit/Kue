@@ -43,10 +43,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The newer sheets (v7, 11 December 2026: where an app should go): customising a folder and choosing its apps, an app's pop-up widget, the
+ * The newer sheets (v8, 11 December 2026: the folder an app fits, shared with its hold menu; v7: where an app should go): customising a folder and choosing its apps, an app's pop-up widget, the
  * gestures, sorting every app into folders, and icon packs and shapes.
  */
 object More {
+    /** The folder [key] fits (the one chosen for it before wins), or null when the app isn't known. */
+    fun suggestedFolder(key: String): String? {
+        val entry = Apps.byKey[key] ?: return null
+        val facts = Apps.facts().firstOrNull { it.key == key } ?: Categories.Facts(key, entry.label, entry.pkg)
+        return Categories.folderOf(facts)
+    }
+
+    /** Puts [key] in the folder [kind] (made when there is none) and keeps that choice for every later sort. */
+    fun fileInto(key: String, kind: String, suggest: String) {
+        val entry = Apps.byKey[key] ?: return
+        Phone.fileAs(entry.pkg, kind)
+        val card = Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }
+        Store.update { Categories.file(it, key, kind, Store.newId(), card) }
+        Report.note("filed " + entry.pkg + " in " + kind + if (kind == suggest) " (suggested)" else " (chosen; suggested $suggest)")
+        Ui.say(entry.label + " is in " + kind)
+    }
+
     /** A choice in a list, with a tick when it is the one chosen. */
     @Composable
     fun ChoiceRow(text: String, chosen: Boolean, detail: String = "", picture: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
@@ -295,11 +312,7 @@ object More {
         val layout = Store.layout
         val inFolder = (layout.home + layout.dock).filterIsInstance<FolderItem>().firstOrNull { key in it.apps }
         val put = { kind: String ->
-            Phone.fileAs(entry.pkg, kind)
-            val card = Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }
-            Store.update { Categories.file(it, key, kind, Store.newId(), card) }
-            Report.note("filed " + entry.pkg + " in " + kind + if (kind == suggest) " (suggested)" else " (chosen; suggested $suggest)")
-            Ui.say(entry.label + " is in " + kind)
+            fileInto(key, kind, suggest)
             next()
         }
         Sheets.Frame("Where should " + entry.label + " go?") {
