@@ -33,7 +33,7 @@ class ForecastTest {
     @Test
     fun weatherCodesHaveWords() {
         assertEquals("Light rain", Forecast.describe(61).first)
-        assertEquals("🌙", Forecast.describe(0, day = false).second)
+        assertEquals("moon", Forecast.describe(0, day = false).second)
         assertEquals("Thunder", Forecast.describe(95).first)
         assertNull(Forecast.read("not json", "x", "2026-12-10T07:00", 0L))
     }

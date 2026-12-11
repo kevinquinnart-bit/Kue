@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v26, 11 December 2026: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v27, 11 December 2026: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -98,7 +98,7 @@ object Home {
     val band: Color get() = Color.White.copy(alpha = 0.08f)
 
     /** The one flat line above the dock: page dots and the All apps bar side by side (Kevin: "make flat"). */
-    private val DOTS = 22.dp
+    private val DOTS = 20.dp
 
     @Composable
     fun Screen() {
@@ -139,7 +139,11 @@ object Home {
                 // Every page is one grid of rows by columns (the rows share the page's height). On the first page the
                 // search bar, and the "make KuePhone your home screen" banner, each take the top row.
                 val gridH = pageH - 16.dp
-                val rows = if (Phone.rows > 0) Phone.rows else (gridH / (cellHeight() + ROW_GAP)).toInt().coerceAtLeast(3)
+                // Icons on the pages the same size as the Kue card's (Kevin, 11 December 2026: "should be same size as home
+                // icons"): a page holds the rows chosen, or fewer when that many can't fit icons of that size.
+                val labelRoom = if (Phone.labels) Phone.labelSp * 1.45f * LocalDensity.current.fontScale else 0f
+                val fitRows = (gridH / (KueCard.iconDp + 7f + labelRoom).dp).toInt().coerceAtLeast(3)
+                val rows = if (Phone.rows > 0) minOf(Phone.rows, fitRows) else (gridH / (cellHeight() + ROW_GAP)).toInt().coerceAtLeast(3)
                 val rowH = gridH / rows
                 val cellW = (maxWidth - side * 2) / columns
                 val foot = Phone.homeSearchBar && Phone.searchAtBottom
@@ -407,7 +411,7 @@ object Home {
             layout.home.forEachIndexed { i, item ->
                 val s = layout.spots[item.id]
                 if (s != null && s.page == p) key(item.id) {
-                    Cell(item, Zone.HOME, i, Phone.labels, Modifier.offset(x = cellW * s.col, y = rowH * s.row).size(cellW, rowH), fitHeight = rowH, fitWidth = cellW, spot = s)
+                    Cell(item, Zone.HOME, i, Phone.labels, Modifier.offset(x = cellW * s.col, y = rowH * s.row).size(cellW, rowH), iconDp = KueCard.iconDp, fitHeight = rowH, fitWidth = cellW, spot = s)
                 }
             }
             for (r in 0 until g.rows) for (c in 0 until g.cols) if (occ.free(p, r, c)) key("slot:$p:$r:$c") {
@@ -501,10 +505,11 @@ object Home {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 6.dp).clip(RoundedCornerShape(26.dp))
+                // Shallower (Kevin, 11 December 2026: "reduce height", marked from the search bar down to the phone's buttons).
+                Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 0.dp, bottom = 2.dp).clip(RoundedCornerShape(26.dp))
                     .background(strip).then(if (Phone.dockStyle == 1 || Phone.dockStyle == 3) Modifier else Modifier.border(1.dp, K.Edge.copy(alpha = 0.35f), RoundedCornerShape(26.dp)))
-                    .heightIn(min = (iconDp + 20).dp)
-                    .onGloballyPositioned { Drags.dockArea = it.boundsInRoot() }.padding(vertical = 10.dp),
+                    .heightIn(min = (iconDp + 8).dp)
+                    .onGloballyPositioned { Drags.dockArea = it.boundsInRoot() }.padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // Widgets put in the dock bar sit above its apps.

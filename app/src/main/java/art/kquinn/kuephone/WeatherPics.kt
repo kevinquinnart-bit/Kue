@@ -1,0 +1,122 @@
+package art.kquinn.kuephone
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Dp
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * KuePhone's own weather pictures (v1, 11 December 2026), drawn rather than stock emoji (Kevin, 26 November 2026: "never
+ * use stock emojis in apps I build. They will always be bespoke"). Names come from [Forecast.describe]: sun, moon,
+ * sun-cloud, moon-cloud, cloud, fog, drizzle, rain, snow, thunder. Also a rain drop and a footprint for the Kue card.
+ */
+object WeatherPics {
+    private val SUN = Color(0xFFFFD23F)
+    private val CLOUD = Color(0xFFDDE4F0)
+    private val CLOUD_DARK = Color(0xFFB9C2D3)
+    private val RAIN = Color(0xFF5CCEFF)
+
+    @Composable
+    fun Pic(kind: String, size: Dp) {
+        Canvas(Modifier.size(size)) {
+            val u = this.size.minDimension
+            when (kind) {
+                "sun" -> sun(Offset(u * 0.5f, u * 0.5f), u * 0.22f, u * 0.12f)
+                "moon" -> moon(Offset(u * 0.5f, u * 0.5f), u * 0.34f)
+                "sun-cloud" -> { sun(Offset(u * 0.36f, u * 0.36f), u * 0.16f, u * 0.08f); cloud(u, 0.12f, CLOUD) }
+                "moon-cloud" -> { moon(Offset(u * 0.38f, u * 0.36f), u * 0.24f); cloud(u, 0.12f, CLOUD) }
+                "fog" -> for (i in 0..2) {
+                    val y = u * (0.32f + i * 0.18f)
+                    drawLine(CLOUD, Offset(u * (0.14f + i * 0.04f), y), Offset(u * (0.86f - i * 0.04f), y), u * 0.08f, StrokeCap.Round)
+                }
+                "drizzle" -> { cloud(u, -0.08f, CLOUD); drops(u, 2) }
+                "rain" -> { cloud(u, -0.08f, CLOUD_DARK); drops(u, 3) }
+                "snow" -> {
+                    cloud(u, -0.08f, CLOUD)
+                    for (i in 0..2) drawCircle(Color.White, u * 0.05f, Offset(u * (0.32f + i * 0.18f), u * (0.8f + (i % 2) * 0.08f)))
+                }
+                "thunder" -> {
+                    cloud(u, -0.1f, CLOUD_DARK)
+                    val bolt = Path().apply {
+                        moveTo(u * 0.54f, u * 0.56f); lineTo(u * 0.4f, u * 0.78f); lineTo(u * 0.52f, u * 0.78f)
+                        lineTo(u * 0.44f, u * 0.98f); lineTo(u * 0.66f, u * 0.7f); lineTo(u * 0.54f, u * 0.7f); close()
+                    }
+                    drawPath(bolt, SUN)
+                }
+                else -> cloud(u, 0f, CLOUD)
+            }
+        }
+    }
+
+    /** A rain drop, for chance of rain. */
+    @Composable
+    fun Drop(size: Dp, colour: Color = RAIN) {
+        Canvas(Modifier.size(size)) {
+            val u = this.size.minDimension
+            val p = Path().apply {
+                moveTo(u * 0.5f, u * 0.06f)
+                cubicTo(u * 0.5f, u * 0.06f, u * 0.16f, u * 0.5f, u * 0.16f, u * 0.64f)
+                cubicTo(u * 0.16f, u * 0.84f, u * 0.32f, u * 0.96f, u * 0.5f, u * 0.96f)
+                cubicTo(u * 0.68f, u * 0.96f, u * 0.84f, u * 0.84f, u * 0.84f, u * 0.64f)
+                cubicTo(u * 0.84f, u * 0.5f, u * 0.5f, u * 0.06f, u * 0.5f, u * 0.06f)
+                close()
+            }
+            drawPath(p, colour)
+        }
+    }
+
+    /** A footprint, for steps. */
+    @Composable
+    fun Foot(size: Dp, colour: Color) {
+        Canvas(Modifier.size(size)) {
+            val u = this.size.minDimension
+            drawOval(colour, Offset(u * 0.3f, u * 0.08f), Size(u * 0.4f, u * 0.56f))
+            drawOval(colour, Offset(u * 0.34f, u * 0.68f), Size(u * 0.32f, u * 0.26f))
+        }
+    }
+
+    private fun DrawScope.sun(c: Offset, r: Float, ray: Float) {
+        drawCircle(SUN, r, c)
+        for (i in 0 until 8) {
+            val a = Math.toRadians(i * 45.0)
+            val from = Offset(c.x + (r * 1.35f) * cos(a).toFloat(), c.y + (r * 1.35f) * sin(a).toFloat())
+            val to = Offset(c.x + (r * 1.35f + ray) * cos(a).toFloat(), c.y + (r * 1.35f + ray) * sin(a).toFloat())
+            drawLine(SUN, from, to, r * 0.28f, StrokeCap.Round)
+        }
+    }
+
+    private fun DrawScope.moon(c: Offset, r: Float) {
+        val whole = Path().apply { addOval(Rect(c, r)) }
+        val bite = Path().apply { addOval(Rect(Offset(c.x + r * 0.55f, c.y - r * 0.35f), r * 0.85f)) }
+        drawPath(Path.combine(PathOperation.Difference, whole, bite), SUN)
+    }
+
+    /** A cloud across the lower part; [lift] moves it up (minus) or down, as a share of the size. */
+    private fun DrawScope.cloud(u: Float, lift: Float, colour: Color) {
+        val y = u * lift
+        val p = Path().apply {
+            addOval(Rect(Offset(u * 0.36f, u * 0.6f + y), u * 0.17f))
+            addOval(Rect(Offset(u * 0.56f, u * 0.52f + y), u * 0.22f))
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(u * 0.14f, u * 0.6f + y, u * 0.88f, u * 0.8f + y), u * 0.1f, u * 0.1f))
+        }
+        drawPath(p, colour)
+    }
+
+    private fun DrawScope.drops(u: Float, n: Int) {
+        for (i in 0 until n) {
+            val x = u * (0.34f + i * (0.32f / (n - 1).coerceAtLeast(1)))
+            drawLine(RAIN, Offset(x, u * 0.78f), Offset(x - u * 0.06f, u * 0.94f), u * 0.07f, StrokeCap.Round)
+        }
+    }
+}

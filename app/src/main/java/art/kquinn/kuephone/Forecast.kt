@@ -3,7 +3,7 @@ package art.kquinn.kuephone
 import org.json.JSONObject
 
 /**
- * The Kue card's weather, read from Open-Meteo's answer (v3, 10 December 2026: hour by hour, with rain and wind). Pure Kotlin, so it is tested without a
+ * The Kue card's weather, read from Open-Meteo's answer (v4, 11 December 2026: drawn pictures, no emoji; v3: hour by hour, with rain and wind). Pure Kotlin, so it is tested without a
  * phone. Codes and names from Open-Meteo's own table of WMO weather codes.
  */
 object Forecast {
@@ -15,25 +15,28 @@ object Forecast {
         val hours: List<Hour> = emptyList(),
     )
 
-    /** What a WMO weather code means, in words and as a picture (Open-Meteo's table). */
+    /**
+     * What a WMO weather code means, in words and as the name of the drawn picture (Open-Meteo's table). The pictures are
+     * KuePhone's own ([WeatherPics]), never stock emoji (Kevin, 26 November 2026: "never use stock emojis in apps I build").
+     */
     fun describe(code: Int, day: Boolean = true): Pair<String, String> = when (code) {
-        0 -> (if (day) "Clear" else "Clear") to (if (day) "☀️" else "🌙")
-        1 -> "Mainly clear" to (if (day) "🌤️" else "🌙")
-        2 -> "Partly cloudy" to (if (day) "⛅" else "☁️")
-        3 -> "Overcast" to "☁️"
-        45, 48 -> "Fog" to "🌫️"
-        51, 53, 55 -> "Drizzle" to "🌦️"
-        56, 57 -> "Freezing drizzle" to "🌧️"
-        61 -> "Light rain" to "🌧️"
-        63 -> "Rain" to "🌧️"
-        65 -> "Heavy rain" to "🌧️"
-        66, 67 -> "Freezing rain" to "🌧️"
-        71, 73, 75, 77 -> "Snow" to "🌨️"
-        80, 81 -> "Showers" to "🌦️"
-        82 -> "Heavy showers" to "⛈️"
-        85, 86 -> "Snow showers" to "🌨️"
-        95, 96, 97, 99 -> "Thunder" to "⛈️"
-        else -> "Weather" to "🌡️"
+        0 -> "Clear" to (if (day) "sun" else "moon")
+        1 -> "Mainly clear" to (if (day) "sun-cloud" else "moon-cloud")
+        2 -> "Partly cloudy" to (if (day) "sun-cloud" else "moon-cloud")
+        3 -> "Overcast" to "cloud"
+        45, 48 -> "Fog" to "fog"
+        51, 53, 55 -> "Drizzle" to "drizzle"
+        56, 57 -> "Freezing drizzle" to "drizzle"
+        61 -> "Light rain" to "rain"
+        63 -> "Rain" to "rain"
+        65 -> "Heavy rain" to "rain"
+        66, 67 -> "Freezing rain" to "rain"
+        71, 73, 75, 77 -> "Snow" to "snow"
+        80, 81 -> "Showers" to "drizzle"
+        82 -> "Heavy showers" to "rain"
+        85, 86 -> "Snow showers" to "snow"
+        95, 96, 97, 99 -> "Thunder" to "thunder"
+        else -> "Weather" to "cloud"
     }
 
     /** The forecast's answer read into [Weather] (pure, so it is tested). [nowHour] is "yyyy-MM-ddTHH:00" there. */

@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v20, 11 December 2026: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v21, 11 December 2026: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -132,6 +132,9 @@ object Phone {
         private set
     /** The hours' chance of rain and wind shown (else behind the "Rain and wind" tab). */
     var cardHourDetail by mutableStateOf(false)
+        private set
+    /** The Kue card's 7-day drop-down open (Kevin, 11 December 2026: "dropdown should be daily not hourly"). */
+    var cardDays by mutableStateOf(false)
         private set
     /** Apps in a row of the Kue card before the next row starts (each row swipes sideways). */
     var cardPerRow by mutableIntStateOf(8)
@@ -338,6 +341,7 @@ object Phone {
         cardHours = p.getBoolean("cardHours", true)
         cardCamera = p.getBoolean("cardCamera", true)
         cardHourDetail = p.getBoolean("cardHourDetail", false)
+        cardDays = p.getBoolean("cardDays", false)
         cardPerRow = p.getInt("cardPerRow", 8).coerceIn(4, 12)
         cardMostUsed = p.getInt("cardMostUsed", 4).coerceIn(0, 8)
         cardStatus = p.getBoolean("cardStatus", true)
@@ -474,6 +478,7 @@ object Phone {
             "hours" -> cardHours = on
             "camera" -> cardCamera = on
             "hourDetail" -> cardHourDetail = on
+            "days" -> cardDays = on
             "status" -> cardStatus = on
             "events" -> cardEvents = on
         }
