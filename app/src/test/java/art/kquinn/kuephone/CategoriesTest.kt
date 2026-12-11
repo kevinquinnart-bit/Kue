@@ -161,4 +161,25 @@ class CategoriesTest {
         assertEquals(mapOf("c" to 9), Layout.fromJson(shut.toJson())!!.shutters)
         assertTrue(shut.addWidget(WidgetSlot(9, 100)).removeWidget(9).shutters.isEmpty())
     }
+
+    @Test
+    fun playStoreCategoryPlacesWhatNothingElseDoes() {
+        // Kevin's own: mobile networks to the phone folder.
+        assertEquals("Phone & Messages", Categories.folderOf(f("giffgaff", "com.giffgaff.mobile")))
+        assertEquals("Phone & Messages", Categories.folderOf(f("SMARTY", "uk.co.example.app")))
+        // An app nothing knows: Misc, until its Play Store category is known.
+        val odd = f("Zorblex", "com.zorblex.app")
+        assertEquals("Misc", Categories.folderOf(odd))
+        Categories.store = mapOf("com.zorblex.app" to "FINANCE")
+        assertEquals("Money & Crypto", Categories.folderOf(odd))
+        Categories.store = mapOf("com.zorblex.app" to "GAME_PUZZLE")
+        assertEquals("Games", Categories.folderOf(odd))
+        Categories.store = mapOf("com.zorblex.app" to "LIFESTYLE")
+        assertEquals("Misc", Categories.folderOf(odd))
+        Categories.store = emptyMap()
+        // The Play Store page's own words.
+        assertEquals("SOCIAL", StoreLookup.parse("""<script type="application/ld+json">{"@type":"SoftwareApplication","applicationCategory":"SOCIAL"}</script>"""))
+        assertEquals("TOOLS", StoreLookup.parse("""<a href="/store/apps/category/TOOLS">Tools</a>"""))
+        assertEquals(null, StoreLookup.parse("<html></html>"))
+    }
 }

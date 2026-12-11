@@ -1,7 +1,8 @@
 package art.kquinn.kuephone
 
 /**
- * Sorting every app into folders by kind (v2, 11 December 2026: what the phone itself says each app does, many more
+ * Sorting every app into folders by kind (v3, 11 December 2026: the Play Store's own category for apps nothing else
+ * places; UK mobile networks to Phone & Messages. v2: what the phone itself says each app does, many more
  * known apps, Kevin's own choices kept, and filing one app into its folder). First built 9 December 2026. Kevin: "I'd like all the apps I have installed sorted
  * into categories and then a folder added to screen like that". Folder names follow his Microsoft Launcher folders
  * where they match (News, AI, Google, Sport, Kue, Social Media, Shopping, Music & Video, Developer, Misc).
@@ -24,6 +25,34 @@ object Categories {
 
     /** Folders Kevin chose for apps himself, by package; they win over every rule here. Set by Phone. */
     var chosen: Map<String, String> = emptyMap()
+
+    /** Each app's Play Store category ("SOCIAL"), "" when it isn't on the Play Store. Kept by [StoreLookup]. */
+    var store: Map<String, String> = emptyMap()
+
+    /**
+     * The folder for a Play Store category, or null when it says too little (Lifestyle, Events, Parenting). Used only
+     * for apps no name, package or Android category places, so nothing already placed moves.
+     */
+    fun storeFolder(category: String): String? = when {
+        category.startsWith("GAME") -> "Games"
+        else -> when (category) {
+            "SOCIAL", "DATING" -> "Social Media"
+            "NEWS_AND_MAGAZINES" -> "News"
+            "SPORTS" -> "Sport"
+            "MUSIC_AND_AUDIO", "VIDEO_PLAYERS", "ENTERTAINMENT", "COMICS" -> "Music & Video"
+            "PHOTOGRAPHY", "ART_AND_DESIGN" -> "Photos & Camera"
+            "SHOPPING", "BEAUTY" -> "Shopping"
+            "FOOD_AND_DRINK" -> "Food & Drink"
+            "TRAVEL_AND_LOCAL", "MAPS_AND_NAVIGATION", "AUTO_AND_VEHICLES" -> "Travel"
+            "FINANCE" -> "Money & Crypto"
+            "HEALTH_AND_FITNESS", "MEDICAL" -> "Health & Fitness"
+            "HOUSE_AND_HOME" -> "Smart Home"
+            "COMMUNICATION" -> PHONE
+            "PRODUCTIVITY", "BUSINESS", "EDUCATION", "BOOKS_AND_REFERENCE" -> "Office"
+            "TOOLS", "PERSONALIZATION", "WEATHER", "LIBRARIES_AND_DEMO" -> "Tools"
+            else -> null
+        }
+    }
 
     // What an app can do, as Android reports it (Apps reads these). The order below is how much each one says.
     const val ROLE_MESSAGING = "messaging"
@@ -82,8 +111,14 @@ object Categories {
                 ".dialer", "android.contacts", ".contacts", "messaging", ".mms", "com.whatsapp", "org.thoughtcrime.securesms", "org.telegram",
                 "com.viber", "com.facebook.orca", "com.facebook.mlite", "com.skype", "com.textra", "callvault", "call.recorder", "truecaller",
                 "threema", "com.imo.android", "jp.naver.line", "com.tencent.mm", "im.vector", "chat.simplex", "voicemail",
+                // UK mobile networks (Kevin, 11 December 2026: put Smarty and giffgaff in the phone folder by hand).
+                "giffgaff", "smarty", "uk.co.ee", "com.vodafone", "uk.co.o2", "o2.uk", "three.co.uk", "lebara", "lycamobile",
+                "tescomobile", "voxi", "idmobile", "skymobile", "virginmobile",
             ),
-            listOf("phone", "contacts", "messages", "whatsapp", "signal", "telegram", "viber", "messenger", "dialer", "dialler", "call", "calls", "sms", "voicemail", "truecaller", "callvault"),
+            listOf(
+                "phone", "contacts", "messages", "whatsapp", "signal", "telegram", "viber", "messenger", "dialer", "dialler", "call", "calls",
+                "sms", "voicemail", "truecaller", "callvault", "giffgaff", "smarty", "vodafone", "o2", "ee", "lebara", "lyca", "voxi",
+            ),
         ),
         Rule(
             "AI",
@@ -273,6 +308,8 @@ object Categories {
         // shown ("SmartLife" holds "smartlife"), then what the phone itself says the app does.
         val squashed = app.label.lowercase().filter { it.isLetter() }
         brands.firstOrNull { (b, _) -> squashed.contains(b) }?.let { return it.second }
+        // What its Play Store page says it is (Kevin, 11 December 2026: "check what the apps are for").
+        store[app.pkg]?.let { storeFolder(it) }?.let { return it }
         roleFolders.firstOrNull { (role, _) -> role in app.roles }?.let { return it.second }
         return MISC
     }

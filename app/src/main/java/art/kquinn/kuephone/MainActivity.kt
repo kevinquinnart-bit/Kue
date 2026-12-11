@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v15, 11 December 2026: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v16, 11 December 2026: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -123,6 +123,9 @@ class MainActivity : ComponentActivity() {
         override fun onPackageAdded(packageName: String, user: UserHandle) {
             Apps.forget(packageName)
             reload {
+                // A new app nothing else places is looked up first, so the folder suggested for it is right.
+                val f = Apps.facts().firstOrNull { it.pkg == packageName }
+                if (f != null && Categories.folderOf(f) == Categories.MISC) StoreLookup.look(this@MainActivity, listOf(packageName))
                 // Smart Folders take a new app of their kind first (Kevin's launcher blueprint).
                 if (user == Process.myUserHandle()) {
                     val fresh = Apps.facts().filter { it.pkg == packageName }.map { it.key to Categories.folderOf(it) }
@@ -273,9 +276,13 @@ class MainActivity : ComponentActivity() {
         Guard.asker = ::unlock
         runCatching { getSystemService(LauncherApps::class.java).registerCallback(appsChanged, Handler(Looper.getMainLooper())) }
         lifecycleScope.launch {
+            StoreLookup.restore(this@MainActivity)
             Apps.load(this@MainActivity)
             starterLayout()
             tidyFolders()
+            // Apps the sort leaves in Misc looked up on the Play Store, then moved into their folders (Kevin, 11 December
+            // 2026: "do a thorough job"). Each app is looked up once; later starts only ask about new ones.
+            StoreLookup.sortMisc(this@MainActivity, say = true)
             // KuePhone 0.1.2 sorts every app into folders once by itself (Kevin, 9 December 2026). Undo sort puts it back.
             if (!Phone.sortedOnce()) {
                 Phone.markSortedOnce()
@@ -341,7 +348,7 @@ class MainActivity : ComponentActivity() {
         if (!isChangingConfigurations) Updates.installIfReady(applicationContext)
     }
 
-    private fun reload(then: () -> Unit = {}) {
+    private fun reload(then: suspend () -> Unit = {}) {
         lifecycleScope.launch {
             Apps.load(this@MainActivity)
             then()
