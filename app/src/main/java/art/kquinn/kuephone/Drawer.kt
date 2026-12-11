@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v7, 11 December 2026: sorting reads what each app can do; v6 10 December 2026): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v8, 11 December 2026: drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -372,7 +372,8 @@ object Drawer {
                             items(rows.size, key = { i -> when (val r = rows[i]) { is Entry.Letter -> "l" + r.letter; is Entry.App -> r.entry.key } },
                                 span = { i -> if (rows[i] is Entry.Letter) GridItemSpan(maxLineSpan) else GridItemSpan(1) }) { i ->
                                 when (val r = rows[i]) {
-                                    is Entry.Letter -> KueSettings.GroupLabel(r.letter, K.look, Modifier.padding(start = 10.dp, top = 8.dp, bottom = 2.dp))
+                                    is Entry.Letter -> if (mode == 1) GroupHead(r.letter, groups.firstOrNull { it.first == r.letter }?.second.orEmpty().map { it.key })
+                                        else KueSettings.GroupLabel(r.letter, K.look, Modifier.padding(start = 10.dp, top = 8.dp, bottom = 2.dp))
                                     is Entry.App -> App(r.entry.key, i, list, iconDp) { close() }
                                 }
                             }
@@ -453,6 +454,29 @@ object Drawer {
                 close()
             }
             is Ask.Act.Place -> start(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(a.place))))
+        }
+    }
+
+    /**
+     * A group's heading in All apps by kind: held and dragged, the whole group goes onto the home screen as one folder,
+     * its apps taken from wherever they were (Kevin, 11 December 2026: "Drag + drop full folder").
+     */
+    @Composable
+    private fun GroupHead(name: String, keys: List<String>) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 10.dp, top = 8.dp, bottom = 2.dp).clip(RoundedCornerShape(12.dp))
+                .holdAndDrag(
+                    key = "group:$name",
+                    onTap = {},
+                    onHold = { Ui.say("Hold the heading and drag it onto the home screen to make a folder of these " + keys.size + " apps") },
+                    onDragStart = if (Phone.layoutLocked || keys.isEmpty()) null else { at -> Drags.start(FolderItem(Store.newId(), name, keys), true, at) },
+                    onDrag = { Drags.move(it) },
+                    onDrop = { Drags.drop() },
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.GroupLabel(name, K.look, Modifier.weight(1f).padding(start = 6.dp))
+            Words(keys.size.toString() + " · hold and drag for a folder", 11, K.Soft)
         }
     }
 

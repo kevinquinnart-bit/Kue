@@ -107,7 +107,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v17, 11 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v18, 11 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -297,7 +297,13 @@ object Drags {
         val hidden = cells.values.count { it.spot != null && it.spot.page == Nav.page && !homeArea.contains(it.bounds.center) }
         Report.note("drop at x " + d.at.x.toInt() + " y " + d.at.y.toInt() + ": places known on this page " + seen + " (" + hidden + " of them off the screen)" +
             (if (Phone.cardApps && cardShowing() && cardArea.contains(d.at)) ", over the Kue card" else ""))
+        val was = Store.layout
         dropIt()
+        // From All apps: if apps that were on the home screen came out of their folder but landed nowhere, put it back.
+        if (d.fromDrawer && d.item.keysIn().any { was.contains(it) && !Store.layout.contains(it) }) {
+            Store.update { was }
+            Report.note("drop from All apps landed nowhere: put back as it was")
+        }
         Report.note(
             "drop " + (if (d.item is FolderItem) "folder" else "app") + (if (group > 1) " with $group ticked" else "") + ": from " + before +
                 ", onto " + under + ", showing page " + (if (Nav.onFeed) "feed" else (Nav.page + 1).toString()) + " → " + placeOf(d.item.id),
@@ -324,7 +330,18 @@ object Drags {
             Ui.say(Apps.labelOf(key) + " is out of the folder, next to it on the home screen")
             return
         }
-        val newItem = if (d.fromDrawer) d.item else null
+        // From All apps, an app already on the home screen is moved from where it is (Kevin, 11 December 2026: "Cant drag
+        // and drop from apps list at all now": with every app sorted into folders, a drop of one already there was
+        // refused everywhere, as a second copy). Inside a folder, it comes out of the folder first; a whole group dragged
+        // as a folder takes its apps from wherever they are.
+        var newItem = if (d.fromDrawer) d.item else null
+        when (val n = newItem) {
+            is AppItem -> if (Store.layout.contains(n.key)) {
+                if (Store.layout.where(n.id) != null) newItem = null else Store.update { it.takeOut(n.key) }
+            }
+            is FolderItem -> Store.update { l -> n.apps.fold(l) { acc, k -> acc.takeOut(k) } }
+            else -> {}
+        }
         if (d.fromDrawer) Nav.drawer = false
         // Let go over the Kue card's rows of apps: into the card, before the one under the finger (Kevin, 10 December
         // 2026: "I can't drag and drop any apps into the desktop now", with the card filling page 1).
