@@ -9,6 +9,7 @@ class PlacesTest {
     // 4 rows by 3 across, the search bar on the first row of page 1, rows 60 dp.
     private val g = GridSize(rows = 4, cols = 3, topRows = 1, rowDp = 60f)
     private fun apps(vararg keys: String) = keys.map { AppItem(it) }
+    private val feedCard = WidgetSlot(KueCard.ID, 300, 100, Layout.FEED_PAGE)
 
     @Test
     fun theOldOrderIsLaidOutAsItLooked() {
@@ -81,7 +82,8 @@ class PlacesTest {
 
     @Test
     fun appsInTheCardLeaveTheGridAndComeBack() {
-        val l = Layout(home = apps("a", "b", "c", "d")).normalize(g)
+        // The card itself on the feed, so it takes no place on the pages; its apps only stay out of the grid while it exists.
+        val l = Layout(home = apps("a", "b", "c", "d"), widgets = listOf(feedCard)).normalize(g)
         // a b c on page 1's second row, d on its third. Page 1's apps go into the card, in reading order.
         val c = l.fillCard(0).normalize(g)
         assertEquals(listOf("app:a", "app:b", "app:c", "app:d"), c.cardItems)
@@ -123,7 +125,7 @@ class PlacesTest {
 
     @Test
     fun anAppDroppedOnTheCardGoesInWhereItIsLetGo() {
-        val l = Layout(home = apps("a", "b", "c")).normalize(g).fillCard(0).normalize(g)
+        val l = Layout(home = apps("a", "b", "c"), widgets = listOf(feedCard)).normalize(g).fillCard(0).normalize(g)
         assertEquals(listOf("app:a", "app:b", "app:c"), l.cardItems)
         // From All apps, onto b: in before b.
         val n = l.intoCard("app:z", AppItem("z"), "app:b").normalize(g)

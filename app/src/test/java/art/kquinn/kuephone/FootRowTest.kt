@@ -25,4 +25,14 @@ class FootRowTest {
         val l = Layout(widgets = listOf(w), gridded = true).normalize(g)
         assertEquals(0, l.widgets[0].row)
     }
+
+    @Test
+    fun takingTheCardOffPutsItsAppsBackOnThePages() {
+        val card = WidgetSlot(KueCard.ID, 400, 100, 0, 0, 0)
+        val l = Layout(widgets = listOf(card), home = listOf(AppItem("a"), AppItem("b")), cardItems = listOf("app:a", "app:b"), gridded = true).normalize(g)
+        assertTrue(l.spots.isEmpty())
+        val off = l.removeWidget(KueCard.ID).normalize(g)
+        assertEquals(setOf("app:a", "app:b"), off.spots.keys)
+        assertTrue(off.cardItems.isEmpty())
+    }
 }

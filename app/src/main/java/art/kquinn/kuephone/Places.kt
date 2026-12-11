@@ -4,7 +4,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
- * Exact places on the home screen (v2, 11 December 2026: a row kept at the foot of page 1 for the search bar; v1 10 December 2026). Kevin, after apps kept flowing on to the next page whenever
+ * Exact places on the home screen (v3, 11 December 2026: apps in the Kue card come back when the card is taken off; v2 a row kept at the foot of page 1 for the search bar; v1 10 December 2026). Kevin, after apps kept flowing on to the next page whenever
  * a widget was added or a row changed: "Yes rebuild". Every app and folder has a page, row and column; every widget on
  * a home page a page, row and column and a size in rows and columns. Nothing moves unless it is moved, or something
  * is put on top of it (then it goes to the nearest free place on its page, or the next page with room).
@@ -123,8 +123,10 @@ fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
     }
 
     val items = home.filter { it is AppItem || it is FolderItem }
-    // Apps and folders in the Kue card's rows have no place in the grid.
-    val inCard = cardItems.filter { id -> items.any { it.id == id } }
+    // Apps and folders in the Kue card's rows have no place in the grid. With the card taken off, they go back on the
+    // pages (Kevin, 11 December 2026: removing the card hid every app that was in it: "everything gone now").
+    val hasCard = widgets.any { it.widgetId == KueCard.ID }
+    val inCard = if (!hasCard) emptyList() else cardItems.filter { id -> items.any { it.id == id } }
     val gridItems = items.filter { it.id !in inCard }
     val out = HashMap<String, Spot>()
     fun placeFrom(start: Int, near: Spot?): Spot {
