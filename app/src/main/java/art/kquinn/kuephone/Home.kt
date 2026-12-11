@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v25, 11 December 2026: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v26, 11 December 2026: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -321,7 +321,7 @@ object Home {
     @Composable
     private fun SearchBar(barH: Dp = 48.dp) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp).height(barH).clip(RoundedCornerShape(24.dp))
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp).height(barH).clip(RoundedCornerShape(24.dp))
                 .background(K.Panel.copy(alpha = Phone.panelAlpha))
                 .clickable(role = Role.Button, onClickLabel = "Search") { Drawer.searchFirst = true; Nav.drawer = true }
                 .padding(horizontal = 16.dp),
@@ -757,7 +757,9 @@ object Home {
             sizing
                 .onGloballyPositioned { Drags.widgetCells[slot.widgetId] = slot.page to it.boundsInRoot() }
                 .graphicsLayer { alpha = if (dragged) 0.3f else 1f }
-                .padding(horizontal = (Phone.widgetGapDp / 2f).dp),
+                // The Kue card on a home page has no room at its sides: it runs the width of the screen (Kevin, 11
+                // December 2026: "maximising screen space").
+                .padding(horizontal = if (slot.widgetId == KueCard.ID && onGrid) 0.dp else (Phone.widgetGapDp / 2f).dp),
         ) {
             val widthDp = maxWidth.value.toInt()
             if (slot.widgetId == KueCard.ID) {

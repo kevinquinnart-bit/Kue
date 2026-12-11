@@ -77,7 +77,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v22, 11 December 2026: no edge line; status line only when the phone's own bar is off; one long row of apps
+ * The Kue card (v23, 11 December 2026: square edge to edge when it runs its page; v22: no edge line; status line only when the phone's own bar is off; one long row of apps
  * while the player strip shows. v21: most used first in its rows; calendar read again as soon as it changes; v19 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
  * the feed or the dock like any widget: hold to move it, Resize to size it. Taller, it shows more:
@@ -321,11 +321,13 @@ object KueCard {
         Box(modifier.fillMaxSize()) {
             Column(
                 Modifier.fillMaxWidth().then(if (fill) Modifier.fillMaxHeight() else Modifier)
-                    .clip(RoundedCornerShape(20.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.85f)))
+                    // Running its page it is a band from screen edge to screen edge, so no rounded corners (Kevin, 11
+                    // December 2026: "abandoning the restrictive outside borders").
+                    .clip(RoundedCornerShape(if (fill) 0.dp else 20.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.85f)))
                     // The whole card takes a dropped app or folder while it holds apps (Kevin, 10 December 2026: "can't drag
                     // drop icon", let go over the card's top part with the keyboard over its rows); outlined only while
                     // dragging. No edge line otherwise (Kevin, 11 December 2026: "remove all borders").
-                    .then(if (Phone.cardApps && Drags.now != null) Modifier.border(2.dp, K.Accent, RoundedCornerShape(20.dp)) else Modifier)
+                    .then(if (Phone.cardApps && Drags.now != null) Modifier.border(2.dp, K.Accent, RoundedCornerShape(if (fill) 0.dp else 20.dp)) else Modifier)
                     .onGloballyPositioned { if (Phone.cardApps) Drags.cardArea = it.boundsInRoot() }
                     .onSizeChanged { if (!fill) onContentHeight(with(density) { it.height.toDp().value.roundToInt() }) },
             ) {

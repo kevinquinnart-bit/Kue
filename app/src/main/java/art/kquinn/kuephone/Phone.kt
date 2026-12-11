@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v19, 11 December 2026: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v20, 11 December 2026: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -85,7 +85,7 @@ object Phone {
     var labelSize by mutableIntStateOf(1)
         private set
     /** Room at the sides of the home screen. */
-    var padding by mutableStateOf(true)
+    var padding by mutableStateOf(false)
         private set
     /** A folder's shape: an index into [IconLook.SHAPES] (1 to 5). */
     var folderShape by mutableIntStateOf(1)
@@ -149,7 +149,7 @@ object Phone {
     var shownCalendars by mutableStateOf<Set<String>>(emptySet())
         private set
     /** The home search bar at the foot of the first page, just above the page dots, when chosen (Kevin, 11 December 2026: tried it, then "Put the search bar back to the top"). */
-    var searchAtBottom by mutableStateOf(false)
+    var searchAtBottom by mutableStateOf(true)
         private set
     /** Apps and folders in the Kue card, in swipeable rows; how many rows (1 to 6) and how big (0 to 2). */
     var cardApps by mutableStateOf(false)
@@ -312,7 +312,13 @@ object Phone {
             p.edit().putBoolean("rows10", true).putInt("rows", rows).apply()
         }
         labelSize = p.getInt("labelSize", 1).coerceIn(0, 2)
-        padding = p.getBoolean("padding", true)
+        padding = p.getBoolean("padding", false)
+        // Edge to edge (Kevin, 11 December 2026: "Losing borders is about maximising screen space ... abandoning the
+        // restrictive outside borders"). Once: the room at the sides goes; Settings can put it back.
+        if (!p.getBoolean("edges1", false)) {
+            padding = false
+            p.edit().putBoolean("edges1", true).putBoolean("padding", false).apply()
+        }
         folderShape = p.getInt("folderShape", 1).coerceIn(1, IconLook.SHAPES.size - 1)
         folderLikeIcons = p.getBoolean("folderLikeIcons", false)
         folderFull = p.getBoolean("folderFull", true)
@@ -337,7 +343,12 @@ object Phone {
         cardStatus = p.getBoolean("cardStatus", true)
         hiddenCalendars = p.getStringSet("hiddenCalendars", emptySet())!!.toSet()
         shownCalendars = p.getStringSet("shownCalendars", emptySet())!!.toSet()
-        searchAtBottom = p.getBoolean("searchAtBottom", false)
+        searchAtBottom = p.getBoolean("searchAtBottom", true)
+        // Kevin, 11 December 2026 23:18: "Put the search bar down above bottom nav". Once; the Settings toggle stays.
+        if (!p.getBoolean("searchFoot2", false)) {
+            searchAtBottom = true
+            p.edit().putBoolean("searchFoot2", true).putBoolean("searchAtBottom", true).apply()
+        }
         cardApps = p.getBoolean("cardApps", false)
         // At most 2 rows, no scrolling up and down (Kevin, 10 December 2026: "max 2 rows, no scroll").
         cardAppRows = p.getInt("cardAppRows", 2).coerceIn(1, 2)
