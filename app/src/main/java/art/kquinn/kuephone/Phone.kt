@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v18, 11 December 2026: most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v19, 11 December 2026: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -148,8 +148,8 @@ object Phone {
     /** Calendars switched on in KuePhone although the phone has them hidden or not syncing (otherwise left out). */
     var shownCalendars by mutableStateOf<Set<String>>(emptySet())
         private set
-    /** The home search bar at the foot of the first page, just above the page dots (Kevin, 11 December 2026). */
-    var searchAtBottom by mutableStateOf(true)
+    /** The home search bar at the foot of the first page, just above the page dots, when chosen (Kevin, 11 December 2026: tried it, then "Put the search bar back to the top"). */
+    var searchAtBottom by mutableStateOf(false)
         private set
     /** Apps and folders in the Kue card, in swipeable rows; how many rows (1 to 6) and how big (0 to 2). */
     var cardApps by mutableStateOf(false)
@@ -337,7 +337,7 @@ object Phone {
         cardStatus = p.getBoolean("cardStatus", true)
         hiddenCalendars = p.getStringSet("hiddenCalendars", emptySet())!!.toSet()
         shownCalendars = p.getStringSet("shownCalendars", emptySet())!!.toSet()
-        searchAtBottom = p.getBoolean("searchAtBottom", true)
+        searchAtBottom = p.getBoolean("searchAtBottom", false)
         cardApps = p.getBoolean("cardApps", false)
         // At most 2 rows, no scrolling up and down (Kevin, 10 December 2026: "max 2 rows, no scroll").
         cardAppRows = p.getInt("cardAppRows", 2).coerceIn(1, 2)
