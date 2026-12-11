@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v13, 11 December 2026: one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v14, 11 December 2026: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -186,6 +186,19 @@ class MainActivity : ComponentActivity() {
                 if (Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }) KueCard.homePending = true
                 Phone.chooseCardAppRows(4)
                 p.edit().putBoolean("cardBack1", true).apply()
+            }
+        }
+        // Once (Kevin, 11 December 2026: "The home page is still gone. Fix", after the card was taken off by mistake): the
+        // Kue card back on page 1 with page 1's apps and folders in its rows, as it was.
+        getSharedPreferences("kuecard", MODE_PRIVATE).let { p ->
+            if (!p.getBoolean("cardBack2", false)) {
+                if (Store.layout.widgets.none { it.widgetId == KueCard.ID }) {
+                    if (!Phone.cardApps) Phone.chooseCardApps(true)
+                    Store.update { it.addWidget(WidgetSlot(KueCard.ID, KueCard.FULL_DP, 100, 0)) }
+                    KueCard.homePending = true
+                    Report.note("Kue card put back on page 1 with that page's apps in it")
+                }
+                p.edit().putBoolean("cardBack2", true).apply()
             }
         }
         // Once (Kevin, 10 December 2026: dock "too squashed, 5 max", "remove gap"): the dock 5 across, its empty places closed.
