@@ -4,7 +4,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
- * Exact places on the home screen (v1, 10 December 2026). Kevin, after apps kept flowing on to the next page whenever
+ * Exact places on the home screen (v2, 11 December 2026: a row kept at the foot of page 1 for the search bar; v1 10 December 2026). Kevin, after apps kept flowing on to the next page whenever
  * a widget was added or a row changed: "Yes rebuild". Every app and folder has a page, row and column; every widget on
  * a home page a page, row and column and a size in rows and columns. Nothing moves unless it is moved, or something
  * is put on top of it (then it goes to the nearest free place on its page, or the next page with room).
@@ -25,7 +25,7 @@ fun WidgetSlot.span(g: GridSize): Pair<Int, Int> {
  */
 fun WidgetSlot.spanOn(g: GridSize, page: Int): Pair<Int, Int> {
     val (rs, cs) = span(g)
-    val room = (g.rows - if (page == 0) g.topRows else 0).coerceAtLeast(1)
+    val room = (g.end(page) - g.top(page)).coerceAtLeast(1)
     return rs.coerceAtMost(room) to cs
 }
 
@@ -34,7 +34,7 @@ class Occupancy(private val g: GridSize) {
     private val pages = HashMap<Int, Array<Array<String?>>>()
     private fun page(p: Int) = pages.getOrPut(p) { Array(g.rows) { arrayOfNulls<String>(g.cols) } }
 
-    fun blocked(p: Int, r: Int): Boolean = p == 0 && r < g.topRows
+    fun blocked(p: Int, r: Int): Boolean = r < g.top(p) || r >= g.end(p)
     fun at(p: Int, r: Int, c: Int): String? = if (r !in 0 until g.rows || c !in 0 until g.cols) "edge" else page(p)[r][c]
     fun free(p: Int, r: Int, c: Int): Boolean = p >= 0 && r in 0 until g.rows && c in 0 until g.cols && !blocked(p, r) && page(p)[r][c] == null
 
@@ -95,8 +95,8 @@ fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
         if (w.page < 0) return@forEachIndexed
         val (rs, cs) = w.spanOn(g, w.page)
         // Grown past the page's foot or right edge: moved up or left just enough to fit, keeping its page.
-        val top = if (w.page == 0) g.topRows else 0
-        val r = w.row.coerceAtMost(g.rows - rs).coerceAtLeast(top)
+        val top = g.top(w.page)
+        val r = w.row.coerceAtMost(g.end(w.page) - rs).coerceAtLeast(top)
         val c = w.col.coerceAtMost(g.cols - cs).coerceAtLeast(0)
         if (w.row >= 0 && w.col >= 0 && occ.areaFree(w.page, r, c, rs, cs)) {
             occ.mark(w.page, r, c, rs, cs, "w:" + w.widgetId)
@@ -263,8 +263,8 @@ fun Layout.placeWidgetAt(widgetId: Int, to: Spot, g: GridSize): Layout {
     val w = widgets.firstOrNull { it.widgetId == widgetId } ?: return this
     val moved = w.copy(page = to.page.coerceAtLeast(0))
     val (rs, cs) = moved.spanOn(g, moved.page)
-    val top = if (moved.page == 0) g.topRows else 0
-    val row = to.row.coerceIn(top, (g.rows - rs).coerceAtLeast(top))
+    val top = g.top(moved.page)
+    val row = to.row.coerceIn(top, (g.end(moved.page) - rs).coerceAtLeast(top))
     val col = to.col.coerceIn(0, (g.cols - cs).coerceAtLeast(0))
     val placed = moved.copy(row = row, col = col)
     val under = spots.filter { (_, s) -> s.page == placed.page && s.row in row until row + rs && s.col in col until col + cs }.keys
@@ -320,7 +320,7 @@ fun Layout.outOfCard(id: String): Layout = copy(cardItems = cardItems - id)
 fun Layout.cardHome(g: GridSize): Layout {
     val card = widgets.firstOrNull { it.widgetId == KueCard.ID } ?: return this
     val top = g.topRows
-    val full = ((g.rows - top) * g.rowDp).toInt() - 2
+    val full = ((g.end(0) - top) * g.rowDp).toInt() - 2
     val filled = fillCard(0).copy(widgets = widgets.map { if (it.widgetId == card.widgetId) it.copy(page = 0, row = top, col = 0, heightDp = full, widthPct = 100) else it })
     val placed = filled.placeWidgetAt(card.widgetId, Spot(0, top, 0), g)
     return placed.trimPages()

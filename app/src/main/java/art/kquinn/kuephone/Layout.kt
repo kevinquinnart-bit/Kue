@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v13, 11 December 2026: an app goes into a one-app folder), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v14, 11 December 2026: a row kept at the foot of page 1 for the search bar; an app goes into a one-app folder), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -71,10 +71,16 @@ data class WidgetSlot(val widgetId: Int, val heightDp: Int, val widthPct: Int = 
 data class Spot(val page: Int, val row: Int, val col: Int)
 
 /**
- * The home grid: [rows] by [cols] on every page, [topRows] of them on the first page kept for the search bar, and one
- * row's height in dp ([rowDp]), which turns a widget's height into rows.
+ * The home grid: [rows] by [cols] on every page, [topRows] of them at the top of the first page kept for the search bar
+ * or banner and [bottomRows] at its foot for the search bar there (Kevin, 11 December 2026), and one row's height in dp
+ * ([rowDp]), which turns a widget's height into rows.
  */
-data class GridSize(val rows: Int, val cols: Int, val topRows: Int = 0, val rowDp: Float = 60f)
+data class GridSize(val rows: Int, val cols: Int, val topRows: Int = 0, val rowDp: Float = 60f, val bottomRows: Int = 0) {
+    /** The first row things can go in on page [p]. */
+    fun top(p: Int): Int = if (p == 0) topRows else 0
+    /** One past the last row things can go in on page [p]. */
+    fun end(p: Int): Int = if (p == 0) rows - bottomRows else rows
+}
 
 /** The two places an app or folder can sit. */
 enum class Zone { HOME, DOCK }

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -55,7 +56,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The feed (v7, 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
+ * The feed (v8, 11 December 2026: calendars not active on the phone left out; v7 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
  * the order the person chose: widgets, the calendar, to do, sticky notes, most used apps, recently opened apps and
  * screen time. Edit feed (top right) switches cards on and off and changes their order.
  */
@@ -156,7 +157,8 @@ object Feed {
             "calendar for the Kue card: " + found.size + " events today and tomorrow (" + list.count { it.today } + " today). Calendars on the phone: " +
                 calendars(context).joinToString("; ") { c ->
                     c.account + " › " + c.name + (if (c.id.toString() in Phone.hiddenCalendars) " (off in KuePhone)" else "") +
-                        (if (!c.syncs) " (not syncing)" else "") + (if (!c.visible) " (hidden in Calendar)" else "")
+                        (if (!c.syncs) " (not syncing)" else "") + (if (!c.visible) " (hidden in Calendar)" else "") +
+                        (if (!calendarOn(c)) " (left out)" else "")
                 }.ifEmpty { "none" },
         )
         return list.take(n)
@@ -168,6 +170,48 @@ object Feed {
      * Settings › Kue card (Kevin, 10 December 2026: "Is it tied to the correct Google account diary").
      */
     data class Cal(val id: Long, val account: String, val name: String, val visible: Boolean, val syncs: Boolean, val accountType: String = "")
+
+    /**
+     * Whether KuePhone reads calendar [c]: not if switched off in KuePhone; otherwise only if the phone has it on (shown
+     * in the Calendar app and syncing), unless switched on in KuePhone anyway.
+     */
+    fun calendarOn(c: Cal): Boolean {
+        val id = c.id.toString()
+        return id !in Phone.hiddenCalendars && (id in Phone.shownCalendars || (c.visible && c.syncs))
+    }
+
+    /**
+     * Every calendar on the phone with a switch each, those with entries soonest first (Settings › Kue card, and the
+     * card's own hold menu: Kevin, 11 December 2026, "better to have the option to show or not there").
+     */
+    @Composable
+    fun CalendarChoices(look: KueSettings.Look) {
+        val context = LocalContext.current
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val cals by produceState(emptyList<Cal>(), Nav.resumes) { value = withContext(Dispatchers.IO) { calendars(context) } }
+        var synced by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val counts by produceState(emptyMap<Long, Int>(), Nav.resumes, synced) { value = withContext(Dispatchers.IO) { countsByCalendar(context) } }
+        val month by produceState(emptyMap<Long, Int>(), Nav.resumes, synced) { value = withContext(Dispatchers.IO) { countsByCalendar(context, 30) } }
+        if (cals.isEmpty()) {
+            KueSettings.Note(if (calendarAllowed(context)) "No calendars on this phone. Add your Google account's calendar in the phone's Settings › Accounts." else "Calendar not allowed yet: allow it on the feed.", look)
+            return
+        }
+        KueSettings.GroupLabel("Calendars it reads", look)
+        KueSettings.Note("A calendar hidden or not syncing on the phone is left out unless you switch it on here.", look)
+        // Asks the phone to fetch every account's calendar now; the counts look again a few seconds later.
+        Sheets.LinkRow("Ask the phone to sync calendars now", picture = { KueSettings.Icon(KueSettings.Icons.SORT, 22.dp, K.KueBlue) }) {
+            val n = syncNow(context)
+            Ui.say("Asked $n accounts to sync. The counts look again in 10 seconds.")
+            scope.launch { kotlinx.coroutines.delay(10_000); synced++ }
+        }
+        for (c in cals.sortedWith(compareByDescending<Cal> { counts[it.id] ?: 0 }.thenByDescending { month[it.id] ?: 0 })) KueSettings.Toggle(
+            c.name.ifEmpty { "Calendar" },
+            c.account + " · " + (counts[c.id] ?: 0) + " today and tomorrow, " + (month[c.id] ?: 0) + " in 30 days" +
+                (if (!c.syncs) " · not syncing to this phone" else "") + (if (!c.visible) " · hidden in the Calendar app" else "") +
+                (if (accountSyncs(c.account, c.accountType) == false) " · this account's calendar sync is off in the phone's Settings › Accounts" else ""),
+            calendarOn(c), look,
+        ) { on -> Phone.chooseCalendarShown(c.id, on) }
+    }
 
     fun calendars(context: Context): List<Cal> = if (!calendarAllowed(context)) emptyList() else runCatching {
         val out = ArrayList<Cal>()
@@ -299,8 +343,10 @@ object Feed {
             arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.END, CalendarContract.Instances.CALENDAR_ID),
             null, null, CalendarContract.Instances.BEGIN + " ASC",
         )?.use { c ->
+            // Only calendars that are on (Kevin, 11 December 2026: an old add-in calendar "I don't have active" showed).
+            val off = calendars(context).filter { !calendarOn(it) }.map { it.id }.toSet()
             while (c.moveToNext() && out.size < 20) {
-                if (c.getLong(6).toString() in Phone.hiddenCalendars) continue
+                if (c.getLong(6).toString() in Phone.hiddenCalendars || c.getLong(6) in off) continue
                 out += Event(c.getLong(0), c.getString(1) ?: "(No title)", c.getLong(2), c.getInt(3) == 1, c.getString(4) ?: "", c.getLong(5))
             }
         }

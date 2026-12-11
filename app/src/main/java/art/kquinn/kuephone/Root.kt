@@ -99,13 +99,15 @@ sealed class Sheet {
     /** The Kue card's week of weather, and where its weather is for. */
     data object Weather : Sheet()
     data object WeatherPlace : Sheet()
+    /** Which calendars the Kue card shows (from the card's hold menu). */
+    data object CardCalendars : Sheet()
     /** Putting a website on the home screen ([address] filled in when it came from search). */
     data class AddWeb(val address: String = "") : Sheet()
     /** Where the app [key] should be filed: the folder suggested, another, or left as it is; then the next in [queue]. */
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v16, 11 December 2026) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v17, 11 December 2026) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -235,11 +237,21 @@ object Drags {
 
     fun start(item: Item, fromDrawer: Boolean, at: Offset, folderId: String? = null) {
         now = Drag(item, fromDrawer, at, folderId)
+        // Every step of a drag goes in the report, so a drop that doesn't land can be traced (Kevin, 11 December 2026:
+        // "I can't drag and drop apps to 2nd page. For the 3rd time of asking").
+        Report.note(
+            "drag start: " + (if (item is FolderItem) "folder" else "app") + " from " +
+                (if (fromDrawer) "All apps" else if (folderId != null) "inside a folder" else if (item.id in Store.layout.cardItems) "the Kue card" else placeOf(item.id)) +
+                ", showing page " + (if (Nav.onFeed) "feed" else (Nav.page + 1).toString()) + (if (Pick.on) ", " + Pick.ids.size + " ticked" else ""),
+        )
     }
 
     fun move(at: Offset) { now?.at = at }
 
-    fun cancel() { now = null }
+    fun cancel() {
+        if (now != null) Report.note("drag cut off before the finger lifted (the touch was taken away), showing page " + (if (Nav.onFeed) "feed" else (Nav.page + 1).toString()))
+        now = null
+    }
 
     /** The finger has lifted: the icon goes where it was let go. */
     private fun intoDock(id: String, at: Int, newItem: Item?) {
@@ -281,6 +293,10 @@ object Drags {
                 (v.spot?.let { s -> "page " + (s.page + 1) + " row " + (s.row + 1) + " column " + (s.col + 1) } ?: (v.zone.toString() + " " + v.index))
         } ?: if (dockArea.contains(d.at)) "the dock, no cell" else if (homeArea.contains(d.at)) "the page, no cell" else "outside"
         val group = if (Pick.on && d.item.id in Pick.ids) Pick.ids.size else 0
+        val seen = cells.values.count { it.spot != null && it.spot.page == Nav.page }
+        val hidden = cells.values.count { it.spot != null && it.spot.page == Nav.page && !homeArea.contains(it.bounds.center) }
+        Report.note("drop at x " + d.at.x.toInt() + " y " + d.at.y.toInt() + ": places known on this page " + seen + " (" + hidden + " of them off the screen)" +
+            (if (Phone.cardApps && cardShowing() && cardArea.contains(d.at)) ", over the Kue card" else ""))
         dropIt()
         Report.note(
             "drop " + (if (d.item is FolderItem) "folder" else "app") + (if (group > 1) " with $group ticked" else "") + ": from " + before +

@@ -7,7 +7,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * (v6, 11 December 2026: names the apps the sort leaves in Misc; v5 lists each widget and maps the pages.) What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings. Holds no notification
+ * (v7, 11 December 2026: the foot row kept for the search bar; v6 names the apps the sort leaves in Misc; v5 lists each widget and maps the pages.) What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings. Holds no notification
  * words and no contacts: only what KuePhone did and what came back.
  */
 object Report {
@@ -34,7 +34,7 @@ object Report {
         val l = Store.layout
         val g = Store.grid ?: return "Grid not drawn yet\n"
         val occ = l.occupancy(g)
-        return "Grid " + g.rows + " rows by " + g.cols + " across, one row " + g.rowDp.toInt() + " dp, top rows kept " + g.topRows + "\n" +
+        return "Grid " + g.rows + " rows by " + g.cols + " across, one row " + g.rowDp.toInt() + " dp, top rows kept " + g.topRows + ", foot rows kept " + g.bottomRows + "\n" +
             (0 until l.pageCount).joinToString("\n") { n ->
                 val apps = l.spots.values.count { it.page == n }
                 val free = (0 until g.rows).sumOf { r -> (0 until g.cols).count { c -> occ.free(n, r, c) } }

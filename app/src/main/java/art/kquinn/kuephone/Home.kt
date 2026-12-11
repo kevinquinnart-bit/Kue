@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v23, 10 December 2026). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v24, 11 December 2026: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -142,7 +142,8 @@ object Home {
                 val rows = if (Phone.rows > 0) Phone.rows else (gridH / (cellHeight() + ROW_GAP)).toInt().coerceAtLeast(3)
                 val rowH = gridH / rows
                 val cellW = (maxWidth - side * 2) / columns
-                val grid = GridSize(rows, columns, (if (Phone.homeSearchBar) 1 else 0) + (if (banner) 1 else 0), rowH.value)
+                val foot = Phone.homeSearchBar && Phone.searchAtBottom
+                val grid = GridSize(rows, columns, (if (Phone.homeSearchBar && !foot) 1 else 0) + (if (banner) 1 else 0), rowH.value, if (foot) 1 else 0)
                 LaunchedEffect(grid) {
                     Store.grid = grid
                     Store.update { it }
@@ -189,8 +190,14 @@ object Home {
                         since = 0L
                         when {
                             // A widget may go onto the feed too; apps and folders stop at the first home page.
-                            pos < edge && p > (if (widgetDrag) 0 else feed) -> { pager.animateScrollToPage(p - 1); delay(650) }
-                            pos > size - edge && p < count - 1 -> { pager.animateScrollToPage(p + 1); delay(650) }
+                            pos < edge && p > (if (widgetDrag) 0 else feed) -> {
+                                Report.note("drag: page turned back to " + (p - feed) + " (finger at the left edge)")
+                                pager.animateScrollToPage(p - 1); delay(650)
+                            }
+                            pos > size - edge && p < count - 1 -> {
+                                Report.note("drag: page turned on to " + (p + 2 - feed) + " (finger at the right edge)")
+                                pager.animateScrollToPage(p + 1); delay(650)
+                            }
                             pos > size - edge && p == count - 1 && !Phone.layoutLocked -> {
                                 Store.update { it.newPage() }
                                 Nav.goToPage = p + 1 - feed
@@ -385,8 +392,11 @@ object Home {
                     Box(Modifier.offset(y = rowH * top).fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) { HomeBanner() }
                     top++
                 }
+                // At the foot of the page, just above the page dots (Kevin, 11 December 2026: his arrow from the top down
+                // to the dots), or at the top.
                 if (Phone.homeSearchBar) {
-                    Box(Modifier.offset(y = rowH * top).fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) { SearchBar((rowH - 12.dp).coerceIn(36.dp, 48.dp)) }
+                    val row = if (g.bottomRows > 0) g.rows - 1 else top
+                    Box(Modifier.offset(y = rowH * row).fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) { SearchBar((rowH - 12.dp).coerceIn(36.dp, 48.dp)) }
                 }
             }
             val occ = layout.occupancy(g)
@@ -756,8 +766,8 @@ object Home {
                 val g = Store.grid
                 val fill = Phone.cardApps && onGrid && slot.page >= 0 && g != null
                 if (fill && g != null) LaunchedEffect(slot.page, slot.row, slot.heightDp, g, KueCard.fillPending, KueCard.homePending) {
-                    val top = if (slot.page == 0) g.topRows else 0
-                    val full = ((g.rows - top) * g.rowDp).toInt() - 2
+                    val top = g.top(slot.page)
+                    val full = ((g.end(slot.page) - top) * g.rowDp).toInt() - 2
                     if (KueCard.homePending) {
                         // Once: back to the first page with that page's apps in it (see Layout.cardHome).
                         KueCard.homePending = false

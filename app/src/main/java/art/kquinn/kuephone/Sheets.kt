@@ -131,6 +131,7 @@ object Sheets {
                     is Sheet.AddWeb -> More.AddWeb(s.address)
                     Sheet.Weather -> KueCard.WeekSheet()
                     Sheet.WeatherPlace -> KueCard.PlaceSheet()
+                    Sheet.CardCalendars -> Frame("Calendars on the card") { Feed.CalendarChoices(K.look) }
                     is Sheet.FileApp -> More.FileApp(s.key, s.queue)
                     null -> {}
                 }
@@ -451,6 +452,7 @@ object Sheets {
                 Tile(PhoneIcons.UP, "Move up") { Store.update { it.moveWidget(widgetId, -1) } },
                 Tile(PhoneIcons.DOWN, "Move down") { Store.update { it.moveWidget(widgetId, 1) } },
             )
+            if (card) tiles += Tile(KueSettings.Icons.CALENDAR, "Calendars") { Nav.sheet = Sheet.CardCalendars }
             if (fixed) tiles.removeAll { it.word in setOf("Resize", "Fit to content", "Taller", "Shorter", "Half width", "Full width", "Move up", "Move down") }
             if (slot != null && slot.page > 0) tiles += Tile(KueSettings.Icons.BACK, "Page before") {
                 Store.update { it.widgetPage(widgetId, slot.page - 1) }; Nav.goToPage = slot.page - 1; Nav.sheet = null

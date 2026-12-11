@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v16, 11 December 2026: where new apps go), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v17, 11 December 2026: search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -141,6 +141,12 @@ object Phone {
         private set
     /** Calendars (Android's numbers) switched off for KuePhone's calendar parts. */
     var hiddenCalendars by mutableStateOf<Set<String>>(emptySet())
+        private set
+    /** Calendars switched on in KuePhone although the phone has them hidden or not syncing (otherwise left out). */
+    var shownCalendars by mutableStateOf<Set<String>>(emptySet())
+        private set
+    /** The home search bar at the foot of the first page, just above the page dots (Kevin, 11 December 2026). */
+    var searchAtBottom by mutableStateOf(true)
         private set
     /** Apps and folders in the Kue card, in swipeable rows; how many rows (1 to 6) and how big (0 to 2). */
     var cardApps by mutableStateOf(false)
@@ -326,6 +332,8 @@ object Phone {
         cardPerRow = p.getInt("cardPerRow", 8).coerceIn(4, 12)
         cardStatus = p.getBoolean("cardStatus", true)
         hiddenCalendars = p.getStringSet("hiddenCalendars", emptySet())!!.toSet()
+        shownCalendars = p.getStringSet("shownCalendars", emptySet())!!.toSet()
+        searchAtBottom = p.getBoolean("searchAtBottom", true)
         cardApps = p.getBoolean("cardApps", false)
         // At most 2 rows, no scrolling up and down (Kevin, 10 December 2026: "max 2 rows, no scroll").
         cardAppRows = p.getInt("cardAppRows", 2).coerceIn(1, 2)
@@ -432,8 +440,10 @@ object Phone {
     fun chooseStepGoal(n: Int) { stepGoal = n.coerceIn(1000, 50_000); save { putInt("stepGoal", stepGoal) } }
     fun chooseCalendarShown(id: Long, on: Boolean) {
         hiddenCalendars = if (on) hiddenCalendars - id.toString() else hiddenCalendars + id.toString()
-        save { putStringSet("hiddenCalendars", hiddenCalendars) }
+        shownCalendars = if (on) shownCalendars + id.toString() else shownCalendars - id.toString()
+        save { putStringSet("hiddenCalendars", hiddenCalendars); putStringSet("shownCalendars", shownCalendars) }
     }
+    fun chooseSearchAtBottom(on: Boolean) { searchAtBottom = on; save { putBoolean("searchAtBottom", on) } }
     fun chooseCardPerRow(n: Int) { cardPerRow = n.coerceIn(4, 12); save { putInt("cardPerRow", cardPerRow) } }
     fun chooseCardApps(on: Boolean) { cardApps = on; save { putBoolean("cardApps", on) } }
     fun chooseCardAppRows(n: Int) { cardAppRows = n.coerceIn(1, 2); save { putInt("cardAppRows", cardAppRows) } }

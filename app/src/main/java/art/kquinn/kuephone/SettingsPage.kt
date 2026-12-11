@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v18, 11 December 2026). */
+/** Settings: the same eight groups in the same order as every Kue app (v19, 11 December 2026: search bar at the foot). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -128,7 +128,8 @@ object SettingsPage {
                         KueSettings.Choices("Room around widgets", listOf("None", "A little", "More"), Phone.widgetGap, look) { Phone.chooseWidgetGap(it) }
                         KueSettings.Note("To make a widget only as tall as what it shows: hold it, let go, then Fit to content.", look)
                         KueSettings.Toggle("Room at the sides", "A little space between the icons and the edges of the screen.", Phone.padding, look) { Phone.choosePadding(it) }
-                        KueSettings.Toggle("Search bar", "A search bar at the top of your first page.", Phone.homeSearchBar, look) { Phone.chooseHomeSearchBar(it) }
+                        KueSettings.Toggle("Search bar", "A search bar on your first page.", Phone.homeSearchBar, look) { Phone.chooseHomeSearchBar(it) }
+                        if (Phone.homeSearchBar) KueSettings.Toggle("Search bar at the bottom", "At the foot of the page, just above the page dots. Off: at the top.", Phone.searchAtBottom, look) { Phone.chooseSearchAtBottom(it) }
                         KueSettings.Toggle("Pages go up and down", "Swipe up and down between pages instead of sideways.", Phone.verticalPages, look) { Phone.chooseVerticalPages(it) }
                         KueSettings.Toggle("Page dots", "Dots above the dock showing which page you're on.", Phone.pageDots, look) { Phone.choosePageDots(it) }
                         KueSettings.Toggle("Status bar", "Off: the time and battery bar at the top hides; swipe down from the top to see it.", Phone.statusBar, look) { Phone.chooseStatusBar(it); Host.applyWindow() }
@@ -181,33 +182,8 @@ object SettingsPage {
                             KueSettings.Stepper("Apps in a row (swipe along)", Phone.cardPerRow, 4, 12, look) { Phone.chooseCardPerRow(it) }
                             KueSettings.Choices("App size in the card", listOf("Small", "Medium", "Large"), Phone.cardAppSize, look) { Phone.chooseCardAppSize(it) }
                         }
-                        // Which calendars the card reads: every one Android holds, from every account on the phone.
-                        val cals by androidx.compose.runtime.produceState(emptyList<Feed.Cal>(), Nav.resumes) {
-                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Feed.calendars(context) }
-                        }
-                        var synced by remember { mutableIntStateOf(0) }
-                        val counts by androidx.compose.runtime.produceState(emptyMap<Long, Int>(), Nav.resumes, synced) {
-                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Feed.countsByCalendar(context) }
-                        }
-                        val month by androidx.compose.runtime.produceState(emptyMap<Long, Int>(), Nav.resumes, synced) {
-                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Feed.countsByCalendar(context, 30) }
-                        }
-                        if (cals.isNotEmpty()) {
-                            KueSettings.GroupLabel("Calendars it reads", look)
-                            // Asks the phone to fetch every account's calendar now; the counts look again a few seconds later.
-                            Sheets.LinkRow("Ask the phone to sync calendars now", picture = { KueSettings.Icon(KueSettings.Icons.SORT, 22.dp, K.KueBlue) }) {
-                                val n = Feed.syncNow(context)
-                                Ui.say("Asked $n accounts to sync. The counts look again in 10 seconds.")
-                                scope.launch { kotlinx.coroutines.delay(10_000); synced++ }
-                            }
-                            for (c in cals) KueSettings.Toggle(
-                                c.name.ifEmpty { "Calendar" },
-                                c.account + " · " + (counts[c.id] ?: 0) + " today and tomorrow, " + (month[c.id] ?: 0) + " in 30 days" +
-                                    (if (!c.syncs) " · not syncing to this phone" else "") + (if (!c.visible) " · hidden in the Calendar app" else "") +
-                                    (if (Feed.accountSyncs(c.account, c.accountType) == false) " · this account's calendar sync is off in the phone's Settings › Accounts" else ""),
-                                c.id.toString() !in Phone.hiddenCalendars, look,
-                            ) { on -> Phone.chooseCalendarShown(c.id, on) }
-                        } else KueSettings.Note(if (Feed.calendarAllowed(context)) "No calendars on this phone. Add your Google account's calendar in the phone's Settings › Accounts." else "Calendar not allowed yet: allow it on the feed.", look)
+                        // Which calendars the card reads: every active one Android holds, from every account on the phone.
+                        Feed.CalendarChoices(look)
                         KueSettings.Toggle("Status line", "The phone's status at the top of the card: apps with notifications, Bluetooth, Wi-Fi, signal, battery. Off: the battery as a ring beside the time.", Phone.cardStatus, look) { Phone.chooseCard("status", it) }
                         KueSettings.Toggle("Camera button", "Opens the camera from the card.", Phone.cardCamera, look) { Phone.chooseCard("camera", it) }
                         KueSettings.Toggle("Hour by hour", "The next six hours: weather, temperature, chance of rain and wind.", Phone.cardHours, look) { Phone.chooseCard("hours", it) }
