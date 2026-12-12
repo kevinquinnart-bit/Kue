@@ -4,7 +4,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
- * Exact places on the home screen (v3, 11 December 2026: apps in the Kue card come back when the card is taken off; v2 a row kept at the foot of page 1 for the search bar; v1 10 December 2026). Kevin, after apps kept flowing on to the next page whenever
+ * Exact places on the home screen (v4, 12 December 2026: two in the Kue card swap places; v3, 11 December 2026: apps in the Kue card come back when the card is taken off; v2 a row kept at the foot of page 1 for the search bar; v1 10 December 2026). Kevin, after apps kept flowing on to the next page whenever
  * a widget was added or a row changed: "Yes rebuild". Every app and folder has a page, row and column; every widget on
  * a home page a page, row and column and a size in rows and columns. Nothing moves unless it is moved, or something
  * is put on top of it (then it goes to the nearest free place on its page, or the next page with room).
@@ -304,6 +304,18 @@ fun Layout.intoCard(id: String, newItem: Item? = null, before: String? = null): 
         dock = if (inDock) dock.filter { it.id != id } else dock,
         cardItems = rest, spots = spots - id,
     ).trimGaps()
+}
+
+/** Two in the Kue card's rows change places, whichever row each is in (Kevin, 12 December 2026, 23:01: "make the 2 app
+ * rows interchangeable"). */
+fun Layout.swapInCard(a: String, b: String): Layout {
+    val l = cardItems.toMutableList()
+    val i = l.indexOf(a)
+    val j = l.indexOf(b)
+    if (i < 0 || j < 0 || i == j) return this
+    l[i] = b
+    l[j] = a
+    return copy(cardItems = l)
 }
 
 /** Every app and folder on home page [page] goes into the Kue card's rows, in reading order. */

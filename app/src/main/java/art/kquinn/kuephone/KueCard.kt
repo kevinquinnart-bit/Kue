@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.withStyle
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -80,7 +81,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v42, 12 December 2026, 21:38: the alarm's time has its own set room beside the time so it shows whole;
+ * The Kue card (v43, 12 December 2026, 23:01: the alarm clock and its time are given their room first and the time
+ * shrinks to what is left, so the alarm time can never be cut; v42, 12 December 2026, 21:38: the alarm's time has its own set room beside the time so it shows whole;
  * v41, 12 December 2026, 21:14: the panels are a fixed height and don't scroll unless the agenda is opened
  * out; a little less room round each so they fit; the date sized to fit; v40, 12 December 2026, 17:35: the time's room worked out from the screen's width, not measured (the
  * measuring kind can't sit in a row that sizes to its tallest part, and KuePhone stopped at start); v39, 12 December 2026, 17:28: Kevin's shelf spec: the app rows sit on their own lighter shelf with a
@@ -575,11 +577,19 @@ object KueCard {
                                 val battery = !Phone.cardStatus && Phone.cardBattery
                                 val timeSp = ((room - 8f - ALARM_W.value - 6f - (if (battery) 40f else 0f)) / 2.4f).coerceIn(30f, 50f)
                                 val dateSp = (room / 10f).coerceIn(12f, 18f)
+                                // The alarm (and battery) are laid out first and the time takes what is left; if the time
+                                // still doesn't fit, it steps down in size until it does (Kevin, 12 December 2026, 23:01:
+                                // "make the alarm time visible", the third time of asking: before, the time took its room
+                                // first and the alarm got what was left).
+                                var timeFit by remember(room) { mutableFloatStateOf(1f) }
+                                var dateFit by remember(room) { mutableFloatStateOf(1f) }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            SimpleDateFormat("HH:mm", Locale.UK).format(now), color = K.Ink, fontSize = timeSp.sp, fontFamily = K.Poppins,
-                                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false, lineHeight = (timeSp * 1.08f).sp,
+                                            SimpleDateFormat("HH:mm", Locale.UK).format(now), color = K.Ink, fontSize = (timeSp * timeFit).sp, fontFamily = K.Poppins,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false, lineHeight = (timeSp * timeFit * 1.08f).sp,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                            onTextLayout = { if (it.didOverflowWidth && timeFit > 0.6f) timeFit -= 0.05f },
                                         )
                                         if (battery) { Spacer(Modifier.width(6.dp)); BatteryRing(minute) }
                                         // The alarm clock Kevin asked for at 15:15 (not in the mock-up): its day and time
@@ -588,11 +598,14 @@ object KueCard {
                                         Column(Modifier.width(ALARM_W), horizontalAlignment = Alignment.CenterHorizontally) {
                                             KueSettings.Icon(ALARM, 22.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
                                             if (alarm != null) for (part in alarm.split(' ')) {
-                                                Text(part, color = K.Accent, fontSize = 10.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 12.sp)
+                                                Text(part, color = K.Accent, fontSize = 11.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 12.sp)
                                             }
                                         }
                                     }
-                                    Text(SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), color = K.KueBlue, fontSize = dateSp.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+                                    Text(
+                                        SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), color = K.KueBlue, fontSize = (dateSp * dateFit).sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
+                                        onTextLayout = { if (it.didOverflowWidth && dateFit > 0.6f) dateFit -= 0.05f },
+                                    )
                                 }
                             }
                             if (Phone.cardSteps) {

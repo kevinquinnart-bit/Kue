@@ -108,7 +108,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v21, 12 December 2026: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -370,6 +370,15 @@ object Drags {
         if (Phone.cardApps && cardShowing() && cardArea.contains(at)) {
             val group = if (!d.fromDrawer && Pick.on && id in Pick.ids) Pick.ids.toList() else listOf(id)
             val before = cardCells.entries.firstOrNull { it.key !in group && it.value.contains(at) }?.key
+            // One already in the card let go on another: the two change places, across the rows or within one (Kevin, 12
+            // December 2026, 23:01: "make the 2 app rows interchangeable"). Most-used-first would put them straight back,
+            // so it goes off, said in a line.
+            if (group.size == 1 && before != null && id in Store.layout.cardItems) {
+                if (Phone.cardMostUsed > 0) { Phone.chooseCardMostUsed(0); Ui.say("Most used first is off, so your order stays") }
+                Store.update { it.swapInCard(id, before) }
+                Pick.done()
+                return
+            }
             Store.update { l -> group.fold(l) { acc, g -> acc.intoCard(g, if (g == id) newItem else null, before) } }
             Pick.done()
             return
