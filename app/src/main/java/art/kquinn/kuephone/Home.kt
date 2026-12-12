@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
+ * The home screen (v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
  * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -332,17 +332,25 @@ object Home {
 
     /** The search bar (page 1, or inside the Kue card): opens search in All apps. */
     @Composable
-    fun SearchBar(barH: Dp = 48.dp) {
+    fun SearchBar(barH: Dp = 48.dp, inCard: Boolean = false) {
+        val context = LocalContext.current
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp).height(barH).clip(RoundedCornerShape(24.dp))
-                .background(K.Panel.copy(alpha = Phone.panelAlpha))
+                // Inside the Kue card it is a shade lighter than the card, so it reads as the place to type.
+                .background(if (inCard) K.Raised.copy(alpha = 0.7f) else K.Panel.copy(alpha = Phone.panelAlpha))
                 .clickable(role = Role.Button, onClickLabel = "Search") { Drawer.searchFirst = true; Nav.drawer = true }
-                .padding(horizontal = 16.dp),
+                .padding(start = 16.dp, end = if (inCard) 4.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             KueSettings.Icon(KueSettings.Icons.SEARCH, 20.dp, K.Soft)
             Spacer(Modifier.width(10.dp))
-            Words("Search apps, contacts and the web", 14, K.Soft)
+            androidx.compose.material3.Text("Search apps, contacts and the web", color = K.Soft, fontSize = 14.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+            // In the card: the camera at the end, its own tap (Kevin, 12 December 2026).
+            if (inCard) Box(
+                Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = "Camera") { KueCard.openCamera(context) },
+                contentAlignment = Alignment.Center,
+            ) { KueSettings.Icon(KueCard.CAMERA, 28.dp, K.Ink, 2f) }
         }
     }
 

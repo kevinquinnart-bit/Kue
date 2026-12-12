@@ -78,7 +78,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v29, 12 December 2026: steps and camera left out for now, time on one line, "Weather outlook" heading
+ * The Kue card (v30, 12 December 2026: the camera at the end of the search bar in the card; v29, 12 December 2026: steps and camera left out for now, time on one line, "Weather outlook" heading
  * with a drawn icon; v28, 12 December 2026: agenda under a line across, full width; steps and camera beside the time;
  * picture for now by the outlook heading; the search bar inside the card at its foot. v27: Kevin's layout - time, date and agenda left, Kue divider, 5 day outlook right,
  * fixed height; v26, 12 December 2026: steps say "No steps yet today" when the counter has sent nothing; footprint
@@ -430,7 +430,9 @@ object KueCard {
                 if (Phone.cardApps) AppRows(Modifier, fill)
                 // The search bar inside the card, at its foot (Kevin, 12 December 2026: "include the search bar into the
                 // bottom of the Kue card").
-                if (fill && Home.searchInCard) Box(Modifier.padding(horizontal = 6.dp)) { Home.SearchBar(44.dp) }
+                // The camera sits at the right-hand end of the search bar, bigger (Kevin, 12 December 2026: "find an apt
+                // space in the card for the camera icon").
+                if (fill && Home.searchInCard) Box(Modifier.padding(horizontal = 6.dp)) { Home.SearchBar(48.dp, inCard = true) }
             }
         }
     }
@@ -567,10 +569,10 @@ object KueCard {
         }
     }
 
-    private const val CAMERA = "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+    internal const val CAMERA = "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
 
     /** Opens the camera for a photo (or, failing that, any camera app). */
-    private fun openCamera(context: Context) {
+    internal fun openCamera(context: Context) {
         val tries = listOf(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
         for (i in tries) if (runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
         Ui.say("No camera app found")
