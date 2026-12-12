@@ -395,7 +395,7 @@ object KueCard {
                         // The Kue divider: a thin light-blue line fading out at both ends.
                         Box(
                             Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(1.dp).fillMaxHeight()
-                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, K.KueBlue.copy(alpha = 0.45f), K.KueBlue.copy(alpha = 0.45f), Color.Transparent))),
+                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.KueBlue.copy(alpha = 0.45f), K.KueBlue.copy(alpha = 0.45f), androidx.compose.ui.graphics.Color.Transparent))),
                         )
                         Outlook()
                     }
