@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v25, 12 December 2026: the four readings in the card's health square; v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -138,6 +138,9 @@ object Phone {
     var stepGoal by mutableIntStateOf(10_000)
         private set
     var cardSteps by mutableStateOf(true)
+    /** The readings in the card's health square (Health keys); four to start, as Kevin's watch shows. */
+    var cardHealth by mutableStateOf(listOf("steps", "sleep", "heart", "calories"))
+        private set
         private set
     var cardAlarm by mutableStateOf(true)
         private set
@@ -358,6 +361,7 @@ object Phone {
         weatherPlace = p.getString("weatherPlace", "") ?: ""
         stepGoal = p.getInt("stepGoal", 10_000).coerceIn(1000, 50_000)
         cardSteps = p.getBoolean("cardSteps", true)
+        cardHealth = (p.getString("cardHealth", null) ?: "steps,sleep,heart,calories").split(',').filter { Health.kind(it) != null }
         cardAlarm = p.getBoolean("cardAlarm", true)
         cardBattery = p.getBoolean("cardBattery", false)
         cardMusic = p.getBoolean("cardMusic", true)
@@ -504,6 +508,12 @@ object Phone {
     fun chooseSearchAtBottom(on: Boolean) { searchAtBottom = on; save { putBoolean("searchAtBottom", on) } }
     fun chooseCardPerRow(n: Int) { cardPerRow = n.coerceIn(4, 12); save { putInt("cardPerRow", cardPerRow) } }
     fun chooseCardMostUsed(n: Int) { cardMostUsed = n.coerceIn(0, 8); save { putInt("cardMostUsed", cardMostUsed) } }
+    /** Picks or drops one reading in the health square; it holds four, so a fifth is refused with a short line. */
+    fun chooseHealth(key: String, on: Boolean) {
+        if (on && key !in cardHealth && cardHealth.size >= 4) { Ui.say("The square holds four: switch one off first"); return }
+        cardHealth = if (on) (cardHealth + key).distinct() else cardHealth - key
+        save { putString("cardHealth", cardHealth.joinToString(",")) }
+    }
     fun chooseCardApps(on: Boolean) { cardApps = on; save { putBoolean("cardApps", on) } }
     fun chooseCardAppRows(n: Int) { cardAppRows = n.coerceIn(1, 2); save { putInt("cardAppRows", cardAppRows) } }
     fun chooseCardAppSize(n: Int) { cardAppSize = n.coerceIn(0, 2); save { putInt("cardAppSize", cardAppSize) } }

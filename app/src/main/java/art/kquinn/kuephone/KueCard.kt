@@ -79,7 +79,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v35, 12 December 2026, 16:44: search and camera moved under the agenda's refresh, in a column under
+ * The Kue card (v36, 12 December 2026, 16:47: the health square at the top right, four readings from Health Connect
+ * (watch included); v35, 12 December 2026, 16:44: search and camera moved under the agenda's refresh, in a column under
  * the steps behind the same divider; v34, 12 December 2026, 15:15: footprint back for steps; the next alarm's time under the alarm clock,
  * both in Kue yellow while an alarm is set; search and camera icons at the top left in place of the full-width search bar; v33, 12 December 2026, 14:54: steps level with the time, an alarm clock beside the time, a drawn
  * trainer, the agenda shows only as many as fit with "+N more" always in view; v32, 12 December 2026, 14:17: agenda never cut (top part scrolls if it must); rows five across at
@@ -342,9 +343,47 @@ object KueCard {
         }
     }
 
+    /**
+     * The health square (Kevin, 12 December 2026, 16:47, with his watch's list): the four picked readings two by two,
+     * each a drawn icon on a soft round of its colour, the number, and its unit under it. Tap: allow what isn't allowed
+     * yet, otherwise open Health Connect.
+     */
+    @Composable
+    private fun HealthSquare(steps: Int?, values: Map<String, String?>, ok: Boolean, context: Context) {
+        Column(
+            Modifier.width(SIDE).clip(RoundedCornerShape(12.dp)).cardTap("Health") {
+                if (!ok && Steps.available(context)) Host.askSteps() else Steps.open(context)
+            },
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (row in Health.chosen.take(4).chunked(2)) Row(Modifier.fillMaxWidth()) {
+                for (k in row) {
+                    val value = if (k.key == "steps") steps?.let { if (it > 9_999) String.format(Locale.UK, "%.1fk", it / 1000.0) else "%,d".format(Locale.UK, it) } else values[k.key]
+                    HealthCell(k, value, Modifier.weight(1f))
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+            if (!ok && Steps.available(context)) Text("Tap to allow", color = K.Soft, fontSize = 10.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+        }
+    }
+
+    @Composable
+    private fun HealthCell(k: Health.Kind, value: String?, modifier: Modifier) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                if (k.key == "steps") WeatherPics.Foot(14.dp, k.colour) else KueSettings.Icon(k.icon, 13.dp, k.colour, 2.2f, filled = k.filled)
+            }
+            Spacer(Modifier.width(4.dp))
+            Column {
+                Text(value ?: "-", color = K.Ink, fontSize = 13.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 16.sp)
+                Text(k.unit, color = K.Soft, fontSize = 9.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false, lineHeight = 11.sp)
+            }
+        }
+    }
+
     /** The right-hand column's width: the steps above, refresh, search and the camera beside the agenda; the same, so the
      * two dividers make one line. */
-    private val SIDE = 104.dp
+    private val SIDE = 124.dp
 
     /** The height of the time's line; the steps ring matches it so the two sit level. */
     private val TIME_LINE = 52.dp
@@ -390,11 +429,16 @@ object KueCard {
         var steps by remember { mutableStateOf(savedToday(context)) }
         // The day's real total from Health Connect when it can be read; otherwise the phone's own counter (which only knows
         // the steps since KuePhone first looked today).
-        LaunchedEffect(minute / 5, Nav.resumes) {
+        // The health square's other readings, and whether all it shows is allowed.
+        var health by remember { mutableStateOf(emptyMap<String, String?>()) }
+        var healthOk by remember { mutableStateOf(true) }
+        LaunchedEffect(minute / 5, Nav.resumes, Phone.cardHealth) {
             if (!Phone.cardSteps) return@LaunchedEffect
             val hc = Steps.today(context)
             stepsFromHealth = hc != null
             (hc ?: withContext(Dispatchers.IO) { stepsToday(context) })?.let { steps = it }
+            health = Health.read(context)
+            healthOk = Health.allowed(context)
         }
         // While the card shows, every new count from the step counter goes straight on (Kevin's card sat on "Counting
         // steps": the counter only answers when there is a new step, so one quick look can come back with nothing).
@@ -516,7 +560,7 @@ object KueCard {
                                 Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(1.dp).fillMaxHeight()
                                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.KueBlue.copy(alpha = 0.45f), K.KueBlue.copy(alpha = 0.45f), androidx.compose.ui.graphics.Color.Transparent))),
                             )
-                            StepsCorner(steps, context)
+                            if (Health.chosen.isEmpty()) StepsCorner(steps, context) else HealthSquare(steps, health, healthOk, context)
                         }
                     }
                     Box(

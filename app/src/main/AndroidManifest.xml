@@ -32,6 +32,11 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- Today's steps from Health Connect. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
     <!-- The feed's calendar card. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- The daily Bing wallpaper. -->

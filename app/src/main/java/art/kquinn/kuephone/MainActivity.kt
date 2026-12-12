@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
         Host.sortApps = { sortApps() }
         Host.askCalendar = { askCalendar.launch(Manifest.permission.READ_CALENDAR) }
         Host.ask = { p -> runCatching { askOne.launch(p) } }
-        Host.askSteps = { runCatching { askSteps.launch(setOf(Steps.PERMISSION)) }.onFailure { Steps.open(this) } }
+        Host.askSteps = { runCatching { askSteps.launch(Health.permissions) }.onFailure { Steps.open(this) } }
         Host.applyWindow = ::applyWindow
         Host.wallpaperNow = {
             Ui.say("Setting today's picture")
