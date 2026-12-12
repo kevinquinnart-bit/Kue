@@ -80,7 +80,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v40, 12 December 2026, 17:35: the time's room worked out from the screen's width, not measured (the
+ * The Kue card (v41, 12 December 2026, 21:14: the panels are a fixed height and don't scroll unless the agenda is opened
+ * out; a little less room round each so they fit; the date sized to fit; v40, 12 December 2026, 17:35: the time's room worked out from the screen's width, not measured (the
  * measuring kind can't sit in a row that sizes to its tallest part, and KuePhone stopped at start); v39, 12 December 2026, 17:28: Kevin's shelf spec: the app rows sit on their own lighter shelf with a
  * soft top edge, and a fade at the foot of the panels while more of them is below; v38, 12 December 2026, 17:23: time, date and alarm size themselves to the room left so nothing is cut;
  * the health square a set width that fits "3h 54"; v37, 12 December 2026, 17:11: Kevin's mock-up: three rounded panels with a Kue-blue edge (time and
@@ -411,7 +412,7 @@ object KueCard {
         Box(
             Modifier.fillMaxWidth().clip(shape).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.88f)))
                 .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(K.KueBlue.copy(alpha = 0.75f), K.KueBlue.copy(alpha = 0.25f))), shape)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         ) { content() }
     }
 
@@ -540,10 +541,10 @@ object KueCard {
                 // 2026, 17:28: "the Agenda is content; the app icons are navigation").
                 Box(if (fill && Phone.cardApps) Modifier.weight(1f, fill = false) else Modifier) {
                 Column(
-                    holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.verticalScroll(topScroll) else Modifier)
+                    holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.verticalScroll(topScroll, enabled = agendaOpen) else Modifier)
                         // About 16dp of room between the last panel and the shelf.
-                        .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     // The battery at the top left, bigger (Kevin, 10 December 2026: "leave the battery on top left but bigger").
                     // The phone's status line, as at the top of the screen (Kevin, 10 December 2026: "replicate the top status
@@ -569,7 +570,7 @@ object KueCard {
                                 val alarm = nextAlarmShort(context)
                                 val battery = !Phone.cardStatus && Phone.cardBattery
                                 val timeSp = ((room - 36f - (if (battery) 40f else 0f)) / 2.4f).coerceIn(30f, 50f)
-                                val dateSp = (room / 8.6f).coerceIn(12f, 18f)
+                                val dateSp = (room / 10f).coerceIn(12f, 18f)
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
@@ -607,7 +608,7 @@ object KueCard {
                 }
                 // A fade at the foot of the panels, standing still over them, while there is more of them to scroll to: clear
                 // at the top to the page's own colour at the bottom.
-                if (fill && Phone.cardApps && topScroll.value < topScroll.maxValue) Box(
+                if (fill && Phone.cardApps && agendaOpen && topScroll.value < topScroll.maxValue) Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp)
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.Page))),
                 )
@@ -957,7 +958,7 @@ object KueCard {
                         val name = runCatching { SimpleDateFormat("EEE", Locale.UK).format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d.date)!!) }.getOrDefault(d.date)
                         Text(name.uppercase(Locale.UK), color = K.Soft, fontSize = 12.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
                         Spacer(Modifier.height(2.dp))
-                        WeatherPics.Pic(describe(d.code).second, 28.dp)
+                        WeatherPics.Pic(describe(d.code).second, 26.dp)
                         Spacer(Modifier.height(2.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(Math.round(d.high).toString() + "°", color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
