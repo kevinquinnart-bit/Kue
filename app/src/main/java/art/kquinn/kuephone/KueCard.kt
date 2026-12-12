@@ -80,7 +80,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v39, 12 December 2026, 17:28: Kevin's shelf spec: the app rows sit on their own lighter shelf with a
+ * The Kue card (v40, 12 December 2026, 17:35: the time's room worked out from the screen's width, not measured (the
+ * measuring kind can't sit in a row that sizes to its tallest part, and KuePhone stopped at start); v39, 12 December 2026, 17:28: Kevin's shelf spec: the app rows sit on their own lighter shelf with a
  * soft top edge, and a fade at the foot of the panels while more of them is below; v38, 12 December 2026, 17:23: time, date and alarm size themselves to the room left so nothing is cut;
  * the health square a set width that fits "3h 54"; v37, 12 December 2026, 17:11: Kevin's mock-up: three rounded panels with a Kue-blue edge (time and
  * health, weather, agenda), the apps under them on the page; v36, 12 December 2026, 16:47: the health square at the top right, four readings from Health Connect
@@ -557,13 +558,14 @@ object KueCard {
                         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                             // The time and date take the room the health square leaves and size themselves to it, so
                             // neither is ever cut (Kevin, 12 December 2026, 17:23: "cut off, needs space").
-                            androidx.compose.foundation.layout.BoxWithConstraints(
+                            Box(
                                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
                                     runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                 },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                val room = maxWidth.value
+                                // The room left: the screen less the card's sides, the panel's sides, the line and the health square.
+                                val room = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f - 17f - (if (Phone.cardSteps) HEALTH_W.value else 0f)
                                 val alarm = nextAlarmShort(context)
                                 val battery = !Phone.cardStatus && Phone.cardBattery
                                 val timeSp = ((room - 36f - (if (battery) 40f else 0f)) / 2.4f).coerceIn(30f, 50f)
