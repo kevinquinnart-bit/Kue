@@ -1,4 +1,4 @@
-package art.kquinn.kuephotos
+package art.kquinn.kuehome
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -23,11 +23,11 @@ import kotlinx.coroutines.launch
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
-        KueSettings.Place("account", "Account", null, "Archive place"),
-        KueSettings.Place("account", "Account", null, "Only on Wi-Fi"),
-        KueSettings.Place("app", "KuePhotos", "Photos page", "Photo size"),
-        KueSettings.Place("app", "KuePhotos", "Photos page", "Headings by day or month"),
-        KueSettings.Place("app", "KuePhotos", "Photos page", "Videos among the photos"),
+        KueSettings.Place("account", "Account", null, "No account needed"),
+        KueSettings.Place("app", "KueHome", "Lights", "Add new lights by itself"),
+        KueSettings.Place("app", "KueHome", "Lights", "Connect when KueHome opens"),
+        KueSettings.Place("app", "KueHome", "Lights", "Let go of the lights when you leave"),
+        KueSettings.Place("app", "KueHome", "Timers", "Exact times"),
         KueSettings.Place("look", "Look and feel", null, "Text size"),
         KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
         KueSettings.Place("notices", "Notifications", null, "Update notice"),
@@ -43,7 +43,7 @@ object SettingsPage {
     )
 
     @Composable
-    fun Show(onBack: () -> Unit, onChoosePlace: () -> Unit) {
+    fun Show(onBack: () -> Unit) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val look = K.look
@@ -67,29 +67,23 @@ object SettingsPage {
                     if (p.section != null && !sectionOpen(p.group + "|" + p.section)) flip(p.group + "|" + p.section)
                 }
 
-                // 1. Account: where the archive goes (a Google account or the home computer).
-                val place = Archive.place
-                KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", place?.let { "Archive: " + it.label } ?: "No archive place yet", open == "account", look, { toggle("account") }) {
-                    if (place == null) KueSettings.Note("Choose where your archive goes: a Google account, your home computer, or another cloud storage.", look)
-                    else KueSettings.Fact("Archive place", place.label, look)
-                    Button(if (place == null) "Choose where the archive goes" else "Change where the archive goes", main = place == null, modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
-                    if (place?.kind == PlaceKind.GOOGLE) {
-                        KueSettings.Toggle("Only on Wi-Fi", "Archiving to Google waits for Wi-Fi, so it doesn't use your phone's data.", Archive.wifiOnly, look) { Archive.chooseWifiOnly(it) }
-                        Button("Sign in to " + place.email + " again", modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
-                    }
-                    if (place?.kind == PlaceKind.HOME) Button("Type the computer's password again", modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
-                    if (place?.kind == PlaceKind.DAV) Button("Type the " + (place.service ?: "storage") + " password again", modifier = Modifier.fillMaxWidth(), onClick = onChoosePlace)
+                // 1. Account: nothing to sign in to.
+                KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", "No account needed", open == "account", look, { toggle("account") }) {
+                    KueSettings.Note("KueHome talks to your lights directly over Bluetooth. No account, no sign-in, nothing to pay.", look)
                 }
 
-                // 2. KuePhotos itself
-                val app = "Photo size " + (Prefs.columns) + " across" + if (Prefs.byMonth) " · by month" else " · by day"
-                KueSettings.Group(KueSettings.Icons.APP, "KuePhotos", app, open == "app", look, { toggle("app") }) {
-                    KueSettings.Section("Photos page", sectionOpen("app|Photos page"), look, { flip("app|Photos page") }) {
-                        // Fewer across is bigger: the scale's dots grow as the photos do.
-                        KueSettings.Scale("Photo size", 5, 6 - Prefs.columns, look) { Prefs.chooseColumns(6 - it) }
-                        KueSettings.Note("Or pinch the photos with two fingers.", look)
-                        KueSettings.Choices("Headings by", listOf("Day", "Month"), if (Prefs.byMonth) 1 else 0, look) { Prefs.chooseByMonth(it == 1) }
-                        KueSettings.Toggle("Videos among the photos", "Off: videos only in Albums › Videos.", Prefs.videosInPhotos, look) { Prefs.chooseVideosInPhotos(it) }
+                // 2. KueHome itself. Every automatic rule is one switch for the whole app, on to start (Kevin, 12 December 2026).
+                val count = Lights.list.size
+                KueSettings.Group(KueSettings.Icons.APP, "KueHome", if (count == 1) "1 light" else "$count lights", open == "app", look, { toggle("app") }) {
+                    KueSettings.Section("Lights", sectionOpen("app|Lights"), look, { flip("app|Lights") }) {
+                        KueSettings.Toggle("Add new lights by itself", "Lights found nearby are added straight away.", Lights.addByItself, look) { Lights.chooseAddByItself(it) }
+                        KueSettings.Toggle("Connect when KueHome opens", "So the first tap answers at once.", Lights.connectOnOpen, look) { Lights.chooseConnectOnOpen(it) }
+                        KueSettings.Toggle("Let go of the lights when you leave", "So the remote, another phone or another app can reach them.", Lights.letGoOnLeave, look) { Lights.chooseLetGoOnLeave(it) }
+                    }
+                    val exact = Times.exact(context)
+                    KueSettings.Section("Timers", sectionOpen("app|Timers"), look, { flip("app|Timers") }, note = if (exact) "" else "Can run late") {
+                        KueSettings.Fact("Exact times", if (exact) "Allowed" else "Not allowed", look)
+                        if (!exact) Button("Make times exact", main = true, modifier = Modifier.fillMaxWidth()) { Times.openExactSetting(context) }
                     }
                 }
 
@@ -107,7 +101,7 @@ object SettingsPage {
                 val allowed = android.os.Build.VERSION.SDK_INT < 33 ||
                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Update notice: " + if (allowed) "on" else "off", open == "notices", look, { toggle("notices") }) {
-                    KueSettings.Toggle("Update notice", "Says when a new KuePhotos is on.", allowed, look) {
+                    KueSettings.Toggle("Update notice", "Says when a new KueHome is on.", allowed, look) {
                         runCatching {
                             context.startActivity(
                                 android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -120,12 +114,12 @@ object SettingsPage {
 
                 // 5. Backup and sync
                 KueSettings.Group(KueSettings.Icons.BACKUP, "Backup and sync", "Kept by Android's own backup", open == "backup", look, { toggle("backup") }) {
-                    KueSettings.Note("Android's own backup keeps these settings, and brings them back on a new phone.", look)
+                    KueSettings.Note("Android's own backup keeps your lights, their names and times, and these settings, and brings them back on a new phone.", look)
                 }
 
                 // 6. Privacy and storage
-                KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Only to your own archive", open == "privacy", look, { toggle("privacy") }) {
-                    KueSettings.Note("There is no KuePhotos server. Photos go only to the archive place you choose: your own Google account, computer or cloud storage. KuePhotos sees only the files it puts there. Home computer passwords stay on this phone, locked.", look)
+                KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Nothing leaves this phone", open == "privacy", look, { toggle("privacy") }) {
+                    KueSettings.Note("There is no KueHome server. Nothing goes on the internet except checking for a newer KueHome. The phone talks to your lights over Bluetooth, and Bluetooth is never used to work out where you are.", look)
                     Button("Device permissions", modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
                 }
 
@@ -139,18 +133,18 @@ object SettingsPage {
                     KueSettings.Section("Version and updates", sectionOpen("help|Version and updates"), look, { flip("help|Version and updates") }) {
                         KueSettings.Fact("Version", BuildConfig.VERSION_NAME, look)
                         if (!BuildConfig.STORE) Button("Check for updates", modifier = Modifier.fillMaxWidth()) {
-                            scope.launch { Media.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
+                            scope.launch { Lights.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
                         }
                         if (!BuildConfig.STORE) {
-                            KueSettings.Note("New versions are found each time KuePhotos opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
+                            KueSettings.Note("New versions are found each time KueHome opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
                             if (!Updates.mayReopen(context)) Button("Open again by itself after updating", modifier = Modifier.fillMaxWidth()) { Updates.openReopenPermission(context) }
                         }
                     }
                     KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
                         Button("Copy report for Claude", modifier = Modifier.fillMaxWidth()) {
                             val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KuePhotos report", Report.text(context)))
-                            Media.told = "Report copied. Paste it into the chat."
+                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KueHome report", Report.text(context)))
+                            Lights.told = "Report copied. Paste it into the chat."
                         }
                     }
                 }

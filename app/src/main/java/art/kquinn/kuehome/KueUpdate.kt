@@ -1,4 +1,4 @@
-package art.kquinn.kuephotos
+package art.kquinn.kuehome
 
 import android.content.Context
 import android.content.Intent

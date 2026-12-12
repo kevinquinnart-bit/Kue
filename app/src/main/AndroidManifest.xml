@@ -4,18 +4,27 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Putting a newer KuePhotos on. The phone asks first. -->
+    <!-- Putting a newer KueHome on. The phone asks first. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Seeing this phone's photos and videos. The phone asks the person first. -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <!-- Android 14 on: the person may allow only some photos; KuePhotos then shows those and offers to allow all. -->
-    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-    <!-- Where a photo was taken, read from the photo itself, for its details. -->
-    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
-    <!-- The "KuePhotos is on" notice after an update. The phone asks first (Android 13 on). -->
+
+    <!-- The lights: found and talked to over Bluetooth. Android 12 on asks once for "Nearby devices"; KueHome never
+         uses Bluetooth to work out where the phone is. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Android 11 and older: the old Bluetooth permissions, and location, which those versions need to find
+         Bluetooth things nearby. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+
+    <!-- Timers and daily on and off times: Android wakes KueHome at the time to send the light its command. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Daily times set again after the phone restarts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- The "KueHome is on" notice after an update. The phone asks first (Android 13 on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -25,20 +34,6 @@
         <package android:name="art.kquinn.kuetv" />
         <package android:name="art.kquinn.kuesounds" />
         <package android:name="art.kquinn.kuevault" />
-        <!-- Edit and Use as: the phone's own photo editors and wallpaper setters. -->
-        <intent>
-            <action android:name="android.intent.action.EDIT" />
-            <data android:mimeType="image/*" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.ATTACH_DATA" />
-            <data android:mimeType="image/*" />
-        </intent>
-        <!-- Where it was taken: the phone's map app. -->
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="geo" />
-        </intent>
     </queries>
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -64,7 +59,19 @@
             </intent-filter>
         </activity>
 
-        <!-- Hears back from the phone's installer when a newer KuePhotos is put on. -->
+        <!-- A timer or a daily time has come: the light is sent its command. -->
+        <receiver android:name=".TimeReceiver" android:exported="false" />
+        <!-- After a restart, or a change of time: the daily times are set again. -->
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Hears back from the phone's installer when a newer KueHome is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
         <!-- Android saying the update is on: a notice offers to open the app again. -->
         <receiver android:name=".UpdatedReceiver" android:exported="false">
@@ -73,7 +80,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Hands a downloaded newer KuePhotos to the installer. -->
+        <!-- Hands a downloaded newer KueHome to the installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

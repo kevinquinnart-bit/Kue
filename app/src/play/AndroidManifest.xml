@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- KuePhotos for Google Play (version 1): the store puts updates on, so KuePhotos doesn't. -->
+<!-- KueHome for Google Play (version 1): the store puts updates on, so KueHome doesn't. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />

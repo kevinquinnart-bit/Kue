@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The folder KuePhotos shares with the installer: a newer KuePhotos. -->
+<!-- The folder KueHome shares with the installer: a newer KueHome. -->
 <paths>
     <cache-path name="update" path="update/" />
 </paths>

@@ -8,11 +8,11 @@ val appVersionName = System.getenv("VERSION_NAME") ?: "0.0.0"
 val appVersionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
 
 android {
-    namespace = "art.kquinn.kuephotos"
+    namespace = "art.kquinn.kuehome"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "art.kquinn.kuephotos"
+        applicationId = "art.kquinn.kuehome"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
@@ -21,7 +21,7 @@ android {
 
     signingConfigs {
         // The Kue apps' fixed key (KueVault's), kept locked in the project and unlocked only by the build. It must never
-        // change, or a newer KuePhotos couldn't go on over an older one. For a store release, Google's store signing is on top.
+        // change, or a newer KueHome couldn't go on over an older one. For a store release, Google's store signing is on top.
         create("fixed") {
             storeFile = file("signing/kuevault.jks")
             storePassword = "kuevault-fixed"
@@ -31,7 +31,7 @@ android {
     }
 
     // Two ways out: "direct" is the download from GitHub (updates itself); "play" is for the Google Play store, which
-    // updates apps itself. A gallery is one of the kinds of app Google Play lets see every photo.
+    // updates apps itself.
     flavorDimensions += "where"
     productFlavors {
         create("direct") {
@@ -90,26 +90,11 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // Only to check for and fetch a newer KueHome. The lights themselves are reached by Bluetooth, never the web.
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("androidx.core:core:1.19.0")
-    // Photos and video frames drawn small and fast, as in KueSounds.
-    implementation("io.coil-kt.coil3:coil-compose:3.6.0")
-    implementation("io.coil-kt.coil3:coil-video:3.6.0")
-    // The archive (Kevin, 1 December 2026: a second Google account or the home computer, the person's choice).
-    // Google's own sign-in on the phone, asking only for the files KuePhotos makes itself, as in KueVault.
-    implementation("com.google.android.gms:play-services-auth:21.6.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+    // The saved lights, kept on this phone.
     implementation("com.google.code.gson:gson:2.13.1")
-    // A shared folder on the home computer, reached the way Windows shares folders (SMB 2 and 3), as in KueVault.
-    implementation("com.hierynomus:smbj:0.14.0")
-    implementation("org.bouncycastle:bcprov-jdk18on:1.80")
-    // Bringing photos in from a folder the person picks (a Shutterfly download, say).
-    implementation("androidx.documentfile:documentfile:1.0.1")
-    // Reading a photo's date, camera and place from inside it (Android's own copy has known faults on older phones).
-    implementation("androidx.exifinterface:exifinterface:1.4.2")
-    // Playing videos, as in KueSounds.
-    implementation("androidx.media3:media3-exoplayer:1.11.1")
-    implementation("androidx.media3:media3-ui:1.11.1")
     testImplementation("junit:junit:4.13.2")
 }
 

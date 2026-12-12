@@ -1,6 +1,6 @@
-package art.kquinn.kuephotos
+package art.kquinn.kuehome
 
-// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+// v0.1 (12 December 2026): the first KueHome. No box buttons on a phone (Kevin, 12 December 2026).
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.draggable
@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** KuePhotos' colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/** KueHome's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
 object K {
     val Page = Color(0xFF0E1626)
     val Panel = Color(0xFF16213A)
@@ -66,7 +66,7 @@ object K {
     /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
     val KueBlue = Color(0xFF5CCEFF)
     val Dark = Color(0xFF111111)
-    /** The name, KuePhotos, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
+    /** The name, KueHome, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
     val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
     val Poppins = FontFamily(
         Font(R.font.poppins_regular, FontWeight.Normal),
@@ -80,16 +80,16 @@ object K {
     )
 }
 
-/** KuePhotos' own drawn icons, in the Kue style (24 by 24, drawn as lines). */
-object PhotoIcons {
-    const val SHARE = "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"
-    const val HEART = "M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"
-    const val RESTORE = "M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4"
-    const val PIN = "M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
-    const val SCREEN = "M7 3h10v18H7zM10.5 18h3"
-    const val CAMERA = "M4 8h3.5l1.5-2.5h6L16.5 8H20v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"
-    const val WALLPAPER = "M4 4h16v16H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17"
-    const val PICTURES = "M4 6h16v13H4zM8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM4 16.5l5-4.5 4 3.5 3-2.5 4 3.5"
+/** KueHome's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
+object HomeIcons {
+    const val BULB = "M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.1v.1h5v-.1c0-.8.4-1.5 1.1-2.1A6 6 0 0 0 12 3z"
+    const val POWER = "M12 3v8M7.1 6.4a7 7 0 1 0 9.8 0"
+    const val ALL = "M3.5 9a3 3 0 1 1 6 0c0 1.1-.6 1.7-1 2.5V13h-4v-1.5c-.4-.8-1-1.4-1-2.5zM14.5 9a3 3 0 1 1 6 0c0 1.1-.6 1.7-1 2.5V13h-4v-1.5c-.4-.8-1-1.4-1-2.5zM5 16h3M16 16h3"
+    const val TIMER = "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2.5M10 2.5h4"
+    const val SUN = "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"
+    const val SPARKLE = "M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"
+    const val BLUETOOTH = "M7 7.5l10 9-5 4.5V3l5 4.5-10 9"
+    const val WHEEL = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v6M12 15v6M3 12h6M15 12h6"
 }
 
 /** Words, never cut short with "…" (every Kue app). */
@@ -165,7 +165,7 @@ internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable
     }
 }
 
-/** The top of every main page: the Kue K and KuePhotos (home), then the gear. */
+/** The top of every main page: the Kue K and KueHome (home), then the gear. */
 @Composable
 internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
@@ -173,7 +173,7 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
             Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Photos") } },
+                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Home") } },
                 color = K.Ink, fontSize = 20.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold,
             )
         }
@@ -183,49 +183,30 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
 
 /** The pages, as a person moves between them. */
 sealed class Screen {
-    data object Photos : Screen()
-    data object Albums : Screen()
-    data object Favourites : Screen()
-    data object Search : Screen()
+    data object Lights : Screen()
     data object Settings : Screen()
-    data object Bin : Screen()
-    /** The archive: the photos copied to the person's own place. */
-    data object Archive : Screen()
-    /** Bringing photos in: a Shutterfly download, or any zip or folder of photos. */
-    data object BringIn : Screen()
-    /** Copies of the same photo, to delete. */
-    data object Copies : Screen()
-    /** Choosing where the archive goes; [from] is where to go back to. */
-    data class ArchivePlace(val from: Screen) : Screen()
-    /** One album: a phone folder ([key] is its id), or "videos" or "screenshots". */
-    data class Album(val title: String, val key: String) : Screen()
+    /** One light, or every light at once ([address] is null). */
+    data class Light(val address: String?) : Screen()
 }
-
-/** What the viewer is showing: [shots] in order, starting at [start]. */
-class Viewing(val shots: List<Shot>, val start: Int)
 
 object Ui {
     @Composable
     fun App() {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
-        var screen by remember { mutableStateOf<Screen>(Screen.Photos) }
-        var viewing by remember { mutableStateOf<Viewing?>(null) }
-        // Asked again each time Allow is tapped, and read again after the phone's question closes.
-        var access by remember { mutableStateOf(Media.access(context)) }
-        // Android only shows its question again while it is still willing to; after "Don't allow" twice it answers no
-        // by itself, and only the phone's own settings can allow it then.
+        var screen by remember { mutableStateOf<Screen>(Screen.Lights) }
+        var allowed by remember { mutableStateOf(Ble.allowed(context)) }
         var onlyInSettings by remember { mutableStateOf(false) }
-        // The "KuePhotos is on" notice after an update needs its own yes (Android 13 on). Asked once, after the photos.
+        var btOn by remember { mutableStateOf(Ble.on(context)) }
+        // The "KueHome is on" notice after an update needs its own yes (Android 13 on). Asked once, after Bluetooth:
+        // Android takes one question at a time and answers a second one asked at the same moment as "no" unseen.
         val askNotices = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
-            access = Media.access(context)
+            allowed = Ble.allowed(context)
             val activity = context as? android.app.Activity
-            val main = Media.permissions().first()
-            // No answers means the question never showed (another was showing): that is not a no.
-            onlyInSettings = access == Access.NONE && answers.isNotEmpty() && activity?.shouldShowRequestPermissionRationale(main) == false
-            Report.note("photos allowed: " + access.name.lowercase() + (if (answers.isEmpty()) " (question didn't show)" else "") + (if (onlyInSettings) " · only in settings now" else ""))
-            scope.launch { Media.load(context) }
+            onlyInSettings = !allowed && answers.isNotEmpty() && Ble.permissions().any { activity?.shouldShowRequestPermissionRationale(it) == false && context.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+            Report.note("nearby devices allowed: $allowed" + (if (answers.isEmpty()) " (question didn't show)" else "") + (if (onlyInSettings) " · only in settings now" else ""))
+            if (allowed && Lights.connectOnOpen) Ble.connectAll(context)
             val prefs = context.getSharedPreferences("notices", android.content.Context.MODE_PRIVATE)
             if (answers.isNotEmpty() && android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false) &&
                 context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -234,18 +215,25 @@ object Ui {
                 askNotices.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        LaunchedEffect(Unit) { if (access == Access.NONE) ask.launch(Media.permissions()) }
-        // Allowed in the phone's own settings while KuePhotos was in the background.
-        LaunchedEffect(Media.loaded, Media.loading) { access = Media.access(context) }
-        LaunchedEffect(Media.told) { if (Media.told.isNotEmpty()) { delay(2500); Media.told = "" } }
-
-        BackHandler(enabled = viewing == null && screen != Screen.Photos) {
-            screen = when (val now = screen) {
-                is Screen.Album, Screen.Bin, Screen.Archive, Screen.BringIn, Screen.Copies -> Screen.Albums
-                is Screen.ArchivePlace -> now.from
-                else -> Screen.Photos
+        val turnOn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            btOn = Ble.on(context)
+            if (btOn && allowed && Lights.connectOnOpen) Ble.connectAll(context)
+        }
+        LaunchedEffect(Unit) { if (!allowed) ask.launch(Ble.permissions()) }
+        // Bluetooth turned on or off, or allowed in the phone's own settings, while KueHome is open.
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(1500)
+                val nowOn = Ble.on(context)
+                val nowAllowed = Ble.allowed(context)
+                if (nowOn && !btOn && nowAllowed && Lights.connectOnOpen) Ble.connectAll(context)
+                btOn = nowOn
+                allowed = nowAllowed
             }
         }
+        LaunchedEffect(Lights.told) { if (Lights.told.isNotEmpty()) { delay(3000); Lights.told = "" } }
+
+        BackHandler(enabled = screen != Screen.Lights) { screen = Screen.Lights }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = androidx.compose.ui.platform.LocalDensity.current
@@ -255,27 +243,23 @@ object Ui {
             Box(Modifier.fillMaxSize().background(K.Page)) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Box(Modifier.weight(1f)) {
-                        val open = { list: List<Shot>, i: Int -> viewing = Viewing(list, i) }
-                        val home = { screen = Screen.Photos }
+                        val home = { screen = Screen.Lights }
                         val settings = { screen = Screen.Settings }
-                        if (access == Access.NONE && screen != Screen.Settings) {
-                            Allow(onlyInSettings, onAllow = { ask.launch(Media.permissions()) }, onSettings = settings)
+                        if (!allowed && screen != Screen.Settings) {
+                            Allow(onlyInSettings, onAllow = { ask.launch(Ble.permissions()) }, onSettings = settings)
                         } else when (val s = screen) {
-                            Screen.Photos -> Pages.Photos(access, onAllowAll = { ask.launch(Media.permissions()) }, onHome = home, onSettings = settings, onOpen = open)
-                            Screen.Albums -> Pages.Albums(onHome = home, onSettings = settings, onOpen = { screen = it })
-                            Screen.Favourites -> Pages.Favourites(onHome = home, onSettings = settings, onOpen = open)
-                            Screen.Search -> Pages.Search(onHome = home, onSettings = settings, onOpen = open)
-                            Screen.Bin -> Pages.Bin(onBack = { screen = Screen.Albums })
-                            is Screen.Album -> Pages.Album(s, onBack = { screen = Screen.Albums }, onOpen = open)
-                            Screen.Settings -> SettingsPage.Show(onBack = home, onChoosePlace = { screen = Screen.ArchivePlace(Screen.Settings) })
-                            Screen.Archive -> ArchivePage.Show(onBack = { screen = Screen.Albums }, onChoose = { screen = Screen.ArchivePlace(Screen.Archive) }, onOpen = open)
-                            Screen.BringIn -> TidyPage.BringIn(onBack = { screen = Screen.Albums })
-                            Screen.Copies -> TidyPage.Copies(onBack = { screen = Screen.Albums })
-                            is Screen.ArchivePlace -> ArchivePage.Choose(onBack = { screen = s.from }, onDone = { screen = s.from })
+                            Screen.Lights -> HomePage.Show(
+                                btOn = btOn,
+                                onTurnOn = { runCatching { turnOn.launch(android.content.Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)) } },
+                                onSettings = settings,
+                                onOpen = { screen = Screen.Light(it) },
+                            )
+                            is Screen.Light -> LightPage.Show(s.address, onBack = home)
+                            Screen.Settings -> SettingsPage.Show(onBack = home)
                         }
                     }
-                    if (Media.told.isNotEmpty()) {
-                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Media.told, 14) }
+                    if (Lights.told.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Lights.told, 14) }
                     }
                     if (Updates.doing.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Updates.doing, 14) }
@@ -289,17 +273,15 @@ object Ui {
                             Words(
                                 if (updating.isNotEmpty()) updating
                                 else if (reopenNote.isNotEmpty()) reopenNote
-                                else "KuePhotos " + latest.name + " is ready." + if (quietNow) " Update now, or it goes on when you leave KuePhotos." else "",
+                                else "KueHome " + latest.name + " is ready." + if (quietNow) " Update now, or it goes on when you leave KueHome." else "",
                                 14, modifier = Modifier.weight(1f),
                             )
                             if (updating.isEmpty()) Button("Update", main = true) {
                                 if (!Updates.mayInstall(context)) {
                                     Updates.openInstallPermission(context)
                                 } else if (!Updates.mayReopen(context) && !Updates.askedReopen(context)) {
-                                    // Once: Android's switch that lets KuePhotos open itself again after the update. Turned down, the
-                                    // update still goes on next tap, with a notice to open it.
                                     Updates.markAskedReopen(context)
-                                    reopenNote = "Turn on \"Allow display over other apps\" so KuePhotos opens again by itself after updating, then come back and tap Update."
+                                    reopenNote = "Turn on \"Allow display over other apps\" so KueHome opens again by itself after updating, then come back and tap Update."
                                     Updates.openReopenPermission(context)
                                 } else {
                                     updating = "Putting version " + latest.name + " on…"
@@ -307,7 +289,7 @@ object Ui {
                                         val word = Updates.updateByHand(context) { updating = it }
                                         if (Updates.offer == null) Updates.offer = latest.takeIf { !word.startsWith("Putting") }
                                         updating = ""
-                                        if (!word.startsWith("Putting")) Media.told = word
+                                        if (!word.startsWith("Putting")) Lights.told = word
                                     }
                                 }
                             }
@@ -315,41 +297,14 @@ object Ui {
                             if (updating.isEmpty()) Button("Not now") { Updates.putOff = latest.code; Updates.offer = null }
                         }
                     }
-                    if (screen in listOf(Screen.Photos, Screen.Albums, Screen.Favourites, Screen.Search)) Nav(screen) { screen = it }
-                }
-                viewing?.let { v -> Viewer.Show(v.shots, v.start, onClose = { viewing = null }) }
-            }
-        }
-    }
-
-    /** The four main pages along the bottom, each with its drawn Kue icon above its name. */
-    @Composable
-    private fun Nav(now: Screen, go: (Screen) -> Unit) {
-        Row(Modifier.fillMaxWidth().background(K.Panel).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceAround) {
-            val items = listOf(
-                Triple("Photos", Screen.Photos, PhotoIcons.PICTURES),
-                Triple("Albums", Screen.Albums, KueSettings.Icons.VIEW_COVERS),
-                Triple("Favourites", Screen.Favourites, PhotoIcons.HEART),
-                Triple("Search", Screen.Search, KueSettings.Icons.SEARCH),
-            )
-            for ((label, target, icon) in items) {
-                val on = now == target
-                Column(
-                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Tab, onClickLabel = label) { go(target) }.padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    KueSettings.Icon(icon, 22.dp, if (on) K.Accent else K.Soft)
-                    Spacer(Modifier.height(3.dp))
-                    Words(label, 12, if (on) K.Accent else K.Soft, bold = on)
                 }
             }
         }
     }
 
     /**
-     * Before the photos can be shown: one line on why, and one button that says what it does (Kevin, 1 December 2026:
-     * "Allow what?", "Ask what?"). When Android will no longer ask, the button opens the phone's settings and the line
-     * under it says where to tap.
+     * Before the lights can be found: one line on why, and one button that says what it does. When Android will no
+     * longer ask, the button opens the phone's settings and the line under it says where to tap.
      */
     @Composable
     private fun Allow(onlyInSettings: Boolean, onAllow: () -> Unit, onSettings: () -> Unit) {
@@ -357,17 +312,17 @@ object Ui {
         Column(Modifier.fillMaxSize()) {
             TopBar(onHome = {}, onSettings = onSettings)
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                KueSettings.Icon(PhotoIcons.PICTURES, 72.dp, K.KueBlue, 1.6f)
+                KueSettings.Icon(HomeIcons.BULB, 72.dp, K.KueBlue, 1.6f)
                 Spacer(Modifier.height(18.dp))
-                Words("Your photos and videos", 22, bold = true)
+                Words("Your lights", 22, bold = true)
                 Spacer(Modifier.height(8.dp))
-                Words("KuePhotos needs your yes to show the photos and videos on this phone. They stay on this phone.", 15, K.Soft)
+                Words("KueHome talks to your lights over Bluetooth. Android asks you to allow nearby devices first.", 15, K.Soft)
                 Spacer(Modifier.height(24.dp))
                 if (onlyInSettings) {
-                    Button("Open phone settings to allow photos", main = true, modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
+                    Button("Open phone settings to allow nearby devices", main = true, modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
                     Spacer(Modifier.height(10.dp))
-                    Words("Then tap Permissions › Photos and videos › Allow all.", 14, K.Soft)
-                } else Button("Let KuePhotos see your photos", main = true, modifier = Modifier.fillMaxWidth(), onClick = onAllow)
+                    Words("Then tap Permissions › Nearby devices › Allow.", 14, K.Soft)
+                } else Button("Let KueHome find your lights", main = true, modifier = Modifier.fillMaxWidth(), onClick = onAllow)
             }
         }
     }

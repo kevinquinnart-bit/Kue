@@ -1,9 +1,9 @@
-package art.kquinn.kuephotos
+package art.kquinn.kuehome
 
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
-/** The one web connection KuePhotos uses: only to check for and fetch a newer KuePhotos. */
+/** The one web connection KueHome uses: only to check for and fetch a newer KueHome. */
 object Net {
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)

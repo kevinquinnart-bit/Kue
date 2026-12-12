@@ -1,8 +1,10 @@
-# KuePhotos
+# KueHome
 
-The Kue family's gallery for Android: every photo and video on the phone in one timeline, by day or month, with
-albums, favourites, the bin, search by date, album and name, On this day, a full-screen viewer (swipe, pinch to zoom,
-videos, slideshow, details with camera and place), and picking many at once to share, favourite or delete.
+The Kue family's home app for Android. First part: lights. It finds Bluetooth LED strips and lamps nearby (the kind sold
+with the Lotus Lantern, LotusLamp X and duoCo Strip apps: ELK-BLEDOM, ELK, MELK, LEDBLE, XSL and LED LIGHT STRIP
+controllers), and turns them on and off, sets colour, white and brightness, plays their built-in effects, and runs
+off timers and daily on and off times. Every light, or all at once. No account, no server, no cloud: the phone talks to
+the lights directly.
 
-Every push to the `kuephotos` branch builds the app and publishes it as `KuePhotos.apk` on the `kuephotos` download:
-https://github.com/kevinquinnart-bit/Kue/releases/download/kuephotos/KuePhotos.apk
+Every push to the `kuehome` branch builds the app and publishes it as `KueHome.apk` on the `kuehome` download:
+https://github.com/kevinquinnart-bit/Kue/releases/download/kuehome/KueHome.apk
