@@ -9,6 +9,8 @@ val appVersionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
 
 android {
     namespace = "art.kquinn.kuephone"
+    // The start-up test draws KuePhone's screens on a stand-in phone (Robolectric), so it needs the app's own resources.
+    testOptions { unitTests { isIncludeAndroidResources = true } }
     compileSdk = 37
 
     defaultConfig {
@@ -97,6 +99,8 @@ dependencies {
     // The home screen layout is saved as JSON; on a computer (the tests) Android's own copy isn't there.
     testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
+    // A stand-in phone for the start-up test (12 December 2026: KuePhone stopped at start and its own report couldn't be opened).
+    testImplementation("org.robolectric:robolectric:4.16")
 }
 
 // A failed check prints its own message in the build log, saying what was wrong.
