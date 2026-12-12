@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.layout.onGloballyPositioned
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -22,6 +24,9 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
 class StartTest {
+    /** Set once the card has really been laid out, so a pass means it was drawn, not skipped. */
+    private var drawn = false
+
     private fun settle() { repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) } }
 
     @Test
@@ -29,8 +34,9 @@ class StartTest {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         Phone.init(activity)
         Phone.chooseCardApps(true)
-        activity.setContent { Box(Modifier.size(360.dp, 700.dp)) { KueCard.Card(fill = true) } }
+        activity.setContent { Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { KueCard.Card(fill = true) } }
         settle()
+        assertTrue("the card was never laid out", drawn)
     }
 
     /** As on Kevin's phone: ten folders in the card, an alarm set. */
@@ -44,8 +50,9 @@ class StartTest {
         val am = activity.getSystemService(android.app.AlarmManager::class.java)
         val pi = android.app.PendingIntent.getBroadcast(activity, 0, android.content.Intent("x"), android.app.PendingIntent.FLAG_IMMUTABLE)
         am.setAlarmClock(android.app.AlarmManager.AlarmClockInfo(System.currentTimeMillis() + 3 * 3600_000L, null), pi)
-        activity.setContent { Box(Modifier.size(360.dp, 700.dp)) { KueCard.Card(fill = true) } }
+        activity.setContent { Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { KueCard.Card(fill = true) } }
         settle()
+        assertTrue("the card was never laid out", drawn)
     }
 
     @Test
