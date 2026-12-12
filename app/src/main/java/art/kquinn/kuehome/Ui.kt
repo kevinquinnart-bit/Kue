@@ -1,6 +1,6 @@
 package art.kquinn.kuehome
 
-// v0.1 (12 December 2026): the first KueHome. No box buttons on a phone (Kevin, 12 December 2026).
+// v0.2 (12 December 2026): presets. No box buttons on a phone (Kevin, 12 December 2026).
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.draggable
@@ -89,6 +89,7 @@ object HomeIcons {
     const val SUN = "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"
     const val SPARKLE = "M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"
     const val BLUETOOTH = "M7 7.5l10 9-5 4.5V3l5 4.5-10 9"
+    const val STAR = "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"
     const val WHEEL = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v6M12 15v6M3 12h6M15 12h6"
 }
 
@@ -187,6 +188,7 @@ sealed class Screen {
     data object Settings : Screen()
     /** One light, or every light at once ([address] is null). */
     data class Light(val address: String?) : Screen()
+    data class Preset(val id: String) : Screen()
 }
 
 object Ui {
@@ -253,8 +255,10 @@ object Ui {
                                 onTurnOn = { runCatching { turnOn.launch(android.content.Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)) } },
                                 onSettings = settings,
                                 onOpen = { screen = Screen.Light(it) },
+                                onPreset = { screen = Screen.Preset(it) },
                             )
-                            is Screen.Light -> LightPage.Show(s.address, onBack = home)
+                            is Screen.Light -> LightPage.Show(s.address, onBack = home, onPreset = { screen = Screen.Preset(it) })
+                            is Screen.Preset -> PresetPage.Show(s.id, onBack = home)
                             Screen.Settings -> SettingsPage.Show(onBack = home)
                         }
                     }

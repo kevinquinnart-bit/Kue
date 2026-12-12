@@ -1,6 +1,6 @@
 package art.kquinn.kuehome
 
-// v0.1 (12 December 2026): the first KueHome. No box buttons, no boxes round rows (Kevin, 12 December 2026).
+// v0.2 (12 December 2026): Save as preset. No box buttons, no boxes round rows (Kevin, 12 December 2026).
 
 import android.app.TimePickerDialog
 import androidx.compose.foundation.Canvas
@@ -77,7 +77,7 @@ object LightPage {
     )
 
     @Composable
-    fun Show(address: String?, onBack: () -> Unit) {
+    fun Show(address: String?, onBack: () -> Unit, onPreset: (String) -> Unit = {}) {
         val context = LocalContext.current
         val targets = if (address == null) Lights.list.map { it.address } else listOf(address)
         val first = (if (address == null) Lights.list.firstOrNull() else Lights.byAddress(address))
@@ -142,6 +142,12 @@ object LightPage {
                     }
                 }
                 Slide("Brightness", first.brightness) { Lights.setBrightness(context, targets, maxOf(1, it)) }
+                // Kevin, 12 December 2026: "Like to have presets and also an on off time on it too".
+                Button("Save as preset", main = true, icon = HomeIcons.STAR) {
+                    val p = Lights.savePreset(first, if (address == null) emptyList() else listOf(address))
+                    Lights.told = "Saved as " + p.name + ". Set its on and off times here."
+                    onPreset(p.id)
+                }
 
                 KueSettings.GroupLabel("Timer", K.look, Modifier.padding(top = 10.dp))
                 Timer(targets, first)
@@ -319,25 +325,29 @@ object LightPage {
         val context = LocalContext.current
         TimeRow("On at", first.dailyOn, onPick = { Lights.setDaily(context, targets, on = it) }, onClear = { Lights.clearDaily(context, targets, "on") })
         TimeRow("Off at", first.dailyOff, onPick = { Lights.setDaily(context, targets, off = it) }, onClear = { Lights.clearDaily(context, targets, "off") })
-        if (first.dailyOn >= 0 || first.dailyOff >= 0) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEachIndexed { i, d ->
-                    val on = first.days and (1 shl i) != 0
-                    Box(
-                        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Checkbox, onClickLabel = d) {
-                                val next = first.days xor (1 shl i)
-                                if (next and 127 != 0) Lights.setDaily(context, targets, days = next)
-                            }.padding(horizontal = 6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Words(d, 14, if (on) K.Accent else K.Soft.copy(alpha = 0.6f), bold = on) }
-                }
+        if (first.dailyOn >= 0 || first.dailyOff >= 0) DaysRow(first.days) { Lights.setDaily(context, targets, days = it) }
+    }
+
+    /** Monday to Sunday, chosen days in yellow. At least one day always stays chosen. */
+    @Composable
+    internal fun DaysRow(days: Int, onChange: (Int) -> Unit) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEachIndexed { i, d ->
+                val on = days and (1 shl i) != 0
+                Box(
+                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
+                        .clickable(role = Role.Checkbox, onClickLabel = d) {
+                            val next = days xor (1 shl i)
+                            if (next and 127 != 0) onChange(next)
+                        }.padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Words(d, 14, if (on) K.Accent else K.Soft.copy(alpha = 0.6f), bold = on) }
             }
         }
     }
 
     @Composable
-    private fun TimeRow(label: String, minute: Int, onPick: (Int) -> Unit, onClear: () -> Unit) {
+    internal fun TimeRow(label: String, minute: Int, onPick: (Int) -> Unit, onClear: () -> Unit) {
         val context = LocalContext.current
         Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp))
@@ -358,9 +368,9 @@ object LightPage {
 
     /** Android 12 on: without "Alarms and reminders" allowed, times can come a few minutes late. Said once, plainly. */
     @Composable
-    private fun ExactNote() {
+    internal fun ExactNote() {
         val context = LocalContext.current
-        val anySet = Lights.list.any { it.offTimerAt > 0 || it.dailyOn >= 0 || it.dailyOff >= 0 }
+        val anySet = Lights.list.any { it.offTimerAt > 0 || it.dailyOn >= 0 || it.dailyOff >= 0 } || Lights.presets.any { it.onAt >= 0 || it.offAt >= 0 }
         if (!anySet || Times.exact(context)) return
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Words("Times can run a few minutes late.", 14, K.Soft, modifier = Modifier.weight(1f))

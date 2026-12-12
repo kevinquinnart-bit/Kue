@@ -1,6 +1,6 @@
 package art.kquinn.kuehome
 
-// v0.1 (12 December 2026): the first KueHome.
+// v0.2 (12 December 2026): presets have their own on and off times.
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -17,8 +17,11 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** A light to be turned on or off at [at]. [timer] marks an off timer (cleared once done) rather than a daily time. */
-data class Due(val at: Long, val address: String, val on: Boolean, val timer: Boolean)
+/**
+ * A light to be turned on or off at [at]. [timer] marks an off timer (cleared once done) rather than a daily time.
+ * [preset] is set when the time belongs to a preset: "on" then puts that preset's look on.
+ */
+data class Due(val at: Long, val address: String, val on: Boolean, val timer: Boolean, val preset: String? = null)
 
 /**
  * Off timers and daily on and off times. One alarm is kept with Android, for the soonest one; when it comes the light
@@ -40,20 +43,28 @@ object Times {
         return null
     }
 
-    /** Everything still to come, soonest first. */
-    fun events(lights: List<Light>, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<Due> {
+    /** Everything still to come, soonest first: each light's own timer and times, and each preset's times. */
+    fun events(lights: List<Light>, presets: List<Preset>, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<Due> {
         val out = ArrayList<Due>()
         for (l in lights) {
             if (l.offTimerAt > 0) out += Due(l.offTimerAt, l.address, on = false, timer = true)
             nextDaily(l.dailyOn, l.days, now, zone)?.let { out += Due(it, l.address, on = true, timer = false) }
             nextDaily(l.dailyOff, l.days, now, zone)?.let { out += Due(it, l.address, on = false, timer = false) }
         }
+        for (p in presets) {
+            val targets = p.targets(lights)
+            nextDaily(p.onAt, p.days, now, zone)?.let { at -> targets.forEach { out += Due(at, it.address, on = true, timer = false, preset = p.id) } }
+            nextDaily(p.offAt, p.days, now, zone)?.let { at -> targets.forEach { out += Due(at, it.address, on = false, timer = false, preset = p.id) } }
+        }
         return out.sortedBy { it.at }
     }
 
-    /** What is due when an alarm comes at [now]: off timers that have passed, and daily times within two minutes. */
-    fun dueAt(lights: List<Light>, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<Due> =
-        events(lights, now - 120_000, zone).filter { (it.timer && it.at <= now + 60_000) || (!it.timer && it.at in (now - 120_000)..(now + 60_000)) }
+    /**
+     * What is due when an alarm comes at [now]: off timers that have passed, and daily times within two minutes.
+     * When one light has two things due at once, the last one set in the list wins (a preset over the light's own).
+     */
+    fun dueAt(lights: List<Light>, presets: List<Preset>, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<Due> =
+        events(lights, presets, now - 120_000, zone).filter { (it.timer && it.at <= now + 60_000) || (!it.timer && it.at in (now - 120_000)..(now + 60_000)) }
 
     private fun pending(context: Context, extras: Intent.() -> Unit = {}, code: Int = 1): PendingIntent =
         PendingIntent.getBroadcast(
@@ -85,7 +96,8 @@ object Times {
     /** Sets Android's alarm for the soonest time to come (or clears it when there is none). */
     fun schedule(context: Context) {
         val lights = if (Lights.list.isNotEmpty()) Lights.list.toList() else Lights.load(context)
-        val next = events(lights, System.currentTimeMillis()).firstOrNull()
+        val presets = if (Lights.list.isNotEmpty()) Lights.presets.toList() else Lights.loadPresets(context)
+        val next = events(lights, presets, System.currentTimeMillis()).firstOrNull()
         val pi = pending(context)
         if (next == null) {
             context.getSystemService(AlarmManager::class.java)?.cancel(pi)
@@ -98,7 +110,7 @@ object Times {
     fun retry(context: Context, failed: List<Due>, attempt: Int) {
         if (failed.isEmpty() || attempt > 3) return
         val pi = pending(context, {
-            putExtra("retry", failed.joinToString(";") { it.address + "," + (if (it.on) "1" else "0") + "," + (if (it.timer) "1" else "0") })
+            putExtra("retry", failed.joinToString(";") { it.address + "," + (if (it.on) "1" else "0") + "," + (if (it.timer) "1" else "0") + "," + (it.preset ?: "") })
             putExtra("attempt", attempt)
         }, code = 2)
         set(context, System.currentTimeMillis() + 60_000, pi)
@@ -114,22 +126,37 @@ class TimeReceiver : BroadcastReceiver() {
             try {
                 Report.init(app)
                 val lights = Lights.load(app)
+                val presets = Lights.loadPresets(app)
                 val now = System.currentTimeMillis()
                 val retry = intent.getStringExtra("retry")
                 val attempt = intent.getIntExtra("attempt", 0)
                 val due = if (retry != null) retry.split(";").mapNotNull { part ->
                     val bits = part.split(",")
-                    if (bits.size == 3) Due(now, bits[0], bits[1] == "1", bits[2] == "1") else null
-                } else Times.dueAt(lights, now)
-                val commands = due.mapNotNull { d -> lights.firstOrNull { it.address == d.address }?.let { it to Protocol.power(it.kind, d.on) } }
+                    if (bits.size >= 3) Due(now, bits[0], bits[1] == "1", bits[2] == "1", bits.getOrNull(3)?.ifEmpty { null }) else null
+                } else Times.dueAt(lights, presets, now)
+                // One thing per light: the last one due wins.
+                val perLight = due.associateBy { it.address }.values.toList()
+                val commands = perLight.flatMap { d ->
+                    val l = lights.firstOrNull { it.address == d.address } ?: return@flatMap emptyList()
+                    val p = d.preset?.let { id -> presets.firstOrNull { it.id == id } }
+                    if (d.on && p != null) Lights.presetCommands(p, l).map { l to it.second } else listOf(l to Protocol.power(l.kind, d.on))
+                }
                 val done = if (commands.isEmpty()) emptySet() else Ble.sendNow(app, commands)
-                Report.note("time came: " + due.joinToString { (lights.firstOrNull { l -> l.address == it.address }?.name ?: "?") + (if (it.on) " on" else " off") + if (it.address in done) "" else " (not reached)" })
+                Report.note("time came: " + perLight.joinToString { d ->
+                    (lights.firstOrNull { l -> l.address == d.address }?.name ?: "?") + (if (d.on) " on" else " off") +
+                        (d.preset?.let { id -> " (" + (presets.firstOrNull { it.id == id }?.name ?: "preset") + ")" } ?: "") +
+                        if (d.address in done) "" else " (not reached)"
+                })
                 // What was done is saved; off timers that went off are cleared.
                 val updated = lights.map { l ->
                     val mine = due.filter { it.address == l.address }
                     if (mine.isEmpty()) l else {
                         var n = l
-                        if (l.address in done) n = n.copy(on = mine.last().on)
+                        if (l.address in done) {
+                            val last = mine.last()
+                            val p = last.preset?.let { id -> presets.firstOrNull { it.id == id } }
+                            n = if (last.on && p != null) Lights.withPreset(n, p) else n.copy(on = last.on)
+                        }
                         if (mine.any { it.timer } && (l.address in done || attempt >= 3)) n = n.copy(offTimerAt = 0L)
                         n
                     }
@@ -140,7 +167,7 @@ class TimeReceiver : BroadcastReceiver() {
                 }
                 // Let go straight away, so the remote app or another phone can reach the lights.
                 if (!Lights.inFront) for (d in done) Ble.drop(d)
-                Times.retry(app, due.filter { it.address !in done }, attempt + 1)
+                Times.retry(app, perLight.filter { it.address !in done }, attempt + 1)
                 Times.schedule(app)
             } finally {
                 result.finish()

@@ -1,6 +1,6 @@
 package art.kquinn.kuehome
 
-// v0.1 (12 December 2026): the first KueHome.
+// v0.2 (12 December 2026): presets, each with its own on and off times (Kevin: "Like to have presets and also an on off time on it too").
 
 import android.content.Context
 import androidx.compose.runtime.getValue
@@ -37,6 +37,28 @@ data class Light(
     val kind: Protocol.Kind get() = Protocol.kindOf(btName)
 }
 
+/**
+ * A saved look (colour, white or effect, with brightness and speed) for some lights or all of them ([lights] empty =
+ * every light, including ones added later), with its own daily on and off times. "On at" puts the look on.
+ */
+data class Preset(
+    val id: String,
+    val name: String,
+    val lights: List<String> = emptyList(),
+    val show: Show = Show.COLOUR,
+    val colour: Int = Colours.pack(255, 140, 40),
+    val warmth: Int = 20,
+    val effect: Int = 0x8A,
+    val speed: Int = 50,
+    val brightness: Int = 100,
+    val onAt: Int = -1,
+    val offAt: Int = -1,
+    val days: Int = 127,
+) {
+    /** The saved lights this preset is for. */
+    fun targets(all: List<Light>): List<Light> = if (lights.isEmpty()) all else all.filter { it.address in lights }
+}
+
 /** How a light can be reached right now. */
 enum class Reach { UNKNOWN, CONNECTING, READY, OUT_OF_REACH }
 
@@ -46,6 +68,7 @@ data class Found(val address: String, val name: String, val known: Boolean, val 
 /** The saved lights, the whole-app switches, and every change a person makes, sent on to the lights. */
 object Lights {
     val list = mutableStateListOf<Light>()
+    val presets = mutableStateListOf<Preset>()
     val reach = mutableStateMapOf<String, Reach>()
     /** True while KueHome is on the screen. */
     @Volatile var inFront = false
@@ -73,6 +96,27 @@ object Lights {
         letGoOnLeave = p.getBoolean("letGoOnLeave", true)
         connectOnOpen = p.getBoolean("connectOnOpen", true)
         if (list.isEmpty()) list.addAll(load(context))
+        if (presets.isEmpty()) presets.addAll(loadPresets(context))
+    }
+
+    /** The saved presets, read straight from the phone (also used by the timers when the app isn't open). */
+    fun loadPresets(context: Context): List<Preset> {
+        val text = context.applicationContext.getSharedPreferences("home", Context.MODE_PRIVATE).getString("presets", null) ?: return emptyList()
+        return runCatching {
+            val type = object : TypeToken<List<Preset>>() {}.type
+            val raw: List<Preset?> = gson.fromJson(text, type) ?: emptyList()
+            raw.filterNotNull().filter { (it.id as String?) != null }.map {
+                val nm: String? = it.name
+                val ls: List<String>? = it.lights
+                val sh: Show? = it.show
+                it.copy(name = nm ?: "Preset", lights = ls ?: emptyList(), show = sh ?: Show.COLOUR, days = if (it.days == 0) 127 else it.days)
+            }
+        }.getOrElse { Report.note("couldn't read the saved presets: " + it.message); emptyList() }
+    }
+
+    fun savePresets(context: Context? = appContext, all: List<Preset> = presets.toList()) {
+        val p = context?.applicationContext?.getSharedPreferences("home", Context.MODE_PRIVATE) ?: prefs ?: return
+        p.edit().putString("presets", gson.toJson(all)).apply()
     }
 
     /** The saved lights, read straight from the phone (also used by the timers when the app isn't open). */
@@ -141,6 +185,9 @@ object Lights {
     fun forget(address: String) {
         Ble.drop(address)
         list.removeAll { it.address == address }
+        // Presets for chosen lights lose this one; a preset left with none goes back to all lights.
+        for (i in presets.indices) if (address in presets[i].lights) presets[i] = presets[i].copy(lights = presets[i].lights - address)
+        savePresets()
         reach.remove(address)
         save()
         appContext?.let { Times.schedule(it) }
@@ -213,6 +260,91 @@ object Lights {
     fun clearDaily(context: Context, addresses: Collection<String>, which: String) {
         change(addresses) { if (which == "on") it.copy(dailyOn = -1) else it.copy(dailyOff = -1) }
         Times.schedule(context)
+    }
+
+    // ---- Presets ------------------------------------------------------------------------------------------------
+
+    fun preset(id: String): Preset? = presets.firstOrNull { it.id == id }
+
+    /** A plain name for a look: "Red", "Warm white", "Fade: all colours". */
+    fun lookName(show: Show, colour: Int, warmth: Int, effect: Int): String = when (show) {
+        Show.EFFECT -> Effects.named(effect)
+        Show.WHITE -> if (warmth < 34) "Warm white" else if (warmth < 67) "Natural white" else "Cool white"
+        Show.COLOUR -> colourName(colour)
+    }
+
+    /** "All lights · Warm white · 60%", and the times when set. */
+    fun presetLine(p: Preset): String {
+        val who = if (p.lights.isEmpty()) "All lights" else p.lights.mapNotNull { byAddress(it)?.name }.joinToString(", ").ifEmpty { "No lights" }
+        val look = lookName(p.show, p.colour, p.warmth, p.effect) + if (p.show == Show.EFFECT) "" else " · " + p.brightness + "%"
+        val times = listOfNotNull(
+            if (p.onAt >= 0) "on " + clock(p.onAt) else null,
+            if (p.offAt >= 0) "off " + clock(p.offAt) else null,
+        ).joinToString(", ")
+        return who + " · " + look + if (times.isEmpty()) "" else " · " + times
+    }
+
+    fun clock(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
+
+    /** Saves what [from] is showing now as a new preset for [addresses] (empty = all lights). */
+    fun savePreset(from: Light, addresses: List<String>): Preset {
+        val base = lookName(from.show, from.colour, from.warmth, from.effect)
+        var name = base
+        var n = 2
+        while (presets.any { it.name == name }) { name = "$base $n"; n++ }
+        val p = Preset(
+            id = java.util.UUID.randomUUID().toString(), name = name, lights = addresses,
+            show = from.show, colour = from.colour, warmth = from.warmth, effect = from.effect, speed = from.speed, brightness = from.brightness,
+        )
+        presets.add(p)
+        savePresets()
+        Report.note("preset saved: $name")
+        return p
+    }
+
+    fun changePreset(context: Context, id: String, how: (Preset) -> Preset) {
+        val i = presets.indexOfFirst { it.id == id }
+        if (i < 0) return
+        presets[i] = how(presets[i])
+        savePresets()
+        Times.schedule(context)
+    }
+
+    fun deletePreset(context: Context, id: String) {
+        presets.removeAll { it.id == id }
+        savePresets()
+        Times.schedule(context)
+    }
+
+    /** The commands that put a preset's look on one light: on, the colour, white or effect, then brightness. */
+    fun presetCommands(p: Preset, l: Light): List<Pair<String, ByteArray>> {
+        val k = l.kind
+        val out = ArrayList<Pair<String, ByteArray>>()
+        out += "power" to Protocol.power(k, true)
+        when (p.show) {
+            Show.EFFECT -> { out += "effect" to Protocol.effect(k, p.effect); out += "speed" to Protocol.speed(k, p.speed) }
+            Show.WHITE -> Colours.white(p.warmth).let { (r, g, b) -> out += "colour" to Protocol.colour(k, r, g, b) }
+            Show.COLOUR -> out += "colour" to Protocol.colour(k, Colours.r(p.colour), Colours.g(p.colour), Colours.b(p.colour))
+        }
+        if (p.show != Show.EFFECT) out += "brightness" to Protocol.brightness(k, p.brightness)
+        return out
+    }
+
+    /** What a light shows once a preset is on it. */
+    fun withPreset(l: Light, p: Preset): Light = l.copy(
+        on = true, show = p.show, colour = p.colour, warmth = p.warmth, effect = p.effect, speed = p.speed,
+        brightness = if (p.show == Show.EFFECT) l.brightness else p.brightness,
+    )
+
+    fun applyPreset(context: Context, p: Preset) {
+        val targets = p.targets(list.toList())
+        for (l in targets) {
+            val i = list.indexOfFirst { it.address == l.address }
+            if (i >= 0) list[i] = withPreset(list[i], p)
+            for ((slot, bytes) in presetCommands(p, l)) Ble.send(context, l, slot, bytes)
+        }
+        save()
+        told = p.name + " on."
     }
 
     /** One plain line saying what a light is doing. */

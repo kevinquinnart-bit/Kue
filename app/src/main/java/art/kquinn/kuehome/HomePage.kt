@@ -1,6 +1,6 @@
 package art.kquinn.kuehome
 
-// v0.1 (12 December 2026): the first KueHome. No box buttons, no boxes round rows (Kevin, 12 December 2026).
+// v0.2 (12 December 2026): presets on the front page. No box buttons, no boxes round rows (Kevin, 12 December 2026).
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -48,7 +48,7 @@ object HomePage {
     }
 
     @Composable
-    fun Show(btOn: Boolean, onTurnOn: () -> Unit, onSettings: () -> Unit, onOpen: (String?) -> Unit) {
+    fun Show(btOn: Boolean, onTurnOn: () -> Unit, onSettings: () -> Unit, onOpen: (String?) -> Unit, onPreset: (String) -> Unit = {}) {
         val context = LocalContext.current
         val lights = Lights.list
         // An empty home finds lights by itself the first time (fewest pop-ups: do the sensible thing).
@@ -88,6 +88,11 @@ object HomePage {
                     else if (btOn) Button("Find lights", icon = KueSettings.Icons.SEARCH, modifier = Modifier.padding(horizontal = 8.dp)) { find(context) }
                 }
                 item("others") { Others(onOpen) }
+                item("presetsLabel") { KueSettings.GroupLabel("Presets", K.look, Modifier.padding(start = 8.dp, top = 18.dp, bottom = 4.dp)) }
+                if (Lights.presets.isEmpty()) item("presetsNone") {
+                    Words("Set a light how you like it, then tap Save as preset.", 14, K.Soft, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                }
+                items(Lights.presets, key = { "p" + it.id }) { p -> PresetRow(p, onPreset) }
             }
         }
     }
@@ -175,6 +180,27 @@ object HomePage {
                     })
                 }
             }
+        }
+    }
+
+    /** A preset: tap to put it on; the arrow opens its times, lights and name. */
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    private fun PresetRow(p: Preset, onPreset: (String) -> Unit) {
+        val context = LocalContext.current
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp))
+                .combinedClickable(onClickLabel = "Put on " + p.name, onLongClick = { onPreset(p.id) }, onClick = { Lights.applyPreset(context, p) })
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { PresetPage.Dot(p, 28.dp) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Words(p.name, 16, bold = true)
+                Words(Lights.presetLine(p), 13, K.Soft)
+            }
+            IconButton(HomeIcons.TIMER, "Times and lights for " + p.name, on = p.onAt >= 0 || p.offAt >= 0) { onPreset(p.id) }
         }
     }
 
