@@ -17,7 +17,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * KuePhone's own weather pictures (v1, 11 December 2026), drawn rather than stock emoji (Kevin, 26 November 2026: "never
+ * KuePhone's own weather pictures (v2, 12 December 2026: the footprint has toes, so it no longer reads as "!"; v1, 11 December 2026), drawn rather than stock emoji (Kevin, 26 November 2026: "never
  * use stock emojis in apps I build. They will always be bespoke"). Names come from [Forecast.describe]: sun, moon,
  * sun-cloud, moon-cloud, cloud, fog, drizzle, rain, snow, thunder. Also a rain drop and a footprint for the Kue card.
  */
@@ -81,8 +81,13 @@ object WeatherPics {
     fun Foot(size: Dp, colour: Color) {
         Canvas(Modifier.size(size)) {
             val u = this.size.minDimension
-            drawOval(colour, Offset(u * 0.3f, u * 0.08f), Size(u * 0.4f, u * 0.56f))
-            drawOval(colour, Offset(u * 0.34f, u * 0.68f), Size(u * 0.32f, u * 0.26f))
+            // A bare footprint: four toes, the ball of the foot, the heel.
+            drawOval(colour, Offset(u * 0.26f, u * 0.3f), Size(u * 0.46f, u * 0.36f))
+            drawOval(colour, Offset(u * 0.34f, u * 0.68f), Size(u * 0.32f, u * 0.28f))
+            drawCircle(colour, u * 0.085f, Offset(u * 0.34f, u * 0.18f))
+            drawCircle(colour, u * 0.075f, Offset(u * 0.5f, u * 0.13f))
+            drawCircle(colour, u * 0.065f, Offset(u * 0.64f, u * 0.16f))
+            drawCircle(colour, u * 0.055f, Offset(u * 0.75f, u * 0.25f))
         }
     }
 

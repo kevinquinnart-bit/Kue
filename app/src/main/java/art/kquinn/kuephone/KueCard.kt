@@ -78,7 +78,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v25, 12 December 2026: week sheet rows without boxes; v24, 11 December 2026: all the weather in the top right, 7 days behind the drop-down, calendar under the
+ * The Kue card (v26, 12 December 2026: steps say "No steps yet today" when the counter has sent nothing; footprint
+ * drawn bigger; v25: week sheet rows without boxes; v24, 11 December 2026: all the weather in the top right, 7 days behind the drop-down, calendar under the
  * date, drawn pictures instead of emoji, rows back to the start on leaving; v23: square edge to edge when it runs its page; v22: no edge line; status line only when the phone's own bar is off; one long row of apps
  * while the player strip shows. v21: most used first in its rows; calendar read again as soon as it changes; v19 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
@@ -426,7 +427,9 @@ object KueCard {
                                 when {
                                     !hasStepCounter(context) -> "No step counter"
                                     !stepsAllowed(context) -> "Steps: tap to allow"
-                                    steps == null -> "Steps: waiting for the phone"
+                                    // After the phone restarts its step counter starts again at nought and sends
+                                    // nothing until the first step (Kevin, 12 December 2026, "after phone restart").
+                                    steps == null -> "No steps yet today"
                                     else -> "%,d steps".format(Locale.UK, steps)
                                 },
                                 13, K.Ink,
@@ -744,7 +747,7 @@ object KueCard {
                 drawArc(K.Raised, -90f, 360f, false, Offset(w / 2, w / 2), s, style = Stroke(w))
                 drawArc(K.Accent, -90f, 360f * part, false, Offset(w / 2, w / 2), s, style = Stroke(w, cap = StrokeCap.Round))
             }
-            WeatherPics.Foot(12.dp, K.Ink)
+            WeatherPics.Foot(16.dp, K.Ink)
         }
     }
 
