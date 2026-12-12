@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.horizontalScroll
@@ -81,7 +83,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v43, 12 December 2026, 23:01: the alarm clock and its time are given their room first and the time
+ * The Kue card (v44, 12 December 2026, 23:15: the rows of apps in a panel with the same edge as the three above, and
+ * their ends fade where more of a row is off to that side; v43, 12 December 2026, 23:01: the alarm clock and its time are given their room first and the time
  * shrinks to what is left, so the alarm time can never be cut; v42, 12 December 2026, 21:38: the alarm's time has its own set room beside the time so it shows whole;
  * v41, 12 December 2026, 21:14: the panels are a fixed height and don't scroll unless the agenda is opened
  * out; a little less room round each so they fit; the date sized to fit; v40, 12 December 2026, 17:35: the time's room worked out from the screen's width, not measured (the
@@ -630,14 +633,15 @@ object KueCard {
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.Page))),
                 )
                 }
-                // The shelf: a shade lighter than the page, nearly solid, rounded at the top, a faint blue-grey line along
-                // its top edge, 10dp above and below the rows.
+                // The rows of apps in a panel like the three above, the same rounded edge in Kue blue (Kevin, 12 December
+                // 2026, 23:15: "give box matching border").
                 if (Phone.cardApps) AppRows(
                     if (!fill) Modifier else Modifier
-                        .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                        .background(K.Panel.copy(alpha = 0.96f))
-                        .drawBehind { drawLine(K.Soft.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(20.dp.toPx(), 0.5f), androidx.compose.ui.geometry.Offset(size.width - 20.dp.toPx(), 0.5f), 1.dp.toPx()) }
-                        .padding(vertical = 10.dp),
+                        .padding(start = 8.dp, end = 8.dp, bottom = 6.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.88f)))
+                        .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(K.KueBlue.copy(alpha = 0.75f), K.KueBlue.copy(alpha = 0.25f))), RoundedCornerShape(18.dp))
+                        .padding(top = 2.dp, bottom = 2.dp),
                     fill,
                 )
             }
@@ -698,8 +702,27 @@ object KueCard {
                 LaunchedEffect(Nav.resumes, Nav.page, Nav.homePresses) { state.scrollToItem(0) }
                 val cellW = rowWidth / 5
                 val oneLine = Phone.labelSp * 1.45f * androidx.compose.ui.platform.LocalDensity.current.fontScale
+                // The row's ends fade out where more of it is off to that side (Kevin, 12 December 2026, 23:15: "give edge fade").
                 androidx.compose.foundation.lazy.LazyRow(
-                    Modifier.fillMaxWidth().nestedScroll(keepSideways), state = state,
+                    Modifier.fillMaxWidth().nestedScroll(keepSideways)
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            val edge = 28.dp.toPx()
+                            if (state.canScrollForward) drawRect(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.graphics.Color.Transparent), startX = size.width - edge, endX = size.width),
+                                topLeft = androidx.compose.ui.geometry.Offset(size.width - edge, 0f), size = androidx.compose.ui.geometry.Size(edge, size.height),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                            )
+                            if (state.canScrollBackward) drawRect(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black), startX = 0f, endX = edge),
+                                size = androidx.compose.ui.geometry.Size(edge, size.height),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                            )
+                        },
+                    state = state,
+                    // Room above each row for the count badges, which sit out on the icons' corners.
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 7.dp),
                 ) {
                     items(row.size, key = { row[it].id }) { i ->
                         val item = row[i]
