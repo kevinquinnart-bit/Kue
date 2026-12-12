@@ -18,8 +18,8 @@ import org.robolectric.annotation.Config
 import java.time.Duration
 
 /**
- * KuePhone drawn on a stand-in phone, so a crash at start shows its real cause in the build (v1, 12 December 2026:
- * Kevin's phone said "KuePhone keeps stopping" and KuePhone's own report can't be opened while it does).
+ * KuePhone drawn on a stand-in phone, so a crash at start shows its real cause in the build (v2, 12 December 2026:
+ * Kevin's phone said "KuePhone keeps stopping"; v2: the Simple profile's card too and KuePhone's own report can't be opened while it does).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
@@ -53,6 +53,19 @@ class StartTest {
         activity.setContent { Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { KueCard.Card(fill = true) } }
         settle()
         assertTrue("the card was never laid out", drawn)
+    }
+
+    /** The Simple profile's card: the clock alone, big, and quick dial. */
+    @Test
+    fun simpleCardDraws() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        Phone.init(activity)
+        Phone.chooseCardApps(true)
+        Store.update { it.copy(panels = listOf("time", "dial")) }
+        drawn = false
+        activity.setContent { Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { KueCard.Card(fill = true) } }
+        settle()
+        assertTrue("the Simple card was never laid out", drawn)
     }
 
     @Test
