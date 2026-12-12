@@ -512,6 +512,11 @@ object More {
             }
             if (Phone.profileWhy.isNotEmpty()) Words("Switched to " + Phone.activeProfile + ": " + Phone.profileWhy, 12, K.Soft)
             Button("Add a profile", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.PLUS) { Nav.sheet = Sheet.ProfileAdd }
+            if (Phone.profiles.none { it.name == "Simple" }) {
+                val context = LocalContext.current
+                Words("Simple: just a big clock, quick dial for chosen contacts, and the phone, WhatsApp and messages. For someone who only wants the basics.", 12, K.Soft)
+                Button("Set up Simple", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.PLUS) { Nav.sheet = null; Profiles.addSimple(context) }
+            }
         }
     }
 

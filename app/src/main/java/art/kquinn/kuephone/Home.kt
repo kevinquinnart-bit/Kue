@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v35, 12 December 2026, 23:10: the count badge a true circle sitting out on the icon's top-right corner; v34, 12 December 2026: the dock's edge matches the Kue card's panels; v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
+ * The home screen (v36, 12 December 2026, 23:24: while dragging, the place under the finger lights up in Kue blue; v35, 12 December 2026, 23:10: the count badge a true circle sitting out on the icon's top-right corner; v34, 12 December 2026: the dock's edge matches the Kue card's panels; v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
  * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -405,7 +405,7 @@ object Home {
     }
 
     /** Whether the search bar sits inside the Kue card (the card with its apps, on page 1). */
-    val searchInCard: Boolean get() = Phone.homeSearchBar && Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page == 0 }
+    val searchInCard: Boolean get() = Phone.homeSearchBar && Phone.cardApps && "agenda" in Store.layout.panels && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page == 0 }
 
     /** The search bar (page 1, or inside the Kue card): opens search in All apps. */
     @Composable
@@ -519,6 +519,23 @@ object Home {
         }
     }
 
+    /** Whether what is being dragged would land on the place [id] if let go now. */
+    @Composable
+    private fun landingOn(id: String): Boolean {
+        val v by remember(id) {
+            androidx.compose.runtime.derivedStateOf {
+                val d = Drags.now
+                if (d == null || d.item.id == id) false else (Drags.cells[id]?.bounds ?: Drags.cardCells[id])?.contains(d.at) == true
+            }
+        }
+        return v
+    }
+
+    /** The place something dragged will land on, lit in Kue blue underneath (Kevin, 12 December 2026, 23:24: "highlight
+     * below where it's going to be placed"). */
+    private val landing: Modifier
+        @Composable get() = Modifier.background(K.KueBlue.copy(alpha = 0.2f), RoundedCornerShape(14.dp)).border(1.5.dp, K.KueBlue.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
+
     /** A free place on a home page: nothing drawn (an outline while something is dragged), but it takes a drop. */
     @Composable
     private fun EmptyPlace(spot: Spot, modifier: Modifier) {
@@ -526,7 +543,7 @@ object Home {
         DisposableEffect(id) { onDispose { Drags.cells.remove(id) } }
         Box(
             modifier.onGloballyPositioned { Drags.cells[id] = CellPlace(Zone.HOME, -1, it.boundsInRoot(), spot = spot) }
-                .padding(6.dp).then(if (Drags.now != null || Drags.widget != null) Modifier.border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
+                .padding(6.dp).then(if (landingOn(id)) landing else if (Drags.now != null || Drags.widget != null) Modifier.border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
         )
     }
 
@@ -537,7 +554,7 @@ object Home {
         DisposableEffect(id) { onDispose { Drags.cells.remove(id) } }
         Box(
             modifier.onGloballyPositioned { Drags.cells[id] = CellPlace(zone, at, it.boundsInRoot(), pad = pad) }
-                .padding(6.dp).then(if (Drags.now != null) Modifier.border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
+                .padding(6.dp).then(if (landingOn(id)) landing else if (Drags.now != null) Modifier.border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
         )
     }
 
@@ -689,7 +706,7 @@ object Home {
         if (item is Gap) {
             Box(
                 modifier.then(if (zone != null) Modifier.onGloballyPositioned { Drags.cells[item.id] = CellPlace(zone, index, it.boundsInRoot(), gap = true) } else Modifier)
-                    .padding(6.dp).then(if (Drags.now != null) Modifier.border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
+                    .padding(6.dp).then(if (landingOn(item.id)) landing else if (Drags.now != null) Modifier.border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
             )
             return
         }
@@ -714,6 +731,9 @@ object Home {
             modifier
                 // Counted icons above uncounted ones; of two counted, the left one on top.
                 .zIndex(if (counted) 1000f - index else 0f)
+                // Lit underneath while something dragged would land here (the yellow folder outline shows instead when it
+                // would make a folder).
+                .then(if (landingOn(item.id) && !folderHere) landing else Modifier)
                 .then(if (zone != null) Modifier.onGloballyPositioned { Drags.cells[item.id] = CellPlace(zone, index, it.boundsInRoot(), spot = spot) } else Modifier)
                 .then(if (inFolder != null && item is AppItem) Modifier.onGloballyPositioned { Drags.folderCells[item.key] = it.boundsInRoot() } else Modifier)
                 .holdAndDrag(

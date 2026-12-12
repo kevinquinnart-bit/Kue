@@ -64,6 +64,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -83,7 +84,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v44, 12 December 2026, 23:15: the rows of apps in a panel with the same edge as the three above, and
+ * The Kue card (v45, 12 December 2026, 23:21: each panel its own switch, kept with the home screen (so per profile);
+ * the quick-dial panel for the Simple profile; the clock bigger when the health square is off; v44, 12 December 2026, 23:15: the rows of apps in a panel with the same edge as the three above, and
  * their ends fade where more of a row is off to that side; v43, 12 December 2026, 23:01: the alarm clock and its time are given their room first and the time
  * shrinks to what is left, so the alarm time can never be cut; v42, 12 December 2026, 21:38: the alarm's time has its own set room beside the time so it shows whole;
  * v41, 12 December 2026, 21:14: the panels are a fixed height and don't scroll unless the agenda is opened
@@ -414,6 +416,77 @@ object KueCard {
     private const val ALARM = "M12 20.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 10v3.5l2.5 1.5M3.5 6.5l3-2.5M20.5 6.5l-3-2.5M7.5 19l-1.5 2M16.5 19l1.5 2"
 
 
+    /** Whether the card's panel [name] shows on this home screen (each a switch in Settings › Kue card). */
+    fun on(name: String): Boolean = name in Store.layout.panels
+
+    /**
+     * Quick dial (Kevin, 12 December 2026, 23:21, for the Simple profile: "contacts on the panel for quick dial"): up to six
+     * people, three across, each a big round photo (or their initials) and first name. Tap rings them (straight away once
+     * allowed, else the dialer opens with the number ready); hold takes one off. The phone's own favourites show until
+     * some are picked; "Add" picks from the contacts.
+     */
+    @Composable
+    private fun QuickDial(context: Context) {
+        val picked = Store.layout.dial
+        var people by remember { mutableStateOf(emptyList<Pair<Contacts.Person, androidx.compose.ui.graphics.ImageBitmap?>>()) }
+        LaunchedEffect(picked, Nav.resumes) {
+            people = withContext(Dispatchers.IO) {
+                val ids = picked.ifEmpty { Contacts.starred(context, 6) }
+                ids.mapNotNull { id -> Contacts.person(context, id)?.let { it to Contacts.photo(context, id) } }
+            }
+        }
+        Column(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                KueSettings.Icon(PHONE, 22.dp, K.Ink, 2f)
+                Spacer(Modifier.width(10.dp))
+                Text("Quick dial", color = K.Ink, fontSize = 16.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+            Spacer(Modifier.height(10.dp))
+            if (!Contacts.allowed(context)) {
+                Words("Tap to allow contacts", 15, K.KueBlue, modifier = Modifier.cardTap("Allow contacts") { Host.askContacts() }.padding(vertical = 8.dp))
+                return@Column
+            }
+            val cells: List<Pair<Contacts.Person, androidx.compose.ui.graphics.ImageBitmap?>?> = people + if (people.size < 6) listOf(null) else emptyList()
+            for (row in cells.chunked(3)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    for (cell in row) {
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).pointerInput(cell?.first?.id) {
+                                detectTapGestures(
+                                    onTap = {
+                                        if (cell == null) Host.pickContact()
+                                        else cell.first.number?.let { Contacts.callNow(context, it) } ?: Ui.say(cell.first.name + " has no number")
+                                    },
+                                    onLongPress = {
+                                        if (cell != null && cell.first.id in Store.layout.dial) {
+                                            Store.update { l -> l.copy(dial = l.dial - cell.first.id) }
+                                            Ui.say(cell.first.name + " is off quick dial")
+                                        }
+                                    },
+                                )
+                            }.padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(Modifier.size(60.dp).clip(androidx.compose.foundation.shape.CircleShape).then(if (cell == null) Modifier else Modifier.background(K.KueBlue.copy(alpha = 0.25f))), contentAlignment = Alignment.Center) {
+                                when {
+                                    cell == null -> KueSettings.Icon(KueSettings.Icons.PLUS, 30.dp, K.Accent, 2f)
+                                    cell.second != null -> androidx.compose.foundation.Image(cell.second!!, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    else -> Text(cell.first.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase(Locale.UK) }, color = K.Ink, fontSize = 22.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(if (cell == null) "Add" else cell.first.name.substringBefore(' '), color = if (cell == null) K.Accent else K.Ink, fontSize = 15.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+
+    /** A telephone handset, in lines. */
+    private const val PHONE = "M5 4h3.5l1.8 4.5-2.3 1.4a11 11 0 0 0 6.1 6.1l1.4-2.3L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"
+
     /** One of the card's panels (Kevin's mock-up, 12 December 2026, 17:11): rounded, its edge a Kue-blue line brighter at the top. */
     @Composable
     private fun Panel(content: @Composable () -> Unit) {
@@ -484,7 +557,7 @@ object KueCard {
         var health by remember { mutableStateOf(emptyMap<String, String?>()) }
         var healthOk by remember { mutableStateOf(true) }
         LaunchedEffect(minute / 5, Nav.resumes, Phone.cardHealth) {
-            if (!Phone.cardSteps) return@LaunchedEffect
+            if (!on("health")) return@LaunchedEffect
             val hc = Steps.today(context)
             stepsFromHealth = hc != null
             (hc ?: withContext(Dispatchers.IO) { stepsToday(context) })?.let { steps = it }
@@ -501,7 +574,7 @@ object KueCard {
                 override fun onSensorChanged(e: SensorEvent) { val n = countToday(context, e.values[0]); if (!stepsFromHealth) steps = n }
                 override fun onAccuracyChanged(s: Sensor?, a: Int) {}
             }
-            if (Phone.cardSteps && allowed && sm != null && sensor != null) sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+            if (on("health") && allowed && sm != null && sensor != null) sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
             onDispose { sm?.unregisterListener(l) }
         }
         // Read again at once when the phone's calendar changes or a calendar is switched on or off (Kevin, 11 December
@@ -564,22 +637,22 @@ object KueCard {
                     if (Phone.cardStatus && !Phone.statusBar) StatusLine(minute)
                     // Kevin's mock-up, 12 December 2026, 17:11: three panels. Time and date with the health square; the 5 days;
                     // the agenda with refresh, search and the camera along its foot. The weather's source is on its details page.
-                    Panel {
+                    if (on("time") || on("health")) Panel {
                         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                             // The time and date take the room the health square leaves and size themselves to it, so
                             // neither is ever cut (Kevin, 12 December 2026, 17:23: "cut off, needs space").
-                            Box(
+                            if (on("time")) Box(
                                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
                                     runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                 },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 // The room left: the screen less the card's sides, the panel's sides, the line and the health square.
-                                val room = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f - 17f - (if (Phone.cardSteps) HEALTH_W.value else 0f)
+                                val room = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f - 17f - (if (on("health")) HEALTH_W.value else 0f)
                                 val alarm = nextAlarmShort(context)
                                 val battery = !Phone.cardStatus && Phone.cardBattery
-                                val timeSp = ((room - 8f - ALARM_W.value - 6f - (if (battery) 40f else 0f)) / 2.4f).coerceIn(30f, 50f)
-                                val dateSp = (room / 10f).coerceIn(12f, 18f)
+                                val timeSp = ((room - 8f - ALARM_W.value - 6f - (if (battery) 40f else 0f)) / 2.4f).coerceIn(30f, if (on("health")) 50f else 76f)
+                                val dateSp = (room / 10f).coerceIn(12f, if (on("health")) 18f else 24f)
                                 // The alarm (and battery) are laid out first and the time takes what is left; if the time
                                 // still doesn't fit, it steps down in size until it does (Kevin, 12 December 2026, 23:01:
                                 // "make the alarm time visible", the third time of asking: before, the time took its room
@@ -611,15 +684,16 @@ object KueCard {
                                     )
                                 }
                             }
-                            if (Phone.cardSteps) {
-                                Upright(Modifier.padding(horizontal = 8.dp))
+                            if (on("health")) {
+                                if (on("time")) Upright(Modifier.padding(horizontal = 8.dp))
                                 if (Health.chosen.isEmpty()) StepsCorner(steps, context)
-                                else Box(Modifier.width(HEALTH_W)) { HealthSquare(steps, health, healthOk, context) }
+                                else Box(if (on("time")) Modifier.width(HEALTH_W) else Modifier.weight(1f)) { HealthSquare(steps, health, healthOk, context) }
                             }
                         }
                     }
-                    Panel { Outlook() }
-                    if (Phone.cardEvents) Panel { Agenda(coming, shown, context, search = fill && Home.searchInCard) }
+                    if (on("weather")) Panel { Outlook() }
+                    if (on("agenda")) Panel { Agenda(coming, shown, context, search = fill && Home.searchInCard) }
+                    if (on("dial")) Panel { QuickDial(context) }
                     val extras = buildList {
                         if (Phone.cardMusic && Media.title.isNotEmpty()) add("Playing: " + Media.title)
                         if (Phone.cardCountdown) Phone.countdowns.firstOrNull()?.let { c -> countdown(c)?.let { add(it) } }

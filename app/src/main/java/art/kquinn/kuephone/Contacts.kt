@@ -1,5 +1,6 @@
 package art.kquinn.kuephone
 
+import androidx.compose.ui.graphics.asImageBitmap
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -8,7 +9,7 @@ import android.net.Uri
 import android.provider.ContactsContract
 
 /**
- * Contacts found by the search box (v1, 9 December 2026), with Call and Text, as Niagara Pro does. Read only when the
+ * Contacts found by the search box (v2, 12 December 2026: quick dial on the card; v1, 9 December 2026), with Call and Text, as Niagara Pro does. Read only when the
  * person has said yes to contacts; nothing is kept.
  */
 object Contacts {
@@ -47,6 +48,36 @@ object Contacts {
             ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY + " DESC",
         )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
     }.getOrNull()
+
+    /** One person by id, with their first number. Call off the main thread. */
+    fun person(context: Context, id: Long): Person? = runCatching {
+        context.contentResolver.query(
+            Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_URI, id.toString()),
+            arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY, ContactsContract.Contacts.HAS_PHONE_NUMBER), null, null, null,
+        )?.use { c -> if (c.moveToFirst()) Person(id, c.getString(0) ?: "", if (c.getInt(1) > 0) firstNumber(context, id) else null) else null }
+    }.getOrNull()
+
+    /** The phone's own favourites (starred in the Contacts app), up to [max]. Call off the main thread. */
+    fun starred(context: Context, max: Int): List<Long> = runCatching {
+        if (!allowed(context)) return emptyList()
+        context.contentResolver.query(
+            ContactsContract.Contacts.CONTENT_URI, arrayOf(ContactsContract.Contacts._ID),
+            ContactsContract.Contacts.STARRED + " = 1 AND " + ContactsContract.Contacts.HAS_PHONE_NUMBER + " = 1", null,
+            ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " ASC",
+        )?.use { c -> val out = ArrayList<Long>(); while (c.moveToNext() && out.size < max) out += c.getLong(0); out } ?: emptyList()
+    }.getOrDefault(emptyList())
+
+    /** A person's photo, or null. Call off the main thread. */
+    fun photo(context: Context, id: Long): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
+        ContactsContract.Contacts.openContactPhotoInputStream(context.contentResolver, Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_URI, id.toString()), true)
+            ?.use { android.graphics.BitmapFactory.decodeStream(it) }?.let { it.asImageBitmap() }
+    }.getOrNull()
+
+    /** Rings [number] straight away when calling is allowed, else opens the dialer with it ready. */
+    fun callNow(context: Context, number: String) {
+        val can = context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+        start(context, Intent(if (can) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))))
+    }
 
     fun call(context: Context, number: String) = start(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))))
     fun text(context: Context, number: String) = start(context, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))))

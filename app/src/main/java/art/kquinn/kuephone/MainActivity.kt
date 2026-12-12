@@ -43,7 +43,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v20, 12 December 2026: a fresh crash shown on screen first; v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v21, 12 December 2026: picking quick-dial contacts; v20, 12 December 2026: a fresh crash shown on screen first; v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -73,6 +73,18 @@ class MainActivity : ComponentActivity() {
     private val askContacts = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
         Report.note("contacts yes: $yes")
         if (!yes) Ui.say("Contacts stay out of search. You can allow them later in Settings › KuePhone › All apps.")
+    }
+
+    // Quick dial: a contact picked goes on the card's quick-dial panel (up to six); then, once, the yes to ring straight
+    // away rather than opening the dialer.
+    private val askCall = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes -> Report.note("call yes: $yes") }
+    private val pickContact = registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val id = runCatching {
+            contentResolver.query(uri, arrayOf(android.provider.ContactsContract.Contacts._ID), null, null, null)?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        }.getOrNull() ?: return@registerForActivityResult
+        Store.update { it.copy(dial = (it.dial + id).distinct().take(6)) }
+        if (checkSelfPermission(Manifest.permission.CALL_PHONE) != android.content.pm.PackageManager.PERMISSION_GRANTED) askCall.launch(Manifest.permission.CALL_PHONE)
     }
 
     private val askNotices = registerForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
@@ -260,6 +272,7 @@ class MainActivity : ComponentActivity() {
         Host.addWidget = ::addWidget
         Host.chooseHome = ::chooseHome
         Host.askContacts = { askContacts.launch(Manifest.permission.READ_CONTACTS) }
+        Host.pickContact = { runCatching { pickContact.launch(null) }.onFailure { Ui.say("No contacts app found") } }
         Host.backup = { saveBackup.launch("KuePhone backup " + SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.UK).format(Date()) + ".json") }
         Host.restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }
         Host.sortApps = { sortApps() }

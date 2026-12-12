@@ -557,6 +557,8 @@ object Host {
     var restore: () -> Unit = {}
     /** Asks for the yes to read contacts, for search. */
     var askContacts: () -> Unit = {}
+    /** Picks a contact for quick dial (then asks once for the yes to ring straight away). */
+    var pickContact: () -> Unit = {}
     /** Sorts every app into folders (keeping the old home screen for Undo). */
     var sortApps: () -> Unit = {}
     /** Asks for the yes to read the calendar, for the feed. */

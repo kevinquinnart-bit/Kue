@@ -6,7 +6,7 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
- * Profiles (v1, 10 December 2026, from Kevin's launcher blueprint: "separate Home, Work, Travel, Gaming and other
+ * Profiles (v2, 12 December 2026: the ready-made Simple profile; v1, 10 December 2026, from Kevin's launcher blueprint: "separate Home, Work, Travel, Gaming and other
  * home-screen profiles" and "automatic switching by time"). Each profile is its own home screen: apps, folders, pages,
  * widgets and dock. One is showing; the others are kept. A profile can have a time ("Work 9:00 to 17:30 on weekdays")
  * and is switched to by itself in that time, checked each time KuePhone comes to the front (no background job eating
@@ -96,6 +96,34 @@ object Profiles {
         val copy = Store.layout.copy(widgets = emptyList(), shutters = emptyMap())
         Phone.chooseProfiles(Phone.profiles + Profile(n, copy.toJson()), Phone.activeProfile, Phone.profileWhy)
         return true
+    }
+
+    /**
+     * Simple (Kevin, 12 December 2026, 23:21: "absolute minimal for elderly ... the clock, contacts on the panel for quick
+     * dial, phone dialer and WhatsApp, SMS, that would be about it"): one page, the Kue card with a big clock and quick
+     * dial (the phone's favourite contacts until some are picked), and the phone, WhatsApp and messages apps in it. No
+     * dock, no other pages. Made once, then switched to; it is a profile like any other, so Home is one tap away.
+     */
+    fun addSimple(context: android.content.Context) {
+        start()
+        val name = "Simple"
+        if (Phone.profiles.none { it.name == name }) {
+            val pkgs = listOfNotNull(
+                runCatching { context.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage }.getOrNull(),
+                "com.whatsapp",
+                runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull(),
+            ).distinct()
+            val apps = pkgs.mapNotNull { p -> Apps.all.firstOrNull { it.pkg == p }?.key }.map { AppItem(it) }
+            val card = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID }?.copy(page = 0, row = -1, col = -1)
+                ?: WidgetSlot(KueCard.ID, KueCard.FULL_DP, 100, 0)
+            val simple = Layout(
+                widgets = listOf(card), home = apps, cardItems = apps.map { it.id }, pageCount = 1, gridded = true,
+                panels = listOf("time", "dial"),
+            )
+            Phone.chooseProfiles(Phone.profiles + Profile(name, simple.toJson()), Phone.activeProfile, Phone.profileWhy)
+        }
+        if (!Phone.cardApps) Phone.chooseCardApps(true)
+        switchTo(name, "")
     }
 
     /** Takes profile [name] away (not the one showing), and the widgets only it had. */

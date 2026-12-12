@@ -19,6 +19,9 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Contacts found by the search box. The phone asks first. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Quick dial on the Kue card rings straight away once allowed. -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <!-- Locked apps ask for a fingerprint or the screen lock before opening. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- The "KuePhone is on" notice after an update. The phone asks first (Android 13 on). -->

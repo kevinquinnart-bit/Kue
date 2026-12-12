@@ -97,6 +97,11 @@ data class Layout(
     val gridded: Boolean = false,
     /** Apps and folders shown in the Kue card's rows instead of in the grid, in their order there. */
     val cardItems: List<String> = emptyList(),
+    /** The Kue card's panels that show (time, health, weather, agenda, dial), each its own switch, the first four on to
+     * start (Kevin, 12 December 2026, 23:21); kept with the home screen, so each profile has its own. */
+    val panels: List<String> = PANELS_START,
+    /** Quick dial: the contacts (their ids) on the card's quick-dial panel, up to six. */
+    val dial: List<Long> = emptyList(),
 ) {
     companion object {
         /** The dock holds five, as on Kevin's phone. */
@@ -113,6 +118,7 @@ data class Layout(
         /** The tallest a widget is made when it is put in the dock. */
         const val DOCK_WIDGET_DP = 160
         const val WIDGET_STEP_DP = 40
+        val PANELS_START = listOf("time", "health", "weather", "agenda")
 
         /** Reads a layout saved by [toJson]. Null when there is nothing readable. */
         fun fromJson(text: String?): Layout? {
@@ -158,6 +164,10 @@ data class Layout(
                     pageCount = o.optInt("pages", 1).coerceAtLeast(1),
                     gridded = o.optBoolean("grid", false),
                     cardItems = o.optJSONArray("card")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                    // Saved before the panels had switches: as the card's old health and agenda switches were.
+                    panels = o.optJSONArray("panels")?.let { a -> (0 until a.length()).map { a.getString(it) } }
+                        ?: PANELS_START.filter { (it != "health" || Phone.cardSteps) && (it != "agenda" || Phone.cardEvents) },
+                    dial = o.optJSONArray("dial")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 )
             }.getOrNull()
         }
@@ -178,6 +188,8 @@ data class Layout(
         .put("pages", pageCount)
         .put("grid", gridded)
         .put("card", JSONArray(cardItems))
+        .put("panels", JSONArray(panels))
+        .put("dial", JSONArray(dial))
         .put("home", JSONArray(home.map { itemJson(it) }))
         .put("dock", JSONArray(dock.map { itemJson(it) }))
         .put("shutters", JSONObject().also { o -> shutters.forEach { (k, v) -> o.put(k, v) } })
@@ -752,3 +764,7 @@ fun FolderItem.leaving(key: String): FolderItem = if (smart.isEmpty() || key in 
 
 /** A new empty place's own id. */
 fun newGap(): String = "gap:" + java.util.UUID.randomUUID().toString().take(12)
+
+/** Shows or hides one of the Kue card's panels. */
+fun Layout.withPanel(name: String, on: Boolean): Layout =
+    copy(panels = if (on) (panels + name).distinct().sortedBy { listOf("time", "health", "weather", "agenda", "dial").indexOf(it) } else panels - name)
