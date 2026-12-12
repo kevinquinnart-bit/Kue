@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
+ * The home screen (v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
  * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -150,8 +150,10 @@ object Home {
                 val rows = if (Phone.rows > 0) minOf(Phone.rows, fitRows) else (gridH / (cellHeight() + ROW_GAP)).toInt().coerceAtLeast(3)
                 val rowH = gridH / rows
                 val cellW = (maxWidth - side * 2) / columns
-                val foot = Phone.homeSearchBar && Phone.searchAtBottom
-                val grid = GridSize(rows, columns, (if (Phone.homeSearchBar && !foot) 1 else 0) + (if (banner) 1 else 0), rowH.value, if (foot) 1 else 0)
+                // With the Kue card on page 1 the search bar is inside the card, at its foot, so no row of its own.
+                val inCard = searchInCard
+                val foot = Phone.homeSearchBar && Phone.searchAtBottom && !inCard
+                val grid = GridSize(rows, columns, (if (Phone.homeSearchBar && !foot && !inCard) 1 else 0) + (if (banner) 1 else 0), rowH.value, if (foot) 1 else 0)
                 LaunchedEffect(grid) {
                     Store.grid = grid
                     Store.update { it }
@@ -325,9 +327,12 @@ object Home {
         }
     }
 
-    /** The search bar at the top of the first page: opens search in All apps. */
+    /** Whether the search bar sits inside the Kue card (the card with its apps, on page 1). */
+    val searchInCard: Boolean get() = Phone.homeSearchBar && Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page == 0 }
+
+    /** The search bar (page 1, or inside the Kue card): opens search in All apps. */
     @Composable
-    private fun SearchBar(barH: Dp = 48.dp) {
+    fun SearchBar(barH: Dp = 48.dp) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp).height(barH).clip(RoundedCornerShape(24.dp))
                 .background(K.Panel.copy(alpha = Phone.panelAlpha))
@@ -402,7 +407,7 @@ object Home {
                 }
                 // At the foot of the page, just above the page dots (Kevin, 11 December 2026: his arrow from the top down
                 // to the dots), or at the top.
-                if (Phone.homeSearchBar) {
+                if (Phone.homeSearchBar && !searchInCard) {
                     val row = if (g.bottomRows > 0) g.rows - 1 else top
                     Box(Modifier.offset(y = rowH * row).fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) { SearchBar((rowH - 12.dp).coerceIn(36.dp, 48.dp)) }
                 }
