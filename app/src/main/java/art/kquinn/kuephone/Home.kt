@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v34, 12 December 2026: the dock's edge matches the Kue card's panels; v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
+ * The home screen (v35, 12 December 2026, 23:10: the count badge a true circle sitting out on the icon's top-right corner; v34, 12 December 2026: the dock's edge matches the Kue card's panels; v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
  * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -759,7 +759,8 @@ object Home {
                 val count = if (!Phone.dots) 0 else item.keysIn().sumOf { countFor(it) }
                 // Inside the icon's own corner (Kevin, 10 December 2026: dock numbers "still covered": two counted folders
                 // side by side, the right one was drawn over the left one's number, which stuck out past its icon).
-                if (count > 0) Badge(count, Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = (-3).dp))
+                // Out on the icon's top-right corner, about half over it (Kevin, 12 December 2026, 23:10: "make round + off top R corner").
+                if (count > 0) Badge(count, Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-8).dp))
                 if (fromDrawer && item is AppItem) Apps.byKey[item.key]?.takeIf { Phone.isNew(it) }?.let {
                     Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(CircleShape).background(K.KueBlue).border(2.dp, K.Page, CircleShape))
                 }
@@ -823,8 +824,10 @@ object Home {
             Box(modifier.size(12.dp).clip(CircleShape).background(dotColour()).border(1.5.dp, K.Page, CircleShape))
             return
         }
+        // A true circle for 1 to 99 (a "1" was an upright oval); only "99+" is wider.
         Box(
-            modifier.heightIn(min = 20.dp).clip(CircleShape).background(dotColour()).border(1.5.dp, K.Page, CircleShape).padding(horizontal = 5.dp),
+            (if (count > 99) modifier.heightIn(min = 22.dp).padding(0.dp) else modifier.size(22.dp)).clip(CircleShape).background(dotColour())
+                .border(1.5.dp, K.Page, CircleShape).then(if (count > 99) Modifier.padding(horizontal = 5.dp) else Modifier),
             contentAlignment = Alignment.Center,
         ) { BasicText(if (count > 99) "99+" else count.toString(), style = TextStyle(color = K.Dark, fontSize = 11.sp, fontFamily = K.Poppins, fontWeight = FontWeight.Bold)) }
     }
