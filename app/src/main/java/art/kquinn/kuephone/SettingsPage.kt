@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v25, 12 December 2026: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -179,9 +179,9 @@ object SettingsPage {
                         }
                         if (Phone.cardApps) {
                             KueSettings.Stepper("Rows of apps", Phone.cardAppRows, 1, 2, look) { Phone.chooseCardAppRows(it) }
-                            KueSettings.Stepper("Apps in a row (swipe along)", Phone.cardPerRow, 4, 12, look) { Phone.chooseCardPerRow(it) }
+                            // Five across like the dock, at the dock's size (12 December 2026): the card's own count and size switches
+                            // are gone.
                             KueSettings.Stepper("Most used first (0 = off)", Phone.cardMostUsed, 0, 8, look) { Phone.chooseCardMostUsed(it) }
-                            KueSettings.Choices("App size in the card", listOf("Small", "Medium", "Large"), Phone.cardAppSize, look) { Phone.chooseCardAppSize(it) }
                         }
                         // Which calendars the card reads: every active one Android holds, from every account on the phone.
                         Feed.CalendarChoices(look)

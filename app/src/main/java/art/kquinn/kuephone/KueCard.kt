@@ -78,7 +78,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v31, 12 December 2026, 14:01: time and date centred with steps in the top right (Health Connect
+ * The Kue card (v32, 12 December 2026, 14:17: agenda never cut (top part scrolls if it must); rows five across at
+ * the dock's size, one-line names, closer; trainer for steps. v31, 12 December 2026, 14:01: time and date centred with steps in the top right (Health Connect
  * first); the 5 days across under the time; agenda with a refresh; search bar under the agenda above the rows; v30, 12 December 2026: the camera at the end of the search bar in the card; v29, 12 December 2026: steps and camera left out for now, time on one line, "Weather outlook" heading
  * with a drawn icon; v28, 12 December 2026: agenda under a line across, full width; steps and camera beside the time;
  * picture for now by the outlook heading; the search bar inside the card at its foot. v27: Kevin's layout - time, date and agenda left, Kue divider, 5 day outlook right,
@@ -335,7 +336,8 @@ object KueCard {
     private const val WEATHER = "M8 3.5v1.5M3.2 8.3h1.5M4.6 4.9l1.06 1.06M11.4 4.9l-1.06 1.06M5.4 10.9a3 3 0 0 1 5.2-3.2M8 20h9.5a3.5 3.5 0 0 0 .3-6.99A5 5 0 0 0 8.4 13.6 3.2 3.2 0 0 0 8 20z"
 
     /** The size of the card's app icons; the home pages use it too, so every icon on home is one size. */
-    val iconDp: Int get() = intArrayOf(44, 52, 62)[Phone.cardAppSize]
+    // The dock's size, so the card's rows match the dock under them (Kevin, 12 December 2026: "match tabs bar sizes").
+    val iconDp: Int get() = Phone.dockIconDp
 
     @Composable
     fun Card(modifier: Modifier = Modifier, onContentHeight: (Int) -> Unit = {}, holdModifier: Modifier = Modifier, fill: Boolean = false) {
@@ -404,8 +406,10 @@ object KueCard {
                 // With apps in it, this part takes what room the rows of apps leave (cut at its foot if it must), so the
                 // app icons keep their size whatever the calendar holds (Kevin, 10 December 2026: "icons resized after
                 // diary delete").
+                // The top part takes what the search bar and the rows of apps leave and no more, and scrolls if it must, so
+                // the agenda is never cut off unseen (Kevin, 12 December 2026: "need to show").
                 Column(
-                    holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.weight(1f).clipToBounds() else Modifier)
+                    holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier)
                         // A clear gap above the rows of apps, so their counts don't sit on the steps line (Kevin, 11 December
                         // 2026: "all squashed").
                         .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
@@ -503,8 +507,8 @@ object KueCard {
             // itself, it is as tall as its rows.
             // At most two rows, so no scrolling up and down (Kevin: "max 2 rows, no scroll"); each row swipes sideways.
             Modifier.fillMaxWidth()
-                .padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (items.isEmpty()) {
                 Words("Hold an app or folder and tap Into the card to put it here.", 12, K.Soft, modifier = Modifier.padding(8.dp))
@@ -515,8 +519,11 @@ object KueCard {
             // While the player strip shows under the pages, the card running its page has one long row holding every
             // app and folder, swiped sideways, so nothing above it is squashed (Kevin, 11 December 2026: "with mini player
             // on just one long row"). The second row comes back when the strip goes.
-            val most = if (fill && Media.stripShowing) 1 else Phone.cardAppRows
-            val per = if (most == 1) items.size else maxOf(Phone.cardPerRow, (items.size + most - 1) / most)
+            // One row while the agenda is opened out, so the agenda has the room.
+            val most = if (fill && (Media.stripShowing || agendaOpen)) 1 else Phone.cardAppRows
+            // Five across, the dock's sizes and places (Kevin, 12 December 2026: "show x5, match tabs bar sizes/
+            // placements"); more in a row swipe along.
+            val per = if (most == 1) items.size else maxOf(5, (items.size + most - 1) / most)
             val rows = ((items.size + per - 1) / per).coerceIn(1, most)
             // Icons always at the size chosen; the rows keep their own height and the card's top part gives way.
             val icon = chosen
@@ -529,16 +536,19 @@ object KueCard {
                 // 11 December 2026: "snap icons back to start on nav away + back").
                 val state = androidx.compose.foundation.lazy.rememberLazyListState()
                 LaunchedEffect(Nav.resumes, Nav.page, Nav.homePresses) { state.scrollToItem(0) }
+                val cellW = maxWidth / 5
+                val oneLine = Phone.labelSp * 1.45f * androidx.compose.ui.platform.LocalDensity.current.fontScale
                 androidx.compose.foundation.lazy.LazyRow(
                     Modifier.fillMaxWidth().nestedScroll(keepSideways), state = state,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     items(row.size, key = { row[it].id }) { i ->
                         val item = row[i]
                         androidx.compose.runtime.DisposableEffect(item.id) { onDispose { Drags.cardCells.remove(item.id) } }
                         Home.Cell(
                             item, null, layout.home.indexOf(item), Phone.labels,
-                            Modifier.width((icon + 26).dp).onGloballyPositioned { Drags.cardCells[item.id] = it.boundsInRoot() }, iconDp = icon,
+                            // One line for the name, so the rows sit close like the dock's ("squeeze").
+                            Modifier.width(cellW).onGloballyPositioned { Drags.cardCells[item.id] = it.boundsInRoot() }, iconDp = icon,
+                            fitHeight = (icon + 6f + oneLine + 2f).dp,
                         )
                     }
                 }
