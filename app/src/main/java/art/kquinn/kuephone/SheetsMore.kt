@@ -569,10 +569,11 @@ object More {
                     for ((i, d) in Profiles.DAY_NAMES.withIndex()) {
                         val on = p.days and (1 shl i) != 0
                         Box(
-                            Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Raised)
+                            // The day's letters, yellow when on, no box (12 December 2026).
+                            Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
                                 .clickable(role = Role.Checkbox) { Profiles.setTime(name, p.from, p.to, p.days xor (1 shl i)) },
                             contentAlignment = Alignment.Center,
-                        ) { Words(d, 13, if (on) K.Dark else K.Ink) }
+                        ) { Words(d, 14, if (on) K.Accent else K.Soft, bold = on) }
                     }
                 }
                 Words(Profiles.describe(p), 13, K.Soft)

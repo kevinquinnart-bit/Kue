@@ -656,8 +656,8 @@ object Sheets {
         val cells = if (android.os.Build.VERSION.SDK_INT >= 31 && info.targetCellWidth > 0) "${info.targetCellWidth} × ${info.targetCellHeight}"
         else "${(info.minWidth / dp / 70).toInt().coerceAtLeast(1)} × ${(info.minHeight / dp / 70).toInt().coerceAtLeast(1)}"
         Column(
-            Modifier.fillMaxWidth().padding(start = 18.dp).clip(RoundedCornerShape(16.dp)).background(K.Raised.copy(alpha = 0.5f))
-                .border(1.dp, K.Edge, RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onPick).padding(12.dp),
+            Modifier.fillMaxWidth().padding(start = 18.dp).clip(RoundedCornerShape(16.dp))
+                .clickable(role = Role.Button, onClick = onPick).padding(12.dp),
         ) {
             preview?.let { Image(it, null, Modifier.fillMaxWidth().heightIn(max = 160.dp), contentScale = ContentScale.Fit) }
             Spacer(Modifier.height(6.dp))

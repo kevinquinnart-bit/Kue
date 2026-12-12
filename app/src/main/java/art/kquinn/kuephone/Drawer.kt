@@ -353,10 +353,11 @@ object Drawer {
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "rs") {
                                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         for (r in Phone.recentSearches) Box(
-                                            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(20.dp))
-                                                .clickable(role = Role.Button) { query = r }.padding(horizontal = 14.dp),
+                                            // Words, no pill round them (no boxes on a phone, 12 December 2026).
+                                            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp))
+                                                .clickable(role = Role.Button) { query = r }.padding(horizontal = 8.dp),
                                             contentAlignment = Alignment.Center,
-                                        ) { Words(r, 13) }
+                                        ) { Words(r, 14) }
                                     }
                                 }
                             }
