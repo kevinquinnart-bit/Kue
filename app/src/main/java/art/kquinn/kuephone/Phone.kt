@@ -138,9 +138,9 @@ object Phone {
     var stepGoal by mutableIntStateOf(10_000)
         private set
     var cardSteps by mutableStateOf(true)
+        private set
     /** The readings in the card's health square (Health keys); four to start, as Kevin's watch shows. */
     var cardHealth by mutableStateOf(listOf("steps", "sleep", "heart", "calories"))
-        private set
         private set
     var cardAlarm by mutableStateOf(true)
         private set
