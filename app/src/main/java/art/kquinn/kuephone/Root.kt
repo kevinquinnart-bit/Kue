@@ -108,7 +108,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v21, 12 December 2026: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -127,6 +127,8 @@ object Nav {
     /** The home screen page showing, and a page asked for (the pager turns to it). */
     var page by mutableIntStateOf(0)
     var goToPage by mutableStateOf<Int?>(null)
+    /** The page overview (pinch in, as in Microsoft Launcher): the pages small, with their own controls. */
+    var overview by mutableStateOf(false)
     /** The widget whose size is being changed with handles, or null. */
     var resizing by mutableStateOf<Int?>(null)
 
@@ -158,6 +160,7 @@ object Nav {
         drawer = false
         settings = false
         sheet = null
+        overview = false
         homePresses++
     }
 }

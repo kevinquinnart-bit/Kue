@@ -11,7 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * What a home screen gesture can do (v2, 10 December 2026): swipe up, swipe down, double tap, and Home pressed while
+ * What a home screen gesture can do (v3, 12 December 2026: Page overview; v2, 10 December 2026): swipe up, swipe down, double tap, and Home pressed while
  * already home (Nova Launcher Prime's gestures).
  */
 object Actions {
@@ -29,10 +29,12 @@ object Actions {
     const val HIDDEN_APPS = 11
     const val HOME_MENU = 12
     const val FEED = 13
+    /** The page overview: every page small, to choose the home page, take a page away, add one or a widget. */
+    const val OVERVIEW = 14
 
     val NAMES = listOf(
         "Nothing", "All apps", "Search", "Notifications", "Quick settings", "Lock the screen", "Recent apps", "Open an app",
-        "KuePhone settings", "Screenshot", "Power menu", "Hidden apps", "Edit the home screen", "Your feed",
+        "KuePhone settings", "Screenshot", "Power menu", "Hidden apps", "Edit the home screen", "Your feed", "Page overview",
     )
 
     /** The gestures, with what each is called on screen. */
@@ -70,6 +72,7 @@ object Actions {
             HIDDEN_APPS -> Guard.ask("Hidden apps") { Nav.sheet = Sheet.HiddenApps }
             HOME_MENU -> Nav.sheet = Sheet.HomeMenu
             FEED -> if (Phone.feedOn) Nav.goToPage = -1 else Ui.say("The feed is switched off in Settings › KuePhone › Feed")
+            OVERVIEW -> Nav.overview = true
         }
     }
 

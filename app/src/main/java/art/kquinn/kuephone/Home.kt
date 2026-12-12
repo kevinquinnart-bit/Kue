@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
+ * The home screen (v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
  * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -96,7 +96,7 @@ object Home {
     private val GAP_UNDER = 8.dp
 
     /** The lighter band behind the dots line and the dock, edge to edge (dock look 3). */
-    val band: Color get() = Color.White.copy(alpha = 0.08f)
+    val band: Color get() = K.Ink.copy(alpha = 0.08f)
 
     /** The one flat line above the dock: page dots and the All apps bar side by side (Kevin: "make flat"). */
     private val DOTS = 20.dp
@@ -163,10 +163,12 @@ object Home {
                 // The feed, when on, is the first page; home page n is then pager page n + 1.
                 val feed = if (Phone.feedOn) 1 else 0
                 val total = layout.pageCount + feed
-                val pager = rememberPagerState(initialPage = feed) { total }
+                // The home page: the first to start, or the one chosen in the page overview.
+                val home = feed + Phone.homePage.coerceIn(0, (layout.pageCount - 1).coerceAtLeast(0))
+                val pager = rememberPagerState(initialPage = home) { total }
                 // Reduce motion: pages jump rather than slide.
                 suspend fun turnTo(n: Int) { if (Phone.reduceMotion) pager.scrollToPage(n) else pager.animateScrollToPage(n) }
-                LaunchedEffect(Nav.homePresses) { if (Nav.homePresses > 0) turnTo(feed) }
+                LaunchedEffect(Nav.homePresses) { if (Nav.homePresses > 0) turnTo(home) }
                 LaunchedEffect(Nav.goToPage, total) {
                     val want = Nav.goToPage ?: return@LaunchedEffect
                     val target = if (want < 0) 0 else want + feed
@@ -217,7 +219,7 @@ object Home {
                         }
                     }
                 }
-                val pageContent: @Composable (Int) -> Unit = { pi ->
+                val pageContent: @Composable (Int) -> Unit = { pi -> Box(Modifier.fillMaxSize()) {
                     if (feed == 1 && pi == 0) Feed.Page() else {
                         val p = pi - feed
                         Column(
@@ -233,13 +235,29 @@ object Home {
                             HomePage(p, grid, rowH, cellW, banner)
                         }
                     }
-                }
+                    // In the overview a tap on a page goes to it; nothing on it opens.
+                    if (Nav.overview) Box(
+                        Modifier.matchParentSize().pointerInput(pi) {
+                            detectTapGestures(onTap = { Nav.overview = false })
+                        },
+                    )
+                } }
                 Column(Modifier.fillMaxSize()) {
-                    // Every page stays ready, so an icon dragged across pages keeps its place.
-                    if (Phone.verticalPages) {
-                        VerticalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = total, key = { it }) { pageContent(it) }
-                    } else {
-                        HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = total, key = { it }) { pageContent(it) }
+                    // The page overview (pinch in; Kevin's Microsoft Launcher screenshots, 12 December 2026): the pages drawn
+                    // smaller with a white frame, the page's own controls above and the screen's below. The pages keep their
+                    // full size underneath, so nothing on them moves.
+                    androidx.activity.compose.BackHandler(enabled = Nav.overview) { Nav.overview = false }
+                    val small by androidx.compose.animation.core.animateFloatAsState(if (Nav.overview) 0.64f else 1f, label = "overview")
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        val frame = Modifier.fillMaxSize().graphicsLayer { scaleX = small; scaleY = small }
+                            .then(if (Nav.overview) Modifier.border(3.dp, K.Ink, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)) else Modifier)
+                        // Every page stays ready, so an icon dragged across pages keeps its place.
+                        if (Phone.verticalPages) {
+                            VerticalPager(state = pager, modifier = frame, beyondViewportPageCount = total, key = { it }) { pageContent(it) }
+                        } else {
+                            HorizontalPager(state = pager, modifier = frame, beyondViewportPageCount = total, key = { it }) { pageContent(it) }
+                        }
+                        if (Nav.overview) Overview(pager.currentPage - feed, Modifier.matchParentSize())
                     }
                     // One flat line of page dots: the feed's a small square, the first home page a little house (Kevin's
                     // screenshot, 10 December 2026: "home icon"; the yellow All apps bar beside them: "remove"). Tap it: All apps.
@@ -251,9 +269,9 @@ object Home {
                         if (Phone.pageDots && total > 1) {
                             for (i in 0 until total) {
                                 val on = i == pager.currentPage
-                                val colour = if (on) K.Accent else Color.White.copy(alpha = 0.5f)
+                                val colour = if (on) K.Accent else K.Ink.copy(alpha = 0.5f)
                                 // Bigger (Kevin, 10 December 2026: "Page dots and home too small").
-                                if (i == feed) Box(Modifier.padding(horizontal = 5.dp)) { KueSettings.Icon(KueSettings.Icons.HUB, if (on) 19.dp else 16.dp, colour, 2.4f) }
+                                if (i == home) Box(Modifier.padding(horizontal = 5.dp)) { KueSettings.Icon(KueSettings.Icons.HUB, if (on) 19.dp else 16.dp, colour, 2.4f) }
                                 else {
                                     val shape = if (feed == 1 && i == 0) RoundedCornerShape(3.dp) else CircleShape
                                     Box(Modifier.padding(horizontal = 5.dp).size(if (on) 11.dp else 8.dp).clip(shape).background(colour))
@@ -324,6 +342,65 @@ object Home {
                 ended - started < 300 && moved.getDistance() < slop -> { lastTap = ended; lastTapAt = down.position }
                 else -> lastTap = 0
             }
+        }
+    }
+
+    /**
+     * The page overview's controls (Kevin's Microsoft Launcher screenshots, 12 December 2026). Above the page: "Home page"
+     * when it is the home page, otherwise the house to make it so; the bin to take the page away. Below: Add widgets, Change
+     * wallpaper, Add page and Settings. Icons and words, no boxes.
+     */
+    @Composable
+    private fun Overview(p: Int, modifier: Modifier) {
+        val context = LocalContext.current
+        Column(modifier) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 24.dp, end = 24.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (p >= 0) {
+                    if (p == Phone.homePage.coerceAtMost(Store.layout.pageCount - 1)) {
+                        KueSettings.Icon(KueSettings.Icons.HUB, 24.dp, K.Accent, 2.2f)
+                        Spacer(Modifier.width(10.dp))
+                        Words("Home page", 17, K.Ink, bold = true)
+                    } else OverviewAction(KueSettings.Icons.HUB, "Make this the home page") {
+                        Phone.chooseHomePage(p)
+                        Ui.say("Page " + (p + 1) + " is now the home page")
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (Store.layout.pageCount > 1 && !Phone.layoutLocked) OverviewAction(PhoneIcons.CLEAR, "Remove page") {
+                        val g = Store.grid
+                        if (g != null) Store.update { it.removePageAt(p, g) }
+                        if (Phone.homePage >= p && Phone.homePage > 0) Phone.chooseHomePage(Phone.homePage - 1)
+                        Nav.goToPage = (p - 1).coerceAtLeast(0)
+                        Ui.say("Page removed. Anything on it moved to the page before.")
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                OverviewAction(PhoneIcons.WIDGET, "Add widgets") { Nav.overview = false; Nav.sheet = Sheet.WidgetPicker }
+                OverviewAction(PhoneIcons.WALLPAPER, "Change wallpaper") {
+                    Nav.overview = false
+                    runCatching { context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SET_WALLPAPER), "Wallpaper").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+                if (!Phone.layoutLocked) OverviewAction(KueSettings.Icons.PLUS, "Add page") {
+                    val n = Store.layout.pageCount
+                    Store.update { it.newPage() }
+                    Nav.goToPage = n
+                }
+                OverviewAction(KueSettings.Icons.GEAR, "Settings") { Nav.overview = false; Nav.settings = true }
+            }
+        }
+    }
+
+    /** One overview control: a drawn icon with its word under it, no box. */
+    @Composable
+    private fun OverviewAction(icon: String, word: String, onClick: () -> Unit) {
+        Column(
+            Modifier.width(88.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = word, onClick = onClick).padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            KueSettings.Icon(icon, 28.dp, K.Ink, 2f)
+            Spacer(Modifier.height(4.dp))
+            Words(word, 12, K.Ink, center = true)
         }
     }
 
@@ -447,7 +524,7 @@ object Home {
         DisposableEffect(id) { onDispose { Drags.cells.remove(id) } }
         Box(
             modifier.onGloballyPositioned { Drags.cells[id] = CellPlace(Zone.HOME, -1, it.boundsInRoot(), spot = spot) }
-                .padding(6.dp).then(if (Drags.now != null || Drags.widget != null) Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
+                .padding(6.dp).then(if (Drags.now != null || Drags.widget != null) Modifier.border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
         )
     }
 
@@ -458,7 +535,7 @@ object Home {
         DisposableEffect(id) { onDispose { Drags.cells.remove(id) } }
         Box(
             modifier.onGloballyPositioned { Drags.cells[id] = CellPlace(zone, at, it.boundsInRoot(), pad = pad) }
-                .padding(6.dp).then(if (Drags.now != null) Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
+                .padding(6.dp).then(if (Drags.now != null) Modifier.border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
         )
     }
 
@@ -598,7 +675,7 @@ object Home {
         if (item is Gap) {
             Box(
                 modifier.then(if (zone != null) Modifier.onGloballyPositioned { Drags.cells[item.id] = CellPlace(zone, index, it.boundsInRoot(), gap = true) } else Modifier)
-                    .padding(6.dp).then(if (Drags.now != null) Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
+                    .padding(6.dp).then(if (Drags.now != null) Modifier.border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier),
             )
             return
         }
@@ -711,8 +788,9 @@ object Home {
             text,
             modifier = Modifier.fillMaxWidth().height(boxH).padding(horizontal = 2.dp),
             style = TextStyle(
-                color = Color.White, fontFamily = K.Poppins, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center,
-                fontSize = Phone.labelSp.sp, lineHeight = (Phone.labelSp + 2).sp, shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1.5f), 5f),
+                // Dark names with no shadow on the light theme.
+                color = if (Phone.light) K.Ink else Color.White, fontFamily = K.Poppins, fontWeight = FontWeight.Normal, textAlign = TextAlign.Center,
+                fontSize = Phone.labelSp.sp, lineHeight = (Phone.labelSp + 2).sp, shadow = if (Phone.light) null else Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1.5f), 5f),
             ),
             maxLines = lines.coerceIn(1, 2),
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

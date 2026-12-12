@@ -333,6 +333,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Nav.isHome = isDefaultHome(this)
+        Phone.phoneLight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_NO
+        applyWindow()
         Nav.resumes++
         // New apps put on while KuePhone was behind: asked now, after the Home press that brought it back (which closes
         // whatever was open) has been dealt with.
@@ -374,6 +376,9 @@ class MainActivity : ComponentActivity() {
                 c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 c.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
             }
+            // Dark status bar icons on the light theme.
+            c.isAppearanceLightStatusBars = Phone.light
+            c.isAppearanceLightNavigationBars = Phone.light
             requestedOrientation = if (Phone.rotation) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }.onFailure { Report.note("window: " + it.message) }
     }

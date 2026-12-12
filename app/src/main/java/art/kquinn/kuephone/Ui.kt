@@ -1,6 +1,6 @@
 package art.kquinn.kuephone
 
-// Ui.kt v2, 12 December 2026: Button and IconButton drawn with no box (no clunky box buttons on a phone).
+// Ui.kt v3, 12 December 2026: light and dark themes (the K colours follow Phone.light); v2: Button and IconButton drawn with no box.
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.draggable
@@ -54,17 +54,21 @@ import kotlinx.coroutines.launch
 
 /** KuePhone' colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
 object K {
-    val Page = Color(0xFF0E1626)
-    val Panel = Color(0xFF16213A)
-    val Raised = Color(0xFF263A63)
+    // Dark (the Kue dark blue, to start) or light, chosen in Settings › KuePhone › Themes (Kevin, 12 December 2026: his
+    // Microsoft Launcher settings, "Themes: light, dark modes").
+    val Page: Color get() = if (Phone.light) Color(0xFFF2F5FA) else Color(0xFF0E1626)
+    val Panel: Color get() = if (Phone.light) Color(0xFFFFFFFF) else Color(0xFF16213A)
+    val Raised: Color get() = if (Phone.light) Color(0xFFE2E8F2) else Color(0xFF263A63)
     /** The thin edge on fields, drop-downs and second-choice buttons, the same in every Kue app. */
     val Edge: Color get() = Soft.copy(alpha = 0.45f)
-    val Accent = Color(0xFFFFD23F)
-    val Ink = Color.White
+    /** Kue yellow; a deeper gold on light, so yellow words can still be read on white. */
+    val Accent: Color get() = if (Phone.light) Color(0xFFC79200) else Color(0xFFFFD23F)
+    val Ink: Color get() = if (Phone.light) Color(0xFF101828) else Color.White
     /** Soft grey text; nearly white with Stronger contrast on (Settings › Look and feel). */
-    val Soft: Color get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
+    val Soft: Color get() = if (Phone.light) (if (KueSettings.contrast) Color(0xFF1F2937) else Color(0xFF4B5563))
+        else if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
     /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
-    val KueBlue = Color(0xFF5CCEFF)
+    val KueBlue: Color get() = if (Phone.light) Color(0xFF0A7FC2) else Color(0xFF5CCEFF)
     val Dark = Color(0xFF111111)
     /** The name, KuePhone, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
     val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
@@ -74,7 +78,7 @@ object K {
         Font(R.font.poppins_bold, FontWeight.SemiBold),
     )
 
-    val look = KueSettings.Look(
+    val look: KueSettings.Look get() = KueSettings.Look(
         page = Page, panel = Panel, raised = Raised, accent = Accent, onAccent = Dark, ink = Ink,
         soft = { Soft }, font = Poppins,
     )

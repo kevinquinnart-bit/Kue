@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v23, 12 December 2026: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -85,6 +85,18 @@ object Phone {
         private set
     /** A playing-now strip above the dock with play, pause and skip. */
     var mediaStrip by mutableStateOf(true)
+    /** The page Home goes to and the house marks (the first to start; set in the page overview). */
+    var homePage by mutableStateOf(0)
+        private set
+    /** Themes: 0 dark (the Kue dark blue, to start), 1 light, 2 the same as the phone. */
+    var theme by mutableStateOf(0)
+        private set
+    /** Whether the phone itself is set to light (read each time KuePhone comes back and when the phone changes it). */
+    var phoneLight by mutableStateOf(false)
+    /** Whether KuePhone is drawn light now. */
+    val light: Boolean get() = theme == 1 || (theme == 2 && phoneLight)
+    fun chooseTheme(n: Int) { theme = n.coerceIn(0, 2); save { putInt("theme", theme) } }
+    fun chooseHomePage(n: Int) { homePage = n.coerceAtLeast(0); save { putInt("homePage", homePage) } }
         private set
     // ---- From Kevin's Microsoft Launcher settings (screenshots, 10 December 2026) ---------------------------------
 
@@ -417,8 +429,16 @@ object Phone {
         gestures = mapOf(
             "up" to Actions.ALL_APPS, "down" to oldDown, "double" to Actions.LOCK, "home" to Actions.NOTHING,
             "two_up" to Actions.NOTHING, "two_down" to Actions.HIDDEN_APPS, "dtap_up" to Actions.NOTHING, "dtap_down" to Actions.NOTHING,
-            "pinch_in" to Actions.HOME_MENU, "pinch_out" to Actions.RECENTS,
+            "pinch_in" to Actions.OVERVIEW, "pinch_out" to Actions.RECENTS,
         ) + readMap(p.getString("gestures", "{}")) { o, k -> o.getInt(k) }
+        // Pinch in opens the page overview, as in Microsoft Launcher (Kevin, 12 December 2026: his screenshots). Once,
+        // only where it was still the old "Edit the home screen".
+        if (!p.getBoolean("overview1", false)) {
+            if (gestures["pinch_in"] == Actions.HOME_MENU) gestures = gestures + ("pinch_in" to Actions.OVERVIEW)
+            p.edit().putBoolean("overview1", true).putString("gestures", mapJson(gestures)).apply()
+        }
+        homePage = p.getInt("homePage", 0)
+        theme = p.getInt("theme", 0)
     }
 
     private fun <T> readMap(text: String?, get: (JSONObject, String) -> T): Map<String, T> = runCatching {

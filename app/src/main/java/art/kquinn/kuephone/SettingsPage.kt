@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -110,6 +110,10 @@ object SettingsPage {
                 // 2. KuePhone itself
                 val summary = (if (Nav.isHome) "Your home screen" else "Not your home screen yet") + " · " + Phone.columns + " across"
                 KueSettings.Group(KueSettings.Icons.APP, "KuePhone", summary, open == "app", look, { toggle("app") }) {
+                    // The phone's own settings, first, as in Microsoft Launcher's list ("System settings").
+                    Button("Phone settings", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.GEAR) {
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
                     KueSettings.Section("Profiles", sectionOpen("app|Profiles"), look, { flip("app|Profiles") }, note = if (Phone.profiles.size > 1) Phone.activeProfile else "") {
                         KueSettings.Note("Each profile is its own home screen (Home, Work, Weekend, Bedtime…). Switch by hand, or let one switch in by itself at set times.", look)
                         if (Phone.profiles.size > 1) KueSettings.Fact("Showing", Phone.activeProfile, look)
@@ -214,6 +218,10 @@ object SettingsPage {
                         }
                         Button("Set today's picture now", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.WALLPAPER) { Host.wallpaperNow() }
                     }
+                    // Themes, as in Microsoft Launcher (Kevin, 12 December 2026): dark, light, or the same as the phone.
+                    KueSettings.Section("Themes", sectionOpen("app|Themes"), look, { flip("app|Themes") }, note = listOf("Dark", "Light", "Same as the phone")[Phone.theme]) {
+                        KueSettings.Choices("Theme", listOf("Dark", "Light", "Same as the phone"), Phone.theme, look) { Phone.chooseTheme(it); Host.applyWindow() }
+                    }
                     KueSettings.Section("Icons", sectionOpen("app|Icons"), look, { flip("app|Icons") }, note = IconLook.SHAPES[Phone.iconShape]) {
                         KueSettings.Fact("Shape", IconLook.SHAPES[Phone.iconShape], look)
                         KueSettings.Fact("Icon pack", Phone.iconPack?.let { p -> Apps.all.firstOrNull { it.pkg == p }?.label ?: p } ?: "The apps' own", look)
@@ -298,12 +306,25 @@ object SettingsPage {
                     Button("Restore from a backup file", modifier = Modifier.fillMaxWidth()) { Host.restore() }
                     KueSettings.Note("The file holds your folders, dock, settings, profiles and shortcuts. Keep it on your Google Drive or computer.", look)
                     // A backup kept on the phone each day by itself, the last seven.
-                    val kept = remember(Nav.resumes, open) { Backups.list(context) }
-                    KueSettings.GroupLabel("Kept on this phone each day", look)
+                    var edits by remember { mutableIntStateOf(0) }
+                    var editing by remember { mutableStateOf(false) }
+                    val kept = remember(Nav.resumes, open, edits) { Backups.list(context) }
+                    // How many and how big, then each with its size and Restore; Edit backups to take some away (as in
+                    // Microsoft Launcher's Back up and restore).
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        KueSettings.GroupLabel("Kept on this phone each day", look)
+                        Spacer(Modifier.weight(1f))
+                        if (kept.isNotEmpty()) Button(if (editing) "Done" else "Edit backups", main = false) { editing = !editing }
+                    }
                     if (kept.isEmpty()) KueSettings.Note("The first one is kept the next time you come back to the home screen.", look)
+                    else Words(kept.size.toString() + (if (kept.size == 1) " backup" else " backups") + " · " + String.format(java.util.Locale.UK, "%.2f MB", kept.sumOf { it.length() } / 1_000_000.0), 14, K.Soft)
                     for (f in kept) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Words(Backups.day(f), 15, modifier = Modifier.weight(1f))
-                        Button("Restore") { Host.restoreKept(f) }
+                        Column(Modifier.weight(1f)) {
+                            Words(Backups.day(f), 15)
+                            Words(Backups.size(f), 12, K.Soft)
+                        }
+                        if (editing) Button("Delete", main = false, icon = PhoneIcons.CLEAR) { if (Backups.delete(f)) edits++ }
+                        else Button("Restore") { Host.restoreKept(f) }
                     }
                 }
 
@@ -334,6 +355,13 @@ object SettingsPage {
                     KueSettings.Section("Start again", sectionOpen("help|Start again"), look, { flip("help|Start again") }) {
                         Button("Switch to another home screen", modifier = Modifier.fillMaxWidth()) { Host.switchLauncher() }
                         Button("Reset KuePhone", modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.UNDO) { Nav.sheet = Sheet.ResetAsk }
+                    }
+                    // Tips (Microsoft Launcher's "Help and feedback").
+                    KueSettings.Section("Tips", sectionOpen("help|Tips"), look, { flip("help|Tips") }) {
+                        KueSettings.Note("Pinch in on the home screen for the page overview: choose the home page, add or take away a page, add widgets.", look)
+                        KueSettings.Note("Hold an app or folder for its menu; hold and move it to drag it anywhere, into a folder or the Kue card.", look)
+                        KueSettings.Note("Swipe up for all your apps; swipe down to search. Every gesture can be changed in Gestures.", look)
+                        KueSettings.Note("Hold an empty place on the home screen for widgets, wallpaper, pages and settings.", look)
                     }
                     KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
                         Button("Copy report for Claude", modifier = Modifier.fillMaxWidth()) {

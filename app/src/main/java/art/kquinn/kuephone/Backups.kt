@@ -8,7 +8,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Backups (v1, 10 December 2026, from Kevin's launcher blueprint: "full home-screen backup and restore, multiple
+ * Backups (v2, 12 December 2026: sizes and delete; v1, 10 December 2026, from Kevin's launcher blueprint: "full home-screen backup and restore, multiple
  * backup versions"). The same backup as Settings › Backup and sync › Save a backup file, and one kept on the phone each
  * day by itself: the last seven, so a bad change can be undone from any of the past week.
  */
@@ -38,6 +38,15 @@ object Backups {
     /** The backups kept on the phone, newest first. */
     fun list(context: Context): List<File> =
         folder(context).listFiles { f -> f.name.startsWith("KuePhone-") && f.name.endsWith(".json") }.orEmpty().sortedByDescending { it.name }
+
+    /** Takes a kept backup away (Edit backups). */
+    fun delete(file: File): Boolean = runCatching { file.delete() }.getOrDefault(false)
+
+    /** A backup's size in words ("12 KB"). */
+    fun size(file: File): String {
+        val b = file.length()
+        return if (b >= 1_000_000) String.format(Locale.UK, "%.2f MB", b / 1_000_000.0) else (b / 1000).coerceAtLeast(1).toString() + " KB"
+    }
 
     /** The day a kept backup is from, in words. */
     fun day(file: File): String = runCatching {
