@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
+ * The home screen (v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
  * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -415,6 +415,8 @@ object Home {
             Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp).height(barH).clip(RoundedCornerShape(24.dp))
                 // Inside the Kue card it is a shade lighter than the card, so it reads as the place to type.
                 .background(if (inCard) K.Raised.copy(alpha = 0.7f) else K.Panel.copy(alpha = Phone.panelAlpha))
+                // A thin Kue-blue edge round it (Kevin, 12 December 2026, 14:51: "needs border").
+                .border(1.dp, K.KueBlue.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
                 .clickable(role = Role.Button, onClickLabel = "Search") { Drawer.searchFirst = true; Nav.drawer = true }
                 .padding(start = 16.dp, end = if (inCard) 4.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
