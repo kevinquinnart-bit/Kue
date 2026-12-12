@@ -236,7 +236,7 @@ object ThingsUi {
             else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val ordered = if (query.isBlank()) found.sortedBy { if (Things.cover(it) == Cover.ENDING_SOON) 0 else 1 } else found
                 items(ordered, key = { it.id }) { t ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).clickable { go(Screen.ThingView(t.id)) }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { go(Screen.ThingView(t.id)) }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Words(t.title, 15, bold = true)
                         val sub = listOf(listOf(t.make, t.model).filter { it.isNotBlank() }.joinToString(" "), t.shop, t.bought?.format(short).orEmpty()).filter { it.isNotBlank() && !t.title.startsWith(it) }
                         if (sub.isNotEmpty()) Words(sub.joinToString(" · "), 12, K.Soft, lines = 1)
@@ -500,7 +500,7 @@ object ThingsUi {
                         }
                     }
                     for (p in list) {
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable { Work.scope.launch { Work.openPaper(context, p) } }.padding(12.dp)) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { Work.scope.launch { Work.openPaper(context, p) } }.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Words(p.name, 14, lines = 1, modifier = Modifier.weight(1f))
                                 Box(Modifier.clickable { holding = if (holding == p) null else p }.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) { KueSettings.Icon(KueSettings.Icons.MORE, 22.dp, K.Soft, filled = true) }
@@ -643,7 +643,7 @@ object ThingsUi {
                         for (k in Paper.entries) Ui.Chip(k.one, kind == k) { kind = k }
                     }
                     for (t in Things.search(Things.all.toList(), "")) {
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
                             Work.scope.launch {
                                 val all = bring()
                                 done()

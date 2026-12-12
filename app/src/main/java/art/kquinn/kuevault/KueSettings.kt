@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -103,6 +104,13 @@ object KueSettings {
      */
     fun edgeColour(look: Look): Color = look.soft().copy(alpha = 0.45f)
 
+    /** The open or chosen row: a short cyan bar at its left, in place of a box (no boxes round rows on a phone, 12 December 2026). */
+    fun Modifier.nowMark(on: Boolean, look: Look): Modifier = if (!on) this else this.drawBehind {
+        val w = 3.dp.toPx()
+        val h = size.height * 0.6f
+        drawRoundRect(look.cue, topLeft = androidx.compose.ui.geometry.Offset(0f, (size.height - h) / 2f), size = androidx.compose.ui.geometry.Size(w, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2f))
+    }
+
     fun Modifier.kueEdge(look: Look, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(14.dp)): Modifier =
         this.border(1.dp, edgeColour(look), shape)
 
@@ -137,11 +145,14 @@ object KueSettings {
         }
     }
 
-    /** The one close button: a raised square with a cross, the same in every Kue app. */
+    /**
+     * The one close button: a drawn cross, no box round it (Kevin, 12 December 2026: no box buttons on a phone; KueTV
+     * keeps its boxes for the remote).
+     */
     @Composable
     fun CloseButton(look: Look, label: String = "Close", size: Dp = 44.dp, onClick: () -> Unit) {
         Box(
-            Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(look.raised).kueEdge(look, RoundedCornerShape(12.dp))
+            Modifier.size(size).clip(RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.CROSS, size * 0.42f, look.ink, 2.2f) }
@@ -518,9 +529,10 @@ object KueSettings {
     fun Section(title: String, open: Boolean, look: Look, onToggle: () -> Unit, note: String = "", content: @Composable () -> Unit) {
         val turn by animateFloatAsState(if (open) 90f else 0f, tween(220), label = "section")
         val opener = rememberOpener(open)
-        Column(Modifier.fillMaxWidth().opener(opener).clip(RoundedCornerShape(12.dp)).background(look.raised)) {
+        // Flat: no box round a section (no boxes round rows on a phone, 12 December 2026); open, it gets the cyan mark.
+        Column(Modifier.fillMaxWidth().opener(opener).clip(RoundedCornerShape(12.dp))) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClickLabel = title, onClick = onToggle).padding(horizontal = 14.dp),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).nowMark(open, look).clickable(role = Role.Button, onClickLabel = title, onClick = onToggle).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Say(title, 15, look.ink, look, bold = true, modifier = Modifier.weight(1f))
@@ -610,7 +622,7 @@ object KueSettings {
             if (hits.isEmpty()) Note("No setting has that word in it.", look)
             for (p in hits) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(look.raised)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .clickable(role = Role.Button, onClickLabel = p.label) { onPick(p) }.padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Say(p.label, 15, look.ink, look, bold = true)
@@ -627,10 +639,10 @@ object KueSettings {
     @Composable
     fun SearchButton(on: Boolean, look: Look, onClick: () -> Unit) {
         Box(
-            Modifier.size(TITLE_ROW).clip(RoundedCornerShape(12.dp)).background(if (on) look.accent else look.raised).kueEdge(look, RoundedCornerShape(12.dp))
+            Modifier.size(TITLE_ROW).clip(RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button, onClickLabel = "Search all settings", onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.SEARCH, 20.dp, if (on) look.onAccent else look.ink, 2.2f) }
+        ) { Icon(Icons.SEARCH, 22.dp, if (on) look.accent else look.ink, 2.2f) }
     }
 
     /** A small heading inside a group. */
@@ -657,8 +669,8 @@ object KueSettings {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { (i, o) ->
                         Row(
-                            Modifier.weight(1f).heightIn(min = 50.dp).clip(RoundedCornerShape(12.dp)).background(look.raised)
-                                .kueEdge(look, RoundedCornerShape(12.dp)).clickable(role = Role.RadioButton, onClickLabel = o) { onPick(i) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                            Modifier.weight(1f).heightIn(min = 50.dp).clip(RoundedCornerShape(12.dp))
+                                .clickable(role = Role.RadioButton, onClickLabel = o) { onPick(i) }.padding(horizontal = 6.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Dot(i == chosen, look)
@@ -677,8 +689,8 @@ object KueSettings {
     fun FanOut(label: String, options: List<String>, chosen: Int, open: Boolean, look: Look, onOpen: (Boolean) -> Unit, onPick: (Int) -> Unit) {
         val turn by animateFloatAsState(if (open) 90f else 0f, tween(220), label = "fan")
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(12.dp)).background(look.raised)
-                .kueEdge(look, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = label) { onOpen(!open) }.padding(horizontal = 14.dp),
+            Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClickLabel = label) { onOpen(!open) }.padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Say(label, 15, look.ink, look, modifier = Modifier.weight(1f))
@@ -709,7 +721,7 @@ object KueSettings {
     fun Scale(label: String, steps: Int, chosen: Int, look: Look, onPick: (Int) -> Unit) {
         Heading(label, look)
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(look.raised).padding(horizontal = 12.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -733,8 +745,8 @@ object KueSettings {
     fun Toggle(label: String, detail: String, on: Boolean, look: Look, onChange: (Boolean) -> Unit) {
         val x by animateFloatAsState(if (on) 1f else 0f, tween(180), label = "switch")
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(look.raised)
-                .clickable(role = Role.Switch, onClickLabel = label) { onChange(!on) }.padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Switch, onClickLabel = label) { onChange(!on) }.padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -771,7 +783,7 @@ object KueSettings {
         apps.filter { it.pkg != self }.forEach { app ->
             val launch = context.packageManager.getLaunchIntentForPackage(app.pkg)
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).background(look.raised)
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button, onClickLabel = (if (launch != null) "Open " else "Get ") + app.name) {
                         val intent = launch ?: Intent(Intent.ACTION_VIEW, Uri.parse(app.download))
                         runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -784,9 +796,7 @@ object KueSettings {
                 )
                 Spacer(Modifier.width(14.dp))
                 Say(app.name, 16, look.ink, look, bold = true, modifier = Modifier.weight(1f))
-                Box(
-                    Modifier.clip(RoundedCornerShape(10.dp)).background(if (launch != null) look.accent else look.panel).padding(horizontal = 14.dp, vertical = 7.dp),
-                ) { Say(if (launch != null) "Open" else "Get", 14, if (launch != null) look.onAccent else look.ink, look, bold = true) }
+                Say(if (launch != null) "Open" else "Get", 15, if (launch != null) look.accent else look.ink, look, bold = true)
             }
         }
     }

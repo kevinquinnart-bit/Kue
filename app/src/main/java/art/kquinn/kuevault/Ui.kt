@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +58,16 @@ import androidx.compose.foundation.Image
 import kotlinx.coroutines.launch
 
 /** KueVault's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/**
+ * The row that is chosen gets a short cyan bar at its left instead of a box round it (Kevin, 12 December 2026: no boxes
+ * round list or choice rows on a phone; cyan marks where you are, the same as KueSounds).
+ */
+internal fun Modifier.nowMark(on: Boolean): Modifier = if (!on) this else this.drawBehind {
+    val w = 3.dp.toPx()
+    val h = size.height * 0.6f
+    drawRoundRect(K.KueBlue, topLeft = androidx.compose.ui.geometry.Offset(0f, (size.height - h) / 2f), size = androidx.compose.ui.geometry.Size(w, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2f))
+}
+
 object K {
     val Page = Color(0xFF0E1626)
     val Panel = Color(0xFF16213A)
@@ -364,7 +375,7 @@ object Ui {
                         color = K.Ink, fontSize = 20.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold,
                     )
                 }
-                Box(Modifier.size(KueSettings.TITLE_ROW).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable(onClick = onSettings), contentAlignment = Alignment.Center) { KueSettings.Icon(KueSettings.Icons.GEAR, 24.dp, K.Ink) }
+                Box(Modifier.size(KueSettings.TITLE_ROW).clip(RoundedCornerShape(12.dp)).clickable(onClick = onSettings), contentAlignment = Alignment.Center) { KueSettings.Icon(KueSettings.Icons.GEAR, 24.dp, K.Ink) }
             }
             val known = Vault.places.mapNotNull { Vault.quotas[it.id] }
             val used = known.sumOf { it.used }
@@ -511,7 +522,7 @@ object Ui {
                 val date = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.UK).format(java.util.Date(item.modifiedMs))
                 val where = Vault.place(item.placeId)?.label ?: ""
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).nowMark(holding == item)
                         .clickable { if (holding == item) holding = null else scope.launch { Work.open(context, item) } }
                         .padding(14.dp),
                 ) {
@@ -545,7 +556,7 @@ object Ui {
                 items(Vault.places.toList(), key = { it.id }) { p ->
                     val q = Vault.quotas[p.id]
                     val sections = Vault.sectionsIn(p.id)
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).clickable { confirm = if (confirm == p.id) null else p.id }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).nowMark(confirm == p.id).clickable { confirm = if (confirm == p.id) null else p.id }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Words(p.kind.title, 12, K.Soft, lines = 1)
                         Row {
                             Words(p.label, 15, bold = true, lines = 1, modifier = Modifier.weight(1f))
@@ -567,7 +578,7 @@ object Ui {
                     if (homeless.isNotEmpty() && Vault.places.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         Words("Still to give a place", 13, K.Soft)
-                        for (s in homeless) Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel).clickable { onChoose(s) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        for (s in homeless) Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(14.dp)).clickable { onChoose(s) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(Color(s.colour)))
                             Spacer(Modifier.width(12.dp))
                             Words(s.title, 15, bold = true, modifier = Modifier.weight(1f))
@@ -596,7 +607,7 @@ object Ui {
                 val already = now?.let { id -> Library.of(section).filter { it.placeId == id } }.orEmpty()
                 for (p in Vault.places) {
                     val q = Vault.quotas[p.id]
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).then(if (p.id == now) Modifier.border(2.dp, K.Accent, RoundedCornerShape(14.dp)) else Modifier)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).nowMark(p.id == now)
                         .clickable { if (p.id == now) onPick(p.id, false) else if (already.isEmpty()) onPick(p.id, false) else asking = p.id }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Words(p.kind.title + if (p.id == now) " · now" else "", 12, K.Soft, lines = 1)
                         Words(p.label, 15, bold = true, lines = 1)
@@ -635,7 +646,7 @@ object Ui {
                 val choices = Vault.places.filter { it.id !in taken && it.kind != PlaceKind.GOOGLE }
                 if (choices.isEmpty()) Words("Connect your own drive first: Places › Connect a place › Home computer or network drive. Backup copies and archives go to your own drives (and later OneDrive or Dropbox), not to Google accounts.", 14, K.Soft, lines = 5)
                 for (p in choices) {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).then(if (p.id == now) Modifier.border(2.dp, K.Accent, RoundedCornerShape(14.dp)) else Modifier)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).nowMark(p.id == now)
                         .clickable {
                             if (archive) { if (!Vault.setArchive(section, p.id)) Work.problem = "Set a backup copy in another place first." } else Vault.setCopy(section, p.id)
                             onDone()
@@ -662,8 +673,8 @@ object Ui {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (kind in PlaceKind.entries) {
                     Column(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(if (kind.ready) K.Panel else K.Page)
-                            .then(if (kind.ready) Modifier.clickable { if (kind == PlaceKind.GOOGLE) onGoogle() else onHome() } else Modifier.border(2.dp, K.Raised, RoundedCornerShape(14.dp)))
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp))
+                            .then(if (kind.ready) Modifier.clickable { if (kind == PlaceKind.GOOGLE) onGoogle() else onHome() } else Modifier)
                             .padding(14.dp),
                     ) {
                         Words(kind.title, 16, if (kind.ready) K.Ink else K.Soft, bold = true)
