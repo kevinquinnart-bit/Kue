@@ -19,6 +19,19 @@ import android.os.UserManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
@@ -30,7 +43,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v20, 12 December 2026: a fresh crash shown on screen first; v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -299,7 +312,9 @@ class MainActivity : ComponentActivity() {
                 sortApps()
             }
         }
-        setContent { Ui.App() }
+        // Straight after a crash, what went wrong is shown first, so it can be screenshotted (Kevin, 12 December 2026:
+        // "KuePhone keeps stopping", and its own report can't be opened while it does).
+        setContent { val crash = CrashLog.recent; if (crash != null) CrashScreen(crash) else Ui.App() }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -625,5 +640,24 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val CONFIGURE = 4712
+    }
+}
+
+/** The last crash, plain: what went wrong, a way to copy it, and a way past it. No boxes. */
+@androidx.compose.runtime.Composable
+private fun CrashScreen(text: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(Modifier.fillMaxSize().background(K.Page).systemBarsPadding().padding(16.dp)) {
+        Text("KuePhone stopped. Screenshot this and send it to Claude.", color = K.Accent, fontSize = 17.sp, fontFamily = K.Poppins)
+        Row {
+            Text(
+                "Copy", color = K.Accent, fontSize = 16.sp, fontFamily = K.Poppins,
+                modifier = Modifier.clickable {
+                    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("KuePhone crash", text))
+                }.padding(16.dp),
+            )
+            Text("Carry on", color = K.Ink, fontSize = 16.sp, fontFamily = K.Poppins, modifier = Modifier.clickable { CrashLog.recent = null }.padding(16.dp))
+        }
+        Text(text, color = K.Ink, fontSize = 11.sp, modifier = Modifier.verticalScroll(rememberScrollState()))
     }
 }

@@ -33,6 +33,21 @@ class StartTest {
         settle()
     }
 
+    /** As on Kevin's phone: ten folders in the card, an alarm set. */
+    @Test
+    fun kueCardDrawsFilled() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        Phone.init(activity)
+        Phone.chooseCardApps(true)
+        val folders = (1..10).map { FolderItem("f$it", "Folder $it", listOf("a$it", "b$it")) }
+        Store.update { it.copy(home = folders, cardItems = folders.map { f -> f.id }) }
+        val am = activity.getSystemService(android.app.AlarmManager::class.java)
+        val pi = android.app.PendingIntent.getBroadcast(activity, 0, android.content.Intent("x"), android.app.PendingIntent.FLAG_IMMUTABLE)
+        am.setAlarmClock(android.app.AlarmManager.AlarmClockInfo(System.currentTimeMillis() + 3 * 3600_000L, null), pi)
+        activity.setContent { Box(Modifier.size(360.dp, 700.dp)) { KueCard.Card(fill = true) } }
+        settle()
+    }
+
     @Test
     fun kuePhoneStarts() {
         Robolectric.buildActivity(MainActivity::class.java).setup().visible()

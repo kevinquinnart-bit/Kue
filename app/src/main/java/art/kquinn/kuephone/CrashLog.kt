@@ -7,7 +7,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Why KuePhone closed (v1, 10 December 2026; Kevin: "App won't stay open in the background, close immediately"). Two
+ * Why KuePhone closed (v2, 12 December 2026: a crash in the last 10 minutes is shown on screen at the next start, so it
+ * can be screenshotted when the app won't stay open; v1, 10 December 2026; Kevin: "App won't stay open in the background, close immediately"). Two
  * records go into the report, so the cause is read, not guessed:
  * - a crash inside KuePhone: what went wrong, written the moment it happens and reported at the next start;
  * - every time Android ended KuePhone, from Android's own record (Android 11 and newer): when, why (crash, freeze, low
@@ -17,10 +18,14 @@ import java.util.Locale
 object CrashLog {
     @Volatile private var installed = false
 
+    /** The last crash's words when it happened in the last 10 minutes; shown before the home screen until "Carry on". */
+    var recent by androidx.compose.runtime.mutableStateOf<String?>(null)
+
     fun install(context: Context) {
         val app = context.applicationContext
         val file = File(app.filesDir, "last-crash.txt")
         if (file.exists()) {
+            runCatching { if (System.currentTimeMillis() - file.lastModified() < 10 * 60_000L) recent = file.readText() }
             runCatching {
                 Report.note("KuePhone crashed last time: " + file.readText().lines().take(18).joinToString(" | "))
                 file.renameTo(File(app.filesDir, "last-crash-seen.txt"))
