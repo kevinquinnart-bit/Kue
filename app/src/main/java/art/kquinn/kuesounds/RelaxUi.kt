@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -310,13 +312,13 @@ object RelaxUi {
                         )
                     }
                     Row(
-                        Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(18.dp)).background(if (can) K.Accent else K.Raised)
+                        Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(18.dp))
                             .clickable(enabled = can, onClickLabel = "Save mix") { keep() },
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        KueSettings.Icon(KueSettings.Icons.TICK, 22.dp, if (can) K.Page else K.Soft, 2.4f)
+                        KueSettings.Icon(KueSettings.Icons.TICK, 22.dp, if (can) K.Accent else K.Soft, 2.4f)
                         Spacer(Modifier.width(10.dp))
-                        Ui.Words(if (editing.isNotBlank()) "Save changes" else "Save mix", 18, if (can) K.Page else K.Soft, bold = true)
+                        Ui.Words(if (editing.isNotBlank()) "Save changes" else "Save mix", 18, if (can) K.Accent else K.Soft, bold = true)
                     }
                     Ui.Words(
                         when {
@@ -337,8 +339,7 @@ object RelaxUi {
     private fun MixRow(m: Relax.Mix, making: Boolean, onEdit: (() -> Unit)? = null, onForget: (() -> Unit)? = null, onPlay: () -> Unit) {
         val now = Playing.isRelax && Playing.title == m.name
         Row(
-            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 16.dp) })
-                .then(if (now) Modifier.border(1.dp, K.KueBlue.copy(alpha = 0.7f), RoundedCornerShape(16.dp)) else Modifier)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                 .clickable(onClickLabel = "Play " + m.name, onClick = onPlay).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -368,8 +369,7 @@ object RelaxUi {
     @Composable
     private fun MakeCard(onClick: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 18.dp) })
-                .border(1.5.dp, K.Accent.copy(alpha = 0.8f), RoundedCornerShape(18.dp))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                 .clickable(onClickLabel = "Make your own mix", onClick = onClick).padding(horizontal = 14.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

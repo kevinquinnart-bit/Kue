@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -573,7 +575,7 @@ object FixByHandUi {
     @Composable
     private fun Line(label: String, icon: String, colour: androidx.compose.ui.graphics.Color = K.Ink, onClick: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(K.Raised).border(1.dp, if (colour == K.Ink) K.Edge else colour.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp))
                 .clickable(onClick = onClick).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -587,7 +589,7 @@ object FixByHandUi {
     @Composable
     private fun Found(f: Covers.Lookup, heading: String?, onUse: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).border(1.dp, if (heading != null) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                 .clickable(onClickLabel = "Use this", onClick = onUse).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

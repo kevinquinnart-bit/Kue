@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -215,7 +217,7 @@ object BookUi {
         @Suppress("UNUSED_VARIABLE") val seen = Books.changes
         val f = Books.progress(b)
         Row(
-            Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 16.dp) }).clickable(onClickLabel = b.title) { go(Screen.BookPage(b.id)) }.padding(10.dp),
+            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClickLabel = b.title) { go(Screen.BookPage(b.id)) }.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BookCover(b, 60.dp)
@@ -334,7 +336,7 @@ object BookUi {
         else for (f in list.take(20)) item(key = f.key) {
             val have = Books.get(f.key) != null
             Row(
-                Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 16.dp) }).clickable(onClickLabel = f.title) { add(f) }.padding(10.dp),
+                Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClickLabel = f.title) { add(f) }.padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BookCover(null, 56.dp, f.cover.ifEmpty { null })

@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +84,7 @@ object StatsUi {
                             placementSpec = if (still) null else tween(280, easing = Motion.glide),
                             fadeOutSpec = if (still) null else tween(150),
                         ).then(with(Motion) { Modifier.arriving(i, since) })
-                            .fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(look, 14.dp) }).clickable(onClickLabel = l.name) {
+                            .fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClickLabel = l.name) {
                             when (part) {
                                 "Songs" -> { Playing.play(sum.songs.mapNotNull { it.track }, i); go(Screen.NowPlaying) }
                                 "Artists" -> go(Screen.ArtistPage(l.name))

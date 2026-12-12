@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -410,7 +412,7 @@ object ReviewUi {
                     items(pinned.size) { i ->
                         val t = pinned[i]
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).border(1.dp, K.Accent, RoundedCornerShape(12.dp)).clickable(onClickLabel = "Look at it") { editing = t }.padding(12.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Look at it") { editing = t }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             KueSettings.Icon(KueSettings.Icons.EDIT, 18.dp, K.Accent, 2f)
@@ -520,11 +522,11 @@ object ReviewUi {
     @Composable
     private fun IconSquare(icon: String, label: String, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
         Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Raised)
-                .border(1.dp, if (on) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+            // No box (Kevin, 12 December 2026: no clunky box buttons on a phone; only KueTV has boxes).
+            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
                 .clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { KueSettings.Icon(icon, 24.dp, if (on) K.Page else K.Soft, SongIcons.lineFor(icon, 2f)) }
+        ) { KueSettings.Icon(icon, 24.dp, if (on) K.Accent else K.Soft, SongIcons.lineFor(icon, 2f)) }
     }
 
     /**
@@ -579,22 +581,20 @@ object ReviewUi {
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (all) K.Accent else K.Raised)
-                        .border(1.dp, if (all) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                    Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
                         .clickable(onClickLabel = if (all) "Untick all" else "Tick all") { list.forEach { ticked[it.first.songs.first().id] = !all } },
                     contentAlignment = Alignment.Center,
-                ) { KueSettings.Icon(TICK_ALL, 24.dp, if (all) K.Page else K.Soft, 2f) }
+                ) { KueSettings.Icon(TICK_ALL, 24.dp, if (all) K.Accent else K.Soft, 2f) }
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(44.dp)) {
                     Box(
-                        Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(if (count > 0) K.Accent else K.Raised)
-                            .border(1.dp, if (count > 0) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                             .clickable(enabled = count > 0, onClickLabel = "Save the $count ticked") {
                                 AiSort.saveTicked(context, list.filter { ticked[it.first.songs.first().id] == true })
                                 onSaved()
                             },
                         contentAlignment = Alignment.Center,
-                    ) { KueSettings.Icon(SAVE, 24.dp, if (count > 0) K.Page else K.Soft, 2f) }
+                    ) { KueSettings.Icon(SAVE, 24.dp, if (count > 0) K.Accent else K.Soft, 2f) }
                     // How many will be saved, on the corner of the icon.
                     if (count > 0) Box(
                         Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(20.dp).clip(RoundedCornerShape(10.dp)).background(K.Page)

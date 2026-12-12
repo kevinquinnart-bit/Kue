@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -164,11 +166,12 @@ object Jukebox {
     @Composable
     private fun Button(glyph: Glyph?, icon: String?, label: String, on: Boolean = false, onClick: () -> Unit) {
         Box(
-            Modifier.size(52.dp).clip(CircleShape).background(if (on) K.Accent else K.Raised).border(1.dp, if (on) K.Accent else K.Edge, CircleShape).clickable(onClickLabel = label, onClick = onClick),
+            // No box (Kevin, 12 December 2026: no clunky box buttons on a phone; only KueTV has boxes).
+            Modifier.size(52.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            if (glyph != null) Sign(glyph, 22.dp, if (on) K.Page else K.Ink)
-            if (icon != null) KueSettings.Icon(icon, 22.dp, if (on) K.Page else K.Ink, 2f, filled = on)
+            if (glyph != null) Sign(glyph, 24.dp, if (on) K.Accent else K.Ink)
+            if (icon != null) KueSettings.Icon(icon, 24.dp, if (on) K.Accent else K.Ink, 2f, filled = on)
         }
     }
 

@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -198,7 +200,7 @@ object CarUi {
         // The icon above the name, both in the middle, so a long name has the whole width and isn't broken mid-word
         // (Kevin, 6 December 2026: "Favourit / es").
         Column(
-            modifier.height(96.dp).then(with(KueSettings) { Modifier.kueBox(Ui.look) }).clickable(onClickLabel = name, onClick = onClick).padding(10.dp),
+            modifier.height(96.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClickLabel = name, onClick = onClick).padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             KueSettings.Icon(icon, 28.dp, K.Accent, SongIcons.lineFor(icon, 2.2f))

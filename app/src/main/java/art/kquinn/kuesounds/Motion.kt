@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -368,7 +370,7 @@ object Motion {
         val fill = remember { Animatable(0f) }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         Box(
-            Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(K.Raised).border(1.dp, K.Accent, RoundedCornerShape(14.dp))
+            Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         awaitFirstDown()

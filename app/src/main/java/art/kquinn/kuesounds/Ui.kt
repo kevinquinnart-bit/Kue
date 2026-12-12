@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -383,32 +385,36 @@ object Ui {
         )
     }
 
-    /** A big yellow button, or a blue one when it is the second choice. */
+    /**
+     * A button: its icon and words, no box. NO BOX BUTTONS ON A PHONE (Kevin, 12 December 2026: "Don't want loads of pop
+     * ups with clunky box buttons, it looks dreadful and the only app of all the Kue range that needs that in places is the
+     * TV"). The main one is yellow words, the rest white.
+     */
     @Composable
     internal fun Button(label: String, main: Boolean = true, glyph: Glyph? = null, modifier: Modifier = Modifier, icon: String? = null, onClick: () -> Unit) {
+        val ink = if (main) K.Accent else K.Ink
         Row(
-            modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(if (main) K.Accent else K.Raised)
-                .then(if (main) Modifier else Modifier.border(1.dp, K.Edge, RoundedCornerShape(14.dp)))
-                .clickable(onClick = onClick).padding(horizontal = 18.dp),
+            modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onClick).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             if (glyph != null) {
-                Sign(glyph, 20.dp, if (main) K.Page else K.Ink)
+                Sign(glyph, 20.dp, ink)
                 Spacer(Modifier.width(8.dp))
             } else if (icon != null) {
-                KueSettings.Icon(icon, 20.dp, if (main) K.Page else K.Ink, SongIcons.lineFor(icon, 2f), filled = icon == KueSettings.Icons.PLAY)
+                KueSettings.Icon(icon, 20.dp, ink, SongIcons.lineFor(icon, 2f), filled = icon == KueSettings.Icons.PLAY)
                 Spacer(Modifier.width(8.dp))
             }
-            Words(label, 16, if (main) K.Page else K.Ink, bold = main, centre = true, modifier = Modifier.padding(vertical = 8.dp))
+            Words(label, 16, ink, bold = main, centre = true, modifier = Modifier.padding(vertical = 8.dp))
         }
     }
 
     @Composable
     internal fun RoundButton(glyph: Glyph, label: String, size: Dp = 44.dp, onClick: () -> Unit) {
         Box(
-            // Every close and back button in the Kue apps: this raised shade with the thin edge (design.md).
-            Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(K.Raised).border(1.dp, K.Edge, RoundedCornerShape(12.dp))
+            // No box (Kevin, 12 December 2026: no clunky box buttons on a phone; only KueTV has boxes).
+            Modifier.size(size).clip(RoundedCornerShape(12.dp))
                 .clickable(onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { Sign(glyph, size * 0.5f, K.Ink) }
@@ -451,9 +457,10 @@ object Ui {
         val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         val down by press.collectIsPressedAsState()
         val k by androidx.compose.animation.core.animateFloatAsState(if (down && !Motion.still()) 0.9f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f), label = "press")
-        val ink = if (lit) K.Page else K.Ink
+        val ink = if (lit) K.Accent else K.Ink
         Box(
-            Modifier.size(size).graphicsLayer { scaleX = k; scaleY = k }.clip(CircleShape).background(if (lit) K.Accent else K.Raised).border(1.dp, if (lit) K.Accent else K.Edge, CircleShape)
+            // No box (Kevin, 12 December 2026: no clunky box buttons on a phone; only KueTV has boxes).
+            Modifier.size(size).graphicsLayer { scaleX = k; scaleY = k }.clip(CircleShape)
                 .clickable(interactionSource = press, indication = androidx.compose.material3.ripple(), onClickLabel = label, onClick = onClick)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
@@ -1431,11 +1438,11 @@ object Ui {
         val ctx = LocalContext.current
         Box(Modifier.size(40.dp)) {
             Box(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Panel)
+                Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                     .combinedClickable(onClickLabel = label, onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = onClick)
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
-            ) { KueSettings.Icon(icon, 20.dp, if (on) K.Page else tint, SongIcons.lineFor(icon, 2f)) }
+            ) { KueSettings.Icon(icon, 20.dp, if (on) K.Accent else tint, SongIcons.lineFor(icon, 2f)) }
             if (badge.isNotEmpty()) Box(
                 Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp).clip(RoundedCornerShape(9.dp)).background(K.Accent).padding(horizontal = 5.dp, vertical = 1.dp),
             ) { androidx.compose.material3.Text(badge, color = K.Page, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
@@ -2284,11 +2291,10 @@ object Ui {
             for (row in tiles.chunked(across)) {
                 Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     for (t in row) {
-                        val fill = if (t.main) K.Accent else if (t.on) K.Accent.copy(alpha = 0.18f) else K.Raised
-                        val ink = if (t.main) K.Page else if (t.on) K.Accent else K.Ink
+                        val ink = if (t.main || t.on) K.Accent else K.Ink
                         Column(
-                            Modifier.width(wide).heightIn(min = 82.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(fill)
-                                .border(1.dp, if (t.main || t.on) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                            // No box (Kevin, 12 December 2026: no clunky box buttons on a phone; only KueTV has boxes).
+                            Modifier.width(wide).heightIn(min = 64.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                                 .combinedClickable(onClickLabel = t.label, onLongClick = { android.widget.Toast.makeText(ctx, t.label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = t.onClick)
                                 .semantics { contentDescription = t.label }
                                 .padding(horizontal = 4.dp, vertical = 10.dp),
@@ -3052,7 +3058,7 @@ object Ui {
         if (!Scanner.changedForMe(t, d)) return
         val on = t.id in d.reviewed
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Raised).border(1.dp, if (on) K.Accent else K.Edge, RoundedCornerShape(14.dp))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                 .clickable(onClickLabel = if (on) "Untick reviewed" else "Tick as reviewed") { Scanner.markReviewed(t.id, !on) }.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -3938,7 +3944,7 @@ object Ui {
             if (PlayerNotice.problem.isNotEmpty()) {
                 val ctxN = LocalContext.current
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Raised).border(1.dp, K.Accent, RoundedCornerShape(14.dp))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .clickable(onClickLabel = "Turn on") { PlayerNotice.fix(ctxN) }.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -4409,8 +4415,7 @@ object Ui {
     @Composable
     internal fun PlayTile(icon: String, value: String, label: String, lit: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
         Row(
-            modifier.height(62.dp).then(with(KueSettings) { Modifier.kueBox(look, 14.dp) })
-                .then(if (lit) Modifier.border(1.dp, K.KueBlue.copy(alpha = 0.7f), RoundedCornerShape(14.dp)) else Modifier)
+            modifier.height(62.dp).clip(RoundedCornerShape(14.dp))
                 .clickable(onClickLabel = label, onClick = onClick).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -4427,9 +4432,9 @@ object Ui {
     @Composable
     private fun SmallIcon(icon: String, label: String, on: Boolean, size: Dp = 44.dp, onClick: () -> Unit) {
         Box(
-            Modifier.size(size).clip(CircleShape).background(if (on) K.Accent else K.Panel).clickable(onClickLabel = label, onClick = onClick),
+            Modifier.size(size).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { KueSettings.Icon(icon, 22.dp, if (on) K.Page else K.Soft, SongIcons.lineFor(icon, 2f)) }
+        ) { KueSettings.Icon(icon, 22.dp, if (on) K.Accent else K.Soft, SongIcons.lineFor(icon, 2f)) }
     }
 
     /** A small button under the song: a drawn icon and a word, yellow when it is on. */
@@ -4445,17 +4450,17 @@ object Ui {
         val ctx = LocalContext.current
         Box(modifier) {
             Box(
-                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(if (main) K.Accent else K.Raised)
-                    .border(1.dp, if (main) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+                // No box (Kevin, 12 December 2026: no clunky box buttons on a phone; only KueTV has boxes).
+                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp))
                     .combinedClickable(onClickLabel = label, onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = onClick)
                     .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
-            ) { KueSettings.Icon(icon, 24.dp, if (main) K.Page else K.Ink, SongIcons.lineFor(icon, 2f)) }
+            ) { KueSettings.Icon(icon, 26.dp, if (main) K.Accent else K.Ink, SongIcons.lineFor(icon, 2f)) }
             // The number pops in with a small bounce when it changes (motion library no. 74, Kevin 2 December 2026).
             if (badge.isNotEmpty()) Box(
-                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-8).dp).then(with(Motion) { Modifier.popIn(badge) }).clip(RoundedCornerShape(9.dp)).background(if (main) K.Page else K.Accent)
+                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-8).dp).then(with(Motion) { Modifier.popIn(badge) }).clip(RoundedCornerShape(9.dp)).background(K.Accent)
                     .border(1.dp, K.Accent, RoundedCornerShape(9.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
-            ) { androidx.compose.material3.Text(badge, color = if (main) K.Accent else K.Page, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
+            ) { androidx.compose.material3.Text(badge, color = K.Page, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
         }
     }
 
@@ -4867,12 +4872,11 @@ object Ui {
     @Composable
     private fun HeadIcon(icon: String, label: String, on: Boolean, ctx: android.content.Context, onClick: () -> Unit) {
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Raised)
-                .border(1.dp, if (on) K.Accent else K.Edge, RoundedCornerShape(12.dp))
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
                 .combinedClickable(onClickLabel = label, onLongClick = { android.widget.Toast.makeText(ctx, label, android.widget.Toast.LENGTH_SHORT).show() }, onClick = onClick)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
-        ) { KueSettings.Icon(icon, 20.dp, if (on) K.Page else K.Ink, SongIcons.lineFor(icon, 2f)) }
+        ) { KueSettings.Icon(icon, 20.dp, if (on) K.Accent else K.Ink, SongIcons.lineFor(icon, 2f)) }
     }
 
     /** The sound settings for music or for podcasts, in a box over Now playing. */
