@@ -502,6 +502,7 @@ object KueCard {
         }
         val chosen = iconDp
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val rowWidth = maxWidth
         Column(
             // Scrolls up and down only where its height is set (the card running its page): on the feed, which scrolls
             // itself, it is as tall as its rows.
@@ -536,7 +537,7 @@ object KueCard {
                 // 11 December 2026: "snap icons back to start on nav away + back").
                 val state = androidx.compose.foundation.lazy.rememberLazyListState()
                 LaunchedEffect(Nav.resumes, Nav.page, Nav.homePresses) { state.scrollToItem(0) }
-                val cellW = maxWidth / 5
+                val cellW = rowWidth / 5
                 val oneLine = Phone.labelSp * 1.45f * androidx.compose.ui.platform.LocalDensity.current.fontScale
                 androidx.compose.foundation.lazy.LazyRow(
                     Modifier.fillMaxWidth().nestedScroll(keepSideways), state = state,
