@@ -217,7 +217,7 @@ object BookUi {
         @Suppress("UNUSED_VARIABLE") val seen = Books.changes
         val f = Books.progress(b)
         Row(
-            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClickLabel = b.title) { go(Screen.BookPage(b.id)) }.padding(10.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = b.title) { go(Screen.BookPage(b.id)) }.padding(vertical = 8.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BookCover(b, 60.dp)
@@ -237,11 +237,11 @@ object BookUi {
             if (showPlay) {
                 Spacer(Modifier.width(8.dp))
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (b.audio) "Carry on listening" else "Carry on reading") {
+                    Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = if (b.audio) "Carry on listening" else "Carry on reading") {
                         if (b.audio) { Playing.playBook(b); go(Screen.NowPlaying) } else go(Screen.Reader(b.id))
                     },
                     contentAlignment = Alignment.Center,
-                ) { Sign(Glyph.PLAY, 22.dp, K.Page) }
+                ) { Sign(Glyph.PLAY, 28.dp, K.Accent) }
             }
         }
     }
@@ -249,7 +249,7 @@ object BookUi {
     @Composable
     private fun MarkRow(b: Books.Book, m: Books.Mark, go: (Screen) -> Unit) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable(onClickLabel = "Go to this bookmark") {
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Go to this bookmark") {
                 if (b.audio) { Playing.playBook(b, m.part, m.ms); go(Screen.NowPlaying) } else {
                     Books.keep(b.id, Books.place(b.id).copy(part = m.part, frac = m.frac, at = System.currentTimeMillis()))
                     go(Screen.Reader(b.id))
@@ -336,7 +336,7 @@ object BookUi {
         else for (f in list.take(20)) item(key = f.key) {
             val have = Books.get(f.key) != null
             Row(
-                Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClickLabel = f.title) { add(f) }.padding(10.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = f.title) { add(f) }.padding(vertical = 8.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BookCover(null, 56.dp, f.cover.ifEmpty { null })
@@ -480,8 +480,7 @@ object BookUi {
                 itemsIndexed(chapters) { _, (name, i) ->
                     val now = if (b.audio) left.part == i && left.at > 0 else left.part == i && left.at > 0
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (now) K.Raised else K.Panel)
-                            .then(if (now) Modifier.border(1.dp, K.KueBlue.copy(alpha = 0.6f), RoundedCornerShape(12.dp)) else Modifier)
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).nowMark(now)
                             .clickable(onClickLabel = name) {
                                 if (b.audio) { Playing.playBook(b, i, 0); go(Screen.NowPlaying) }
                                 else { Books.keep(b.id, Books.place(b.id).copy(part = i, frac = 0f, at = System.currentTimeMillis())); go(Screen.Reader(b.id)) }
@@ -575,15 +574,15 @@ object BookUi {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(bottom = 12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Previous chapter") { Playing.previous() }, contentAlignment = Alignment.Center) { Sign(Glyph.PREVIOUS, 22.dp, K.Ink) }
-                Box(Modifier.size(60.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "Back 30 seconds") { Playing.skip(-30_000) }, contentAlignment = Alignment.Center) { Ui.Words("−30", 16, bold = true) }
+                Box(Modifier.size(60.dp).clip(CircleShape).clickable(onClickLabel = "Back 30 seconds") { Playing.skip(-30_000) }, contentAlignment = Alignment.Center) { Ui.Words("−30", 18, bold = true) }
                 Box(
-                    Modifier.size(76.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
+                    Modifier.size(76.dp).clip(CircleShape).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (Playing.buffering) CircularProgressIndicator(color = K.Page, strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
-                    else Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 32.dp, K.Page)
+                    if (Playing.buffering) CircularProgressIndicator(color = K.Accent, strokeWidth = 3.dp, modifier = Modifier.size(40.dp))
+                    else Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 48.dp, K.Accent)
                 }
-                Box(Modifier.size(60.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "On 30 seconds") { Playing.skip(30_000) }, contentAlignment = Alignment.Center) { Ui.Words("+30", 16, bold = true) }
+                Box(Modifier.size(60.dp).clip(CircleShape).clickable(onClickLabel = "On 30 seconds") { Playing.skip(30_000) }, contentAlignment = Alignment.Center) { Ui.Words("+30", 18, bold = true) }
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Next chapter") { Playing.next() }, contentAlignment = Alignment.Center) { Sign(Glyph.NEXT, 22.dp, K.Ink) }
             }
             // Two boxes a row (the spec's Now Playing picture, 7 December 2026): speed and sleep, chapters and bookmark.
@@ -608,7 +607,7 @@ object BookUi {
             for ((i, p) in b.parts.withIndex()) {
                 val now = i == Playing.bookPart
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (now) K.Raised else K.Panel).clickable(onClickLabel = p.title) { Playing.bookChapter(i); chapters = false }
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).nowMark(now).clickable(onClickLabel = p.title) { Playing.bookChapter(i); chapters = false }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -804,7 +803,7 @@ object BookUi {
                     KueSettings.GroupLabel("Contents", look)
                     val entries = e.toc.ifEmpty { e.chapters.indices.map { ("Part " + (it + 1)) to it } }
                     for ((name, i) in entries) Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (i == chapter) K.Raised else K.Panel)
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).nowMark(i == chapter)
                             .clickable(onClickLabel = name) { BookVoice.stop(); chapter = i; frac = 0f; tools = "" }.padding(horizontal = 14.dp, vertical = 10.dp),
                     ) { Ui.Words(name, 14, if (i == chapter) K.KueBlue else K.Ink, bold = i == chapter, lines = 2) }
                     val marks = Books.marksOf(b.id)
@@ -812,7 +811,7 @@ object BookUi {
                         Spacer(Modifier.height(6.dp))
                         KueSettings.GroupLabel("Bookmarks", look)
                         for (m in marks) Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel)
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                 .clickable(onClickLabel = "Go to bookmark") { BookVoice.stop(); chapter = m.part.coerceIn(0, e.chapters.size - 1); frac = m.frac; tools = ""; web?.let { if (it.url == android.net.Uri.fromFile(e.chapters[chapter]).toString()) restore(it, frac) } }
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -841,7 +840,7 @@ object BookUi {
     @Composable
     private fun ReadIcon(icon: String, label: String, on: Boolean, onClick: () -> Unit) {
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(if (on) K.KueBlue.copy(alpha = 0.18f) else Color.Transparent).clickable(onClickLabel = label, onClick = onClick),
+            Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { KueSettings.Icon(icon, 22.dp, if (on) K.KueBlue else K.Ink, SongIcons.lineFor(icon, 2f)) }
     }

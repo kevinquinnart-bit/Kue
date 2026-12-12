@@ -401,7 +401,7 @@ object ExtrasUi {
                 items(eps.size) { i ->
                     val e = eps[i]
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable { Playing.playEpisodes(eps, i); go(Screen.NowPlaying) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { Playing.playEpisodes(eps, i); go(Screen.NowPlaying) }.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -420,7 +420,7 @@ object ExtrasUi {
                 items(bks.size) { i ->
                     val b = bks[i]
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable { go(Screen.BookPage(b.id)) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { go(Screen.BookPage(b.id)) }.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -443,7 +443,7 @@ object ExtrasUi {
             items(songs.size) { i ->
                 val t = songs[i]
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable { Playing.play(songs, i); go(Screen.NowPlaying) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { Playing.play(songs, i); go(Screen.NowPlaying) }.padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -499,7 +499,7 @@ object ExtrasUi {
                 if (!adding) Ui.Button("Add a rule", main = false, modifier = Modifier.fillMaxWidth()) { adding = true }
                 else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for ((k, words) in SmartLists.kindsFor(type)) Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(K.Raised).clickable { rules += SmartLists.Rule(k, ""); adding = false }.padding(12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { rules += SmartLists.Rule(k, ""); adding = false }.padding(12.dp),
                     ) { Ui.Words(words, 14) }
                 }
             }
@@ -588,7 +588,7 @@ object ExtrasUi {
                             else -> return@item
                         }
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable {
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
                                 when {
                                     song != null -> { Playing.play(listOf(song), 0); go(Screen.NowPlaying) }
                                     book != null -> go(Screen.BookPage(book.id))

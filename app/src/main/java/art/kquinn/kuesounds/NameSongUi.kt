@@ -96,7 +96,7 @@ object NameUi {
                 item { Ui.Words("Named before", 18, bold = true, modifier = Modifier.padding(top = 6.dp)) }
                 items(Listen.named, key = { it.at }) { n ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable { Listen.found = n.song }.padding(10.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { Listen.found = n.song }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(K.Raised), contentAlignment = Alignment.Center) {
@@ -122,11 +122,11 @@ object NameUi {
     @Composable
     private fun Way(icon: String, name: String, about: String, onClick: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(K.Panel).clickable(onClick = onClick).padding(16.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(K.Accent), contentAlignment = Alignment.Center) {
-                KueSettings.Icon(icon, 30.dp, K.Page, SongIcons.lineFor(icon, 2.2f))
+            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                KueSettings.Icon(icon, 34.dp, K.Accent, SongIcons.lineFor(icon, 2.2f))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

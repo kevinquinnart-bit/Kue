@@ -84,7 +84,7 @@ object StatsUi {
                             placementSpec = if (still) null else tween(280, easing = Motion.glide),
                             fadeOutSpec = if (still) null else tween(150),
                         ).then(with(Motion) { Modifier.arriving(i, since) })
-                            .fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClickLabel = l.name) {
+                            .fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = l.name) {
                             when (part) {
                                 "Songs" -> { Playing.play(sum.songs.mapNotNull { it.track }, i); go(Screen.NowPlaying) }
                                 "Artists" -> go(Screen.ArtistPage(l.name))

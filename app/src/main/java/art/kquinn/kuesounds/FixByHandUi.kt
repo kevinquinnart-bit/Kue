@@ -452,7 +452,7 @@ object FixByHandUi {
                     Ui.Words("Its songs: tap one to fix it on its own", 17, bold = true, modifier = Modifier.fillMaxWidth(), centre = true)
                     for (t in songs.sortedWith(compareBy({ it.discNo }, { it.trackNo }, { it.title }))) {
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).clickable { opened = t }.padding(12.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { opened = t }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
@@ -575,11 +575,12 @@ object FixByHandUi {
     @Composable
     private fun Line(label: String, icon: String, colour: androidx.compose.ui.graphics.Color = K.Ink, onClick: () -> Unit) {
         Row(
+            // No box round it (no box buttons on a phone, 12 December 2026).
             Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp))
-                .clickable(onClick = onClick).padding(horizontal = 16.dp),
+                .clickable(onClick = onClick).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KueSettings.Icon(icon, 20.dp, colour, SongIcons.lineFor(icon, 2f))
+            KueSettings.Icon(icon, 22.dp, colour, SongIcons.lineFor(icon, 2f))
             Spacer(Modifier.width(14.dp))
             Ui.Words(label, 16, colour, modifier = Modifier.weight(1f))
         }
@@ -589,7 +590,7 @@ object FixByHandUi {
     @Composable
     private fun Found(f: Covers.Lookup, heading: String?, onUse: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).nowMark(heading != null)
                 .clickable(onClickLabel = "Use this", onClick = onUse).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -690,8 +691,9 @@ object FixByHandUi {
     @Composable
     private fun Pill(text: String, lit: Boolean, onClick: () -> Unit) {
         Box(
-            Modifier.clip(RoundedCornerShape(50)).background(if (lit) K.Accent else K.Raised).clickable(onClickLabel = "Use $text", onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
-        ) { Ui.Words(text, 14, if (lit) K.Page else K.Ink) }
+            // Words, no pill round them (12 December 2026): the suggested one yellow.
+            Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Use $text", onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        ) { Ui.Words(text, 15, if (lit) K.Accent else K.Ink, bold = lit) }
     }
 
     @Composable

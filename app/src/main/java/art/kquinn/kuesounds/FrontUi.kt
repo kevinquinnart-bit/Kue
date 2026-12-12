@@ -626,12 +626,15 @@ object Front {
         }
     }
 
-    /** A row that goes somewhere (Kevin's mock-up: "Recently played ›"): icon, words, chevron, on a Kue box. */
+    /**
+     * A row that goes somewhere (Kevin's mock-up: "Recently played ›"): icon, words, chevron. No box round it (Kevin, 12
+     * December 2026: no boxes round rows on a phone).
+     */
     @Composable
     fun LinkRow(icon: String, title: String, below: String = "", tint: Color = K.Accent, onClick: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClickLabel = title, onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = title, onClick = onClick)
+                .padding(horizontal = 4.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             KueSettings.Icon(icon, 24.dp, tint, SongIcons.lineFor(icon, 2f))

@@ -236,11 +236,11 @@ object PodUi {
                 }
                 Spacer(Modifier.width(12.dp))
                 Box(
-                    Modifier.size(60.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (playingThis && Playing.isPlaying) "Pause" else "Play") {
+                    Modifier.size(60.dp).clip(CircleShape).clickable(onClickLabel = if (playingThis && Playing.isPlaying) "Pause" else "Play") {
                         if (playingThis) Playing.toggle() else Playing.playEpisodes(list, list.indexOf(e).coerceAtLeast(0))
                     },
                     contentAlignment = Alignment.Center,
-                ) { Sign(if (playingThis && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 28.dp, K.Page) }
+                ) { Sign(if (playingThis && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 39.dp, K.Accent) }
             }
         }
     }
@@ -300,7 +300,7 @@ object PodUi {
         val played = remember(touched, Sync.entries, e.id) { Podcasts.isPlayed(e.id) }
         val playingThis = Playing.currentId == "pod:" + e.id
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable { go(Screen.EpisodePage(e.id)) }.padding(10.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { go(Screen.EpisodePage(e.id)) }.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Art(e.art.ifEmpty { show?.art.orEmpty() }, 56)
@@ -326,11 +326,11 @@ object PodUi {
             }
             Spacer(Modifier.width(8.dp))
             Box(
-                Modifier.size(48.dp).clip(CircleShape).background(if (playingThis) K.Accent else K.Raised).clickable(onClickLabel = "Play") {
+                Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Play") {
                     if (playingThis) Playing.toggle() else Playing.playEpisodes(list, list.indexOf(e).coerceAtLeast(0))
                 },
                 contentAlignment = Alignment.Center,
-            ) { Sign(if (playingThis && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 22.dp, if (playingThis) K.Page else K.Ink) }
+            ) { Sign(if (playingThis && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 28.dp, if (playingThis) K.Accent else K.Ink) }
         }
     }
 
@@ -406,7 +406,7 @@ object PodUi {
                 else items(list, key = { it.feed }) { f ->
                     val on = Podcasts.isFollowed(f.feed)
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel)
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                             .clickable { if (on) go(Screen.ShowPage(f.feed)) else add(f.feed) }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -571,11 +571,11 @@ object PodUi {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Jump("−15") { Playing.skip(-15_000) }
                 Box(
-                    Modifier.size(80.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
+                    Modifier.size(80.dp).clip(CircleShape).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (Playing.buffering) CircularProgressIndicator(color = K.Page, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
-                    else Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 34.dp, K.Page)
+                    if (Playing.buffering) CircularProgressIndicator(color = K.Accent, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
+                    else Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 48.dp, K.Accent)
                 }
                 Jump("+30") { Playing.skip(30_000) }
             }
@@ -606,7 +606,7 @@ object PodUi {
             Ui.PlayTile(KueSettings.Icons.CHEVRON, "Next episode", "", false, Modifier.fillMaxWidth()) { Playing.next() }
             if (showing == "chapters") Ui.HoldBox("Chapters", e?.title.orEmpty(), { showing = "" }) {
                 for (c in chapters) Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable(onClickLabel = c.title) { Playing.seekTo(c.startMs); showing = "" }
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = c.title) { Playing.seekTo(c.startMs); showing = "" }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -657,8 +657,8 @@ object PodUi {
 
     @Composable
     private fun Jump(label: String, onClick: () -> Unit) {
-        Box(Modifier.size(64.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
-            Ui.Words(label, 17, bold = true)
+        Box(Modifier.size(64.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
+            Ui.Words(label, 19, bold = true)
         }
     }
 }

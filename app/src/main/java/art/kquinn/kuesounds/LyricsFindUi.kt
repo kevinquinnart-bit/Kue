@@ -1,8 +1,7 @@
 package art.kquinn.kuesounds
 
-// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
-
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -116,7 +115,7 @@ object LyricsFindUi {
                 if (h.isEmpty()) item { Ui.Words("None of your songs with words known have those words.", 14, K.Soft, lines = 2) }
                 for ((i, hit) in h.withIndex()) item(key = hit.track.id) {
                     Row(
-                        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClickLabel = hit.track.title) {
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = hit.track.title) {
                             Playing.play(h.map { it.track }, i)
                             go(Screen.NowPlaying)
                         }.padding(horizontal = 14.dp, vertical = 10.dp),

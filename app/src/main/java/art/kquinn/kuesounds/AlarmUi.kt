@@ -1,7 +1,6 @@
 package art.kquinn.kuesounds
 
-// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
-
+import androidx.compose.foundation.border
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -73,12 +72,14 @@ object AlarmUi {
             val lists = remember { Playlists.all() }
             val options = Alarm.choices + lists.map { ("playlist:" + it.id) to ("Playlist: " + it.name) }
             for ((key, name) in options) Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (s.what == key) K.Raised else K.Panel).clickable(onClickLabel = name) {
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = name) {
                     save(Alarm.Plan(s.on, s.hour, s.minute, s.days, key, s.fade))
                 }.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(18.dp).clip(CircleShape).background(if (s.what == key) K.KueBlue else K.Page))
+                Box(Modifier.size(18.dp).clip(CircleShape).border(2.dp, if (s.what == key) K.KueBlue else K.Soft.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
+                    if (s.what == key) Box(Modifier.size(9.dp).clip(CircleShape).background(K.KueBlue))
+                }
                 Spacer(Modifier.width(12.dp))
                 Ui.Words(name, 15, if (s.what == key) K.Ink else K.Soft, bold = s.what == key)
             }
@@ -95,9 +96,9 @@ object AlarmUi {
     @Composable
     private fun Stepper(value: String, what: String, down: () -> Unit, up: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(48.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "Later $what", onClick = up), contentAlignment = Alignment.Center) { Ui.Words("+", 22, bold = true) }
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Later $what", onClick = up), contentAlignment = Alignment.Center) { Ui.Words("+", 26, bold = true) }
             Ui.Words(value, 56, bold = true)
-            Box(Modifier.size(48.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "Earlier $what", onClick = down), contentAlignment = Alignment.Center) { Ui.Words("−", 22, bold = true) }
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Earlier $what", onClick = down), contentAlignment = Alignment.Center) { Ui.Words("−", 26, bold = true) }
         }
     }
 }
@@ -154,9 +155,10 @@ object CarUi {
                     if (Playing.isBook || Playing.isPodcast) Ui.Words("−30", 26, bold = true) else Sign(Glyph.PREVIOUS, 40.dp, K.Ink)
                 }
                 Box(
-                    Modifier.size(120.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
+                    // Big enough to hit while driving, with no circle filled in (no box buttons on a phone, 12 December 2026).
+                    Modifier.size(120.dp).clip(CircleShape).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
                     contentAlignment = Alignment.Center,
-                ) { Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 56.dp, K.Page) }
+                ) { Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 80.dp, K.Accent) }
                 Big(if (Playing.isBook || Playing.isPodcast) "On 30 seconds" else "Next", 92.dp, K.Panel) {
                     if (Playing.isBook || Playing.isPodcast) Ui.Words("+30", 26, bold = true) else Sign(Glyph.NEXT, 40.dp, K.Ink)
                 }
@@ -183,7 +185,7 @@ object CarUi {
     @Composable
     private fun Big(label: String, size: androidx.compose.ui.unit.Dp, colour: androidx.compose.ui.graphics.Color, content: @Composable () -> Unit) {
         Box(
-            Modifier.size(size).clip(CircleShape).background(colour).clickable(onClickLabel = label) {
+            Modifier.size(size).clip(CircleShape).clickable(onClickLabel = label) {
                 when {
                     label.startsWith("Back") -> Playing.skip(-30_000)
                     label.startsWith("On") -> Playing.skip(30_000)
@@ -200,7 +202,7 @@ object CarUi {
         // The icon above the name, both in the middle, so a long name has the whole width and isn't broken mid-word
         // (Kevin, 6 December 2026: "Favourit / es").
         Column(
-            modifier.height(96.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(onClickLabel = name, onClick = onClick).padding(10.dp),
+            modifier.height(96.dp).clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = name, onClick = onClick).padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             KueSettings.Icon(icon, 28.dp, K.Accent, SongIcons.lineFor(icon, 2.2f))

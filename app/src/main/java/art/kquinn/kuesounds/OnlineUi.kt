@@ -168,7 +168,7 @@ object OnlineUi {
                     g == null && problem.isEmpty() -> item { CircularProgressIndicator(color = K.Accent) }
                     g != null -> items(g, key = { "g:" + it.code }) { x ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel)
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                 .clickable { showing = (if (showing == "PLACES") "C:" else "L:") + x.code }.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -193,7 +193,7 @@ object OnlineUi {
         val on = Playing.currentId == "radio:" + s.id
         val fav = remember(Sync.entries, s.id) { Radio.isFavourite(s.id) }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) K.Raised else K.Panel)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).nowMark(on)
                 .clickable { if (on) Playing.toggle() else Playing.playRadio(s) }.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -220,11 +220,11 @@ object OnlineUi {
                 if (RadioRecorder.busy) { Spacer(Modifier.width(10.dp)); Ui.Words("· Recording", 15, K.KueBlue, bold = true) }
             }
             Box(
-                Modifier.size(80.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (Playing.isPlaying) "Stop" else "Play") { Playing.toggle() },
+                Modifier.size(80.dp).clip(CircleShape).clickable(onClickLabel = if (Playing.isPlaying) "Stop" else "Play") { Playing.toggle() },
                 contentAlignment = Alignment.Center,
             ) {
-                if (Playing.buffering) CircularProgressIndicator(color = K.Page, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
-                else Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 34.dp, K.Page)
+                if (Playing.buffering) CircularProgressIndicator(color = K.Accent, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
+                else Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 48.dp, K.Accent)
             }
             // Record this station, for your own listening; tap again to stop and save.
             val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -268,7 +268,7 @@ object OnlineUi {
             if (recent.isNotEmpty()) item { Ui.Words("Played lately", 19, bold = true, modifier = Modifier.padding(top = 8.dp)) }
             items(recent, key = { "y:" + it.url }) { seen ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable { go(Screen.YouTubePlayer(seen.url)) }.padding(14.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { go(Screen.YouTubePlayer(seen.url)) }.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Sign(Glyph.PLAY, 22.dp, K.Accent)
@@ -448,12 +448,12 @@ object OnlineUi {
                 if (SpotifyLink.artist.isNotEmpty()) Ui.Words(SpotifyLink.artist, 14, K.Soft)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(44.dp).clip(CircleShape).clickable { SpotifyLink.previous() }, contentAlignment = Alignment.Center) { Sign(Glyph.PREVIOUS, 22.dp, K.Ink) }
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(K.Accent).clickable { SpotifyLink.toggle() }, contentAlignment = Alignment.Center) {
-                        Sign(if (SpotifyLink.paused) Glyph.PLAY else Glyph.PAUSE, 24.dp, K.Page)
+                    Box(Modifier.size(52.dp).clip(CircleShape).clickable { SpotifyLink.toggle() }, contentAlignment = Alignment.Center) {
+                        Sign(if (SpotifyLink.paused) Glyph.PLAY else Glyph.PAUSE, 34.dp, K.Accent)
                     }
                     Box(Modifier.size(44.dp).clip(CircleShape).clickable { SpotifyLink.next() }, contentAlignment = Alignment.Center) { Sign(Glyph.NEXT, 22.dp, K.Ink) }
                     // Brings the playing to this phone when another of the account's devices has it.
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "Play on this phone") { SpotifyLink.playHere() }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Play on this phone") { SpotifyLink.playHere() }, contentAlignment = Alignment.Center) {
                         KueSettings.Icon(KueSettings.Icons.PHONE, 20.dp, K.Ink, 2f)
                     }
                 }
@@ -483,7 +483,7 @@ object OnlineUi {
         val pic = item.imageUri?.raw?.let { SpotifyLink.pictures[it] }
         val on = SpotifyLink.track.isNotEmpty() && Ui.noEmoji(item.title) == Ui.noEmoji(SpotifyLink.track)
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) K.Raised else K.Panel).clickable(onClick = onClick).padding(8.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).nowMark(on).clickable(onClick = onClick).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(K.Raised), contentAlignment = Alignment.Center) {

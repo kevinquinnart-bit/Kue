@@ -183,7 +183,7 @@ object ListUi {
                         Ui.Words(songs, 13, K.Soft)
                     }
                 } else Row(
-                    Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).background(K.Panel).clickable { go(Screen.PlaylistPage(p.id)) }.padding(14.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).clickable { go(Screen.PlaylistPage(p.id)) }.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val pic = pictureOf(p)
@@ -380,7 +380,7 @@ object ListUi {
             itemsIndexed(songs, key = { i, t -> "$i:" + t.id }) { i, t ->
                 val on = t.id == Playing.currentId
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).background(if (on) K.Panel else Color.Transparent)
+                    Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).nowMark(on)
                         .combinedClickable(onClick = { Playing.play(songs, i); go?.invoke(Screen.NowPlaying) }, onLongClick = { holding = i }).padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -417,7 +417,7 @@ object ListUi {
                                 Ui.Words(t.title, 15)
                                 Ui.Words(t.artist, 13, K.Soft)
                             }
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(K.Panel).clickable(onClickLabel = "Add to this playlist") { Playlists.add(id, listOf(t.id)) }, contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(onClickLabel = "Add to this playlist") { Playlists.add(id, listOf(t.id)) }, contentAlignment = Alignment.Center) {
                                 KueSettings.Icon(KueSettings.Icons.PLUS, 20.dp, K.Accent, 2.4f)
                             }
                         }

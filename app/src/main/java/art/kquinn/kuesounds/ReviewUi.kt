@@ -424,7 +424,7 @@ object ReviewUi {
                             // Turn down what was found: the file is left as it is and never written by KueSounds, the same
                             // as Leave as it is (Kevin, 6 December 2026: "no way to reject suggestions").
                             Box(
-                                Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, K.Soft.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                Modifier.clip(RoundedCornerShape(10.dp))
                                     .clickable(onClickLabel = "Reject, leave the file as it is") { Fixer.leaveAsItIs(listOf(t)); Scanner.note("suggestion rejected, left as it is: " + t.fileName) }
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                             ) { Ui.Words("Reject", 13, K.Ink, bold = true) }
@@ -434,7 +434,7 @@ object ReviewUi {
                     items(songs.size) { i ->
                         val t = songs[i]
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).clickable { open = t }.padding(12.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = t }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Ui.Words((i + 1).toString() + ".", 14, K.Soft, modifier = Modifier.width(36.dp))
@@ -498,8 +498,8 @@ object ReviewUi {
                         val t = shown[i]
                         val on = ticked[t.id] == true
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised)
-                                .border(1.dp, if (on) K.Accent else K.Raised, RoundedCornerShape(12.dp)).clickable { open = t }.padding(12.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).nowMark(on)
+                                .clickable { open = t }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Ui.Words((i + 1).toString() + ".", 14, K.Soft, modifier = Modifier.width(44.dp))
@@ -522,11 +522,10 @@ object ReviewUi {
     @Composable
     private fun IconSquare(icon: String, label: String, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
         Box(
-            // No box (Kevin, 12 December 2026: no clunky box buttons on a phone; only KueTV has boxes).
             Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
                 .clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { KueSettings.Icon(icon, 24.dp, if (on) K.Accent else K.Soft, SongIcons.lineFor(icon, 2f)) }
+        ) { KueSettings.Icon(icon, 26.dp, if (on) K.Accent else K.Soft, SongIcons.lineFor(icon, 2f)) }
     }
 
     /**
@@ -584,7 +583,7 @@ object ReviewUi {
                     Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
                         .clickable(onClickLabel = if (all) "Untick all" else "Tick all") { list.forEach { ticked[it.first.songs.first().id] = !all } },
                     contentAlignment = Alignment.Center,
-                ) { KueSettings.Icon(TICK_ALL, 24.dp, if (all) K.Accent else K.Soft, 2f) }
+                ) { KueSettings.Icon(TICK_ALL, 26.dp, if (all) K.Accent else K.Soft, 2f) }
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(44.dp)) {
                     Box(
@@ -594,7 +593,7 @@ object ReviewUi {
                                 onSaved()
                             },
                         contentAlignment = Alignment.Center,
-                    ) { KueSettings.Icon(SAVE, 24.dp, if (count > 0) K.Accent else K.Soft, 2f) }
+                    ) { KueSettings.Icon(SAVE, 26.dp, if (count > 0) K.Accent else K.Soft, 2f) }
                     // How many will be saved, on the corner of the icon.
                     if (count > 0) Box(
                         Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(20.dp).clip(RoundedCornerShape(10.dp)).background(K.Page)
@@ -613,8 +612,8 @@ object ReviewUi {
                     val on = ticked[id] == true
                     // Each answer sharpens out of a blur in turn as the list opens (motion library no. 63, 2 December 2026).
                     Row(
-                        Modifier.then(if (System.currentTimeMillis() - openedAt < 1_500) with(Motion) { Modifier.sharpenIn(id, delayMs = 60 * n.coerceAtMost(8)) } else Modifier).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised)
-                            .border(1.dp, if (on) K.Accent else K.Edge, RoundedCornerShape(12.dp)).clickable { open = item }.padding(10.dp),
+                        Modifier.then(if (System.currentTimeMillis() - openedAt < 1_500) with(Motion) { Modifier.sharpenIn(id, delayMs = 60 * n.coerceAtMost(8)) } else Modifier).fillMaxWidth().clip(RoundedCornerShape(12.dp)).nowMark(on)
+                            .clickable { open = item }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(60.dp).clip(RoundedCornerShape(8.dp)).background(K.Panel), contentAlignment = Alignment.Center) {

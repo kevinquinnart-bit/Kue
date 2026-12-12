@@ -350,11 +350,12 @@ object Motion {
             var shrink by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { shrink = true }
             val w by animateDpAsState(if (shrink && !still) 52.dp else full, if (still) snap() else tween(260, easing = easeOutCubic), label = "saveW")
-            Box(Modifier.width(w).height(52.dp).clip(RoundedCornerShape(26.dp)).background(K.Accent), contentAlignment = Alignment.Center) {
+            // No filled button (no boxes on a phone, 12 December 2026): the words close into yellow dots, then a tick.
+            Box(Modifier.width(w).height(52.dp), contentAlignment = Alignment.Center) {
                 when {
-                    done -> DrawnTick(26.dp, K.Page)
-                    still -> Ui.Words(label, 15, K.Page, bold = true)
-                    else -> ThinkingDots(K.Page, 6.dp)
+                    done -> DrawnTick(30.dp, K.Accent)
+                    still -> Ui.Words(label, 15, K.Accent, bold = true)
+                    else -> ThinkingDots(K.Accent, 6.dp)
                 }
             }
         }
@@ -370,7 +371,8 @@ object Motion {
         val fill = remember { Animatable(0f) }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         Box(
-            Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
+            // No box (12 December 2026): yellow words, and a yellow line under them fills while held.
+            Modifier.fillMaxWidth().height(52.dp)
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         awaitFirstDown()
@@ -388,8 +390,8 @@ object Motion {
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(fill.value.coerceIn(0f, 1f)).background(K.Accent.copy(alpha = 0.55f)))
-            Ui.Words(label, 15, K.Ink, bold = true)
+            Box(Modifier.align(Alignment.BottomStart).height(3.dp).fillMaxWidth(fill.value.coerceIn(0f, 1f)).clip(RoundedCornerShape(2.dp)).background(K.Accent))
+            Ui.Words(label, 15, K.Accent, bold = true)
         }
     }
 

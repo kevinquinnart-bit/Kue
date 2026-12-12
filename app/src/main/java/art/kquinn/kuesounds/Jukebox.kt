@@ -151,9 +151,9 @@ object Jukebox {
                     if (repeating) Playing.repeatOff() else { Playing.playOnRepeat(songsHere); go(Screen.NowPlaying) }
                 }
                 Box(
-                    Modifier.size(68.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = "Play") { Playing.play(songsHere, 0); go(Screen.NowPlaying) },
+                    Modifier.size(68.dp).clip(CircleShape).clickable(onClickLabel = "Play") { Playing.play(songsHere, 0); go(Screen.NowPlaying) },
                     contentAlignment = Alignment.Center,
-                ) { Sign(Glyph.PLAY, 30.dp, K.Page) }
+                ) { Sign(Glyph.PLAY, 44.dp, K.Accent) }
                 Button(null, MoreIcons.CHAPTERS, "Its songs", onClick = here.open)
                 Button(null, KueSettings.Icons.STAR, if (allFav) "Take its songs out of Favourites" else "Add its songs to Favourites", on = allFav) {
                     for (t in songsHere) if ((t.id in favs) == allFav) Sync.flipFavourite(t.id)
@@ -162,16 +162,15 @@ object Jukebox {
         }
     }
 
-    /** One of the round buttons under the wheel: a drawn sign or a drawn icon. [on] makes the whole button yellow. */
+    /** One of the buttons under the wheel: a drawn sign or a drawn icon, no circle round it (12 December 2026); yellow when [on]. */
     @Composable
     private fun Button(glyph: Glyph?, icon: String?, label: String, on: Boolean = false, onClick: () -> Unit) {
         Box(
-            // No box (Kevin, 12 December 2026: no clunky box buttons on a phone; only KueTV has boxes).
             Modifier.size(52.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            if (glyph != null) Sign(glyph, 24.dp, if (on) K.Accent else K.Ink)
-            if (icon != null) KueSettings.Icon(icon, 24.dp, if (on) K.Accent else K.Ink, 2f, filled = on)
+            if (glyph != null) Sign(glyph, 26.dp, if (on) K.Accent else K.Ink)
+            if (icon != null) KueSettings.Icon(icon, 26.dp, if (on) K.Accent else K.Ink, 2f, filled = on)
         }
     }
 

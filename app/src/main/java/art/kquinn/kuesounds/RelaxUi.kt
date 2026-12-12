@@ -217,14 +217,14 @@ object RelaxUi {
                     }
                     Spacer(Modifier.width(10.dp))
                     Box(
-                        Modifier.size(56.dp).clip(CircleShape).background(if (order.isEmpty()) K.Raised else K.Accent)
+                        Modifier.size(56.dp).clip(CircleShape)
                             .clickable(enabled = order.isNotEmpty(), onClickLabel = if (playingThis && Playing.isPlaying) "Pause" else "Play") {
                                 if (playingThis) Playing.toggle() else play()
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (making) CircularProgressIndicator(color = K.Page, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                        else Sign(if (playingThis && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 26.dp, K.Page)
+                        if (making) CircularProgressIndicator(color = K.Accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                        else Sign(if (playingThis && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 36.dp, if (order.isEmpty()) K.Soft else K.Accent)
                     }
                 }
             }
@@ -312,7 +312,7 @@ object RelaxUi {
                         )
                     }
                     Row(
-                        Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(18.dp))
+                        Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(16.dp))
                             .clickable(enabled = can, onClickLabel = "Save mix") { keep() },
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -339,8 +339,8 @@ object RelaxUi {
     private fun MixRow(m: Relax.Mix, making: Boolean, onEdit: (() -> Unit)? = null, onForget: (() -> Unit)? = null, onPlay: () -> Unit) {
         val now = Playing.isRelax && Playing.title == m.name
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .clickable(onClickLabel = "Play " + m.name, onClick = onPlay).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).nowMark(now)
+                .clickable(onClickLabel = "Play " + m.name, onClick = onPlay).padding(horizontal = 8.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             KueSettings.Icon(m.icon, 34.dp, if (now) K.KueBlue else K.Accent, 1.8f)
@@ -356,21 +356,21 @@ object RelaxUi {
                 KueSettings.Icon(KueSettings.Icons.BIN, 18.dp, K.Soft, 2f)
             }
             Spacer(Modifier.width(6.dp))
-            // A round play button with a yellow edge; cyan with a pause sign while this one plays.
+            // A yellow play sign, no ring round it (12 December 2026); cyan with a pause sign while this one plays.
             val ring = if (now) K.KueBlue else K.Accent
-            Box(Modifier.size(44.dp).clip(CircleShape).border(1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
-                if (making) CircularProgressIndicator(color = K.KueBlue, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                else Sign(if (now && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 20.dp, ring)
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                if (making) CircularProgressIndicator(color = K.KueBlue, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                else Sign(if (now && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 28.dp, ring)
             }
         }
     }
 
-    /** "Make your own mix": a card with a yellow edge, the sliders sign, and a round yellow + (the spec's Sleep picture). */
+    /** "Make your own mix": the sliders sign, the words and a yellow +, no box round it (12 December 2026). */
     @Composable
     private fun MakeCard(onClick: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .clickable(onClickLabel = "Make your own mix", onClick = onClick).padding(horizontal = 14.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = "Make your own mix", onClick = onClick).padding(horizontal = 8.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             KueSettings.Icon(KueSettings.Icons.EQUALISER, 34.dp, K.Accent, 1.8f)
@@ -380,8 +380,8 @@ object RelaxUi {
                 Ui.Words("Layer any of " + Relax.sounds.size + " sounds, each as loud as you like, left or right", 12, K.Soft, lines = 2)
             }
             Spacer(Modifier.width(10.dp))
-            Box(Modifier.size(48.dp).clip(CircleShape).background(K.Accent), contentAlignment = Alignment.Center) {
-                KueSettings.Icon(KueSettings.Icons.PLUS, 24.dp, K.Page, 2.6f)
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                KueSettings.Icon(KueSettings.Icons.PLUS, 28.dp, K.Accent, 2.6f)
             }
         }
     }
@@ -398,12 +398,12 @@ object RelaxUi {
                 Ui.Words(timerWords(part, now), 13, K.Soft)
             }
             Box(
-                Modifier.size(56.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
+                Modifier.size(56.dp).clip(CircleShape).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
                 contentAlignment = Alignment.Center,
-            ) { Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 26.dp, K.Page) }
+            ) { Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 36.dp, K.Accent) }
             Spacer(Modifier.width(8.dp))
             Box(
-                Modifier.size(44.dp).clip(CircleShape).background(K.Panel).clickable(onClickLabel = "Stop") { Meditate.stop(); Playing.sleepIn(0); Playing.stopAll() },
+                Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Stop") { Meditate.stop(); Playing.sleepIn(0); Playing.stopAll() },
                 contentAlignment = Alignment.Center,
             ) { KueSettings.Icon(KueSettings.Icons.CROSS, 18.dp, K.Ink, 2f) }
         }
@@ -428,9 +428,9 @@ object RelaxUi {
         LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
             Box(
-                Modifier.size(80.dp).clip(CircleShape).background(K.Accent).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
+                Modifier.size(80.dp).clip(CircleShape).clickable(onClickLabel = if (Playing.isPlaying) "Pause" else "Play") { Playing.toggle() },
                 contentAlignment = Alignment.Center,
-            ) { Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 34.dp, K.Page) }
+            ) { Sign(if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 48.dp, K.Accent) }
             Ui.Words(timerWords("relax", now), 14, K.KueBlue)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (m in listOf(15, 30, 45, 60, 90, 0)) KueSettings.SubChip(if (m == 0) "No timer" else "$m min", false, look) { Meditate.stop(); Playing.sleepIn(m) }
