@@ -783,7 +783,7 @@ object KueCard {
     private fun Agenda(list: List<Feed.Found>, show: Int, context: Context) {
         val allToday = list.all { it.today }
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(RoundedCornerShape(10.dp)).cardTap("Agenda") { if (list.size > show || agendaOpen) agendaOpen = !agendaOpen },
+            Modifier.fillMaxWidth().then(Modifier.height(36.dp)).clip(RoundedCornerShape(10.dp)).cardTap("Agenda") { if (list.size > show || agendaOpen) agendaOpen = !agendaOpen },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             KueSettings.Icon(KueSettings.Icons.CALENDAR, 18.dp, K.Ink, 2f)
