@@ -78,7 +78,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v26, 12 December 2026: steps say "No steps yet today" when the counter has sent nothing; footprint
+ * The Kue card (v27, 12 December 2026: Kevin's layout - time, date and agenda left, Kue divider, 5 day outlook right,
+ * fixed height; v26, 12 December 2026: steps say "No steps yet today" when the counter has sent nothing; footprint
  * drawn bigger; v25: week sheet rows without boxes; v24, 11 December 2026: all the weather in the top right, 7 days behind the drop-down, calendar under the
  * date, drawn pictures instead of emoji, rows back to the start on leaving; v23: square edge to edge when it runs its page; v22: no edge line; status line only when the phone's own bar is off; one long row of apps
  * while the player strip shows. v21: most used first in its rows; calendar read again as soon as it changes; v19 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
@@ -327,8 +328,10 @@ object KueCard {
         // 2026: "DELETED, NEED TO REFRESH"), as well as every 15 minutes.
         LaunchedEffect(Unit) { Feed.watchCalendar(context) }
         val events by produceState(emptyList<Feed.Found>(), Nav.resumes, minute / 15, Feed.calendarChanges, Phone.hiddenCalendars, Phone.shownCalendars) {
-            value = withContext(Dispatchers.IO) { Feed.nextEvents(context, 2) }
+            value = withContext(Dispatchers.IO) { Feed.nextEvents(context, 20, days = 7) }
         }
+        // The agenda opened past its first few; closed again whenever KuePhone is come back to.
+        LaunchedEffect(Nav.resumes) { agendaOpen = false }
         // Fitted to what it shows (Kevin, 10 December 2026: "more compact"; "always default to fit to content"): the
         // parts switched on in Settings › Kue card are shown, and the card is exactly as tall as they are. With apps in it,
         // it runs the full length of its page and the rows of apps take what is left (Kevin: "it will need to go full length").
@@ -365,58 +368,39 @@ object KueCard {
                     // Only when the phone's own status bar is off (Kevin, 11 December 2026: "these shouldn't show when top bar
                     // on phone is" showing): with the bar showing they were there twice.
                     if (Phone.cardStatus && !Phone.statusBar) StatusLine(minute)
-                    // Time, date and the calendar on the left; all the weather in the top right (Kevin, 11 December 2026:
-                    // "weather takes up too much space. Condense", "condense all weather to top right hand area").
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // Kevin's layout, 12 December 2026 (his mock-up): time, date and the agenda on the left; a Kue divider; the
+                    // 5 day outlook on the right. The block is always as tall as the outlook, so the card never changes height;
+                    // the agenda shows the next three (four when there are exactly four) and "+N more" opens the rest. Events
+                    // drop off once they are over.
+                    val coming = events.filter { !it.over }
+                    val fits = if (coming.size == 4) 4 else 3
+                    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
                             Column(
                                 Modifier.clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
                                     runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                 },
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Words(SimpleDateFormat("HH:mm", Locale.UK).format(now), 34, K.Ink, bold = true)
+                                    Words(SimpleDateFormat("HH:mm", Locale.UK).format(now), 44, K.Ink, bold = true)
                                     if (!Phone.cardStatus && Phone.cardBattery) { Spacer(Modifier.width(10.dp)); BatteryRing(minute) }
                                 }
-                                Words(SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), 13, K.Soft)
+                                Words(SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), 16, K.KueBlue)
                             }
-                            // Today's calendar (those already over dimmed), then tomorrow's, tidied under the date (Kevin, 11
-                            // December 2026: "calendar messy arrangement"): when above, what below, nothing cut short.
                             if (Phone.cardEvents) {
-                                if (events.isEmpty()) Words(if (Feed.calendarAllowed(context)) "Nothing on today or tomorrow" else "Calendar: allow it on the feed", 13, K.Soft)
-                                for (e in events) Row(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).cardTap(e.title) {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, e.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                            )
-                                        }
-                                    },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(Modifier.size(width = 3.dp, height = 30.dp).clip(RoundedCornerShape(2.dp)).background(if (e.over) K.Edge else K.KueBlue))
-                                    Spacer(Modifier.width(8.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Words((if (e.today) "Today " else "Tomorrow ") + if (e.allDay) "all day" else SimpleDateFormat("HH:mm", Locale.UK).format(Date(e.begin)), 11, K.Soft)
-                                        Words(e.title, 14, if (e.over) K.Soft else K.Ink)
-                                    }
-                                }
+                                Spacer(Modifier.height(8.dp))
+                                Agenda(coming, if (agendaOpen) coming.size else fits, context)
                             }
                         }
-                        Spacer(Modifier.width(8.dp))
-                        WeatherCorner()
+                        // The Kue divider: a thin light-blue line fading out at both ends.
+                        Box(
+                            Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(1.dp).fillMaxHeight()
+                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, K.KueBlue.copy(alpha = 0.45f), K.KueBlue.copy(alpha = 0.45f), Color.Transparent))),
+                        )
+                        Outlook()
                     }
-                    // The coming days, behind the drop-down (Kevin, 11 December 2026: "dropdown should be daily not hourly").
-                    val days = weather?.days.orEmpty()
-                    if (Phone.cardDays && days.isNotEmpty()) Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised.copy(alpha = 0.5f)).cardTap("Week") { Nav.sheet = Sheet.Weather }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        for (d in days.take(7)) DayCell(d)
-                    }
-                    // Steps, the days drop-down and the camera on one line.
-                    if (Phone.cardSteps || Phone.cardCamera || days.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // Steps and the camera on one line.
+                    if (Phone.cardSteps || Phone.cardCamera) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         if (Phone.cardSteps) Row(
                             Modifier.clip(RoundedCornerShape(10.dp)).cardTap("Steps") { if (!stepsAllowed(context)) Host.ask(Manifest.permission.ACTIVITY_RECOGNITION) },
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -436,11 +420,6 @@ object KueCard {
                             )
                         }
                         Spacer(Modifier.weight(1f))
-                        if (days.isNotEmpty()) Row(
-                            Modifier.clip(RoundedCornerShape(10.dp)).background(K.Raised.copy(alpha = if (Phone.cardDays) 0.8f else 0.4f))
-                                .cardTap("Next 7 days") { Phone.chooseCard("days", !Phone.cardDays) }.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) { Words("7 days " + if (Phone.cardDays) "▴" else "▾", 12, K.Soft) }
                         if (Phone.cardCamera) {
                             Spacer(Modifier.width(8.dp))
                             Box(
@@ -670,55 +649,82 @@ object KueCard {
         }
 
 
+    /** The agenda opened past its first few (the "+N more" line or the count beside the heading). */
+    private var agendaOpen by mutableStateOf(false)
+
     /**
-     * All the weather in the card's top right: the picture and temperature now, the place and what it's doing, today's high
-     * and low with the chance of rain, and the next four hours small underneath. Tap: the week.
+     * The agenda under the date (Kevin's mock-up, 12 December 2026): a heading with the count and a drop-down, then each
+     * event with its time (or ALL DAY) beside its name, behind a light-blue bar. [show] of them; "+N more" opens the rest.
      */
     @Composable
-    private fun WeatherCorner() {
-        val w = weather
-        Column(
-            Modifier.widthIn(max = 196.dp).clip(RoundedCornerShape(12.dp)).cardTap("Weather") { Nav.sheet = Sheet.Weather }.padding(2.dp),
-            horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp),
+    private fun Agenda(list: List<Feed.Found>, show: Int, context: Context) {
+        val allToday = list.all { it.today }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).cardTap("Agenda") { if (list.size > 3) agendaOpen = !agendaOpen },
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (w == null) { Words(weatherProblem.ifEmpty { "Getting the weather" }, 12, K.Soft); return@Column }
-            val (words, pic) = describe(w.code, w.day)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WeatherPics.Pic(pic, 28.dp)
-                Spacer(Modifier.width(6.dp))
-                Words(Math.round(w.temp).toString() + "°", 28, K.Accent, bold = true)
-            }
-            Words(w.place + " · " + words, 12, K.Ink)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                w.days.firstOrNull()?.let { d -> Words("↑" + Math.round(d.high) + "°  ↓" + Math.round(d.low) + "°", 12, K.Ink) }
-                if (w.rainSoon > 0) {
-                    Spacer(Modifier.width(8.dp))
-                    WeatherPics.Drop(10.dp)
-                    Spacer(Modifier.width(3.dp))
-                    Words(w.rainSoon.toString() + "%", 12, K.KueBlue)
+            KueSettings.Icon(KueSettings.Icons.CALENDAR, 18.dp, K.Ink, 2f)
+            Spacer(Modifier.width(8.dp))
+            Words(if (allToday) "Today's agenda" else "Agenda", 14, K.Ink, bold = true, modifier = Modifier.weight(1f))
+            if (list.isNotEmpty()) Words(list.size.toString() + if (list.size == 1) " event" else " events", 12, K.Soft)
+            if (list.size > 3) { Spacer(Modifier.width(4.dp)); Words(if (agendaOpen) "▴" else "▾", 12, K.Soft) }
+        }
+        Spacer(Modifier.height(6.dp))
+        if (list.isEmpty()) {
+            Words(if (Feed.calendarAllowed(context)) "Nothing coming up" else "Calendar: allow it on the feed", 13, K.Soft)
+            return
+        }
+        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+            Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(K.KueBlue))
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (e in list.take(show)) Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).cardTap(e.title) {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, e.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val day = if (e.today) "" else SimpleDateFormat("EEE ", Locale.UK).format(Date(e.begin))
+                    Box(Modifier.width(if (e.today) 58.dp else 72.dp)) {
+                        if (e.allDay) Box(Modifier.clip(RoundedCornerShape(8.dp)).background(K.KueBlue.copy(alpha = 0.85f)).padding(horizontal = 6.dp, vertical = 1.dp)) {
+                            Words(if (e.today) "ALL DAY" else day.trim().uppercase(Locale.UK), 10, K.Dark, bold = true)
+                        } else Words(day + SimpleDateFormat("HH:mm", Locale.UK).format(Date(e.begin)), 13, K.KueBlue, bold = true)
+                    }
+                    Words(e.title, 13, K.Ink, modifier = Modifier.weight(1f))
                 }
-            }
-            val hrs = w.hours
-            if (Phone.cardHours && hrs.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (h in hrs.take(4)) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Words(h.time.take(2), 10, K.Soft)
-                    WeatherPics.Pic(describe(h.code, h.day).second, 16.dp)
-                    Words(Math.round(h.temp).toString() + "°", 11, K.Ink, bold = true)
-                }
+                if (list.size > show) Words(
+                    "+ " + (list.size - show) + " more", 12, K.Soft,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).cardTap("More of the agenda") { agendaOpen = true },
+                )
             }
         }
     }
 
-    /** One day in the card's 7-day drop-down: its name, picture, high and low, and chance of rain. */
+    /** The 5 day outlook (Kevin's mock-up, 12 December 2026): each day's picture, high and low; tap for the week. */
     @Composable
-    private fun DayCell(d: Forecast.Day) {
-        val name = runCatching { SimpleDateFormat("EEE", Locale.UK).format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d.date)!!) }.getOrDefault(d.date)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Words(name, 11, K.Soft)
-            WeatherPics.Pic(describe(d.code).second, 18.dp)
-            Words(Math.round(d.high).toString() + "°", 12, K.Ink, bold = true)
-            Words(Math.round(d.low).toString() + "°", 11, K.Soft)
-            if (d.rain > 0) Words(d.rain.toString() + "%", 10, if (d.rain >= 50) K.KueBlue else K.Soft)
+    private fun Outlook() {
+        val w = weather
+        Column(
+            Modifier.width(150.dp).clip(RoundedCornerShape(12.dp)).cardTap("Weather") { Nav.sheet = Sheet.Weather },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Words("5 day outlook", 15, K.Ink, bold = true)
+            if (w == null) { Words(weatherProblem.ifEmpty { "Getting the weather" }, 12, K.Soft); return@Column }
+            for (d in w.days.take(5)) Row(verticalAlignment = Alignment.CenterVertically) {
+                val name = runCatching { SimpleDateFormat("EEE", Locale.UK).format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d.date)!!) }.getOrDefault(d.date)
+                Words(name.uppercase(Locale.UK), 12, K.Soft, modifier = Modifier.width(40.dp))
+                WeatherPics.Pic(describe(d.code).second, 22.dp)
+                Spacer(Modifier.weight(1f))
+                Words(Math.round(d.high).toString() + "°", 14, K.Ink, bold = true)
+                Spacer(Modifier.width(8.dp))
+                Words(Math.round(d.low).toString() + "°", 13, K.Soft)
+            }
+            Spacer(Modifier.weight(1f))
+            Words("Tap for details ›", 12, K.KueBlue)
         }
     }
 

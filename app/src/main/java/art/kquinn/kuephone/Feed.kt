@@ -57,7 +57,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The feed (v9, 11 December 2026: reads the calendar again as soon as it changes; calendars not active on the phone left out; v7 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
+ * The feed (v10, 12 December 2026: the card's agenda can look a week ahead; v9, 11 December 2026: reads the calendar again as soon as it changes; calendars not active on the phone left out; v7 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
  * the order the person chose: widgets, the calendar, to do, sticky notes, most used apps, recently opened apps and
  * screen time. Edit feed (top right) switches cards on and off and changes their order.
  */
@@ -145,10 +145,10 @@ object Feed {
      * Today's events, all of them (those already over too: Kevin, 10 December 2026, "show entries from today
      * calendar"), then tomorrow's, up to [n], for the Kue card. Each says whether it is all day and whether it is over.
      */
-    fun nextEvents(context: Context, n: Int): List<Found> {
+    fun nextEvents(context: Context, n: Int, days: Int = 2): List<Found> {
         if (!calendarAllowed(context)) return emptyList()
         val today = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
-        val until = today + 2L * 24 * 60 * 60 * 1000
+        val until = today + days * 24L * 60 * 60 * 1000
         val found = events(context, today).filter { it.begin < until }
         val now = System.currentTimeMillis()
         val dayOf = { t: Long -> java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.UK).format(java.util.Date(t)) }

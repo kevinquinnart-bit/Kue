@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v23, 12 December 2026: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v24, 12 December 2026: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -187,8 +187,7 @@ object SettingsPage {
                         Feed.CalendarChoices(look)
                         KueSettings.Toggle("Status line", "The phone's status at the top of the card, shown when the phone's own status bar is off. Off: the battery as a ring beside the time.", Phone.cardStatus, look) { Phone.chooseCard("status", it) }
                         KueSettings.Toggle("Camera button", "Opens the camera from the card.", Phone.cardCamera, look) { Phone.chooseCard("camera", it) }
-                        KueSettings.Toggle("Hour by hour", "The next four hours, small, under the weather.", Phone.cardHours, look) { Phone.chooseCard("hours", it) }
-                        KueSettings.Toggle("Next events", "From your calendar, today and tomorrow.", Phone.cardEvents, look) { Phone.chooseCard("events", it) }
+                        KueSettings.Toggle("Agenda", "Your next appointments this week, from your calendar.", Phone.cardEvents, look) { Phone.chooseCard("events", it) }
                         KueSettings.Toggle("Steps", if (KueCard.hasStepCounter(context)) "From the phone's own step counter." else "This phone has no step counter inside it.", Phone.cardSteps, look) { Phone.chooseCard("steps", it) }
                         KueSettings.Toggle("Next alarm", "", Phone.cardAlarm, look) { Phone.chooseCard("alarm", it) }
                         KueSettings.Toggle("What's playing", "", Phone.cardMusic, look) { Phone.chooseCard("music", it) }
