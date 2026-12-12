@@ -1,5 +1,7 @@
 package art.kquinn.kuevault
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -294,7 +296,7 @@ object ThingsUi {
     @Composable
     private fun Way(title: String, text: String, on: Boolean, onClick: () -> Unit) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) K.Panel else K.Page).then(if (on) Modifier.clickable(onClick = onClick) else Modifier.border(2.dp, K.Raised, RoundedCornerShape(14.dp))).padding(14.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (on) Modifier.clickable(onClick = onClick) else Modifier).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Words(title, 15, if (on) K.Ink else K.Soft, bold = true)
@@ -357,7 +359,7 @@ object ThingsUi {
                 items(shown, key = { it.index }) { (i, o) ->
                     val on = i in picked
                     val already = Reader.fromOrder(o).notes.let { it.isNotEmpty() && it in have }
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) K.Raised else K.Panel).clickable { if (!already) picked = if (on) picked - i else picked + i }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { if (!already) picked = if (on) picked - i else picked + i }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(if (on) K.Accent else K.Page).border(2.dp, if (on) K.Accent else K.Soft, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) { if (on) KueSettings.Icon(KueSettings.Icons.TICK, 16.dp, Color(0xFF111111), 2.6f) }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
