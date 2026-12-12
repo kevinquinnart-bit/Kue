@@ -816,7 +816,9 @@ fun FolderIcon(folder: FolderItem, size: androidx.compose.ui.unit.Dp) {
     ) {
         when (folder.look) {
             2 -> {
-                AppIcon(folder.apps.firstOrNull() ?: "", size * 0.62f, Modifier.align(Alignment.TopStart))
+                // The big one a little smaller, so the two small ones keep a clear gap from it instead of butting into it
+                // (Kevin, 12 December 2026, 21:38: "give gaps").
+                AppIcon(folder.apps.firstOrNull() ?: "", size * 0.54f, Modifier.align(Alignment.TopStart))
                 Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(size * 0.03f)) {
                     for (k in folder.apps.drop(1).take(2)) AppIcon(k, size * 0.24f)
                 }

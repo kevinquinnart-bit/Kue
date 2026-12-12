@@ -80,7 +80,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v41, 12 December 2026, 21:14: the panels are a fixed height and don't scroll unless the agenda is opened
+ * The Kue card (v42, 12 December 2026, 21:38: the alarm's time has its own set room beside the time so it shows whole;
+ * v41, 12 December 2026, 21:14: the panels are a fixed height and don't scroll unless the agenda is opened
  * out; a little less room round each so they fit; the date sized to fit; v40, 12 December 2026, 17:35: the time's room worked out from the screen's width, not measured (the
  * measuring kind can't sit in a row that sizes to its tallest part, and KuePhone stopped at start); v39, 12 December 2026, 17:28: Kevin's shelf spec: the app rows sit on their own lighter shelf with a
  * soft top edge, and a fade at the foot of the panels while more of them is below; v38, 12 December 2026, 17:23: time, date and alarm size themselves to the room left so nothing is cut;
@@ -396,10 +397,13 @@ object KueCard {
     private val SIDE = 124.dp
 
     /** The health square's width: room for four readings such as "3h 54" and "12.3k" without cutting them. */
-    private val HEALTH_W = 160.dp
+    private val HEALTH_W = 152.dp
 
     /** The height of the time's line; the steps ring matches it so the two sit level. */
     private val TIME_LINE = 52.dp
+
+    /** The alarm's set room beside the time: wide enough for "07:30" and "Mon". */
+    private val ALARM_W = 36.dp
 
     /** An alarm clock, drawn in lines (Kevin, 12 December 2026, 14:51: "ALARM", drawn beside the time). */
     private const val ALARM = "M12 20.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 10v3.5l2.5 1.5M3.5 6.5l3-2.5M20.5 6.5l-3-2.5M7.5 19l-1.5 2M16.5 19l1.5 2"
@@ -569,7 +573,7 @@ object KueCard {
                                 val room = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f - 17f - (if (Phone.cardSteps) HEALTH_W.value else 0f)
                                 val alarm = nextAlarmShort(context)
                                 val battery = !Phone.cardStatus && Phone.cardBattery
-                                val timeSp = ((room - 36f - (if (battery) 40f else 0f)) / 2.4f).coerceIn(30f, 50f)
+                                val timeSp = ((room - 8f - ALARM_W.value - 6f - (if (battery) 40f else 0f)) / 2.4f).coerceIn(30f, 50f)
                                 val dateSp = (room / 10f).coerceIn(12f, 18f)
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -581,7 +585,7 @@ object KueCard {
                                         // The alarm clock Kevin asked for at 15:15 (not in the mock-up): its day and time
                                         // under it on separate lines, so it stays narrow.
                                         Spacer(Modifier.width(6.dp))
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Column(Modifier.width(ALARM_W), horizontalAlignment = Alignment.CenterHorizontally) {
                                             KueSettings.Icon(ALARM, 22.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
                                             if (alarm != null) for (part in alarm.split(' ')) {
                                                 Text(part, color = K.Accent, fontSize = 10.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 12.sp)
