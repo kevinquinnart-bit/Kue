@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v10, 12 December 2026: no boxes round rows; v9, 11 December 2026: search box stays in view with the keyboard up; v8 drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v11, 12 December 2026: as many across as fit the icon size with room between, never squeezed; v10, 12 December 2026: no boxes round rows; v9, 11 December 2026: search box stays in view with the keyboard up; v8 drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -121,7 +121,7 @@ object Drawer {
             }
             // The most used apps, as a row at the top.
             val frequent = remember(visible, Phone.frequentRow, open) {
-                if (!Phone.frequentRow) emptyList() else visible.filter { Phone.usesOf(it.key) > 0 }.sortedByDescending { Phone.usesOf(it.key) }.take(Phone.columns)
+                if (!Phone.frequentRow) emptyList() else visible.filter { Phone.usesOf(it.key) > 0 }.sortedByDescending { Phone.usesOf(it.key) }.take(columns())
             }
             val sum = remember(typed) { Calc.answer(typed) ?: Units.convert(typed) }
             // Action Search (Kevin's launcher blueprint): something to do, and the phone's settings pages.
@@ -147,7 +147,7 @@ object Drawer {
             // New on the phone in the last week, newest first.
             val fresh = remember(visible, open) {
                 val week = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
-                visible.filter { it.installedAt > week }.sortedByDescending { it.installedAt }.take(Phone.columns)
+                visible.filter { it.installedAt > week }.sortedByDescending { it.installedAt }.take(columns())
             }
             // Speaking instead of typing.
             val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
@@ -224,7 +224,7 @@ object Drawer {
                 }
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(if (list) 1 else Phone.columns),
+                        columns = GridCells.Fixed(if (list) 1 else columns()),
                         state = grid,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 6.dp, end = 2.dp, bottom = 24.dp),
@@ -485,6 +485,16 @@ object Drawer {
     }
 
     /** One app in All apps: an icon with its name under it, or (in the list layout) a row with the name beside it. */
+    /**
+     * Apps across All apps: the home pages' number, but never more than fit at full icon size with room between (Kevin,
+     * 12 December 2026, 16:44: "make icons bigger and space out"; at 12 across they shrank to fit and touched).
+     */
+    private fun columns(): Int {
+        val m = android.content.res.Resources.getSystem().displayMetrics
+        val wide = m.widthPixels / m.density - 8f
+        return minOf(Phone.columns, maxOf(3, (wide / (Phone.drawerIconDp + 22)).toInt()))
+    }
+
     @Composable
     private fun App(key: String, index: Int, list: Boolean, iconDp: Int, close: () -> Unit) {
         if (!list) { Home.Cell(AppItem(key), null, index, labels = true, fromDrawer = true, onOpened = close, iconDp = iconDp); return }

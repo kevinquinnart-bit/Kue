@@ -79,7 +79,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v34, 12 December 2026, 15:15: footprint back for steps; the next alarm's time under the alarm clock,
+ * The Kue card (v35, 12 December 2026, 16:44: search and camera moved under the agenda's refresh, in a column under
+ * the steps behind the same divider; v34, 12 December 2026, 15:15: footprint back for steps; the next alarm's time under the alarm clock,
  * both in Kue yellow while an alarm is set; search and camera icons at the top left in place of the full-width search bar; v33, 12 December 2026, 14:54: steps level with the time, an alarm clock beside the time, a drawn
  * trainer, the agenda shows only as many as fit with "+N more" always in view; v32, 12 December 2026, 14:17: agenda never cut (top part scrolls if it must); rows five across at
  * the dock's size, one-line names, closer; trainer for steps. v31, 12 December 2026, 14:01: time and date centred with steps in the top right (Health Connect
@@ -315,7 +316,7 @@ object KueCard {
         // Level with the time and date beside it (Kevin, 12 December 2026, 14:51: "LEVEL"): the ring is the height of
         // the time, and the count is one line, the height of the date.
         Column(
-            Modifier.clip(RoundedCornerShape(12.dp)).cardTap("Steps") {
+            Modifier.width(SIDE).clip(RoundedCornerShape(12.dp)).cardTap("Steps") {
                 if (Steps.available(context) && !stepsFromHealth) Host.askSteps() else Steps.open(context)
             },
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -341,12 +342,25 @@ object KueCard {
         }
     }
 
+    /** The right-hand column's width: the steps above, refresh, search and the camera beside the agenda; the same, so the
+     * two dividers make one line. */
+    private val SIDE = 104.dp
+
     /** The height of the time's line; the steps ring matches it so the two sit level. */
     private val TIME_LINE = 52.dp
 
     /** An alarm clock, drawn in lines (Kevin, 12 December 2026, 14:51: "ALARM", drawn beside the time). */
     private const val ALARM = "M12 20.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 10v3.5l2.5 1.5M3.5 6.5l3-2.5M20.5 6.5l-3-2.5M7.5 19l-1.5 2M16.5 19l1.5 2"
 
+
+    /** One drawn icon in the right-hand column beside the agenda; no box round it. */
+    @Composable
+    private fun SideIcon(path: String, label: String, onTap: () -> Unit) {
+        Box(
+            Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap(label) { onTap() },
+            contentAlignment = Alignment.Center,
+        ) { KueSettings.Icon(path, 24.dp, K.Ink, 2f) }
+    }
 
     /** Read again: a circular arrow. */
     private const val REFRESH = "M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.5H15"
@@ -458,7 +472,7 @@ object KueCard {
                     Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                         // Search and the camera at the top left, mirroring the steps (Kevin, 12 December 2026, 15:15: the
                         // full-width search bar out, "a clever icon along the top row ... camera too").
-                        if (fill && Home.searchInCard) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (fill && Home.searchInCard && !Phone.cardEvents) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Box(
                                 Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Search") { Drawer.searchFirst = true; Nav.drawer = true },
                                 contentAlignment = Alignment.Center,
@@ -515,7 +529,22 @@ object KueCard {
                         Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp)
                             .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.KueBlue.copy(alpha = 0.45f), K.KueBlue.copy(alpha = 0.45f), androidx.compose.ui.graphics.Color.Transparent))),
                     )
-                        Agenda(coming, shown, context)
+                        // The agenda on the left; on the right, under the steps and behind the same divider, refresh,
+                        // search and the camera (Kevin, 12 December 2026, 16:44: "MOVE", from the top left to here).
+                        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                            Column(Modifier.weight(1f)) { Agenda(coming, shown, context) }
+                            Box(
+                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(1.dp).fillMaxHeight()
+                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.KueBlue.copy(alpha = 0.45f), K.KueBlue.copy(alpha = 0.45f), androidx.compose.ui.graphics.Color.Transparent))),
+                            )
+                            Column(Modifier.width(SIDE), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                SideIcon(REFRESH, "Refresh the agenda") { Feed.refreshCalendar(context) }
+                                if (fill && Home.searchInCard) {
+                                    SideIcon(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Nav.drawer = true }
+                                    SideIcon(CAMERA, "Camera") { openCamera(context) }
+                                }
+                            }
+                        }
                     }
                     val extras = buildList {
                         if (Phone.cardMusic && Media.title.isNotEmpty()) add("Playing: " + Media.title)
@@ -754,7 +783,7 @@ object KueCard {
     private fun Agenda(list: List<Feed.Found>, show: Int, context: Context) {
         val allToday = list.all { it.today }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).cardTap("Agenda") { if (list.size > show || agendaOpen) agendaOpen = !agendaOpen },
+            Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(RoundedCornerShape(10.dp)).cardTap("Agenda") { if (list.size > show || agendaOpen) agendaOpen = !agendaOpen },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             KueSettings.Icon(KueSettings.Icons.CALENDAR, 18.dp, K.Ink, 2f)
@@ -762,13 +791,6 @@ object KueCard {
             Text(if (allToday) "Today's agenda" else "Agenda", color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
             if (list.isNotEmpty()) Words(list.size.toString() + if (list.size == 1) " event" else " events", 12, K.Soft)
             if (list.size > show || agendaOpen) { Spacer(Modifier.width(4.dp)); Words(if (agendaOpen) "▴" else "▾", 12, K.Soft) }
-            // Read the calendar again now, and ask the phone's accounts to bring in anything new (Kevin, 12 December
-            // 2026: "a refresh in there would help"). It reads again by itself whenever the calendar changes too.
-            Spacer(Modifier.width(6.dp))
-            Box(
-                Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Refresh the agenda") { Feed.refreshCalendar(context) },
-                contentAlignment = Alignment.Center,
-            ) { KueSettings.Icon(REFRESH, 20.dp, K.Ink, 2f) }
         }
         Spacer(Modifier.height(6.dp))
         if (list.isEmpty()) {
