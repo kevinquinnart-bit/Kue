@@ -79,7 +79,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v36, 12 December 2026, 16:47: the health square at the top right, four readings from Health Connect
+ * The Kue card (v37, 12 December 2026, 17:11: Kevin's mock-up: three rounded panels with a Kue-blue edge (time and
+ * health, weather, agenda), the apps under them on the page; v36, 12 December 2026, 16:47: the health square at the top right, four readings from Health Connect
  * (watch included); v35, 12 December 2026, 16:44: search and camera moved under the agenda's refresh, in a column under
  * the steps behind the same divider; v34, 12 December 2026, 15:15: footprint back for steps; the next alarm's time under the alarm clock,
  * both in Kue yellow while an alarm is set; search and camera icons at the top left in place of the full-width search bar; v33, 12 December 2026, 14:54: steps level with the time, an alarm clock beside the time, a drawn
@@ -351,17 +352,21 @@ object KueCard {
     @Composable
     private fun HealthSquare(steps: Int?, values: Map<String, String?>, ok: Boolean, context: Context) {
         Column(
-            Modifier.width(SIDE).clip(RoundedCornerShape(12.dp)).cardTap("Health") {
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).cardTap("Health") {
                 if (!ok && Steps.available(context)) Host.askSteps() else Steps.open(context)
             },
-            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            for (row in Health.chosen.take(4).chunked(2)) Row(Modifier.fillMaxWidth()) {
-                for (k in row) {
-                    val value = if (k.key == "steps") steps?.let { if (it > 9_999) String.format(Locale.UK, "%.1fk", it / 1000.0) else "%,d".format(Locale.UK, it) } else values[k.key]
-                    HealthCell(k, value, Modifier.weight(1f))
+            val rows = Health.chosen.take(4).chunked(2)
+            rows.forEachIndexed { r, row ->
+                if (r > 0) Across()
+                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).padding(vertical = 5.dp)) {
+                    row.forEachIndexed { c, k ->
+                        if (c > 0) Upright(Modifier.padding(horizontal = 4.dp))
+                        val value = if (k.key == "steps") steps?.let { if (it > 9_999) String.format(Locale.UK, "%.1fk", it / 1000.0) else "%,d".format(Locale.UK, it) } else values[k.key]
+                        HealthCell(k, value, Modifier.weight(1f))
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
             if (!ok && Steps.available(context)) Text("Tap to allow", color = K.Soft, fontSize = 10.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
         }
@@ -370,13 +375,13 @@ object KueCard {
     @Composable
     private fun HealthCell(k: Health.Kind, value: String?, modifier: Modifier) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-                if (k.key == "steps") WeatherPics.Foot(14.dp, k.colour) else KueSettings.Icon(k.icon, 13.dp, k.colour, 2.2f, filled = k.filled)
+            Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
+                if (k.key == "steps") WeatherPics.Foot(18.dp, k.colour) else KueSettings.Icon(k.icon, 17.dp, k.colour, 2.2f, filled = k.filled)
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
             Column {
-                Text(value ?: "-", color = K.Ink, fontSize = 13.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 16.sp)
-                Text(k.unit, color = K.Soft, fontSize = 9.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false, lineHeight = 11.sp)
+                Text(value ?: "-", color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 18.sp)
+                Text(k.unit, color = K.Soft, fontSize = 11.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false, lineHeight = 13.sp)
             }
         }
     }
@@ -391,6 +396,35 @@ object KueCard {
     /** An alarm clock, drawn in lines (Kevin, 12 December 2026, 14:51: "ALARM", drawn beside the time). */
     private const val ALARM = "M12 20.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 10v3.5l2.5 1.5M3.5 6.5l3-2.5M20.5 6.5l-3-2.5M7.5 19l-1.5 2M16.5 19l1.5 2"
 
+
+    /** One of the card's panels (Kevin's mock-up, 12 December 2026, 17:11): rounded, its edge a Kue-blue line brighter at the top. */
+    @Composable
+    private fun Panel(content: @Composable () -> Unit) {
+        val shape = RoundedCornerShape(18.dp)
+        Box(
+            Modifier.fillMaxWidth().clip(shape).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.88f)))
+                .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(K.KueBlue.copy(alpha = 0.75f), K.KueBlue.copy(alpha = 0.25f))), shape)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) { content() }
+    }
+
+    /** A thin upright Kue line between two parts of a panel, faded at both ends. */
+    @Composable
+    private fun Upright(modifier: Modifier = Modifier) {
+        Box(
+            modifier.padding(vertical = 4.dp).width(1.dp).fillMaxHeight()
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.KueBlue.copy(alpha = 0.4f), K.KueBlue.copy(alpha = 0.4f), androidx.compose.ui.graphics.Color.Transparent))),
+        )
+    }
+
+    /** A thin level Kue line, faded at both ends. */
+    @Composable
+    private fun Across() {
+        Box(
+            Modifier.fillMaxWidth().height(1.dp)
+                .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.KueBlue.copy(alpha = 0.4f), K.KueBlue.copy(alpha = 0.4f), androidx.compose.ui.graphics.Color.Transparent))),
+        )
+    }
 
     /** One drawn icon in the right-hand column beside the agenda; no box round it. */
     @Composable
@@ -481,7 +515,7 @@ object KueCard {
                 Modifier.fillMaxWidth().then(if (fill) Modifier.fillMaxHeight() else Modifier)
                     // Running its page it is a band from screen edge to screen edge, so no rounded corners (Kevin, 11
                     // December 2026: "abandoning the restrictive outside borders").
-                    .clip(RoundedCornerShape(if (fill) 0.dp else 20.dp)).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.85f)))
+                    .clip(RoundedCornerShape(if (fill) 0.dp else 20.dp))
                     // The whole card takes a dropped app or folder while it holds apps (Kevin, 10 December 2026: "can't drag
                     // drop icon", let go over the card's top part with the keyboard over its rows); outlined only while
                     // dragging. No edge line otherwise (Kevin, 11 December 2026: "remove all borders").
@@ -499,8 +533,8 @@ object KueCard {
                     holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.weight(1f, fill = false).verticalScroll(topScroll) else Modifier)
                         // A clear gap above the rows of apps, so their counts don't sit on the steps line (Kevin, 11 December
                         // 2026: "all squashed").
-                        .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // The battery at the top left, bigger (Kevin, 10 December 2026: "leave the battery on top left but bigger").
                     // The phone's status line, as at the top of the screen (Kevin, 10 December 2026: "replicate the top status
@@ -509,93 +543,46 @@ object KueCard {
                     // Only when the phone's own status bar is off (Kevin, 11 December 2026: "these shouldn't show when top bar
                     // on phone is" showing): with the bar showing they were there twice.
                     if (Phone.cardStatus && !Phone.statusBar) StatusLine(minute)
-                    // Kevin's layout, 12 December 2026 (14:01): time and date centred at the top with the day's steps in the top
-                    // right; under a Kue line the 5 days across; under another the agenda; then the search bar (outside this
-                    // part, so it is never cut), then the rows of apps. The agenda shows the next three (four when there are
-                    // exactly four), "+N more" opens the rest, and events drop off once they are over.
-                    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                        // Search and the camera at the top left, mirroring the steps (Kevin, 12 December 2026, 15:15: the
-                        // full-width search bar out, "a clever icon along the top row ... camera too").
-                        if (fill && Home.searchInCard && !Phone.cardEvents) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Box(
-                                Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Search") { Drawer.searchFirst = true; Nav.drawer = true },
-                                contentAlignment = Alignment.Center,
-                            ) { KueSettings.Icon(KueSettings.Icons.SEARCH, 24.dp, K.Ink, 2f) }
-                            Box(
-                                Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Camera") { openCamera(context) },
-                                contentAlignment = Alignment.Center,
-                            ) { KueSettings.Icon(CAMERA, 24.dp, K.Ink, 2f) }
-                        }
-                        // Time and date, centred in their space; each one line that never breaks.
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
-                                runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    SimpleDateFormat("HH:mm", Locale.UK).format(now), color = K.Ink, fontSize = 48.sp, fontFamily = K.Poppins,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false, lineHeight = 52.sp,
-                                )
-                                if (!Phone.cardStatus && Phone.cardBattery) { Spacer(Modifier.width(8.dp)); BatteryRing(minute) }
-                                // An alarm clock beside the time; the whole clock part opens the phone's alarms.
-                                // The next alarm's time under it, both in Kue yellow (the colour of anything switched on)
-                                // while an alarm is set (Kevin, 12 December 2026, 15:15).
-                                Spacer(Modifier.width(10.dp))
-                                val alarm = nextAlarmShort(context)
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    KueSettings.Icon(ALARM, 26.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
-                                    if (alarm != null) Text(alarm, color = K.Accent, fontSize = 11.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
+                    // Kevin's mock-up, 12 December 2026, 17:11: three panels. Time and date with the health square; the 5 days;
+                    // the agenda with refresh, search and the camera along its foot. The weather's source is on its details page.
+                    Panel {
+                        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
+                                    runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        SimpleDateFormat("HH:mm", Locale.UK).format(now), color = K.Ink, fontSize = 50.sp, fontFamily = K.Poppins,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false, lineHeight = 54.sp,
+                                    )
+                                    if (!Phone.cardStatus && Phone.cardBattery) { Spacer(Modifier.width(8.dp)); BatteryRing(minute) }
+                                    // The alarm clock Kevin asked for at 15:15, kept beside the time (not in the mock-up).
+                                    val alarm = nextAlarmShort(context)
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        KueSettings.Icon(ALARM, 24.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
+                                        if (alarm != null) Text(alarm, color = K.Accent, fontSize = 10.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
+                                    }
                                 }
+                                Text(SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), color = K.KueBlue, fontSize = 18.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
                             }
-                            Text(
-                                SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), color = K.KueBlue, fontSize = 16.sp, fontFamily = K.Poppins,
-                                maxLines = 1, softWrap = false,
-                            )
-                        }
-                        if (Phone.cardSteps) {
-                            // The Kue divider: a thin light-blue line fading out at both ends.
-                            Box(
-                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(1.dp).fillMaxHeight()
-                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.KueBlue.copy(alpha = 0.45f), K.KueBlue.copy(alpha = 0.45f), androidx.compose.ui.graphics.Color.Transparent))),
-                            )
-                            if (Health.chosen.isEmpty()) StepsCorner(steps, context) else HealthSquare(steps, health, healthOk, context)
-                        }
-                    }
-                    Box(
-                        Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp)
-                            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.KueBlue.copy(alpha = 0.45f), K.KueBlue.copy(alpha = 0.45f), androidx.compose.ui.graphics.Color.Transparent))),
-                    )
-                    Outlook()
-                    if (Phone.cardEvents) {
-                        Box(
-                        Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp)
-                            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.KueBlue.copy(alpha = 0.45f), K.KueBlue.copy(alpha = 0.45f), androidx.compose.ui.graphics.Color.Transparent))),
-                    )
-                        // The agenda on the left; on the right, under the steps and behind the same divider, refresh,
-                        // search and the camera (Kevin, 12 December 2026, 16:44: "MOVE", from the top left to here).
-                        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-                            Column(Modifier.weight(1f)) { Agenda(coming, shown, context) }
-                            Box(
-                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(1.dp).fillMaxHeight()
-                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.KueBlue.copy(alpha = 0.45f), K.KueBlue.copy(alpha = 0.45f), androidx.compose.ui.graphics.Color.Transparent))),
-                            )
-                            Column(Modifier.width(SIDE), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                SideIcon(REFRESH, "Refresh the agenda") { Feed.refreshCalendar(context) }
-                                if (fill && Home.searchInCard) {
-                                    SideIcon(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Nav.drawer = true }
-                                    SideIcon(CAMERA, "Camera") { openCamera(context) }
-                                }
+                            if (Phone.cardSteps) {
+                                Upright(Modifier.padding(horizontal = 8.dp))
+                                if (Health.chosen.isEmpty()) StepsCorner(steps, context)
+                                else Box(Modifier.weight(1.05f)) { HealthSquare(steps, health, healthOk, context) }
                             }
                         }
                     }
+                    Panel { Outlook() }
+                    if (Phone.cardEvents) Panel { Agenda(coming, shown, context, search = fill && Home.searchInCard) }
                     val extras = buildList {
                         if (Phone.cardMusic && Media.title.isNotEmpty()) add("Playing: " + Media.title)
                         if (Phone.cardCountdown) Phone.countdowns.firstOrNull()?.let { c -> countdown(c)?.let { add(it) } }
                     }
-                    if (extras.isNotEmpty()) Words(extras.joinToString("   "), 11, K.Soft)
-                    if (weather != null) Words("Weather: $source", 9, K.Soft)
+                    if (extras.isNotEmpty()) Words(extras.joinToString("   "), 11, K.Soft, modifier = Modifier.padding(horizontal = 8.dp))
                 }
                 if (Phone.cardApps) AppRows(Modifier, fill)
             }
@@ -824,51 +811,90 @@ object KueCard {
      * event with its time (or ALL DAY) beside its name, behind a light-blue bar. [show] of them; "+N more" opens the rest.
      */
     @Composable
-    private fun Agenda(list: List<Feed.Found>, show: Int, context: Context) {
+    private fun Agenda(list: List<Feed.Found>, show: Int, context: Context, search: Boolean) {
         val allToday = list.all { it.today }
-        Row(
-            Modifier.fillMaxWidth().then(Modifier.height(36.dp)).clip(RoundedCornerShape(10.dp)).cardTap("Agenda") { if (list.size > show || agendaOpen) agendaOpen = !agendaOpen },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            KueSettings.Icon(KueSettings.Icons.CALENDAR, 18.dp, K.Ink, 2f)
-            Spacer(Modifier.width(8.dp))
-            Text(if (allToday) "Today's agenda" else "Agenda", color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
-            if (list.isNotEmpty()) Words(list.size.toString() + if (list.size == 1) " event" else " events", 12, K.Soft)
-            if (list.size > show || agendaOpen) { Spacer(Modifier.width(4.dp)); Words(if (agendaOpen) "▴" else "▾", 12, K.Soft) }
-        }
-        Spacer(Modifier.height(6.dp))
-        if (list.isEmpty()) {
-            Words(if (Feed.calendarAllowed(context)) "Nothing coming up" else "Calendar: allow it on the feed", 13, K.Soft)
-            return
-        }
-        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-            Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(K.KueBlue))
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (e in list.take(show)) Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).cardTap(e.title) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, e.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                    },
+        Column {
+            // The heading: calendar, "Agenda", the count with a drop-down, then the menu dots (open the calendar).
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp)).cardTap("Agenda") { if (list.size > show || agendaOpen) agendaOpen = !agendaOpen },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val day = if (e.today) "" else SimpleDateFormat("EEE ", Locale.UK).format(Date(e.begin))
-                    Box(Modifier.width(if (e.today) 58.dp else 72.dp)) {
-                        if (e.allDay) Box(Modifier.clip(RoundedCornerShape(8.dp)).background(K.KueBlue.copy(alpha = 0.85f)).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                            Words(if (e.today) "ALL DAY" else day.trim().uppercase(Locale.UK), 10, K.Dark, bold = true)
-                        } else Words(day + SimpleDateFormat("HH:mm", Locale.UK).format(Date(e.begin)), 13, K.KueBlue, bold = true)
+                    KueSettings.Icon(KueSettings.Icons.CALENDAR, 22.dp, K.Ink, 2f)
+                    Spacer(Modifier.width(10.dp))
+                    Text(if (allToday && list.isNotEmpty()) "Today's agenda" else "Agenda", color = K.Ink, fontSize = 16.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+                    if (list.isNotEmpty()) Words(list.size.toString() + if (list.size == 1) " event" else " events", 13, K.Soft)
+                    if (list.size > show || agendaOpen) {
+                        Spacer(Modifier.width(4.dp))
+                        KueSettings.Icon(if (agendaOpen) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", 16.dp, K.Soft, 2.2f)
                     }
-                    Words(e.title, 13, K.Ink, modifier = Modifier.weight(1f))
                 }
-                if (list.size > show) Words(
-                    "+ " + (list.size - show) + " more", 12, K.Soft,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).cardTap("More of the agenda") { agendaOpen = true },
-                )
+                Upright(Modifier.padding(horizontal = 8.dp))
+                Box(
+                    Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Open the calendar") { openCalendar(context) },
+                    contentAlignment = Alignment.Center,
+                ) { KueSettings.Icon(DOTS, 20.dp, K.Ink, 2f, filled = true) }
+            }
+            Spacer(Modifier.height(6.dp))
+            if (list.isEmpty()) Words(if (Feed.calendarAllowed(context)) "Nothing coming up" else "Calendar: allow it on the feed", 13, K.Soft)
+            else Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(K.KueBlue))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (e in list.take(show)) Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).cardTap(e.title) {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, e.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val dayWord = if (e.today) "Today" else SimpleDateFormat("EEE d MMM", Locale.UK).format(Date(e.begin))
+                        val at = SimpleDateFormat("HH:mm", Locale.UK).format(Date(e.begin))
+                        Box(Modifier.width(72.dp)) {
+                            if (e.allDay) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(K.KueBlue.copy(alpha = 0.85f)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                                Words(if (e.today) "ALL DAY" else SimpleDateFormat("EEE", Locale.UK).format(Date(e.begin)).uppercase(Locale.UK), 11, K.Dark, bold = true)
+                            } else Words(at, 15, K.KueBlue, bold = true)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Words(e.title, 15, K.Ink)
+                            Words(dayWord + " · " + if (e.allDay) "All day event" else at, 12, K.Soft)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            // The foot: how many more (tap to see them all), then refresh, search and the camera with lines between.
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                val more = list.size - show
+                Box(Modifier.weight(1f)) {
+                    if (more > 0 || agendaOpen) Words(
+                        if (agendaOpen) "Show fewer" else "+ $more more " + if (more == 1) "event" else "events", 14, K.Soft,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).cardTap("More of the agenda") { agendaOpen = !agendaOpen }.padding(vertical = 6.dp),
+                    )
+                }
+                Upright(Modifier.padding(horizontal = 4.dp))
+                SideIcon(REFRESH, "Refresh the agenda") { Feed.refreshCalendar(context) }
+                if (search) {
+                    Upright(Modifier.padding(horizontal = 4.dp))
+                    SideIcon(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Nav.drawer = true }
+                    Upright(Modifier.padding(horizontal = 4.dp))
+                    SideIcon(CAMERA, "Camera") { openCamera(context) }
+                }
             }
         }
+    }
+
+    /** Three dots, upright: the agenda's menu (opens the phone's calendar). */
+    private const val DOTS = "M12 6.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 20.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"
+
+    /** The phone's calendar, at today. */
+    private fun openCalendar(context: Context) {
+        val uri = android.provider.CalendarContract.CONTENT_URI.buildUpon().appendPath("time").also { android.content.ContentUris.appendId(it, System.currentTimeMillis()) }.build()
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Ui.say("No calendar app found") }
     }
 
     /**
@@ -880,22 +906,27 @@ object KueCard {
         val w = weather
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).cardTap("Weather") { Nav.sheet = Sheet.Weather }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                KueSettings.Icon(WEATHER, 18.dp, K.Ink, 2f)
-                Spacer(Modifier.width(8.dp))
-                Text("Weather outlook", color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
-                Text("Tap for details ›", color = K.KueBlue, fontSize = 12.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+                KueSettings.Icon(WEATHER, 24.dp, K.Ink, 1.8f)
+                Spacer(Modifier.width(10.dp))
+                Text("Weather", color = K.Ink, fontSize = 16.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+                Text("Tap for details ›", color = K.KueBlue, fontSize = 13.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             if (w == null) { Words(weatherProblem.ifEmpty { "Getting the weather" }, 12, K.Soft); return@Column }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                for (d in w.days.take(5)) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val name = runCatching { SimpleDateFormat("EEE", Locale.UK).format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d.date)!!) }.getOrDefault(d.date)
-                    Text(name.uppercase(Locale.UK), color = K.Soft, fontSize = 11.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
-                    WeatherPics.Pic(describe(d.code).second, 24.dp)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(Math.round(d.high).toString() + "°", color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
-                        Spacer(Modifier.width(4.dp))
-                        Text(Math.round(d.low).toString() + "°", color = K.Soft, fontSize = 12.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                w.days.take(5).forEachIndexed { i, d ->
+                    if (i > 0) Upright()
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val name = runCatching { SimpleDateFormat("EEE", Locale.UK).format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d.date)!!) }.getOrDefault(d.date)
+                        Text(name.uppercase(Locale.UK), color = K.Soft, fontSize = 12.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+                        Spacer(Modifier.height(2.dp))
+                        WeatherPics.Pic(describe(d.code).second, 28.dp)
+                        Spacer(Modifier.height(2.dp))
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(Math.round(d.high).toString() + "°", color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
+                            Spacer(Modifier.width(4.dp))
+                            Text(Math.round(d.low).toString() + "°", color = K.Soft, fontSize = 12.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }

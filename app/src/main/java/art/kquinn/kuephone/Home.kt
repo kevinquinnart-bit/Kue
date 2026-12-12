@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
+ * The home screen (v34, 12 December 2026: the dock's edge matches the Kue card's panels; v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
  * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -614,8 +614,9 @@ object Home {
         ) {
             Column(
                 // Shallower (Kevin, 11 December 2026: "reduce height", marked from the search bar down to the phone's buttons).
-                Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 0.dp, bottom = 2.dp).clip(RoundedCornerShape(26.dp))
-                    .background(strip).then(if (Phone.dockStyle == 1 || Phone.dockStyle == 3) Modifier else Modifier.border(1.dp, K.Edge.copy(alpha = 0.35f), RoundedCornerShape(26.dp)))
+                // A panel like the Kue card's, its edge a Kue-blue line brighter at the top (Kevin's mock-up, 12 December 2026, 17:11).
+                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 0.dp, bottom = 2.dp).clip(RoundedCornerShape(22.dp))
+                    .background(strip).then(if (Phone.dockStyle == 1 || Phone.dockStyle == 3) Modifier else Modifier.border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(K.KueBlue.copy(alpha = 0.75f), K.KueBlue.copy(alpha = 0.25f))), RoundedCornerShape(22.dp)))
                     .heightIn(min = (iconDp + 8).dp)
                     .onGloballyPositioned { Drags.dockArea = it.boundsInRoot() }.padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
