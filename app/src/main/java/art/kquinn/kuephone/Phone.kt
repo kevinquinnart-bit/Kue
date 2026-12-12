@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v22, 12 December 2026: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v23, 12 December 2026: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -360,6 +360,11 @@ object Phone {
         hiddenCalendars = p.getStringSet("hiddenCalendars", emptySet())!!.toSet()
         shownCalendars = p.getStringSet("shownCalendars", emptySet())!!.toSet()
         searchAtBottom = p.getBoolean("searchAtBottom", true)
+        // Kevin, 12 December 2026 14:01: the player strip above the dock removed. Once; the Settings switch stays.
+        if (!p.getBoolean("strip1", false)) {
+            mediaStrip = false
+            p.edit().putBoolean("strip1", true).putBoolean("mediaStrip", false).apply()
+        }
         // Kevin, 11 December 2026 23:18: "Put the search bar down above bottom nav". Once; the Settings toggle stays.
         if (!p.getBoolean("searchFoot2", false)) {
             searchAtBottom = true

@@ -57,7 +57,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The feed (v10, 12 December 2026: the card's agenda can look a week ahead; v9, 11 December 2026: reads the calendar again as soon as it changes; calendars not active on the phone left out; v7 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
+ * The feed (v11, 12 December 2026: the agenda's refresh; v10, 12 December 2026: the card's agenda can look a week ahead; v9, 11 December 2026: reads the calendar again as soon as it changes; calendars not active on the phone left out; v7 10 December 2026): a page to the left of the home screen, like Microsoft Launcher's Glance. Cards in
  * the order the person chose: widgets, the calendar, to do, sticky notes, most used apps, recently opened apps and
  * screen time. Edit feed (top right) switches cards on and off and changes their order.
  */
@@ -244,6 +244,25 @@ object Feed {
             )
             watching = true
         }.onFailure { Report.note("calendar watch: " + it.message) }
+    }
+
+    /**
+     * Reads the calendar again now and asks every account on the phone to bring its calendar up to date (the agenda's
+     * refresh; Kevin, 12 December 2026: "agenda is not refreshing for new entries").
+     */
+    fun refreshCalendar(context: Context) {
+        runCatching {
+            val extras = android.os.Bundle().apply {
+                putBoolean(android.content.ContentResolver.SYNC_EXTRAS_MANUAL, true)
+                putBoolean(android.content.ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
+            }
+            // The accounts the phone's calendars belong to (read from the calendars themselves).
+            for (c in calendars(context).filter { it.accountType.isNotEmpty() }.distinctBy { it.account + "|" + it.accountType }) {
+                android.content.ContentResolver.requestSync(android.accounts.Account(c.account, c.accountType), CalendarContract.AUTHORITY, extras)
+            }
+        }.onFailure { Report.note("calendar sync ask: " + it.message) }
+        calendarChanges++
+        Ui.say("Agenda read again")
     }
 
     /** Why the calendar last couldn't be read ("" when it could), shown on the Kue card. */

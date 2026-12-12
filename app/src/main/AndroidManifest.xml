@@ -30,6 +30,8 @@
     <!-- The Kue card: weather where the phone is (rough location is enough), and steps from the phone's step counter. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Today's steps from Health Connect. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
     <!-- The feed's calendar card. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- The daily Bing wallpaper. -->
@@ -38,6 +40,7 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     <queries>
+        <package android:name="com.google.android.apps.healthdata" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -81,6 +84,21 @@
         </activity>
 
         <!-- Android's "put this on the home screen?" from Chrome and other apps: shortcuts and widgets. -->
+        <!-- Health Connect asks the app to say why it reads steps: shown from KuePhone's own page. -->
+        <activity-alias
+            android:name=".StepsWhy"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".PinActivity"
             android:exported="true"

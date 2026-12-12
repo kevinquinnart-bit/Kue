@@ -92,6 +92,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("androidx.core:core:1.19.0")
+    // Today's steps from Health Connect (part of Android, free).
+    implementation("androidx.health.connect:connect-client:1.1.0")
     // The home screen layout is saved as JSON; on a computer (the tests) Android's own copy isn't there.
     testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")

@@ -563,6 +563,8 @@ object Host {
     var restoreKept: (java.io.File) -> Unit = {}
     /** Asks for the yes to show notices (the update notice), or opens the phone's notice settings for KuePhone. */
     var askNotices: () -> Unit = {}
+    /** Asks Health Connect for the yes to read today's steps. */
+    var askSteps: () -> Unit = {}
 }
 
 /** Whether KuePhone is the phone's chosen home screen. */
