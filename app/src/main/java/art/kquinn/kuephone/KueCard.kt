@@ -79,7 +79,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v37, 12 December 2026, 17:11: Kevin's mock-up: three rounded panels with a Kue-blue edge (time and
+ * The Kue card (v38, 12 December 2026, 17:23: time, date and alarm size themselves to the room left so nothing is cut;
+ * the health square a set width that fits "3h 54"; v37, 12 December 2026, 17:11: Kevin's mock-up: three rounded panels with a Kue-blue edge (time and
  * health, weather, agenda), the apps under them on the page; v36, 12 December 2026, 16:47: the health square at the top right, four readings from Health Connect
  * (watch included); v35, 12 December 2026, 16:44: search and camera moved under the agenda's refresh, in a column under
  * the steps behind the same divider; v34, 12 December 2026, 15:15: footprint back for steps; the next alarm's time under the alarm clock,
@@ -375,12 +376,12 @@ object KueCard {
     @Composable
     private fun HealthCell(k: Health.Kind, value: String?, modifier: Modifier) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
-                if (k.key == "steps") WeatherPics.Foot(18.dp, k.colour) else KueSettings.Icon(k.icon, 17.dp, k.colour, 2.2f, filled = k.filled)
+            Box(Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
+                if (k.key == "steps") WeatherPics.Foot(16.dp, k.colour) else KueSettings.Icon(k.icon, 15.dp, k.colour, 2.2f, filled = k.filled)
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
             Column {
-                Text(value ?: "-", color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 18.sp)
+                Text(value ?: "-", color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 18.sp)
                 Text(k.unit, color = K.Soft, fontSize = 11.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false, lineHeight = 13.sp)
             }
         }
@@ -389,6 +390,9 @@ object KueCard {
     /** The right-hand column's width: the steps above, refresh, search and the camera beside the agenda; the same, so the
      * two dividers make one line. */
     private val SIDE = 124.dp
+
+    /** The health square's width: room for four readings such as "3h 54" and "12.3k" without cutting them. */
+    private val HEALTH_W = 160.dp
 
     /** The height of the time's line; the steps ring matches it so the two sit level. */
     private val TIME_LINE = 52.dp
@@ -547,32 +551,43 @@ object KueCard {
                     // the agenda with refresh, search and the camera along its foot. The weather's source is on its details page.
                     Panel {
                         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                            Column(
+                            // The time and date take the room the health square leaves and size themselves to it, so
+                            // neither is ever cut (Kevin, 12 December 2026, 17:23: "cut off, needs space").
+                            androidx.compose.foundation.layout.BoxWithConstraints(
                                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
                                     runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                 },
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        SimpleDateFormat("HH:mm", Locale.UK).format(now), color = K.Ink, fontSize = 50.sp, fontFamily = K.Poppins,
-                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false, lineHeight = 54.sp,
-                                    )
-                                    if (!Phone.cardStatus && Phone.cardBattery) { Spacer(Modifier.width(8.dp)); BatteryRing(minute) }
-                                    // The alarm clock Kevin asked for at 15:15, kept beside the time (not in the mock-up).
-                                    val alarm = nextAlarmShort(context)
-                                    Spacer(Modifier.width(8.dp))
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        KueSettings.Icon(ALARM, 24.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
-                                        if (alarm != null) Text(alarm, color = K.Accent, fontSize = 10.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
+                                val room = maxWidth.value
+                                val alarm = nextAlarmShort(context)
+                                val battery = !Phone.cardStatus && Phone.cardBattery
+                                val timeSp = ((room - 36f - (if (battery) 40f else 0f)) / 2.4f).coerceIn(30f, 50f)
+                                val dateSp = (room / 8.6f).coerceIn(12f, 18f)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            SimpleDateFormat("HH:mm", Locale.UK).format(now), color = K.Ink, fontSize = timeSp.sp, fontFamily = K.Poppins,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false, lineHeight = (timeSp * 1.08f).sp,
+                                        )
+                                        if (battery) { Spacer(Modifier.width(6.dp)); BatteryRing(minute) }
+                                        // The alarm clock Kevin asked for at 15:15 (not in the mock-up): its day and time
+                                        // under it on separate lines, so it stays narrow.
+                                        Spacer(Modifier.width(6.dp))
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            KueSettings.Icon(ALARM, 22.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
+                                            if (alarm != null) for (part in alarm.split(' ')) {
+                                                Text(part, color = K.Accent, fontSize = 10.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 12.sp)
+                                            }
+                                        }
                                     }
+                                    Text(SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), color = K.KueBlue, fontSize = dateSp.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
                                 }
-                                Text(SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), color = K.KueBlue, fontSize = 18.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
                             }
                             if (Phone.cardSteps) {
                                 Upright(Modifier.padding(horizontal = 8.dp))
                                 if (Health.chosen.isEmpty()) StepsCorner(steps, context)
-                                else Box(Modifier.weight(1.05f)) { HealthSquare(steps, health, healthOk, context) }
+                                else Box(Modifier.width(HEALTH_W)) { HealthSquare(steps, health, healthOk, context) }
                             }
                         }
                     }

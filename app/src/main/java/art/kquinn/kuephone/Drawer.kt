@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v11, 12 December 2026: as many across as fit the icon size with room between, never squeezed; v10, 12 December 2026: no boxes round rows; v9, 11 December 2026: search box stays in view with the keyboard up; v8 drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v12, 12 December 2026, 17:23: five across ("x5 icons"); v11, 12 December 2026: as many across as fit the icon size with room between, never squeezed; v10, 12 December 2026: no boxes round rows; v9, 11 December 2026: search box stays in view with the keyboard up; v8 drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -490,9 +490,8 @@ object Drawer {
      * 12 December 2026, 16:44: "make icons bigger and space out"; at 12 across they shrank to fit and touched).
      */
     private fun columns(): Int {
-        val m = android.content.res.Resources.getSystem().displayMetrics
-        val wide = m.widthPixels / m.density - 8f
-        return minOf(Phone.columns, maxOf(3, (wide / (Phone.drawerIconDp + 22)).toInt()))
+        // Five across (Kevin, 12 December 2026, 17:23: "x5 icons"), fewer only if the home pages are set to fewer.
+        return Phone.columns.coerceIn(3, 5)
     }
 
     @Composable
