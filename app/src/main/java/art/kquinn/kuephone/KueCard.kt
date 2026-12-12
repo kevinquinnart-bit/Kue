@@ -65,6 +65,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -84,7 +85,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v45, 12 December 2026, 23:21: each panel its own switch, kept with the home screen (so per profile);
+ * The Kue card (v46, 12 December 2026, 23:38: a row of apps slides along while something is dragged near its ends, so
+ * it can go first or last; v45, 12 December 2026, 23:21: each panel its own switch, kept with the home screen (so per profile);
  * the quick-dial panel for the Simple profile; the clock bigger when the health square is off; v44, 12 December 2026, 23:15: the rows of apps in a panel with the same edge as the three above, and
  * their ends fade where more of a row is off to that side; v43, 12 December 2026, 23:01: the alarm clock and its time are given their room first and the time
  * shrinks to what is left, so the alarm time can never be cut; v42, 12 December 2026, 21:38: the alarm's time has its own set room beside the time so it shows whole;
@@ -774,11 +776,29 @@ object KueCard {
                 // 11 December 2026: "snap icons back to start on nav away + back").
                 val state = androidx.compose.foundation.lazy.rememberLazyListState()
                 LaunchedEffect(Nav.resumes, Nav.page, Nav.homePresses) { state.scrollToItem(0) }
+                // While an app or folder is dragged over this row near either end, the row slides that way, so it can be
+                // let go first or last (Kevin, 12 December 2026, 23:38: "dragging the folder should also move the row to
+                // allow 1st or last drop").
+                var rowArea by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+                val dragging = Drags.now != null
+                val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.toPx() }
+                LaunchedEffect(dragging) {
+                    while (dragging) {
+                        val d = Drags.now ?: break
+                        val a = rowArea
+                        if (d.at.y in a.top..a.bottom) {
+                            if (d.at.x > a.right - edgePx && state.canScrollForward) state.scrollBy(14f)
+                            else if (d.at.x < a.left + edgePx && state.canScrollBackward) state.scrollBy(-14f)
+                        }
+                        kotlinx.coroutines.delay(16)
+                    }
+                }
                 val cellW = rowWidth / 5
                 val oneLine = Phone.labelSp * 1.45f * androidx.compose.ui.platform.LocalDensity.current.fontScale
                 // The row's ends fade out where more of it is off to that side (Kevin, 12 December 2026, 23:15: "give edge fade").
                 androidx.compose.foundation.lazy.LazyRow(
                     Modifier.fillMaxWidth().nestedScroll(keepSideways)
+                        .onGloballyPositioned { rowArea = it.boundsInRoot() }
                         .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()

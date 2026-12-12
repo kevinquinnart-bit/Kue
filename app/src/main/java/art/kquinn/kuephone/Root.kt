@@ -108,7 +108,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -829,17 +829,20 @@ fun FolderIcon(folder: FolderItem, size: androidx.compose.ui.unit.Dp) {
             2 -> {
                 // The big one a little smaller, so the two small ones keep a clear gap from it instead of butting into it
                 // (Kevin, 12 December 2026, 21:38: "give gaps").
-                AppIcon(folder.apps.firstOrNull() ?: "", size * 0.54f, Modifier.align(Alignment.TopStart))
-                Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(size * 0.03f)) {
+                // Clear gaps all round (Kevin, 12 December 2026, 23:38, again: "give gaps"): the big one smaller, the two
+                // small ones apart from each other and below it.
+                AppIcon(folder.apps.firstOrNull() ?: "", size * 0.5f, Modifier.align(Alignment.TopStart))
+                Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(size * 0.08f)) {
                     for (k in folder.apps.drop(1).take(2)) AppIcon(k, size * 0.24f)
                 }
             }
             else -> {
                 val per = if (folder.look == 1) 3 else 2
-                val mini = if (per == 3) size * 0.24f else size * 0.36f
-                Column(verticalArrangement = Arrangement.spacedBy(size * 0.04f)) {
+                val mini = if (per == 3) size * 0.22f else size * 0.34f
+                val gap = if (per == 3) size * 0.05f else size * 0.08f
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     for (row in folder.apps.take(per * per).chunked(per)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(size * 0.04f)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                             for (k in row) AppIcon(k, mini)
                             repeat(per - row.size) { Spacer(Modifier.size(mini)) }
                         }
