@@ -1,5 +1,7 @@
 package art.kquinn.kuephotos
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -290,11 +292,11 @@ object ArchivePage {
     @Composable
     private fun Choice(icon: String, title: String, line: String, onClick: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(16.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(16.dp))
                 .clickable(role = Role.Button, onClickLabel = title, onClick = onClick).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(K.Raised), contentAlignment = Alignment.Center) { KueSettings.Icon(icon, 24.dp, K.KueBlue) }
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { KueSettings.Icon(icon, 26.dp, K.KueBlue) }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Words(title, 16, bold = true)

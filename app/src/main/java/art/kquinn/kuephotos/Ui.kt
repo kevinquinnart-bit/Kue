@@ -1,5 +1,7 @@
 package art.kquinn.kuephotos
 
+// v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
+
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.draggable
 import androidx.activity.compose.BackHandler
@@ -98,14 +100,16 @@ internal fun Words(text: String, size: Int = 15, colour: Color = K.Ink, bold: Bo
 
 @Composable
 internal fun Button(text: String, main: Boolean = false, modifier: Modifier = Modifier, icon: String? = null, onClick: () -> Unit) {
+    // NO BOX BUTTONS ON A PHONE (Kevin, 12 December 2026: "Don't want loads of pop ups with clunky box buttons, it looks
+    // dreadful and the only app of all the Kue range that needs that in places is the TV"). Icon and words, no fill, no
+    // edge; the main one is yellow words.
     Row(
-        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(if (main) K.Accent else K.Raised)
-            .then(if (main) Modifier else Modifier.border(1.dp, K.Edge, RoundedCornerShape(14.dp))).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (icon != null) { KueSettings.Icon(icon, 18.dp, if (main) K.Dark else K.Ink); Spacer(Modifier.width(8.dp)) }
-        Words(text, 15, if (main) K.Dark else K.Ink, bold = main, modifier = Modifier.weight(1f, fill = false))
+        if (icon != null) { KueSettings.Icon(icon, 20.dp, if (main) K.Accent else K.Ink); Spacer(Modifier.width(10.dp)) }
+        Words(text, 15, if (main) K.Accent else K.Ink, bold = main, modifier = Modifier.weight(1f, fill = false))
     }
 }
 
@@ -113,10 +117,11 @@ internal fun Button(text: String, main: Boolean = false, modifier: Modifier = Mo
 @Composable
 internal fun IconButton(icon: String, label: String, on: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.size(KueSettings.TITLE_ROW).clip(RoundedCornerShape(12.dp)).background(if (on) K.Accent else K.Raised).border(1.dp, K.Edge, RoundedCornerShape(12.dp))
+        // No box (see Button): the icon alone, yellow when on.
+        modifier.size(KueSettings.TITLE_ROW).clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { KueSettings.Icon(icon, 22.dp, if (on) K.Dark else K.Ink) }
+    ) { KueSettings.Icon(icon, 22.dp, if (on) K.Accent else K.Ink) }
 }
 
 /** A page's title row: the back square on the left, the name, and anything else on the right. */
