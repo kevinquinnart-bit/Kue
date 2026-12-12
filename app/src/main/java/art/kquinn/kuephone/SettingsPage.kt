@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v22, 11 December 2026: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v23, 12 December 2026: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -233,7 +233,10 @@ object SettingsPage {
                     val hidden = Phone.hidden.mapNotNull { Apps.byKey[it] }
                     KueSettings.Section("All apps", sectionOpen("app|All apps"), look, { flip("app|All apps") }, note = if (hidden.isEmpty()) "" else hidden.size.toString() + " hidden") {
                         KueSettings.Toggle("New apps on the home screen", "A new app goes on the home screen as well as All apps.", Phone.newAppsHome, look) { Phone.chooseNewAppsHome(it) }
-                        if (Phone.newAppsHome) KueSettings.Toggle("Ask where new apps go", "A new app shows the folder it fits; tap to put it there or choose another.", Phone.askNewApps, look) { Phone.chooseAskNewApps(it) }
+                        // Whole-app rules, on to start (Kevin, 12 December 2026).
+                        if (Phone.newAppsHome) KueSettings.Toggle("New apps into their folders", "Every new app goes straight into the folder it fits.", Phone.autoFile, look) { Phone.chooseAutoFile(it) }
+                        if (Phone.newAppsHome && !Phone.autoFile) KueSettings.Toggle("Ask where new apps go", "Each new app asks which folder.", Phone.askNewApps, look) { Phone.chooseAskNewApps(it) }
+                        KueSettings.Toggle("Look up apps it can't place", "Checks the Play Store for what an app is, then moves it out of Misc.", Phone.lookUp, look) { Phone.chooseLookUp(it) }
                         KueSettings.Choices("Order", listOf("A to Z", "By kind"), Phone.drawerMode, look) { Phone.chooseDrawerMode(it) }
                         KueSettings.Choices("Layout", listOf("Grid", "List"), Phone.drawerLayout, look) { Phone.chooseDrawerLayout(it) }
                         KueSettings.Toggle("Same icon size as the home screen", "Off: choose a size for All apps on its own.", Phone.drawerIconStep < 0, look) {

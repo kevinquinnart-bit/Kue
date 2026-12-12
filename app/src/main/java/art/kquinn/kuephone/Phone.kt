@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v21, 11 December 2026: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v22, 12 December 2026: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -35,6 +35,16 @@ object Phone {
         private set
     /** A new app asks where it should be filed (Kevin, 10 December 2026: "give the category and have the user accept it"). */
     var askNewApps by mutableStateOf(true)
+        private set
+    /**
+     * Whole-app rules, each on to start and each one switch for every app (Kevin, 12 December 2026: "Default setting as on
+     * but again can be turned off. I'd like that for all rules. Apply for all or not as default which can be reversed in
+     * settings"). [autoFile]: a new app goes straight into the folder it fits, no question. [lookUp]: apps nothing else
+     * places are looked up on the Play Store, and apps in Misc move to the folder found.
+     */
+    var autoFile by mutableStateOf(true)
+        private set
+    var lookUp by mutableStateOf(true)
         private set
     /** The folder Kevin chose for an app, by package: every sort after keeps it there. */
     var filedAs by mutableStateOf<Map<String, String>>(emptyMap())
@@ -286,6 +296,8 @@ object Phone {
         keyboardFirst = p.getBoolean("keyboardFirst", false)
         newAppsHome = p.getBoolean("newAppsHome", true)
         askNewApps = p.getBoolean("askNewApps", true)
+        autoFile = p.getBoolean("autoFile", true)
+        lookUp = p.getBoolean("lookUp", true)
         filedAs = runCatching {
             val o = JSONObject(p.getString("filedAs", null) ?: "{}")
             o.keys().asSequence().associateWith { o.getString(it) }
@@ -428,6 +440,8 @@ object Phone {
     fun chooseKeyboardFirst(on: Boolean) { keyboardFirst = on; save { putBoolean("keyboardFirst", on) } }
     fun chooseNewAppsHome(on: Boolean) { newAppsHome = on; save { putBoolean("newAppsHome", on) } }
     fun chooseAskNewApps(on: Boolean) { askNewApps = on; save { putBoolean("askNewApps", on) } }
+    fun chooseAutoFile(on: Boolean) { autoFile = on; save { putBoolean("autoFile", on) } }
+    fun chooseLookUp(on: Boolean) { lookUp = on; save { putBoolean("lookUp", on) } }
     /** Keeps [folder] as the folder for the app [pkg] from now on. */
     fun fileAs(pkg: String, folder: String) {
         filedAs = filedAs + (pkg to folder)

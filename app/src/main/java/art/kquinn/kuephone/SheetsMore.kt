@@ -43,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The newer sheets (v8, 11 December 2026: the folder an app fits, shared with its hold menu; v7: where an app should go): customising a folder and choosing its apps, an app's pop-up widget, the
+ * The newer sheets (v9, 12 December 2026: no boxes round choices; Smart Folder per folder gone, now the whole-app switch; v8: the folder an app fits, shared with its hold menu; v7: where an app should go): customising a folder and choosing its apps, an app's pop-up widget, the
  * gestures, sorting every app into folders, and icon packs and shapes.
  */
 object More {
@@ -68,7 +68,7 @@ object More {
     @Composable
     fun ChoiceRow(text: String, chosen: Boolean, detail: String = "", picture: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).then(with(KueSettings) { Modifier.kueBox(K.look) })
+            Modifier.fillMaxWidth().heightIn(min = 52.dp)
                 .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -139,25 +139,8 @@ object More {
                 "A swipe up on the folder opens it. Handy for a favourite app with its friends tucked behind.",
                 folder.cover, K.look,
             ) { on -> Store.update { it.setFolder(id) { f -> f.copy(cover = on) } } }
-            // Smart Folder (Kevin's launcher blueprint): new apps of its kind go in by themselves.
-            val guess = Categories.ORDER.firstOrNull { it.equals(folder.name.trim(), true) }
-            KueSettings.Toggle(
-                "Smart Folder",
-                if (folder.smart.isEmpty()) "New apps of one kind go in by themselves. Apps you take out stay out."
-                else "New " + folder.smart + " apps go in by themselves." + if (folder.out.isNotEmpty()) " " + folder.out.size + " taken out stay out." else "",
-                folder.smart.isNotEmpty(), K.look,
-            ) { on ->
-                val kind = if (on) guess ?: Categories.ORDER.first() else ""
-                Store.update { l -> l.smartFolder(id, kind).let { if (on) it.fillSmart(Apps.facts().map { f -> f.key to Categories.folderOf(f) }) else it } }
-            }
-            if (folder.smart.isNotEmpty()) {
-                KueSettings.GroupLabel("Fills with", K.look)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (kind in Categories.ORDER) ChoiceRow(kind, folder.smart == kind) {
-                        Store.update { l -> l.smartFolder(id, kind).fillSmart(Apps.facts().map { f -> f.key to Categories.folderOf(f) }) }
-                    }
-                }
-            }
+            // The per-folder Smart Folder switch is gone: new apps going into their folder is one switch for the whole
+            // app (Settings › All apps, "New apps into their folders"; Kevin, 12 December 2026).
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button("Choose apps", modifier = Modifier.weight(1f), icon = KueSettings.Icons.PLUS) { saveName(); Nav.sheet = Sheet.FolderPick(id) }
                 Button("A to Z", modifier = Modifier.weight(1f), icon = KueSettings.Icons.SORT) {
@@ -436,7 +419,7 @@ object More {
             for ((i, card) in order.withIndex()) androidx.compose.runtime.key(card) {
                 val on = card !in Phone.feedHidden
                 Row(
-                    Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(K.look) }).padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -516,7 +499,7 @@ object More {
             Words("Each profile is its own home screen: apps, folders, pages, widgets and dock. Tap one to switch.", 13, K.Soft)
             for (p in Phone.profiles) androidx.compose.runtime.key(p.name) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp)
                         .clickable(role = Role.RadioButton) { Profiles.switchTo(p.name, "") }.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

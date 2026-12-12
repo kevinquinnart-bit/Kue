@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v15, 11 December 2026: an app's hold menu offers the folder it fits; v14). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -198,8 +198,9 @@ object Sheets {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
                     for (t in row) {
                         Column(
-                            Modifier.weight(1f).heightIn(min = 82.dp).then(with(KueSettings) { Modifier.kueBox(K.look) })
-                                .clickable(role = Role.Button, onClickLabel = t.word, onClick = t.action).padding(vertical = 12.dp, horizontal = 4.dp),
+                            // No box (Kevin, 12 December 2026: no clunky box buttons on a phone): the icon and its word.
+                            Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(14.dp))
+                                .clickable(role = Role.Button, onClickLabel = t.word, onClick = t.action).padding(vertical = 8.dp, horizontal = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
@@ -219,7 +220,7 @@ object Sheets {
     @Composable
     fun LinkRow(text: String, picture: @Composable () -> Unit, onClick: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).then(with(KueSettings) { Modifier.kueBox(K.look) })
+            Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -250,7 +251,7 @@ object Sheets {
             // The app's notifications first: tap one to open it, or clear it (Niagara does this).
             for (n in notes) androidx.compose.runtime.key(n.key) {
                 Row(
-                    Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(K.look) })
+                    Modifier.fillMaxWidth()
                         .clickable(role = Role.Button) { Nav.sheet = null; Nav.drawer = false; Dots.open(context, n) }.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -331,17 +332,6 @@ object Sheets {
                 }
                 tiles += Tile(KueSettings.Icons.INFO, "App info") { Nav.sheet = null; Apps.details(context, entry) }
                 if (!builtIn) tiles += Tile(KueSettings.Icons.BIN, "Uninstall") { Nav.sheet = null; Apps.uninstall(context, entry) }
-            }
-            // The folder the app fits, first, when it isn't in it yet (Kevin, 11 December 2026: "New app suggest folder").
-            // Tap: in it, and kept there in every later sort. The Folder tile still picks any other.
-            if (entry != null && !locked) {
-                val suggest = remember(s.key, Apps.all, Phone.filedAs) { More.suggestedFolder(s.key) }
-                val inIt = suggest != null && (layout.home + layout.dock).filterIsInstance<FolderItem>()
-                    .any { it.name.trim().equals(suggest, true) && s.key in it.apps }
-                if (suggest != null && !inIt) Button("Put it in $suggest", main = true, modifier = Modifier.fillMaxWidth(), icon = PhoneIcons.SORT_FOLDERS) {
-                    More.fileInto(s.key, suggest, suggest)
-                    Nav.sheet = null
-                }
             }
             Tiles(tiles)
             if (shortcuts.isEmpty() && entry != null && !Nav.isHome) Words("The app's own shortcuts show here once KuePhone is your home screen.", 12, K.Soft)
@@ -578,7 +568,7 @@ object Sheets {
                     for (w in placed) {
                         val wname = if (w.widgetId == KueCard.ID) "Kue card" else Widgets.info(w.widgetId)?.loadLabel(context.packageManager)?.toString() ?: "A widget whose app has gone"
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                            Modifier.fillMaxWidth().heightIn(min = 56.dp)
                                 .clickable(role = Role.Button, onClickLabel = "Show") {
                                     Nav.home()
                                     Nav.goToPage = if (w.page == Layout.FEED_PAGE) -1 else if (w.page == Layout.DOCK_PAGE) null else w.page

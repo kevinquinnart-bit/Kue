@@ -30,7 +30,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v16, 11 December 2026: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v17, 12 December 2026: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -125,11 +125,11 @@ class MainActivity : ComponentActivity() {
             reload {
                 // A new app nothing else places is looked up first, so the folder suggested for it is right.
                 val f = Apps.facts().firstOrNull { it.pkg == packageName }
-                if (f != null && Categories.folderOf(f) == Categories.MISC) StoreLookup.look(this@MainActivity, listOf(packageName))
+                if (Phone.lookUp && f != null && Categories.folderOf(f) == Categories.MISC) StoreLookup.look(this@MainActivity, listOf(packageName))
                 // Smart Folders take a new app of their kind first (Kevin's launcher blueprint).
                 if (user == Process.myUserHandle()) {
                     val fresh = Apps.facts().filter { it.pkg == packageName }.map { it.key to Categories.folderOf(it) }
-                    if (fresh.isNotEmpty()) Store.update { it.fillSmart(fresh) }
+                    if (Phone.autoFile && fresh.isNotEmpty()) Store.update { it.fillSmart(fresh) }
                 }
                 if (Phone.newAppsHome && user == Process.myUserHandle()) {
                     Apps.all.firstOrNull { it.pkg == packageName && !it.otherProfile }?.let { e ->
@@ -137,8 +137,12 @@ class MainActivity : ComponentActivity() {
                         Report.note("new app " + packageName + ": " + KueCard.whereIs(e.key))
                         // Kevin, 10 December 2026: "Upon installation of new app give the category and have the user accept
                         // it change. Where it should be filed". Several at once wait their turn.
-                        // Kept until KuePhone is showing: asked at once if it is, else when it comes back (onResume).
-                        if (Phone.askNewApps && !Phone.layoutLocked) {
+                        // Straight into the folder it fits (whole-app switch, on to start; Kevin, 12 December 2026), unless
+                        // it fits nowhere. Otherwise, if chosen, asked: at once if KuePhone shows, else when it comes back.
+                        val kind = More.suggestedFolder(e.key)
+                        if (Phone.autoFile && !Phone.layoutLocked) {
+                            if (kind != null && kind != Categories.MISC) More.fileInto(e.key, kind, kind)
+                        } else if (Phone.askNewApps && !Phone.layoutLocked) {
                             if (e.key !in Nav.toFile) Nav.toFile = Nav.toFile + e.key
                             if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) Nav.askToFile()
                         }
@@ -282,7 +286,7 @@ class MainActivity : ComponentActivity() {
             tidyFolders()
             // Apps the sort leaves in Misc looked up on the Play Store, then moved into their folders (Kevin, 11 December
             // 2026: "do a thorough job"). Each app is looked up once; later starts only ask about new ones.
-            StoreLookup.sortMisc(this@MainActivity, say = true)
+            if (Phone.lookUp) StoreLookup.sortMisc(this@MainActivity, say = true)
             // KuePhone 0.1.2 sorts every app into folders once by itself (Kevin, 9 December 2026). Undo sort puts it back.
             if (!Phone.sortedOnce()) {
                 Phone.markSortedOnce()

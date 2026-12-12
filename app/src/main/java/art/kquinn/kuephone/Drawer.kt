@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v9, 11 December 2026: search box stays in view with the keyboard up; v8 drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v10, 12 December 2026: no boxes round rows; v9, 11 December 2026: search box stays in view with the keyboard up; v8 drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -251,7 +251,7 @@ object Drawer {
                             }
                             if (sum != null) item(span = { GridItemSpan(maxLineSpan) }, key = "sum") {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp))
                                         .clickable(role = Role.Button, onClickLabel = "Copy the answer") {
                                             context.getSystemService(android.content.ClipboardManager::class.java)
                                                 ?.setPrimaryClip(android.content.ClipData.newPlainText("Answer", sum))
@@ -265,7 +265,7 @@ object Drawer {
                             }
                             for (person in people) item(span = { GridItemSpan(maxLineSpan) }, key = "c" + person.id) {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp))
                                         .clickable(role = Role.Button) { Contacts.show(context, person.id); close() }.padding(horizontal = 14.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -290,7 +290,7 @@ object Drawer {
                             items(results.size, key = { "r" + results[it].key }) { i -> App(results[i].key, i, list, iconDp) { close() } }
                             for ((e, sc) in shortcutsFound) item(span = { GridItemSpan(maxLineSpan) }, key = "sc" + e.key + sc.id) {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp))
                                         .clickable(role = Role.Button) { Apps.openShortcut(context, sc); close() }.padding(horizontal = 14.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -315,7 +315,7 @@ object Drawer {
                             }
                             item(span = { GridItemSpan(maxLineSpan) }, key = "web") {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
+                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp))
                                         .clickable(role = Role.Button) { Search.web(context, typed); close() }.padding(14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -418,7 +418,7 @@ object Drawer {
     @Composable
     private fun DoRow(icon: String, words: String, colour: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp)).then(with(KueSettings) { Modifier.kueBox(K.look) })
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).clip(RoundedCornerShape(18.dp))
                 .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

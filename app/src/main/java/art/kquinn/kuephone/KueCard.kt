@@ -78,7 +78,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v24, 11 December 2026: all the weather in the top right, 7 days behind the drop-down, calendar under the
+ * The Kue card (v25, 12 December 2026: week sheet rows without boxes; v24, 11 December 2026: all the weather in the top right, 7 days behind the drop-down, calendar under the
  * date, drawn pictures instead of emoji, rows back to the start on leaving; v23: square edge to edge when it runs its page; v22: no edge line; status line only when the phone's own bar is off; one long row of apps
  * while the player strip shows. v21: most used first in its rows; calendar read again as soon as it changes; v19 10 December 2026; Kevin: "make our own widget with what I like, local weather, date, time, calendar,
  * maybe steps", then "location of phone, maybe an override to pick"). KuePhone draws it itself, so it sits on a page,
@@ -786,7 +786,7 @@ object KueCard {
                 }
                 // The next 24 hours, swiped along.
                 if (w.hours.isNotEmpty()) Row(
-                    Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(K.look) }).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     for (h in w.hours) HourCell(h, detail = true)
@@ -794,7 +794,7 @@ object KueCard {
                 for (d in w.days) {
                     val (dw, dp) = describe(d.code)
                     val name = runCatching { SimpleDateFormat("EEE d", Locale.UK).format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(d.date)!!) }.getOrDefault(d.date)
-                    Row(Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueBox(K.look) }).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Words(name, 14, modifier = Modifier.width(64.dp))
                         Box(Modifier.width(36.dp)) { WeatherPics.Pic(dp, 24.dp) }
                         Column(Modifier.weight(1f)) {
