@@ -76,7 +76,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v27, 11 December 2026: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
+ * The home screen (v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
+ * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
  * wallpaper, sorting and settings.
@@ -132,7 +133,10 @@ object Home {
                         },
                     ),
             ) {
-                val columns = Phone.columns
+                // Columns too: as many as icons the size of the Kue card's fit across, at most the number chosen (Kevin,
+                // 12 December 2026: "folders gone tiny again" - nine columns squeezed every icon to its column's width).
+                val side0 = if (Phone.padding) 10.dp else 0.dp
+                val columns = minOf(Phone.columns, ((maxWidth - side0 * 2) / (KueCard.iconDp + 8).dp).toInt()).coerceAtLeast(3)
                 val banner = !Nav.isHome && !Phone.homeBannerAway
                 val pageH = maxHeight - DOTS
                 val side = if (Phone.padding) 10.dp else 0.dp
@@ -449,8 +453,18 @@ object Home {
     @Composable
     private fun MediaStrip() {
         val context = LocalContext.current
+        // Swipe it sideways to close it; it comes back when something else plays (Kevin, 12 December 2026: "it can't be
+        // swiped closed").
+        var slid by remember { mutableFloatStateOf(0f) }
+        val away = with(LocalDensity.current) { 110.dp.toPx() }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(22.dp))
+            Modifier.fillMaxWidth().graphicsLayer { translationX = slid; alpha = 1f - (kotlin.math.abs(slid) / (away * 2.5f)).coerceIn(0f, 0.8f) }
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { d -> slid += d },
+                    onDragStopped = { v -> if (kotlin.math.abs(slid) > away || kotlin.math.abs(v) > 1500f) Media.dismiss(); slid = 0f },
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp).clip(RoundedCornerShape(22.dp))
                 .background(K.Panel.copy(alpha = Phone.panelAlpha)).padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -463,9 +477,11 @@ object Home {
                 Words(Media.title, 14, bold = true)
                 if (Media.artist.isNotEmpty()) Words(Media.artist, 12, K.Soft)
             }
-            IconButton(KueSettings.Icons.BACK, "Back a track") { Media.previous() }
+            // The arrows only when the playing app can do something with them: a track back or on, or else 10 seconds
+            // back or on (a single video has no next track; Kevin, 12 December 2026: "< > do nothing").
+            if (Media.canBack) IconButton(KueSettings.Icons.BACK, if (Media.skips) "Back a track" else "Back 10 seconds") { Media.previous() }
             IconButton(if (Media.playing) PhoneIcons.PAUSE else KueSettings.Icons.PLAY, if (Media.playing) "Pause" else "Play") { Media.playPause() }
-            IconButton(KueSettings.Icons.CHEVRON, "Next track") { Media.next() }
+            if (Media.canOn) IconButton(KueSettings.Icons.CHEVRON, if (Media.skips) "Next track" else "On 10 seconds") { Media.next() }
         }
     }
 

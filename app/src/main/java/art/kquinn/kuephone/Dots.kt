@@ -23,7 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Notifications for the home screen (v3, 11 December 2026: Media.stripShowing; v2, 9 December 2026): the counts on icons, each app's notifications in its hold
+ * Notifications for the home screen (v4, 12 December 2026: the strip can be swiped away; back/next only when the app
+ * allows, else 10 seconds back/on; v3, 11 December 2026: Media.stripShowing; v2, 9 December 2026): the counts on icons, each app's notifications in its hold
  * menu (open or clear them there, as Niagara does), and what is playing for the strip above the dock. Android runs it
  * only once the person has allowed KuePhone "notification access". Nothing is kept or sent anywhere.
  */
@@ -128,7 +129,20 @@ object Media {
         private set
 
     /** Whether the player strip shows on the home screen (something playing, and the strip switched on). */
-    val stripShowing: Boolean get() = Phone.mediaStrip && controller != null && title.isNotEmpty()
+    val stripShowing: Boolean get() = Phone.mediaStrip && controller != null && title.isNotEmpty() && title != dismissed
+
+    /** The title swiped away; the strip stays closed until something else plays. */
+    var dismissed by mutableStateOf("")
+        private set
+    fun dismiss() { dismissed = title }
+
+    /** What the playing app's controls allow (its own list of actions). */
+    private var actions by mutableStateOf(0L)
+    /** It has tracks to move between. */
+    val skips: Boolean get() = actions and (PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L
+    private val seeks: Boolean get() = actions and (PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND) != 0L
+    val canBack: Boolean get() = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L || seeks
+    val canOn: Boolean get() = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L || seeks
 
     private var started = false
     private val main = Handler(Looper.getMainLooper())
@@ -168,6 +182,7 @@ object Media {
         artist = (m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)).orEmpty()
         art = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART)
         playing = c?.playbackState?.state == PlaybackState.STATE_PLAYING
+        actions = c?.playbackState?.actions ?: 0L
     }
 
     fun playPause() {
@@ -175,8 +190,26 @@ object Media {
         if (playing) t.pause() else t.play()
     }
 
-    fun next() { controller?.transportControls?.skipToNext() }
-    fun previous() { controller?.transportControls?.skipToPrevious() }
+    fun next() { move(PlaybackState.ACTION_SKIP_TO_NEXT, 10_000L) }
+    fun previous() { move(PlaybackState.ACTION_SKIP_TO_PREVIOUS, -10_000L) }
+
+    /** A track on or back when the app allows it; otherwise [byMs] through what is playing. */
+    private fun move(skip: Long, byMs: Long) {
+        val c = controller ?: return
+        val t = c.transportControls
+        val s = c.playbackState
+        when {
+            actions and skip != 0L -> if (skip == PlaybackState.ACTION_SKIP_TO_NEXT) t.skipToNext() else t.skipToPrevious()
+            actions and PlaybackState.ACTION_SEEK_TO != 0L && s != null -> {
+                // Where it is now: its last position plus the time since, at its speed.
+                val now = s.position + if (s.state == PlaybackState.STATE_PLAYING) ((android.os.SystemClock.elapsedRealtime() - s.lastPositionUpdateTime) * s.playbackSpeed).toLong() else 0L
+                val end = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 } ?: Long.MAX_VALUE
+                t.seekTo((now + byMs).coerceIn(0L, end))
+            }
+            byMs > 0 && actions and PlaybackState.ACTION_FAST_FORWARD != 0L -> t.fastForward()
+            byMs < 0 && actions and PlaybackState.ACTION_REWIND != 0L -> t.rewind()
+        }
+    }
 
     /** Opens the app that is playing. */
     fun openApp(context: Context) {
