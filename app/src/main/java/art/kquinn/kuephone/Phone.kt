@@ -85,6 +85,7 @@ object Phone {
         private set
     /** A playing-now strip above the dock with play, pause and skip. */
     var mediaStrip by mutableStateOf(true)
+        private set
     /** The page Home goes to and the house marks (the first to start; set in the page overview). */
     var homePage by mutableStateOf(0)
         private set
@@ -97,7 +98,6 @@ object Phone {
     val light: Boolean get() = theme == 1 || (theme == 2 && phoneLight)
     fun chooseTheme(n: Int) { theme = n.coerceIn(0, 2); save { putInt("theme", theme) } }
     fun chooseHomePage(n: Int) { homePage = n.coerceAtLeast(0); save { putInt("homePage", homePage) } }
-        private set
     // ---- From Kevin's Microsoft Launcher settings (screenshots, 10 December 2026) ---------------------------------
 
     /** Rows on each home page: 0 as many as fit, or 4 to 12. */
