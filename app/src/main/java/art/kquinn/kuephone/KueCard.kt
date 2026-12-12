@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -79,7 +80,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v38, 12 December 2026, 17:23: time, date and alarm size themselves to the room left so nothing is cut;
+ * The Kue card (v39, 12 December 2026, 17:28: Kevin's shelf spec: the app rows sit on their own lighter shelf with a
+ * soft top edge, and a fade at the foot of the panels while more of them is below; v38, 12 December 2026, 17:23: time, date and alarm size themselves to the room left so nothing is cut;
  * the health square a set width that fits "3h 54"; v37, 12 December 2026, 17:11: Kevin's mock-up: three rounded panels with a Kue-blue edge (time and
  * health, weather, agenda), the apps under them on the page; v36, 12 December 2026, 16:47: the health square at the top right, four readings from Health Connect
  * (watch included); v35, 12 December 2026, 16:44: search and camera moved under the agenda's refresh, in a column under
@@ -533,11 +535,13 @@ object KueCard {
                 // diary delete").
                 // The top part takes what the search bar and the rows of apps leave and no more, and scrolls if it must, so
                 // the agenda is never cut off unseen (Kevin, 12 December 2026: "need to show").
+                // The panels scroll on their own above the shelf of apps, which never moves (Kevin's shelf spec, 12 December
+                // 2026, 17:28: "the Agenda is content; the app icons are navigation").
+                Box(if (fill && Phone.cardApps) Modifier.weight(1f, fill = false) else Modifier) {
                 Column(
-                    holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.weight(1f, fill = false).verticalScroll(topScroll) else Modifier)
-                        // A clear gap above the rows of apps, so their counts don't sit on the steps line (Kevin, 11 December
-                        // 2026: "all squashed").
-                        .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 10.dp),
+                    holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.verticalScroll(topScroll) else Modifier)
+                        // About 16dp of room between the last panel and the shelf.
+                        .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // The battery at the top left, bigger (Kevin, 10 December 2026: "leave the battery on top left but bigger").
@@ -599,7 +603,23 @@ object KueCard {
                     }
                     if (extras.isNotEmpty()) Words(extras.joinToString("   "), 11, K.Soft, modifier = Modifier.padding(horizontal = 8.dp))
                 }
-                if (Phone.cardApps) AppRows(Modifier, fill)
+                // A fade at the foot of the panels, standing still over them, while there is more of them to scroll to: clear
+                // at the top to the page's own colour at the bottom.
+                if (fill && Phone.cardApps && topScroll.value < topScroll.maxValue) Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp)
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.Page))),
+                )
+                }
+                // The shelf: a shade lighter than the page, nearly solid, rounded at the top, a faint blue-grey line along
+                // its top edge, 10dp above and below the rows.
+                if (Phone.cardApps) AppRows(
+                    if (!fill) Modifier else Modifier
+                        .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                        .background(K.Panel.copy(alpha = 0.96f))
+                        .drawBehind { drawLine(K.Soft.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(20.dp.toPx(), 0.5f), androidx.compose.ui.geometry.Offset(size.width - 20.dp.toPx(), 0.5f), 1.dp.toPx()) }
+                        .padding(vertical = 10.dp),
+                    fill,
+                )
             }
         }
     }
