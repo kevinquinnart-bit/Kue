@@ -17,7 +17,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * KuePhone's own weather pictures (v3, 12 December 2026: a trainer for steps; v2: the footprint has toes, so it no longer reads as "!"; v1, 11 December 2026), drawn rather than stock emoji (Kevin, 26 November 2026: "never
+ * KuePhone's own weather pictures (v4, 12 December 2026: the footprint with toes back for steps; v3: a trainer for steps; v2: the footprint has toes, so it no longer reads as "!"; v1, 11 December 2026), drawn rather than stock emoji (Kevin, 26 November 2026: "never
  * use stock emojis in apps I build. They will always be bespoke"). Names come from [Forecast.describe]: sun, moon,
  * sun-cloud, moon-cloud, cloud, fog, drizzle, rain, snow, thunder. Also a rain drop and a footprint for the Kue card.
  */
@@ -76,24 +76,18 @@ object WeatherPics {
         }
     }
 
-    /** A trainer, side on, toe to the right, for steps (Kevin, 12 December 2026: "shoe", with his drawing). */
+    /** A footprint, for steps: four toes, the ball of the foot, the heel (back from 12 December 2026, 15:15: Kevin
+     * preferred it to the trainer, "looked accurate, was slightly tilted"). */
     @Composable
     fun Foot(size: Dp, colour: Color) {
         Canvas(Modifier.size(size)) {
             val u = this.size.minDimension
-            // The upper: heel at the left, the collar dipping, the laces sloping down to a rounded toe.
-            val upper = Path().apply {
-                moveTo(u * 0.1f, u * 0.7f)
-                lineTo(u * 0.12f, u * 0.34f)
-                quadraticTo(u * 0.2f, u * 0.28f, u * 0.3f, u * 0.38f)
-                lineTo(u * 0.44f, u * 0.46f)
-                lineTo(u * 0.62f, u * 0.5f)
-                quadraticTo(u * 0.88f, u * 0.54f, u * 0.92f, u * 0.7f)
-                close()
-            }
-            drawPath(upper, colour)
-            // The sole, a little apart from the upper.
-            drawRoundRect(colour, Offset(u * 0.07f, u * 0.74f), Size(u * 0.88f, u * 0.1f), androidx.compose.ui.geometry.CornerRadius(u * 0.05f))
+            drawOval(colour, Offset(u * 0.26f, u * 0.3f), Size(u * 0.46f, u * 0.36f))
+            drawOval(colour, Offset(u * 0.34f, u * 0.68f), Size(u * 0.32f, u * 0.28f))
+            drawCircle(colour, u * 0.085f, Offset(u * 0.34f, u * 0.18f))
+            drawCircle(colour, u * 0.075f, Offset(u * 0.5f, u * 0.13f))
+            drawCircle(colour, u * 0.065f, Offset(u * 0.64f, u * 0.16f))
+            drawCircle(colour, u * 0.055f, Offset(u * 0.75f, u * 0.25f))
         }
     }
 

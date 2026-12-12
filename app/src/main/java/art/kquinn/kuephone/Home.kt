@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
+ * The home screen (v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
  * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -671,6 +671,17 @@ object Home {
         val tall = if (fitHeight == null) iconDp.toFloat() else minOf(iconDp.toFloat(), (fitHeight.value - gaps - labelH).coerceAtLeast(16f))
         val size = (if (fitWidth == null) tall else minOf(tall, (fitWidth.value - 8f).coerceAtLeast(16f))).dp
         val dragging = Drags.now?.item?.id == item.id && !fromDrawer
+        // An app held over the middle of another app or a folder: that one shows a yellow folder outline, so it is clear
+        // letting go makes a folder of the two (or puts the app in the folder), as Microsoft Launcher does (Kevin, 12
+        // December 2026, 15:15). The same middle the drop itself uses.
+        val folderHere by remember(item.id) {
+            androidx.compose.runtime.derivedStateOf {
+                val d = Drags.now
+                val b = Drags.cells[item.id]?.bounds
+                if (d == null || zone == null || d.item !is AppItem || d.item.id == item.id || b == null || (item !is AppItem && item !is FolderItem)) false
+                else androidx.compose.ui.geometry.Rect(b.left + b.width * 0.22f, b.top + b.height * 0.12f, b.right - b.width * 0.22f, b.bottom - b.height * 0.25f).contains(d.at)
+            }
+        }
         if (zone != null) DisposableEffect(item.id) { onDispose { Drags.cells.remove(item.id) } }
         if (item is PageBreak) return
         // An empty place: nothing drawn (an outline while something is dragged), but an icon can be dropped into it.
@@ -737,6 +748,8 @@ object Home {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box {
+                // Drawn a little larger than the icon without making the cell any bigger, so nothing shifts.
+                if (folderHere) Box(Modifier.matchParentSize().graphicsLayer { scaleX = 1.22f; scaleY = 1.22f }.border(2.dp, K.Accent, RoundedCornerShape(size * 0.3f)))
                 when (item) {
                     is AppItem -> AppIcon(item.key, size)
                     is FolderItem -> FolderIcon(item, size)

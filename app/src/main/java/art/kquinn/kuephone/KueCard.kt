@@ -79,7 +79,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v33, 12 December 2026, 14:54: steps level with the time, an alarm clock beside the time, a drawn
+ * The Kue card (v34, 12 December 2026, 15:15: footprint back for steps; the next alarm's time under the alarm clock,
+ * both in Kue yellow while an alarm is set; search and camera icons at the top left in place of the full-width search bar; v33, 12 December 2026, 14:54: steps level with the time, an alarm clock beside the time, a drawn
  * trainer, the agenda shows only as many as fit with "+N more" always in view; v32, 12 December 2026, 14:17: agenda never cut (top part scrolls if it must); rows five across at
  * the dock's size, one-line names, closer; trainer for steps. v31, 12 December 2026, 14:01: time and date centred with steps in the top right (Health Connect
  * first); the 5 days across under the time; agenda with a refresh; search bar under the agenda above the rows; v30, 12 December 2026: the camera at the end of the search bar in the card; v29, 12 December 2026: steps and camera left out for now, time on one line, "Weather outlook" heading
@@ -346,8 +347,6 @@ object KueCard {
     /** An alarm clock, drawn in lines (Kevin, 12 December 2026, 14:51: "ALARM", drawn beside the time). */
     private const val ALARM = "M12 20.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 10v3.5l2.5 1.5M3.5 6.5l3-2.5M20.5 6.5l-3-2.5M7.5 19l-1.5 2M16.5 19l1.5 2"
 
-    /** A trainer, side on, toe to the right, drawn in lines (Kevin, 12 December 2026, 14:51: "need better icon, do a trainer"). */
-    private const val TRAINER = "M2.5 15.5V9.5Q2.5 8 4 8h1.2Q6.6 10.6 9.2 9.8L10.2 7Q10.8 6.2 11.6 6.9L16 10.6Q21.5 11.8 21.5 15.5M2 15.5h20v1.5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM11.4 8.9l1.4-1.6M13.3 10.4l1.4-1.6M17.5 15.5q0-2.6 2.6-3.7"
 
     /** Read again: a circular arrow. */
     private const val REFRESH = "M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.5H15"
@@ -457,6 +456,18 @@ object KueCard {
                     // part, so it is never cut), then the rows of apps. The agenda shows the next three (four when there are
                     // exactly four), "+N more" opens the rest, and events drop off once they are over.
                     Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                        // Search and the camera at the top left, mirroring the steps (Kevin, 12 December 2026, 15:15: the
+                        // full-width search bar out, "a clever icon along the top row ... camera too").
+                        if (fill && Home.searchInCard) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Box(
+                                Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Search") { Drawer.searchFirst = true; Nav.drawer = true },
+                                contentAlignment = Alignment.Center,
+                            ) { KueSettings.Icon(KueSettings.Icons.SEARCH, 24.dp, K.Ink, 2f) }
+                            Box(
+                                Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Camera") { openCamera(context) },
+                                contentAlignment = Alignment.Center,
+                            ) { KueSettings.Icon(CAMERA, 24.dp, K.Ink, 2f) }
+                        }
                         // Time and date, centred in their space; each one line that never breaks.
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
@@ -471,8 +482,14 @@ object KueCard {
                                 )
                                 if (!Phone.cardStatus && Phone.cardBattery) { Spacer(Modifier.width(8.dp)); BatteryRing(minute) }
                                 // An alarm clock beside the time; the whole clock part opens the phone's alarms.
+                                // The next alarm's time under it, both in Kue yellow (the colour of anything switched on)
+                                // while an alarm is set (Kevin, 12 December 2026, 15:15).
                                 Spacer(Modifier.width(10.dp))
-                                KueSettings.Icon(ALARM, 28.dp, K.Ink, 1.8f)
+                                val alarm = nextAlarmShort(context)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    KueSettings.Icon(ALARM, 26.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
+                                    if (alarm != null) Text(alarm, color = K.Accent, fontSize = 11.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
+                                }
                             }
                             Text(
                                 SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), color = K.KueBlue, fontSize = 16.sp, fontFamily = K.Poppins,
@@ -501,16 +518,12 @@ object KueCard {
                         Agenda(coming, shown, context)
                     }
                     val extras = buildList {
-                        if (Phone.cardAlarm) nextAlarm(context)?.let { add("Alarm $it") }
                         if (Phone.cardMusic && Media.title.isNotEmpty()) add("Playing: " + Media.title)
                         if (Phone.cardCountdown) Phone.countdowns.firstOrNull()?.let { c -> countdown(c)?.let { add(it) } }
                     }
                     if (extras.isNotEmpty()) Words(extras.joinToString("   "), 11, K.Soft)
                     if (weather != null) Words("Weather: $source", 9, K.Soft)
                 }
-                // The search bar under the agenda, above all the rows of apps (Kevin, 12 December 2026, 14:01), with the
-                // camera at its right-hand end.
-                if (fill && Home.searchInCard) Box(Modifier.padding(horizontal = 6.dp)) { Home.SearchBar(48.dp, inCard = true) }
                 if (Phone.cardApps) AppRows(Modifier, fill)
             }
         }
@@ -848,13 +861,15 @@ object KueCard {
                 drawArc(K.Raised, -90f, 360f, false, Offset(w / 2, w / 2), s, style = Stroke(w))
                 drawArc(K.Accent, -90f, 360f * part, false, Offset(w / 2, w / 2), s, style = Stroke(w, cap = StrokeCap.Round))
             }
-            KueSettings.Icon(TRAINER, 28.dp, K.Ink, 1.8f)
+            WeatherPics.Foot(22.dp, K.Ink)
         }
     }
 
-    private fun nextAlarm(context: Context): String? = runCatching {
+    /** The next alarm: its time when it is within a day, else its day and time. */
+    private fun nextAlarmShort(context: Context): String? = runCatching {
         val a = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock ?: return null
-        SimpleDateFormat("EEE HH:mm", Locale.UK).format(Date(a.triggerTime))
+        val soon = a.triggerTime - System.currentTimeMillis() < 86_400_000L
+        SimpleDateFormat(if (soon) "HH:mm" else "EEE HH:mm", Locale.UK).format(Date(a.triggerTime))
     }.getOrNull()
 
     private fun battery(context: Context): String = runCatching {
