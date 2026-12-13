@@ -86,7 +86,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
+ * The Kue card (v51, 13 December 2026, 00:45: the place name gets the room in the heading, not cut to "Wh…"; v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
  * room above and below; v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
  * saved places; places saved and taken off in the weather's place page; v48, 13 December 2026, 00:27: Search opens a web and AI search first; v47, 13 December 2026, 00:17: the weather and agenda panels become one Diary panel (each day's weather
  * and appointments, tap a day to see it), with search and the camera on their own labelled line under it; v46, 12 December 2026, 23:38: a row of apps slides along while something is dragged near its ends, so
@@ -1140,7 +1140,9 @@ object KueCard {
         Column(Modifier.fillMaxWidth().then(swipe)) {
             // The place the weather is for, where "Diary" was (Kevin, 13 December 2026, 00:32: "diary looks odd just
             // above weather, I would like the place of weather to show"); a dot for each place when there are several.
+            // The place takes all the room the refresh and Details leave (Kevin, 13 December 2026, 00:43: "truncated").
             Row(verticalAlignment = Alignment.CenterVertically) {
+              Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 KueSettings.Icon(PIN, 22.dp, K.Ink, 2f)
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -1155,14 +1157,14 @@ object KueCard {
                         places.indices.forEach { i -> Box(Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (i == at) K.Accent else K.Soft.copy(alpha = 0.5f))) }
                     }
                 }
-                Spacer(Modifier.weight(1f))
+              }
                 Box(
                     Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Refresh the diary") { Feed.refreshCalendar(context) },
                     contentAlignment = Alignment.Center,
                 ) { KueSettings.Icon(REFRESH, 20.dp, K.Soft, 2f) }
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "Weather details ›", color = K.KueBlue, fontSize = 13.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
+                    "Details ›", color = K.KueBlue, fontSize = 13.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).cardTap("Weather details") { Nav.sheet = Sheet.Weather }.padding(vertical = 6.dp),
                 )
             }

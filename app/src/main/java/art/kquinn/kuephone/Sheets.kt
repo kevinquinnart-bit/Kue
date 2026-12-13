@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -343,7 +343,8 @@ object Sheets {
         val folder = Store.layout.folder(id)
         if (folder == null) { LaunchedEffect(Unit) { Nav.sheet = null }; return }
         // One fewer across than the home screen, as Microsoft Launcher's folders (four across with five on the home screen).
-        val across = (Phone.columns - 1).coerceIn(3, 6)
+        // Four across with room between (Kevin, 13 December 2026, 00:45: "less cramped up"; six across had them touching).
+        val across = (minOf(Phone.columns, 5) - 1).coerceIn(3, 4)
         Frame(
             folder.name,
             end = { IconButton(PhoneIcons.PALETTE, "Change the folder") { Nav.sheet = Sheet.FolderStyle(id) } },
@@ -352,7 +353,7 @@ object Sheets {
         ) {
             @Composable
             fun grid(apps: List<String>) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     for (row in apps.chunked(across)) {
                         Row(Modifier.fillMaxWidth()) {
                             for (k in row) androidx.compose.runtime.key(k) {
