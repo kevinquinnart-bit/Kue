@@ -579,17 +579,16 @@ object PodUi {
                 }
                 Jump("+30") { Playing.skip(30_000) }
             }
-            // Boxes as the spec's Now Playing picture (7 December 2026): speed and sleep, then the next episode.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val s = Playing.speed
-                Ui.PlayTile(MoreIcons.SPEED, (if (s % 1f == 0f) s.toInt().toString() else s.toString()) + "×", "Speed", s != 1f, Modifier.weight(1f)) { Playing.nextSpeed() }
-                val sleepWords = when {
+            // The player kit (Kevin's player mock-up, 13 December 2026): the sound drop-down, speed, sleep, EQ and queue;
+            // then the episode's chapters and words, and the next episode.
+            Ui.PlayerKit(
+                when {
                     Playing.sleepAtEnd -> "Episode end"
                     Playing.sleepAt > 0 -> ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1).toString() + " min"
                     else -> "Off"
-                }
-                Ui.PlayTile(KueSettings.Icons.SLEEP, sleepWords, "Sleep timer", Playing.sleepAt > 0 || Playing.sleepAtEnd, Modifier.weight(1f)) { Playing.nextSleep() }
-            }
+                },
+                Playing.sleepAt > 0 || Playing.sleepAtEnd,
+            ) { Playing.nextSleep() }
             // The episode's chapters and its words, when the show gives them (the spec's chapters and transcripts).
             val e = Podcasts.find(Playing.currentId.removePrefix("pod:"))
             val chapters by androidx.compose.runtime.produceState(emptyList<Podcasts.Chapter>(), e?.id) {

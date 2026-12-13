@@ -279,6 +279,17 @@ class PlaybackService : MediaLibraryService() {
                     } else if (player.currentMediaItem?.mediaId == t.id) Sound.following = "Genre not known, so your own setting"
                 }
             }
+            // Adaptive for books, episodes and radio (Kevin's player mock-up, 13 December 2026): clear voices for the
+            // spoken word, a station's kind of music on the radio; nothing known, the setting chosen.
+            if (kind == Sound.Kind.PODCASTS && p.followKind) {
+                val said = if (id.startsWith("radio:")) Playing.radioTags else "spoken"
+                val chosen = Sound.forKind(p, said)
+                if (chosen !== p) {
+                    Sound.following = Sound.presets[chosen.preset].name
+                    Sound.followingPreset = chosen.preset
+                }
+                p = chosen
+            }
             effects?.apply(p)
             Leveller.on = levelling(id)
             player.skipSilenceEnabled = kind == Sound.Kind.PODCASTS && p.skipSilence

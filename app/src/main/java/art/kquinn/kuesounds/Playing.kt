@@ -99,9 +99,13 @@ object Playing {
     /** A radio station is playing. */
     val isRadio: Boolean get() = currentId.startsWith("radio:")
 
+    /** The playing station's kinds of music, for the Adaptive sound (13 December 2026). */
+    var radioTags = ""
+
     /** Plays a radio station, live. */
     fun playRadio(s: Radio.Station) {
         val c = controller ?: return
+        radioTags = s.tags
         if (!Net.online(appContext)) { problem = "No internet, so the radio can't play."; return }
         if (SpotifyLink.connected && !SpotifyLink.paused) SpotifyLink.toggle()
         c.shuffleModeEnabled = false
@@ -408,7 +412,8 @@ object Playing {
         val at = speeds.indexOfFirst { kotlin.math.abs(it - c.playbackParameters.speed) < 0.01f }
         val next = speeds[(at + 1) % speeds.size]
         c.setPlaybackSpeed(next)
-        if (isBook) Books.setSpeed(bookId, next) else Podcasts.speed(next)
+        // A song's speed is for now only: the next list of songs starts at normal speed again, and podcasts keep theirs.
+        if (isBook) Books.setSpeed(bookId, next) else if (isPodcast) Podcasts.speed(next)
     }
 
     // ---- Sleep, relaxing and focus sounds (Kevin, 30 November 2026) ----

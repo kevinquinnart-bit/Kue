@@ -585,16 +585,16 @@ object BookUi {
                 Box(Modifier.size(60.dp).clip(CircleShape).clickable(onClickLabel = "On 30 seconds") { Playing.skip(30_000) }, contentAlignment = Alignment.Center) { Ui.Words("+30", 18, bold = true) }
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Next chapter") { Playing.next() }, contentAlignment = Alignment.Center) { Sign(Glyph.NEXT, 22.dp, K.Ink) }
             }
-            // Two boxes a row (the spec's Now Playing picture, 7 December 2026): speed and sleep, chapters and bookmark.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Ui.PlayTile(MoreIcons.SPEED, speedWords(Playing.speed), "Speed", Playing.speed != 1f, Modifier.weight(1f)) { Playing.nextSpeed() }
-                val sleepWords = when {
+            // The player kit (Kevin's player mock-up, 13 December 2026): the sound drop-down, speed, sleep, EQ and queue;
+            // then chapters and bookmark.
+            Ui.PlayerKit(
+                when {
                     Playing.sleepAtEnd -> "Chapter end"
                     Playing.sleepAt > 0 -> ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1).toString() + " min"
                     else -> "Off"
-                }
-                Ui.PlayTile(KueSettings.Icons.SLEEP, sleepWords, "Sleep timer", Playing.sleepAt > 0 || Playing.sleepAtEnd, Modifier.weight(1f)) { Playing.nextSleep() }
-            }
+                },
+                Playing.sleepAt > 0 || Playing.sleepAtEnd,
+            ) { Playing.nextSleep() }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Ui.PlayTile(MoreIcons.CHAPTERS, (Playing.bookPart + 1).toString() + " of " + (b?.parts?.size ?: 1), "Chapters", chapters, Modifier.weight(1f)) { chapters = true }
                 Ui.PlayTile(MoreIcons.BOOKMARK, "Mark", "Bookmark here", false, Modifier.weight(1f)) {

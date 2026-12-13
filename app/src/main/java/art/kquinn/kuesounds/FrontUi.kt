@@ -49,6 +49,12 @@ import kotlinx.coroutines.delay
 
 /** Drawn icons for KueSounds' newer parts, in the same 24-square line style as KueSettings.Icons. */
 object MoreIcons {
+    /** A tree: round crown, trunk and two branches, for Forest (Kevin's mixer mock-up, 13 December 2026). */
+    const val TREE = "M12 3.5a4.5 4.5 0 0 1 4.3 3.2A3.8 3.8 0 0 1 16 14H8a3.8 3.8 0 0 1-.3-7.3A4.5 4.5 0 0 1 12 3.5zM12 21v-9M12 16.5l-2.5-2.5M12 15l2.5-2.5M8.5 21h7"
+    /** A desk fan: the round guard, three blades round the middle and its stand (mixer mock-up). */
+    const val FAN = "M5 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 10c-.5-3 1.5-4.5 3-3.5s.5 3-3 3.5zM12 10c2.6 1.5 2.3 4 .6 4.5s-2.6-1.5-.6-4.5zM12 10c-2.5 1.6-4.6.3-4.3-1.5s2.8-1.7 4.3 1.5zM12 17v3.5M8.5 21h7"
+    /** A singing bowl with its striker, and the ring of its sound (mixer mock-up). */
+    const val BOWL = "M3.5 12h17a8.5 8.5 0 0 1-17 0zM9 20.5h6M13.5 10.5l6-7M2.5 7c1-1 1-2.5 0-3.5M21.5 13c1 1 1 2.5 0 3.5"
     const val BOOK = "M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5c-3.5-.5-6.5 0-8.5 1.5zM12 6.5v13"
     const val CHART = "M4 20h16M7 20v-6M12 20V7M17 20v-10"
     const val MOON = "M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5zM17 3.5v3M15.5 5h3"
@@ -111,11 +117,14 @@ object Front {
     @Composable
     fun Page(pills: List<Spot>, recent: List<Recent>, mixes: List<Smart.Mix>, relax: List<Spot>, go: (Screen) -> Unit) {
         val since = remember { System.currentTimeMillis() }
+        // Relax and unwind stays in view at the foot of the page while the rest scrolls above it (Kevin, 13 December
+        // 2026: "keep in view thru scroll").
+        Column(Modifier.fillMaxSize()) {
         Column(
             // A fresh scroll each time, so coming back from a song, mix or sound lands at the top (Kevin, 7 December 2026:
             // closing what was opened from these rows "should return to home at the top"); room at the bottom so the last
             // row's boxes are never under anything.
-            Modifier.fillMaxSize().verticalScroll(remember { androidx.compose.foundation.ScrollState(0) }).padding(top = 4.dp, bottom = 40.dp),
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(remember { androidx.compose.foundation.ScrollState(0) }).padding(top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Not signed in to anything: where to bring music in from, first thing (Kevin, 1 December 2026).
@@ -139,8 +148,11 @@ object Front {
                     }
                 }
             }
-            // The four ways to relax side by side, none hidden off the edge (the spec's Home picture).
-            if (relax.isNotEmpty()) {
+        }
+            // The four ways to relax side by side, none hidden off the edge (the spec's Home picture), held in view under
+            // the scrolling rows.
+            if (relax.isNotEmpty()) Column(Modifier.fillMaxWidth().background(K.Page).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(K.Edge))
                 Box(with(Motion) { Modifier.arriving(6, since) }.padding(horizontal = 16.dp)) { Heading("Relax and unwind", "Sounds for sleep, calm and focus", "See all") { go(Screen.Relax("relax")) } }
                 Row(with(Motion) { Modifier.arriving(7, since) }.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (sp in relax) Column(
@@ -226,9 +238,19 @@ object Front {
                     contentAlignment = Alignment.Center,
                 ) { Sign(Glyph.PLAY, 14.dp, K.Ink) }
             }
-            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                Ui.Words(title, 14, bold = true, lines = 2)
-                if (below.isNotEmpty()) Ui.Words(below, 12, K.Soft, lines = 1)
+            // One height for every card in the row (Kevin, 13 December 2026: "fix height"): the name has room for two
+            // lines and a long one shrinks to fit them rather than being cut; the line under it shrinks to one line.
+            Column(Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                androidx.compose.foundation.text.BasicText(
+                    Ui.noEmoji(title), modifier = Modifier.fillMaxWidth().height(38.dp), maxLines = 2,
+                    style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, lineHeight = 1.25.em),
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
+                )
+                if (below.isNotEmpty()) androidx.compose.foundation.text.BasicText(
+                    Ui.noEmoji(below), modifier = Modifier.fillMaxWidth(), maxLines = 1, softWrap = false,
+                    style = androidx.compose.ui.text.TextStyle(color = K.Soft, fontFamily = K.Poppins),
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                )
                 // What it is: Song, Podcast, Audiobook, Mix, with its icon.
                 if (tag.isNotEmpty()) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     KueSettings.Icon(icon, 13.dp, if (icon == KueSettings.Icons.MUSIC || icon == KueSettings.Icons.PLAYLIST) K.Accent else K.KueBlue, SongIcons.lineFor(icon, 2f))

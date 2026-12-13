@@ -4100,16 +4100,18 @@ object Ui {
                 var adding by remember { mutableStateOf(false) }
                 if (adding) ListUi.AddBox("this song", listOf(Playing.currentId), onAdded = { say("Added to " + it) }) { adding = false }
                 // Round buttons with their names under them (the spec's Now Playing picture, 7 December 2026).
+                // Books and episodes have Sound and Queue in the player kit under the play buttons now (13 December
+                // 2026), so only the radio and relax sounds keep them up here; songs the same, with Queue in the kit.
+                val kitHere = Playing.isBook || Playing.isPodcast
                 if (!songNow) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CastButton(54.dp, round = true)
                         Spacer(Modifier.height(4.dp))
                         Words("Cast", 12, K.Soft)
                     }
-                    NamedAction(KueSettings.Icons.EQUALISER, null, "Sound", soundOn) { tool = "sound" }
-                    if (!Playing.isRadio) NamedAction(SongIcons.UP_NEXT, null, "Queue", false) { tool = "queue" }
+                    if (!kitHere) NamedAction(KueSettings.Icons.EQUALISER, null, "Sound", soundOn) { tool = "sound" }
+                    if (!kitHere && !Playing.isRadio) NamedAction(SongIcons.UP_NEXT, null, "Queue", false) { tool = "queue" }
                 } else {
-                    NamedAction(SongIcons.UP_NEXT, null, "Queue", false) { tool = "queue" }
                     NamedAction(KueSettings.Icons.PLUS, null, "Add", false) { adding = true }
                     @Suppress("UNUSED_VARIABLE") val seenKaraokeButton = PlayPrefs.changes
                     val on = PlayPrefs.lyricsOnCover
@@ -4144,16 +4146,9 @@ object Ui {
                                 line("Cast to a speaker or TV", KueSettings.Icons.CAST, null, false, true) {}
                                 androidx.media3.cast.MediaRouteButton(Modifier.matchParentSize().alpha(0f))
                             }
-                            line(if (soundOn) "Sound: on" else "Sound", KueSettings.Icons.EQUALISER, null, soundOn, false) { tool = "sound" }
+                            // Sound and Sleep moved to the player kit under the play buttons (13 December 2026).
                             // Was the cross at the top right (Kevin, 5 December 2026: crossed out on the screenshot).
                             line("Stop and close", null, Glyph.CLOSE, false, false) { Playing.stopAll(); close() }
-                            // Sleep goes round off, timers and end of song with each tap, so the list stays open.
-                            val sleepWords = when {
-                                Playing.sleepAtEnd -> "Sleep: at the end of this song"
-                                Playing.sleepAt > 0 -> "Sleep in " + ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1) + " minutes"
-                                else -> "Sleep: off"
-                            }
-                            line(sleepWords, SongIcons.SLEEP, null, Playing.sleepAt > 0 || Playing.sleepAtEnd, true) { Playing.nextMusicSleep() }
                             if (songHere != null) {
                                 val kept = songHere.id in Offline.saved
                                 line(if (kept) "Take off device" else "Keep on device", if (kept) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, null, kept, false) {
@@ -4211,7 +4206,8 @@ object Ui {
             if (Playing.isBook) BookUi.Controls() else
             if (Playing.isRelax) RelaxUi.Controls() else
             if (Playing.isPodcast) PodUi.Controls() else
-            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Control(Glyph.SHUFFLE, "Shuffle", 44.dp, if (Playing.shuffle) K.Accent else K.Soft) {
                     say(if (Playing.shuffle) "Shuffle off: in order" else "Shuffle on: mixed up")
                     Playing.flipShuffle()
@@ -4238,6 +4234,16 @@ object Ui {
                     )
                     Playing.nextRepeat()
                 }
+            }
+            // The player kit (Kevin's player mock-up, 13 December 2026); sleep goes round off, timers and end of song.
+            PlayerKit(
+                when {
+                    Playing.sleepAtEnd -> "Song end"
+                    Playing.sleepAt > 0 -> ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1).toString() + " min"
+                    else -> "Off"
+                },
+                Playing.sleepAt > 0 || Playing.sleepAtEnd,
+            ) { Playing.nextMusicSleep() }
             }
         }
             if (said.isNotEmpty()) Box(
@@ -4434,6 +4440,79 @@ object Ui {
             Column {
                 Words(value, 15, bold = true)
                 if (label.isNotEmpty()) Words(label, 11, K.Soft)
+            }
+        }
+    }
+
+    /**
+     * Under the play buttons in the music, podcast and book players (Kevin's player mock-up, 13 December 2026: "include
+     * in player"): the sound drop-down, where Adaptive changes the sound with what is playing, then speed and the sleep
+     * timer, the equaliser and the queue, two a row. Drawn signs and words, no boxes (no box buttons on a phone).
+     */
+    @Composable
+    internal fun PlayerKit(sleepWords: String, sleepLit: Boolean, onSleep: () -> Unit) {
+        var open by remember { mutableStateOf("") }
+        val kind = Sound.kindOf(Playing.currentId)
+        @Suppress("UNUSED_VARIABLE") val seen = Sound.changes
+        val p = Sound.profile(kind)
+        val eqOn = p.eqOn || p.bass > 0 || p.surround > 0 || p.louder > 0 || p.voiceBoost > 0
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SoundPick(kind, p)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val s = Playing.speed
+                PlayTile(MoreIcons.SPEED, (if (s % 1f == 0f) s.toInt().toString() else s.toString()) + "×", "Speed", s != 1f, Modifier.weight(1f)) { Playing.nextSpeed() }
+                PlayTile(KueSettings.Icons.SLEEP, sleepWords, "Sleep timer", sleepLit, Modifier.weight(1f), onClick = onSleep)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlayTile(KueSettings.Icons.EQUALISER, "EQ", if (eqOn) "On" else "", eqOn, Modifier.weight(1f)) { open = "sound" }
+                PlayTile(SongIcons.UP_NEXT, "Queue", "", false, Modifier.weight(1f)) { open = "queue" }
+            }
+        }
+        when (open) {
+            "sound" -> SoundBox(kind) { open = "" }
+            "queue" -> UpNext { open = "" }
+        }
+    }
+
+    /**
+     * The sound drop-down in the player: what the sound is set to, and a tap for the list. Adaptive picks the setting
+     * for each thing as it plays: a song's kind of music, clear voices for a book or an episode, a station's kind of
+     * music on the radio.
+     */
+    @Composable
+    private fun SoundPick(kind: Sound.Kind, p: Sound.Profile) {
+        var picking by remember { mutableStateOf(false) }
+        val name = when {
+            p.followKind -> "Adaptive"
+            !p.eqOn -> "Equaliser off"
+            p.parametric || p.preset == Sound.OWN -> "Your own"
+            else -> Sound.presets[p.preset].name
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            Row(
+                Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Sound: $name") { picking = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KueSettings.Icon(KueSettings.Icons.EQUALISER, 20.dp, K.KueBlue, 2f)
+                Spacer(Modifier.width(10.dp))
+                Words(name, 15, bold = true)
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.graphicsLayer { rotationZ = 90f }) { KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f) }
+            }
+        }
+        if (picking) {
+            val since = remember { System.currentTimeMillis() }
+            Sheet({ picking = false }) { close ->
+                Words("Sound", 18, bold = true, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+                SheetLine("Adaptive", 0, since, icon = KueSettings.Icons.EQUALISER, below = "Changes with what is playing", lit = p.followKind) {
+                    Sound.change(kind) { it.copy(followKind = true, eqOn = true, parametric = false) }; close()
+                }
+                SheetLine("Off", 1, since, lit = !p.followKind && !p.eqOn) {
+                    Sound.change(kind) { it.copy(followKind = false, eqOn = false) }; close()
+                }
+                for ((i, pr) in Sound.presets.withIndex()) SheetLine(pr.name, 2 + i, since, lit = !p.followKind && p.eqOn && !p.parametric && p.preset == i) {
+                    Sound.change(kind) { it.copy(followKind = false, eqOn = true, parametric = false, preset = i) }; close()
+                }
             }
         }
     }
@@ -4948,7 +5027,7 @@ object Ui {
         // While following the kind of music, the setting and bars shown are the ones playing now, not the one kept for
         // other songs (Kevin, 27 November 2026: "Playing now: Country and folk" above a setting reading Flat). Choosing
         // a setting or moving a bar by hand takes over from following.
-        val followed = kind == Sound.Kind.MUSIC && p.followKind && Sound.followingPreset >= 0
+        val followed = kind == Sound.kindOf(Playing.currentId) && p.followKind && Sound.followingPreset >= 0
         val shown = if (followed) p.copy(eqOn = true, preset = Sound.followingPreset, parametric = false) else p
         val ctxEq = LocalContext.current
         val tookOver = { if (followed) android.widget.Toast.makeText(ctxEq, "Your choice now: Follow the genre is off.", android.widget.Toast.LENGTH_LONG).show() }

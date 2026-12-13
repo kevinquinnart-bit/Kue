@@ -30,12 +30,13 @@ object Relax {
         Sound("wind", "Wind", MoreIcons.WIND),
         Sound("fire", "Campfire", MoreIcons.FIRE),
         Sound("birds", "Birdsong", MoreIcons.BIRD),
+        Sound("forest", "Forest", MoreIcons.TREE, "Leaves in the breeze, birds now and then"),
         Sound("crickets", "Night crickets", MoreIcons.MOON),
-        Sound("fan", "Fan", MoreIcons.WIND),
+        Sound("fan", "Fan", MoreIcons.FAN),
         Sound("white", "White noise", MoreIcons.NOISE, "Bright, covers every sound"),
         Sound("pink", "Pink noise", MoreIcons.NOISE, "Softer, like steady rain"),
         Sound("brown", "Brown noise", MoreIcons.NOISE, "Deep and low, good for focus and sleep"),
-        Sound("bowls", "Singing bowls", MoreIcons.LOTUS),
+        Sound("bowls", "Singing bowls", MoreIcons.BOWL),
         Sound("delta", "Deep sleep tones", MoreIcons.HEADPHONES, "2 Hz beat, wear headphones"),
         Sound("theta", "Calm tones", MoreIcons.HEADPHONES, "6 Hz beat, wear headphones"),
         Sound("alpha", "Focus tones", MoreIcons.HEADPHONES, "10 Hz beat, wear headphones"),
@@ -54,7 +55,7 @@ object Relax {
         Mix("Rain on the window", "Steady rain", MoreIcons.RAIN, mapOf("rain" to 0.8f, "brown" to 0.25f)),
         Mix("Ocean at night", "Slow waves on the shore", MoreIcons.WAVES, mapOf("ocean" to 0.9f, "crickets" to 0.15f)),
         Mix("Thunderstorm", "Heavy rain, distant thunder", MoreIcons.RAIN, mapOf("storm" to 0.9f)),
-        Mix("Fan", "A steady fan's hum", MoreIcons.WIND, mapOf("fan" to 0.9f)),
+        Mix("Fan", "A steady fan's hum", MoreIcons.FAN, mapOf("fan" to 0.9f)),
         Mix("Brown noise", "Deep, even rumble", MoreIcons.NOISE, mapOf("brown" to 0.9f)),
         Mix("Deep sleep", "Slow tones under soft rain", MoreIcons.MOON, mapOf("delta" to 0.5f, "pink" to 0.25f)),
     )
@@ -72,10 +73,10 @@ object Relax {
         Mix("Focus tones", "10 Hz beat under soft noise", MoreIcons.HEADPHONES, mapOf("alpha" to 0.5f, "brown" to 0.3f)),
         Mix("Alert tones", "16 Hz beat under soft noise", MoreIcons.HEADPHONES, mapOf("beta" to 0.45f, "pink" to 0.25f)),
         Mix("White noise", "Covers chatter around you", MoreIcons.NOISE, mapOf("white" to 0.6f)),
-        Mix("Fan", "A steady hum", MoreIcons.WIND, mapOf("fan" to 0.9f)),
+        Mix("Fan", "A steady hum", MoreIcons.FAN, mapOf("fan" to 0.9f)),
     )
     val meditateMixes = listOf(
-        Mix("Singing bowls", "Slow, ringing bowls", MoreIcons.LOTUS, mapOf("bowls" to 0.8f)),
+        Mix("Singing bowls", "Slow, ringing bowls", MoreIcons.BOWL, mapOf("bowls" to 0.8f)),
         Mix("Calm tones", "6 Hz beat, soft noise", MoreIcons.HEADPHONES, mapOf("theta" to 0.5f, "pink" to 0.2f)),
         Mix("Stream", "Running water", MoreIcons.WAVES, mapOf("stream" to 0.7f)),
         Mix("Ocean", "Slow waves", MoreIcons.WAVES, mapOf("ocean" to 0.8f)),
@@ -350,6 +351,18 @@ object Relax {
                     }
                     at = t + rnd.nextInt(RATE / 2, RATE * 4)
                 }
+            }
+            "forest" -> {
+                // Leaves stirring in a light breeze (a higher, softer rustle than the wind), with birds now and then.
+                val bl = Band(2600.0, 0.9); val br = Band(2900.0, 0.9)
+                val ph = DoubleArray(4) { rnd.nextDouble() * 2 * PI }
+                for (i in 0 until n) {
+                    val g = 0.35 + 0.3 * lfo(i, 6, ph[0]) + 0.15 * lfo(i, 13, ph[1])
+                    val g2 = 0.35 + 0.3 * lfo(i, 7, ph[2]) + 0.15 * lfo(i, 11, ph[3])
+                    l[i] = (bl.run(nl.white()) * 0.55 * g + nl.pink() * 0.06).toFloat(); r[i] = (br.run(nr.white()) * 0.55 * g2 + nr.pink() * 0.06).toFloat()
+                }
+                val (bl2, br2) = layer("birds", n, Random(rnd.nextInt()))
+                for (i in 0 until n) { l[i] += bl2[i] * 0.45f; r[i] += br2[i] * 0.45f }
             }
             "crickets" -> {
                 for (i in 0 until n) { l[i] = (nl.pink() * 0.04).toFloat(); r[i] = (nr.pink() * 0.04).toFloat() }
