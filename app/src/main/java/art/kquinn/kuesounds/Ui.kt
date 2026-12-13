@@ -1428,9 +1428,9 @@ object Ui {
      * the home Wi-Fi; picked, the music moves there from where it had got to, and the same button lets it go again.
      */
     @Composable
-    private fun CastButton(size: Dp, round: Boolean = false) {
+    private fun CastButton(size: Dp, round: Boolean = false, plain: Boolean = false) {
         Box(
-            Modifier.size(size).clip(if (round) CircleShape else RoundedCornerShape(12.dp)).background(K.Panel),
+            Modifier.size(size).clip(if (round) CircleShape else RoundedCornerShape(12.dp)).then(if (plain) Modifier else Modifier.background(K.Panel)),
             contentAlignment = Alignment.Center,
         ) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (round) K.Soft else K.Ink) {
@@ -4095,7 +4095,9 @@ object Ui {
             else if (action.isNotEmpty() && songHere != null) SongBox(songHere, go, start = action) { action = "" }
             val songNow = !Playing.isPodcast && !Playing.isRadio && !Playing.isBook && !Playing.isRelax
             val soundOn = Sound.profile(Sound.kindOf(Playing.currentId)).let { it.eqOn || it.bass > 0 || it.surround > 0 || it.louder > 0 }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            // Books and episodes have no row here at all (Kevin, 13 December 2026, "very messy"): Cast went beside the
+            // sound drop-down in the player kit, so the picture gets the room.
+            if (!(Playing.isBook || Playing.isPodcast)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 val fav = Sync.isFavourite(Playing.currentId)
                 var adding by remember { mutableStateOf(false) }
                 if (adding) ListUi.AddBox("this song", listOf(Playing.currentId), onAdded = { say("Added to " + it) }) { adding = false }
@@ -4431,7 +4433,7 @@ object Ui {
     internal fun PlayTile(icon: String, value: String, label: String, lit: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
         Row(
             // No box (12 December 2026): the sign turns cyan when it is doing something.
-            modifier.height(62.dp).clip(RoundedCornerShape(14.dp))
+            modifier.height(52.dp).clip(RoundedCornerShape(14.dp))
                 .clickable(onClickLabel = label, onClick = onClick).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -4457,7 +4459,11 @@ object Ui {
         val p = Sound.profile(kind)
         val eqOn = p.eqOn || p.bass > 0 || p.surround > 0 || p.louder > 0 || p.voiceBoost > 0
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SoundPick(kind, p)
+            // Cast at the right of the sound line for books and episodes (their row above the picture is gone).
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                SoundPick(kind, p)
+                if (Playing.isBook || Playing.isPodcast) Box(Modifier.align(Alignment.CenterEnd)) { CastButton(44.dp, round = true, plain = true) }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val s = Playing.speed
                 PlayTile(MoreIcons.SPEED, (if (s % 1f == 0f) s.toInt().toString() else s.toString()) + "×", "Speed", s != 1f, Modifier.weight(1f)) { Playing.nextSpeed() }
@@ -4514,6 +4520,20 @@ object Ui {
                     Sound.change(kind) { it.copy(followKind = false, eqOn = true, parametric = false, preset = i) }; close()
                 }
             }
+        }
+    }
+
+    /** A drawn sign with a short word under it, no box: the podcast player's row of extras (13 December 2026). */
+    @Composable
+    internal fun MiniAction(icon: String?, glyph: Glyph?, word: String, lit: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+        Column(
+            modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = word, onClick = onClick).padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val c = if (lit) K.KueBlue else K.Accent
+            if (icon != null) KueSettings.Icon(icon, 24.dp, c, SongIcons.lineFor(icon, 2f)) else if (glyph != null) Sign(glyph, 24.dp, c)
+            Spacer(Modifier.height(4.dp))
+            Words(word, 12, K.Soft, centre = true)
         }
     }
 

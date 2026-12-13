@@ -49,6 +49,8 @@ import kotlinx.coroutines.delay
 
 /** Drawn icons for KueSounds' newer parts, in the same 24-square line style as KueSettings.Icons. */
 object MoreIcons {
+    /** Scissors, for making a clip (13 December 2026). */
+    const val SCISSORS = "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 7.6L20 18M8.1 16.4L20 6"
     /** A tree: round crown, trunk and two branches, for Forest (Kevin's mixer mock-up, 13 December 2026). */
     const val TREE = "M12 3.5a4.5 4.5 0 0 1 4.3 3.2A3.8 3.8 0 0 1 16 14H8a3.8 3.8 0 0 1-.3-7.3A4.5 4.5 0 0 1 12 3.5zM12 21v-9M12 16.5l-2.5-2.5M12 15l2.5-2.5M8.5 21h7"
     /** A desk fan: the round guard, three blades round the middle and its stand (mixer mock-up). */

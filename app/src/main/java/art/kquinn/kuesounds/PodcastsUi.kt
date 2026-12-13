@@ -640,7 +640,7 @@ object PodUi {
 
     @Composable
     fun Controls() {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Jump("−15") { Playing.skip(-15_000) }
                 Box(
@@ -671,11 +671,17 @@ object PodUi {
                 value = if (e == null) emptyList() else withContext(Dispatchers.IO) { Podcasts.wordsOf(e) }
             }
             var showing by remember { mutableStateOf("") }
-            if (chapters.isNotEmpty() || words.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (chapters.isNotEmpty()) Ui.PlayTile(MoreIcons.CHAPTERS, chapters.size.toString() + " chapters", "Chapters", false, Modifier.weight(1f)) { showing = "chapters" }
-                if (words.isNotEmpty()) Ui.PlayTile(MoreIcons.TEXT, "Words", "Transcript", false, Modifier.weight(1f)) { showing = "words" }
+            @Suppress("UNUSED_VARIABLE") val seenTags = Sync.entries
+            val tags = if (e != null) Tags.of("pod:" + e.id) else emptyList()
+            // The rest on one tidy line of signs with a word under each (Kevin, 13 December 2026: "very messy"): next
+            // episode, chapters and words when the show gives them, a clip, and tags.
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Ui.MiniAction(null, Glyph.NEXT, "Next", false, Modifier.weight(1f)) { Playing.next() }
+                if (chapters.isNotEmpty()) Ui.MiniAction(MoreIcons.CHAPTERS, null, "Chapters", false, Modifier.weight(1f)) { showing = "chapters" }
+                if (words.isNotEmpty()) Ui.MiniAction(MoreIcons.TEXT, null, "Words", false, Modifier.weight(1f)) { showing = "words" }
+                if (e != null) Ui.MiniAction(MoreIcons.SCISSORS, null, "Clip", false, Modifier.weight(1f)) { showing = "clip" }
+                if (e != null) Ui.MiniAction(KueSettings.Icons.PLAYLIST, null, if (tags.isEmpty()) "Tag" else "Tagged", tags.isNotEmpty(), Modifier.weight(1f)) { showing = "tags" }
             }
-            Ui.PlayTile(KueSettings.Icons.CHEVRON, "Next episode", "", false, Modifier.fillMaxWidth()) { Playing.next() }
             if (showing == "chapters") Ui.HoldBox("Chapters", e?.title.orEmpty(), { showing = "" }) {
                 for (c in chapters) Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = c.title) { Playing.seekTo(c.startMs); showing = "" }
@@ -687,15 +693,8 @@ object PodUi {
                 }
             }
             if (showing == "words") WordsBox(words, e?.title.orEmpty()) { showing = "" }
-            // Tags of your own on the episode (the spec's collections and tags).
+            // Tags of your own on the episode (the spec's collections and tags), and a clip of the last half minute.
             if (e != null) {
-                @Suppress("UNUSED_VARIABLE") val seenTags = Sync.entries
-                val tags = Tags.of("pod:" + e.id)
-                // A clip of the last half minute, to keep and share (the spec's "podcast clips"), beside the tags.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Ui.PlayTile(MoreIcons.TEXT, "Make a clip", "Clip", false, Modifier.weight(1f)) { showing = "clip" }
-                    Ui.PlayTile(KueSettings.Icons.PLAYLIST, if (tags.isEmpty()) "Tag" else tags.joinToString(", "), "Tags", tags.isNotEmpty(), Modifier.weight(1f)) { showing = "tags" }
-                }
                 if (showing == "tags") ExtrasUi.TagBox("pod:" + e.id, e.title) { showing = "" }
                 if (showing == "clip") ExtrasUi.ClipBox(e) { showing = "" }
             }
