@@ -32,6 +32,7 @@
         <package android:name="art.kquinn.kuebooks" />
         <package android:name="art.kquinn.kuemoney" />
         <package android:name="art.kquinn.kuetools" />
+        <package android:name="art.kquinn.kuego" />
         <!-- Health Connect itself (built into Android 14 on; an app before that). -->
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
