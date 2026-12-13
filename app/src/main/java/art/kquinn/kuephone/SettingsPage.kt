@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v31, 13 December 2026: where today's steps came from; v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -194,6 +194,18 @@ object SettingsPage {
                         // The card's panels, each its own switch, kept with this home screen (so each profile has its own).
                         KueSettings.Toggle("Time panel", "The time, date and next alarm.", KueCard.on("time"), look) { on -> Store.update { it.withPanel("time", on) } }
                         if (KueCard.SHOW_STEPS) KueSettings.Toggle("Health square", "Four readings beside the time, from Health Connect: the phone's own and, once its app shares with Health Connect, your watch's.", KueCard.on("health"), look) { on -> Store.update { it.withPanel("health", on) } }
+                        // Where today's steps came from, so the watch's sharing can be checked here (13 December 2026).
+                        if (KueCard.SHOW_STEPS && KueCard.on("health")) {
+                            val from by androidx.compose.runtime.produceState<List<String>?>(null, Nav.resumes) { value = Health.sources(context) }
+                            Words(
+                                when {
+                                    from == null -> "Steps today: Health Connect not allowed yet, so the phone counts them itself."
+                                    from.isEmpty() -> "Steps today: nothing in Health Connect yet, so the phone counts them itself. Your watch's app needs Health Connect sharing on."
+                                    else -> "Steps today come from: " + from.joinToString(", ")
+                                },
+                                13, K.Soft,
+                            )
+                        }
                         if (KueCard.SHOW_STEPS && KueCard.on("health")) for (k in Health.ALL) {
                             KueSettings.Toggle("  " + k.name, "", k.key in Phone.cardHealth, look) { on -> Phone.chooseHealth(k.key, on); if (on) Host.askSteps() }
                         }

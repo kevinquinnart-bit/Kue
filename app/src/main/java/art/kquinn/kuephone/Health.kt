@@ -20,12 +20,33 @@ import java.time.ZoneId
 import java.util.Locale
 
 /**
- * The health square in the Kue card (v1, 12 December 2026, 16:47: "where a watch is being used it should pull that data
+ * The health square in the Kue card (v2, 13 December 2026: the trainer for steps; which apps today's steps came from;
+ * v1, 12 December 2026, 16:47: "where a watch is being used it should pull that data
  * as well ... a group of 4 of the main icons in a square as default (user can pick)"). Everything is read from Health
  * Connect, where Android keeps what the phone and any watch's app write, so a watch shows here once its own app is set to
  * share with Health Connect. Four are shown; which four is picked in Settings › Kue card.
  */
 object Health {
+    /** A trainer, side on and tilted heel up, in lines (Kevin, 13 December 2026, 23:44, from his picture). */
+    const val TRAINER = "M3.84 12.03L5.38 6.67Q5.92 4.76 7.83 5.31Q8 7.98 10.05 8.01L11.73 6.05Q12.45 5.51 13.17 6.28L16.38 10.76Q20.4 13.04 19.41 16.5M3.15 11.83L19.59 16.55Q20.62 16.84 19.93 17.96Q19.19 19.24 17.8 18.84L3.96 14.87Q2.4 14.43 2.85 12.87ZM6.49 8.67L5.84 10.92M13.36 8.21L14.48 7.59M14.57 9.87L15.69 9.25M7.77 15.97L8.02 15.1M11.23 16.96L11.48 16.09M14.69 17.95L14.94 17.09"
+
+    /**
+     * The apps that have put today's steps into Health Connect, by name: a check Kevin can make himself that his watch's
+     * app is sharing (13 December 2026: "phone and watch disagree"). Empty when none have, null when not allowed.
+     */
+    suspend fun sources(context: Context): List<String>? {
+        if (!Steps.available(context)) return null
+        val client = runCatching { HealthConnectClient.getOrCreate(context) }.getOrNull() ?: return null
+        if (Steps.PERMISSION !in runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())) return null
+        val zone = ZoneId.systemDefault()
+        val midnight = LocalDate.now(zone).atStartOfDay(zone).toInstant()
+        val pkgs = runCatching {
+            client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(midnight, Instant.now()), pageSize = 500))
+                .records.map { it.metadata.dataOrigin.packageName }.distinct()
+        }.getOrDefault(emptyList())
+        return pkgs.map { p -> runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(p, 0)).toString() }.getOrDefault(p) }
+    }
+
     /** One reading: its name in Settings, its unit, its drawn icon (filled or in lines) and colour, and its permission. */
     class Kind(val key: String, val name: String, val unit: String, val icon: String, val filled: Boolean, val colour: Color, val permission: String)
 

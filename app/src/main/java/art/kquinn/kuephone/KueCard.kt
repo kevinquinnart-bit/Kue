@@ -87,7 +87,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v56, 13 December 2026, 18:56: more room above each row of apps for the badges; v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
+ * The Kue card (v57, 13 December 2026, 23:44: a tilted trainer for steps, drawn from Kevin's picture; v56, 13 December 2026, 18:56: more room above each row of apps for the badges; v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
  * being cut; v53, 13 December 2026, 17:08: the card fills down to the dock, the apps panel at its foot and the time
  * panel taking the rest of the height, its contents centred; v52, 13 December 2026, 16:04: more room above each row of apps for the badges now further out; v51, 13 December 2026, 00:45: the place name gets the room in the heading, not cut to "Wh…"; v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
  * room above and below; v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
@@ -416,7 +416,7 @@ object KueCard {
         // Centred in its quarter, clear of the lines either side.
         Row(modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Box(Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
-                if (k.key == "steps") WeatherPics.Foot(16.dp, k.colour) else KueSettings.Icon(k.icon, 15.dp, k.colour, 2.2f, filled = k.filled)
+                if (k.key == "steps") KueSettings.Icon(Health.TRAINER, 18.dp, k.colour, 1.9f) else KueSettings.Icon(k.icon, 15.dp, k.colour, 2.2f, filled = k.filled)
             }
             Spacer(Modifier.width(6.dp))
             Column {
