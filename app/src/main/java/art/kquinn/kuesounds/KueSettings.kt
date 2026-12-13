@@ -257,10 +257,19 @@ object KueSettings {
     /** The Kue apps, for "Your Kue apps". */
     data class KueApp(val name: String, val pkg: String, val download: String, val colour: Color, val logo: Int)
 
+    // Every Kue phone app (Kevin, 13 December 2026: "Only showing the initial 3 apps installed and not the rest").
     val apps = listOf(
         KueApp("KueTV", "art.kquinn.kuetv", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuetv/KueTV.apk", Color(0xFF1D9E75), R.drawable.kue_app_tv),
         KueApp("KueSounds", "art.kquinn.kuesounds", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuesounds/KueSounds.apk", Color(0xFFEF9F27), R.drawable.kue_app_sounds),
         KueApp("KueVault", "art.kquinn.kuevault", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuevault/KueVault.apk", Color(0xFF9B4DDB), R.drawable.kue_app_vault),
+        KueApp("KuePhotos", "art.kquinn.kuephotos", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuephotos/KuePhotos.apk", Color(0xFFE5527A), R.drawable.kue_app_photos),
+        KueApp("KuePhone", "art.kquinn.kuephone", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuephone/KuePhone.apk", Color(0xFF2F6FED), R.drawable.kue_app_phone),
+        KueApp("KueHome", "art.kquinn.kuehome", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuehome/KueHome.apk", Color(0xFF7CB342), R.drawable.kue_app_home),
+        KueApp("KueCar", "art.kquinn.kuecar", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuecar/KueCar.apk", Color(0xFF5C6BC0), R.drawable.kue_app_car),
+        KueApp("KueBooks", "art.kquinn.kuebooks", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuebooks/KueBooks.apk", Color(0xFFAD1457), R.drawable.kue_app_books),
+        KueApp("KueMoney", "art.kquinn.kuemoney", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuemoney/KueMoney.apk", Color(0xFF00897B), R.drawable.kue_app_money),
+        KueApp("KueHealth", "art.kquinn.kuehealth", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuehealth/KueHealth.apk", Color(0xFFE53935), R.drawable.kue_app_health),
+        KueApp("KueTools", "art.kquinn.kuetools", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuetools/KueTools.apk", Color(0xFF607D8B), R.drawable.kue_app_tools),
     )
 
     /** The eight groups' drawn icons, as lines on a 24 by 24 grid. Drawn for Kue, never stock icons. */
@@ -790,6 +799,13 @@ object KueSettings {
     @Composable
     fun Note(text: String, look: Look, lines: Int = 8) {
         Say(text, 14, look.soft(), look, lines = lines)
+    }
+
+    /** The line under "Your Kue apps": how many of the others are on this phone. */
+    fun appsLine(context: Context): String {
+        val others = apps.filter { it.pkg != context.packageName }
+        val on = others.count { context.packageManager.getLaunchIntentForPackage(it.pkg) != null }
+        return "$on of " + others.size + " on this phone"
     }
 
     /** Your Kue apps: the other Kue apps, Open when it is on this phone, Get when it is not. */
