@@ -1,4 +1,4 @@
-package art.kquinn.kuehealth
+package art.kquinn.kuetools
 
 // v1 (13 December 2026): the update offer drawn as KueSounds draws it, the same in every Kue phone app (Kevin, 13
 // December 2026: "change the update message here and in all the Kue apps to match the one in KueSounds").
@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /**
- * A newer KueHealth is ready: one rounded card under the page's title, the words on the left, Update in yellow with a ring
+ * A newer KueTools is ready: one rounded card under the page's title, the words on the left, Update in yellow with a ring
  * growing out of it until tapped, and a drawn cross for Not now. What happens after Update is said in the card itself.
  */
 @Composable
@@ -57,7 +57,7 @@ internal fun UpdateOffer(modifier: Modifier = Modifier) {
         Words(
             if (updating.isNotEmpty()) updating
             else if (reopenNote.isNotEmpty()) reopenNote
-            else "KueHealth " + offer.name + " is ready." + if (quietNow) " Update now, or it goes on when you leave KueHealth." else "",
+            else "KueTools " + offer.name + " is ready." + if (quietNow) " Update now, or it goes on when you leave KueTools." else "",
             15, modifier = Modifier.weight(1f),
         )
         if (updating.isEmpty()) {
@@ -65,10 +65,10 @@ internal fun UpdateOffer(modifier: Modifier = Modifier) {
                 if (!Updates.mayInstall(context)) {
                     Updates.openInstallPermission(context)
                 } else if (!Updates.mayReopen(context) && !Updates.askedReopen(context)) {
-                    // Once: Android's switch that lets KueHealth open itself again after the update. Turned down, the
+                    // Once: Android's switch that lets KueTools open itself again after the update. Turned down, the
                     // update still goes on next tap, with a notice to open it.
                     Updates.markAskedReopen(context)
-                    reopenNote = "Turn on \"Allow display over other apps\" so KueHealth opens again by itself after updating, then come back and tap Update."
+                    reopenNote = "Turn on \"Allow display over other apps\" so KueTools opens again by itself after updating, then come back and tap Update."
                     Updates.openReopenPermission(context)
                 } else {
                     updating = "Putting version " + offer.name + " on…"

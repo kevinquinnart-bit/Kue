@@ -1,4 +1,4 @@
-package art.kquinn.kuehealth
+package art.kquinn.kuetools
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -21,16 +21,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-// v0.1 (13 December 2026): the first KueHealth.
+// v0.1 (13 December 2026): the first KueTools.
 
 /** Settings: the same eight groups in the same order as every Kue app. */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
         KueSettings.Place("account", "Account", null, "No account needed"),
-        KueSettings.Place("app", "KueHealth", "Goals", "Steps a day"),
-        KueSettings.Place("app", "KueHealth", "Goals", "Sleep a night"),
-        KueSettings.Place("app", "KueHealth", "Health Connect", "Open Health Connect"),
+        KueSettings.Place("app", "KueTools", "Screen", "Keep the screen on in a tool"),
+        KueSettings.Place("app", "KueTools", "Sound meter", "Move the reading up or down"),
+        KueSettings.Place("app", "KueTools", "Calculator", "Clear past sums"),
         KueSettings.Place("look", "Look and feel", null, "Text size"),
         KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
         KueSettings.Place("notices", "Notifications", null, "Notices"),
@@ -72,24 +72,22 @@ object SettingsPage {
 
                 // 1. Account: nothing to sign in to.
                 KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", "No account needed", open == "account", look, { toggle("account") }) {
-                    KueSettings.Note("KueHealth needs no account. It reads Health Connect on this phone and sends nothing anywhere.", look)
+                    KueSettings.Note("KueTools needs no account and sends nothing anywhere.", look)
                 }
 
-                // 2. KueHealth itself.
-                KueSettings.Group(KueSettings.Icons.APP, "KueHealth", Sums.count(Health.stepGoal) + " steps · " + Sums.hours(Health.sleepGoal) + " sleep", open == "app", look, { toggle("app") }) {
-                    KueSettings.Section("Goals", sectionOpen("app|Goals"), look, { flip("app|Goals") }) {
-                        Words("Steps a day", 14, K.Soft)
+                // 2. KueTools itself. Every automatic rule is one switch for the whole app, on to start (Kevin, 12 December 2026).
+                KueSettings.Group(KueSettings.Icons.APP, "KueTools", Tools.all.size.toString() + " tools", open == "app", look, { toggle("app") }) {
+                    KueSettings.Section("Screen", sectionOpen("app|Screen"), look, { flip("app|Screen") }) {
+                        KueSettings.Toggle("Keep the screen on in a tool", "So a level, meter or compass doesn't go dark while you use it.", Tools.awake, look) { Tools.chooseAwake(it) }
+                    }
+                    KueSettings.Section("Sound meter", sectionOpen("app|Sound meter"), look, { flip("app|Sound meter") }, note = (if (Tools.soundAdjust > 0) "+" else "") + Tools.soundAdjust + " dB") {
+                        KueSettings.Note("Move the reading up or down to match a proper sound meter.", look)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (n in listOf(5000L, 6000L, 8000L, 10000L, 12000L)) KueSettings.SubChip(Sums.count(n), Health.stepGoal == n, look) { Health.chooseStepGoal(n) }
-                        }
-                        Words("Sleep a night", 14, K.Soft)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (n in listOf(390L, 420L, 450L, 480L, 510L)) KueSettings.SubChip(Sums.hours(n), Health.sleepGoal == n, look) { Health.chooseSleepGoal(n) }
+                            for (d in listOf(-10, -6, -4, -2, 0, 2, 4, 6, 10)) KueSettings.SubChip((if (d > 0) "+" else "") + d, Tools.soundAdjust == d, look) { Tools.chooseSoundAdjust(d) }
                         }
                     }
-                    KueSettings.Section("Health Connect", sectionOpen("app|Health Connect"), look, { flip("app|Health Connect") }) {
-                        KueSettings.Note("Health Connect is Android's own store for health readings. Your watch's app shares into it; KueHealth only reads.", look)
-                        Button("Open Health Connect", icon = KueSettings.Icons.OPEN) { Health.openSettings(context) }
+                    KueSettings.Section("Calculator", sectionOpen("app|Calculator"), look, { flip("app|Calculator") }) {
+                        Button("Clear past sums", icon = KueSettings.Icons.BIN) { Tools.forgetHistory(); Tools.told = "Past sums cleared." }
                     }
                 }
 
@@ -107,7 +105,7 @@ object SettingsPage {
                 val allowed = android.os.Build.VERSION.SDK_INT < 33 ||
                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Notices: " + if (allowed) "on" else "off", open == "notices", look, { toggle("notices") }) {
-                    KueSettings.Toggle("Notices", "When a new KueHealth is on.", allowed, look) {
+                    KueSettings.Toggle("Notices", "When a new KueTools is on.", allowed, look) {
                         runCatching {
                             context.startActivity(
                                 android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -120,12 +118,12 @@ object SettingsPage {
 
                 // 5. Backup and sync
                 KueSettings.Group(KueSettings.Icons.BACKUP, "Backup and sync", "Kept by Android's own backup", open == "backup", look, { toggle("backup") }) {
-                    KueSettings.Note("Android's own backup keeps these settings and brings them back on a new phone. Your health readings stay in Health Connect.", look)
+                    KueSettings.Note("Android's own backup keeps these settings and the calculator's past sums, and brings them back on a new phone.", look)
                 }
 
                 // 6. Privacy and storage
                 KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Nothing leaves this phone", open == "privacy", look, { toggle("privacy") }) {
-                    KueSettings.Note("There is no KueHealth server. Your health readings never leave this phone. KueHealth only checks for a newer KueHealth.", look)
+                    KueSettings.Note("There is no KueTools server. The sound meter listens only while it is open and records nothing. KueTools only checks for a newer KueTools.", look)
                     Button("Device permissions") { KueSettings.openPermissions(context) }
                 }
 
@@ -139,18 +137,18 @@ object SettingsPage {
                     KueSettings.Section("Version and updates", sectionOpen("help|Version and updates"), look, { flip("help|Version and updates") }) {
                         KueSettings.Fact("Version", BuildConfig.VERSION_NAME, look)
                         if (!BuildConfig.STORE) Button("Check for updates") {
-                            scope.launch { Health.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
+                            scope.launch { Tools.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
                         }
                         if (!BuildConfig.STORE) {
-                            KueSettings.Note("New versions are found each time KueHealth opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
+                            KueSettings.Note("New versions are found each time KueTools opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
                             if (!Updates.mayReopen(context)) Button("Open again by itself after updating") { Updates.openReopenPermission(context) }
                         }
                     }
                     KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
                         Button("Copy report for Claude") {
                             val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KueHealth report", Report.text(context)))
-                            Health.told = "Report copied. Paste it into the chat."
+                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KueTools report", Report.text(context)))
+                            Tools.told = "Report copied. Paste it into the chat."
                         }
                     }
                 }

@@ -1,6 +1,6 @@
-package art.kquinn.kuehealth
+package art.kquinn.kuetools
 
-// v0.1 (13 December 2026): the first KueHealth.
+// v0.1 (13 December 2026): the first KueTools.
 
 import android.content.Context
 import java.io.File
@@ -9,8 +9,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings: which apps share with
- * Health Connect and anything that went wrong. No health readings go in it.
+ * What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings: anything that went
+ * wrong. No sums or sounds go in it.
  */
 object Report {
     private val lines = ArrayList<String>()
@@ -33,9 +33,9 @@ object Report {
     }
 
     fun text(context: Context): String = synchronized(lines) {
-        "KueHealth " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n" +
+        "KueTools " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n" +
             "Android " + android.os.Build.VERSION.RELEASE + " · " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\n" +
-            "Health Connect: " + Health.state.ifEmpty { "not checked" } + "\n\n" +
+            "Screen stays on: " + (if (Tools.awake) "yes" else "no") + " · sound meter adjust " + Tools.soundAdjust + " dB\n\n" +
             lines.takeLast(200).joinToString("\n")
     }
 }

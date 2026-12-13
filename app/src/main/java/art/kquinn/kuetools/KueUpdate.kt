@@ -1,4 +1,4 @@
-package art.kquinn.kuehealth
+package art.kquinn.kuetools
 
 import android.content.Context
 import android.content.Intent

@@ -1,6 +1,6 @@
-package art.kquinn.kuehealth
+package art.kquinn.kuetools
 
-// v0.1 (13 December 2026): the first KueHealth. No box buttons on a phone (Kevin, 12 December 2026).
+// v0.1 (13 December 2026): the first KueTools. No box buttons on a phone (Kevin, 12 December 2026).
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.draggable
@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** KueHealth's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/** KueTools's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
 object K {
     val Page = Color(0xFF0E1626)
     val Panel = Color(0xFF16213A)
@@ -66,7 +66,7 @@ object K {
     /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
     val KueBlue = Color(0xFF5CCEFF)
     val Dark = Color(0xFF111111)
-    /** The name, KueHealth, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
+    /** The name, KueTools, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
     val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
     val Poppins = FontFamily(
         Font(R.font.poppins_regular, FontWeight.Normal),
@@ -80,13 +80,19 @@ object K {
     )
 }
 
-/** KueHealth's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
-object HealthIcons {
-    const val HEART = "M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20zM4.5 12h3.5l1.5-2.5 2.5 5 1.5-2.5h6"
-    const val STEPS = "M8 3.5c1.7 0 2.5 1.8 2.5 4s-.8 4.5-2.5 4.5S5.5 9.7 5.5 7.5 6.3 3.5 8 3.5zM6 14.5h4l-.3 2.2a1.8 1.8 0 0 1-3.4 0zM16 8.5c1.7 0 2.5 1.8 2.5 4s-.8 4.5-2.5 4.5-2.5-2.3-2.5-4.5.8-4 2.5-4zM14 19.5h4"
-    const val MOON = "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"
-    const val CHART = "M4 20h16M7 16.5V11M12 16.5V6M17 16.5v-8"
-    const val WATCH = "M8 6.5h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 16V8A1.5 1.5 0 0 1 8 6.5zM9 6.5l.5-3h5l.5 3M9 17.5l.5 3h5l.5-3M12 9.5V12l1.5 1.5"
+/** KueTools's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
+object ToolIcons {
+    const val CALC = "M6.5 3h11A1.5 1.5 0 0 1 19 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3zM8 6.5h8v3H8zM8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01"
+    const val LEVEL = "M3 9h18v6H3zM10 9v6M14 9v6M12 12h.01"
+    const val SOUND = "M4 12h1.5M7 9v6M10 6v12M13 8.5v7M16 4.5v15M19 10v4M21 12h.01"
+    const val COMPASS = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z"
+    const val TORCH = "M8 3h8v4l-2 3v10.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7zM8 7h8M12 13v2"
+    const val CONVERT = "M4 8h13l-3-3M20 16H7l3 3"
+    const val RULER = "M7 3h5v18H7zM7 6.5h2.5M7 10h3.5M7 13.5h2.5M7 17h3.5"
+    const val BACKSPACE = "M9 5.5h10.5A1.5 1.5 0 0 1 21 7v10a1.5 1.5 0 0 1-1.5 1.5H9L3 12zM12 9.5l5 5M17 9.5l-5 5"
+    const val REFRESH = "M19 12a7 7 0 1 1-2.05-4.95M19 4.5v3.5h-3.5"
+    const val SOS = "M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"
+    const val SCREEN = "M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM11 18h2"
 }
 
 /** Words, never cut short with "…" (every Kue app). */
@@ -162,7 +168,7 @@ internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable
     }
 }
 
-/** The top of every main page: the Kue K and KueHealth (home), then the gear. */
+/** The top of every main page: the Kue K and KueTools (home), then the gear. */
 @Composable
 internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
@@ -170,7 +176,7 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
             Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Health") } },
+                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Tools") } },
                 color = K.Ink, fontSize = 20.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold,
             )
         }
@@ -180,16 +186,17 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
 
 /** The pages, as a person moves between them. */
 sealed class Screen {
-    data object Today : Screen()
+    data object Hub : Screen()
     data object Settings : Screen()
+    data class Tool(val key: String) : Screen()
 }
 
 object Ui {
     @Composable
     fun App() {
-        var screen by remember { mutableStateOf<Screen>(Screen.Today) }
-        LaunchedEffect(Health.told) { if (Health.told.isNotEmpty()) { delay(3500); Health.told = "" } }
-        BackHandler(enabled = screen != Screen.Today) { screen = Screen.Today }
+        var screen by remember { mutableStateOf<Screen>(Screen.Hub) }
+        LaunchedEffect(Tools.told) { if (Tools.told.isNotEmpty()) { delay(3500); Tools.told = "" } }
+        BackHandler(enabled = screen != Screen.Hub) { screen = Screen.Hub }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = androidx.compose.ui.platform.LocalDensity.current
@@ -199,13 +206,23 @@ object Ui {
             Box(Modifier.fillMaxSize().background(K.Page)) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Box(Modifier.weight(1f)) {
-                        when (screen) {
-                            Screen.Today -> TodayPage.Show(onSettings = { screen = Screen.Settings })
-                            Screen.Settings -> SettingsPage.Show(onBack = { screen = Screen.Today })
+                        val home = { screen = Screen.Hub }
+                        when (val s = screen) {
+                            Screen.Hub -> HubPage.Show(onSettings = { screen = Screen.Settings }, onOpen = { screen = Screen.Tool(it) })
+                            Screen.Settings -> SettingsPage.Show(onBack = home)
+                            is Screen.Tool -> when (s.key) {
+                                "calc" -> CalcPage.Show(home)
+                                "level" -> LevelPage.Show(home)
+                                "sound" -> SoundPage.Show(home)
+                                "compass" -> CompassPage.Show(home)
+                                "torch" -> TorchPage.Show(home)
+                                "convert" -> ConvertPage.Show(home)
+                                else -> RulerPage.Show(home)
+                            }
                         }
                     }
-                    if (Health.told.isNotEmpty()) {
-                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Health.told, 14) }
+                    if (Tools.told.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Tools.told, 14) }
                     }
                     if (Updates.doing.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Updates.doing, 14) }
