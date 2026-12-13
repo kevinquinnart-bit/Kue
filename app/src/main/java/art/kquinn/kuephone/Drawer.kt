@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * All apps (v12, 12 December 2026, 17:23: five across ("x5 icons"); v11, 12 December 2026: as many across as fit the icon size with room between, never squeezed; v10, 12 December 2026: no boxes round rows; v9, 11 December 2026: search box stays in view with the keyboard up; v8 drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
+ * All apps (v13, 13 December 2026, 00:27: opened from the card's Search it is a web and AI search first; v12, 12 December 2026, 17:23: five across ("x5 icons"); v11, 12 December 2026: as many across as fit the icon size with room between, never squeezed; v10, 12 December 2026: no boxes round rows; v9, 11 December 2026: search box stays in view with the keyboard up; v8 drag a whole group out as a folder; v7 sorting reads what each app can do): rises from the bottom over the home screen. A search box at the top that also finds
  * contacts (Call, Text) and answers sums; the keyboard's Go opens the first match. The most used apps in a row, then
  * every app A to Z under its letter with a letter bar to jump, or grouped into the same kinds as the folders. Pull down
  * at the top to close. Hold an app for its menu, or hold and drag it out onto the home screen.
@@ -70,6 +70,9 @@ import kotlinx.coroutines.launch
 object Drawer {
     /** Opened by a swipe down set to search: the keyboard comes up at once. */
     var searchFirst by mutableStateOf(false)
+    /** Opened from the Kue card's Search: the web and AI apps come first, and Go searches the web (Kevin, 13 December
+     * 2026, 00:27: "it should be more of a net or AI search"). */
+    var webFirst by mutableStateOf(false)
 
     private sealed class Entry {
         data class Letter(val letter: String) : Entry()
@@ -99,7 +102,7 @@ object Drawer {
         LaunchedEffect(draggingOut) { if (draggingOut) { keyboard?.hide(); focus.clearFocus() } }
         LaunchedEffect(open) {
             if (open && (Phone.keyboardFirst || searchFirst)) runCatching { asks.requestFocus() }
-            if (!open) { query = ""; searchFirst = false; focus.clearFocus() }
+            if (!open) { query = ""; searchFirst = false; webFirst = false; focus.clearFocus() }
         }
         Box(
             Modifier.fillMaxSize().graphicsLayer {
@@ -183,7 +186,7 @@ object Drawer {
                         KueSettings.Icon(KueSettings.Icons.SEARCH, 20.dp, K.Soft)
                         Spacer(Modifier.width(10.dp))
                         Box(Modifier.weight(1f)) {
-                            if (query.isEmpty()) Words("Search " + visible.size + " apps", 15, K.Soft)
+                            if (query.isEmpty()) Words(if (webFirst) "Search the web or ask AI" else "Search " + visible.size + " apps", 15, K.Soft)
                             BasicTextField(
                                 value = query,
                                 onValueChange = { query = it },
@@ -193,7 +196,8 @@ object Drawer {
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Go),
                                 keyboardActions = KeyboardActions(onGo = {
                                     val first = results.firstOrNull()
-                                    if (first != null) Apps.open(context, first.key) else if (typed.isNotEmpty()) Search.web(context, typed)
+                                    if (webFirst) { if (typed.isNotEmpty()) Search.web(context, typed) }
+                                    else if (first != null) Apps.open(context, first.key) else if (typed.isNotEmpty()) Search.web(context, typed)
                                     close()
                                 }),
                                 modifier = Modifier.fillMaxWidth().focusRequester(asks),
@@ -231,6 +235,26 @@ object Drawer {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (typed.isNotEmpty()) {
+                            // From the card's Search: the web and the AI apps first, then the suggestions, then the rest.
+                            if (webFirst) {
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "webtop") {
+                                    DoRow(KueSettings.Icons.WEB, "Search " + Search.ENGINES[Phone.searchEngine].first + " for \"$typed\"", K.KueBlue) { Search.web(context, typed); close() }
+                                }
+                                for ((pkg, name, key) in Search.aiApps()) item(span = { GridItemSpan(maxLineSpan) }, key = "ai$pkg") {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp))
+                                            .clickable(role = Role.Button) { Search.ask(context, pkg, typed); close() }.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        AppIcon(key, 26.dp)
+                                        Spacer(Modifier.width(12.dp))
+                                        Words("Ask $name: \"$typed\"", 15, modifier = Modifier.weight(1f))
+                                    }
+                                }
+                                for (sug in suggested) item(span = { GridItemSpan(maxLineSpan) }, key = "ts" + sug) {
+                                    DoRow(KueSettings.Icons.SEARCH, sug, K.Soft) { Search.web(context, sug); close() }
+                                }
+                            }
                             act?.let { a ->
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "act") {
                                     DoRow(PhoneIcons.GESTURE, Ask.describe(a), K.Accent) { doIt(context, a, close) }
@@ -313,7 +337,7 @@ object Drawer {
                                     close()
                                 }
                             }
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "web") {
+                            if (!webFirst) item(span = { GridItemSpan(maxLineSpan) }, key = "web") {
                                 Row(
                                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp))
                                         .clickable(role = Role.Button) { Search.web(context, typed); close() }.padding(14.dp),
@@ -324,7 +348,7 @@ object Drawer {
                                     Words("Search " + Search.ENGINES[Phone.searchEngine].first + " for \"$typed\"", 15, modifier = Modifier.weight(1f))
                                 }
                             }
-                            for (sug in suggested) item(span = { GridItemSpan(maxLineSpan) }, key = "s" + sug) {
+                            if (!webFirst) for (sug in suggested) item(span = { GridItemSpan(maxLineSpan) }, key = "s" + sug) {
                                 Row(
                                     Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp))
                                         .clickable(role = Role.Button) { Search.web(context, sug); close() }.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -336,7 +360,7 @@ object Drawer {
                                     IconButton(PhoneIcons.UP, "Put in the search box") { query = sug }
                                 }
                             }
-                            if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "none") {
+                            if (results.isEmpty() && !webFirst) item(span = { GridItemSpan(maxLineSpan) }, key = "none") {
                                 Words("No app called that.", 14, K.Soft, modifier = Modifier.padding(16.dp))
                             }
                         } else {

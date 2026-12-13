@@ -85,7 +85,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v47, 13 December 2026, 00:17: the weather and agenda panels become one Diary panel (each day's weather
+ * The Kue card (v48, 13 December 2026, 00:27: Search opens a web and AI search first; v47, 13 December 2026, 00:17: the weather and agenda panels become one Diary panel (each day's weather
  * and appointments, tap a day to see it), with search and the camera on their own labelled line under it; v46, 12 December 2026, 23:38: a row of apps slides along while something is dragged near its ends, so
  * it can go first or last; v45, 12 December 2026, 23:21: each panel its own switch, kept with the home screen (so per profile);
  * the quick-dial panel for the Simple profile; the clock bigger when the health square is off; v44, 12 December 2026, 23:15: the rows of apps in a panel with the same edge as the three above, and
@@ -699,7 +699,7 @@ object KueCard {
                         // Search and the camera on their own line, named and in Kue yellow, so they are seen (Kevin, 13
                         // December 2026, 00:15: "you'd totally miss the camera link").
                         if (fill && Home.searchInCard) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            LineAction(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Nav.drawer = true }
+                            LineAction(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Drawer.webFirst = true; Nav.drawer = true }
                             LineAction(CAMERA, "Camera") { openCamera(context) }
                         }
                     }

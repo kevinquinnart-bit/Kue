@@ -12,7 +12,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Web search (v1, 10 December 2026, from Kevin's Microsoft Launcher search settings): the search engine, the browser
+ * Web search (v2, 13 December 2026: a question handed to an AI app on the phone; v1, 10 December 2026, from Kevin's Microsoft Launcher search settings): the search engine, the browser
  * searches open in, suggestions as you type, and recent searches.
  */
 object Search {
@@ -37,6 +37,27 @@ object Search {
         if (runCatching { context.startActivity(i) }.isFailure) {
             runCatching { context.startActivity(i.setPackage(null)) }.onFailure { Report.note("web search: " + it.message) }
         }
+    }
+
+    /** The AI apps a question can be handed to, as Kevin has on his phone: free, as each is his own app. */
+    val AI = listOf(
+        "com.anthropic.claude" to "Claude", "com.openai.chatgpt" to "ChatGPT", "com.google.android.apps.bard" to "Gemini",
+        "ai.perplexity.app.android" to "Perplexity", "com.microsoft.copilot" to "Copilot",
+    )
+
+    /** The AI apps on this phone, with their keys (for their icons). */
+    fun aiApps(): List<Triple<String, String, String>> = AI.mapNotNull { (pkg, name) -> Apps.all.firstOrNull { it.pkg == pkg }?.let { Triple(pkg, name, it.key) } }
+
+    /** Hands [text] to the AI app [pkg] as a new question; if it won't take it, opens the app with the question copied. */
+    fun ask(context: Context, pkg: String, text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        Phone.searched(t)
+        val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(i) }.isSuccess) return
+        context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Question", t))
+        runCatching { context.packageManager.getLaunchIntentForPackage(pkg)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        Ui.say("Question copied: paste it in")
     }
 
     /** Up to five suggestions for what has been typed (DuckDuckGo's, which keep no record of who asked). Off the main thread. */
