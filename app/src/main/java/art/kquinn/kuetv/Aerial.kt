@@ -35,10 +35,15 @@ object Aerial {
         if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_LIVE_TV)) return null
         val tim = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager ?: return null
         val inputs = runCatching { tim.tvInputList }.getOrDefault(emptyList())
-        // The TV maker's own tuner, not one an app (ITVX, Pluto TV) has added for its internet channels.
-        val tuners = inputs.filter { it.type == TvInputInfo.TYPE_TUNER && !it.isPassthroughInput }
-        return tuners.firstOrNull { isSystem(it) } ?: tuners.firstOrNull { it.serviceInfo.packageName.startsWith("com.amazon") }
+        // The TV maker's own tuner, not one an app (ITVX, Pluto TV) has added for its internet channels, and not one
+        // of Amazon's own that isn't an aerial (13 December 2026: on a Fire TV Stick, "News by Fire TV" was taken for
+        // the aerial, so the aerial list showed and channel 106 opened Amazon's app channels).
+        val tuners = inputs.filter { it.type == TvInputInfo.TYPE_TUNER && !it.isPassthroughInput && !notAerial(it.serviceInfo.packageName) }
+        return tuners.firstOrNull { it.id.contains("/HW") } ?: tuners.firstOrNull { isSystem(it) } ?: tuners.firstOrNull { it.serviceInfo.packageName.startsWith("com.amazon") }
     }
+
+    /** Amazon's own inputs that say "tuner" but carry no aerial: news, a set-top box over HDMI, Prime, Recast. */
+    internal fun notAerial(pkg: String): Boolean = pkg in setOf("com.amazon.hedwig", "com.amazon.tv.devicecontrol", "com.amazon.firebat", "com.amazon.franktvinput")
 
     private fun isSystem(info: TvInputInfo): Boolean =
         (info.serviceInfo.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0

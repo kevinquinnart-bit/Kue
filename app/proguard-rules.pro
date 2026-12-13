@@ -19,3 +19,7 @@
 
 # Classes the libraries only mention, never needed on the TV.
 -dontwarn **
+
+# The phone talking to the TV over ADB debugging (TvStart).
+-keep class dadb.** { *; }
+-dontwarn dadb.**

@@ -1,0 +1,74 @@
+package art.kquinn.kuetv
+
+// v1 (13 December 2026, Kevin: "The app should auto start if selected in app", on his second TV, a Fire TV Stick).
+
+import android.content.Context
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+/**
+ * Making a TV open KueTV when it comes on, and on the Home button, from KueTV on the phone.
+ *
+ * A Fire TV (and many Android TVs) won't let an app switch this on by itself, and its own settings don't list it: it
+ * is switched on once from another device over the TV's "ADB debugging" (how Kevin's first TV was set up, from the
+ * laptop). The phone does that here, over the Wi-Fi: it turns on KueTV's Home button watcher and gives KueTV leave to
+ * switch the watcher back on after each update. The TV asks once whether to trust this phone.
+ */
+object TvStart {
+    const val WATCHER = "art.kquinn.kuetv/art.kquinn.kuetv.HomeGuard"
+    private const val ADB_PORT = 5555
+
+    /** The commands that turn it on, given what the TV has on now ("null" or "a:b"). Plain Kotlin, so it can be checked. */
+    fun commands(now: String): List<String> {
+        val others = now.trim().takeUnless { it == "null" }.orEmpty().split(':').filter { it.isNotBlank() && !it.equals(WATCHER, ignoreCase = true) }
+        return listOf(
+            "pm grant art.kquinn.kuetv android.permission.WRITE_SECURE_SETTINGS",
+            "appops set art.kquinn.kuetv GET_USAGE_STATS allow",
+            "settings put secure enabled_accessibility_services " + (others + WATCHER).joinToString(":"),
+            "settings put secure accessibility_enabled 1",
+        )
+    }
+
+    /** From the phone: does it. [say] tells the viewer what to do on the TV meanwhile. The answer is the outcome. Off the screen's thread. */
+    fun fromPhone(context: Context, say: (String) -> Unit): String {
+        val mine = PhoneSetup.localAddress() ?: return "Your phone isn't on Wi-Fi."
+        say("Finding the TV…")
+        val tv = TvRemote.findTv(context, mine) ?: return "No TV found. Open KueTV on the TV, then try again."
+        val dir = File(context.filesDir, "tv-key").apply { mkdirs() }
+        val private = File(dir, "adbkey")
+        val public = File(dir, "adbkey.pub")
+        if (!private.exists() || !public.exists()) runCatching { dadb.AdbKeyPair.generate(private, public) }
+            .onFailure { Report.note("TV start", "couldn't make the phone's key: " + it.message); return "The phone couldn't get ready. Try again." }
+        val keys = runCatching { dadb.AdbKeyPair.read(private, public) }.getOrElse { return "The phone couldn't get ready. Try again." }
+        say("On the TV: tick \"Always allow\", then OK.")
+        val pool = Executors.newSingleThreadExecutor()
+        val job = pool.submit<Boolean> {
+            dadb.Dadb.create(tv, ADB_PORT, keys).use { d ->
+                val now = d.shell("settings get secure enabled_accessibility_services").output
+                for (c in commands(now)) {
+                    val r = d.shell(c)
+                    Report.note("TV start", c.substringBefore(' ', c) + " " + c.split(' ').getOrNull(1).orEmpty() + ": " + (if (r.exitCode == 0) "done" else "refused (" + r.allOutput.trim().take(80) + ")"))
+                }
+                d.shell("settings get secure enabled_accessibility_services").output.contains(WATCHER, ignoreCase = true)
+            }
+        }
+        return try {
+            if (job.get(120, TimeUnit.SECONDS)) {
+                Report.note("TV start", "on, on the TV at " + tv)
+                "Done. The TV now opens KueTV when it comes on and on the Home button."
+            } else "The TV said no. Try again."
+        } catch (e: TimeoutException) {
+            job.cancel(true)
+            "Nothing was accepted on the TV in time. Try again and pick OK on the TV."
+        } catch (e: Exception) {
+            val why = (e.cause ?: e).let { it.javaClass.simpleName + ": " + it.message }
+            Report.note("TV start", "couldn't reach the TV's ADB debugging: $why")
+            "The TV said no. On the TV turn on Settings › My Fire TV › Developer options › ADB debugging, then try again. " +
+                "(No Developer options? Settings › My Fire TV › About: press OK on the TV's name 7 times.)"
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+}

@@ -2640,6 +2640,24 @@ private fun MainScreen(
                                     }
                                 }
                             }, look = Look.OTHER, below = "The TV with KueTV on this Wi-Fi goes to standby")
+                            // The TV opening KueTV when it comes on (Kevin, 13 December 2026), switched on from here.
+                            var starting by remember { mutableStateOf("") }
+                            FocusRow(starting.ifEmpty { "Make the TV open KueTV" }, {
+                                if (starting.isEmpty()) {
+                                    starting = "Finding the TV…"
+                                    scope.launch {
+                                        val said = withContext(Dispatchers.IO) { TvStart.fromPhone(context) { step -> scope.launch { starting = step } } }
+                                        starting = ""
+                                        kueToast(context, said)
+                                    }
+                                }
+                            }, look = Look.OTHER, below = "When the TV comes on, and on its Home button. KueTV open on the TV, same Wi-Fi")
+                        } else {
+                            // On the TV: whether it opens KueTV when it comes on, and how to switch it on.
+                            val homeOn = remember { Launcher.isHome(context) }
+                            FocusRow(if (homeOn) "Opens with the TV: on" else "Opens with the TV: off", {
+                                if (!homeOn) kueToast(context, "Switch it on from KueTV on your phone: Settings › Make the TV open KueTV.")
+                            }, look = Look.OTHER, below = if (homeOn) "KueTV opens when the TV comes on and on the Home button" else "Switch it on from KueTV on your phone: Settings › Make the TV open KueTV")
                         }
                         // Search all settings (Kevin, 25 November 2026): type a word, and every setting it is in is listed with
                         // where it lives; OK goes straight there, with its section open.

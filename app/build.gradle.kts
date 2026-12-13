@@ -99,6 +99,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.5.0")
     implementation("com.google.code.gson:gson:2.13.1")
+    // The phone switching on "open KueTV with the TV" over the TV's ADB debugging (TvStart, 13 December 2026).
+    implementation("dev.mobile:dadb:1.2.10")
     implementation("io.coil-kt.coil3:coil-compose:3.6.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.0")
     // The torrent engine, and its machinery for the two kinds of chip in Fire TVs, Android TVs and phones.

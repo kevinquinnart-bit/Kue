@@ -116,7 +116,7 @@ object TvRemote {
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("tv-remote", Context.MODE_PRIVATE)
 
     /** From the phone: the TV with KueTV on this Wi-Fi (the one found last time first), or null. Off the screen's thread. */
-    private fun findTv(context: Context, mine: String): String? {
+    internal fun findTv(context: Context, mine: String): String? {
         val known = prefs(context).getString("tv", "").orEmpty()
         if (known.isNotEmpty() && SetUpTaker.ask(known, PORT, "/hello", 1_500)?.second == HELLO) return known
         val tv = SetUpTaker.find(mine, PORT, HELLO).firstOrNull { it != mine } ?: return null
