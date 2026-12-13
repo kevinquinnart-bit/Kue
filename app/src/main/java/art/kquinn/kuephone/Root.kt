@@ -108,7 +108,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v25, 13 December 2026: folder pictures show on the Light theme; v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -781,7 +781,8 @@ fun FolderIcon(folder: FolderItem, size: androidx.compose.ui.unit.Dp) {
         val iconShape = IconLook.composeShape(if (Phone.iconShape != 0) Phone.iconShape else Phone.folderShape)
         val fill = if (folder.colour == 0L) K.Raised else folderColour(folder)
         Box(Modifier.size(size).clip(iconShape).background(fill), contentAlignment = Alignment.Center) {
-            KueSettings.Icon(picture, size * 0.56f, Color.White, 2f)
+            // White on a coloured folder; on the plain folder colour, the theme's ink, so it shows on Light too.
+            KueSettings.Icon(picture, size * 0.56f, if (folder.colour == 0L) K.Ink else Color.White, 2f)
         }
         return
     }
