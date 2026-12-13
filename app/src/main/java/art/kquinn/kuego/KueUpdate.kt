@@ -1,4 +1,4 @@
-package art.kquinn.kuetools
+package art.kquinn.kuego
 
 import android.content.Context
 import android.content.Intent

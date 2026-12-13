@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- v0.1 (13 December 2026): the first KueTools. -->
+    <!-- v0.1 (13 December 2026): the first KueGo. -->
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Putting a newer KueTools on. The phone asks first. -->
+    <!-- Putting a newer KueGo on. The phone asks first. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- The "KueTools is on" notice after an update. The phone asks first (Android 13 on). -->
+    <!-- The "KueGo is on" notice after an update. The phone asks first (Android 13 on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- The sound meter: the microphone, only while it is open; nothing is recorded or kept. The phone asks first. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Where you are: stops near you, and journeys from here. Only while KueGo is open. The phone asks first. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <queries>
         <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
@@ -28,6 +29,19 @@
         <package android:name="art.kquinn.kuebooks" />
         <package android:name="art.kquinn.kuemoney" />
         <package android:name="art.kquinn.kuehealth" />
+        <package android:name="art.kquinn.kuetools" />
+        <!-- Cabs, coaches, trains and maps KueGo opens: to say whether each is on this phone. -->
+        <package android:name="com.ubercab" />
+        <package android:name="ee.mtakso.client" />
+        <package android:name="taxi.android.client" />
+        <package android:name="com.haulmont.shamrock.android" />
+        <package android:name="com.gettaxi.android" />
+        <package android:name="com.utrack.nationalexpress" />
+        <package android:name="com.versko.megabusapp" />
+        <package android:name="de.flixbus.app" />
+        <package android:name="uk.co.nationalrail.google" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.waze" />
     </queries>
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -53,7 +67,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Hears back from the phone's installer when a newer KueTools is put on. -->
+        <!-- Hears back from the phone's installer when a newer KueGo is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
         <!-- Android saying the update is on: a notice offers to open the app again. -->
         <receiver android:name=".UpdatedReceiver" android:exported="false">
@@ -62,7 +76,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Hands a downloaded newer KueTools to the installer. -->
+        <!-- Hands a downloaded newer KueGo to the installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

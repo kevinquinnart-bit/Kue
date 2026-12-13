@@ -1,4 +1,4 @@
-package art.kquinn.kuetools
+package art.kquinn.kuego
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -21,16 +21,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-// v0.1 (13 December 2026): the first KueTools.
+// v0.1 (13 December 2026): the first KueGo.
 
 /** Settings: the same eight groups in the same order as every Kue app. */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
-        KueSettings.Place("account", "Account", null, "No account needed"),
-        KueSettings.Place("app", "KueTools", "Screen", "Keep the screen on in a tool"),
-        KueSettings.Place("app", "KueTools", "Sound meter", "Move the reading up or down"),
-        KueSettings.Place("app", "KueTools", "Calculator", "Clear past sums"),
+        KueSettings.Place("account", "Account", null, "TfL key"),
+        KueSettings.Place("app", "KueGo", "Live times", "Keep live times up to date"),
+        KueSettings.Place("app", "KueGo", "Journeys", "Start from where you are"),
+        KueSettings.Place("app", "KueGo", "Journeys", "Quickest, fewest changes or least walking"),
+        KueSettings.Place("app", "KueGo", "Journeys", "Step-free"),
+        KueSettings.Place("app", "KueGo", "Map", "Map look"),
+        KueSettings.Place("app", "KueGo", "Home and saved places", "Home"),
+        KueSettings.Place("app", "KueGo", "Home and saved places", "Clear recent places"),
         KueSettings.Place("look", "Look and feel", null, "Text size"),
         KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
         KueSettings.Place("notices", "Notifications", null, "Notices"),
@@ -42,6 +46,7 @@ object SettingsPage {
         KueSettings.Place("kue", "Your Kue apps", null, "KueVault"),
         KueSettings.Place("help", "Help and about", "Version and updates", "Version"),
         KueSettings.Place("help", "Help and about", "Version and updates", "Check for updates"),
+        KueSettings.Place("help", "Help and about", "Where the maps and times come from", "TfL, OpenStreetMap"),
         KueSettings.Place("help", "Help and about", "Report for Claude", "Copy report for Claude"),
     )
 
@@ -70,24 +75,39 @@ object SettingsPage {
                     if (p.section != null && !sectionOpen(p.group + "|" + p.section)) flip(p.group + "|" + p.section)
                 }
 
-                // 1. Account: nothing to sign in to.
-                KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", "No account needed", open == "account", look, { toggle("account") }) {
-                    KueSettings.Note("KueTools needs no account and sends nothing anywhere.", look)
-                }
-
-                // 2. KueTools itself. Every automatic rule is one switch for the whole app, on to start (Kevin, 12 December 2026).
-                KueSettings.Group(KueSettings.Icons.APP, "KueTools", Tools.all.size.toString() + " tools", open == "app", look, { toggle("app") }) {
-                    KueSettings.Section("Screen", sectionOpen("app|Screen"), look, { flip("app|Screen") }) {
-                        KueSettings.Toggle("Keep the screen on in a tool", "So a level, meter or compass doesn't go dark while you use it.", Tools.awake, look) { Tools.chooseAwake(it) }
-                    }
-                    KueSettings.Section("Sound meter", sectionOpen("app|Sound meter"), look, { flip("app|Sound meter") }, note = (if (Tools.soundAdjust > 0) "+" else "") + Tools.soundAdjust + " dB") {
-                        KueSettings.Note("Move the reading up or down to match a proper sound meter.", look)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (d in listOf(-10, -6, -4, -2, 0, 2, 4, 6, 10)) KueSettings.SubChip((if (d > 0) "+" else "") + d, Tools.soundAdjust == d, look) { Tools.chooseSoundAdjust(d) }
+                // 1. Account: the one outside key, kept apart from the everyday settings (Kue principle, 26 November 2026).
+                KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", if (Go.tflKey.isNotBlank()) "TfL key added" else "No account needed", open == "account", look, { toggle("account") }) {
+                    KueSettings.Section("TfL key", sectionOpen("account|TfL key"), look, { flip("account|TfL key") }, note = if (Go.tflKey.isNotBlank()) "added" else "") {
+                        KueSettings.Note("KueGo works without one. A free TfL key lets it ask TfL more often, for live times every few seconds.", look)
+                        var key by androidx.compose.runtime.remember { mutableStateOf(Go.tflKey) }
+                        Field(key, "Paste your TfL key", Modifier.fillMaxWidth()) { key = it.trim() }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button("Save key", main = true) { Go.chooseTflKey(key); Go.told = if (key.isBlank()) "TfL key taken off." else "TfL key saved." }
+                            Button("Get a free key", icon = KueSettings.Icons.OPEN) {
+                                Rides.view(context, android.net.Uri.parse("https://api-portal.tfl.gov.uk/"))
+                            }
                         }
                     }
-                    KueSettings.Section("Calculator", sectionOpen("app|Calculator"), look, { flip("app|Calculator") }) {
-                        Button("Clear past sums", icon = KueSettings.Icons.BIN) { Tools.forgetHistory(); Tools.told = "Past sums cleared." }
+                }
+
+                // 2. KueGo itself. Every automatic rule is one switch for the whole app, on to start (Kevin, 12 December 2026).
+                KueSettings.Group(KueSettings.Icons.APP, "KueGo", Go.home?.let { "Home: " + it.name } ?: "No home set", open == "app", look, { toggle("app") }) {
+                    KueSettings.Section("Live times", sectionOpen("app|Live times"), look, { flip("app|Live times") }) {
+                        KueSettings.Toggle("Keep live times up to date", "Near me asks TfL again every 45 seconds while it is open.", Go.fresh, look) { Go.chooseFresh(it) }
+                    }
+                    KueSettings.Section("Journeys", sectionOpen("app|Journeys"), look, { flip("app|Journeys") }) {
+                        KueSettings.Toggle("Start from where you are", "A new journey starts from your phone's location.", Go.startHere, look) { Go.chooseStartHere(it) }
+                        KueSettings.Choices("Public transport", listOf("Quickest", "Fewest changes", "Least walking"), Go.prefer, look) { Go.choosePrefer(it) }
+                        KueSettings.Toggle("Step-free", "Only journeys with no steps between street and train or bus.", Go.stepFree, look) { Go.chooseStepFree(it) }
+                    }
+                    KueSettings.Section("Map", sectionOpen("app|Map"), look, { flip("app|Map") }, note = GoMap.styles[Go.mapLook.coerceIn(0, 2)]) {
+                        KueSettings.Choices("Map look", GoMap.styles, Go.mapLook, look) { Go.chooseMapLook(it) }
+                    }
+                    KueSettings.Section("Home and saved places", sectionOpen("app|Home and saved places"), look, { flip("app|Home and saved places") }, note = Go.saved.size.toString() + " saved") {
+                        KueSettings.Fact("Home", Go.home?.name ?: "Not set", look)
+                        KueSettings.Note("Set home with the house sign beside any place when you search. Keep a place with the star.", look)
+                        if (Go.home != null) Button("Clear home", icon = KueSettings.Icons.BIN) { Go.chooseHome(null); Go.told = "Home cleared." }
+                        if (Go.recent.isNotEmpty()) Button("Clear recent places", icon = KueSettings.Icons.BIN) { Go.forgetRecent(); Go.told = "Recent places cleared." }
                     }
                 }
 
@@ -105,7 +125,7 @@ object SettingsPage {
                 val allowed = android.os.Build.VERSION.SDK_INT < 33 ||
                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Notices: " + if (allowed) "on" else "off", open == "notices", look, { toggle("notices") }) {
-                    KueSettings.Toggle("Notices", "When a new KueTools is on.", allowed, look) {
+                    KueSettings.Toggle("Notices", "When a new KueGo is on.", allowed, look) {
                         runCatching {
                             context.startActivity(
                                 android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -118,12 +138,12 @@ object SettingsPage {
 
                 // 5. Backup and sync
                 KueSettings.Group(KueSettings.Icons.BACKUP, "Backup and sync", "Kept by Android's own backup", open == "backup", look, { toggle("backup") }) {
-                    KueSettings.Note("Android's own backup keeps these settings and the calculator's past sums, and brings them back on a new phone.", look)
+                    KueSettings.Note("Android's own backup keeps these settings, your home and saved places, and brings them back on a new phone. Your TfL key isn't backed up.", look)
                 }
 
                 // 6. Privacy and storage
-                KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Nothing leaves this phone", open == "privacy", look, { toggle("privacy") }) {
-                    KueSettings.Note("There is no KueTools server. The sound meter listens only while it is open and records nothing. KueTools only checks for a newer KueTools.", look)
+                KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "No KueGo server", open == "privacy", look, { toggle("privacy") }) {
+                    KueSettings.Note("There is no KueGo server and no account. To find your journey, the places you choose and where you are go to TfL, and to OpenStreetMap's search and route finders. Cab and coach apps only see what you paste into them.", look)
                     Button("Device permissions") { KueSettings.openPermissions(context) }
                 }
 
@@ -137,18 +157,22 @@ object SettingsPage {
                     KueSettings.Section("Version and updates", sectionOpen("help|Version and updates"), look, { flip("help|Version and updates") }) {
                         KueSettings.Fact("Version", BuildConfig.VERSION_NAME, look)
                         if (!BuildConfig.STORE) Button("Check for updates") {
-                            scope.launch { Tools.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
+                            scope.launch { Go.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
                         }
                         if (!BuildConfig.STORE) {
-                            KueSettings.Note("New versions are found each time KueTools opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
+                            KueSettings.Note("New versions are found each time KueGo opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
                             if (!Updates.mayReopen(context)) Button("Open again by itself after updating") { Updates.openReopenPermission(context) }
                         }
+                    }
+                    KueSettings.Section("Where the maps and times come from", sectionOpen("help|Where the maps and times come from"), look, { flip("help|Where the maps and times come from") }) {
+                        KueSettings.Note("Live times, journeys and line status: Powered by TfL Open Data. Contains OS data © Crown copyright and database rights 2016, and Geomni UK Map data © and database rights 2019.", look)
+                        KueSettings.Note("Maps, place search and routes for walking, driving and cycling: © OpenStreetMap contributors. Maps drawn by OpenFreeMap and MapLibre; search by Photon; routes by FOSSGIS.", look)
                     }
                     KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
                         Button("Copy report for Claude") {
                             val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KueTools report", Report.text(context)))
-                            Tools.told = "Report copied. Paste it into the chat."
+                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KueGo report", Report.text(context)))
+                            Go.told = "Report copied. Paste it into the chat."
                         }
                     }
                 }

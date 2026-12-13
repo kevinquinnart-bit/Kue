@@ -1,6 +1,6 @@
-package art.kquinn.kuetools
+package art.kquinn.kuego
 
-// v0.1 (13 December 2026): the first KueTools.
+// v0.1 (13 December 2026): the first KueGo.
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Report.init(this)
         KueSettings.init(this)
-        Tools.init(this)
+        Go.init(this)
         // Words on screen can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue apps until
         // completion then they can be disabled").
         setContent { androidx.compose.foundation.text.selection.SelectionContainer { Ui.App() } }
@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
     }
 
-    /** Leaving KueTools: a downloaded update goes on now. */
+    /** Leaving KueGo: a downloaded update goes on now. */
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return

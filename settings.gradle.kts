@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "KueTools"
+rootProject.name = "KueGo"
 include(":app")

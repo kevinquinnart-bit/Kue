@@ -8,11 +8,11 @@ val appVersionName = System.getenv("VERSION_NAME") ?: "0.0.0"
 val appVersionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
 
 android {
-    namespace = "art.kquinn.kuetools"
+    namespace = "art.kquinn.kuego"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "art.kquinn.kuetools"
+        applicationId = "art.kquinn.kuego"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
@@ -21,7 +21,7 @@ android {
 
     signingConfigs {
         // The Kue apps' fixed key (KueVault's), kept locked in the project and unlocked only by the build. It must never
-        // change, or a newer KueTools couldn't go on over an older one. For a store release, Google's store signing is on top.
+        // change, or a newer KueGo couldn't go on over an older one. For a store release, Google's store signing is on top.
         create("fixed") {
             storeFile = file("signing/kuevault.jks")
             storePassword = "kuevault-fixed"
@@ -80,6 +80,8 @@ android {
         resources {
             excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
         }
+        // Phones only: the map's parts for computer chips (x86) are left out of the whole app.
+        jniLibs { excludes += setOf("lib/x86/**", "lib/x86_64/**") }
     }
 }
 
@@ -90,11 +92,14 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    // Only to check for a newer KueTools.
+    // TfL, the map services, and checking for a newer KueGo.
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("androidx.core:core:1.19.0")
     // Settings kept on this phone.
     implementation("com.google.code.gson:gson:2.13.1")
+    // The map: MapLibre, free and open source, drawing OpenFreeMap's maps (no key, no charge).
+    implementation("org.maplibre.gl:android-sdk:13.8.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     testImplementation("junit:junit:4.13.2")
 }
 

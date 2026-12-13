@@ -1,0 +1,137 @@
+package art.kquinn.kuego
+
+// v0.1 (13 December 2026): the first KueGo. Kevin, 13 December 2026: maps for walking and driving, London transport
+// times (trains, buses etc), cabs (Uber, Bolt, FREE NOW), coaches, a journey planner.
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+
+/** A point on the map. */
+data class Pt(val lat: Double, val lon: Double) {
+    /** As TfL and the links want it: "51.5072,-0.1276". */
+    fun text(): String = "%.6f,%.6f".format(java.util.Locale.UK, lat, lon)
+}
+
+/**
+ * A place a person picks: a name, a short line under it (street, area), where it is, and the TfL stop or station when
+ * it is one. [here] is "Where you are", worked out at the moment it is used.
+ */
+data class Place(val name: String, val line: String, val pt: Pt?, val stop: String = "", val here: Boolean = false) {
+    fun json(): JsonObject = JsonObject().apply {
+        addProperty("name", name); addProperty("line", line); addProperty("stop", stop)
+        pt?.let { addProperty("lat", it.lat); addProperty("lon", it.lon) }
+    }
+
+    companion object {
+        val Here = Place("Where you are", "Your phone's location", null, here = true)
+
+        fun from(o: JsonObject): Place? = runCatching {
+            Place(
+                o.get("name").asString, o.get("line")?.asString.orEmpty(),
+                if (o.has("lat")) Pt(o.get("lat").asDouble, o.get("lon").asDouble) else null,
+                o.get("stop")?.asString.orEmpty(),
+            )
+        }.getOrNull()
+    }
+}
+
+/** How a journey is made. */
+enum class How(val word: String) { TRANSPORT("Transport"), WALK("Walk"), DRIVE("Drive"), CYCLE("Cycle"), CAB("Cab") }
+
+/** What KueGo keeps on this phone: settings, home, saved places, recent places. */
+object Go {
+    /** A short line saying what was just done, shown for a few seconds. */
+    var told by mutableStateOf("")
+
+    /** Whole-app switch, on to start: live times keep themselves up to date while they are on screen. */
+    var fresh by mutableStateOf(true)
+        private set
+    /** Whole-app switch, on to start: a new journey starts from where you are. */
+    var startHere by mutableStateOf(true)
+        private set
+    /** Map look: 0 dark, 1 light, 2 plain. */
+    var mapLook by mutableStateOf(0)
+        private set
+    /** TfL's journey choice: 0 quickest, 1 fewest changes, 2 least walking. */
+    var prefer by mutableStateOf(0)
+        private set
+    /** Step-free journeys only (TfL). */
+    var stepFree by mutableStateOf(false)
+        private set
+    /** The person's own free TfL key (Settings › Account). Empty works too, with fewer asks a minute. */
+    var tflKey by mutableStateOf("")
+        private set
+
+    var home by mutableStateOf<Place?>(null)
+        private set
+    var saved by mutableStateOf<List<Place>>(emptyList())
+        private set
+    var recent by mutableStateOf<List<Place>>(emptyList())
+        private set
+
+    private lateinit var app: Context
+
+    fun init(context: Context) {
+        app = context.applicationContext
+        val p = prefs()
+        fresh = p.getBoolean("fresh", true)
+        startHere = p.getBoolean("startHere", true)
+        mapLook = p.getInt("mapLook", 0)
+        prefer = p.getInt("prefer", 0)
+        stepFree = p.getBoolean("stepFree", false)
+        tflKey = keys().getString("tfl", "").orEmpty()
+        home = p.getString("home", null)?.let { runCatching { Place.from(JsonParser.parseString(it).asJsonObject) }.getOrNull() }
+        saved = list(p.getString("saved", null))
+        recent = list(p.getString("recent", null))
+    }
+
+    fun ready() = ::app.isInitialized
+
+    fun prefs() = app.getSharedPreferences("go", Context.MODE_PRIVATE)
+    /** Keys for outside services, kept apart and not backed up (as KueCar keeps its DVSA keys). */
+    private fun keys() = app.getSharedPreferences("go-keys", Context.MODE_PRIVATE)
+
+    private fun list(text: String?): List<Place> = runCatching {
+        JsonParser.parseString(text ?: "[]").asJsonArray.mapNotNull { Place.from(it.asJsonObject) }
+    }.getOrDefault(emptyList())
+
+    private fun write(key: String, places: List<Place>) =
+        prefs().edit().putString(key, JsonArray().apply { places.forEach { add(it.json()) } }.toString()).apply()
+
+    fun chooseFresh(on: Boolean) { fresh = on; prefs().edit().putBoolean("fresh", on).apply() }
+    fun chooseStartHere(on: Boolean) { startHere = on; prefs().edit().putBoolean("startHere", on).apply() }
+    fun chooseMapLook(i: Int) { mapLook = i; prefs().edit().putInt("mapLook", i).apply() }
+    fun choosePrefer(i: Int) { prefer = i; prefs().edit().putInt("prefer", i).apply() }
+    fun chooseStepFree(on: Boolean) { stepFree = on; prefs().edit().putBoolean("stepFree", on).apply() }
+    fun chooseTflKey(key: String) { tflKey = key.trim(); keys().edit().putString("tfl", tflKey).apply() }
+
+    fun chooseHome(place: Place?) {
+        home = place?.copy(here = false)
+        if (place == null) prefs().edit().remove("home").apply() else prefs().edit().putString("home", place.json().toString()).apply()
+    }
+
+    fun isSaved(p: Place) = saved.any { same(it, p) }
+
+    fun flipSaved(p: Place) {
+        saved = if (isSaved(p)) saved.filterNot { same(it, p) } else listOf(p) + saved
+        write("saved", saved)
+    }
+
+    /** A place gone to: kept at the top of the recent list, the last 12. */
+    fun remember(p: Place) {
+        if (p.here || p.pt == null) return
+        recent = (listOf(p) + recent.filterNot { same(it, p) }).take(12)
+        write("recent", recent)
+    }
+
+    fun forgetRecent() { recent = emptyList(); prefs().edit().remove("recent").apply() }
+
+    /** The same place: same name and within about 30 metres. */
+    fun same(a: Place, b: Place): Boolean =
+        a.name == b.name && a.pt != null && b.pt != null && Maths.metres(a.pt, b.pt) < 30.0
+}

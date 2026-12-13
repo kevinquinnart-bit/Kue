@@ -1,6 +1,6 @@
-package art.kquinn.kuetools
+package art.kquinn.kuego
 
-// v0.1 (13 December 2026): the first KueTools. No box buttons on a phone (Kevin, 12 December 2026).
+// v0.1 (13 December 2026): the first KueGo. No box buttons on a phone (Kevin, 12 December 2026).
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.draggable
@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** KueTools's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/** KueGo's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
 object K {
     val Page = Color(0xFF0E1626)
     val Panel = Color(0xFF16213A)
@@ -66,7 +66,7 @@ object K {
     /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
     val KueBlue = Color(0xFF5CCEFF)
     val Dark = Color(0xFF111111)
-    /** The name, KueTools, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
+    /** The name, KueGo, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
     val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
     val Poppins = FontFamily(
         Font(R.font.poppins_regular, FontWeight.Normal),
@@ -80,19 +80,42 @@ object K {
     )
 }
 
-/** KueTools's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
-object ToolIcons {
-    const val CALC = "M6.5 3h11A1.5 1.5 0 0 1 19 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3zM8 6.5h8v3H8zM8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01"
-    const val LEVEL = "M3 9h18v6H3zM10 9v6M14 9v6M12 12h.01"
-    const val SOUND = "M4 12h1.5M7 9v6M10 6v12M13 8.5v7M16 4.5v15M19 10v4M21 12h.01"
-    const val COMPASS = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z"
-    const val TORCH = "M8 3h8v4l-2 3v10.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7zM8 7h8M12 13v2"
-    const val CONVERT = "M4 8h13l-3-3M20 16H7l3 3"
-    const val RULER = "M7 3h5v18H7zM7 6.5h2.5M7 10h3.5M7 13.5h2.5M7 17h3.5"
-    const val BACKSPACE = "M9 5.5h10.5A1.5 1.5 0 0 1 21 7v10a1.5 1.5 0 0 1-1.5 1.5H9L3 12zM12 9.5l5 5M17 9.5l-5 5"
+/** KueGo's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
+object GoIcons {
+    /** A map pin. */
+    const val PIN = "M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
+    /** A journey: two ends joined by a winding way. */
+    const val ROUTE = "M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"
+    /** Where you are: a ring with a dot and four ticks. */
+    const val NEAR = "M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM12 2v3M12 19v3M2 12h3M19 12h3"
+    /** A folded map. */
+    const val MAP = "M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"
+    /** Line status: three lines, the last with a tick. */
+    const val STATUS = "M4 6h16M4 11h16M4 16h8M14.5 16.5l2 2 3.5-4"
+    /** A cab: a car with the sign on its roof. */
+    const val CAB = "M5 17v-4.5L7 8h10l2 4.5V17zM3.5 17h17v2.5h-17zM7 19.5V21M17 19.5V21M10 5h4v3h-4zM8 14h.01M16 14h.01"
+    /** A coach: a long bus with its windows. */
+    const val COACH = "M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5V17H4zM4 11h16M9 4v7M15 4v7M5.5 17v2.5h3V17M15.5 17v2.5h3V17M7.5 14h.01M16.5 14h.01"
+    /** A bus from the front. */
+    const val BUS = "M6.5 3h11A1.5 1.5 0 0 1 19 4.5V17H5V4.5A1.5 1.5 0 0 1 6.5 3zM5 7h14M5 12h14M8 14.5h.01M16 14.5h.01M6.5 17v3h2.5v-3M15 17v3h2.5v-3"
+    /** A train from the front. */
+    const val TRAIN = "M7.5 3h9A2.5 2.5 0 0 1 19 5.5V14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5.5A2.5 2.5 0 0 1 7.5 3zM5 10h14M12 3v7M8.5 13.5h.01M15.5 13.5h.01M8 17l-2.5 4M16 17l2.5 4"
+    /** A person walking. */
+    const val WALK = "M13.5 5a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM10 21l2.2-6.5 2.8 2.8V21M8 12l2-4.5 3.5 1.2 2 3.3M10 7.5l2.2 7"
+    /** A car. */
+    const val DRIVE = "M5 17v-4.5L7 8h10l2 4.5V17zM3.5 17h17v2.5h-17zM7 19.5V21M17 19.5V21M8 14h.01M16 14h.01"
+    /** A bicycle. */
+    const val CYCLE = "M6 18.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM18 18.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM6 15l3.5-6h6L18 15M9.5 9L8 6.5H6.5M15.5 9l-1-3h2"
+    /** A boat, for river buses. */
+    const val BOAT = "M3 15l2 4h14l2-4zM6 15V9h12v6M12 9V4M9 6.5h6"
+    /** Swap from and to. */
+    const val SWAP = "M8 4v15M4.5 7.5L8 4l3.5 3.5M16 20V5M12.5 16.5L16 20l3.5-3.5"
+    /** A clock: recent places, times. */
+    const val CLOCK = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2"
+    /** A house: home. */
+    const val HOME = "M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"
+    /** Look again. */
     const val REFRESH = "M19 12a7 7 0 1 1-2.05-4.95M19 4.5v3.5h-3.5"
-    const val SOS = "M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"
-    const val SCREEN = "M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM11 18h2"
 }
 
 /** Words, never cut short with "…" (every Kue app). */
@@ -168,7 +191,7 @@ internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable
     }
 }
 
-/** The top of every main page: the Kue K and KueTools (home), then the gear. */
+/** The top of every main page: the Kue K and KueGo (home), then the gear. */
 @Composable
 internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +199,7 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
             Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Tools") } },
+                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Go") } },
                 color = K.Ink, fontSize = 20.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold,
             )
         }
@@ -188,14 +211,19 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
 sealed class Screen {
     data object Hub : Screen()
     data object Settings : Screen()
-    data class Tool(val key: String) : Screen()
+    /** The journey planner, set to [how], going to [to] if known; [pick] opens the place search first. */
+    data class Plan(val how: How, val to: Place?, val pick: Boolean = false) : Screen()
+    data object Near : Screen()
+    data object Map : Screen()
+    data object Status : Screen()
+    data object Coaches : Screen()
 }
 
 object Ui {
     @Composable
     fun App() {
         var screen by remember { mutableStateOf<Screen>(Screen.Hub) }
-        LaunchedEffect(Tools.told) { if (Tools.told.isNotEmpty()) { delay(3500); Tools.told = "" } }
+        LaunchedEffect(Go.told) { if (Go.told.isNotEmpty()) { delay(3500); Go.told = "" } }
         BackHandler(enabled = screen != Screen.Hub) { screen = Screen.Hub }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
@@ -208,21 +236,18 @@ object Ui {
                     Box(Modifier.weight(1f)) {
                         val home = { screen = Screen.Hub }
                         when (val s = screen) {
-                            Screen.Hub -> HubPage.Show(onSettings = { screen = Screen.Settings }, onOpen = { screen = Screen.Tool(it) })
+                            Screen.Hub -> HubPage.Show(onSettings = { screen = Screen.Settings }, onGo = { screen = it })
                             Screen.Settings -> SettingsPage.Show(onBack = home)
-                            is Screen.Tool -> when (s.key) {
-                                "calc" -> CalcPage.Show(home)
-                                "level" -> LevelPage.Show(home)
-                                "sound" -> SoundPage.Show(home)
-                                "compass" -> CompassPage.Show(home)
-                                "torch" -> TorchPage.Show(home)
-                                "convert" -> ConvertPage.Show(home)
-                                else -> RulerPage.Show(home)
-                            }
+                            // A new key each time, so a new journey starts fresh.
+                            is Screen.Plan -> androidx.compose.runtime.key(s) { PlanPage.Show(s.how, s.to, s.pick, home) }
+                            Screen.Near -> NearPage.Show(home) { screen = Screen.Plan(How.TRANSPORT, it) }
+                            Screen.Map -> MapPage.Show(home) { screen = Screen.Plan(How.TRANSPORT, it) }
+                            Screen.Status -> StatusPage.Show(home)
+                            Screen.Coaches -> CoachPage.Show(home)
                         }
                     }
-                    if (Tools.told.isNotEmpty()) {
-                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Tools.told, 14) }
+                    if (Go.told.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Go.told, 14) }
                     }
                     if (Updates.doing.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Updates.doing, 14) }
