@@ -196,7 +196,8 @@ object SettingsPage {
                         if (KueCard.SHOW_STEPS) KueSettings.Toggle("Health square", "Four readings beside the time, from Health Connect: the phone's own and, once its app shares with Health Connect, your watch's.", KueCard.on("health"), look) { on -> Store.update { it.withPanel("health", on) } }
                         // Where today's steps came from, so the watch's sharing can be checked here (13 December 2026).
                         if (KueCard.SHOW_STEPS && KueCard.on("health")) {
-                            val from by androidx.compose.runtime.produceState<List<String>?>(null, Nav.resumes) { value = Health.sources(context) }
+                            val fromState = androidx.compose.runtime.produceState<List<String>?>(null, Nav.resumes) { value = Health.sources(context) }
+                            val from = fromState.value
                             Words(
                                 when {
                                     from == null -> "Steps today: Health Connect not allowed yet, so the phone counts them itself."
