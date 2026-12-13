@@ -122,6 +122,9 @@ sealed class Screen {
     data class Ask(val thingId: String?) : Screen()
     /** Something shared into KueVault from another app. */
     data object Shared : Screen()
+    /** Mail: the archive out of Gmail, and one archived email. */
+    data object Mail : Screen()
+    data class MailOpen(val hit: MailHit) : Screen()
 }
 
 /** What the screens ask the app to do that only the app can: the phone's own pickers and Google's page. */
@@ -214,6 +217,7 @@ internal fun iconOf(s: Section): String = when (s) {
     Section.DOCUMENTS -> KueSettings.Icons.DOCUMENT
     Section.THINGS -> KueSettings.Icons.THINGS
     Section.BACKUPS -> KueSettings.Icons.BACKUP
+    Section.MAIL -> MailIcons.MAIL
 }
 
 /** Where KueVault Shrink, the Windows program, is downloaded. */
@@ -233,6 +237,8 @@ object Ui {
                 is Screen.EditThing -> if (s.isNew) Screen.Things else Screen.ThingView(s.draft.id)
                 is Screen.Ask -> s.thingId?.let { Screen.ThingView(it) } ?: Screen.Things
                 is Screen.AddPlace -> s.forSection?.let { Screen.ChooseHome(it) } ?: Screen.Places
+                is Screen.MailOpen -> Screen.Mail
+                is Screen.ChooseHome -> if (s.section == Section.MAIL) Screen.Mail else Screen.Hub
                 else -> Screen.Hub
             }
         }
@@ -251,6 +257,7 @@ object Ui {
                         onOpen = { section ->
                             screen = when {
                                 section == Section.THINGS -> Screen.Things
+                                section == Section.MAIL -> Screen.Mail
                                 Vault.homeOf(section) == null && Library.of(section).isEmpty() -> Screen.ChooseHome(section)
                                 else -> Screen.Files(section)
                             }
@@ -264,11 +271,20 @@ object Ui {
                     Screen.NewPhone -> NewPhone { screen = Screen.Settings }
                     Screen.Things, is Screen.ThingView, Screen.AddThing, is Screen.EditThing, is Screen.Amazon, is Screen.Ask, Screen.Shared ->
                         ThingsUi.Show(s) { screen = it }
+                    Screen.Mail -> MailUi.Show(onBack = { screen = Screen.Hub }, onChoosePlace = { screen = Screen.ChooseHome(Section.MAIL) }, onOpen = { screen = Screen.MailOpen(it) })
+                    is Screen.MailOpen -> MailUi.Open(s.hit) { screen = Screen.Mail }
                     is Screen.Files -> Files(s.section, asks, onBack = { screen = Screen.Hub }, onMove = { screen = Screen.ChooseHome(s.section) }, onKeep = { archive -> screen = Screen.ChooseKeep(s.section, archive) })
                     is Screen.ChooseKeep -> ChooseKeep(s.section, s.archive, onDone = { screen = Screen.Files(s.section) })
                     is Screen.ChooseHome -> ChooseHome(
                         s.section,
-                        onPick = { id, move ->
+                        onPick = pick@{ id, move ->
+                            // Mail's backup copy goes to a home computer only: copying mail out of one Google account
+                            // into another to stay under the free space is what Google's rules forbid.
+                            if (s.section == Section.MAIL && Vault.place(id)?.kind != PlaceKind.HOME) {
+                                Work.problem = "Mail's backup copy goes on your home computer. Google's rules don't allow moving mail into another Google account to save space."
+                                return@pick
+                            }
+                            if (s.section == Section.MAIL) { Vault.setHome(s.section, id); Work.told = "Mail's backup copy goes to " + (Vault.place(id)?.label ?: "") + "."; screen = Screen.Mail; return@pick }
                             val before = Vault.homeOf(s.section)
                             Vault.setHome(s.section, id)
                             val to = Vault.place(id)

@@ -108,9 +108,14 @@ dependencies {
     // Reading a manual's words out of its PDF, on the phone.
     // It brings an older Bouncy Castle for locked PDFs; the newer one already in KueVault does that job.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0") { exclude(group = "org.bouncycastle") }
+    // Mail: reading Gmail the way mail programs do (IMAP), and reading emails. Java mail's own Android build.
+    implementation("com.sun.mail:android-mail:1.6.8")
+    implementation("com.sun.mail:android-activation:1.6.8")
     // The daily warranty check.
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     testImplementation("junit:junit:4.13.2")
+    // A real mail server run inside the tests, so Mail's archive is checked against IMAP, not a stand-in.
+    testImplementation("com.icegreen:greenmail:1.6.15") { exclude(group = "com.sun.mail"); exclude(group = "javax.activation") }
 }
 
 // A failed check prints its own message in the build log, saying what was wrong.

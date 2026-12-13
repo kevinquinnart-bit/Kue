@@ -119,6 +119,27 @@ class HomeStore(private val place: Place, private val password: String) : Store 
         Store.Item(path, path.substringAfterLast('\\'), written, System.currentTimeMillis(), mime, place.id, section)
     }
 
+    /**
+     * Mail: puts [file] at KueVault\[sub] (folders made as needed), in place of an older copy there, and gives back the
+     * size it has there, so the copy can be checked.
+     */
+    fun putFile(sub: String, file: java.io.File, progress: (Int) -> Unit): Long = onShare { share ->
+        val path = "KueVault\\" + sub
+        ensure(share, path.substringBeforeLast('\\'))
+        val temp = "$path.part"
+        if (share.fileExists(temp)) share.rm(temp)
+        file.inputStream().use { copyUp(share, temp, it, file.length(), progress) }
+        if (share.fileExists(path)) share.rm(path)
+        share.openFile(temp, setOf(AccessMask.DELETE, AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { it.rename(path) }
+        share.getFileInformation(path).standardInformation.endOfFile
+    }
+
+    /** Mail: the size of KueVault\[sub] there, or null when it isn't there. */
+    fun sizeOf(sub: String): Long? = onShare { share ->
+        val path = "KueVault\\" + sub
+        if (share.fileExists(path)) share.getFileInformation(path).standardInformation.endOfFile else null
+    }
+
     /** Writes [input] to [path], replacing nothing: a file that is cut short is taken away again. */
     fun copyUp(share: DiskShare, path: String, input: InputStream, size: Long, progress: (Int) -> Unit) {
         val file = share.openFile(

@@ -12,8 +12,11 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
-    <!-- The daily warranty check never runs as a foreground service, so WorkManager's isn't kept. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <!-- Mail: bringing years of mail out of Gmail carries on with the phone locked, with a notice showing while it works
+         (13 December 2026). Before Mail, KueVault had no such work, so WorkManager's foreground service was taken out;
+         Mail needs it back. The daily warranty check still never uses it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <!-- Warranty reminders. The phone asks the person first (Android 13 on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -74,7 +77,7 @@
             </intent-filter>
         </activity>
 
-        <service android:name="androidx.work.impl.foreground.SystemForegroundService" tools:node="remove" />
+        <service android:name="androidx.work.impl.foreground.SystemForegroundService" android:foregroundServiceType="dataSync" tools:node="merge" />
 
         <!-- Hears back from the phone's installer when a newer KueVault is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />

@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
         Vault.init(this)
         Library.init(this)
         Things.init(this)
+        Mail.init(this)
         // Android 13 and later: allow notices once, so the "KueVault is on" notice after an update can show, as in
         // KueSounds (Kevin, 30 November 2026). Asked once only; warranty reminders still ask for themselves.
         if (android.os.Build.VERSION.SDK_INT >= 33 &&

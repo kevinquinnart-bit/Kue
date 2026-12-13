@@ -16,6 +16,8 @@ enum class Section(val title: String, val colour: Long, val ready: Boolean, val 
     /** Everything the person owns, each with its receipt, warranty, manual and photos. */
     THINGS("My things", 0xFF4FD1C5, true, ""),
     BACKUPS("Backups", 0xFFB9C2D3, false, "Backups arrive with the new-phone move"),
+    /** Old mail brought out of Gmail. Its place is where each year's backup copy goes: a home computer only. */
+    MAIL("Mail", 0xFF7FB2FF, true, ""),
 }
 
 /** The kinds of storage a person can connect. [ready]: KueVault can connect it in this version. */
@@ -80,6 +82,9 @@ object Vault {
     val archives = mutableStateMapOf<Section, String>()
     val quotas = mutableStateMapOf<String, Quota>()
 
+    /** True once [init] has run in this process (the mail work can start without the app open). */
+    fun ready(): Boolean = ::app.isInitialized
+
     fun init(context: Context) {
         app = context.applicationContext
         places.clear()
@@ -130,7 +135,9 @@ object Vault {
             }
         }.getOrDefault(emptyList())
         val ps = old.map { Place.google(it.email) }.distinctBy { it.id }
-        val hs = old.filter { it.section != null }.groupBy { it.section!! }.mapValues { (_, list) -> Place.google(list.minBy { it.order }.email).id }
+        // Version one's MAIL section was a Google account; Mail now keeps its copy on a home computer only, so an old
+        // Google mail account is kept as a place but not made Mail's home.
+        val hs = old.filter { it.section != null && it.section != Section.MAIL }.groupBy { it.section!! }.mapValues { (_, list) -> Place.google(list.minBy { it.order }.email).id }
         return ps to hs
     }
 
