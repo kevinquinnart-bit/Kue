@@ -1,4 +1,4 @@
-package art.kquinn.kuecar
+package art.kquinn.kuebooks
 
 import android.content.Context
 import android.content.Intent

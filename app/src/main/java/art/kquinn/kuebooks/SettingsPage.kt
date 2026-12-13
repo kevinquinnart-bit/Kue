@@ -1,4 +1,4 @@
-package art.kquinn.kuecar
+package art.kquinn.kuebooks
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -15,19 +15,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-// v0.1 (13 December 2026): the first KueCar.
+// v0.1 (13 December 2026): the first KueBooks.
 
 /** Settings: the same eight groups in the same order as every Kue app. */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
-        KueSettings.Place("account", "Account", null, "DVSA keys"),
-        KueSettings.Place("app", "KueCar", "Reminders", "Remind me before things are due"),
-        KueSettings.Place("app", "KueCar", "DVSA", "Ask DVSA again about every car"),
+        KueSettings.Place("account", "Account", null, "Google accounts"),
+        KueSettings.Place("app", "KueBooks", "Phone space", "Clear Drive books not read for a month"),
+        KueSettings.Place("app", "KueBooks", "Where books come from", "Look again now"),
         KueSettings.Place("look", "Look and feel", null, "Text size"),
         KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
         KueSettings.Place("notices", "Notifications", null, "Notices"),
@@ -43,7 +45,7 @@ object SettingsPage {
     )
 
     @Composable
-    fun Show(onBack: () -> Unit) {
+    fun Show(onBack: () -> Unit, onAdd: () -> Unit = {}) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val look = K.look
@@ -67,24 +69,27 @@ object SettingsPage {
                     if (p.section != null && !sectionOpen(p.group + "|" + p.section)) flip(p.group + "|" + p.section)
                 }
 
-                // 1. Account: DVSA's free keys for the MOT history.
-                KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", if (Garage.hasKeys()) "DVSA keys added" else "DVSA keys not added", open == "account", look, { toggle("account") }) {
-                    DvsaKeys(look)
+                // 1. Account: the Google accounts books are read from.
+                @Suppress("UNUSED_VARIABLE") val tick = Google.changes
+                val accounts = Google.accounts()
+                KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", if (accounts.isEmpty()) "No Google account" else accounts.joinToString(", "), open == "account", look, { toggle("account") }) {
+                    KueSettings.Note("KueBooks only reads each Drive, to find the books and download one when it is opened. Nothing there is changed.", look)
+                    for (a in accounts) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Words(a, 14, modifier = Modifier.weight(1f))
+                        KueSettings.CloseButton(look, "Stop using $a", 40.dp) { Google.remove(a) }
+                    }
+                    Button("Add or sign in again", icon = KueSettings.Icons.PLUS, onClick = onAdd)
                 }
 
-                // 2. KueCar itself. Every automatic rule is one switch for the whole app, on to start (Kevin, 12 December 2026).
-                val count = Garage.cars.size
-                KueSettings.Group(KueSettings.Icons.APP, "KueCar", if (count == 1) "1 car" else "$count cars", open == "app", look, { toggle("app") }) {
-                    KueSettings.Section("Reminders", sectionOpen("app|Reminders"), look, { flip("app|Reminders") }) {
-                        KueSettings.Toggle("Remind me before things are due", "MOT, tax, insurance and service: a month before, two weeks before, the day before and on the day.", Garage.remind, look) {
-                            Garage.chooseRemind(it); Reminders.schedule(context)
-                        }
+                // 2. KueBooks itself. Every automatic rule is one switch for the whole app, on to start (Kevin, 12 December 2026).
+                val count = Shelf.books.size
+                KueSettings.Group(KueSettings.Icons.APP, "KueBooks", if (count == 1) "1 book" else "$count books", open == "app", look, { toggle("app") }) {
+                    KueSettings.Section("Phone space", sectionOpen("app|Phone space"), look, { flip("app|Phone space") }, note = (Shelf.downloadedBytes() / 1_000_000).toString() + " MB of Drive books") {
+                        KueSettings.Toggle("Clear Drive books not read for a month", "Downloaded again when next opened.", Shelf.tidy, look) { Shelf.chooseTidy(it) }
                     }
-                    if (Garage.hasKeys()) KueSettings.Section("DVSA", sectionOpen("app|DVSA"), look, { flip("app|DVSA") }) {
-                        KueSettings.Note("KueCar asks DVSA about each car once a day, when it opens.", look)
-                        Button("Ask DVSA again about every car", icon = CarIcons.REFRESH) {
-                            scope.launch { Garage.told = "Asking DVSA"; Garage.refreshAll(force = true); Garage.told = "Up to date with DVSA." }
-                        }
+                    KueSettings.Section("Where books come from", sectionOpen("app|Where books come from"), look, { flip("app|Where books come from") }) {
+                        KueSettings.Note("Your Google accounts and phone folders are looked in each time KueBooks opens, at most every six hours.", look)
+                        Button("Look again now", icon = BookIcons.REFRESH) { scope.launch { Shelf.lookInDrive(force = true); Shelf.told = "Up to date." } }
                     }
                 }
 
@@ -102,7 +107,7 @@ object SettingsPage {
                 val allowed = android.os.Build.VERSION.SDK_INT < 33 ||
                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Notices: " + if (allowed) "on" else "off", open == "notices", look, { toggle("notices") }) {
-                    KueSettings.Toggle("Notices", "Reminders, and when a new KueCar is on.", allowed, look) {
+                    KueSettings.Toggle("Notices", "When a new KueBooks is on.", allowed, look) {
                         runCatching {
                             context.startActivity(
                                 android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -115,12 +120,12 @@ object SettingsPage {
 
                 // 5. Backup and sync
                 KueSettings.Group(KueSettings.Icons.BACKUP, "Backup and sync", "Kept by Android's own backup", open == "backup", look, { toggle("backup") }) {
-                    KueSettings.Note("Android's own backup keeps your cars, their dates, services and fill-ups, and these settings, and brings them back on a new phone. The DVSA keys stay on this phone only.", look)
+                    KueSettings.Note("Android's own backup keeps your shelf, where you are in each book, bookmarks and these settings, and brings them back on a new phone. The books themselves stay where they are.", look)
                 }
 
                 // 6. Privacy and storage
                 KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Nothing leaves this phone", open == "privacy", look, { toggle("privacy") }) {
-                    KueSettings.Note("There is no KueCar server. Only a number plate goes to DVSA, to look the car up, and KueCar checks for a newer KueCar. Everything else stays on this phone.", look)
+                    KueSettings.Note("There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. What you read stays on this phone.", look)
                     Button("Device permissions") { KueSettings.openPermissions(context) }
                 }
 
@@ -134,47 +139,22 @@ object SettingsPage {
                     KueSettings.Section("Version and updates", sectionOpen("help|Version and updates"), look, { flip("help|Version and updates") }) {
                         KueSettings.Fact("Version", BuildConfig.VERSION_NAME, look)
                         if (!BuildConfig.STORE) Button("Check for updates") {
-                            scope.launch { Garage.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
+                            scope.launch { Shelf.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
                         }
                         if (!BuildConfig.STORE) {
-                            KueSettings.Note("New versions are found each time KueCar opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
+                            KueSettings.Note("New versions are found each time KueBooks opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
                             if (!Updates.mayReopen(context)) Button("Open again by itself after updating") { Updates.openReopenPermission(context) }
                         }
                     }
                     KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
                         Button("Copy report for Claude") {
                             val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KueCar report", Report.text(context)))
-                            Garage.told = "Report copied. Paste it into the chat."
+                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KueBooks report", Report.text(context)))
+                            Shelf.told = "Report copied. Paste it into the chat."
                         }
                     }
                 }
             }
-        }
-    }
-
-    /** DVSA's three keys, typed or pasted in. Kept in the phone's own locked store, never backed up. */
-    @Composable
-    private fun DvsaKeys(look: KueSettings.Look) {
-        val context = LocalContext.current
-        var id by rememberSaveable { mutableStateOf("") }
-        var secret by rememberSaveable { mutableStateOf("") }
-        var key by rememberSaveable { mutableStateOf("") }
-        if (Garage.hasKeys()) {
-            KueSettings.Note("DVSA's keys are in. KueCar looks cars up and fills in every MOT.", look)
-            Button("Remove the keys", icon = KueSettings.Icons.BIN) { Garage.forgetKeys(); Garage.told = "DVSA keys removed." }
-            return
-        }
-        KueSettings.Note("DVSA gives free keys for the MOT history. Ask for them at documentation.history.mot.api.gov.uk/mot-history-api/register and paste the three in here.", look)
-        Button("Ask DVSA for keys", icon = KueSettings.Icons.OPEN) {
-            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://documentation.history.mot.api.gov.uk/mot-history-api/register")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }
-        Bits.Field("Client ID", id) { id = it.trim() }
-        Bits.Field("Client secret", secret) { secret = it.trim() }
-        Bits.Field("API key", key) { key = it.trim() }
-        if (id.isNotEmpty() && secret.isNotEmpty() && key.isNotEmpty()) Button("Save the keys", main = true) {
-            Garage.keepKeys(id, secret, key); id = ""; secret = ""; key = ""
-            Garage.told = "DVSA keys saved."
         }
     }
 }

@@ -1,4 +1,4 @@
-package art.kquinn.kuecar
+package art.kquinn.kuebooks
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -12,10 +12,10 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * The DVSA keys, locked with a key that lives in the phone's own key store and never leaves
- * it. Only KueCar on this phone can unlock them; they are never in the report or any backup.
+ * it. Only KueBooks on this phone can unlock them; they are never in the report or any backup.
  */
 object Secrets {
-    private const val KEY = "kuecar-keys"
+    private const val KEY = "kuebooks-keys"
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

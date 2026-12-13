@@ -1,6 +1,6 @@
-package art.kquinn.kuecar
+package art.kquinn.kuebooks
 
-// v0.1 (13 December 2026): the first KueCar. No box buttons on a phone (Kevin, 12 December 2026).
+// v0.1 (13 December 2026): the first KueBooks. No box buttons on a phone (Kevin, 12 December 2026).
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.draggable
@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** KueCar's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/** KueBooks's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
 object K {
     val Page = Color(0xFF0E1626)
     val Panel = Color(0xFF16213A)
@@ -66,7 +66,7 @@ object K {
     /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
     val KueBlue = Color(0xFF5CCEFF)
     val Dark = Color(0xFF111111)
-    /** The name, KueCar, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
+    /** The name, KueBooks, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
     val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
     val Poppins = FontFamily(
         Font(R.font.poppins_regular, FontWeight.Normal),
@@ -80,17 +80,18 @@ object K {
     )
 }
 
-/** KueCar's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
-object CarIcons {
-    const val CAR = "M4 15.5V12l2-4.5h12l2 4.5v3.5M4 15.5h16M3 12h18M6.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"
-    const val SPANNER = "M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2zM16.5 4l3.5 3.5"
-    const val FUEL = "M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M4 20h11M6.5 7.5h6v4h-6zM14 9h2a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V8.5L18 6"
-    const val TICK = "M5 12.5l4.5 4.5L19 7.5"
-    const val CROSS_SMALL = "M7 7l10 10M17 7L7 17"
-    const val WARN = "M12 4l9 16H3zM12 10v4.5M12 17.5v.5"
-    const val CAL = "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"
+/** KueBooks's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
+object BookIcons {
+    const val BOOK = "M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7h6"
+    const val CONTENTS = "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"
+    const val TEXT = "M3 19l5-13 5 13M4.8 14.5h6.4M15 19l3-8 3 8M16 16.5h4"
+    const val ALOUD = "M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"
+    const val BOOKMARK = "M7 3.5h10V21l-5-3.5L7 21z"
+    const val PREVIOUS = "M15 5l-7 7 7 7"
+    const val NEXT = "M9 5l7 7-7 7"
+    const val FOLDER = "M3.5 6.5A1.5 1.5 0 0 1 5 5h4.5l2 2.5H19A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"
+    const val CLOUD = "M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z"
     const val REFRESH = "M19 12a7 7 0 1 1-2.05-4.95M19 4.5v3.5h-3.5"
-    const val KEY = "M8.5 15.5a4 4 0 1 1 3-6.6L20 9v3h-2v2h-2.5M7.5 12.5h.01"
 }
 
 /** Words, never cut short with "…" (every Kue app). */
@@ -166,7 +167,7 @@ internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable
     }
 }
 
-/** The top of every main page: the Kue K and KueCar (home), then the gear. */
+/** The top of every main page: the Kue K and KueBooks (home), then the gear. */
 @Composable
 internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
@@ -174,7 +175,7 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
             Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Car") } },
+                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Books") } },
                 color = K.Ink, fontSize = 20.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold,
             )
         }
@@ -184,30 +185,22 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
 
 /** The pages, as a person moves between them. */
 sealed class Screen {
-    data object Garage : Screen()
+    data object Shelf : Screen()
     data object Settings : Screen()
-    data object AddCar : Screen()
-    data class Car(val id: String) : Screen()
+    data object Add : Screen()
+    data class Read(val id: String) : Screen()
 }
 
 object Ui {
+    /** A book handed over by another app ("Open with KueBooks"), to open as soon as it is added. */
+    var opening by mutableStateOf("")
+
     @Composable
     fun App() {
-        val context = LocalContext.current
-        var screen by remember { mutableStateOf<Screen>(Screen.Garage) }
-        // Reminders need the "notifications" yes (Android 13 on). Asked once, the first time KueCar opens.
-        val askNotices = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Report.note("notifications allowed: $it") }
-        LaunchedEffect(Unit) {
-            val prefs = context.getSharedPreferences("notices", android.content.Context.MODE_PRIVATE)
-            if (android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false) &&
-                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-            ) {
-                prefs.edit().putBoolean("asked", true).apply()
-                askNotices.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-        LaunchedEffect(Garage.told) { if (Garage.told.isNotEmpty()) { delay(3500); Garage.told = "" } }
-        BackHandler(enabled = screen != Screen.Garage) { screen = Screen.Garage }
+        var screen by remember { mutableStateOf<Screen>(Screen.Shelf) }
+        LaunchedEffect(Shelf.told) { if (Shelf.told.isNotEmpty()) { delay(3500); Shelf.told = "" } }
+        LaunchedEffect(opening) { if (opening.isNotEmpty()) { screen = Screen.Read(opening); opening = "" } }
+        BackHandler(enabled = screen != Screen.Shelf) { screen = Screen.Shelf }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = androidx.compose.ui.platform.LocalDensity.current
@@ -217,16 +210,16 @@ object Ui {
             Box(Modifier.fillMaxSize().background(K.Page)) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Box(Modifier.weight(1f)) {
-                        val home = { screen = Screen.Garage }
+                        val home = { screen = Screen.Shelf }
                         when (val s = screen) {
-                            Screen.Garage -> GaragePage.Show(onSettings = { screen = Screen.Settings }, onAdd = { screen = Screen.AddCar }, onOpen = { screen = Screen.Car(it) })
-                            Screen.AddCar -> AddCarPage.Show(onBack = home, onAdded = { screen = Screen.Car(it) })
-                            is Screen.Car -> CarPage.Show(s.id, onBack = home)
-                            Screen.Settings -> SettingsPage.Show(onBack = home)
+                            Screen.Shelf -> ShelfPage.Show(onSettings = { screen = Screen.Settings }, onAdd = { screen = Screen.Add }, onOpen = { screen = Screen.Read(it) })
+                            Screen.Add -> AddPage.Show(onBack = home, onOpened = { screen = Screen.Read(it) })
+                            is Screen.Read -> ReaderUi.Reader(s.id, back = home)
+                            Screen.Settings -> SettingsPage.Show(onBack = home, onAdd = { screen = Screen.Add })
                         }
                     }
-                    if (Garage.told.isNotEmpty()) {
-                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Garage.told, 14) }
+                    if (Shelf.told.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Shelf.told, 14) }
                     }
                     if (Updates.doing.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Updates.doing, 14) }

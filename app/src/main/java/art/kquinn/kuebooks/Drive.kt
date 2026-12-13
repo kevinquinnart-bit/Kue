@@ -1,0 +1,112 @@
+package art.kquinn.kuebooks
+
+// v0.1 (13 December 2026): the first KueBooks.
+
+import com.google.gson.JsonParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** Reading a Google Drive: finding the books in it and downloading one. Nothing in the Drive is ever changed. */
+object Drive {
+    private const val API = "https://www.googleapis.com/drive/v3/files"
+    private const val FOLDER = "application/vnd.google-apps.folder"
+
+    class SignedOut : IOException("signed out")
+
+    data class FileInfo(val id: String, val name: String, val mime: String, val size: Long, val parent: String?)
+
+    private val http: OkHttpClient by lazy { OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build() }
+
+    /** One page of a Drive listing, and the token for the next. */
+    fun parsePage(json: String): Pair<List<FileInfo>, String?> {
+        val root = JsonParser.parseString(json).asJsonObject
+        val files = root.getAsJsonArray("files")?.mapNotNull { el ->
+            val o = el.asJsonObject
+            FileInfo(
+                id = o.get("id")?.asString ?: return@mapNotNull null,
+                name = o.get("name")?.asString.orEmpty(),
+                mime = o.get("mimeType")?.asString.orEmpty(),
+                size = o.get("size")?.asString?.toLongOrNull() ?: 0L,
+                parent = o.getAsJsonArray("parents")?.firstOrNull()?.asString,
+            )
+        }.orEmpty()
+        return files to root.get("nextPageToken")?.asString?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * The books in [all] (files and folders of one Drive), by [Rules.isDriveBook]: the names of the folders above each
+     * file are worked out from the folder list.
+     */
+    fun booksIn(all: List<FileInfo>, account: String): List<Book> {
+        val folders = all.filter { it.mime == FOLDER }.associateBy { it.id }
+        fun above(f: FileInfo): List<String> {
+            val names = ArrayList<String>()
+            var p = f.parent
+            var steps = 0
+            while (p != null && steps++ < 30) { val d = folders[p] ?: break; names += d.name; p = d.parent }
+            return names
+        }
+        return all.filter { it.mime != FOLDER && Rules.isDriveBook(it.name, above(it), account) }.map { f ->
+            Book("g:" + f.id, Rules.titleOf(f.name), kind = Rules.kindOf(f.name)!!, account = account, uri = f.id, size = f.size, added = System.currentTimeMillis())
+        }
+    }
+
+    private const val QUERY = "trashed = false and (mimeType = '$FOLDER' or name contains '.epub' or name contains '.pdf' or " +
+        "name contains '.cbz' or name contains '.txt' or mimeType = 'application/epub+zip' or mimeType = 'application/pdf')"
+
+    /** Every book in [account]'s Drive. Off the main thread. */
+    suspend fun findBooks(account: String): List<Book> = withContext(Dispatchers.IO) {
+        val all = ArrayList<FileInfo>()
+        var next: String? = null
+        do {
+            val url = API.toHttpUrl().newBuilder()
+                .addQueryParameter("q", QUERY)
+                .addQueryParameter("pageSize", "1000")
+                .addQueryParameter("spaces", "drive")
+                .addQueryParameter("fields", "nextPageToken,files(id,name,mimeType,size,parents)")
+                .apply { next?.let { addQueryParameter("pageToken", it) } }
+                .build()
+            val (files, token) = parsePage(get(url.toString(), account))
+            all += files
+            next = token
+        } while (next != null)
+        booksIn(all, account)
+    }
+
+    /** The address of the Drive a pass is for. */
+    suspend fun whoAmI(token: String): String = withContext(Dispatchers.IO) {
+        val r = Request.Builder().url("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)").header("Authorization", "Bearer $token").build()
+        http.newCall(r).execute().use { res ->
+            if (!res.isSuccessful) throw IOException("Google Drive answered " + res.code)
+            JsonParser.parseString(res.body.string()).asJsonObject.getAsJsonObject("user")?.get("emailAddress")?.asString.orEmpty()
+        }
+    }
+
+    private suspend fun get(url: String, account: String): String {
+        val token = Google.token(account) ?: throw SignedOut()
+        http.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { r ->
+            if (r.code == 401) { Google.forget(account); throw SignedOut() }
+            if (!r.isSuccessful) throw IOException("Google Drive answered " + r.code)
+            return r.body.string()
+        }
+    }
+
+    /** Downloads file [id] of [account] to [target], whole or not at all. Off the main thread. */
+    suspend fun download(account: String, id: String, target: File) {
+        val token = Google.token(account) ?: throw SignedOut()
+        val part = File(target.path + ".part")
+        http.newCall(Request.Builder().url("$API/$id?alt=media").header("Authorization", "Bearer $token").build()).execute().use { r ->
+            if (r.code == 401) { Google.forget(account); throw SignedOut() }
+            if (!r.isSuccessful) throw IOException("Google Drive answered " + r.code)
+            part.outputStream().use { r.body.byteStream().copyTo(it) }
+        }
+        if (part.length() == 0L) { part.delete(); throw IOException("empty file") }
+        if (!part.renameTo(target)) throw IOException("couldn't keep the file")
+    }
+}

@@ -1,0 +1,359 @@
+package art.kquinn.kuebooks
+
+// v0.1 (13 December 2026): the first KueBooks.
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * One book. [account]: the Google account it is in ("" for a book on this phone). [uri]: where a phone book is
+ * (a file picked, or one found in a folder picked); for a Drive book, its Drive file id.
+ */
+data class Book(
+    val id: String,
+    val title: String,
+    val author: String = "",
+    val kind: String,
+    val account: String = "",
+    val uri: String,
+    val size: Long = 0,
+    val added: Long = 0,
+    /** Set from inside the book the first time it is opened. */
+    val named: Boolean = false,
+)
+
+/** Where a book was left. [part]: chapter (ebooks) or page (PDFs and comics). [parts]: how many there are. */
+data class Place(val part: Int = 0, val frac: Float = 0f, val parts: Int = 0, val at: Long = 0, val done: Boolean = false)
+
+/** A bookmark. */
+data class Mark(val part: Int, val frac: Float, val name: String, val at: Long)
+
+/** The plain-Kotlin rules, so the checks can test them. */
+object Rules {
+    /** The kinds KueBooks reads, by file ending. */
+    fun kindOf(name: String): String? = when (name.substringAfterLast('.', "").lowercase()) {
+        "epub" -> "epub"
+        "pdf" -> "pdf"
+        "cbz" -> "cbz"
+        "txt" -> "txt"
+        else -> null
+    }
+
+    fun kindWords(kind: String) = when (kind) { "epub" -> "Ebook"; "pdf" -> "PDF"; "cbz" -> "Comic"; "txt" -> "Text"; else -> "Book" }
+
+    /** A folder name that says books are kept in it. */
+    fun bookFolder(name: String): Boolean = name.lowercase().let { n -> listOf("book", "comic", "magazine", "novel", "manga").any { it in n } }
+
+    /**
+     * Whether a file found in a Google Drive counts as a book. Ebooks and comics always do. PDFs and text files do in
+     * a folder named for books (at any depth), or anywhere in an account kept for books (its address says "book"):
+     * the rest are papers, and belong in KueVault's Documents.
+     */
+    fun isDriveBook(name: String, folders: List<String>, account: String): Boolean {
+        val kind = kindOf(name) ?: return false
+        if (kind == "epub" || kind == "cbz") return true
+        return bookFolder(account.substringBefore('@')) || folders.any { bookFolder(it) }
+    }
+
+    /** A title from a file name: no ending, underscores and dots as spaces. */
+    fun titleOf(fileName: String): String =
+        fileName.substringBeforeLast('.').replace('_', ' ').replace(Regex("(?<=\\w)\\.(?=\\w)"), " ").replace(Regex("\\s+"), " ").trim().ifEmpty { fileName }
+
+    /** How far through: 0 to 1. */
+    fun progress(kind: String, p: Place): Float {
+        if (p.done) return 1f
+        if (p.parts <= 0) return 0f
+        return if (kind == "pdf" || kind == "cbz") ((p.part + 1f) / p.parts).coerceIn(0f, 1f) else ((p.part + p.frac) / p.parts).coerceIn(0f, 1f)
+    }
+
+    /** "New", "34%", "Finished". */
+    fun progressWords(kind: String, p: Place): String = when {
+        p.done -> "Finished"
+        p.at == 0L -> "New"
+        else -> (progress(kind, p) * 100).toInt().toString() + "%"
+    }
+
+    /** The order on the shelf: being read (newest first), then the rest by title. Finished books last. */
+    fun order(books: List<Book>, places: Map<String, Place>): List<Book> = books.sortedWith(
+        compareBy<Book>({ places[it.id]?.done == true }, { -(places[it.id]?.takeIf { p -> !p.done }?.at ?: 0L) }, { it.title.lowercase() }),
+    )
+
+    /** Natural order for page names: "page2" before "page10". */
+    fun natural(name: String): String = name.lowercase().replace(Regex("\\d+")) { it.value.padStart(8, '0') }
+
+    /** Books [search] finds: every word in the title, author or file kind. */
+    fun find(books: List<Book>, search: String): List<Book> {
+        val words = search.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.isEmpty()) return books
+        return books.filter { b -> val all = (b.title + " " + b.author + " " + kindWords(b.kind)).lowercase(); words.all { it in all } }
+    }
+}
+
+/** The books, where each was left, and bookmarks; kept on the phone (in Android's own backup). */
+object Shelf {
+    val books = mutableStateListOf<Book>()
+    var places by mutableStateOf<Map<String, Place>>(emptyMap())
+        private set
+    var told by mutableStateOf("")
+    /** What is being done now (looking in Drive), shown on the front page. */
+    var doing by mutableStateOf("")
+    /** Changes when covers are made, for screens to follow. */
+    var covers by mutableIntStateOf(0)
+    /** Whole-app switch, on to start: phone copies of Drive books not opened for a month are cleared. */
+    var tidy by mutableStateOf(true)
+        private set
+
+    private val gson = Gson()
+    private lateinit var app: Context
+
+    fun ready() = ::app.isInitialized
+
+    fun init(context: Context) {
+        if (ready()) return
+        app = context.applicationContext
+        val p = prefs()
+        tidy = p.getBoolean("tidy", true)
+        runCatching {
+            val list: List<Book>? = gson.fromJson(p.getString("books", null), object : TypeToken<List<Book>>() {}.type)
+            books.addAll(list.orEmpty().filter { it.id.isNotEmpty() })
+        }
+        runCatching { places = gson.fromJson(p.getString("places", null), object : TypeToken<Map<String, Place>>() {}.type) ?: emptyMap() }
+    }
+
+    private fun prefs() = app.getSharedPreferences("shelf", Context.MODE_PRIVATE)
+
+    private fun saveBooks() = prefs().edit().putString("books", gson.toJson(books.toList())).apply()
+
+    fun get(id: String) = books.firstOrNull { it.id == id }
+
+    fun place(id: String): Place = places[id] ?: Place()
+
+    fun keep(id: String, p: Place) {
+        places = places + (id to p)
+        prefs().edit().putString("places", gson.toJson(places)).apply()
+    }
+
+    fun chooseTidy(on: Boolean) { tidy = on; prefs().edit().putBoolean("tidy", on).apply() }
+
+    fun change(id: String, how: (Book) -> Book) {
+        val i = books.indexOfFirst { it.id == id }
+        if (i >= 0) { books[i] = how(books[i]); saveBooks() }
+    }
+
+    /** Adds books not on the shelf yet (by id); returns how many were new. */
+    fun add(found: List<Book>): Int {
+        val have = books.map { it.id }.toHashSet()
+        val hidden = hidden()
+        val new = found.filter { it.id !in have && it.id !in hidden }.distinctBy { it.id }
+        if (new.isNotEmpty()) { books.addAll(new); saveBooks() }
+        return new.size
+    }
+
+    /** Takes books off the shelf that came from [account] or folder [from] and are no longer there. */
+    fun keepOnly(account: String, from: String?, ids: Set<String>) {
+        val gone = books.filter { it.account == account && (from == null || it.uri.startsWith(from)) && it.id !in ids }
+        if (gone.isEmpty()) return
+        books.removeAll(gone.toSet())
+        saveBooks()
+    }
+
+    /** Takes a book off the shelf. A book from a Drive or a folder is not found again; nothing in the Drive is touched. */
+    fun remove(id: String) {
+        val b = get(id) ?: return
+        books.remove(b)
+        saveBooks()
+        prefs().edit().putStringSet("hidden", hidden() + id).apply()
+        fileOnPhone(b)?.delete()
+        places = places - id
+        prefs().edit().putString("places", gson.toJson(places)).apply()
+    }
+
+    private fun hidden(): Set<String> = prefs().getStringSet("hidden", emptySet()).orEmpty()
+
+    // ---- Bookmarks ----
+
+    fun marksOf(id: String): List<Mark> = runCatching {
+        gson.fromJson<List<Mark>>(prefs().getString("marks:$id", null), object : TypeToken<List<Mark>>() {}.type)
+    }.getOrNull().orEmpty().sortedBy { it.part * 10f + it.frac }
+
+    fun addMark(id: String, m: Mark) = prefs().edit().putString("marks:$id", gson.toJson(marksOf(id) + m)).apply()
+
+    fun removeMark(id: String, m: Mark) = prefs().edit().putString("marks:$id", gson.toJson(marksOf(id).filter { it != m })).apply()
+
+    // ---- Folders on the phone ----
+
+    fun folders(): List<String> = prefs().getString("folders", "").orEmpty().split('\n').filter { it.isNotBlank() }
+
+    fun addFolder(tree: Uri) {
+        runCatching { app.contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val list = folders()
+        if (tree.toString() !in list) prefs().edit().putString("folders", (list + tree.toString()).joinToString("\n")).apply()
+    }
+
+    fun removeFolder(tree: String) {
+        prefs().edit().putString("folders", folders().filter { it != tree }.joinToString("\n")).apply()
+        runCatching { app.contentResolver.releasePersistableUriPermission(Uri.parse(tree), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        books.removeAll { it.account == "" && it.uri.startsWith(tree) }
+        saveBooks()
+    }
+
+    fun folderName(tree: String): String = runCatching {
+        DocumentsContract.getTreeDocumentId(Uri.parse(tree)).substringAfter(':').ifEmpty { "Phone storage" }
+    }.getOrDefault("A folder")
+
+    /** Every book in a folder picked on the phone, inside folders too. Call off the main thread. */
+    fun scanFolder(tree: String): List<Book> {
+        val root = Uri.parse(tree)
+        val out = ArrayList<Book>()
+        fun walk(docId: String, depth: Int) {
+            if (depth > 12) return
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(root, docId)
+            app.contentResolver.query(
+                children,
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE),
+                null, null, null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0) ?: continue
+                    val name = c.getString(1).orEmpty()
+                    if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) { walk(id, depth + 1); continue }
+                    val kind = Rules.kindOf(name) ?: continue
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(root, id).toString()
+                    out += Book("p:" + uri.hashCode().toUInt().toString(16) + ":" + name.hashCode().toUInt().toString(16), Rules.titleOf(name), kind = kind, uri = uri, size = c.getLong(3), added = System.currentTimeMillis())
+                }
+            }
+        }
+        runCatching { walk(DocumentsContract.getTreeDocumentId(root), 0) }.onFailure { Report.note("folder couldn't be read: " + it.message) }
+        return out
+    }
+
+    /** Books handed to KueBooks one by one (picked, or opened with KueBooks from another app): copied onto the phone. */
+    suspend fun addFiles(uris: List<Uri>): List<String> = withContext(Dispatchers.IO) {
+        val ids = ArrayList<String>()
+        for (u in uris) runCatching {
+            var name = ""
+            var size = 0L
+            app.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) { name = c.getString(0).orEmpty(); size = c.getLong(1) }
+            }
+            if (name.isEmpty()) name = u.lastPathSegment.orEmpty().substringAfterLast('/')
+            val kind = Rules.kindOf(name) ?: app.contentResolver.getType(u)?.let { t -> when { "epub" in t -> "epub"; "pdf" in t -> "pdf"; "cbz" in t || "comicbook" in t -> "cbz"; t == "text/plain" -> "txt"; else -> null } }
+            if (kind == null) { Report.note("not a book KueBooks reads: $name"); return@runCatching }
+            val id = "f:" + (name + ":" + size).hashCode().toUInt().toString(16)
+            val target = File(own(), "$id.$kind".replace(':', '_'))
+            app.contentResolver.openInputStream(u)?.use { i -> target.outputStream().use { i.copyTo(it) } }
+            if (target.length() == 0L) { target.delete(); return@runCatching }
+            withContext(Dispatchers.Main) {
+                if (get(id) == null) {
+                    prefs().edit().putStringSet("hidden", hidden() - id).apply()
+                    books.add(Book(id, Rules.titleOf(name), kind = kind, uri = Uri.fromFile(target).toString(), size = target.length(), added = System.currentTimeMillis()))
+                    saveBooks()
+                }
+            }
+            ids += id
+        }.onFailure { Report.note("couldn't add a book: " + it.message) }
+        ids
+    }
+
+    // ---- Files ----
+
+    /** Books copied onto the phone to keep (picked one by one). */
+    private fun own(): File = File(app.filesDir, "mine").apply { mkdirs() }
+
+    /** Drive books, downloaded the first time they are opened. */
+    private fun downloads(): File = File(app.filesDir, "drive").apply { mkdirs() }
+
+    /** The phone copy of a book, if it has one. */
+    fun fileOnPhone(b: Book): File? = when {
+        b.account.isNotEmpty() -> File(downloads(), b.id.replace(':', '_') + "." + b.kind).takeIf { it.exists() && it.length() > 0 }
+        b.uri.startsWith("file:") -> File(Uri.parse(b.uri).path.orEmpty()).takeIf { it.exists() }
+        else -> null
+    }
+
+    /** The book as a file to read: downloaded from Drive or copied from a picked folder when needed. Off the main thread. */
+    suspend fun fileOf(b: Book): File? = withContext(Dispatchers.IO) {
+        fileOnPhone(b)?.let { return@withContext it }
+        runCatching {
+            if (b.account.isNotEmpty()) {
+                val target = File(downloads(), b.id.replace(':', '_') + "." + b.kind)
+                Drive.download(b.account, b.uri, target)
+                target
+            } else {
+                // A book in a picked folder: read from where it is into the phone's spare space.
+                val target = File(app.cacheDir, "open/" + b.id.replace(':', '_') + "." + b.kind).apply { parentFile?.mkdirs() }
+                if (!target.exists() || target.length() == 0L) app.contentResolver.openInputStream(Uri.parse(b.uri))!!.use { i -> target.outputStream().use { i.copyTo(it) } }
+                target
+            }
+        }.onFailure { Report.note("couldn't open ${b.title}: " + it.message) }.getOrNull()
+    }
+
+    /** Space taken on the phone by Drive books downloaded. */
+    fun downloadedBytes(): Long = downloads().listFiles()?.sumOf { it.length() } ?: 0L
+
+    /** Clears phone copies of Drive books not opened for 30 days (the whole-app switch). Off the main thread. */
+    fun tidyUp() {
+        if (!tidy) return
+        val month = System.currentTimeMillis() - 30L * 24 * 3600_000
+        for (b in books.toList()) if (b.account.isNotEmpty() && place(b.id).at < month) fileOnPhone(b)?.let { if (it.lastModified() < month) it.delete() }
+    }
+
+    // ---- Covers ----
+
+    fun coverFile(id: String): File = File(File(app.filesDir, "covers").apply { mkdirs() }, id.replace(':', '_') + ".png")
+
+    fun keepCover(id: String, bitmap: android.graphics.Bitmap) {
+        runCatching {
+            val w = 240
+            val h = (w.toFloat() * bitmap.height / bitmap.width).toInt().coerceIn(1, 480)
+            android.graphics.Bitmap.createScaledBitmap(bitmap, w, h, true).let { s -> coverFile(id).outputStream().use { s.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, it) } }
+            covers++
+        }
+    }
+
+    fun keepCover(id: String, picture: File) {
+        runCatching {
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(picture.path, o)
+            var s = 1
+            while (o.outWidth / (s * 2) >= 240) s *= 2
+            android.graphics.BitmapFactory.decodeFile(picture.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = s })?.let { keepCover(id, it) }
+        }
+    }
+
+    // ---- Google accounts ----
+
+    /** Looks in every Google account added for books; [force] looks even if it did within six hours. */
+    suspend fun lookInDrive(force: Boolean = false) {
+        val last = prefs().getLong("looked", 0)
+        if (!force && System.currentTimeMillis() - last < 6 * 3600_000L) return
+        for (who in Google.accounts()) {
+            withContext(Dispatchers.Main) { doing = "Looking in $who" }
+            runCatching { Drive.findBooks(who) }
+                .onSuccess { found ->
+                    withContext(Dispatchers.Main) {
+                        val new = add(found)
+                        keepOnly(who, null, found.map { it.id }.toSet())
+                        if (new > 0) told = (if (new == 1) "1 book" else "$new books") + " found in $who."
+                    }
+                }
+                .onFailure { e -> Report.note("Drive $who: " + e.message); withContext(Dispatchers.Main) { told = if (e is Drive.SignedOut) "Sign in to $who again in Settings › Account." else "Couldn't look in $who." } }
+        }
+        for (tree in folders()) {
+            val found = withContext(Dispatchers.IO) { scanFolder(tree) }
+            withContext(Dispatchers.Main) { add(found); keepOnly("", tree, found.map { it.id }.toSet()) }
+        }
+        withContext(Dispatchers.Main) { doing = "" }
+        prefs().edit().putLong("looked", System.currentTimeMillis()).apply()
+    }
+}

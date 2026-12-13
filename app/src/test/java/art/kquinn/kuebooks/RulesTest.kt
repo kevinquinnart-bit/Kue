@@ -1,0 +1,80 @@
+package art.kquinn.kuebooks
+
+// v0.1 (13 December 2026): the first KueBooks.
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RulesTest {
+    @Test fun kindsByEnding() {
+        assertEquals("epub", Rules.kindOf("Dune.EPUB"))
+        assertEquals("pdf", Rules.kindOf("a.b.pdf"))
+        assertEquals("cbz", Rules.kindOf("Asterix 01.cbz"))
+        assertNull(Rules.kindOf("song.mp3"))
+        assertNull(Rules.kindOf("README"))
+    }
+
+    @Test fun driveBooks() {
+        // Ebooks and comics anywhere.
+        assertTrue(Rules.isDriveBook("Dune.epub", emptyList(), "kquinn70@gmail.com"))
+        assertTrue(Rules.isDriveBook("Tintin.cbz", listOf("Misc"), "kquinn70@gmail.com"))
+        // PDFs only in a book folder (any depth) or an account kept for books.
+        assertFalse(Rules.isDriveBook("Council Tax 2024.pdf", listOf("Council Tax"), "kquinn70@gmail.com"))
+        assertTrue(Rules.isDriveBook("Sapiens.pdf", listOf("Non fiction", "Ebooks"), "kquinn70@gmail.com"))
+        assertTrue(Rules.isDriveBook("anything.pdf", emptyList(), "kquinn70books@gmail.com"))
+        assertTrue(Rules.isDriveBook("Beano 1990.pdf", listOf("Comics"), "kquinn70@gmail.com"))
+        assertFalse(Rules.isDriveBook("notes.txt", listOf("Websites"), "kquinn70@gmail.com"))
+        assertFalse(Rules.isDriveBook("photo.jpg", listOf("Books"), "kquinn70books@gmail.com"))
+    }
+
+    @Test fun titles() {
+        assertEquals("The Hobbit", Rules.titleOf("The_Hobbit.epub"))
+        assertEquals("Harry Potter 1", Rules.titleOf("Harry.Potter.1.pdf"))
+        assertEquals("Dr. No", Rules.titleOf("Dr. No.epub"))
+    }
+
+    @Test fun progress() {
+        assertEquals("New", Rules.progressWords("epub", Place()))
+        assertEquals("50%", Rules.progressWords("epub", Place(part = 4, frac = 0.5f, parts = 9, at = 1)))
+        assertEquals("10%", Rules.progressWords("pdf", Place(part = 9, parts = 100, at = 1)))
+        assertEquals("Finished", Rules.progressWords("pdf", Place(done = true, at = 1)))
+        assertEquals(1f, Rules.progress("epub", Place(done = true)), 0f)
+    }
+
+    @Test fun shelfOrder() {
+        val a = Book("a", "Zorba", kind = "epub", uri = "")
+        val b = Book("b", "Antigone", kind = "epub", uri = "")
+        val c = Book("c", "Middlemarch", kind = "epub", uri = "")
+        val d = Book("d", "Beloved", kind = "epub", uri = "")
+        val places = mapOf("a" to Place(at = 200), "c" to Place(at = 300), "d" to Place(at = 400, done = true))
+        assertEquals(listOf("c", "a", "b", "d"), Rules.order(listOf(a, b, c, d), places).map { it.id })
+    }
+
+    @Test fun findingAndNaturalOrder() {
+        val books = listOf(Book("1", "The Hobbit", "J. R. R. Tolkien", "epub", uri = ""), Book("2", "Beano 1990", kind = "pdf", uri = ""))
+        assertEquals(listOf("1"), Rules.find(books, "tolkien hob").map { it.id })
+        assertEquals(listOf("2"), Rules.find(books, "pdf").map { it.id })
+        assertEquals(listOf("p2.jpg", "p10.jpg"), listOf("p10.jpg", "p2.jpg").sortedBy { Rules.natural(it) })
+    }
+
+    @Test fun driveListingAndFolders() {
+        val json = """{ "nextPageToken": "abc", "files": [
+            { "id": "F1", "name": "Ebooks", "mimeType": "application/vnd.google-apps.folder", "parents": ["root"] },
+            { "id": "F2", "name": "Classics", "mimeType": "application/vnd.google-apps.folder", "parents": ["F1"] },
+            { "id": "B1", "name": "Emma.pdf", "mimeType": "application/pdf", "size": "1200", "parents": ["F2"] },
+            { "id": "B2", "name": "Tax return.pdf", "mimeType": "application/pdf", "size": "900", "parents": ["root"] },
+            { "id": "B3", "name": "Dune.epub", "mimeType": "application/epub+zip", "size": "500", "parents": ["root"] }
+        ] }"""
+        val (files, next) = Drive.parsePage(json)
+        assertEquals("abc", next)
+        assertEquals(5, files.size)
+        val books = Drive.booksIn(files, "kquinn70@gmail.com")
+        assertEquals(listOf("g:B1", "g:B3"), books.map { it.id })
+        assertEquals("Emma", books.first().title)
+        assertEquals(1200L, books.first().size)
+        assertEquals("kquinn70@gmail.com", books.first().account)
+    }
+}

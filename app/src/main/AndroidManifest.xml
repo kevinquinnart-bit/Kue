@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- v0.1 (13 December 2026): the first KueCar. -->
+    <!-- v0.1 (13 December 2026): the first KueBooks. -->
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Putting a newer KueCar on. The phone asks first. -->
+    <!-- Putting a newer KueBooks on. The phone asks first. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Reminders before MOT, tax, insurance and service, and the "KueCar is on" notice after an update. The phone
-         asks first (Android 13 on). -->
+    <!-- The "KueBooks is on" notice after an update. The phone asks first (Android 13 on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -42,9 +41,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- "Open with KueBooks" from Files, Gmail or a download: the book is added to the shelf and opened. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.comicbook+zip" />
+                <data android:mimeType="application/x-cbz" />
+            </intent-filter>
         </activity>
 
-        <!-- Hears back from the phone's installer when a newer KueCar is put on. -->
+        <!-- Hears back from the phone's installer when a newer KueBooks is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
         <!-- Android saying the update is on: a notice offers to open the app again. -->
         <receiver android:name=".UpdatedReceiver" android:exported="false">
@@ -53,7 +64,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Hands a downloaded newer KueCar to the installer. -->
+        <!-- Hands a downloaded newer KueBooks to the installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

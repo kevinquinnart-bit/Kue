@@ -8,11 +8,11 @@ val appVersionName = System.getenv("VERSION_NAME") ?: "0.0.0"
 val appVersionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
 
 android {
-    namespace = "art.kquinn.kuecar"
+    namespace = "art.kquinn.kuebooks"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "art.kquinn.kuecar"
+        applicationId = "art.kquinn.kuebooks"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
@@ -21,7 +21,7 @@ android {
 
     signingConfigs {
         // The Kue apps' fixed key (KueVault's), kept locked in the project and unlocked only by the build. It must never
-        // change, or a newer KueCar couldn't go on over an older one. For a store release, Google's store signing is on top.
+        // change, or a newer KueBooks couldn't go on over an older one. For a store release, Google's store signing is on top.
         create("fixed") {
             storeFile = file("signing/kuevault.jks")
             storePassword = "kuevault-fixed"
@@ -90,13 +90,14 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    // DVSA's MOT history, and checking for a newer KueCar.
+    // Books from Google Drive, and checking for a newer KueBooks.
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("androidx.core:core:1.19.0")
-    // The cars, kept on this phone.
+    // The shelf, kept on this phone.
     implementation("com.google.code.gson:gson:2.13.1")
-    // The daily reminder check.
-    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    // Google sign-in, with the phone's own Google accounts, to read books in Drive.
+    implementation("com.google.android.gms:play-services-auth:21.6.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     testImplementation("junit:junit:4.13.2")
 }
 

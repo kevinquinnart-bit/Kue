@@ -1,7 +1,8 @@
-package art.kquinn.kuecar
+package art.kquinn.kuebooks
 
-// v0.1 (13 December 2026): the first KueCar.
+// v0.1 (13 December 2026): the first KueBooks.
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,11 +15,26 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Report.init(this)
         KueSettings.init(this)
-        Garage.init(this)
-        Reminders.schedule(applicationContext)
+        Google.init(this)
+        Shelf.init(this)
+        handOver(intent)
         // Words on screen can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue apps until
         // completion then they can be disabled").
         setContent { androidx.compose.foundation.text.selection.SelectionContainer { Ui.App() } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handOver(intent)
+    }
+
+    /** "Open with KueBooks" from another app (Files, Gmail, a browser download): added to the shelf and opened. */
+    private fun handOver(intent: Intent?) {
+        val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
+        lifecycleScope.launch {
+            val ids = Shelf.addFiles(listOf(uri))
+            if (ids.isNotEmpty()) Ui.opening = ids.first() else Shelf.told = "That isn't a book KueBooks reads."
+        }
     }
 
     override fun onResume() {
@@ -26,7 +42,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
     }
 
-    /** Leaving KueCar: a downloaded update goes on now. */
+    /** Leaving KueBooks: a downloaded update goes on now. */
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
