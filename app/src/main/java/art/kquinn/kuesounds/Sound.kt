@@ -75,7 +75,9 @@ object Sound {
         Preset("Flat", floatArrayOf(0f, 0f, 0f, 0f, 0f)),
         Preset("Bass boost", floatArrayOf(6f, 4f, 0f, 0f, 0f)),
         Preset("Treble boost", floatArrayOf(0f, 0f, 0f, 3f, 6f)),
-        Preset("Clear voices", floatArrayOf(-4f, -2f, 3f, 5f, 3f)),
+        // Warm, not tinny (Kevin, 13 December 2026: the old one, low cut and the top lifted, "sounds a bit tinny with
+        // background scratch"): the body of the voice kept, a little lift where words are, the hiss above taken down.
+        Preset("Clear voices", floatArrayOf(3f, 2f, 1f, 1f, -3f)),
         Preset("Vocal", floatArrayOf(-2f, -1f, 2f, 4f, 2f)),
         Preset("Rock", floatArrayOf(4f, 2f, -1f, 2f, 4f)),
         Preset("Pop", floatArrayOf(-1f, 2f, 4f, 2f, -1f)),
@@ -109,7 +111,9 @@ object Sound {
             has("rock", "metal", "punk", "grunge", "indie", "alternative") -> "Rock"
             has("folk", "country", "irish", "celtic", "bluegrass", "americana", "traditional") -> "Country and folk"
             has("acoustic", "singer-songwriter", "singer/songwriter") -> "Acoustic"
-            has("spoken", "comedy", "audiobook") -> "Clear voices"
+            // Podcasts and books on Adaptive get Bass boost: Kevin, 13 December 2026, by ear: "the best for this is the
+            // bass boost, clearer to hear and easier on the ear, can't hear any background noise".
+            has("spoken", "comedy", "audiobook") -> "Bass boost"
             has("pop") -> "Pop"
             else -> return null
         }
@@ -176,6 +180,15 @@ object Sound {
 
     fun init(context: Context) {
         if (!::app.isInitialized) app = context.applicationContext
+        // Once (Kevin, 13 December 2026: Bass boost is the best for podcasts by ear): the spoken-word sound that was on
+        // Clear voices goes on Adaptive, which plays Bass boost for episodes and books. Changeable as ever after.
+        runCatching {
+            if (!prefs().getBoolean("voices2", false)) {
+                prefs().edit().putBoolean("voices2", true).apply()
+                val p = profile(Kind.PODCASTS)
+                if (p.eqOn && !p.followKind && !p.parametric && p.preset == named("Clear voices")) save(Kind.PODCASTS, p.copy(followKind = true))
+            }
+        }
     }
 
     fun profile(kind: Kind): Profile {
