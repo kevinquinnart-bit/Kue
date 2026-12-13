@@ -25,6 +25,7 @@
         <package android:name="art.kquinn.kuemoney" />
         <package android:name="art.kquinn.kuehealth" />
         <package android:name="art.kquinn.kuetools" />
+        <package android:name="art.kquinn.kuego" />
     </queries>
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
