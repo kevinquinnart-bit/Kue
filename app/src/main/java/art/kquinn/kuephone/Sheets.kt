@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -353,7 +353,9 @@ object Sheets {
         ) {
             @Composable
             fun grid(apps: List<String>) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // Room above the first row for the count badges, which sit up off the icons' corners (Kevin, 13 December
+                // 2026, 18:52: "1s cut off at top").
+                Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     for (row in apps.chunked(across)) {
                         Row(Modifier.fillMaxWidth()) {
                             for (k in row) androidx.compose.runtime.key(k) {
