@@ -35,6 +35,14 @@
         <package android:name="art.kquinn.kuetv" />
         <package android:name="art.kquinn.kuesounds" />
         <package android:name="art.kquinn.kuevault" />
+        <package android:name="art.kquinn.kuephotos" />
+        <package android:name="art.kquinn.kuephone" />
+        <package android:name="art.kquinn.kuehome" />
+        <package android:name="art.kquinn.kuecar" />
+        <package android:name="art.kquinn.kuebooks" />
+        <package android:name="art.kquinn.kuemoney" />
+        <package android:name="art.kquinn.kuehealth" />
+        <package android:name="art.kquinn.kuetools" />
     </queries>
 
     <uses-feature android:name="android.software.leanback" android:required="false" />

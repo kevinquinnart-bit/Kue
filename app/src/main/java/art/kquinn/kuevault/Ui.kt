@@ -853,7 +853,7 @@ object Ui {
                 }
 
                 // 7. Your Kue apps
-                KueSettings.Group(KueSettings.Icons.KUE, "Your Kue apps", "KueTV, KueSounds", open == "kue", look, { toggle("kue") }) {
+                KueSettings.Group(KueSettings.Icons.KUE, "Your Kue apps", KueSettings.appsLine(androidx.compose.ui.platform.LocalContext.current), open == "kue", look, { toggle("kue") }) {
                     KueSettings.KueApps(context.packageName, look)
                 }
 
