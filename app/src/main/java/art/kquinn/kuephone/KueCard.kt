@@ -87,7 +87,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
+ * The Kue card (v56, 13 December 2026, 18:56: more room above each row of apps for the badges; v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
  * being cut; v53, 13 December 2026, 17:08: the card fills down to the dock, the apps panel at its foot and the time
  * panel taking the rest of the height, its contents centred; v52, 13 December 2026, 16:04: more room above each row of apps for the badges now further out; v51, 13 December 2026, 00:45: the place name gets the room in the heading, not cut to "Wh…"; v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
  * room above and below; v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
@@ -860,7 +860,7 @@ object KueCard {
                         },
                     state = state,
                     // Room above each row for the count badges, which sit out on the icons' corners.
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 13.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 16.dp),
                 ) {
                     items(row.size, key = { row[it].id }) { i ->
                         val item = row[i]
