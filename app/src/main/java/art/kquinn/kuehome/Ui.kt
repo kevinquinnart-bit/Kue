@@ -268,39 +268,6 @@ object Ui {
                     if (Updates.doing.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Updates.doing, 14) }
                     }
-                    Updates.offer?.let { latest ->
-                        // The same offer in every Kue app (Kevin, 10 December 2026: "Have them perform all the same way").
-                        var updating by remember { mutableStateOf("") }
-                        var reopenNote by remember { mutableStateOf("") }
-                        Row(Modifier.fillMaxWidth().background(K.Panel).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val quietNow = Updates.quiet(context)
-                            Words(
-                                if (updating.isNotEmpty()) updating
-                                else if (reopenNote.isNotEmpty()) reopenNote
-                                else "KueHome " + latest.name + " is ready." + if (quietNow) " Update now, or it goes on when you leave KueHome." else "",
-                                14, modifier = Modifier.weight(1f),
-                            )
-                            if (updating.isEmpty()) Button("Update", main = true) {
-                                if (!Updates.mayInstall(context)) {
-                                    Updates.openInstallPermission(context)
-                                } else if (!Updates.mayReopen(context) && !Updates.askedReopen(context)) {
-                                    Updates.markAskedReopen(context)
-                                    reopenNote = "Turn on \"Allow display over other apps\" so KueHome opens again by itself after updating, then come back and tap Update."
-                                    Updates.openReopenPermission(context)
-                                } else {
-                                    updating = "Putting version " + latest.name + " on…"
-                                    scope.launch {
-                                        val word = Updates.updateByHand(context) { updating = it }
-                                        if (Updates.offer == null) Updates.offer = latest.takeIf { !word.startsWith("Putting") }
-                                        updating = ""
-                                        if (!word.startsWith("Putting")) Lights.told = word
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            if (updating.isEmpty()) Button("Not now") { Updates.putOff = latest.code; Updates.offer = null }
-                        }
-                    }
                 }
             }
         }

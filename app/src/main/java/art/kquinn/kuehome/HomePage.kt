@@ -59,6 +59,8 @@ object HomePage {
         }
         Column(Modifier.fillMaxSize()) {
             TopBar(onHome = {}, onSettings = onSettings)
+            // A newer KueHome: under the title, as KueSounds shows it (Kevin, 13 December 2026).
+            UpdateOffer(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp))
             if (!btOn) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     KueSettings.Icon(HomeIcons.BLUETOOTH, 22.dp, K.Soft)
