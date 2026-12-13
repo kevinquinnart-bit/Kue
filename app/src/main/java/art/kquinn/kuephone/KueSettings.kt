@@ -272,6 +272,7 @@ object KueSettings {
         KueApp("KueMoney", "art.kquinn.kuemoney", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuemoney/KueMoney.apk", Color(0xFF00897B), R.drawable.kue_app_money),
         KueApp("KueHealth", "art.kquinn.kuehealth", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuehealth/KueHealth.apk", Color(0xFFE53935), R.drawable.kue_app_health),
         KueApp("KueTools", "art.kquinn.kuetools", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuetools/KueTools.apk", Color(0xFF607D8B), R.drawable.kue_app_tools),
+        KueApp("KueGo", "art.kquinn.kuego", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuego/KueGo.apk", Color(0xFFF4511E), R.drawable.kue_app_go),
     )
 
     /** The eight groups' drawn icons, as lines on a 24 by 24 grid. Drawn for Kue, never stock icons. */
