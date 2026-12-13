@@ -246,19 +246,30 @@ object Mail {
         return safe
     }
 
-    /** Copies a safe year to the backup place as one mbox file, and checks the copy's size. */
+    /**
+     * Copies a safe year to Mail's place as one mbox file, and checks the copy's size. The place is one Google account
+     * or a home computer, as with every KueVault section: never split across several (Kevin, 13 December 2026: his
+     * kquinn70emails account is meant for it).
+     */
     suspend fun copyYear(context: Context, year: Int): Boolean {
         val place = Vault.homeOf(Section.MAIL) ?: return false
-        if (place.kind != PlaceKind.HOME) return false
-        val store = Work.store(context, place) as? HomeStore ?: return false
+        val store = Work.store(context, place) ?: return false
         val dir = yearDir(context, year)
         val mbox = File(context.cacheDir, "mail-$year.mbox")
+        val name = "Mail " + account + " " + year + ".mbox"
         return try {
             main { doing = "$year: making the year's mail file"; fraction = 0f }
             val n = MailArchive.toMbox(dir, mbox)
             main { doing = "$year: copying to " + place.label; fraction = 0f }
-            val sub = "Mail\\" + account + "\\Mail " + year + ".mbox"
-            val there = store.putFile(sub, mbox) { p -> kotlinx.coroutines.runBlocking { main { fraction = p / 100f; doing = "$year: copying to " + place.label + " · $p%" } } }
+            val show = { p: Int -> kotlinx.coroutines.runBlocking { main { fraction = p / 100f; doing = "$year: copying to " + place.label + " · $p%" } } }
+            val there: Long = when (store) {
+                is HomeStore -> store.putFile("Mail\\" + account + "\\" + name, mbox, show)
+                else -> {
+                    // A copy left by an earlier try that stopped part way goes to the bin first, so there's only one.
+                    runCatching { store.list(Section.MAIL).filter { it.name == name }.forEach { store.bin(it) } }
+                    store.upload(context, Section.MAIL, android.net.Uri.fromFile(mbox), name, "application/mbox", mbox.length(), show).size
+                }
+            }
             val ok = there == mbox.length()
             main { update(year) { it.copy(copied = ok, copiedTo = place.id) } }
             Report.note("mail: $year copied to " + Vault.describe(place) + " ($n emails, " + mbox.length() + " bytes, there " + there + ")" + if (ok) "" else " - SIZE DIFFERS")

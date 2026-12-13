@@ -16,7 +16,7 @@ enum class Section(val title: String, val colour: Long, val ready: Boolean, val 
     /** Everything the person owns, each with its receipt, warranty, manual and photos. */
     THINGS("My things", 0xFF4FD1C5, true, ""),
     BACKUPS("Backups", 0xFFB9C2D3, false, "Backups arrive with the new-phone move"),
-    /** Old mail brought out of Gmail. Its place is where each year's backup copy goes: a home computer only. */
+    /** Old mail brought out of Gmail. Its place is where each year's copy goes: one Google account or a home computer. */
     MAIL("Mail", 0xFF7FB2FF, true, ""),
 }
 

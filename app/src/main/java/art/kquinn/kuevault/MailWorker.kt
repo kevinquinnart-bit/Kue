@@ -72,7 +72,7 @@ class MailWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 runCatching { setForeground(notice("${y.year} · year ${i + 1} of ${todo.size}", (i * 100) / todo.size.coerceAtLeast(1))) }
                 val safe = if (y.safe && y.onPhone >= y.gmail) true else withContext(Dispatchers.IO) { Mail.bringYear(ctx, a, y.year, index) { isStopped } }
                 val now = Mail.years.firstOrNull { it.year == y.year }
-                if (safe && Mail.copyByItself && now?.copied != true && Vault.homeOf(Section.MAIL)?.kind == PlaceKind.HOME) {
+                if (safe && Mail.copyByItself && now?.copied != true && Vault.homeOf(Section.MAIL) != null) {
                     withContext(Dispatchers.IO) { Mail.copyYear(ctx, y.year) }
                 }
             }

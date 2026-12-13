@@ -87,7 +87,7 @@ object MailUi {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             KueSettings.Icon(MailIcons.MAIL, 56.dp, Color(Section.MAIL.colour), 1.6f)
             Words("Bring your mail out of Gmail", 20, bold = true)
-            Words("A year at a time, onto this phone and your home computer, checked email by email. Then Gmail can be emptied.", 15, K.Soft, lines = 4)
+            Words("A year at a time, onto this phone and a second place of yours, checked email by email. Then Gmail can be emptied.", 15, K.Soft, lines = 4)
             Ui.Field("Gmail address", address, "you@gmail.com") { address = it }
             Ui.Field("App password", password, "16 letters from Google", secret = true) { password = it }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(APP_PASSWORDS))) } }.padding(vertical = 6.dp)) {
@@ -132,10 +132,10 @@ object MailUi {
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Words("Backup copy", 13, K.Soft, lines = 1)
-                        Words(place?.label ?: "Choose your home computer", 15, if (place == null) K.Accent else K.Ink, bold = place == null, lines = 1)
+                        Words(place?.label ?: "Choose a place", 15, if (place == null) K.Accent else K.Ink, bold = place == null, lines = 1)
                     }
                 }
-                if (place == null) Words("Mail only leaves Gmail once it's in two places: this phone and your home computer.", 13, K.Soft, lines = 3, modifier = Modifier.padding(bottom = 6.dp))
+                if (place == null) Words("Mail only leaves Gmail once it's in two places: this phone and this copy.", 13, K.Soft, lines = 3, modifier = Modifier.padding(bottom = 6.dp))
             }
             item("work") {
                 Spacer(Modifier.height(6.dp))

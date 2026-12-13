@@ -278,12 +278,6 @@ object Ui {
                     is Screen.ChooseHome -> ChooseHome(
                         s.section,
                         onPick = pick@{ id, move ->
-                            // Mail's backup copy goes to a home computer only: copying mail out of one Google account
-                            // into another to stay under the free space is what Google's rules forbid.
-                            if (s.section == Section.MAIL && Vault.place(id)?.kind != PlaceKind.HOME) {
-                                Work.problem = "Mail's backup copy goes on your home computer. Google's rules don't allow moving mail into another Google account to save space."
-                                return@pick
-                            }
                             if (s.section == Section.MAIL) { Vault.setHome(s.section, id); Work.told = "Mail's backup copy goes to " + (Vault.place(id)?.label ?: "") + "."; screen = Screen.Mail; return@pick }
                             val before = Vault.homeOf(s.section)
                             Vault.setHome(s.section, id)
@@ -615,8 +609,13 @@ object Ui {
     private fun ChooseHome(section: Section, onPick: (String, Boolean) -> Unit, onAdd: () -> Unit, onBack: () -> Unit) {
         var asking by remember { mutableStateOf<String?>(null) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Title("Where should " + section.title + " live?", onBack)
-            Words("New " + section.title.lowercase() + " go there.", 14, K.Soft, lines = 3, modifier = Modifier.padding(horizontal = 20.dp))
+            // Short enough to show whole (Kevin, 13 December 2026: "Where should Mai..." cut off).
+            Title("Choose a place", onBack)
+            Words(
+                if (section == Section.MAIL) "Where Mail's copy goes, a year at a time."
+                else section.title + " lives there. New " + section.title.lowercase() + " go there too.",
+                14, K.Soft, lines = 3, modifier = Modifier.padding(horizontal = 20.dp),
+            )
             Spacer(Modifier.height(12.dp))
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val now = Vault.homes[section]
