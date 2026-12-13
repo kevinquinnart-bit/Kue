@@ -1,6 +1,8 @@
 package art.kquinn.kuetv
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
@@ -11,15 +13,21 @@ import kotlin.concurrent.thread
  * Puts the TV to sleep from a phone on the same Wi-Fi: from KueTV on the phone, or from any phone's browser at
  * the TV's address on [PORT]. The TV answers for as long as the Home button watcher runs, so it works whatever
  * app is on screen. Nothing leaves the home network.
+ *
+ * Also plays a YouTube video sent from the phone (13 December 2026, Kevin: "id like to play this YouTube link that
+ * I found on my phone on TV ... I don't want to cast it"): share the link to "Play on the TV", and the TV opens
+ * that video in its own YouTube app. Only YouTube links are taken.
  */
 object TvRemote {
     const val PORT = 8769
     const val HELLO = "KueTV remote"
 
     @Volatile private var socket: ServerSocket? = null
+    @Volatile private var app: Context? = null
 
     /** Started by the Home button watcher; it keeps running while the watcher does. */
-    fun start() {
+    fun start(context: Context? = null) {
+        if (context != null) app = context.applicationContext
         if (socket != null) return
         val server = runCatching { ServerSocket(PORT) }.getOrNull() ?: run {
             Report.note("TV remote", "not started: its door is in use")
@@ -46,6 +54,11 @@ object TvRemote {
         val path = first.split(' ').getOrNull(1).orEmpty()
         when {
             path == "/hello" -> send(client, "text/plain", HELLO)
+            path.startsWith("/play?") -> {
+                val link = runCatching { java.net.URLDecoder.decode(path.substringAfter("u=").substringBefore('&'), "UTF-8") }.getOrDefault("")
+                Report.note("TV remote", "asked to play a link by " + (client.inetAddress?.hostAddress ?: "?"))
+                send(client, "text/plain", play(link))
+            }
             path.startsWith("/sleep") -> {
                 Report.note("TV remote", "asked to sleep by " + (client.inetAddress?.hostAddress ?: "?"))
                 val ok = HomeGuard.sleepTv()
@@ -70,7 +83,53 @@ object TvRemote {
         out.flush()
     }
 
+    /** The YouTube apps a TV may have: Fire TV's, Android TV's, Google TV's, and the phone one. */
+    val youTubeApps = listOf("com.amazon.firetv.youtube", "com.google.android.youtube.tv", "com.google.android.youtube.googletv", "com.google.android.youtube")
+
+    /** On the TV: opens the video in the TV's YouTube app. The answer is what the phone shows. */
+    private fun play(link: String): String {
+        val context = app ?: return "The TV isn't ready. Open KueTV on the TV once, then try again."
+        val v = YouTubeLink.parse(link) ?: return "That isn't a YouTube video link."
+        val watch = YouTubeLink.watchUrl(v)
+        val pm = context.packageManager
+        val tries = youTubeApps.filter { runCatching { pm.getPackageInfo(it, 0) }.isSuccess }.flatMap { pkg ->
+            listOf(Intent(Intent.ACTION_VIEW, Uri.parse(watch)).setPackage(pkg), Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:" + v.id)).setPackage(pkg))
+        } + Intent(Intent.ACTION_VIEW, Uri.parse(watch))
+        for (intent in tries) {
+            val ok = runCatching {
+                // Whatever is on screen: the Home button watcher lets KueTV open another app from behind.
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            }.isSuccess
+            if (ok) {
+                Report.note("TV remote", "opened " + v.id + " in " + (intent.`package` ?: "the TV's choice"))
+                return "Playing on the TV."
+            }
+        }
+        Report.note("TV remote", "no app on the TV opened " + v.id)
+        return "The TV has no YouTube app that would open it."
+    }
+
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("tv-remote", Context.MODE_PRIVATE)
+
+    /** From the phone: the TV with KueTV on this Wi-Fi (the one found last time first), or null. Off the screen's thread. */
+    private fun findTv(context: Context, mine: String): String? {
+        val known = prefs(context).getString("tv", "").orEmpty()
+        if (known.isNotEmpty() && SetUpTaker.ask(known, PORT, "/hello", 1_500)?.second == HELLO) return known
+        val tv = SetUpTaker.find(mine, PORT, HELLO).firstOrNull { it != mine } ?: return null
+        prefs(context).edit().putString("tv", tv).apply()
+        return tv
+    }
+
+    /** From the phone: sends a YouTube link to the TV to play. The answer is what to tell the viewer. Off the screen's thread. */
+    fun playFromPhone(context: Context, link: String): String {
+        if (YouTubeLink.parse(link) == null) return "That isn't a YouTube video link."
+        val mine = PhoneSetup.localAddress() ?: return "Your phone isn't on Wi-Fi."
+        val tv = findTv(context, mine) ?: return "No TV with KueTV found on this Wi-Fi. Is the TV on, and the phone on the same Wi-Fi?"
+        val answer = SetUpTaker.ask(tv, PORT, "/play?u=" + java.net.URLEncoder.encode(link, "UTF-8"), 3_000)
+            ?: return "The TV didn't answer. Try again."
+        // A TV still on an older KueTV shows its own page instead of playing.
+        return if (answer.second.startsWith("<!doctype")) "Update KueTV on the TV first." else answer.second.trim()
+    }
 
     /**
      * From the phone: finds the TV on the Wi-Fi (the one found last time first) and asks it to sleep.
@@ -78,12 +137,42 @@ object TvRemote {
      */
     fun sleepFromPhone(context: Context): String {
         val mine = PhoneSetup.localAddress() ?: return "Your phone isn't on Wi-Fi."
-        val known = prefs(context).getString("tv", "").orEmpty()
-        val ask: (String) -> Boolean = { host -> SetUpTaker.ask(host, PORT, "/sleep", 2_000)?.first == 200 }
-        if (known.isNotEmpty() && SetUpTaker.ask(known, PORT, "/hello", 1_500)?.second == HELLO && ask(known)) return "The TV is going to sleep."
-        val found = SetUpTaker.find(mine, PORT, HELLO).filter { it != mine }
-        val tv = found.firstOrNull() ?: return "No TV with KueTV found on this Wi-Fi. Is the TV on, and the phone on the same Wi-Fi?"
-        prefs(context).edit().putString("tv", tv).apply()
-        return if (ask(tv)) "The TV is going to sleep." else "The TV didn't answer. Try again."
+        val tv = findTv(context, mine) ?: return "No TV with KueTV found on this Wi-Fi. Is the TV on, and the phone on the same Wi-Fi?"
+        return if (SetUpTaker.ask(tv, PORT, "/sleep", 2_000)?.first == 200) "The TV is going to sleep." else "The TV didn't answer. Try again."
     }
+}
+
+/** A YouTube video link in its parts: the video and where to start (seconds, 0 for the start). Plain Kotlin, so the checks can test it. */
+object YouTubeLink {
+    data class Video(val id: String, val start: Int)
+
+    private val idShape = Regex("^[A-Za-z0-9_-]{11}$")
+
+    /** The first YouTube video link in [text] (a share often carries words around the link), or null. */
+    fun parse(text: String): Video? {
+        val link = Regex("https?://\\S+").find(text)?.value ?: return null
+        val uri = runCatching { java.net.URI(link.trimEnd('.', ',', ')')) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.")?.removePrefix("music.") ?: return null
+        val path = uri.path.orEmpty()
+        val query = uri.rawQuery.orEmpty().split('&').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+        val id = when {
+            host == "youtu.be" -> path.trim('/').substringBefore('/')
+            host == "youtube.com" && path == "/watch" -> query["v"].orEmpty()
+            host == "youtube.com" && (path.startsWith("/shorts/") || path.startsWith("/live/") || path.startsWith("/embed/")) -> path.split('/').getOrNull(2).orEmpty()
+            else -> ""
+        }
+        if (!idShape.matches(id)) return null
+        return Video(id, seconds(query["t"] ?: query["start"]))
+    }
+
+    /** "90", "90s", "1m30s", "1h2m3s" to seconds. */
+    fun seconds(t: String?): Int {
+        if (t.isNullOrBlank()) return 0
+        t.toIntOrNull()?.let { return it }
+        var total = 0
+        for (m in Regex("(\\d+)([hms])").findAll(t)) total += m.groupValues[1].toInt() * when (m.groupValues[2]) { "h" -> 3600; "m" -> 60; else -> 1 }
+        return total
+    }
+
+    fun watchUrl(v: Video): String = "https://www.youtube.com/watch?v=" + v.id + if (v.start > 0) "&t=" + v.start + "s" else ""
 }

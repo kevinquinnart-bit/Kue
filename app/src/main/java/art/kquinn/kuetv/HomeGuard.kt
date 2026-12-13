@@ -45,7 +45,7 @@ class HomeGuard : AccessibilityService() {
         runCatching { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(view, params); cover = view }
             .onFailure { Report.note("Home", "cover: " + it.message) }
         Report.note("Home", "Home button watcher on")
-        TvRemote.start()
+        TvRemote.start(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

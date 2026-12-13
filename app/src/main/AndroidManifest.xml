@@ -54,6 +54,11 @@
         <package android:name="com.amazon.tv.devicecontrolsettings" />
         <package android:name="com.amazon.tv.notificationcenter" />
         <package android:name="com.amazon.ftv.screensaver" />
+        <!-- The TV's YouTube app, for a video sent from the phone (TvRemote.play). -->
+        <package android:name="com.amazon.firetv.youtube" />
+        <package android:name="com.google.android.youtube.tv" />
+        <package android:name="com.google.android.youtube.googletv" />
+        <package android:name="com.google.android.youtube" />
     </queries>
 
     <!--
@@ -97,6 +102,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- "Play on the TV" in the phone's share list: a YouTube link goes to the TV with KueTV on the same Wi-Fi. -->
+        <activity
+            android:name=".PlayOnTv"
+            android:label="@string/play_on_tv"
+            android:icon="@drawable/kuetv_icon"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
         <!-- Hands a downloaded newer KueTV to the device's installer. -->
