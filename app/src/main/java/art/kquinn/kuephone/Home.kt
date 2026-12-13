@@ -405,7 +405,7 @@ object Home {
     }
 
     /** Whether the search bar sits inside the Kue card (the card with its apps, on page 1). */
-    val searchInCard: Boolean get() = Phone.homeSearchBar && Phone.cardApps && "agenda" in Store.layout.panels && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page == 0 }
+    val searchInCard: Boolean get() = Phone.homeSearchBar && Phone.cardApps && "diary" in Store.layout.panels && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page == 0 }
 
     /** The search bar (page 1, or inside the Kue card): opens search in All apps. */
     @Composable

@@ -197,8 +197,7 @@ object SettingsPage {
                         if (KueCard.SHOW_STEPS && KueCard.on("health")) for (k in Health.ALL) {
                             KueSettings.Toggle("  " + k.name, "", k.key in Phone.cardHealth, look) { on -> Phone.chooseHealth(k.key, on); if (on) Host.askSteps() }
                         }
-                        KueSettings.Toggle("Weather panel", "The next five days.", KueCard.on("weather"), look) { on -> Store.update { it.withPanel("weather", on) } }
-                        KueSettings.Toggle("Agenda panel", "Your next appointments this week, from your calendar, with refresh, search and the camera.", KueCard.on("agenda"), look) { on -> Store.update { it.withPanel("agenda", on) } }
+                        KueSettings.Toggle("Diary panel", "The next five days: each day's weather and how many appointments, with that day's below. Tap a day to see it. Search and the camera sit under it.", KueCard.on("diary"), look) { on -> Store.update { it.withPanel("diary", on) } }
                         KueSettings.Toggle("Quick dial panel", "Up to six people to ring with one tap. Your starred contacts until you add some; hold one to take it off.", KueCard.on("dial"), look) { on -> Store.update { it.withPanel("dial", on) } }
                         KueSettings.Toggle("Next alarm", "", Phone.cardAlarm, look) { Phone.chooseCard("alarm", it) }
                         KueSettings.Toggle("What's playing", "", Phone.cardMusic, look) { Phone.chooseCard("music", it) }

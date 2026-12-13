@@ -118,7 +118,7 @@ data class Layout(
         /** The tallest a widget is made when it is put in the dock. */
         const val DOCK_WIDGET_DP = 160
         const val WIDGET_STEP_DP = 40
-        val PANELS_START = listOf("time", "health", "weather", "agenda")
+        val PANELS_START = listOf("time", "health", "diary")
 
         /** Reads a layout saved by [toJson]. Null when there is nothing readable. */
         fun fromJson(text: String?): Layout? {
@@ -165,8 +165,10 @@ data class Layout(
                     gridded = o.optBoolean("grid", false),
                     cardItems = o.optJSONArray("card")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
                     // Saved before the panels had switches: as the card's old health and agenda switches were.
-                    panels = o.optJSONArray("panels")?.let { a -> (0 until a.length()).map { a.getString(it) } }
-                        ?: PANELS_START.filter { (it != "health" || Phone.cardSteps) && (it != "agenda" || Phone.cardEvents) },
+                    // The weather and agenda panels became the one diary panel (13 December 2026).
+                    panels = (o.optJSONArray("panels")?.let { a -> (0 until a.length()).map { a.getString(it) } }
+                        ?: PANELS_START.filter { it != "health" || Phone.cardSteps })
+                        .map { if (it == "weather" || it == "agenda") "diary" else it }.distinct(),
                     dial = o.optJSONArray("dial")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 )
             }.getOrNull()
@@ -767,4 +769,4 @@ fun newGap(): String = "gap:" + java.util.UUID.randomUUID().toString().take(12)
 
 /** Shows or hides one of the Kue card's panels. */
 fun Layout.withPanel(name: String, on: Boolean): Layout =
-    copy(panels = if (on) (panels + name).distinct().sortedBy { listOf("time", "health", "weather", "agenda", "dial").indexOf(it) } else panels - name)
+    copy(panels = if (on) (panels + name).distinct().sortedBy { listOf("time", "health", "diary", "dial").indexOf(it) } else panels - name)

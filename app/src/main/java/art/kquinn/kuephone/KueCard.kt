@@ -85,7 +85,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v46, 12 December 2026, 23:38: a row of apps slides along while something is dragged near its ends, so
+ * The Kue card (v47, 13 December 2026, 00:17: the weather and agenda panels become one Diary panel (each day's weather
+ * and appointments, tap a day to see it), with search and the camera on their own labelled line under it; v46, 12 December 2026, 23:38: a row of apps slides along while something is dragged near its ends, so
  * it can go first or last; v45, 12 December 2026, 23:21: each panel its own switch, kept with the home screen (so per profile);
  * the quick-dial panel for the Simple profile; the clock bigger when the health square is off; v44, 12 December 2026, 23:15: the rows of apps in a panel with the same edge as the three above, and
  * their ends fade where more of a row is off to that side; v43, 12 December 2026, 23:01: the alarm clock and its time are given their room first and the time
@@ -693,8 +694,15 @@ object KueCard {
                             }
                         }
                     }
-                    if (on("weather")) Panel { Outlook() }
-                    if (on("agenda")) Panel { Agenda(coming, shown, context, search = fill && Home.searchInCard) }
+                    if (on("diary")) {
+                        Panel { Diary(coming, context) }
+                        // Search and the camera on their own line, named and in Kue yellow, so they are seen (Kevin, 13
+                        // December 2026, 00:15: "you'd totally miss the camera link").
+                        if (fill && Home.searchInCard) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            LineAction(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Nav.drawer = true }
+                            LineAction(CAMERA, "Camera") { openCamera(context) }
+                        }
+                    }
                     if (on("dial")) Panel { QuickDial(context) }
                     val extras = buildList {
                         if (Phone.cardMusic && Media.title.isNotEmpty()) add("Playing: " + Media.title)
@@ -1054,6 +1062,109 @@ object KueCard {
                     SideIcon(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Nav.drawer = true }
                     Upright(Modifier.padding(horizontal = 4.dp))
                     SideIcon(CAMERA, "Camera") { openCamera(context) }
+                }
+            }
+        }
+    }
+
+    /** A drawn icon and its name in Kue yellow, no box: search and the camera under the diary. */
+    @Composable
+    private fun LineAction(path: String, label: String, onTap: () -> Unit) {
+        Row(
+            Modifier.clip(RoundedCornerShape(12.dp)).cardTap(label) { onTap() }.padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.Icon(path, 24.dp, K.Accent, 2f)
+            Spacer(Modifier.width(8.dp))
+            Text(label, color = K.Accent, fontSize = 15.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+        }
+    }
+
+    /** The day an event falls on (an all-day one is stored at midnight UTC, so it is read in UTC). */
+    private fun dayOf(e: Feed.Found): java.time.LocalDate =
+        java.time.Instant.ofEpochMilli(e.begin).atZone(if (e.allDay) java.time.ZoneOffset.UTC else java.time.ZoneId.systemDefault()).toLocalDate()
+
+    /**
+     * The Diary (Kevin, 13 December 2026, 00:17, "yes build it", to the mock-up): the weather and the agenda were both the
+     * next five days, so they are one panel. Five days across, each with its weather and a blue dot for each appointment
+     * (up to three); the chosen day underlined in yellow (today to start). Under them, two lines: that day's first
+     * appointment (or "nothing on"), then its second with how many more, or the next one coming. Tap a day to choose it;
+     * tap the lines to open the calendar; refresh reads the calendar again; Weather details opens the full forecast.
+     */
+    @Composable
+    private fun Diary(events: List<Feed.Found>, context: Context) {
+        val w = weather
+        val today = java.time.LocalDate.now()
+        var chosen by remember(Nav.resumes, today) { mutableIntStateOf(0) }
+        val days = (0 until 5).map { today.plusDays(it.toLong()) }
+        val byDay = events.groupBy { dayOf(it) }
+        fun at(e: Feed.Found) = if (e.allDay) "All day" else SimpleDateFormat("HH:mm", Locale.UK).format(Date(e.begin))
+        Column(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                KueSettings.Icon(KueSettings.Icons.CALENDAR, 22.dp, K.Ink, 2f)
+                Spacer(Modifier.width(10.dp))
+                Text("Diary", color = K.Ink, fontSize = 16.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Refresh the diary") { Feed.refreshCalendar(context) },
+                    contentAlignment = Alignment.Center,
+                ) { KueSettings.Icon(REFRESH, 20.dp, K.Soft, 2f) }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "Weather details ›", color = K.KueBlue, fontSize = 13.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).cardTap("Weather details") { Nav.sheet = Sheet.Weather }.padding(vertical = 6.dp),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                days.forEachIndexed { i, day ->
+                    if (i > 0) Upright()
+                    val wd = w?.days?.firstOrNull { it.date == day.toString() }
+                    val count = byDay[day]?.size ?: 0
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).cardTap(day.dayOfWeek.toString()) { chosen = i },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            day.format(java.time.format.DateTimeFormatter.ofPattern("EEE", Locale.UK)).uppercase(Locale.UK),
+                            color = if (i == chosen) K.Accent else K.Soft, fontSize = 12.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
+                            fontWeight = if (i == chosen) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                        )
+                        if (wd != null) {
+                            WeatherPics.Pic(describe(wd.code).second, 26.dp)
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(Math.round(wd.high).toString() + "°", color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
+                                Spacer(Modifier.width(3.dp))
+                                Text(Math.round(wd.low).toString() + "°", color = K.Soft, fontSize = 11.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+                            }
+                        } else Spacer(Modifier.height(44.dp))
+                        // A blue dot for each appointment that day, up to three.
+                        Row(Modifier.height(10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            repeat(minOf(count, 3)) { Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(K.KueBlue)) }
+                        }
+                        // The chosen day underlined in yellow.
+                        Box(Modifier.padding(top = 2.dp).width(28.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(if (i == chosen) K.Accent else androidx.compose.ui.graphics.Color.Transparent))
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            val day = days[chosen]
+            val dayName = if (chosen == 0) "Today" else if (chosen == 1) "Tomorrow" else day.format(java.time.format.DateTimeFormatter.ofPattern("EEEE", Locale.UK))
+            val list = byDay[day].orEmpty()
+            val line1 = if (list.isEmpty()) "$dayName: nothing on" else dayName + ": " + at(list[0]) + " · " + list[0].title.trim()
+            val line2 = when {
+                list.size >= 2 -> at(list[1]) + " · " + list[1].title.trim() + if (list.size > 2) "  +" + (list.size - 2) + " more" else ""
+                else -> events.firstOrNull { dayOf(it) > day }?.let { n ->
+                    "Next: " + n.let { dayOf(it) }.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) + ", " + at(n).replaceFirstChar { it.lowercase() } + " · " + n.title.trim()
+                } ?: if (Feed.calendarAllowed(context)) "Nothing else this week" else "Calendar: allow it on the feed"
+            }
+            Row(
+                Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).clip(RoundedCornerShape(8.dp)).cardTap("Open the calendar") { openCalendar(context) },
+            ) {
+                Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(K.KueBlue))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(line1, color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(line2, color = K.Soft, fontSize = 13.sp, fontFamily = K.Poppins, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }
