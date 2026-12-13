@@ -1,6 +1,6 @@
-package art.kquinn.kuehome
+package art.kquinn.kuecar
 
-// v0.2 (12 December 2026): presets. No box buttons on a phone (Kevin, 12 December 2026).
+// v0.1 (13 December 2026): the first KueCar. No box buttons on a phone (Kevin, 12 December 2026).
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.draggable
@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** KueHome's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/** KueCar's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
 object K {
     val Page = Color(0xFF0E1626)
     val Panel = Color(0xFF16213A)
@@ -66,7 +66,7 @@ object K {
     /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
     val KueBlue = Color(0xFF5CCEFF)
     val Dark = Color(0xFF111111)
-    /** The name, KueHome, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
+    /** The name, KueCar, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
     val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
     val Poppins = FontFamily(
         Font(R.font.poppins_regular, FontWeight.Normal),
@@ -80,17 +80,17 @@ object K {
     )
 }
 
-/** KueHome's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
-object HomeIcons {
-    const val BULB = "M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.1v.1h5v-.1c0-.8.4-1.5 1.1-2.1A6 6 0 0 0 12 3z"
-    const val POWER = "M12 3v8M7.1 6.4a7 7 0 1 0 9.8 0"
-    const val ALL = "M3.5 9a3 3 0 1 1 6 0c0 1.1-.6 1.7-1 2.5V13h-4v-1.5c-.4-.8-1-1.4-1-2.5zM14.5 9a3 3 0 1 1 6 0c0 1.1-.6 1.7-1 2.5V13h-4v-1.5c-.4-.8-1-1.4-1-2.5zM5 16h3M16 16h3"
-    const val TIMER = "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2.5M10 2.5h4"
-    const val SUN = "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"
-    const val SPARKLE = "M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"
-    const val BLUETOOTH = "M7 7.5l10 9-5 4.5V3l5 4.5-10 9"
-    const val STAR = "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"
-    const val WHEEL = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v6M12 15v6M3 12h6M15 12h6"
+/** KueCar's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
+object CarIcons {
+    const val CAR = "M4 15.5V12l2-4.5h12l2 4.5v3.5M4 15.5h16M3 12h18M6.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"
+    const val SPANNER = "M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2zM16.5 4l3.5 3.5"
+    const val FUEL = "M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M4 20h11M6.5 7.5h6v4h-6zM14 9h2a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V8.5L18 6"
+    const val TICK = "M5 12.5l4.5 4.5L19 7.5"
+    const val CROSS_SMALL = "M7 7l10 10M17 7L7 17"
+    const val WARN = "M12 4l9 16H3zM12 10v4.5M12 17.5v.5"
+    const val CAL = "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"
+    const val REFRESH = "M19 12a7 7 0 1 1-2.05-4.95M19 4.5v3.5h-3.5"
+    const val KEY = "M8.5 15.5a4 4 0 1 1 3-6.6L20 9v3h-2v2h-2.5M7.5 12.5h.01"
 }
 
 /** Words, never cut short with "…" (every Kue app). */
@@ -166,7 +166,7 @@ internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable
     }
 }
 
-/** The top of every main page: the Kue K and KueHome (home), then the gear. */
+/** The top of every main page: the Kue K and KueCar (home), then the gear. */
 @Composable
 internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
@@ -174,7 +174,7 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
             Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Home") } },
+                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Car") } },
                 color = K.Ink, fontSize = 20.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold,
             )
         }
@@ -184,58 +184,30 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
 
 /** The pages, as a person moves between them. */
 sealed class Screen {
-    data object Lights : Screen()
+    data object Garage : Screen()
     data object Settings : Screen()
-    /** One light, or every light at once ([address] is null). */
-    data class Light(val address: String?) : Screen()
-    data class Preset(val id: String) : Screen()
+    data object AddCar : Screen()
+    data class Car(val id: String) : Screen()
 }
 
 object Ui {
     @Composable
     fun App() {
         val context = LocalContext.current
-        val scope = rememberCoroutineScope()
-        var screen by remember { mutableStateOf<Screen>(Screen.Lights) }
-        var allowed by remember { mutableStateOf(Ble.allowed(context)) }
-        var onlyInSettings by remember { mutableStateOf(false) }
-        var btOn by remember { mutableStateOf(Ble.on(context)) }
-        // The "KueHome is on" notice after an update needs its own yes (Android 13 on). Asked once, after Bluetooth:
-        // Android takes one question at a time and answers a second one asked at the same moment as "no" unseen.
-        val askNotices = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
-            allowed = Ble.allowed(context)
-            val activity = context as? android.app.Activity
-            onlyInSettings = !allowed && answers.isNotEmpty() && Ble.permissions().any { activity?.shouldShowRequestPermissionRationale(it) == false && context.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
-            Report.note("nearby devices allowed: $allowed" + (if (answers.isEmpty()) " (question didn't show)" else "") + (if (onlyInSettings) " · only in settings now" else ""))
-            if (allowed && Lights.connectOnOpen) Ble.connectAll(context)
+        var screen by remember { mutableStateOf<Screen>(Screen.Garage) }
+        // Reminders need the "notifications" yes (Android 13 on). Asked once, the first time KueCar opens.
+        val askNotices = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Report.note("notifications allowed: $it") }
+        LaunchedEffect(Unit) {
             val prefs = context.getSharedPreferences("notices", android.content.Context.MODE_PRIVATE)
-            if (answers.isNotEmpty() && android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false) &&
+            if (android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false) &&
                 context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
             ) {
                 prefs.edit().putBoolean("asked", true).apply()
                 askNotices.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        val turnOn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            btOn = Ble.on(context)
-            if (btOn && allowed && Lights.connectOnOpen) Ble.connectAll(context)
-        }
-        LaunchedEffect(Unit) { if (!allowed) ask.launch(Ble.permissions()) }
-        // Bluetooth turned on or off, or allowed in the phone's own settings, while KueHome is open.
-        LaunchedEffect(Unit) {
-            while (true) {
-                delay(1500)
-                val nowOn = Ble.on(context)
-                val nowAllowed = Ble.allowed(context)
-                if (nowOn && !btOn && nowAllowed && Lights.connectOnOpen) Ble.connectAll(context)
-                btOn = nowOn
-                allowed = nowAllowed
-            }
-        }
-        LaunchedEffect(Lights.told) { if (Lights.told.isNotEmpty()) { delay(3000); Lights.told = "" } }
-
-        BackHandler(enabled = screen != Screen.Lights) { screen = Screen.Lights }
+        LaunchedEffect(Garage.told) { if (Garage.told.isNotEmpty()) { delay(3500); Garage.told = "" } }
+        BackHandler(enabled = screen != Screen.Garage) { screen = Screen.Garage }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = androidx.compose.ui.platform.LocalDensity.current
@@ -245,55 +217,21 @@ object Ui {
             Box(Modifier.fillMaxSize().background(K.Page)) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Box(Modifier.weight(1f)) {
-                        val home = { screen = Screen.Lights }
-                        val settings = { screen = Screen.Settings }
-                        if (!allowed && screen != Screen.Settings) {
-                            Allow(onlyInSettings, onAllow = { ask.launch(Ble.permissions()) }, onSettings = settings)
-                        } else when (val s = screen) {
-                            Screen.Lights -> HomePage.Show(
-                                btOn = btOn,
-                                onTurnOn = { runCatching { turnOn.launch(android.content.Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)) } },
-                                onSettings = settings,
-                                onOpen = { screen = Screen.Light(it) },
-                                onPreset = { screen = Screen.Preset(it) },
-                            )
-                            is Screen.Light -> LightPage.Show(s.address, onBack = home, onPreset = { screen = Screen.Preset(it) })
-                            is Screen.Preset -> PresetPage.Show(s.id, onBack = home)
+                        val home = { screen = Screen.Garage }
+                        when (val s = screen) {
+                            Screen.Garage -> GaragePage.Show(onSettings = { screen = Screen.Settings }, onAdd = { screen = Screen.AddCar }, onOpen = { screen = Screen.Car(it) })
+                            Screen.AddCar -> AddCarPage.Show(onBack = home, onAdded = { screen = Screen.Car(it) })
+                            is Screen.Car -> CarPage.Show(s.id, onBack = home)
                             Screen.Settings -> SettingsPage.Show(onBack = home)
                         }
                     }
-                    if (Lights.told.isNotEmpty()) {
-                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Lights.told, 14) }
+                    if (Garage.told.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Garage.told, 14) }
                     }
                     if (Updates.doing.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Updates.doing, 14) }
                     }
                 }
-            }
-        }
-    }
-
-    /**
-     * Before the lights can be found: one line on why, and one button that says what it does. When Android will no
-     * longer ask, the button opens the phone's settings and the line under it says where to tap.
-     */
-    @Composable
-    private fun Allow(onlyInSettings: Boolean, onAllow: () -> Unit, onSettings: () -> Unit) {
-        val context = LocalContext.current
-        Column(Modifier.fillMaxSize()) {
-            TopBar(onHome = {}, onSettings = onSettings)
-            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                KueSettings.Icon(HomeIcons.BULB, 72.dp, K.KueBlue, 1.6f)
-                Spacer(Modifier.height(18.dp))
-                Words("Your lights", 22, bold = true)
-                Spacer(Modifier.height(8.dp))
-                Words("KueHome talks to your lights over Bluetooth. Android asks you to allow nearby devices first.", 15, K.Soft)
-                Spacer(Modifier.height(24.dp))
-                if (onlyInSettings) {
-                    Button("Open phone settings to allow nearby devices", main = true, modifier = Modifier.fillMaxWidth()) { KueSettings.openPermissions(context) }
-                    Spacer(Modifier.height(10.dp))
-                    Words("Then tap Permissions › Nearby devices › Allow.", 14, K.Soft)
-                } else Button("Let KueHome find your lights", main = true, modifier = Modifier.fillMaxWidth(), onClick = onAllow)
             }
         }
     }

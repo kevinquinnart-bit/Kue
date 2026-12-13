@@ -1,9 +1,9 @@
-package art.kquinn.kuehome
+package art.kquinn.kuecar
 
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
-/** The one web connection KueHome uses: only to check for and fetch a newer KueHome. */
+/** The one web connection KueCar uses: only to check for and fetch a newer KueCar. */
 object Net {
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)

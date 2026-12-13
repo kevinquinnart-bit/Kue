@@ -8,11 +8,11 @@ val appVersionName = System.getenv("VERSION_NAME") ?: "0.0.0"
 val appVersionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
 
 android {
-    namespace = "art.kquinn.kuehome"
+    namespace = "art.kquinn.kuecar"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "art.kquinn.kuehome"
+        applicationId = "art.kquinn.kuecar"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
@@ -21,7 +21,7 @@ android {
 
     signingConfigs {
         // The Kue apps' fixed key (KueVault's), kept locked in the project and unlocked only by the build. It must never
-        // change, or a newer KueHome couldn't go on over an older one. For a store release, Google's store signing is on top.
+        // change, or a newer KueCar couldn't go on over an older one. For a store release, Google's store signing is on top.
         create("fixed") {
             storeFile = file("signing/kuevault.jks")
             storePassword = "kuevault-fixed"
@@ -90,11 +90,13 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    // Only to check for and fetch a newer KueHome. The lights themselves are reached by Bluetooth, never the web.
+    // DVSA's MOT history, and checking for a newer KueCar.
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("androidx.core:core:1.19.0")
-    // The saved lights, kept on this phone.
+    // The cars, kept on this phone.
     implementation("com.google.code.gson:gson:2.13.1")
+    // The daily reminder check.
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
     testImplementation("junit:junit:4.13.2")
 }
 

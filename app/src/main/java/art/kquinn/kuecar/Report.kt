@@ -1,6 +1,6 @@
-package art.kquinn.kuehome
+package art.kquinn.kuecar
 
-// v0.1 (12 December 2026): the first KueHome.
+// v0.1 (13 December 2026): the first KueCar.
 
 import android.content.Context
 import java.io.File
@@ -9,8 +9,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings: what KueHome sent, which
- * lights answered and which didn't, and Android's own codes when a connection failed.
+ * What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings: DVSA's answers, reminders
+ * sent, and anything that went wrong. No keys and no secrets go in it.
  */
 object Report {
     private val lines = ArrayList<String>()
@@ -33,11 +33,10 @@ object Report {
     }
 
     fun text(context: Context): String = synchronized(lines) {
-        "KueHome " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n" +
+        "KueCar " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n" +
             "Android " + android.os.Build.VERSION.RELEASE + " · " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\n" +
-            "Bluetooth: " + (if (Ble.on(context)) "on" else "off") + " · nearby devices " + (if (Ble.allowed(context)) "allowed" else "not allowed") +
-            " · exact times " + (if (Times.exact(context)) "allowed" else "not allowed") + "\n" +
-            "Lights: " + Lights.list.joinToString { it.name + " = " + it.btName + " (" + it.kind.name.lowercase() + ", " + (Lights.reach[it.address] ?: Reach.UNKNOWN).name.lowercase() + ")" }.ifEmpty { "none" } + "\n\n" +
+            "DVSA keys: " + (if (Garage.ready() && Garage.hasKeys()) "added" else "not added") + " · reminders " + (if (Garage.remind) "on" else "off") + "\n" +
+            "Cars: " + Garage.cars.joinToString { it.plate + " (" + it.tests.size + " tests, MOT " + it.motDue.ifEmpty { "not set" } + ")" }.ifEmpty { "none" } + "\n\n" +
             lines.takeLast(200).joinToString("\n")
     }
 }
