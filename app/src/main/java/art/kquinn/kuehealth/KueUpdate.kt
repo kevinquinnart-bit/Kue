@@ -1,4 +1,4 @@
-package art.kquinn.kuemoney
+package art.kquinn.kuehealth
 
 import android.content.Context
 import android.content.Intent

@@ -8,11 +8,11 @@ val appVersionName = System.getenv("VERSION_NAME") ?: "0.0.0"
 val appVersionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
 
 android {
-    namespace = "art.kquinn.kuemoney"
+    namespace = "art.kquinn.kuehealth"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "art.kquinn.kuemoney"
+        applicationId = "art.kquinn.kuehealth"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
@@ -21,7 +21,7 @@ android {
 
     signingConfigs {
         // The Kue apps' fixed key (KueVault's), kept locked in the project and unlocked only by the build. It must never
-        // change, or a newer KueMoney couldn't go on over an older one. For a store release, Google's store signing is on top.
+        // change, or a newer KueHealth couldn't go on over an older one. For a store release, Google's store signing is on top.
         create("fixed") {
             storeFile = file("signing/kuevault.jks")
             storePassword = "kuevault-fixed"
@@ -90,13 +90,13 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    // Only to check for a newer KueMoney.
+    // Only to check for a newer KueHealth.
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("androidx.core:core:1.19.0")
-    // The payments, kept on this phone.
+    // Settings kept on this phone.
     implementation("com.google.code.gson:gson:2.13.1")
-    // The daily reminder check.
-    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    // Health Connect: steps, sleep and heart rate written by the watch's app (VeryFit) or any other.
+    implementation("androidx.health.connect:connect-client:1.1.0")
     testImplementation("junit:junit:4.13.2")
 }
 

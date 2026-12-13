@@ -1,6 +1,6 @@
-package art.kquinn.kuemoney
+package art.kquinn.kuehealth
 
-// v0.1 (13 December 2026): the first KueMoney.
+// v0.1 (13 December 2026): the first KueHealth.
 
 import android.content.Context
 import java.io.File
@@ -9,8 +9,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings: reminders sent and
- * anything that went wrong. No names or amounts of payments go in it.
+ * What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings: which apps share with
+ * Health Connect and anything that went wrong. No health readings go in it.
  */
 object Report {
     private val lines = ArrayList<String>()
@@ -33,9 +33,9 @@ object Report {
     }
 
     fun text(context: Context): String = synchronized(lines) {
-        "KueMoney " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n" +
+        "KueHealth " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n" +
             "Android " + android.os.Build.VERSION.RELEASE + " · " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\n" +
-            "Payments: " + (if (Money.ready()) Money.payments.size.toString() + " (" + Money.payments.count { it.stopped } + " cancelled)" else "not loaded") + " · reminders " + (if (Money.remind) "on" else "off") + "\n\n" +
+            "Health Connect: " + Health.state.ifEmpty { "not checked" } + "\n\n" +
             lines.takeLast(200).joinToString("\n")
     }
 }

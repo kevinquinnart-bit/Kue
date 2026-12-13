@@ -1,0 +1,239 @@
+package art.kquinn.kuehealth
+
+// v0.1 (13 December 2026): the first KueHealth.
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.Period
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** One day's steps and distance. */
+data class Day(val date: LocalDate, val steps: Long, val metres: Double)
+
+/** A stretch of a sleep session: [type] is Health Connect's stage number. */
+data class Stage(val type: Int, val start: Instant, val end: Instant)
+
+/** A sleep session as an app wrote it. */
+data class Session(val start: Instant, val end: Instant, val stages: List<Stage>, val source: String)
+
+/** One night: everything ending on the morning of [date]. Minutes asleep leave out time awake. */
+data class Night(
+    val date: LocalDate,
+    val start: Instant,
+    val end: Instant,
+    val asleep: Long,
+    val deep: Long,
+    val light: Long,
+    val rem: Long,
+    val awake: Long,
+)
+
+/** Heart rate over a day. [latest]: the newest beat count and when. */
+data class Heart(val low: Long?, val average: Long?, val high: Long?, val resting: Long?, val latest: Pair<Long, Instant>?)
+
+/** Everything on the front page, read together. */
+data class Reading(
+    val days: List<Day>,
+    val nights: List<Night>,
+    val heart: Heart,
+    val stepsFrom: Set<String>,
+    val sleepFrom: Set<String>,
+    val heartFrom: Set<String>,
+    val at: Instant,
+)
+
+/** The plain sums and words, so the checks can test them. */
+object Sums {
+    // Health Connect's sleep stage numbers.
+    const val AWAKE = 1
+    const val SLEEPING = 2
+    const val OUT_OF_BED = 3
+    const val LIGHT = 4
+    const val DEEP = 5
+    const val REM = 6
+    const val AWAKE_IN_BED = 7
+
+    /** Sessions grouped into nights by the day they end; sessions ending after 6 pm count towards the next morning. */
+    fun nights(sessions: List<Session>, zone: ZoneId): List<Night> =
+        sessions.groupBy { s -> s.end.atZone(zone).let { if (it.toLocalTime() >= LocalTime.of(18, 0)) it.toLocalDate().plusDays(1) else it.toLocalDate() } }
+            .map { (date, list) ->
+                var deep = 0L; var light = 0L; var rem = 0L; var awake = 0L; var whole = 0L
+                for (s in list) {
+                    whole += Duration.between(s.start, s.end).toMinutes()
+                    for (st in s.stages) {
+                        val m = Duration.between(st.start, st.end).toMinutes()
+                        when (st.type) {
+                            DEEP -> deep += m
+                            LIGHT -> light += m
+                            REM -> rem += m
+                            AWAKE, OUT_OF_BED, AWAKE_IN_BED -> awake += m
+                        }
+                    }
+                }
+                Night(date, list.minOf { it.start }, list.maxOf { it.end }, (whole - awake).coerceAtLeast(0), deep, light, rem, awake)
+            }.sortedByDescending { it.date }
+
+    /** "7 h 12 m", "45 m". */
+    fun hours(minutes: Long): String = if (minutes < 60) "$minutes m" else (minutes / 60).toString() + " h" + (if (minutes % 60 > 0) " " + minutes % 60 + " m" else "")
+
+    /** "6,214". */
+    fun count(n: Long): String = "%,d".format(n)
+
+    /** "4.2 km" (one place) or "850 m". */
+    fun distance(metres: Double): String = if (metres < 1000) metres.toInt().toString() + " m" else "%.1f km".format(metres / 1000)
+
+    private val clock = DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.UK)
+
+    /** "11:20 pm". */
+    fun time(at: Instant, zone: ZoneId): String = at.atZone(zone).format(clock).lowercase()
+
+    /** "Mon", "Tue". */
+    fun dayName(d: LocalDate): String = d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.UK)
+
+    /** An average of the days that have any steps (a day the watch was off doesn't pull it down). */
+    fun averageSteps(days: List<Day>): Long? = days.filter { it.steps > 0 }.takeIf { it.isNotEmpty() }?.let { l -> l.sumOf { it.steps } / l.size }
+
+    fun averageSleep(nights: List<Night>): Long? = nights.filter { it.asleep > 0 }.takeIf { it.isNotEmpty() }?.let { l -> l.sumOf { it.asleep } / l.size }
+}
+
+/** Health Connect: read only. KueHealth never writes or deletes anything there. */
+object Health {
+    val wanted = setOf(
+        HealthPermission.getReadPermission(StepsRecord::class),
+        HealthPermission.getReadPermission(DistanceRecord::class),
+        HealthPermission.getReadPermission(SleepSessionRecord::class),
+        HealthPermission.getReadPermission(HeartRateRecord::class),
+        HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+    )
+
+    var reading by mutableStateOf<Reading?>(null)
+    var told by mutableStateOf("")
+    /** "ok", "missing" (not on the phone), "update" (needs updating), "ask" (not allowed yet), "" (not checked). */
+    var state by mutableStateOf("")
+
+    private lateinit var app: Context
+
+    fun init(context: Context) { app = context.applicationContext }
+
+    fun ready() = ::app.isInitialized
+
+    private fun prefs() = app.getSharedPreferences("health", Context.MODE_PRIVATE)
+
+    /** Steps a day aimed for (Settings), 8,000 to start. */
+    var stepGoal by mutableStateOf(8000L)
+        private set
+    /** Minutes of sleep aimed for, 7 h 30 m to start. */
+    var sleepGoal by mutableStateOf(450L)
+        private set
+
+    fun loadGoals() {
+        stepGoal = prefs().getLong("steps", 8000)
+        sleepGoal = prefs().getLong("sleep", 450)
+    }
+
+    fun chooseStepGoal(n: Long) { stepGoal = n; prefs().edit().putLong("steps", n).apply() }
+    fun chooseSleepGoal(n: Long) { sleepGoal = n; prefs().edit().putLong("sleep", n).apply() }
+
+    fun available(context: Context): Int = HealthConnectClient.getSdkStatus(context)
+
+    /** Works out whether Health Connect is here and KueHealth may read it; then reads, when it may. */
+    suspend fun refresh(context: Context) {
+        when (available(context)) {
+            HealthConnectClient.SDK_UNAVAILABLE -> { state = "missing"; return }
+            HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> { state = "update"; return }
+        }
+        val client = HealthConnectClient.getOrCreate(context)
+        val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
+        if (granted.none { it in wanted }) { state = "ask"; return }
+        state = "ok"
+        runCatching { reading = read(client) }.onFailure { Report.note("Health Connect read failed: " + it.message); told = "Couldn't read Health Connect just now." }
+    }
+
+    private suspend fun read(client: HealthConnectClient): Reading {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val weekStart = today.minusDays(6)
+        val now = Instant.now()
+
+        val grouped = runCatching {
+            client.aggregateGroupByPeriod(
+                AggregateGroupByPeriodRequest(
+                    metrics = setOf(StepsRecord.COUNT_TOTAL, DistanceRecord.DISTANCE_TOTAL),
+                    timeRangeFilter = TimeRangeFilter.between(weekStart.atStartOfDay(), today.plusDays(1).atStartOfDay()),
+                    timeRangeSlicer = Period.ofDays(1),
+                ),
+            )
+        }.onFailure { Report.note("steps: " + it.message) }.getOrDefault(emptyList())
+        val stepsFrom = HashSet<String>()
+        val byDay = grouped.associate { g ->
+            stepsFrom += g.result.dataOrigins.map { it.packageName }
+            g.startTime.toLocalDate() to Day(g.startTime.toLocalDate(), g.result[StepsRecord.COUNT_TOTAL] ?: 0L, g.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0)
+        }
+        val days = (0L..6L).map { weekStart.plusDays(it) }.map { byDay[it] ?: Day(it, 0, 0.0) }
+
+        val sessions = runCatching {
+            client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, TimeRangeFilter.between(weekStart.minusDays(1).atStartOfDay(zone).toInstant(), now))).records
+        }.onFailure { Report.note("sleep: " + it.message) }.getOrDefault(emptyList())
+        val sleepFrom = sessions.map { it.metadata.dataOrigin.packageName }.toSet()
+        val nights = Sums.nights(sessions.map { s -> Session(s.startTime, s.endTime, s.stages.map { Stage(it.stage, it.startTime, it.endTime) }, s.metadata.dataOrigin.packageName) }, zone)
+
+        val dayRange = TimeRangeFilter.between(today.atStartOfDay(zone).toInstant(), now)
+        val heartSums = runCatching {
+            client.aggregate(AggregateRequest(setOf(HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MAX, RestingHeartRateRecord.BPM_AVG), dayRange))
+        }.onFailure { Report.note("heart: " + it.message) }.getOrNull()
+        val latest = runCatching {
+            client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(now.minus(Duration.ofDays(1)), now), ascendingOrder = false, pageSize = 1)).records.firstOrNull()
+        }.getOrNull()
+        val heartFrom = heartSums?.dataOrigins?.map { it.packageName }?.toSet().orEmpty() + listOfNotNull(latest?.metadata?.dataOrigin?.packageName)
+        val heart = Heart(
+            heartSums?.get(HeartRateRecord.BPM_MIN), heartSums?.get(HeartRateRecord.BPM_AVG), heartSums?.get(HeartRateRecord.BPM_MAX),
+            heartSums?.get(RestingHeartRateRecord.BPM_AVG),
+            latest?.samples?.maxByOrNull { it.time }?.let { it.beatsPerMinute to it.time },
+        )
+        Report.note("read: steps from " + stepsFrom + ", sleep from " + sleepFrom + ", heart from " + heartFrom)
+        return Reading(days, nights, heart, stepsFrom, sleepFrom, heartFrom, now)
+    }
+
+    /** An app's name from its package ("com.veryfit2hr.second" to "VeryFit"). */
+    fun appName(context: Context, pkg: String): String = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault(pkg)
+
+    /** Health Connect's own settings, to see and change which apps share what. */
+    fun openSettings(context: Context) {
+        // Android 14 on has Health Connect built in, under its own name for the page; before that it is an app.
+        val tries = listOf("android.health.connect.action.HEALTH_HOME_SETTINGS", HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+        for (action in tries) {
+            if (runCatching { context.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+        }
+        told = "Couldn't open Health Connect."
+    }
+
+    /** Health Connect on the Play Store, when it is missing or old (before Android 14). */
+    fun getIt(context: Context) {
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding"))
+            .setPackage("com.android.vending").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }.onFailure {
+            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+}

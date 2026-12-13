@@ -1,4 +1,4 @@
-package art.kquinn.kuemoney
+package art.kquinn.kuehealth
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -15,18 +15,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-// v0.1 (13 December 2026): the first KueMoney.
+// v0.1 (13 December 2026): the first KueHealth.
 
 /** Settings: the same eight groups in the same order as every Kue app. */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
         KueSettings.Place("account", "Account", null, "No account needed"),
-        KueSettings.Place("app", "KueMoney", "Reminders", "Remind me before payments"),
+        KueSettings.Place("app", "KueHealth", "Goals", "Steps a day"),
+        KueSettings.Place("app", "KueHealth", "Goals", "Sleep a night"),
+        KueSettings.Place("app", "KueHealth", "Health Connect", "Open Health Connect"),
         KueSettings.Place("look", "Look and feel", null, "Text size"),
         KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
         KueSettings.Place("notices", "Notifications", null, "Notices"),
@@ -68,16 +72,24 @@ object SettingsPage {
 
                 // 1. Account: nothing to sign in to.
                 KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", "No account needed", open == "account", look, { toggle("account") }) {
-                    KueSettings.Note("KueMoney needs no account and no bank login. What you type stays on this phone.", look)
+                    KueSettings.Note("KueHealth needs no account. It reads Health Connect on this phone and sends nothing anywhere.", look)
                 }
 
-                // 2. KueMoney itself. Every automatic rule is one switch for the whole app, on to start (Kevin, 12 December 2026).
-                val count = Money.payments.count { !it.stopped }
-                KueSettings.Group(KueSettings.Icons.APP, "KueMoney", if (count == 1) "1 payment" else "$count payments", open == "app", look, { toggle("app") }) {
-                    KueSettings.Section("Reminders", sectionOpen("app|Reminders"), look, { flip("app|Reminders") }) {
-                        KueSettings.Toggle("Remind me before payments", "A week and a day before yearly and quarterly ones, the day before the rest, and before a free trial ends.", Money.remind, look) {
-                            Money.chooseRemind(it); Reminders.schedule(context)
+                // 2. KueHealth itself.
+                KueSettings.Group(KueSettings.Icons.APP, "KueHealth", Sums.count(Health.stepGoal) + " steps · " + Sums.hours(Health.sleepGoal) + " sleep", open == "app", look, { toggle("app") }) {
+                    KueSettings.Section("Goals", sectionOpen("app|Goals"), look, { flip("app|Goals") }) {
+                        Words("Steps a day", 14, K.Soft)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (n in listOf(5000L, 6000L, 8000L, 10000L, 12000L)) KueSettings.SubChip(Sums.count(n), Health.stepGoal == n, look) { Health.chooseStepGoal(n) }
                         }
+                        Words("Sleep a night", 14, K.Soft)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (n in listOf(390L, 420L, 450L, 480L, 510L)) KueSettings.SubChip(Sums.hours(n), Health.sleepGoal == n, look) { Health.chooseSleepGoal(n) }
+                        }
+                    }
+                    KueSettings.Section("Health Connect", sectionOpen("app|Health Connect"), look, { flip("app|Health Connect") }) {
+                        KueSettings.Note("Health Connect is Android's own store for health readings. Your watch's app shares into it; KueHealth only reads.", look)
+                        Button("Open Health Connect", icon = KueSettings.Icons.OPEN) { Health.openSettings(context) }
                     }
                 }
 
@@ -95,7 +107,7 @@ object SettingsPage {
                 val allowed = android.os.Build.VERSION.SDK_INT < 33 ||
                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Notices: " + if (allowed) "on" else "off", open == "notices", look, { toggle("notices") }) {
-                    KueSettings.Toggle("Notices", "Reminders, and when a new KueMoney is on.", allowed, look) {
+                    KueSettings.Toggle("Notices", "When a new KueHealth is on.", allowed, look) {
                         runCatching {
                             context.startActivity(
                                 android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -108,12 +120,12 @@ object SettingsPage {
 
                 // 5. Backup and sync
                 KueSettings.Group(KueSettings.Icons.BACKUP, "Backup and sync", "Kept by Android's own backup", open == "backup", look, { toggle("backup") }) {
-                    KueSettings.Note("Android's own backup keeps your payments and these settings, and brings them back on a new phone.", look)
+                    KueSettings.Note("Android's own backup keeps these settings and brings them back on a new phone. Your health readings stay in Health Connect.", look)
                 }
 
                 // 6. Privacy and storage
                 KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Nothing leaves this phone", open == "privacy", look, { toggle("privacy") }) {
-                    KueSettings.Note("There is no KueMoney server and no bank connection. KueMoney only checks for a newer KueMoney. Everything you type stays on this phone.", look)
+                    KueSettings.Note("There is no KueHealth server. Your health readings never leave this phone. KueHealth only checks for a newer KueHealth.", look)
                     Button("Device permissions") { KueSettings.openPermissions(context) }
                 }
 
@@ -127,18 +139,18 @@ object SettingsPage {
                     KueSettings.Section("Version and updates", sectionOpen("help|Version and updates"), look, { flip("help|Version and updates") }) {
                         KueSettings.Fact("Version", BuildConfig.VERSION_NAME, look)
                         if (!BuildConfig.STORE) Button("Check for updates") {
-                            scope.launch { Money.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
+                            scope.launch { Health.told = Updates.updateByHand(context) { Updates.doing = it }; Updates.doing = "" }
                         }
                         if (!BuildConfig.STORE) {
-                            KueSettings.Note("New versions are found each time KueMoney opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
+                            KueSettings.Note("New versions are found each time KueHealth opens, downloaded out of sight and put on when you leave it. A notice says when it's on.", look)
                             if (!Updates.mayReopen(context)) Button("Open again by itself after updating") { Updates.openReopenPermission(context) }
                         }
                     }
                     KueSettings.Section("Report for Claude", sectionOpen("help|Report for Claude"), look, { flip("help|Report for Claude") }) {
                         Button("Copy report for Claude") {
                             val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KueMoney report", Report.text(context)))
-                            Money.told = "Report copied. Paste it into the chat."
+                            clip?.setPrimaryClip(android.content.ClipData.newPlainText("KueHealth report", Report.text(context)))
+                            Health.told = "Report copied. Paste it into the chat."
                         }
                     }
                 }

@@ -1,6 +1,6 @@
-package art.kquinn.kuemoney
+package art.kquinn.kuehealth
 
-// v0.1 (13 December 2026): the first KueMoney. No box buttons on a phone (Kevin, 12 December 2026).
+// v0.1 (13 December 2026): the first KueHealth. No box buttons on a phone (Kevin, 12 December 2026).
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.draggable
@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** KueMoney's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/** KueHealth's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
 object K {
     val Page = Color(0xFF0E1626)
     val Panel = Color(0xFF16213A)
@@ -66,7 +66,7 @@ object K {
     /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
     val KueBlue = Color(0xFF5CCEFF)
     val Dark = Color(0xFF111111)
-    /** The name, KueMoney, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
+    /** The name, KueHealth, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
     val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
     val Poppins = FontFamily(
         Font(R.font.poppins_regular, FontWeight.Normal),
@@ -80,16 +80,13 @@ object K {
     )
 }
 
-/** KueMoney's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
-object MoneyIcons {
-    const val REPEAT = "M17 3.5l3 3-3 3M4 11.5v-1a4 4 0 0 1 4-4h12M7 20.5l-3-3 3-3M20 12.5v1a4 4 0 0 1-4 4H4"
-    const val BILL = "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"
-    const val SHIELD = "M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"
-    const val BANK = "M3.5 9.5L12 4l8.5 5.5zM5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17"
-    const val COINS = "M9 10.5c3.6 0 6.5-1.3 6.5-3s-2.9-3-6.5-3-6.5 1.3-6.5 3 2.9 3 6.5 3zM2.5 7.5v4.5c0 1.7 2.9 3 6.5 3M2.5 12v4.5c0 1.7 2.9 3 6.5 3M15 13.5c3.6 0 6.5-1.3 6.5-3M21.5 10.5V17c0 1.7-2.9 3-6.5 3s-6.5-1.3-6.5-3v-6.5"
-    const val CAL = "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"
-    const val TICK = "M5 12.5l4.5 4.5L19 7.5"
-    const val STOP = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8"
+/** KueHealth's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
+object HealthIcons {
+    const val HEART = "M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20zM4.5 12h3.5l1.5-2.5 2.5 5 1.5-2.5h6"
+    const val STEPS = "M8 3.5c1.7 0 2.5 1.8 2.5 4s-.8 4.5-2.5 4.5S5.5 9.7 5.5 7.5 6.3 3.5 8 3.5zM6 14.5h4l-.3 2.2a1.8 1.8 0 0 1-3.4 0zM16 8.5c1.7 0 2.5 1.8 2.5 4s-.8 4.5-2.5 4.5-2.5-2.3-2.5-4.5.8-4 2.5-4zM14 19.5h4"
+    const val MOON = "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"
+    const val CHART = "M4 20h16M7 16.5V11M12 16.5V6M17 16.5v-8"
+    const val WATCH = "M8 6.5h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 16V8A1.5 1.5 0 0 1 8 6.5zM9 6.5l.5-3h5l.5 3M9 17.5l.5 3h5l.5-3M12 9.5V12l1.5 1.5"
 }
 
 /** Words, never cut short with "…" (every Kue app). */
@@ -165,7 +162,7 @@ internal fun Title(text: String, onBack: (() -> Unit)? = null, end: (@Composable
     }
 }
 
-/** The top of every main page: the Kue K and KueMoney (home), then the gear. */
+/** The top of every main page: the Kue K and KueHealth (home), then the gear. */
 @Composable
 internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp).height(KueSettings.TITLE_ROW), verticalAlignment = Alignment.CenterVertically) {
@@ -173,7 +170,7 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
             Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Money") } },
+                buildAnnotatedString { append("Kue"); withStyle(SpanStyle(color = K.KueBlue)) { append("Health") } },
                 color = K.Ink, fontSize = 20.sp, fontFamily = K.Unbounded, fontWeight = FontWeight.SemiBold,
             )
         }
@@ -183,30 +180,16 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
 
 /** The pages, as a person moves between them. */
 sealed class Screen {
-    data object Money : Screen()
+    data object Today : Screen()
     data object Settings : Screen()
-    /** One payment; a blank id for a new one. */
-    data class Payment(val id: String) : Screen()
 }
 
 object Ui {
     @Composable
     fun App() {
-        val context = LocalContext.current
-        var screen by remember { mutableStateOf<Screen>(Screen.Money) }
-        // Reminders need the "notifications" yes (Android 13 on). Asked once, the first time KueMoney opens.
-        val askNotices = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Report.note("notifications allowed: $it") }
-        LaunchedEffect(Unit) {
-            val prefs = context.getSharedPreferences("notices", android.content.Context.MODE_PRIVATE)
-            if (android.os.Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false) &&
-                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-            ) {
-                prefs.edit().putBoolean("asked", true).apply()
-                askNotices.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-        LaunchedEffect(Money.told) { if (Money.told.isNotEmpty()) { delay(3500); Money.told = "" } }
-        BackHandler(enabled = screen != Screen.Money) { screen = Screen.Money }
+        var screen by remember { mutableStateOf<Screen>(Screen.Today) }
+        LaunchedEffect(Health.told) { if (Health.told.isNotEmpty()) { delay(3500); Health.told = "" } }
+        BackHandler(enabled = screen != Screen.Today) { screen = Screen.Today }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = androidx.compose.ui.platform.LocalDensity.current
@@ -216,15 +199,13 @@ object Ui {
             Box(Modifier.fillMaxSize().background(K.Page)) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Box(Modifier.weight(1f)) {
-                        val home = { screen = Screen.Money }
-                        when (val s = screen) {
-                            Screen.Money -> MoneyPage.Show(onSettings = { screen = Screen.Settings }, onOpen = { screen = Screen.Payment(it) })
-                            is Screen.Payment -> androidx.compose.runtime.key(s.id) { PaymentPage.Show(s.id, onBack = home) }
-                            Screen.Settings -> SettingsPage.Show(onBack = home)
+                        when (screen) {
+                            Screen.Today -> TodayPage.Show(onSettings = { screen = Screen.Settings })
+                            Screen.Settings -> SettingsPage.Show(onBack = { screen = Screen.Today })
                         }
                     }
-                    if (Money.told.isNotEmpty()) {
-                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Money.told, 14) }
+                    if (Health.told.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Health.told, 14) }
                     }
                     if (Updates.doing.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Updates.doing, 14) }

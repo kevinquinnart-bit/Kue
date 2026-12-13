@@ -1,6 +1,6 @@
-package art.kquinn.kuemoney
+package art.kquinn.kuehealth
 
-// v0.1 (13 December 2026): the first KueMoney.
+// v0.1 (13 December 2026): the first KueHealth.
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,8 +14,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Report.init(this)
         KueSettings.init(this)
-        Money.init(this)
-        Reminders.schedule(applicationContext)
+        Health.init(this)
+        Health.loadGoals()
         // Words on screen can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue apps until
         // completion then they can be disabled").
         setContent { androidx.compose.foundation.text.selection.SelectionContainer { Ui.App() } }
@@ -24,9 +24,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
+        // Read Health Connect again each time KueHealth comes to the front.
+        lifecycleScope.launch { Health.refresh(this@MainActivity) }
     }
 
-    /** Leaving KueMoney: a downloaded update goes on now. */
+    /** Leaving KueHealth: a downloaded update goes on now. */
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return

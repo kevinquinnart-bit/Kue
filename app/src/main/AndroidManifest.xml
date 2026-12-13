@@ -1,24 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- v0.1 (13 December 2026): the first KueMoney. -->
+    <!-- v0.1 (13 December 2026): the first KueHealth. -->
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Putting a newer KueMoney on. The phone asks first. -->
+    <!-- Putting a newer KueHealth on. The phone asks first. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Reminders before MOT, tax, insurance and service, and the "KueMoney is on" notice after an update. The phone
-         asks first (Android 13 on). -->
+    <!-- The "KueHealth is on" notice after an update. The phone asks first (Android 13 on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Health Connect: read only. KueHealth never writes or deletes anything there. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
 
     <queries>
         <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
         <package android:name="art.kquinn.kuetv" />
         <package android:name="art.kquinn.kuesounds" />
         <package android:name="art.kquinn.kuevault" />
+        <!-- Health Connect itself (built into Android 14 on; an app before that). -->
+        <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -42,9 +50,25 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Health Connect's "why does this app want this" link, Android 13 and before. -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
         </activity>
 
-        <!-- Hears back from the phone's installer when a newer KueMoney is put on. -->
+        <!-- The same link on Android 14 on. -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Hears back from the phone's installer when a newer KueHealth is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
         <!-- Android saying the update is on: a notice offers to open the app again. -->
         <receiver android:name=".UpdatedReceiver" android:exported="false">
@@ -53,7 +77,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Hands a downloaded newer KueMoney to the installer. -->
+        <!-- Hands a downloaded newer KueHealth to the installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
