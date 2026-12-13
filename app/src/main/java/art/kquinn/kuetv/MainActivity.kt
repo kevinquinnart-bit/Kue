@@ -216,6 +216,14 @@ class MainActivity : ComponentActivity() {
         // (13 December 2026: Kevin's phone found no TV while the watcher wasn't running).
         TvRemote.inFront = true
         if (isTv(this)) TvRemote.start(applicationContext)
+        // Once on each TV: say that KueTV can open by itself when the TV comes on, and where (Kevin, 13 December 2026).
+        if (isTv(this) && !Launcher.isHome(this)) {
+            val p = getSharedPreferences("tv-start", MODE_PRIVATE)
+            if (!p.getBoolean("told", false)) {
+                p.edit().putBoolean("told", true).apply()
+                kueToast(this, "KueTV can open by itself when the TV comes on: Settings › Opens with the TV.")
+            }
+        }
     }
 
     // Set while KueTV itself opens something (Google sign-in, the installer, another player, a VPN prompt),
@@ -2640,24 +2648,41 @@ private fun MainScreen(
                                     }
                                 }
                             }, look = Look.OTHER, below = "The TV with KueTV on this Wi-Fi goes to standby")
-                            // The TV opening KueTV when it comes on (Kevin, 13 December 2026), switched on from here.
+                            // The TV opening KueTV when it comes on (Kevin, 13 December 2026), switched on from here. The steps are
+                            // shown in place, so whoever does it knows what to do (Kevin: "Needs to say to do that").
+                            var guide by remember { mutableStateOf(false) }
                             var starting by remember { mutableStateOf("") }
-                            FocusRow(starting.ifEmpty { "Make the TV open KueTV" }, {
-                                if (starting.isEmpty()) {
-                                    starting = "Finding the TV…"
-                                    scope.launch {
-                                        val said = withContext(Dispatchers.IO) { TvStart.fromPhone(context) { step -> scope.launch { starting = step } } }
-                                        starting = ""
-                                        kueToast(context, said)
+                            var outcome by remember { mutableStateOf("") }
+                            FocusRow("Make the TV open KueTV", { guide = !guide }, look = Look.OTHER,
+                                below = "When the TV comes on, and on its Home button. Once for each TV")
+                            if (guide) {
+                                for (line in TvStart.stepsOnPhone) Note(line)
+                                FocusRow(starting.ifEmpty { "Start" }, {
+                                    if (starting.isEmpty()) {
+                                        starting = "Finding the TV…"
+                                        outcome = ""
+                                        scope.launch {
+                                            outcome = withContext(Dispatchers.IO) { TvStart.fromPhone(context) { step -> scope.launch { starting = step } } }
+                                            starting = ""
+                                        }
                                     }
-                                }
-                            }, look = Look.OTHER, below = "When the TV comes on, and on its Home button. KueTV open on the TV, same Wi-Fi")
+                                }, look = Look.MAIN)
+                                if (outcome.isNotEmpty()) Note(outcome)
+                            }
                         } else {
-                            // On the TV: whether it opens KueTV when it comes on, and how to switch it on.
-                            val homeOn = remember { Launcher.isHome(context) }
-                            FocusRow(if (homeOn) "Opens with the TV: on" else "Opens with the TV: off", {
-                                if (!homeOn) kueToast(context, "Switch it on from KueTV on your phone: Settings › Make the TV open KueTV.")
-                            }, look = Look.OTHER, below = if (homeOn) "KueTV opens when the TV comes on and on the Home button" else "Switch it on from KueTV on your phone: Settings › Make the TV open KueTV")
+                            // On the TV: whether it opens KueTV when it comes on, and the steps to switch it on, in place.
+                            var homeOn by remember { mutableStateOf(Launcher.isHome(context)) }
+                            var guide by remember { mutableStateOf(false) }
+                            // Looked at again while the steps are open: it turns on as soon as the phone has done it.
+                            if (guide && !homeOn) LaunchedEffect(Unit) { while (!homeOn) { kotlinx.coroutines.delay(2_000); homeOn = Launcher.isHome(context) } }
+                            FocusRow(if (homeOn) "Opens with the TV: on" else "Opens with the TV: off", { if (!homeOn) guide = !guide }, look = Look.OTHER,
+                                below = if (homeOn) "KueTV opens when the TV comes on and on the Home button" else "Press OK for the steps")
+                            if (guide && !homeOn) {
+                                for (line in TvStart.stepsOnTv(isFire(context))) Note(line)
+                                FocusRow("Open Developer options", {
+                                    if (!Launcher.openTvSettings(context, developer = true)) kueToast(context, TvStart.revealDeveloper(isFire(context)))
+                                }, look = Look.MAIN)
+                            }
                         }
                         // Search all settings (Kevin, 25 November 2026): type a word, and every setting it is in is listed with
                         // where it lives; OK goes straight there, with its section open.

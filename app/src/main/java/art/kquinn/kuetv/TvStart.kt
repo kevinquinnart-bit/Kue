@@ -20,6 +20,28 @@ object TvStart {
     const val WATCHER = "art.kquinn.kuetv/art.kquinn.kuetv.HomeGuard"
     private const val ADB_PORT = 5555
 
+    /** The steps shown on the phone, in Settings › Make the TV open KueTV. */
+    val stepsOnPhone = listOf(
+        "1. On the TV: Settings › My Fire TV › Developer options › ADB debugging: On.",
+        "   No Developer options? Settings › My Fire TV › About, then press OK on the TV's name 7 times.",
+        "   Not a Fire TV: Settings › Device Preferences › Developer options › USB debugging: On.",
+        "2. Open KueTV on the TV. Phone and TV on the same Wi-Fi.",
+        "3. Press Start below.",
+        "4. On the TV: tick Always allow, then OK.",
+    )
+
+    /** The steps shown on the TV, in Settings › Opens with the TV. */
+    fun stepsOnTv(fire: Boolean): List<String> = listOf(
+        "1. Turn on " + (if (fire) "ADB debugging" else "USB debugging") + ": Open Developer options below. " + revealDeveloper(fire),
+        "2. On your phone: KueTV › Settings › Make the TV open KueTV › Start.",
+        "3. Back here: tick Always allow, then OK.",
+    )
+
+    /** How to make Developer options show, when the TV hides them. */
+    fun revealDeveloper(fire: Boolean): String =
+        if (fire) "Not there? Settings › My Fire TV › About, then press OK on the TV's name 7 times."
+        else "Not there? Settings › Device Preferences › About, then press OK on Build 7 times."
+
     /** The commands that turn it on, given what the TV has on now ("null" or "a:b"). Plain Kotlin, so it can be checked. */
     fun commands(now: String): List<String> {
         val others = now.trim().takeUnless { it == "null" }.orEmpty().split(':').filter { it.isNotBlank() && !it.equals(WATCHER, ignoreCase = true) }
@@ -61,12 +83,11 @@ object TvStart {
             } else "The TV said no. Try again."
         } catch (e: TimeoutException) {
             job.cancel(true)
-            "Nothing was accepted on the TV in time. Try again and pick OK on the TV."
+            "Nothing was accepted on the TV in time. Press Start again, then OK on the TV."
         } catch (e: Exception) {
             val why = (e.cause ?: e).let { it.javaClass.simpleName + ": " + it.message }
             Report.note("TV start", "couldn't reach the TV's ADB debugging: $why")
-            "The TV said no. On the TV turn on Settings › My Fire TV › Developer options › ADB debugging, then try again. " +
-                "(No Developer options? Settings › My Fire TV › About: press OK on the TV's name 7 times.)"
+            "The TV said no. Check step 1 (ADB debugging on), then press Start again."
         } finally {
             pool.shutdownNow()
         }

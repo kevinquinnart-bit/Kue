@@ -60,3 +60,6 @@ object TvProbe {
         return out
     }
 }
+
+/** A Fire TV (Amazon's stick, box or TV), whose settings are named differently from other Android TVs. */
+fun isFire(context: Context): Boolean = context.packageManager.hasSystemFeature("amazon.hardware.fire_tv")
