@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v25, 12 December 2026: the four readings in the card's health square; v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v26, 13 December 2026: saved weather places; v25, 12 December 2026: the four readings in the card's health square; v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -359,6 +359,9 @@ object Phone {
         dockExpand = p.getBoolean("dockExpand", true)
         widgetGap = p.getInt("widgetGap", 1).coerceIn(0, 2)
         weatherPlace = p.getString("weatherPlace", "") ?: ""
+        weatherPlaces = (p.getString("weatherPlaces", null) ?: "").split('\n').filter { it.split('|').size == 3 }
+        // A place picked before places could be saved becomes the first saved one.
+        if (weatherPlace.isNotEmpty() && weatherPlace !in weatherPlaces) weatherPlaces = weatherPlaces + weatherPlace
         stepGoal = p.getInt("stepGoal", 10_000).coerceIn(1000, 50_000)
         cardSteps = p.getBoolean("cardSteps", true)
         cardHealth = (p.getString("cardHealth", null) ?: "steps,sleep,heart,calories").split(',').filter { Health.kind(it) != null }
@@ -499,6 +502,12 @@ object Phone {
     fun chooseDockExpand(on: Boolean) { dockExpand = on; save { putBoolean("dockExpand", on) } }
     fun chooseWidgetGap(n: Int) { widgetGap = n.coerceIn(0, 2); save { putInt("widgetGap", widgetGap) } }
     fun chooseWeatherPlace(p: String) { weatherPlace = p; save { putString("weatherPlace", p) } }
+
+    /** Saved weather places ("name|latitude|longitude"), swiped through on the card after where the phone is (Kevin, 13
+     * December 2026, 00:32). */
+    var weatherPlaces by mutableStateOf(listOf<String>())
+        private set
+    fun chooseWeatherPlaces(list: List<String>) { weatherPlaces = list.distinct(); save { putString("weatherPlaces", weatherPlaces.joinToString("\n")) } }
     fun chooseStepGoal(n: Int) { stepGoal = n.coerceIn(1000, 50_000); save { putInt("stepGoal", stepGoal) } }
     fun chooseCalendarShown(id: Long, on: Boolean) {
         hiddenCalendars = if (on) hiddenCalendars - id.toString() else hiddenCalendars + id.toString()

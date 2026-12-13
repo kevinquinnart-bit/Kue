@@ -108,7 +108,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -829,11 +829,16 @@ fun FolderIcon(folder: FolderItem, size: androidx.compose.ui.unit.Dp) {
             2 -> {
                 // The big one a little smaller, so the two small ones keep a clear gap from it instead of butting into it
                 // (Kevin, 12 December 2026, 21:38: "give gaps").
-                // Clear gaps all round (Kevin, 12 December 2026, 23:38, again: "give gaps"): the big one smaller, the two
-                // small ones apart from each other and below it.
-                AppIcon(folder.apps.firstOrNull() ?: "", size * 0.5f, Modifier.align(Alignment.TopStart))
-                Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(size * 0.08f)) {
-                    for (k in folder.apps.drop(1).take(2)) AppIcon(k, size * 0.24f)
+                // One big and five small on a three-by-three grid with even gaps (Kevin, 13 December 2026, 00:35: "1 big +
+                // 5 small"): the big one over the top-left four places, two small down the right, three along the bottom.
+                val cell = size * 0.24f
+                val step = size * 0.30f
+                AppIcon(folder.apps.firstOrNull() ?: "", size * 0.54f, Modifier.align(Alignment.TopStart))
+                val small = folder.apps.drop(1).take(5)
+                val places = listOf(2 to 0, 2 to 1, 0 to 2, 1 to 2, 2 to 2)
+                small.forEachIndexed { i, k ->
+                    val (c, r) = places[i]
+                    AppIcon(k, cell, Modifier.align(Alignment.TopStart).offset(x = step * c, y = step * r))
                 }
             }
             else -> {

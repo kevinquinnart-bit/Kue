@@ -66,6 +66,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -85,7 +86,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v48, 13 December 2026, 00:27: Search opens a web and AI search first; v47, 13 December 2026, 00:17: the weather and agenda panels become one Diary panel (each day's weather
+ * The Kue card (v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
+ * saved places; places saved and taken off in the weather's place page; v48, 13 December 2026, 00:27: Search opens a web and AI search first; v47, 13 December 2026, 00:17: the weather and agenda panels become one Diary panel (each day's weather
  * and appointments, tap a day to see it), with search and the camera on their own labelled line under it; v46, 12 December 2026, 23:38: a row of apps slides along while something is dragged near its ends, so
  * it can go first or last; v45, 12 December 2026, 23:21: each panel its own switch, kept with the home screen (so per profile);
  * the quick-dial panel for the Simple profile; the clock bigger when the health square is off; v44, 12 December 2026, 23:15: the rows of apps in a panel with the same edge as the three above, and
@@ -212,8 +214,22 @@ object KueCard {
         return Triple(name, fix.latitude, fix.longitude)
     }
 
+    /** Each place's weather as last fetched, so swiping between places shows it straight away. */
+    private val byPlace = java.util.concurrent.ConcurrentHashMap<String, Forecast.Weather>()
+
+    /** Every place the card can show: where the phone is (""), then the saved ones. */
+    private val allPlaces: List<String> get() = listOf("") + Phone.weatherPlaces
+
+    /** Shows the weather for place [p] (one of [allPlaces]); what is kept for it shows straight away. */
+    fun showPlace(p: String) {
+        Phone.chooseWeatherPlace(p)
+        weather = byPlace[p]
+    }
+
     /** Fetches the weather when it is older than half an hour (or [now] asks). Call off the main thread. */
     fun refresh(context: Context, now: Boolean = false) {
+        // Which place this fetch is for: a swipe to another place meanwhile doesn't get this one's weather.
+        val key = Phone.weatherPlace
         val have = weather
         if (!now && have != null && System.currentTimeMillis() - have.at < 30 * 60 * 1000L) return
         val place = where(context)
@@ -239,6 +255,8 @@ object KueCard {
                 from = "Open-Meteo"
             }
             if (w != null && body != null) {
+                byPlace[key] = w
+                if (Phone.weatherPlace != key) return
                 weather = w
                 source = from
                 weatherProblem = ""
@@ -1067,6 +1085,9 @@ object KueCard {
         }
     }
 
+    /** A map pin, in lines. */
+    private const val PIN = "M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
+
     /** A drawn icon and its name in Kue yellow, no box: search and the camera under the diary. */
     @Composable
     private fun LineAction(path: String, label: String, onTap: () -> Unit) {
@@ -1099,11 +1120,39 @@ object KueCard {
         val days = (0 until 5).map { today.plusDays(it.toLong()) }
         val byDay = events.groupBy { dayOf(it) }
         fun at(e: Feed.Found) = if (e.allDay) "All day" else SimpleDateFormat("HH:mm", Locale.UK).format(Date(e.begin))
-        Column(Modifier.fillMaxWidth()) {
+        // A sideways swipe on the panel moves through the weather places (Kevin, 13 December 2026, 00:32: "different
+        // locations that can be swiped through from the front"); the swipe is taken here, so the page doesn't turn.
+        val places = allPlaces
+        val at = places.indexOf(Phone.weatherPlace).coerceAtLeast(0)
+        val swipe = if (places.size < 2) Modifier else Modifier.pointerInput(places, at) {
+            var moved = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { moved = 0f },
+                onHorizontalDrag = { change, dx -> change.consume(); moved += dx },
+                onDragEnd = {
+                    if (kotlin.math.abs(moved) > 60.dp.toPx()) showPlace(places[(at + (if (moved < 0) 1 else -1) + places.size) % places.size])
+                },
+            )
+        }
+        Column(Modifier.fillMaxWidth().then(swipe)) {
+            // The place the weather is for, where "Diary" was (Kevin, 13 December 2026, 00:32: "diary looks odd just
+            // above weather, I would like the place of weather to show"); a dot for each place when there are several.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                KueSettings.Icon(KueSettings.Icons.CALENDAR, 22.dp, K.Ink, 2f)
-                Spacer(Modifier.width(10.dp))
-                Text("Diary", color = K.Ink, fontSize = 16.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+                KueSettings.Icon(PIN, 22.dp, K.Ink, 2f)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    w?.place ?: if (Phone.weatherPlace.isEmpty()) "Here" else Phone.weatherPlace.substringBefore('|'),
+                    color = K.Ink, fontSize = 16.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(8.dp)).cardTap("Weather places") { Nav.sheet = Sheet.WeatherPlace },
+                )
+                if (places.size > 1) {
+                    Spacer(Modifier.width(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        places.indices.forEach { i -> Box(Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (i == at) K.Accent else K.Soft.copy(alpha = 0.5f))) }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
                 Box(
                     Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Refresh the diary") { Feed.refreshCalendar(context) },
                     contentAlignment = Alignment.Center,
@@ -1311,7 +1360,11 @@ object KueCard {
         }
     }
 
-    /** Where the weather is for: the phone's location, or a place searched for by name. */
+    /**
+     * The weather's places: where the phone is, then the saved places (tap to show one, the bin to take it off), and a
+     * place typed to find and save (Kevin, 13 December 2026, 00:32: "be able to save different locations"). On the card
+     * they are swiped through in this order.
+     */
     @Composable
     fun PlaceSheet() {
         val context = LocalContext.current
@@ -1319,16 +1372,24 @@ object KueCard {
         val found by produceState(emptyList<Triple<String, Double, Double>>(), typed) {
             value = if (typed.trim().length < 3) emptyList() else { delay(350); withContext(Dispatchers.IO) { searchPlaces(typed) } }
         }
-        Sheets.Frame("Weather for") {
+        Sheets.Frame("Weather places") {
+            Words("Swipe the diary on the card sideways to move between these.", 13, K.Soft)
             More.ChoiceRow("Where the phone is", Phone.weatherPlace.isEmpty()) {
-                Phone.chooseWeatherPlace("")
                 if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) Host.ask(Manifest.permission.ACCESS_COARSE_LOCATION)
-                weather = null
+                showPlace("")
                 Nav.sheet = Sheet.Weather
             }
-            if (Phone.weatherPlace.isNotEmpty()) More.ChoiceRow(Phone.weatherPlace.substringBefore('|'), true) {}
+            for (p in Phone.weatherPlaces) androidx.compose.runtime.key(p) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { More.ChoiceRow(p.substringBefore('|'), Phone.weatherPlace == p) { showPlace(p); Nav.sheet = Sheet.Weather } }
+                    IconButton(KueSettings.Icons.BIN, "Take " + p.substringBefore('|') + " off") {
+                        Phone.chooseWeatherPlaces(Phone.weatherPlaces - p)
+                        if (Phone.weatherPlace == p) showPlace("")
+                    }
+                }
+            }
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Raised).padding(horizontal = 14.dp, vertical = 14.dp)) {
-                if (typed.isEmpty()) Words("Or type a place, such as Whetstone", 15, K.Soft)
+                if (typed.isEmpty()) Words("Add a place: type it, such as Whetstone", 15, K.Soft)
                 androidx.compose.foundation.text.BasicTextField(
                     value = typed, onValueChange = { typed = it }, singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins),
@@ -1336,10 +1397,13 @@ object KueCard {
                 )
             }
             for ((name, lat, lon) in found) More.ChoiceRow(name, false) {
-                Phone.chooseWeatherPlace(name.substringBefore(',') + "|" + lat + "|" + lon)
-                weather = null
+                val p = name.substringBefore(',') + "|" + lat + "|" + lon
+                Phone.chooseWeatherPlaces(Phone.weatherPlaces + p)
+                showPlace(p)
+                typed = ""
                 Nav.sheet = Sheet.Weather
             }
         }
     }
+
 }
