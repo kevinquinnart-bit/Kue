@@ -86,7 +86,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
+ * The Kue card (v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
+ * room above and below; v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
  * saved places; places saved and taken off in the weather's place page; v48, 13 December 2026, 00:27: Search opens a web and AI search first; v47, 13 December 2026, 00:17: the weather and agenda panels become one Diary panel (each day's weather
  * and appointments, tap a day to see it), with search and the camera on their own labelled line under it; v46, 12 December 2026, 23:38: a row of apps slides along while something is dragged near its ends, so
  * it can go first or last; v45, 12 December 2026, 23:21: each panel its own switch, kept with the home screen (so per profile);
@@ -393,7 +394,8 @@ object KueCard {
             val rows = Health.chosen.take(4).chunked(2)
             rows.forEachIndexed { r, row ->
                 if (r > 0) Across()
-                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).padding(vertical = 5.dp)) {
+                // More room above and below each pair (Kevin, 13 December 2026, 00:38: "does the health corner look bunched up").
+                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).padding(vertical = 9.dp)) {
                     row.forEachIndexed { c, k ->
                         if (c > 0) Upright(Modifier.padding(horizontal = 4.dp))
                         val value = if (k.key == "steps") steps?.let { if (it > 9_999) String.format(Locale.UK, "%.1fk", it / 1000.0) else "%,d".format(Locale.UK, it) } else values[k.key]
@@ -408,11 +410,12 @@ object KueCard {
 
     @Composable
     private fun HealthCell(k: Health.Kind, value: String?, modifier: Modifier) {
-        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        // Centred in its quarter, clear of the lines either side.
+        Row(modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Box(Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
                 if (k.key == "steps") WeatherPics.Foot(16.dp, k.colour) else KueSettings.Icon(k.icon, 15.dp, k.colour, 2.2f, filled = k.filled)
             }
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(6.dp))
             Column {
                 Text(value ?: "-", color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 18.sp)
                 Text(k.unit, color = K.Soft, fontSize = 11.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false, lineHeight = 13.sp)
