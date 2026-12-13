@@ -45,6 +45,7 @@
         <package android:name="art.kquinn.kuemoney" />
         <package android:name="art.kquinn.kuehealth" />
         <package android:name="art.kquinn.kuetools" />
+        <package android:name="art.kquinn.kuego" />
         <!-- The Spotify app, which KueSounds drives (Android 11 and later hide other apps unless named here). -->
         <package android:name="com.spotify.music" />
         <!-- Audible and Kindle, opened from Books (8 December 2026). -->
