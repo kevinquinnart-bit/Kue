@@ -561,8 +561,24 @@ object PodUi {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Ui.TopBack(back) }
             item {
+                // The picture goes to the show, with Share under it (Kevin, 13 December 2026: "click on link to go to
+                // programme or share").
+                val ctx = LocalContext.current
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Art(e.art.ifEmpty { show?.art.orEmpty() }, 110)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Go to the show") { go(Screen.ShowPage(e.feed)) }) {
+                            Art(e.art.ifEmpty { show?.art.orEmpty() }, 110)
+                        }
+                        Row(
+                            Modifier.padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Share this episode") { shareEpisode(ctx, e) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            KueSettings.Icon(SHARE, 18.dp, K.Accent, 2f)
+                            Spacer(Modifier.width(6.dp))
+                            Ui.Words("Share", 14, K.Accent, bold = true)
+                        }
+                    }
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f).clickable { go(Screen.ShowPage(e.feed)) }) {
                         Ui.Words(show?.title.orEmpty(), 14, K.Soft, lines = 2)
@@ -601,6 +617,22 @@ object PodUi {
             if (e.about.isNotBlank()) item { Ui.Words(e.about, 15, K.Soft, lines = 200) }
             item { Spacer(Modifier.height(20.dp)) }
         }
+    }
+
+    /** Share: three rounds joined by lines, drawn. */
+    private const val SHARE = "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"
+
+    /** Sends an episode to another app: its name, the show, and the show's web page or the episode's sound file. */
+    private fun shareEpisode(context: android.content.Context, e: Podcasts.Episode) {
+        val show = Podcasts.showOf(e)
+        val text = listOfNotNull(
+            e.title,
+            show?.title?.takeIf { it.isNotBlank() }?.let { "from $it" },
+            show?.link?.takeIf { it.isNotBlank() } ?: e.url.takeIf { it.isNotBlank() },
+        ).joinToString("\n")
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(android.content.Intent.EXTRA_SUBJECT, e.title).putExtra(android.content.Intent.EXTRA_TEXT, text)
+        runCatching { context.startActivity(android.content.Intent.createChooser(send, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     // ---------------------------------------------------------------------------------------------
