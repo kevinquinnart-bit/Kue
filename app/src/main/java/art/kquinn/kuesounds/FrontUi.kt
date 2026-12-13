@@ -151,18 +151,27 @@ object Front {
         }
             // The four ways to relax side by side, none hidden off the edge (the spec's Home picture), held in view under
             // the scrolling rows.
-            if (relax.isNotEmpty()) Column(Modifier.fillMaxWidth().background(K.Page).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Kept short so Recently played shows whole above it (Kevin, 13 December 2026: the cards were cut off under
+            // it): the heading on one line, and each box the sign and its name, the name shrinking to fit on one line.
+            if (relax.isNotEmpty()) Column(Modifier.fillMaxWidth().background(K.Page).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(K.Edge))
-                Box(with(Motion) { Modifier.arriving(6, since) }.padding(horizontal = 16.dp)) { Heading("Relax and unwind", "Sounds for sleep, calm and focus", "See all") { go(Screen.Relax("relax")) } }
+                Row(with(Motion) { Modifier.arriving(6, since) }.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Ui.Words("Relax and unwind", 15, bold = true, modifier = Modifier.weight(1f))
+                    Ui.Words("See all", 13, K.Accent, bold = true, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "See all: Relax and unwind") { go(Screen.Relax("relax")) }.padding(horizontal = 6.dp))
+                }
                 Row(with(Motion) { Modifier.arriving(7, since) }.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (sp in relax) Column(
-                        Modifier.weight(1f).height(122.dp).then(with(KueSettings) { Modifier.kueBox(look, 16.dp) })
-                            .clickable(onClickLabel = sp.name, onClick = sp.go).padding(horizontal = 4.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                        Modifier.weight(1f).height(54.dp).then(with(KueSettings) { Modifier.kueBox(look, 14.dp) })
+                            .clickable(onClickLabel = sp.name, onClick = sp.go).padding(horizontal = 4.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                     ) {
-                        KueSettings.Icon(sp.icon, 34.dp, K.KueBlue, SongIcons.lineFor(sp.icon, 1.8f))
-                        Ui.Words(sp.name, 13, bold = true, centre = true)
-                        Ui.Words(sp.line, 10, K.Soft, lines = 2, centre = true)
+                        KueSettings.Icon(sp.icon, 22.dp, K.KueBlue, SongIcons.lineFor(sp.icon, 1.8f))
+                        // One line, shrinking to fit ("Meditatio / n" split over two lines before).
+                        androidx.compose.foundation.text.BasicText(
+                            Ui.noEmoji(sp.name), maxLines = 1, softWrap = false,
+                            style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp),
+                        )
                     }
                 }
             }
@@ -240,19 +249,19 @@ object Front {
             }
             // One height for every card in the row (Kevin, 13 December 2026: "fix height"): the name has room for two
             // lines and a long one shrinks to fit them rather than being cut; the line under it shrinks to one line.
-            Column(Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Column(Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 10.dp, vertical = 5.dp)) {
                 androidx.compose.foundation.text.BasicText(
-                    Ui.noEmoji(title), modifier = Modifier.fillMaxWidth().height(38.dp), maxLines = 2,
-                    style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, lineHeight = 1.25.em),
-                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
+                    Ui.noEmoji(title), modifier = Modifier.fillMaxWidth().height(30.dp), maxLines = 2,
+                    style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, lineHeight = 1.2.em),
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp),
                 )
                 if (below.isNotEmpty()) androidx.compose.foundation.text.BasicText(
                     Ui.noEmoji(below), modifier = Modifier.fillMaxWidth(), maxLines = 1, softWrap = false,
                     style = androidx.compose.ui.text.TextStyle(color = K.Soft, fontFamily = K.Poppins),
-                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 11.sp),
                 )
                 // What it is: Song, Podcast, Audiobook, Mix, with its icon.
-                if (tag.isNotEmpty()) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (tag.isNotEmpty()) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     KueSettings.Icon(icon, 13.dp, if (icon == KueSettings.Icons.MUSIC || icon == KueSettings.Icons.PLAYLIST) K.Accent else K.KueBlue, SongIcons.lineFor(icon, 2f))
                     Spacer(Modifier.width(5.dp))
                     Ui.Words(tag, 11, K.Soft)
