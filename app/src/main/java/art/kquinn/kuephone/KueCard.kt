@@ -87,7 +87,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v53, 13 December 2026, 17:08: the card fills down to the dock, the apps panel at its foot and the time
+ * The Kue card (v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
+ * being cut; v53, 13 December 2026, 17:08: the card fills down to the dock, the apps panel at its foot and the time
  * panel taking the rest of the height, its contents centred; v52, 13 December 2026, 16:04: more room above each row of apps for the badges now further out; v51, 13 December 2026, 00:45: the place name gets the room in the heading, not cut to "Wh…"; v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
  * room above and below; v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
  * saved places; places saved and taken off in the weather's place page; v48, 13 December 2026, 00:27: Search opens a web and AI search first; v47, 13 December 2026, 00:17: the weather and agenda panels become one Diary panel (each day's weather
@@ -419,7 +420,14 @@ object KueCard {
             }
             Spacer(Modifier.width(6.dp))
             Column {
-                Text(value ?: "-", color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 18.sp)
+                // Never cut (Kevin, 13 December 2026, 17:49: "10,000 steps or more ... don't want it truncated"): over
+                // 9,999 steps it reads "10.2k", and anything still too wide for its quarter steps down in size until it fits.
+                var fit by remember(value) { mutableFloatStateOf(1f) }
+                Text(
+                    value ?: "-", color = K.Ink, fontSize = (14f * fit).sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    maxLines = 1, softWrap = false, lineHeight = 18.sp,
+                    onTextLayout = { if (it.didOverflowWidth && fit > 0.6f) fit -= 0.05f },
+                )
                 Text(k.unit, color = K.Soft, fontSize = 11.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false, lineHeight = 13.sp)
             }
         }
