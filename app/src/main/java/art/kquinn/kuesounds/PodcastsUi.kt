@@ -115,7 +115,8 @@ object PodUi {
         // The podcast lists of their own (Kevin, 7 December 2026: "bespoke playlists there, unplayed, up next downloaded").
         if (view != "shows" && followed.isNotEmpty()) { Lists(view, go); return }
         val going = remember(touched, Podcasts.episodes, Sync.entries) { Podcasts.inProgress().take(10) }
-        val latest = remember(touched, Podcasts.episodes, Sync.entries) { Podcasts.latest() }
+        // A played episode leaves the newest list (Kevin, 13 December 2026: "marks as played then remove episode").
+        val latest = remember(touched, Podcasts.episodes, Sync.entries) { Podcasts.latest().filterNot { Podcasts.isPlayed(it.id) } }
         // Laid out as the spec's Podcasts picture (7 December 2026): a yellow Find a podcast, Your shows as a grid with
         // their new-episode counts, one big Carry on listening card, then the newest episodes.
         var allShows by rememberSaveable { mutableStateOf(false) }
@@ -285,7 +286,7 @@ object PodUi {
                     if (which == "inbox") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(1f)) { Chip("Up next") { Playing.addEpisodes(listOf(e)); Podcasts.setAside(e.id) } }
                         Box(Modifier.weight(1f)) { Chip(if (e.id in Podcasts.saved) "On phone" else "Save") { if (e.id !in Podcasts.saved) Podcasts.save(e) } }
-                        Box(Modifier.weight(1f)) { Chip("Set aside") { Podcasts.setAside(e.id) } }
+                        Box(Modifier.weight(1f)) { Chip("Take out") { Podcasts.setAside(e.id) } }
                     }
                 }
             }
@@ -367,8 +368,10 @@ object PodUi {
                 if (onPhone) { Podcasts.remove(e); say("Taken off the phone") } else { Podcasts.save(e); say("Saving to the phone") }
                 close()
             }
-            Ui.SheetLine("Set aside", 4, since, glyph = Glyph.CLOSE) {
-                Podcasts.setAside(e.id); say("Set aside"); close()
+            // Was "Set aside" (Kevin, 13 December 2026: "what's that mean?"): it takes the episode out of the Inbox
+            // without marking it played.
+            Ui.SheetLine("Take out of Inbox", 4, since, glyph = Glyph.CLOSE) {
+                Podcasts.setAside(e.id); say("Taken out of your Inbox"); close()
             }
             Ui.SheetLine("Go to the show", 5, since, icon = KueSettings.Icons.PODCAST) { close(); go(Screen.ShowPage(e.feed)) }
             Ui.SheetLine("Episode details", 6, since, icon = KueSettings.Icons.INFO) { close(); go(Screen.EpisodePage(e.id)) }
