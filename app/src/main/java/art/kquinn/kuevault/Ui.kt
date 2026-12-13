@@ -309,41 +309,6 @@ object Ui {
                     Words(Work.problem + "  ·  tap to close", 14, lines = 4)
                 }
             }
-            Updates.offer?.let { latest ->
-                // The same offer in every Kue app (Kevin, 10 December 2026: "Have them perform all the same way").
-                var updating by remember { mutableStateOf("") }
-                var reopenNote by remember { mutableStateOf("") }
-                Row(Modifier.fillMaxWidth().background(K.Panel).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val quietNow = Updates.quiet(context)
-                    Words(
-                        if (updating.isNotEmpty()) updating
-                        else if (reopenNote.isNotEmpty()) reopenNote
-                        else "KueVault " + latest.name + " is ready." + if (quietNow) " Update now, or it goes on when you leave KueVault." else "",
-                        14, modifier = Modifier.weight(1f),
-                    )
-                    if (updating.isEmpty()) Button("Update", main = true) {
-                        if (!Updates.mayInstall(context)) {
-                            Updates.openInstallPermission(context)
-                        } else if (!Updates.mayReopen(context) && !Updates.askedReopen(context)) {
-                            // Once: Android's switch that lets KueVault open itself again after the update. Turned down, the
-                            // update still goes on next tap, with a notice to open it.
-                            Updates.markAskedReopen(context)
-                            reopenNote = "Turn on \"Allow display over other apps\" so KueVault opens again by itself after updating, then come back and tap Update."
-                            Updates.openReopenPermission(context)
-                        } else {
-                            updating = "Putting version " + latest.name + " on…"
-                            scope.launch {
-                                val word = Updates.updateByHand(context) { updating = it }
-                                if (Updates.offer == null) Updates.offer = latest.takeIf { !word.startsWith("Putting") }
-                                updating = ""
-                                if (!word.startsWith("Putting")) Work.told = word
-                            }
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    if (updating.isEmpty()) Button("Not now") { Updates.putOff = latest.code; Updates.offer = null }
-                }
-            }
             Nav(screen) { screen = it }
         }
         }
@@ -387,6 +352,8 @@ object Ui {
                 }
                 Box(Modifier.size(KueSettings.TITLE_ROW).clip(RoundedCornerShape(12.dp)).clickable(onClick = onSettings), contentAlignment = Alignment.Center) { KueSettings.Icon(KueSettings.Icons.GEAR, 24.dp, K.Ink) }
             }
+            // A newer KueVault: under the title, as KueSounds shows it (Kevin, 13 December 2026).
+            UpdateOffer(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
             val known = Vault.places.mapNotNull { Vault.quotas[it.id] }
             val used = known.sumOf { it.used }
             val total = known.sumOf { it.limit ?: 0L }
