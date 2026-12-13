@@ -722,6 +722,8 @@ object KueCard {
                         if (fill && Home.searchInCard) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             LineAction(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Drawer.webFirst = true; Nav.drawer = true }
                             LineAction(CAMERA, "Camera") { openCamera(context) }
+                            // The phone's own settings from the home page (Kevin, 13 December 2026, 06:04).
+                            LineAction(KueSettings.Icons.GEAR, "Settings") { openPhoneSettings(context) }
                         }
                     }
                     if (on("dial")) Panel { QuickDial(context) }
@@ -931,6 +933,12 @@ object KueCard {
 
     internal const val CAMERA = "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
 
+    /** Opens the phone's own Settings (Kevin, 13 December 2026: "a phone settings link in home page"). */
+    internal fun openPhoneSettings(context: android.content.Context) {
+        val go = runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        if (go.isFailure) Ui.say("Phone settings would not open")
+    }
+
     /** Opens the camera for a photo (or, failing that, any camera app). */
     internal fun openCamera(context: Context) {
         val tries = listOf(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
@@ -1083,6 +1091,8 @@ object KueCard {
                     SideIcon(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Nav.drawer = true }
                     Upright(Modifier.padding(horizontal = 4.dp))
                     SideIcon(CAMERA, "Camera") { openCamera(context) }
+                    Upright(Modifier.padding(horizontal = 4.dp))
+                    SideIcon(KueSettings.Icons.GEAR, "Phone settings") { openPhoneSettings(context) }
                 }
             }
         }
@@ -1095,7 +1105,8 @@ object KueCard {
     @Composable
     private fun LineAction(path: String, label: String, onTap: () -> Unit) {
         Row(
-            Modifier.clip(RoundedCornerShape(12.dp)).cardTap(label) { onTap() }.padding(horizontal = 14.dp, vertical = 6.dp),
+            // Room for three across with nothing cut: Search, Camera and Settings (13 December 2026).
+            Modifier.clip(RoundedCornerShape(12.dp)).cardTap(label) { onTap() }.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             KueSettings.Icon(path, 24.dp, K.Accent, 2f)
