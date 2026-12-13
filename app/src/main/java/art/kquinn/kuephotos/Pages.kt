@@ -67,7 +67,13 @@ object Pages {
         val lines = (if (access == Access.SOME) 1 else 0) + (if (memories.isNotEmpty()) 1 else 0)
         ShotsPage(
             shots,
-            header = { TopBar(onHome, onSettings) },
+            header = {
+                Column {
+                    TopBar(onHome, onSettings)
+                    // A newer KuePhotos: under the title, as KueSounds shows it (Kevin, 13 December 2026).
+                    UpdateOffer(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp))
+                }
+            },
             onOpen = onOpen,
             empty = "No photos or videos on this phone yet.",
             topCount = lines,
