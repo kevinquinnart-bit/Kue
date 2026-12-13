@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android's own backup of KueCar's settings (Android 11 and older).  -->
+<!-- Android's own backup of KueMoney's settings (Android 11 and older).  -->
 <full-backup-content>
-    <include domain="sharedpref" path="garage.xml" />
+    <include domain="sharedpref" path="money.xml" />
     <include domain="sharedpref" path="kue-look.xml" />
 </full-backup-content>

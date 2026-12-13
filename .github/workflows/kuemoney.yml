@@ -1,16 +1,16 @@
-name: KueCar
+name: KueMoney
 
-# Every push to this branch: test, build, and put the app on the "kuecar" download.
+# Every push to this branch: test, build, and put the app on the "kuemoney" download.
 on:
   push:
-    branches: [ kuecar ]
+    branches: [ kuemoney ]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: kuecar-build
+  group: kuemoney-build
   cancel-in-progress: true
 
 jobs:
@@ -88,12 +88,12 @@ jobs:
             exit 1
           fi
           mkdir -p dist
-          cp app/build/outputs/apk/direct/release/app-direct-universal-release.apk dist/KueCar.apk
+          cp app/build/outputs/apk/direct/release/app-direct-universal-release.apk dist/KueMoney.apk
           # Each kind of chip's own half, which updates download.
-          for abi in armeabi-v7a arm64-v8a; do cp app/build/outputs/apk/direct/release/app-direct-$abi-release.apk dist/KueCar-$abi.apk; done
+          for abi in armeabi-v7a arm64-v8a; do cp app/build/outputs/apk/direct/release/app-direct-$abi-release.apk dist/KueMoney-$abi.apk; done
           ls -l dist
-          cp app/build/outputs/bundle/playRelease/app-play-release.aab dist/KueCar-play.aab
-          printf 'KueCar, version %s\n' "$VERSION_NAME" > dist/NOTES.md
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab dist/KueMoney-play.aab
+          printf 'KueMoney, version %s\n' "$VERSION_NAME" > dist/NOTES.md
           # What the app reads each time it opens, to know whether a newer version is waiting.
           printf 'code=%s\nname=%s\n' "$VERSION_CODE" "$VERSION_NAME" > dist/version.txt
 
@@ -104,14 +104,14 @@ jobs:
       - name: Publish the app
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: kuecar
+          tag_name: kuemoney
           target_commitish: ${{ github.sha }}
-          name: KueCar (${{ env.VERSION_NAME }})
+          name: KueMoney (${{ env.VERSION_NAME }})
           files: |
-            dist/KueCar.apk
-            dist/KueCar-armeabi-v7a.apk
-            dist/KueCar-arm64-v8a.apk
-            dist/KueCar-play.aab
+            dist/KueMoney.apk
+            dist/KueMoney-armeabi-v7a.apk
+            dist/KueMoney-arm64-v8a.apk
+            dist/KueMoney-play.aab
           body_path: dist/NOTES.md
           prerelease: false
           make_latest: false
@@ -119,9 +119,9 @@ jobs:
       - name: Publish the version number
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: kuecar
+          tag_name: kuemoney
           target_commitish: ${{ github.sha }}
-          name: KueCar (${{ env.VERSION_NAME }})
+          name: KueMoney (${{ env.VERSION_NAME }})
           files: dist/version.txt
           body_path: dist/NOTES.md
           prerelease: false
@@ -132,7 +132,7 @@ jobs:
       - name: Check
         continue-on-error: true
         run: |
-          grep -E "^w: " build.log | sed 's#file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuecar/##' > warnings.txt || true
+          grep -E "^w: " build.log | sed 's#file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuemoney/##' > warnings.txt || true
           ./gradlew :app:lintDirectRelease > lint.log 2>&1 || true
           python3 - <<'PY'
           import collections, os, xml.etree.ElementTree as ET
@@ -144,7 +144,7 @@ jobs:
               for i in ET.parse(path).getroot().iter("issue"):
                   found[(i.get("severity"), i.get("id"))] += 1
                   loc = i.find("location")
-                  f = (loc.get("file") or "").split("/kuecar/")[-1] if loc is not None else ""
+                  f = (loc.get("file") or "").split("/kuemoney/")[-1] if loc is not None else ""
                   where.append(f"{i.get('severity')} {i.get('id')} {f}:{loc.get('line') if loc is not None else ''} {i.get('message')}")
           lint_total = sum(found.values()) if os.path.exists(path) else "not run"
           top = ", ".join(f"{k[1]} {v}" for k, v in found.most_common(12))

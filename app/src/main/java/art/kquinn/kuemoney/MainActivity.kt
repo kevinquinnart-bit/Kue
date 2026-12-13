@@ -1,6 +1,6 @@
-package art.kquinn.kuecar
+package art.kquinn.kuemoney
 
-// v0.1 (13 December 2026): the first KueCar.
+// v0.1 (13 December 2026): the first KueMoney.
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Report.init(this)
         KueSettings.init(this)
-        Garage.init(this)
+        Money.init(this)
         Reminders.schedule(applicationContext)
         // Words on screen can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue apps until
         // completion then they can be disabled").
@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
     }
 
-    /** Leaving KueCar: a downloaded update goes on now. */
+    /** Leaving KueMoney: a downloaded update goes on now. */
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
