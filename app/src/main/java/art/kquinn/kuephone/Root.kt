@@ -655,44 +655,8 @@ object Ui {
                     if (line.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Raised).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 10.dp)) { Words(line, 14) }
                     }
-                    Updates.offer?.let { latest ->
-                        // The same offer as KueSounds (Kevin, 10 December 2026: "Like all the apps ... I want consistency").
-                        var updating by remember { mutableStateOf("") }
-                        var reopenNote by remember { mutableStateOf("") }
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Panel).border(1.dp, K.Edge, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val quietNow = Updates.quiet(context)
-                            Words(
-                                if (updating.isNotEmpty()) updating
-                                else if (reopenNote.isNotEmpty()) reopenNote
-                                else "KuePhone " + latest.name + " is ready." + if (quietNow) " Update now, or it goes on when you open an app." else "",
-                                14, modifier = Modifier.weight(1f),
-                            )
-                            if (updating.isEmpty()) Button("Update", main = true) {
-                                if (!Updates.mayInstall(context)) {
-                                    Updates.openInstallPermission(context)
-                                } else if (!Updates.mayReopen(context) && !Updates.askedReopen(context)) {
-                                    // Once: Android's switch that lets KuePhone open itself again after the update. Turned
-                                    // down, the update still goes on next tap, with a notice to open it.
-                                    Updates.markAskedReopen(context)
-                                    reopenNote = "Turn on \"Allow display over other apps\" so KuePhone opens again by itself after updating, then come back and tap Update."
-                                    Updates.openReopenPermission(context)
-                                } else {
-                                    updating = "Putting version " + latest.name + " on…"
-                                    scope.launch {
-                                        val word = Updates.updateByHand(context) { updating = it }
-                                        if (Updates.offer == null) Updates.offer = latest.takeIf { !word.startsWith("Putting") }
-                                        updating = ""
-                                        if (!word.startsWith("Putting")) say(word)
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            if (updating.isEmpty()) Button("Not now") { Updates.putOff = latest.code; Updates.offer = null }
-                        }
-                    }
+                    // A newer KuePhone, drawn as KueSounds draws it (Kevin, 13 December 2026).
+                    UpdateOffer()
                 }
             }
         }
