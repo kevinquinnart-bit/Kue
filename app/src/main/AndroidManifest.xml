@@ -32,6 +32,7 @@
         <package android:name="art.kquinn.kuemoney" />
         <package android:name="art.kquinn.kuehealth" />
         <package android:name="art.kquinn.kuetools" />
+        <package android:name="art.kquinn.kuego" />
         <!-- Edit and Use as: the phone's own photo editors and wallpaper setters. -->
         <intent>
             <action android:name="android.intent.action.EDIT" />
