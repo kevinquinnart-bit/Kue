@@ -11,8 +11,8 @@ import kotlin.concurrent.thread
 
 /**
  * Puts the TV to sleep from a phone on the same Wi-Fi: from KueTV on the phone, or from any phone's browser at
- * the TV's address on [PORT]. The TV answers for as long as the Home button watcher runs, so it works whatever
- * app is on screen. Nothing leaves the home network.
+ * the TV's address on [PORT]. The TV answers while KueTV runs on it (started when KueTV opens, and by the Home
+ * button watcher, which keeps it going whatever app is on screen). Nothing leaves the home network.
  *
  * Also plays a YouTube video sent from the phone (13 December 2026, Kevin: "id like to play this YouTube link that
  * I found on my phone on TV ... I don't want to cast it"): share the link to "Play on the TV", and the TV opens
@@ -24,6 +24,8 @@ object TvRemote {
 
     @Volatile private var socket: ServerSocket? = null
     @Volatile private var app: Context? = null
+    /** KueTV is on the TV's screen (set by its main screen). */
+    @Volatile var inFront = false
 
     /** Started by the Home button watcher; it keeps running while the watcher does. */
     fun start(context: Context? = null) {
@@ -101,8 +103,10 @@ object TvRemote {
                 context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
             }.isSuccess
             if (ok) {
-                Report.note("TV remote", "opened " + v.id + " in " + (intent.`package` ?: "the TV's choice"))
-                return "Playing on the TV."
+                Report.note("TV remote", "opened " + v.id + " in " + (intent.`package` ?: "the TV's choice") + (if (inFront) " (KueTV in front)" else if (HomeGuard.running != null) " (Home button watcher on)" else " (KueTV behind another app)"))
+                // Android 10 on lets an app behind others open a screen only with the Home button watcher running.
+                return if (inFront || HomeGuard.running != null || android.os.Build.VERSION.SDK_INT < 29) "Playing on the TV."
+                else "Sent. If the TV doesn't change, go to KueTV on the TV and send it again."
             }
         }
         Report.note("TV remote", "no app on the TV opened " + v.id)
@@ -124,7 +128,7 @@ object TvRemote {
     fun playFromPhone(context: Context, link: String): String {
         if (YouTubeLink.parse(link) == null) return "That isn't a YouTube video link."
         val mine = PhoneSetup.localAddress() ?: return "Your phone isn't on Wi-Fi."
-        val tv = findTv(context, mine) ?: return "No TV with KueTV found on this Wi-Fi. Is the TV on, and the phone on the same Wi-Fi?"
+        val tv = findTv(context, mine) ?: return "No TV found. Open KueTV on the TV, then send it again."
         val answer = SetUpTaker.ask(tv, PORT, "/play?u=" + java.net.URLEncoder.encode(link, "UTF-8"), 3_000)
             ?: return "The TV didn't answer. Try again."
         // A TV still on an older KueTV shows its own page instead of playing.

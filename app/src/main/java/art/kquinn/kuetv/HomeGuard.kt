@@ -126,7 +126,7 @@ class HomeGuard : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
-        TvRemote.stop()
+        // The TV keeps answering the phone while KueTV is running (TvRemote is also started when KueTV opens).
         stop()
         main.removeCallbacks(uncover)
         cover?.let { v -> runCatching { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } }

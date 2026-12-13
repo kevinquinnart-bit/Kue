@@ -30,6 +30,8 @@ class KueApp : ICSOpenVPNApplication() {
             // Only KueTV's own process (the VPN runs in a second one, which starts this too).
             val main = android.os.Build.VERSION.SDK_INT < 28 || android.app.Application.getProcessName() == packageName
             if (main) Reopen.onStart(this)
+            // On the TV: answer the phone (Play on the TV, sleep) from the moment KueTV runs.
+            if (main && isTv(this)) TvRemote.start(this)
         }
         KueDns.load(this)
     }

@@ -199,6 +199,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        TvRemote.inFront = false
         super.onPause()
         HomeGuard.inFront = false
     }
@@ -211,6 +212,10 @@ class MainActivity : ComponentActivity() {
         HomeGuard.shown()
         // Just updated: the Home button watcher may need starting again.
         if (isTv(this)) Thread { HomeGuard.wakeIfAsleep(applicationContext) }.start()
+        // The TV answers the phone (Play on the TV, sleep) while KueTV is open, Home button watcher or not
+        // (13 December 2026: Kevin's phone found no TV while the watcher wasn't running).
+        TvRemote.inFront = true
+        if (isTv(this)) TvRemote.start(applicationContext)
     }
 
     // Set while KueTV itself opens something (Google sign-in, the installer, another player, a VPN prompt),
