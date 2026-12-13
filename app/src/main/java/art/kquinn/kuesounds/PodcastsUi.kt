@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -291,7 +293,12 @@ object PodUi {
         }
     }
 
-    /** One episode in a list: its picture, name, date and length, how far it has got, and a play button. */
+    /**
+     * One episode in a list: its picture, name, date and length, how far it has got, and a play button. Held, it brings
+     * up what you can do with it (Kevin, 13 December 2026: "long press to bring up options, eg mark as played + add to
+     * up next").
+     */
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @Composable
     private fun EpisodeRow(e: Podcasts.Episode, showName: Boolean, list: List<Podcasts.Episode>, go: (Screen) -> Unit) {
         val touched = Podcasts.touches
@@ -299,8 +306,12 @@ object PodUi {
         val at = remember(touched, Sync.entries, e.id) { Podcasts.position(e.id) }
         val played = remember(touched, Sync.entries, e.id) { Podcasts.isPlayed(e.id) }
         val playingThis = Playing.currentId == "pod:" + e.id
+        var held by remember { mutableStateOf(false) }
+        if (held) EpisodeOptions(e, played, list, go) { held = false }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { go(Screen.EpisodePage(e.id)) }.padding(10.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .combinedClickable(onClickLabel = "Open the episode", onLongClickLabel = "What you can do with it", onLongClick = { held = true }) { go(Screen.EpisodePage(e.id)) }
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Art(e.art.ifEmpty { show?.art.orEmpty() }, 56)
@@ -331,6 +342,36 @@ object PodUi {
                 },
                 contentAlignment = Alignment.Center,
             ) { Sign(if (playingThis && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 28.dp, if (playingThis) K.Accent else K.Ink) }
+        }
+    }
+
+    /** What you can do with an episode you hold: a sheet up from the bottom, each line saying what it did once tapped. */
+    @Composable
+    private fun EpisodeOptions(e: Podcasts.Episode, played: Boolean, list: List<Podcasts.Episode>, go: (Screen) -> Unit, onClose: () -> Unit) {
+        val ctx = LocalContext.current
+        val since = remember { System.currentTimeMillis() }
+        val say = { words: String -> android.widget.Toast.makeText(ctx, words, android.widget.Toast.LENGTH_SHORT).show() }
+        val onPhone = e.id in Podcasts.saved
+        Ui.Sheet(onClose) { close ->
+            Ui.Words(e.title, 16, bold = true, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+            Ui.SheetLine("Play now", 0, since, glyph = Glyph.PLAY) {
+                Playing.playEpisodes(list, list.indexOf(e).coerceAtLeast(0)); close()
+            }
+            Ui.SheetLine("Add to Up next", 1, since, icon = SongIcons.UP_NEXT) {
+                Playing.addEpisodes(listOf(e)); Podcasts.setAside(e.id); say("Added to Up next"); close()
+            }
+            Ui.SheetLine(if (played) "Mark as not played" else "Mark as played", 2, since, icon = KueSettings.Icons.TICK, lit = played) {
+                Podcasts.setPlayed(e.id, !played); say(if (played) "Marked as not played" else "Marked as played"); close()
+            }
+            Ui.SheetLine(if (onPhone) "Take off the phone" else "Save to the phone", 3, since, icon = if (onPhone) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, lit = onPhone) {
+                if (onPhone) { Podcasts.remove(e); say("Taken off the phone") } else { Podcasts.save(e); say("Saving to the phone") }
+                close()
+            }
+            Ui.SheetLine("Set aside", 4, since, glyph = Glyph.CLOSE) {
+                Podcasts.setAside(e.id); say("Set aside"); close()
+            }
+            Ui.SheetLine("Go to the show", 5, since, icon = KueSettings.Icons.PODCAST) { close(); go(Screen.ShowPage(e.feed)) }
+            Ui.SheetLine("Episode details", 6, since, icon = KueSettings.Icons.INFO) { close(); go(Screen.EpisodePage(e.id)) }
         }
     }
 

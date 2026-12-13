@@ -2237,7 +2237,7 @@ object Ui {
 
     /** One line on a sheet: an icon and its name, arriving just after the line above (the motion library's no. 13). */
     @Composable
-    private fun SheetLine(label: String, at: Int, since: Long, icon: String? = null, glyph: Glyph? = null, below: String = "", lit: Boolean = false, onClick: () -> Unit) {
+    internal fun SheetLine(label: String, at: Int, since: Long, icon: String? = null, glyph: Glyph? = null, below: String = "", lit: Boolean = false, onClick: () -> Unit) {
         val c = if (lit) K.Accent else K.Ink
         Row(
             with(Motion) { Modifier.arriving(at, since) }.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp),
