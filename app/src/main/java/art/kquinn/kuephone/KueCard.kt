@@ -87,7 +87,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
+ * The Kue card (v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
  * being cut; v53, 13 December 2026, 17:08: the card fills down to the dock, the apps panel at its foot and the time
  * panel taking the rest of the height, its contents centred; v52, 13 December 2026, 16:04: more room above each row of apps for the badges now further out; v51, 13 December 2026, 00:45: the place name gets the room in the heading, not cut to "Wh…"; v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
  * room above and below; v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
@@ -741,7 +741,7 @@ object KueCard {
                     }
                     if (on("dial")) Panel { QuickDial(context) }
                     val extras = buildList {
-                        if (Phone.cardMusic && Media.title.isNotEmpty()) add("Playing: " + Media.title)
+                        // No "Playing" line (Kevin, 13 December 2026, 18:39: taken off; the music shows in the phone's own notifications).
                         if (Phone.cardCountdown) Phone.countdowns.firstOrNull()?.let { c -> countdown(c)?.let { add(it) } }
                     }
                     if (extras.isNotEmpty()) Words(extras.joinToString("   "), 11, K.Soft, modifier = Modifier.padding(horizontal = 8.dp))

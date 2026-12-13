@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -200,7 +200,6 @@ object SettingsPage {
                         KueSettings.Toggle("Diary panel", "The next five days: each day's weather and how many appointments, with that day's below. Tap a day to see it. Search and the camera sit under it.", KueCard.on("diary"), look) { on -> Store.update { it.withPanel("diary", on) } }
                         KueSettings.Toggle("Quick dial panel", "Up to six people to ring with one tap. Your starred contacts until you add some; hold one to take it off.", KueCard.on("dial"), look) { on -> Store.update { it.withPanel("dial", on) } }
                         KueSettings.Toggle("Next alarm", "", Phone.cardAlarm, look) { Phone.chooseCard("alarm", it) }
-                        KueSettings.Toggle("What's playing", "", Phone.cardMusic, look) { Phone.chooseCard("music", it) }
                         KueSettings.Toggle("First countdown", "From the feed's countdowns.", Phone.cardCountdown, look) { Phone.chooseCard("countdown", it) }
                         KueSettings.Toggle("Battery", "", Phone.cardBattery, look) { Phone.chooseCard("battery", it) }
                     }
