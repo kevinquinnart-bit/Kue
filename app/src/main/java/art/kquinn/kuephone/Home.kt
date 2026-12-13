@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v37, 13 December 2026, 16:04: the count badge sits off the icon's corner, not over the icon; v36, 12 December 2026, 23:24: while dragging, the place under the finger lights up in Kue blue; v35, 12 December 2026, 23:10: the count badge a true circle sitting out on the icon's top-right corner; v34, 12 December 2026: the dock's edge matches the Kue card's panels; v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
+ * The home screen (v38, 13 December 2026, 17:08: the dock slimmer, its page dots and house smaller and closer; v37, 13 December 2026, 16:04: the count badge sits off the icon's corner, not over the icon; v36, 12 December 2026, 23:24: while dragging, the place under the finger lights up in Kue blue; v35, 12 December 2026, 23:10: the count badge a true circle sitting out on the icon's top-right corner; v34, 12 December 2026: the dock's edge matches the Kue card's panels; v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
  * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
  * tap and the Home button do what is chosen in Settings › KuePhone › Gestures; hold an empty spot for widgets,
@@ -99,7 +99,7 @@ object Home {
     val band: Color get() = K.Ink.copy(alpha = 0.08f)
 
     /** The one flat line above the dock: page dots and the All apps bar side by side (Kevin: "make flat"). */
-    private val DOTS = 20.dp
+    private val DOTS = 14.dp
 
     @Composable
     fun Screen() {
@@ -271,10 +271,11 @@ object Home {
                                 val on = i == pager.currentPage
                                 val colour = if (on) K.Accent else K.Ink.copy(alpha = 0.5f)
                                 // Bigger (Kevin, 10 December 2026: "Page dots and home too small").
-                                if (i == home) Box(Modifier.padding(horizontal = 5.dp)) { KueSettings.Icon(KueSettings.Icons.HUB, if (on) 19.dp else 16.dp, colour, 2.4f) }
+                                // Smaller, so the dock is less tall (Kevin, 13 December 2026, 17:08).
+                                if (i == home) Box(Modifier.padding(horizontal = 4.dp)) { KueSettings.Icon(KueSettings.Icons.HUB, if (on) 14.dp else 12.dp, colour, 2.4f) }
                                 else {
                                     val shape = if (feed == 1 && i == 0) RoundedCornerShape(3.dp) else CircleShape
-                                    Box(Modifier.padding(horizontal = 5.dp).size(if (on) 11.dp else 8.dp).clip(shape).background(colour))
+                                    Box(Modifier.padding(horizontal = 4.dp).size(if (on) 8.dp else 6.dp).clip(shape).background(colour))
                                 }
                             }
                         }
@@ -634,8 +635,8 @@ object Home {
                 // A panel like the Kue card's, its edge a Kue-blue line brighter at the top (Kevin's mock-up, 12 December 2026, 17:11).
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 0.dp, bottom = 2.dp).clip(RoundedCornerShape(22.dp))
                     .background(strip).then(if (Phone.dockStyle == 1 || Phone.dockStyle == 3) Modifier else Modifier.border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(K.KueBlue.copy(alpha = 0.75f), K.KueBlue.copy(alpha = 0.25f))), RoundedCornerShape(22.dp)))
-                    .heightIn(min = (iconDp + 8).dp)
-                    .onGloballyPositioned { Drags.dockArea = it.boundsInRoot() }.padding(vertical = 4.dp),
+                    .heightIn(min = (iconDp + 4).dp)
+                    .onGloballyPositioned { Drags.dockArea = it.boundsInRoot() }.padding(vertical = 1.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // Widgets put in the dock bar sit above its apps.
@@ -646,9 +647,9 @@ object Home {
                 while (rows.size < Phone.dockRows) rows.add(emptyList())
                 while (rows.size > showRows) rows.removeAt(rows.size - 1)
                 rows.forEachIndexed { r, row ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = (iconDp + 8).dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = (iconDp + 4).dp), verticalAlignment = Alignment.CenterVertically) {
                         // Empty places and empty slots take drops too, so an app goes exactly where it is let go.
-                        val slotH = (iconDp + 8).dp
+                        val slotH = (iconDp + 4).dp
                         row.forEachIndexed { c, item ->
                             key(item.id) {
                                 Cell(item, Zone.DOCK, r * across + c, labels = Phone.dockNames, modifier = Modifier.weight(1f).then(if (item is Gap) Modifier.height(slotH) else Modifier), iconDp = iconDp)

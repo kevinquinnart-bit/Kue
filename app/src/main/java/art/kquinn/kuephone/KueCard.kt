@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -86,7 +87,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v52, 13 December 2026, 16:04: more room above each row of apps for the badges now further out; v51, 13 December 2026, 00:45: the place name gets the room in the heading, not cut to "Wh…"; v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
+ * The Kue card (v53, 13 December 2026, 17:08: the card fills down to the dock, the apps panel at its foot and the time
+ * panel taking the rest of the height, its contents centred; v52, 13 December 2026, 16:04: more room above each row of apps for the badges now further out; v51, 13 December 2026, 00:45: the place name gets the room in the heading, not cut to "Wh…"; v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
  * room above and below; v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
  * saved places; places saved and taken off in the weather's place page; v48, 13 December 2026, 00:27: Search opens a web and AI search first; v47, 13 December 2026, 00:17: the weather and agenda panels become one Diary panel (each day's weather
  * and appointments, tap a day to see it), with search and the camera on their own labelled line under it; v46, 12 December 2026, 23:38: a row of apps slides along while something is dragged near its ends, so
@@ -513,12 +515,13 @@ object KueCard {
 
     /** One of the card's panels (Kevin's mock-up, 12 December 2026, 17:11): rounded, its edge a Kue-blue line brighter at the top. */
     @Composable
-    private fun Panel(content: @Composable () -> Unit) {
+    private fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         val shape = RoundedCornerShape(18.dp)
         Box(
-            Modifier.fillMaxWidth().clip(shape).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.88f)))
+            modifier.fillMaxWidth().clip(shape).background(K.Panel.copy(alpha = maxOf(Phone.panelAlpha, 0.88f)))
                 .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(K.KueBlue.copy(alpha = 0.75f), K.KueBlue.copy(alpha = 0.25f))), shape)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
         ) { content() }
     }
 
@@ -645,9 +648,11 @@ object KueCard {
                 // the agenda is never cut off unseen (Kevin, 12 December 2026: "need to show").
                 // The panels scroll on their own above the shelf of apps, which never moves (Kevin's shelf spec, 12 December
                 // 2026, 17:28: "the Agenda is content; the app icons are navigation").
-                Box(if (fill && Phone.cardApps) Modifier.weight(1f, fill = false) else Modifier) {
+                // The panels take all the height down to the apps, which sit at the card's foot above the dock (Kevin, 13
+                // December 2026, 17:08: "top area could be a bit taller"); the time panel takes what is spare.
+                Box(if (fill && Phone.cardApps) Modifier.weight(1f) else Modifier) {
                 Column(
-                    holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.verticalScroll(topScroll, enabled = agendaOpen) else Modifier)
+                    holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.fillMaxHeight() else Modifier)
                         // About 16dp of room between the last panel and the shelf.
                         .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -661,7 +666,7 @@ object KueCard {
                     if (Phone.cardStatus && !Phone.statusBar) StatusLine(minute)
                     // Kevin's mock-up, 12 December 2026, 17:11: three panels. Time and date with the health square; the 5 days;
                     // the agenda with refresh, search and the camera along its foot. The weather's source is on its details page.
-                    if (on("time") || on("health")) Panel {
+                    if (on("time") || on("health")) Panel(if (fill && Phone.cardApps) Modifier.weight(1f).heightIn(min = 96.dp) else Modifier) {
                         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                             // The time and date take the room the health square leaves and size themselves to it, so
                             // neither is ever cut (Kevin, 12 December 2026, 17:23: "cut off, needs space").
