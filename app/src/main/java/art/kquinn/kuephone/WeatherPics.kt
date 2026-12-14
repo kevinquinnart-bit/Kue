@@ -77,9 +77,13 @@ object WeatherPics {
         }
     }
 
-    /** The trainer's shape (filled) and the lines cut through it: sole, laces, heel and treads. */
-    private const val TRAINER_BODY = "M3.07 13.53Q1.74 13.05 2.23 11.72L4.15 6.43Q5.12 3.79 7.66 4.52L8.81 4.95Q8.86 7.4 10.92 7.4L12.48 5.16Q13.31 4.43 13.93 5.31L16.74 10.45Q20.62 13.17 19.35 16.65L18.93 17.8Q18.45 19.13 17.13 18.65Z"
-    private const val TRAINER_CUTS = "M3.26 10.42L18.98 16.14M13.13 8.01L14.65 7.44M14.38 9.97L15.9 9.4M5.6 7.34L7.46 9.7M6.65 15.02L7.07 13.86M10.12 16.28L10.54 15.13M13.59 17.55L14.01 16.39"
+    /**
+     * The trainer's shape (filled) and the lines cut through it: a thin sole, laces and the heel. Taking a step: the
+     * front flat on the ground and the sole bending at the ball of the foot up to a lifted heel (Kevin, 14 December
+     * 2026: "not flat foot, bend in sole, less chunky sole").
+     */
+    private const val TRAINER_BODY = "M2.6 13.2C2.0 11.5 2.2 8.4 3.0 6.6Q3.4 5.6 4.5 5.8L7.0 7.0Q8.2 7.4 8.7 6.3L9.5 4.6Q10.1 3.9 10.8 4.4L15.6 10.9Q21.0 13.2 22.0 16.0Q22.4 17.8 20.4 18.4L12.0 18.6Q8.5 18.5 5.6 16.4L3.4 14.4Q2.7 13.8 2.6 13.2Z"
+    private const val TRAINER_CUTS = "M3.6 12.4L6.3 14.8Q9.0 17.0 12.2 17.2L20.2 17.1Q21.4 16.9 21.9 16.0M11.6 6.9L12.8 5.6M13.3 8.5L14.5 7.2M4.9 7.6L6.0 10.0"
 
     /**
      * A trainer for steps: a solid shape, heel up and toe down, with its sole, laces, heel and treads cut through in
@@ -94,7 +98,7 @@ object WeatherPics {
             withTransform({ scale(s, s, pivot = Offset.Zero) }) {
                 drawPath(body, colour)
                 drawPath(body, colour, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.6f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                drawPath(cuts, hole, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.25f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(cuts, hole, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.95f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             }
         }
     }
