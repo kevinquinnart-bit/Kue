@@ -88,7 +88,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v59, 14 December 2026, 00:43: Settings offers the phone's settings and KuePhone's; v58, 14 December 2026, 00:04: the solid trainer for steps; v57, 13 December 2026, 23:44: a tilted trainer for steps, drawn from Kevin's picture; v56, 13 December 2026, 18:56: more room above each row of apps for the badges; v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
+ * The Kue card (v60, 14 December 2026, 01:01: health numbers turn amber or red outside normal ranges, steps yellow at
+ * the goal; v59, 14 December 2026, 00:43: Settings offers the phone's settings and KuePhone's; v58, 14 December 2026, 00:04: the solid trainer for steps; v57, 13 December 2026, 23:44: a tilted trainer for steps, drawn from Kevin's picture; v56, 13 December 2026, 18:56: more room above each row of apps for the badges; v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
  * being cut; v53, 13 December 2026, 17:08: the card fills down to the dock, the apps panel at its foot and the time
  * panel taking the rest of the height, its contents centred; v52, 13 December 2026, 16:04: more room above each row of apps for the badges now further out; v51, 13 December 2026, 00:45: the place name gets the room in the heading, not cut to "Wh…"; v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
  * room above and below; v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
@@ -403,7 +404,7 @@ object KueCard {
                     row.forEachIndexed { c, k ->
                         if (c > 0) Upright(Modifier.padding(horizontal = 4.dp))
                         val value = if (k.key == "steps") steps?.let { if (it > 9_999) String.format(Locale.UK, "%.1fk", it / 1000.0) else "%,d".format(Locale.UK, it) } else values[k.key]
-                        HealthCell(k, value, Modifier.weight(1f))
+                        HealthCell(k, value, Modifier.weight(1f), healthInk(k.key, value, steps))
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -412,8 +413,32 @@ object KueCard {
         }
     }
 
+    /** Amber: worth a look. Red: well outside normal. */
+    private val AMBER = androidx.compose.ui.graphics.Color(0xFFFFA62B)
+    private val RED = androidx.compose.ui.graphics.Color(0xFFF0505A)
+
+    /**
+     * The colour of a health number (Kevin, 14 December 2026, 01:01, "yes" to): heart rate normal 50 to 100, amber outside,
+     * red below 40 or above 130; blood oxygen normal from 95%, amber 92 to 94, red below 92; sleep amber under 6 hours;
+     * steps Kue yellow once the day's goal is reached; calories never coloured. Only the number changes, never the icon.
+     */
+    private fun healthInk(key: String, value: String?, steps: Int?): androidx.compose.ui.graphics.Color {
+        val ink = K.Ink
+        return when (key) {
+            "heart" -> value?.toIntOrNull()?.let { if (it < 40 || it > 130) RED else if (it < 50 || it > 100) AMBER else ink } ?: ink
+            "oxygen" -> value?.removeSuffix("%")?.toIntOrNull()?.let { if (it < 92) RED else if (it < 95) AMBER else ink } ?: ink
+            "sleep" -> value?.let { v ->
+                val h = v.substringBefore('h').trim().toIntOrNull() ?: return ink
+                val m = v.substringAfter('h', "0").trim().toIntOrNull() ?: 0
+                if (h * 60 + m < 360) AMBER else ink
+            } ?: ink
+            "steps" -> if (steps != null && steps >= Phone.stepGoal) K.Accent else ink
+            else -> ink
+        }
+    }
+
     @Composable
-    private fun HealthCell(k: Health.Kind, value: String?, modifier: Modifier) {
+    private fun HealthCell(k: Health.Kind, value: String?, modifier: Modifier, ink: androidx.compose.ui.graphics.Color = K.Ink) {
         // Centred in its quarter, clear of the lines either side.
         Row(modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Box(Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
@@ -425,7 +450,7 @@ object KueCard {
                 // 9,999 steps it reads "10.2k", and anything still too wide for its quarter steps down in size until it fits.
                 var fit by remember(value) { mutableFloatStateOf(1f) }
                 Text(
-                    value ?: "-", color = K.Ink, fontSize = (14f * fit).sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    value ?: "-", color = ink, fontSize = (14f * fit).sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     maxLines = 1, softWrap = false, lineHeight = 18.sp,
                     onTextLayout = { if (it.didOverflowWidth && fit > 0.6f) fit -= 0.05f },
                 )
