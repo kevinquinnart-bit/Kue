@@ -88,7 +88,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v58, 14 December 2026, 00:04: the solid trainer for steps; v57, 13 December 2026, 23:44: a tilted trainer for steps, drawn from Kevin's picture; v56, 13 December 2026, 18:56: more room above each row of apps for the badges; v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
+ * The Kue card (v59, 14 December 2026, 00:43: Settings offers the phone's settings and KuePhone's; v58, 14 December 2026, 00:04: the solid trainer for steps; v57, 13 December 2026, 23:44: a tilted trainer for steps, drawn from Kevin's picture; v56, 13 December 2026, 18:56: more room above each row of apps for the badges; v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
  * being cut; v53, 13 December 2026, 17:08: the card fills down to the dock, the apps panel at its foot and the time
  * panel taking the rest of the height, its contents centred; v52, 13 December 2026, 16:04: more room above each row of apps for the badges now further out; v51, 13 December 2026, 00:45: the place name gets the room in the heading, not cut to "Wh…"; v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
  * room above and below; v49, 13 December 2026, 00:32: the diary's heading is the weather's place, swiped sideways through the
@@ -737,7 +737,7 @@ object KueCard {
                             LineAction(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Drawer.webFirst = true; Nav.drawer = true }
                             LineAction(CAMERA, "Camera") { openCamera(context) }
                             // The phone's own settings from the home page (Kevin, 13 December 2026, 06:04).
-                            LineAction(KueSettings.Icons.GEAR, "Settings") { openPhoneSettings(context) }
+                            LineAction(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = Sheet.SettingsPick }
                         }
                     }
                     if (on("dial")) Panel { QuickDial(context) }

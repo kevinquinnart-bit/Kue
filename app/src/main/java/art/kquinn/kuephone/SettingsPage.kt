@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v31, 13 December 2026: where today's steps came from; v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v32, 14 December 2026: the Kue card's note says what it shows now; v31, 13 December 2026: where today's steps came from; v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -168,7 +168,7 @@ object SettingsPage {
                         KueSettings.Note("Hold a folder to rename it, change its colour or its look.", look)
                     }
                     KueSettings.Section("Kue card", sectionOpen("app|Kue card"), look, { flip("app|Kue card") }, note = Phone.weatherPlace.substringBefore('|').ifEmpty { "Phone's location" }) {
-                        KueSettings.Note("KuePhone's own card: time, date, weather hour by hour, your next events, steps. Add it: hold an empty spot, Widgets, Kue card. It is always as tall as what it shows: switch parts on and off here.", look)
+                        KueSettings.Note("KuePhone's own card: the time and health, the diary with the weather, and your apps. Switch its panels on and off here. Add it: hold an empty spot, Widgets, Kue card.", look)
                         Sheets.LinkRow(
                             "Weather for: " + Phone.weatherPlace.substringBefore('|').ifEmpty { "where the phone is" },
                             picture = { KueSettings.Icon(KueSettings.Icons.WEB, 22.dp, K.KueBlue) },

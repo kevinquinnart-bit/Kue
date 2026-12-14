@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -131,6 +131,7 @@ object Sheets {
                     is Sheet.AddWeb -> More.AddWeb(s.address)
                     Sheet.Weather -> KueCard.WeekSheet()
                     Sheet.WeatherPlace -> KueCard.PlaceSheet()
+                    Sheet.SettingsPick -> SettingsPick()
                     Sheet.CardCalendars -> Frame("Calendars on the card") { Feed.CalendarChoices(K.look) }
                     is Sheet.FileApp -> More.FileApp(s.key, s.queue)
                     null -> {}
@@ -217,6 +218,15 @@ object Sheets {
     }
 
     /** A row that goes somewhere: a picture or icon, words, and a chevron. */
+    @Composable
+    fun SettingsPick() {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        Frame("Settings") {
+            LinkRow("Phone settings", { KueSettings.Icon(KueSettings.Icons.GEAR, 24.dp, K.Ink, 1.8f) }) { Nav.sheet = null; KueCard.openPhoneSettings(context) }
+            LinkRow("KuePhone settings", { KueSettings.Icon(KueSettings.Icons.HUB, 24.dp, K.Ink, 1.8f) }) { Nav.sheet = null; Nav.settings = true }
+        }
+    }
+
     @Composable
     fun LinkRow(text: String, picture: @Composable () -> Unit, onClick: () -> Unit) {
         Row(

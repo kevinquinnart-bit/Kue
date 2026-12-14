@@ -100,6 +100,8 @@ sealed class Sheet {
     /** The Kue card's week of weather, and where its weather is for. */
     data object Weather : Sheet()
     data object WeatherPlace : Sheet()
+    /** The card's Settings: the phone's own settings, or KuePhone's (Kevin, 14 December 2026: "link to phone and app settings"). */
+    data object SettingsPick : Sheet()
     /** Which calendars the Kue card shows (from the card's hold menu). */
     data object CardCalendars : Sheet()
     /** Putting a website on the home screen ([address] filled in when it came from search). */
@@ -108,7 +110,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v25, 13 December 2026: folder pictures show on the Light theme; v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v26, 14 December 2026: the card's Settings picks phone or KuePhone settings; v25, 13 December 2026: folder pictures show on the Light theme; v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
