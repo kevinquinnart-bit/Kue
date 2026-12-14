@@ -585,7 +585,7 @@ object Playing {
     }
 
     /** What is lined up to play: each item's place, name and artist, and which one is playing (Up next). */
-    data class Lined(val index: Int, val title: String, val artist: String, val now: Boolean, val id: String = "", val added: Boolean = false)
+    data class Lined(val index: Int, val title: String, val artist: String, val now: Boolean, val id: String = "", val added: Boolean = false, val art: String = "")
 
     /** The song playing and what plays after it, in the order it plays (what has played is left out). */
     fun queue(): List<Lined> {
@@ -594,7 +594,7 @@ object Playing {
         return (cur until c.mediaItemCount).map { i ->
             val m = c.getMediaItemAt(i).mediaMetadata
             val id = c.getMediaItemAt(i).mediaId
-            Lined(i, m.title?.toString().orEmpty(), m.artist?.toString().orEmpty(), i == c.currentMediaItemIndex, id, i > c.currentMediaItemIndex && id in addedIds)
+            Lined(i, m.title?.toString().orEmpty(), m.artist?.toString().orEmpty(), i == c.currentMediaItemIndex, id, i > c.currentMediaItemIndex && id in addedIds, m.artworkUri?.toString().orEmpty())
         }
     }
 

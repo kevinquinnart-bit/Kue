@@ -4602,6 +4602,25 @@ object Ui {
         }
     }
 
+    /** Under a name in Up next: who it is by, and for an episode the day it came out. */
+    private fun queueUnder(q: Playing.Lined): String {
+        if (!q.id.startsWith("pod:")) return q.artist
+        val e = Podcasts.find(q.id.removePrefix("pod:"))
+        return listOf(q.artist, e?.let { Podcasts.dateWords(it.published) }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+    }
+
+    /** A small picture in Up next: a song's cover from the library, otherwise the picture it came with (episode, book). */
+    @Composable
+    private fun QueueArt(q: Playing.Lined, byId: Map<String, Track>, size: Dp, corner: Dp) {
+        val song = byId[q.id]
+        val url = if (song != null) "" else q.id.takeIf { it.startsWith("pod:") }?.let { Podcasts.find(it.removePrefix("pod:")) }
+            ?.let { e -> e.art.ifEmpty { Podcasts.showOf(e)?.art.orEmpty() } }.orEmpty().ifEmpty { q.art }
+        if (song != null || url.isEmpty()) Cover(song?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) }, Modifier.size(size), corner = corner, glyphSize = size * 0.45f, glyph = Glyph.NOTE)
+        else Box(Modifier.size(size).clip(RoundedCornerShape(corner)).background(K.Panel)) {
+            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+
     /**
      * What is lined up to play (Kevin, 25 November 2026, CloudPlayer as the least): tap one to play it, drag its handle
      * to move it, the cross to take it out; Save as a playlist and Clear at the bottom.
@@ -4615,7 +4634,7 @@ object Ui {
         var picking by remember { mutableStateOf(false) }
         var name by remember { mutableStateOf("") }
         var sureClear by remember { mutableStateOf(false) }
-        val rowHeight = 64.dp
+        val rowHeight = 72.dp
         val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { rowHeight.toPx() }
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
         val byId = remember(Scanner.data) { Scanner.data.tracks.associateBy { it.id } }
@@ -4634,7 +4653,14 @@ object Ui {
                     Column(Modifier.weight(1f)) {
                         Words("Up next", 19, bold = true)
                         val toCome = lined.count { !it.now }
-                        Words(if (toCome == 0) "Nothing after this song" else count(toCome, "song") + " to come" + (lined.count { it.added }.takeIf { it > 0 }?.let { ", $it added by you" } ?: ""), 13, K.Soft)
+                        // Episodes called episodes (13 December 2026: "484 songs to come" for a podcast line-up).
+                        val rest = lined.filter { !it.now }
+                        val noun = when {
+                            rest.isNotEmpty() && rest.all { it.id.startsWith("pod:") } -> "episode"
+                            rest.isNotEmpty() && rest.all { !it.id.startsWith("pod:") && !it.id.startsWith(Books.PREFIX) && !it.id.startsWith("radio:") } -> "song"
+                            else -> ""
+                        }
+                        Words(if (toCome == 0) "Nothing after this one" else (if (noun.isEmpty()) "$toCome" else count(toCome, noun)) + " to come" + (lined.count { it.added }.takeIf { it > 0 }?.let { ", $it added by you" } ?: ""), 13, K.Soft)
                     }
                     // Queues kept by name, songs, episodes and books together (the spec's "multiple named queues").
                     if (Sync.queueNames().isNotEmpty()) HeadIcon(SongIcons.UP_NEXT, "Your saved queues", picking, ctxU) { picking = !picking }
@@ -4690,12 +4716,24 @@ object Ui {
                                 },
                                 contentAlignment = Alignment.Center,
                             ) { KueSettings.Icon(KueSettings.Icons.DRAG, 20.dp, K.Soft, 2.2f) }
-                            // Each song's small cover (Kevin, 3 December 2026).
-                            Cover(byId[q.id]?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) }, Modifier.size(44.dp), corner = 8.dp, glyphSize = 20.dp, glyph = Glyph.NOTE)
+                            // Each one's small picture: a song's cover, an episode's or book's own picture (Kevin, 13
+                            // December 2026: a music note stood for every episode).
+                            QueueArt(q, byId, 44.dp, 8.dp)
                             Spacer(Modifier.width(10.dp))
+                            // The name in two lines at most, smaller if it needs to be, so rows never run into each other;
+                            // an episode's show and the day it came out under it (13 December 2026: "add date").
                             Column(Modifier.weight(1f)) {
-                                Words(q.title, 15, if (q.now) K.Accent else K.Ink, bold = q.now)
-                                if (q.artist.isNotEmpty()) Words(q.artist, 13, K.Soft)
+                                androidx.compose.foundation.text.BasicText(
+                                    noEmoji(q.title), maxLines = 2,
+                                    style = androidx.compose.ui.text.TextStyle(color = if (q.now) K.Accent else K.Ink, fontFamily = K.Poppins, fontWeight = if (q.now) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal, lineHeight = 1.2.em),
+                                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 15.sp),
+                                )
+                                val under = queueUnder(q)
+                                if (under.isNotEmpty()) androidx.compose.foundation.text.BasicText(
+                                    noEmoji(under), maxLines = 1, softWrap = false,
+                                    style = androidx.compose.ui.text.TextStyle(color = K.Soft, fontFamily = K.Poppins),
+                                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 13.sp),
+                                )
                             }
                             if (!q.now) Box(Modifier.size(40.dp).clickable(onClickLabel = "Take it out") { Playing.removeAt(q.index); lined = Playing.queue() }, contentAlignment = Alignment.Center) {
                                 KueSettings.Icon(KueSettings.Icons.CROSS, 18.dp, K.Soft, 2.2f)
@@ -4715,11 +4753,12 @@ object Ui {
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Cover(byId[q.id]?.let { Scanner.singleArtFor(it) ?: Scanner.artForTrack(it) }, Modifier.size(56.dp), corner = 10.dp, glyphSize = 24.dp, glyph = Glyph.NOTE)
+                            QueueArt(q, byId, 56.dp, 10.dp)
                             Column(Modifier.weight(1f)) {
                                 Words("Playing now", 12, K.Accent, bold = true)
                                 Words(q.title, 15, K.Ink, bold = true)
-                                if (q.artist.isNotEmpty()) Words(q.artist, 13, K.Soft)
+                                val under = queueUnder(q)
+                                if (under.isNotEmpty()) Words(under, 13, K.Soft)
                             }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
