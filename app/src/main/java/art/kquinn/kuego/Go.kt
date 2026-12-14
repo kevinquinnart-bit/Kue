@@ -54,6 +54,9 @@ object Go {
     /** Whole-app switch, on to start: a new journey starts from where you are. */
     var startHere by mutableStateOf(true)
         private set
+    /** Whole-app switch, on to start: London's map and the line maps kept on the phone for when there's no signal (Wi-Fi only). */
+    var offline by mutableStateOf(true)
+        private set
     /** Map look: 0 dark, 1 light, 2 plain. */
     var mapLook by mutableStateOf(0)
         private set
@@ -82,6 +85,7 @@ object Go {
         fresh = p.getBoolean("fresh", true)
         startHere = p.getBoolean("startHere", true)
         mapLook = p.getInt("mapLook", 0)
+        offline = p.getBoolean("offline", true)
         prefer = p.getInt("prefer", 0)
         stepFree = p.getBoolean("stepFree", false)
         tflKey = keys().getString("tfl", "").orEmpty()
@@ -105,6 +109,7 @@ object Go {
 
     fun chooseFresh(on: Boolean) { fresh = on; prefs().edit().putBoolean("fresh", on).apply() }
     fun chooseStartHere(on: Boolean) { startHere = on; prefs().edit().putBoolean("startHere", on).apply() }
+    fun chooseOffline(on: Boolean) { offline = on; prefs().edit().putBoolean("offline", on).apply() }
     fun chooseMapLook(i: Int) { mapLook = i; prefs().edit().putInt("mapLook", i).apply() }
     fun choosePrefer(i: Int) { prefer = i; prefs().edit().putInt("prefer", i).apply() }
     fun chooseStepFree(on: Boolean) { stepFree = on; prefs().edit().putBoolean("stepFree", on).apply() }

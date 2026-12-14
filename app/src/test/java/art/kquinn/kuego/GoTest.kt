@@ -136,3 +136,65 @@ class GoTest {
         assertEquals("51.507200,-0.127600", Pt(51.5072, -0.1276).text())
     }
 }
+
+class MapStyleTest {
+    @org.junit.Test fun theDarkMapIsRecolouredInKueColours() {
+        val before = javaClass.classLoader!!.getResource("dark-style.json")!!.readText()
+        val after = MapStyle.recolour(before)
+        val layers = com.google.gson.JsonParser.parseString(after).asJsonObject.getAsJsonArray("layers").associate {
+            val o = it.asJsonObject; o.get("id").asString to o.getAsJsonObject("paint")
+        }
+        org.junit.Assert.assertEquals("#16233A", layers["background"]!!.get("background-color").asString)
+        org.junit.Assert.assertEquals("#7C8CAA", layers["highway_minor"]!!.get("line-color").asString)
+        org.junit.Assert.assertEquals("#B7C3D6", layers["highway_major_inner"]!!.get("line-color").asString)
+        org.junit.Assert.assertEquals("#E8EDF5", layers["highway_name_other"]!!.get("text-color").asString)
+        org.junit.Assert.assertEquals("#1F4F7D", layers["water"]!!.get("fill-color").asString)
+        // A fill layer gets no line colour; the map's sources are untouched.
+        org.junit.Assert.assertFalse(layers["water"]!!.has("line-color"))
+        org.junit.Assert.assertEquals(
+            com.google.gson.JsonParser.parseString(before).asJsonObject.get("sources"),
+            com.google.gson.JsonParser.parseString(after).asJsonObject.get("sources"),
+        )
+        java.io.File(System.getProperty("java.io.tmpdir"), "kue-dark-style.json").writeText(after)
+    }
+}
+
+class PostcodeTest {
+    @org.junit.Test fun postcodesAreFoundInWhatIsTyped() {
+        org.junit.Assert.assertEquals("SW1A 2AA" to "10 downing street", Find.postcodeIn("10 downing street sw1a2aa"))
+        org.junit.Assert.assertEquals("N1 9AL" to "", Find.postcodeIn("n1 9al"))
+        org.junit.Assert.assertNull(Find.postcodeIn("Kings Cross"))
+        org.junit.Assert.assertTrue(Find.partPostcode("N20"))
+        org.junit.Assert.assertTrue(Find.partPostcode("sw1a 2"))
+        org.junit.Assert.assertFalse(Find.partPostcode("Kings Cross"))
+        org.junit.Assert.assertFalse(Find.partPostcode("34"))
+        org.junit.Assert.assertEquals("10 Downing Street", Find.titled("10 downing street"))
+    }
+
+    @org.junit.Test fun aPostcodeIsReadWithItsArea() {
+        val p = Find.parsePostcode(javaClass.classLoader!!.getResource("postcode.json")!!.readText())!!
+        org.junit.Assert.assertEquals("SW1A 2AA", p.name)
+        org.junit.Assert.assertEquals("Postcode · St James's, Westminster", p.line)
+        org.junit.Assert.assertTrue(Maths.metres(p.pt!!, Pt(51.5035, -0.1277)) < 30)
+        org.junit.Assert.assertNull(Find.parsePostcode("""{"status":404,"error":"Postcode not found"}"""))
+    }
+}
+
+class LinesTest {
+    private fun read(n: String) = javaClass.classLoader!!.getResource(n)!!.readText()
+    @org.junit.Test fun aTubeLineIsReadWithItsBranchesAndStations() {
+        val l = Lines.parseSequence(read("seq_victoria.json"))
+        org.junit.Assert.assertEquals("victoria", l.id)
+        org.junit.Assert.assertTrue(l.paths.isNotEmpty() && l.paths.all { it.size >= 2 })
+        org.junit.Assert.assertTrue(l.stops.any { it.name == "Oxford Circus" })
+        org.junit.Assert.assertTrue(l.towards.isNotEmpty())
+        // Points are the right way round: London is near 51.5 north, 0.1 west.
+        org.junit.Assert.assertTrue(l.paths.first().all { it.lat in 51.0..52.0 && it.lon in -1.0..1.0 })
+    }
+    @org.junit.Test fun aBusRouteKeepsItsStopsInOrderWithLetters() {
+        val b = Lines.parseSequence(read("seq_176.json"))
+        org.junit.Assert.assertEquals("bus", b.mode)
+        org.junit.Assert.assertTrue(b.stops.size > 20)
+        org.junit.Assert.assertTrue(b.stops.count { it.letter.isNotEmpty() } > 10)
+    }
+}

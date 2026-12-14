@@ -1,6 +1,6 @@
 package art.kquinn.kuego
 
-// v0.1 (13 December 2026): the first KueGo. The map: MapLibre (free, open source) drawing OpenFreeMap's maps (free, no
+// v0.2 (14 December 2026): Dark is now KueGo's own dark map (MapStyle), readable. v0.1 (13 December 2026): the map: MapLibre (free, open source) drawing OpenFreeMap's maps (free, no
 // key, no limits), made from OpenStreetMap. Lines are routes; marks are stops and places; the cyan dot is you.
 
 import androidx.compose.foundation.background
@@ -42,7 +42,7 @@ data class MapMark(val pt: Pt, val colour: Color, val big: Boolean = false)
 object GoMap {
     val styles = listOf("Dark", "Light", "Plain")
     private val styleUrls = listOf(
-        "https://tiles.openfreemap.org/styles/dark",
+        MapStyle.DARK_URL,
         "https://tiles.openfreemap.org/styles/liberty",
         "https://tiles.openfreemap.org/styles/positron",
     )
@@ -53,7 +53,7 @@ object GoMap {
         var style: Style? = null
         var latest: Want? = null
         var drawn: Want? = null
-        var styleIndex = -1
+        var styleKey = ""
         var hold: ((Pt) -> Unit)? = null
     }
 
@@ -73,6 +73,7 @@ object GoMap {
             return
         }
         remember { MapLibre.getInstance(context.applicationContext) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MapStyle.loadOnce(context.applicationContext) } }
         val holder = remember { Holder() }
         val view = remember {
             MapView(context).apply {
@@ -108,13 +109,25 @@ object GoMap {
         }
         AndroidView(factory = { view }, modifier = modifier, update = {
             holder.latest = Want(lines, marks, me, centre)
+            // Read here, not inside the map's own callback, so a change (the dark map arriving, a new look chosen) redraws.
+            val want = Go.mapLook.coerceIn(0, 2)
+            val darkJson = MapStyle.dark
+            val darkFailed = MapStyle.failed
             view.getMapAsync { map ->
-                val want = Go.mapLook.coerceIn(0, 2)
-                if (holder.styleIndex != want) {
-                    holder.styleIndex = want
+                // Dark is KueGo's own: wait for it to be made, else (if it can't be fetched) the plain dark map.
+                val key = when {
+                    want != 0 -> "url$want"
+                    darkJson != null -> "kue-dark:" + darkJson.hashCode()
+                    darkFailed -> "url0"
+                    else -> ""
+                }
+                if (key.isEmpty()) return@getMapAsync
+                if (holder.styleKey != key) {
+                    holder.styleKey = key
                     holder.style = null
                     holder.drawn = null
-                    map.setStyle(Style.Builder().fromUri(styleUrls[want])) { style ->
+                    val builder = if (key.startsWith("kue-dark")) Style.Builder().fromJson(darkJson!!) else Style.Builder().fromUri(styleUrls[want])
+                    map.setStyle(builder) { style ->
                         holder.style = style
                         // Whatever is wanted by the time the map's look has loaded.
                         holder.latest?.let { draw(map, style, it); holder.drawn = it }

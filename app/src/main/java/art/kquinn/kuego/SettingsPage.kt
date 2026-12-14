@@ -33,6 +33,7 @@ object SettingsPage {
         KueSettings.Place("app", "KueGo", "Journeys", "Quickest, fewest changes or least walking"),
         KueSettings.Place("app", "KueGo", "Journeys", "Step-free"),
         KueSettings.Place("app", "KueGo", "Map", "Map look"),
+        KueSettings.Place("app", "KueGo", "Map", "Keep London's map for no signal"),
         KueSettings.Place("app", "KueGo", "Home and saved places", "Home"),
         KueSettings.Place("app", "KueGo", "Home and saved places", "Clear recent places"),
         KueSettings.Place("look", "Look and feel", null, "Text size"),
@@ -102,6 +103,11 @@ object SettingsPage {
                     }
                     KueSettings.Section("Map", sectionOpen("app|Map"), look, { flip("app|Map") }, note = GoMap.styles[Go.mapLook.coerceIn(0, 2)]) {
                         KueSettings.Choices("Map look", GoMap.styles, Go.mapLook, look) { Go.chooseMapLook(it) }
+                        KueSettings.Toggle("Keep London's map for no signal", "London's map and the Tube and rail lines saved on the phone, on Wi-Fi only. Buses you look at are kept too.", Go.offline, look) { on ->
+                            Go.chooseOffline(on)
+                            if (on) Offline.keepUp(context) else Offline.remove(context) { Go.told = "London's map taken off this phone." }
+                        }
+                        OfflineLine()
                     }
                     KueSettings.Section("Home and saved places", sectionOpen("app|Home and saved places"), look, { flip("app|Home and saved places") }, note = Go.saved.size.toString() + " saved") {
                         KueSettings.Fact("Home", Go.home?.name ?: "Not set", look)

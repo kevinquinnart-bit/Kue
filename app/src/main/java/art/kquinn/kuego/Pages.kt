@@ -106,6 +106,14 @@ object Colours {
     }
 }
 
+/** The colour a line's status is written in: green good, grey closed for the night, amber minor, red worse. */
+internal fun statusColour(l: LineState) = when {
+    l.good -> Good
+    l.closed -> K.Soft
+    l.severity in 7..9 -> Amber
+    else -> Warn
+}
+
 /** Line status, kept for every page: the front page's line and the Line status page. */
 object Live {
     var lines by mutableStateOf<List<LineState>>(emptyList())
@@ -122,8 +130,14 @@ object Live {
 
     fun summary(): String {
         if (lines.isEmpty()) return if (problem.isNotEmpty()) "Line status couldn't be fetched" else "Getting line status"
-        val bad = lines.count { it.severity < 10 }
-        return if (bad == 0) "Good service on every line" else "$bad of " + lines.size + " lines with problems"
+        val bad = lines.count { it.problem }
+        val closed = lines.count { it.closed }
+        return when {
+            bad > 0 -> "$bad of " + lines.size + " lines with problems"
+            closed == lines.size -> "Lines closed for the night"
+            closed > 0 -> "Good service on every open line"
+            else -> "Good service on every line"
+        }
     }
 }
 
@@ -207,7 +221,7 @@ object HubPage {
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Line status") { onGo(Screen.Status) }.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val bad = Live.lines.count { it.severity < 10 }
+                    val bad = Live.lines.count { it.problem }
                     Box(Modifier.size(10.dp).clip(CircleShape).background(if (Live.lines.isEmpty()) K.Soft else if (bad == 0) Good else Amber))
                     Spacer(Modifier.width(12.dp))
                     Words(Live.summary(), 14, K.Soft)
@@ -221,8 +235,10 @@ object HubPage {
                     Triple(GoIcons.STATUS, "Line status", "Tube, Overground, Elizabeth line, DLR, tram") to Screen.Status,
                     Triple(GoIcons.CAB, "Cabs", "Uber, Bolt, FREE NOW, Addison Lee, Gett") to Screen.Plan(How.CAB, null),
                     Triple(GoIcons.COACH, "Coaches", "National Express, Megabus, FlixBus") to Screen.Coaches,
+                    Triple(GoIcons.LINES, "Line maps", "Tube, rail and bus routes, with or without signal") to Screen.Lines,
                 )
                 boxes.chunked(2).forEach { pair ->
+                    // An odd last box takes the full width (the Kue landing page).
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         pair.forEach { (t, screen) ->
                             Column(
@@ -235,7 +251,6 @@ object HubPage {
                                 Words(t.third, 13, K.Soft)
                             }
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -399,7 +414,7 @@ object StatusPage {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Words(l.name, 16, bold = true, modifier = Modifier.weight(1f))
-                                Words(l.words, 14, if (l.severity >= 10) Good else if (l.severity >= 7) Amber else Warn, bold = true)
+                                Words(l.words, 14, statusColour(l), bold = true)
                             }
                             if (l.reason.isNotEmpty()) Words(if (isOpen) l.reason else l.reason.take(90).trimEnd() + if (l.reason.length > 90) " (tap for more)" else "", 13, K.Soft)
                         }

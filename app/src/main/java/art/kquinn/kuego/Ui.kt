@@ -114,6 +114,8 @@ object GoIcons {
     const val CLOCK = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2"
     /** A house: home. */
     const val HOME = "M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"
+    /** Line maps: two lines crossing, with stops. */
+    const val LINES = "M3 7h7.5a3 3 0 0 1 3 3v4a3 3 0 0 0 3 3H21M3 17h4a3 3 0 0 0 3-3V7M6 7h.01M18 17h.01M10 11h.01"
     /** Look again. */
     const val REFRESH = "M19 12a7 7 0 1 1-2.05-4.95M19 4.5v3.5h-3.5"
 }
@@ -217,6 +219,7 @@ sealed class Screen {
     data object Map : Screen()
     data object Status : Screen()
     data object Coaches : Screen()
+    data object Lines : Screen()
 }
 
 object Ui {
@@ -244,6 +247,7 @@ object Ui {
                             Screen.Map -> MapPage.Show(home) { screen = Screen.Plan(How.TRANSPORT, it) }
                             Screen.Status -> StatusPage.Show(home)
                             Screen.Coaches -> CoachPage.Show(home)
+                            Screen.Lines -> LinesPage.Show(null, false, home) { screen = Screen.Plan(How.TRANSPORT, it) }
                         }
                     }
                     if (Go.told.isNotEmpty()) {

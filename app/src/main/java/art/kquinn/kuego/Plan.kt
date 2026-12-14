@@ -79,11 +79,14 @@ object PlanPage {
         var found by remember { mutableStateOf<Found>(Found.Nothing) }
         var doing by remember { mutableStateOf("") }
         var chosen by remember { mutableStateOf<Journey?>(null) }
+        // A whole line opened from a journey: its id, and whether it is a bus.
+        var lineView by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
         var round by remember { mutableIntStateOf(0) }
         var fromPt by remember { mutableStateOf<Pt?>(null) }
         val prices = remember { mutableStateMapOf<String, String>() }
 
         BackHandler(enabled = picking.isNotEmpty()) { picking = "" }
+        BackHandler(enabled = picking.isEmpty() && lineView != null) { lineView = null }
         BackHandler(enabled = picking.isEmpty() && chosen != null) { chosen = null }
         BackHandler(enabled = picking.isEmpty() && chosen == null, onBack = onBack)
 
@@ -140,8 +143,12 @@ object PlanPage {
             return
         }
 
+        lineView?.let { (id, bus) ->
+            LinesPage.Show(id, bus, onBack = { lineView = null }) { p -> lineView = null; chosen = null; to = p; Go.remember(p) }
+            return
+        }
         val trip = chosen
-        if (trip != null) { TripPage(trip, from, to) { chosen = null }; return }
+        if (trip != null) { TripPage(trip, from, to, onLine = { id, bus -> lineView = id to bus }) { chosen = null }; return }
 
         Column(Modifier.fillMaxSize()) {
             Title(if (start == How.CAB) "Cabs" else "Plan a journey", onBack)
@@ -269,7 +276,7 @@ object PlanPage {
 
     /** One journey opened: the map with every part drawn, then each part in words. */
     @Composable
-    private fun TripPage(j: Journey, from: Place?, to: Place?, onBack: () -> Unit) {
+    private fun TripPage(j: Journey, from: Place?, to: Place?, onLine: (String, Boolean) -> Unit, onBack: () -> Unit) {
         var open by remember { mutableIntStateOf(-1) }
         Column(Modifier.fillMaxSize()) {
             Title(j.leaves + " to " + j.arrives, onBack)
@@ -310,6 +317,12 @@ object PlanPage {
                             Words(sub, 13, K.Soft)
                             if (l.trouble.isNotEmpty()) Words(if (open == i || l.trouble.length <= 140) l.trouble else l.trouble.take(140).trimEnd() + " (tap for more)", 13, Warn)
                             if (open == i) for (s in l.steps) Words(s, 13, K.Ink, modifier = Modifier.padding(top = 3.dp))
+                            // The whole route of this bus or line, on its own map (Kevin, 14 December 2026).
+                            if (!walk && l.lineId.isNotEmpty()) Words(
+                                "See the whole " + if (l.mode == "bus") l.line + " route" else l.line.ifEmpty { Tfl.modeWord(l.mode) } + " line",
+                                14, K.KueBlue, bold = true,
+                                modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "See the whole line") { onLine(l.lineId, l.mode == "bus") }.padding(vertical = 4.dp),
+                            )
                         }
                     }
                 }
@@ -433,13 +446,24 @@ object PlanPage {
             doing = "Looking"
             val near = Where.last
             val got = withContext(Dispatchers.IO) {
-                val stations = async { runCatching { Tfl.stations(typed) } }
-                val places = async { runCatching { Find.places(typed, near) } }
-                stations.await() to places.await()
+                // A postcode is looked up exactly first (Kevin, 14 December 2026: a postcode search landed on the wrong street).
+                val postcode = Find.postcodeIn(typed)
+                val codes = async {
+                    runCatching {
+                        when {
+                            postcode != null -> Find.byPostcode(postcode.first, postcode.second)
+                            Find.partPostcode(typed) -> Find.postcodesStarting(typed)
+                            else -> emptyList()
+                        }
+                    }
+                }
+                val stations = async { if (postcode != null) Result.success(emptyList()) else runCatching { Tfl.stations(typed) } }
+                val places = async { runCatching { Find.places(postcode?.let { (it.second + " " + it.first).trim() } ?: typed, near) } }
+                Triple(codes.await(), stations.await(), places.await())
             }
-            val list = got.first.getOrDefault(emptyList()) + got.second.getOrDefault(emptyList())
+            val list = got.first.getOrDefault(emptyList()) + got.second.getOrDefault(emptyList()) + got.third.getOrDefault(emptyList())
             hits = list.distinctBy { it.name.lowercase() + "|" + (it.pt?.let { p -> (p.lat * 500).toInt().toString() + (p.lon * 500).toInt() } ?: "") }
-            if (got.first.isFailure && got.second.isFailure) problem = "Couldn't search just now. Check the phone is online."
+            if (list.isEmpty() && got.third.isFailure && got.second.isFailure) problem = "Couldn't search just now. Check the phone is online."
             doing = ""
         }
         Column(Modifier.fillMaxSize()) {

@@ -29,7 +29,14 @@ data class Leg(
 data class Journey(val leaves: String, val arrives: String, val minutes: Int, val pence: Int?, val legs: List<Leg>)
 
 /** A line's service now. [severity] 10 is good service; lower is worse. */
-data class LineState(val id: String, val name: String, val mode: String, val severity: Int, val words: String, val reason: String)
+data class LineState(val id: String, val name: String, val mode: String, val severity: Int, val words: String, val reason: String) {
+    /** TfL's 20 is "Service Closed": shut for the night or the day, not a fault. */
+    val closed: Boolean get() = severity == 20
+    /** Good service (10), or only notes (18, 19). */
+    val good: Boolean get() = severity == 10 || severity == 18 || severity == 19
+    /** Anything else is a problem: delays, closures, suspensions. */
+    val problem: Boolean get() = !good && !closed
+}
 
 object Tfl {
     private const val BASE = "https://api.tfl.gov.uk"
@@ -186,13 +193,14 @@ object Tfl {
         JsonParser.parseString(text).asJsonArray.map { e ->
             val l = e.asJsonObject
             val states = l.arr("lineStatuses").map { it.asJsonObject }
-            val worst = states.minByOrNull { it.num("statusSeverity") }
+            // The worst state, with "Service Closed" (20) counted after any fault and before good service.
+            val worst = states.minByOrNull { val v = it.num("statusSeverity"); if (v == 20.0) 9.5 else v }
             LineState(
                 l.str("id"), l.str("name"), l.str("modeName"), worst?.num("statusSeverity")?.toInt() ?: 10,
                 states.map { it.str("statusSeverityDescription") }.distinct().joinToString(", ").ifEmpty { "Good Service" },
                 states.map { it.str("reason").trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n"),
             )
-        }.sortedWith(compareBy({ it.severity >= 10 }, { it.name }))
+        }.sortedWith(compareBy({ !it.problem }, { it.name }))
 
     // ---- Stations by name ----------------------------------------------------------------------------------------
 

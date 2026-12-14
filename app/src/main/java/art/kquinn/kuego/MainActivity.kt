@@ -23,6 +23,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
+        // No signal later: London's map (on Wi-Fi) and the rail line maps kept on the phone, when the switch is on.
+        if (Go.offline) {
+            Offline.keepUp(this)
+            lifecycleScope.launch(Dispatchers.IO) { runCatching { Lines.keepRail(applicationContext) } }
+        }
     }
 
     /** Leaving KueGo: a downloaded update goes on now. */
