@@ -43,6 +43,7 @@
         <package android:name="art.kquinn.kuemoney" />
         <package android:name="art.kquinn.kuehealth" />
         <package android:name="art.kquinn.kuetools" />
+        <!-- KueGo, the travel app (14 December 2026). -->
         <package android:name="art.kquinn.kuego" />
     </queries>
 
