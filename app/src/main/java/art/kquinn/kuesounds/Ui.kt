@@ -3989,7 +3989,16 @@ object Ui {
                     ),
                 )
             }
-            // A book says who wrote it (Kevin, 8 December 2026: "By", not "Playing from").
+            // A book says who wrote it (Kevin, 8 December 2026: "By", not "Playing from"). An episode has ⋮ at the right,
+            // with what isn't needed on the screen (Kevin, 13 December 2026, marked screenshot).
+            if (Playing.isPodcast) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(44.dp))
+                Words(if (Playing.album.isEmpty()) "" else "Playing from " + Playing.album, 14, K.Soft, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), centre = true)
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "More for this episode") { PodUi.playerMenu = true },
+                    contentAlignment = Alignment.Center,
+                ) { KueSettings.Icon(KueSettings.Icons.MORE, 22.dp, K.Ink, 2f) }
+            } else
             Words(if (Playing.album.isEmpty()) "" else if (Playing.isBook) "By " + Playing.album else "Playing from " + Playing.album, 14, K.Soft, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), centre = true)
             // The cover as big as the space allows and never bigger, so it can't cover "Playing from" above it or the
             // song's name below (Kevin, 25 November 2026: the square ran over both on a shorter screen). A swipe left
@@ -4051,7 +4060,16 @@ object Ui {
                     style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 1.15.em),
                     autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 26.sp),
                 )
-                Words(Playing.artist, 15, K.Soft)
+                // An episode: the show, the day it came out, and the episode's details (Kevin, 13 December 2026: "date?
+                // info?").
+                val epNow = if (Playing.isPodcast) Podcasts.find(Playing.currentId.removePrefix("pod:")) else null
+                if (epNow != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Words(listOf(Playing.artist, Podcasts.dateWords(epNow.published)).filter { it.isNotBlank() }.joinToString(" · "), 15, K.Soft, modifier = Modifier.weight(1f, fill = false))
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Episode details") { close(); go(Screen.EpisodePage(epNow.id)) },
+                        contentAlignment = Alignment.Center,
+                    ) { KueSettings.Icon(KueSettings.Icons.INFO, 20.dp, K.Accent, 2f) }
+                } else Words(Playing.artist, 15, K.Soft)
                 if (Playing.problem.isNotEmpty()) Words(Playing.problem, 14, K.Accent, lines = 2)
             }
                 },
@@ -4207,7 +4225,7 @@ object Ui {
             if (Playing.isRadio) OnlineUi.RadioControls() else
             if (Playing.isBook) BookUi.Controls() else
             if (Playing.isRelax) RelaxUi.Controls() else
-            if (Playing.isPodcast) PodUi.Controls() else
+            if (Playing.isPodcast) PodUi.Controls(go, close) else
             Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Control(Glyph.SHUFFLE, "Shuffle", 44.dp, if (Playing.shuffle) K.Accent else K.Soft) {
@@ -4462,7 +4480,8 @@ object Ui {
             // Cast at the right of the sound line for books and episodes (their row above the picture is gone).
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 SoundPick(kind, p)
-                if (Playing.isBook || Playing.isPodcast) Box(Modifier.align(Alignment.CenterEnd)) { CastButton(44.dp, round = true, plain = true) }
+                // Books only: an episode's Cast is in the ⋮ list at the top of its player (13 December 2026).
+                if (Playing.isBook) Box(Modifier.align(Alignment.CenterEnd)) { CastButton(44.dp, round = true, plain = true) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val s = Playing.speed

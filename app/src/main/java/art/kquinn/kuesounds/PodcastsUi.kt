@@ -1,5 +1,6 @@
 package art.kquinn.kuesounds
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
@@ -641,8 +642,11 @@ object PodUi {
     // ---------------------------------------------------------------------------------------------
     // The player's buttons for a podcast
 
+    /** The player's ⋮ list is open (opened from the dots at the top right of the podcast player). */
+    var playerMenu by mutableStateOf(false)
+
     @Composable
-    fun Controls() {
+    fun Controls(go: (Screen) -> Unit = {}, close: () -> Unit = {}) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Jump("−15") { Playing.skip(-15_000) }
@@ -676,14 +680,32 @@ object PodUi {
             var showing by remember { mutableStateOf("") }
             @Suppress("UNUSED_VARIABLE") val seenTags = Sync.entries
             val tags = if (e != null) Tags.of("pod:" + e.id) else emptyList()
-            // The rest on one tidy line of signs with a word under each (Kevin, 13 December 2026: "very messy"): next
-            // episode, chapters and words when the show gives them, a clip, and tags.
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Ui.MiniAction(null, Glyph.NEXT, "Next", false, Modifier.weight(1f)) { Playing.next() }
-                if (chapters.isNotEmpty()) Ui.MiniAction(MoreIcons.CHAPTERS, null, "Chapters", false, Modifier.weight(1f)) { showing = "chapters" }
-                if (words.isNotEmpty()) Ui.MiniAction(MoreIcons.TEXT, null, "Words", false, Modifier.weight(1f)) { showing = "words" }
-                if (e != null) Ui.MiniAction(MoreIcons.SCISSORS, null, "Clip", false, Modifier.weight(1f)) { showing = "clip" }
-                if (e != null) Ui.MiniAction(KueSettings.Icons.PLAYLIST, null, if (tags.isEmpty()) "Tag" else "Tagged", tags.isNotEmpty(), Modifier.weight(1f)) { showing = "tags" }
+            // What isn't needed on the screen is in the ⋮ list at the top right (Kevin, 13 December 2026, marked
+            // screenshot: "put what is not needed here"): next episode, chapters, words, a clip, tags, cast and the rest.
+            if (playerMenu) {
+                val ctx = LocalContext.current
+                val since = remember { System.currentTimeMillis() }
+                val played = e != null && Podcasts.isPlayed(e.id)
+                Ui.Sheet({ playerMenu = false }) { shut ->
+                    if (e != null) Ui.Words(e.title, 16, bold = true, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+                    var n = 0
+                    Ui.SheetLine("Next episode", n++, since, glyph = Glyph.NEXT) { Playing.next(); shut() }
+                    if (chapters.isNotEmpty()) Ui.SheetLine("Chapters", n++, since, icon = MoreIcons.CHAPTERS) { showing = "chapters"; shut() }
+                    if (words.isNotEmpty()) Ui.SheetLine("Transcript", n++, since, icon = MoreIcons.TEXT) { showing = "words"; shut() }
+                    // Cast: the phone's own cast button laid unseen over the line, so a tap anywhere on it opens the list.
+                    Box {
+                        Ui.SheetLine("Cast to a speaker or TV", n++, since, icon = KueSettings.Icons.CAST) {}
+                        androidx.media3.cast.MediaRouteButton(Modifier.matchParentSize().graphicsLayer { alpha = 0f })
+                    }
+                    if (e != null) {
+                        Ui.SheetLine("Make a clip", n++, since, icon = MoreIcons.SCISSORS) { showing = "clip"; shut() }
+                        Ui.SheetLine(if (tags.isEmpty()) "Tags" else "Tags: " + tags.joinToString(", "), n++, since, icon = KueSettings.Icons.PLAYLIST, lit = tags.isNotEmpty()) { showing = "tags"; shut() }
+                        Ui.SheetLine(if (played) "Mark as not played" else "Mark as played", n++, since, icon = KueSettings.Icons.TICK, lit = played) { Podcasts.setPlayed(e.id, !played); shut() }
+                        Ui.SheetLine("Share", n++, since, icon = SHARE) { shareEpisode(ctx, e); shut() }
+                        Ui.SheetLine("Go to the show", n++, since, icon = KueSettings.Icons.PODCAST) { shut(); close(); go(Screen.ShowPage(e.feed)) }
+                        Ui.SheetLine("Episode details", n++, since, icon = KueSettings.Icons.INFO) { shut(); close(); go(Screen.EpisodePage(e.id)) }
+                    }
+                }
             }
             if (showing == "chapters") Ui.HoldBox("Chapters", e?.title.orEmpty(), { showing = "" }) {
                 for (c in chapters) Row(
