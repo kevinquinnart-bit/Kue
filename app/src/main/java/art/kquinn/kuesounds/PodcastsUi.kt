@@ -494,8 +494,39 @@ object PodUi {
                 }
             }.let { if (oldestFirst) it.reversed() else it }
         }
+        // ⋮ at the top right with sharing and the rest (Kevin, 14 December 2026: "share podcast etc").
+        var menu by remember { mutableStateOf(false) }
+        if (menu && show != null) {
+            val ctx = LocalContext.current
+            val since = remember { System.currentTimeMillis() }
+            val unplayed = all.count { !Podcasts.isPlayed(it.id) }
+            Ui.Sheet({ menu = false }) { shut ->
+                Ui.Words(show.title, 16, bold = true, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+                Ui.SheetLine("Share the podcast", 0, since, icon = SHARE) { shareShow(ctx, show); shut() }
+                if (show.link.isNotBlank()) Ui.SheetLine("Open its website", 1, since, icon = GLOBE) {
+                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(show.link)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    shut()
+                }
+                Ui.SheetLine("Copy the feed address", 2, since, icon = LINK) {
+                    ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Feed", show.feed))
+                    android.widget.Toast.makeText(ctx, "Feed address copied", android.widget.Toast.LENGTH_SHORT).show(); shut()
+                }
+                if (unplayed > 0) Ui.SheetLine("Mark all as played", 3, since, icon = KueSettings.Icons.TICK, below = unplayed.toString() + if (unplayed == 1) " episode" else " episodes") {
+                    all.forEach { if (!Podcasts.isPlayed(it.id)) Podcasts.setPlayed(it.id, true) }
+                    android.widget.Toast.makeText(ctx, "All marked as played", android.widget.Toast.LENGTH_SHORT).show(); shut()
+                }
+            }
+        }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Ui.TopBack(back) }
+            item {
+                Box(Modifier.fillMaxWidth()) {
+                    Ui.TopBack(back)
+                    if (show != null) Box(
+                        Modifier.align(Alignment.TopEnd).size(44.dp).clip(CircleShape).clickable(onClickLabel = "More for this podcast") { menu = true },
+                        contentAlignment = Alignment.Center,
+                    ) { KueSettings.Icon(KueSettings.Icons.MORE, 22.dp, K.Ink, 2f) }
+                }
+            }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Art(show?.art.orEmpty(), 120)
@@ -625,6 +656,18 @@ object PodUi {
 
     /** Share: three rounds joined by lines, drawn. */
     private const val SHARE = "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"
+
+    /** A globe, for a show's website, and two links joined, for its feed address: drawn. */
+    private const val GLOBE = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"
+    private const val LINK = "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"
+
+    /** Sends a podcast to another app: its name, who makes it, and its web page or its feed. */
+    private fun shareShow(context: android.content.Context, s: Podcasts.Show) {
+        val text = listOfNotNull(s.title, s.author.takeIf { it.isNotBlank() }?.let { "by $it" }, s.link.ifBlank { s.feed }).joinToString("\n")
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(android.content.Intent.EXTRA_SUBJECT, s.title).putExtra(android.content.Intent.EXTRA_TEXT, text)
+        runCatching { context.startActivity(android.content.Intent.createChooser(send, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
 
     /** Sends an episode to another app: its name, the show, and the show's web page or the episode's sound file. */
     private fun shareEpisode(context: android.content.Context, e: Podcasts.Episode) {
