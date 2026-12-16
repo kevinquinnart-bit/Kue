@@ -7,6 +7,8 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -408,6 +410,30 @@ class ScreensTest {
     private fun albumOf(title: String, artist: String, album: String) { marked(title, artist, album); Playing.forPictures("", "", "", "", 0, null) }
     private fun albumPage(artist: String, album: String) = listOf(Screen.Home, Screen.AlbumPage(Library.albumKey(artist, album)))
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedOneSong() { albumOf("Kayleigh", "Marillion", "Kayleigh"); tapped("96-one-song", albumPage("Marillion", "Kayleigh"), settleMs = 400) }
+    // Kevin's marked picture, 16 December 2026, 23:01: "Slow vertical auto scroll".
+    @Test fun markedSlowScroll() {
+        android.provider.Settings.Global.putFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        val scroll = androidx.compose.foundation.ScrollState(0)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Motion.SlowScroll(scroll, "one")
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.height(100.dp).verticalScroll(scroll)) { androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(180.dp)) }
+        }
+        compose.mainClock.advanceTimeBy(1_500)
+        org.junit.Assert.assertEquals("waits first", 0, scroll.value)
+        compose.mainClock.advanceTimeBy(3_000)
+        org.junit.Assert.assertTrue("on its way, slowly: " + scroll.value + " of " + scroll.maxValue, scroll.value in 1 until scroll.maxValue)
+        compose.mainClock.advanceTimeBy(3_500)
+        org.junit.Assert.assertEquals("gets to the end", scroll.maxValue, scroll.value)
+        compose.mainClock.advanceTimeBy(4_000)
+        org.junit.Assert.assertEquals("and back to the top", 0, scroll.value)
+    }
+    // Kevin's marked picture, 16 December 2026, 22:58: "Artwork", Kayleigh with no cover on Recently played.
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedRecent() {
+        val t = marked("Kayleigh", "Marillion", "", single = true)
+        Smart.played(t.id)
+        tapped("104-recently-played", listOf(Screen.Home), settleMs = 400)
+    }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedTurnedOver() {
         albumOf("Never Enough (Bright Light Bright Light Remix)", "Loren Allred", "Never Enough (The Remixes)")
         tapped("103-turned-over", albumPage("Loren Allred", "Never Enough (The Remixes)"), settleMs = 400)

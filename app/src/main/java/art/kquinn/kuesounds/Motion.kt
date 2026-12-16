@@ -626,6 +626,38 @@ object Motion {
         graphicsLayer { val k = 0.6f + 0.4f * a.value; scaleX = k; scaleY = k; alpha = 0.3f + 0.7f * a.value.coerceIn(0f, 1f) }
     }
 
+    /**
+     * Moves [scroll] up slowly from top to bottom, waits, goes back to the top and starts again, so everything is seen
+     * without touching it. A finger on it takes over; it carries on from there 4 seconds after. Nothing moves when it
+     * all fits, or with the phone's animations off (it can still be pulled).
+     */
+    @Composable
+    fun SlowScroll(scroll: androidx.compose.foundation.ScrollState, key: Any?) {
+        val still = still()
+        val perSecond = with(androidx.compose.ui.platform.LocalDensity.current) { SLOW_SCROLL_DP.dp.toPx() }
+        androidx.compose.runtime.LaunchedEffect(key, scroll.maxValue, still) {
+            val end = scroll.maxValue
+            if (still || end <= 0 || end == Int.MAX_VALUE) return@LaunchedEffect
+            kotlinx.coroutines.delay(2_000)
+            while (true) {
+                try {
+                    val ms = ((end - scroll.value) / perSecond * 1000).toInt().coerceAtLeast(1)
+                    scroll.animateScrollTo(end, androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.LinearEasing))
+                    kotlinx.coroutines.delay(3_000)
+                    scroll.animateScrollTo(0, androidx.compose.animation.core.tween(900))
+                    kotlinx.coroutines.delay(2_500)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    // Taken over by a finger, or the card gone: only the first goes on.
+                    coroutineContext[kotlinx.coroutines.Job]?.let { if (!it.isActive) throw e }
+                    kotlinx.coroutines.delay(4_000)
+                }
+            }
+        }
+    }
+
+    /** How far SlowScroll goes in a second: about a line of words. */
+    private const val SLOW_SCROLL_DP = 16
+
     /** Library "Flip card": tap to turn it over (0.5s) and see what is on the back; tap again to turn it back. */
     @Composable
     fun FlipCard(modifier: Modifier, front: @Composable () -> Unit, back: @Composable () -> Unit) {

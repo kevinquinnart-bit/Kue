@@ -1327,7 +1327,7 @@ object Ui {
         val recent = remember(data, Playing.currentId, Podcasts.episodes, Books.changes) {
             val songs = data.tracks.asSequence().filter { Smart.playsOf(it.id).second > 0 }.sortedByDescending { Smart.playsOf(it.id).second }.take(12).toList()
             val songCards = songs.mapIndexed { i, t ->
-                Front.Recent(Scanner.artForTrack(t), t.title, t.artist, KueSettings.Icons.MUSIC, "Song", Smart.playsOf(t.id).second) {
+                Front.Recent(Scanner.coverOf(t), t.title, t.artist, KueSettings.Icons.MUSIC, "Song", Smart.playsOf(t.id).second) {
                     Playing.play(songs, i); go(Screen.NowPlaying)
                 }
             }
@@ -2135,7 +2135,7 @@ object Ui {
         val things = remember(writers) {
             writers.map { (name, songs) ->
                 Item("c:" + name, name, count(songs.map { it.album }.distinct().size, "album") + " · " + count(songs.size, "song"), Glyph.PERSON,
-                    { songs.firstNotNullOfOrNull { Scanner.artForTrack(it) } }, songs = { songs }) { go(Screen.ComposerPage(name)) }
+                    { songs.firstNotNullOfOrNull { Scanner.coverOf(it) } }, songs = { songs }) { go(Screen.ComposerPage(name)) }
             }
         }
         Shelf(things, layout, go = go)
@@ -2670,7 +2670,7 @@ object Ui {
                         // sound finder gave, else the cover the song has now, else the drawn disc.
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Panel).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val pic = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(K.Raised)
-                        val own = remember(t.id) { Scanner.artForTrack(t) }
+                        val own = remember(t.id) { Scanner.coverOf(t) }
                         when {
                             !best?.cover.isNullOrBlank() -> coil3.compose.AsyncImage(model = best!!.cover, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = pic)
                             own != null -> coil3.compose.AsyncImage(model = own, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = pic)
@@ -4537,6 +4537,8 @@ object Ui {
         }
         if (art != null) AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         val scroll = androidx.compose.foundation.rememberScrollState()
+        // More than fits moves up slowly by itself (Kevin, 16 December 2026: "Slow vertical auto scroll").
+        Motion.SlowScroll(scroll, t.id)
         Column(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.86f)).verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
