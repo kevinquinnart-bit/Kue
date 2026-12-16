@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v20, 16 December 2026: an app's menu says which folder it is in; v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -260,7 +260,19 @@ object Sheets {
         val builtIn = remember(s.key) { entry != null && Apps.builtIn(context, entry) }
         val notes = entry?.let { Dots.notes[it.pkg] }.orEmpty()
         val locked = Phone.layoutLocked
+        val folder = layout.folderOf(s.key)
         Frame(Apps.labelOf(s.key)) {
+            // Which folder the app is in (Kevin, 16 December 2026: "App info should say what folder"); tap to change it.
+            if (entry != null) {
+                val words = "Folder: " + (folder?.name ?: "none")
+                val picture: @Composable () -> Unit = { if (folder != null) FolderIcon(folder, 32.dp) else KueSettings.Icon(PhoneIcons.FOLDER, 26.dp, K.KueBlue) }
+                if (!locked) LinkRow(words, picture) { Nav.sheet = Sheet.PickFolder(s.key) }
+                else Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    picture()
+                    Spacer(Modifier.width(12.dp))
+                    Words(words, 15)
+                }
+            }
             // The app's notifications first: tap one to open it, or clear it (Niagara does this).
             for (n in notes) androidx.compose.runtime.key(n.key) {
                 Row(
@@ -294,11 +306,11 @@ object Sheets {
             }
             val tiles = ArrayList<Tile>()
             if (s.folderId != null && !locked) tiles += Tile(KueSettings.Icons.BACK, "Take out") { Store.update { it.outOfFolder(s.key, s.folderId) }; Nav.sheet = null }
-            if (!layout.contains(s.key)) tiles += Tile(PhoneIcons.HOME_ADD, "Add to home") {
-                Store.update { it.addApp(s.key) }
+            if (!onHome) tiles += Tile(PhoneIcons.HOME_ADD, "Add to home") {
+                Store.update { KueCard.addNew(it, s.key) }
                 Nav.sheet = null
                 Nav.drawer = false
-                Ui.say(Apps.labelOf(s.key) + " is on the home screen")
+                Ui.say(Apps.labelOf(s.key) + " is " + KueCard.whereIs(s.key))
             }
             if (onHome && !locked) tiles += Tile(KueSettings.Icons.CROSS, "Remove") { Store.update { it.remove(AppItem(s.key).id) }; Nav.sheet = null }
             // Tick several apps and folders to move them together.
@@ -307,7 +319,8 @@ object Sheets {
                 Nav.sheet = null
                 Ui.say("Tap other apps and folders to tick them too")
             }
-            if (!locked) tiles += Tile(PhoneIcons.FOLDER, "Folder") { Nav.sheet = Sheet.PickFolder(s.key) }
+            // A website or shortcut; an app's folder is at the top.
+            if (!locked && entry == null) tiles += Tile(PhoneIcons.FOLDER, "Folder") { Nav.sheet = Sheet.PickFolder(s.key) }
             // In and out of the Kue card's rows of apps.
             val appId = AppItem(s.key).id
             if (onHome && !locked && !s.fromDrawer && Phone.cardApps && layout.widgets.any { it.widgetId == KueCard.ID }) {
@@ -392,7 +405,7 @@ object Sheets {
                     )
                 }
             } else grid(folder.apps)
-            if (!Phone.layoutLocked) Words("Hold and drag an app to move it. Drop it outside the folder to take it out.", 12, K.Soft)
+            if (!Phone.layoutLocked) Words("Hold and drag an app to move it. Drop it outside to put it on the home screen too.", 12, K.Soft)
             Button("Choose its apps", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.PLUS) { Nav.sheet = Sheet.FolderPick(id) }
         }
     }

@@ -93,35 +93,57 @@ class CategoriesTest {
     }
 
     @Test
-    fun miscAppsGoToTheirFoldersOrSitAlone() {
+    fun miscAppsGoToTheirFoldersOneAloneToo() {
         val l = Layout(home = listOf(FolderItem("m", "Misc", listOf("a", "b", "c", "d", "e")), FolderItem("t", "Tools", listOf("t1", "t2"))))
         var n = 0
         val out = Categories.refile(l, listOf("a" to "Tools", "b" to "Travel", "c" to "Travel", "d" to "News"), card = false) { "n" + n++ }
         assertEquals(listOf("t1", "t2", "a"), out.folder("t")!!.apps)
         val travel = out.home.filterIsInstance<FolderItem>().first { it.name == "Travel" }
         assertEquals(listOf("b", "c"), travel.apps)
-        assertTrue(out.home.contains(AppItem("d")))
-        // Misc is down to one app, so it is that app on its own.
-        assertTrue(out.home.contains(AppItem("e")))
+        assertEquals("News", out.folderOf("d")!!.name)
+        assertEquals("Misc", out.folderOf("e")!!.name)
+        // Nothing is loose on the home screen: every app is in a folder.
+        assertTrue(out.home.all { it is FolderItem })
         assertEquals(setOf("a", "b", "c", "d", "e", "t1", "t2"), out.keys())
     }
 
+    /** Kevin, 16 December 2026: a new app on the home page, and "into their correct folder as well". */
     @Test
-    fun filingANewAppMakesItsFolderWhereItWas() {
-        val l = Layout(home = listOf(AppItem("x"), FolderItem("t", "Tools", listOf("t1", "t2"))), spots = mapOf("app:x" to Spot(0, 3, 2)))
-        val inTools = Categories.file(l, "x", "Tools", "f", card = false)
+    fun aNewAppKeepsItsIconAndGoesInItsFolderAsWell() {
+        val l = Layout(home = listOf(AppItem("x"), FolderItem("t", "Tools", listOf("t1", "t2"), look = 3)), spots = mapOf("app:x" to Spot(0, 3, 2)))
+        val inTools = Categories.refile(l, listOf("x" to "Tools"), card = false) { "f" }
         assertEquals(listOf("t1", "t2", "x"), inTools.folder("t")!!.apps)
-        val made = Categories.file(l, "x", "Travel", "f", card = false)
-        val travel = made.folder("f")!!
-        assertEquals("Travel", travel.name)
-        assertEquals(listOf("x"), travel.apps)
-        assertEquals(Spot(0, 3, 2), made.spots["f"])
-        // A folder made for one app stays a folder when tidied.
-        assertEquals(travel, made.tidyFolders().folder("f"))
+        assertTrue(inTools.hasIcon("x"))
+        assertEquals(Spot(0, 3, 2), inTools.spots["app:x"])
+        val made = Categories.refile(l, listOf("x" to "Travel"), card = false) { "f" }
+        assertEquals("Travel", made.folderOf("x")!!.name)
+        assertTrue(made.hasIcon("x"))
+        // It looks like the others, and stays a folder with its one app.
+        assertEquals(3, made.folder("f")!!.look)
+        assertEquals(made.folder("f"), made.tidyFolders().folder("f"))
+        // Its icon taken off: still in its folder.
+        assertEquals("Travel", made.remove("app:x").folderOf("x")!!.name)
+        // Into the card when the card holds the apps.
+        val card = Categories.refile(l.copy(widgets = listOf(WidgetSlot(KueCard.ID, 300, 100, 0))), listOf("x" to "Travel"), card = true) { "f" }
+        assertEquals(listOf("f"), card.cardItems)
     }
 
     @Test
-    fun aLoneAppSitsOnItsOwnAndTheDockIsKept() {
+    fun everyAppInNoFolderIsFoundAndFiled() {
+        val facts = listOf(f("Claude", "com.anthropic.claude"), f("Zebra Thing", "com.example.zzz"), f("Gmail", "com.google.android.gm"), f("WhatsApp", "com.whatsapp"))
+        val l = Layout(home = listOf(FolderItem("ai", "AI", listOf("com.anthropic.claude/.Main")), AppItem("com.example.zzz/.Main")), dock = listOf(AppItem("com.whatsapp/.Main")))
+        val moves = Categories.unfiled(l, facts)
+        assertEquals(setOf("com.example.zzz/.Main" to "Misc", "com.google.android.gm/.Main" to "Google", "com.whatsapp/.Main" to "Phone & Messages"), moves.toSet())
+        var n = 0
+        val out = Categories.refile(l, moves, card = false) { "n" + n++ }
+        assertTrue(Categories.unfiled(out, facts).isEmpty())
+        // The dock and the loose icon are as they were.
+        assertEquals(l.dock, out.dock)
+        assertTrue(out.hasIcon("com.example.zzz/.Main"))
+    }
+
+    @Test
+    fun theSortPutsEveryAppInAFolderAndKeepsTheDock() {
         var n = 0
         val apps = listOf(
             f("Claude", "com.anthropic.claude"), f("ChatGPT", "com.openai.chatgpt"),
@@ -129,14 +151,15 @@ class CategoriesTest {
         )
         val old = Layout(dock = listOf(AppItem("com.whatsapp/.Main")), widgets = listOf(WidgetSlot(3, 100)))
         val made = Categories.layoutFrom(old, apps) { "f" + n++ }
-        assertEquals(2, made.home.size)
-        val ai = made.home[0] as FolderItem
-        assertEquals("AI", ai.name)
-        assertEquals(listOf("com.openai.chatgpt/.Main", "com.anthropic.claude/.Main"), ai.apps)
-        assertEquals("com.google.android.gm/.Main", (made.home[1] as AppItem).key)
+        assertEquals(listOf("Phone & Messages", "AI", "Google"), made.home.map { (it as FolderItem).name })
+        assertEquals(listOf("com.openai.chatgpt/.Main", "com.anthropic.claude/.Main"), (made.home[1] as FolderItem).apps)
         assertEquals(old.dock, made.dock)
         assertEquals(old.widgets, made.widgets)
-        assertTrue(made.keys().count { it == "com.whatsapp/.Main" } == 1)
+        // A phone folder in the dock takes the rest of its kind, not a second one.
+        val dock = Layout(dock = listOf(FolderItem("p", "Phone & Messages", listOf("dialer"))))
+        val two = Categories.layoutFrom(dock, apps) { "g" + n++ }
+        assertEquals(listOf("dialer", "com.whatsapp/.Main"), two.folder("p")!!.apps)
+        assertEquals(listOf("AI", "Google"), two.home.map { (it as FolderItem).name })
     }
 
     @Test
@@ -155,8 +178,9 @@ class CategoriesTest {
         assertEquals(listOf("a", "b"), sorted.folder("f")!!.apps)
         val picked = l.folderApps("f", listOf("a", "c", "d"))
         assertEquals(listOf("a", "c", "d"), picked.folder("f")!!.apps)
-        assertTrue(picked.dock.isEmpty())
-        assertEquals(1, picked.home.size)
+        // Their own icons stay.
+        assertEquals(l.dock, picked.dock)
+        assertEquals(2, picked.home.size)
         val shut = l.shutter("c", 9)
         assertEquals(mapOf("c" to 9), Layout.fromJson(shut.toJson())!!.shutters)
         assertTrue(shut.addWidget(WidgetSlot(9, 100)).removeWidget(9).shutters.isEmpty())

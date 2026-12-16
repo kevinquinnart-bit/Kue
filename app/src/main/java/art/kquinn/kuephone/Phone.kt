@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v26, 13 December 2026: saved weather places; v25, 12 December 2026: the four readings in the card's health square; v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v27, 16 December 2026: the order of the card's rows, the apps already dealt with; v26, 13 December 2026: saved weather places; v25, 12 December 2026: the four readings in the card's health square; v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -30,7 +30,7 @@ object Phone {
     /** The keyboard comes up as soon as All apps opens. */
     var keyboardFirst by mutableStateOf(false)
         private set
-    /** A newly put-on app is put on the home screen as well as in All apps. */
+    /** A newly put-on app gets an icon on the home screen, as well as being in All apps and its folder. */
     var newAppsHome by mutableStateOf(true)
         private set
     /** A new app asks where it should be filed (Kevin, 10 December 2026: "give the category and have the user accept it"). */
@@ -39,7 +39,7 @@ object Phone {
     /**
      * Whole-app rules, each on to start and each one switch for every app (Kevin, 12 December 2026: "Default setting as on
      * but again can be turned off. I'd like that for all rules. Apply for all or not as default which can be reversed in
-     * settings"). [autoFile]: a new app goes straight into the folder it fits, no question. [lookUp]: apps nothing else
+     * settings"). [autoFile]: every app is in the folder it fits, new ones too, no question. [lookUp]: apps nothing else
      * places are looked up on the Play Store, and apps in Misc move to the folder found.
      */
     var autoFile by mutableStateOf(true)
@@ -164,8 +164,15 @@ object Phone {
     /** Apps in a row of the Kue card before the next row starts (each row swipes sideways). */
     var cardPerRow by mutableIntStateOf(8)
         private set
-    /** How many of the most used apps and folders go first in the Kue card's rows (0: none, kept as placed). */
-    var cardMostUsed by mutableIntStateOf(4)
+    /** How the Kue card's rows are sorted ([CardRows]); the most used first to start (Kevin, 16 December 2026). */
+    var cardOrder by mutableIntStateOf(CardRows.MOST_USED)
+        private set
+    /** Folders in the card's first row and single apps in the second, instead of shared out. */
+    var cardFoldersAbove by mutableStateOf(false)
+        private set
+    /** Every app KuePhone has already put in its place, by key, so one put on while KuePhone wasn't running is still
+     * found and dealt with. Null until the first time. */
+    var knownApps: Set<String>? = null
         private set
     /** The "Most used" folder first in the card's apps (Kevin, 16 December 2026), filled by KuePhone itself. */
     var mostUsedFolder by mutableStateOf(true)
@@ -377,7 +384,9 @@ object Phone {
         cardHourDetail = p.getBoolean("cardHourDetail", false)
         cardDays = p.getBoolean("cardDays", false)
         cardPerRow = p.getInt("cardPerRow", 8).coerceIn(4, 12)
-        cardMostUsed = p.getInt("cardMostUsed", 4).coerceIn(0, 8)
+        cardOrder = p.getInt("cardOrder", CardRows.MOST_USED).coerceIn(0, CardRows.OWN)
+        cardFoldersAbove = p.getBoolean("cardFoldersAbove", false)
+        knownApps = p.getStringSet("knownApps", null)?.toSet()
         mostUsedFolder = p.getBoolean("mostUsedFolder", true)
         cardStatus = p.getBoolean("cardStatus", true)
         hiddenCalendars = p.getStringSet("hiddenCalendars", emptySet())!!.toSet()
@@ -520,7 +529,9 @@ object Phone {
     }
     fun chooseSearchAtBottom(on: Boolean) { searchAtBottom = on; save { putBoolean("searchAtBottom", on) } }
     fun chooseCardPerRow(n: Int) { cardPerRow = n.coerceIn(4, 12); save { putInt("cardPerRow", cardPerRow) } }
-    fun chooseCardMostUsed(n: Int) { cardMostUsed = n.coerceIn(0, 8); save { putInt("cardMostUsed", cardMostUsed) } }
+    fun chooseCardOrder(n: Int) { cardOrder = n.coerceIn(0, CardRows.OWN); save { putInt("cardOrder", cardOrder) } }
+    fun chooseCardFoldersAbove(on: Boolean) { cardFoldersAbove = on; save { putBoolean("cardFoldersAbove", on) } }
+    fun knowApps(keys: Set<String>) { knownApps = keys; save { putStringSet("knownApps", keys) } }
     /** Picks or drops one reading in the health square; it holds four, so a fifth is refused with a short line. */
     fun chooseHealth(key: String, on: Boolean) {
         if (on && key !in cardHealth && cardHealth.size >= 4) { Ui.say("The square holds four: switch one off first"); return }

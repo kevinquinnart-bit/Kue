@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import java.time.Duration
 
 /**
- * KuePhone drawn on a stand-in phone, so a crash at start shows its real cause in the build (v2, 12 December 2026:
+ * KuePhone drawn on a stand-in phone, so a crash at start shows its real cause in the build (v3, 16 December 2026: the rows in every order; v2, 12 December 2026:
  * Kevin's phone said "KuePhone keeps stopping"; v2: the Simple profile's card too and KuePhone's own report can't be opened while it does).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -53,6 +53,27 @@ class StartTest {
         activity.setContent { Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { KueCard.Card(fill = true) } }
         settle()
         assertTrue("the card was never laid out", drawn)
+    }
+
+    /** The rows in every order, one row and two, with an app that has its own icon and is in a folder too. */
+    @Test
+    fun kueCardDrawsItsRowsInEveryOrder() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        Phone.init(activity)
+        Phone.chooseCardApps(true)
+        val folders = (1..14).map { FolderItem("f$it", "Folder $it", listOf("a$it", "b$it")) }
+        Store.update { l -> l.copy(home = folders + AppItem("a1") + AppItem("z"), cardItems = folders.map { it.id } + "app:a1" + "app:z") }
+        Phone.opened("a9")
+        activity.setContent { Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { KueCard.Card(fill = true) } }
+        for (rows in 1..2) for (order in CardRows.NAMES.indices) for (above in listOf(false, true)) {
+            Phone.chooseCardAppRows(rows)
+            Phone.chooseCardOrder(order)
+            Phone.chooseCardFoldersAbove(above)
+            settle()
+            assertTrue("the card was never laid out", drawn)
+            assertTrue("rows $rows, order $order", KueCard.shownRows.size == rows && KueCard.shownRows.flatten().size == 16)
+            if (order == CardRows.MOST_USED) assertTrue("the most used folder is first", KueCard.shownRows[0][0] == "f9")
+        }
     }
 
     /** The Simple profile's card: the clock alone, big, and quick dial. */

@@ -37,13 +37,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v21, 12 December 2026: picking quick-dial contacts; v20, 12 December 2026: a fresh crash shown on screen first; v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v22, 16 December 2026: a new app gets its own icon and goes in its folder, every app in a folder; v21, 12 December 2026: picking quick-dial contacts; v20, 12 December 2026: a fresh crash shown on screen first; v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -147,38 +148,14 @@ class MainActivity : ComponentActivity() {
                 val left = l.keys().filterNot { k -> k.startsWith("$packageName/") && (if (own) !k.contains('@') else k.endsWith("@$serial")) }
                 l.prune(left.toSet())
             }
+            // Put on again later, it is a new app again.
+            Phone.knownApps?.let { known -> Phone.knowApps(known.filterNot { k -> k.startsWith("$packageName/") && (if (own) !k.contains('@') else k.endsWith("@$serial")) }.toSet()) }
             reload()
         }
 
         override fun onPackageAdded(packageName: String, user: UserHandle) {
             Apps.forget(packageName)
-            reload {
-                // A new app nothing else places is looked up first, so the folder suggested for it is right.
-                val f = Apps.facts().firstOrNull { it.pkg == packageName }
-                if (Phone.lookUp && f != null && Categories.folderOf(f) == Categories.MISC) StoreLookup.look(this@MainActivity, listOf(packageName))
-                // Smart Folders take a new app of their kind first (Kevin's launcher blueprint).
-                if (user == Process.myUserHandle()) {
-                    val fresh = Apps.facts().filter { it.pkg == packageName }.map { it.key to Categories.folderOf(it) }
-                    if (Phone.autoFile && fresh.isNotEmpty()) Store.update { it.fillSmart(fresh) }
-                }
-                if (Phone.newAppsHome && user == Process.myUserHandle()) {
-                    Apps.all.firstOrNull { it.pkg == packageName && !it.otherProfile }?.let { e ->
-                        Store.update { KueCard.addNew(it, e.key) }
-                        Report.note("new app " + packageName + ": " + KueCard.whereIs(e.key))
-                        // Kevin, 10 December 2026: "Upon installation of new app give the category and have the user accept
-                        // it change. Where it should be filed". Several at once wait their turn.
-                        // Straight into the folder it fits (whole-app switch, on to start; Kevin, 12 December 2026), unless
-                        // it fits nowhere. Otherwise, if chosen, asked: at once if KuePhone shows, else when it comes back.
-                        val kind = More.suggestedFolder(e.key)
-                        if (Phone.autoFile && !Phone.layoutLocked) {
-                            if (kind != null && kind != Categories.MISC) More.fileInto(e.key, kind, kind)
-                        } else if (Phone.askNewApps && !Phone.layoutLocked) {
-                            if (e.key !in Nav.toFile) Nav.toFile = Nav.toFile + e.key
-                            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) Nav.askToFile()
-                        }
-                    }
-                }
-            }
+            reload { settleApps(packageName) }
         }
 
         override fun onPackageChanged(packageName: String, user: UserHandle) {
@@ -188,6 +165,8 @@ class MainActivity : ComponentActivity() {
                 if (user == Process.myUserHandle()) Store.update { l ->
                     l.prune(l.keys().filterNot { k -> k.startsWith("$packageName/") && !k.contains('@') && k !in Apps.byKey }.toSet())
                 }
+                // Its new opening screen goes back in the app's folder.
+                settleApps()
             }
         }
 
@@ -276,6 +255,8 @@ class MainActivity : ComponentActivity() {
         Host.backup = { saveBackup.launch("KuePhone backup " + SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.UK).format(Date()) + ".json") }
         Host.restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }
         Host.sortApps = { sortApps() }
+        Host.fileAll = { lifecycleScope.launch { settling.withLock { fileUnfiled(Apps.facts(), say = true) }; if (Phone.lookUp) StoreLookup.sortMisc(this@MainActivity, say = false) } }
+        Host.settleApps = { lifecycleScope.launch { settleApps() } }
         Host.askCalendar = { askCalendar.launch(Manifest.permission.READ_CALENDAR) }
         Host.ask = { p -> runCatching { askOne.launch(p) } }
         Host.askSteps = { runCatching { askSteps.launch(Health.permissions) }.onFailure { Steps.open(this) } }
@@ -316,6 +297,7 @@ class MainActivity : ComponentActivity() {
             Apps.load(this@MainActivity)
             starterLayout()
             tidyFolders()
+            settleApps()
             // Apps the sort leaves in Misc looked up on the Play Store, then moved into their folders (Kevin, 11 December
             // 2026: "do a thorough job"). Each app is looked up once; later starts only ask about new ones.
             if (Phone.lookUp) StoreLookup.sortMisc(this@MainActivity, say = true)
@@ -393,6 +375,56 @@ class MainActivity : ComponentActivity() {
             Apps.load(this@MainActivity)
             then()
         }
+    }
+
+    /** So two looks for new apps never overlap. */
+    private val settling = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * New apps put in their place (Kevin, 16 December 2026: "Newly installed app should install to phone page by default
+     * with switch off settings. Also all newly installed apps should be put into their correct folder as well ... All apps
+     * on the phone should be installed in one folder or another"): each gets its own icon on the home page and goes in its
+     * folder, each its own switch in Settings. Every app already dealt with is remembered, so one put on while KuePhone
+     * wasn't running is found at the next start. The first time, every app in no folder is filed, and the new ones not
+     * opened yet get their icons.
+     *
+     * This is the first profile's home screen's work. While another profile shows, only [added], the app just put on, goes
+     * on it, as before; the first profile catches up when it is back.
+     */
+    private suspend fun settleApps(added: String? = null): Unit = settling.withLock {
+        if (!Apps.loaded || Apps.all.isEmpty()) return@withLock
+        val first = Phone.profiles.isEmpty() || Phone.profiles.first().name == Phone.activeProfile
+        val known = Phone.knownApps
+        val plan = NewApps.plan(Apps.all.map { NewApps.App(it.key, it.pkg, it.otherProfile, Phone.isNew(it)) }, known, first, added)
+        if (first && (known == null || plan.fresh.isNotEmpty())) Phone.knowApps(known.orEmpty() + Apps.all.map { it.key })
+        if (plan.fresh.isEmpty() && !plan.everything) return@withLock
+        val icons = if (!Phone.newAppsHome) emptyList() else plan.icons.filter { it !in Phone.hidden }.mapNotNull { Apps.byKey[it] }
+        if (icons.isNotEmpty()) Store.update { l -> icons.fold(l) { acc, e -> KueCard.addNew(acc, e.key) } }
+        for (e in icons) Report.note("new app " + e.pkg + ": " + KueCard.whereIs(e.key))
+        if (Phone.autoFile) {
+            val keys = plan.fresh.toSet()
+            val sweep = plan.everything
+            fileUnfiled(if (sweep) Apps.facts() else Apps.facts().filter { it.key in keys }, say = sweep)
+            // One nothing here places is in Misc for now; its Play Store page is looked up and it moves to the right folder.
+            // Filed first, so it has a folder even if the look-up can't finish.
+            if (!sweep && Phone.lookUp && keys.any { Store.layout.folderOf(it)?.name?.trim().equals(Categories.MISC, true) }) StoreLookup.sortMisc(this@MainActivity, say = false)
+            if (!sweep && icons.isNotEmpty()) Ui.say(
+                if (icons.size == 1) icons[0].label + " is on your home screen" + (Store.layout.folderOf(icons[0].key)?.let { " and in " + it.name } ?: "")
+                else icons.size.toString() + " new apps are on your home screen and in their folders",
+            )
+        } else if (Phone.askNewApps && !Phone.layoutLocked && known != null) {
+            val ask = plan.icons.filter { it !in Phone.hidden }
+            Nav.toFile = (Nav.toFile + ask).distinct()
+            if (ask.isNotEmpty() && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) Nav.askToFile()
+        }
+    }
+
+    /** Each of [facts] in no folder goes into the one it fits; nothing already on the home screen moves. */
+    private fun fileUnfiled(facts: List<Categories.Facts>, say: Boolean) {
+        val moves = Categories.unfiled(Store.layout, facts)
+        if (moves.isNotEmpty()) Store.update { Categories.refile(it, moves, KueCard.holdsApps(it)) { Store.newId() } }
+        Report.note("filed " + moves.size + " apps that were in no folder" + (if (moves.isEmpty()) "" else ": " + moves.take(40).joinToString(", ") { (k, kind) -> (Apps.byKey[k]?.label ?: k) + " in " + kind }))
+        if (say) Ui.say(if (moves.isEmpty()) "Every app is in a folder" else moves.size.toString() + (if (moves.size == 1) " app" else " apps") + " put into folders. Every app is in one now.")
     }
 
     /** The status bar shown or hidden (a swipe down from the top brings it back for a moment), and turning with the phone. */

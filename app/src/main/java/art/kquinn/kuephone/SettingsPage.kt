@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v32, 14 December 2026: the Kue card's note says what it shows now; v31, 13 December 2026: where today's steps came from; v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v33, 16 December 2026: the order of the card's rows, every app in a folder; v32, 14 December 2026: the Kue card's note says what it shows now; v31, 13 December 2026: where today's steps came from; v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -56,6 +56,8 @@ object SettingsPage {
         KueSettings.Place("app", "KuePhone", "Gestures", "Keyboard with All apps"),
         KueSettings.Place("app", "KuePhone", "All apps", "New apps on the home screen"),
         KueSettings.Place("app", "KuePhone", "All apps", "Hidden apps"),
+        KueSettings.Place("app", "KuePhone", "All apps", "Every app in a folder"),
+        KueSettings.Place("app", "KuePhone", "Kue card", "Sort the rows"),
         KueSettings.Place("app", "KuePhone", "Notification dots", "Notification dots"),
         KueSettings.Place("look", "Look and feel", null, "Text size"),
         KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
@@ -179,14 +181,19 @@ object SettingsPage {
                         KueSettings.Toggle("Apps in the card", "Your apps and folders in rows inside the card, each row swiping sideways; the card runs the full page.", Phone.cardApps, look) { on ->
                             Phone.chooseCardApps(on)
                             if (on) KueCard.fillPending = true
-                            else Store.update { l -> l.copy(cardItems = emptyList()).sizeWidget(KueCard.ID, KueCard.FULL_DP, 100) }
+                            else Store.update { l -> l.copy(cardItems = emptyList(), cardSplit = -1).sizeWidget(KueCard.ID, KueCard.FULL_DP, 100) }
                         }
                         if (Phone.cardApps) {
                             KueSettings.Stepper("Rows of apps", Phone.cardAppRows, 1, 2, look) { Phone.chooseCardAppRows(it) }
                             // Five across like the dock, at the dock's size (12 December 2026): the card's own count and size switches
                             // are gone.
                             KueSettings.Toggle("Most used folder", "First in the card: the 12 apps you open most, kept up to date by itself.", Phone.mostUsedFolder, look) { Phone.chooseMostUsedFolder(it) }
-                            KueSettings.Stepper("Most used first (0 = off)", Phone.cardMostUsed, 0, 8, look) { Phone.chooseCardMostUsed(it) }
+                            // Kevin, 16 December 2026: "Perhaps add a few auto sort row selections", most used first to start.
+                            KueSettings.Choices("Sort the rows", CardRows.NAMES, Phone.cardOrder, look) { Phone.chooseCardOrder(it) }
+                            if (Phone.cardAppRows > 1 && Phone.cardOrder != CardRows.OWN) {
+                                KueSettings.Toggle("Folders above, apps below", "Folders in the first row and single apps in the second. Off: shared over both.", Phone.cardFoldersAbove, look) { Phone.chooseCardFoldersAbove(it) }
+                            }
+                            KueSettings.Note("Each row takes as many as you like; swipe it sideways. Drag one by hand and the rows keep your own order: drop it between two to add it to that row, or on the middle of one to swap them.", look)
                         }
                         // Which calendars the card reads: every active one Android holds, from every account on the phone.
                         Feed.CalendarChoices(look)
@@ -258,10 +265,10 @@ object SettingsPage {
                     }
                     val hidden = Phone.hidden.mapNotNull { Apps.byKey[it] }
                     KueSettings.Section("All apps", sectionOpen("app|All apps"), look, { flip("app|All apps") }, note = if (hidden.isEmpty()) "" else hidden.size.toString() + " hidden") {
-                        KueSettings.Toggle("New apps on the home screen", "A new app goes on the home screen as well as All apps.", Phone.newAppsHome, look) { Phone.chooseNewAppsHome(it) }
+                        KueSettings.Toggle("New apps on the home screen", "A new app gets its own icon on the home screen, as well as being in its folder.", Phone.newAppsHome, look) { Phone.chooseNewAppsHome(it) }
                         // Whole-app rules, on to start (Kevin, 12 December 2026).
-                        if (Phone.newAppsHome) KueSettings.Toggle("New apps into their folders", "Every new app goes straight into the folder it fits.", Phone.autoFile, look) { Phone.chooseAutoFile(it) }
-                        if (Phone.newAppsHome && !Phone.autoFile) KueSettings.Toggle("Ask where new apps go", "Each new app asks which folder.", Phone.askNewApps, look) { Phone.chooseAskNewApps(it) }
+                        KueSettings.Toggle("Every app in a folder", "Each app goes in the folder it fits, new ones too. Hold an app to see or change its folder.", Phone.autoFile, look) { Phone.chooseAutoFile(it); if (it) Host.fileAll() }
+                        if (!Phone.autoFile) KueSettings.Toggle("Ask where new apps go", "Each new app asks which folder.", Phone.askNewApps, look) { Phone.chooseAskNewApps(it) }
                         KueSettings.Toggle("Look up apps it can't place", "Checks the Play Store for what an app is, then moves it out of Misc.", Phone.lookUp, look) { Phone.chooseLookUp(it) }
                         KueSettings.Choices("Order", listOf("A to Z", "By kind"), Phone.drawerMode, look) { Phone.chooseDrawerMode(it) }
                         KueSettings.Choices("Layout", listOf("Grid", "List"), Phone.drawerLayout, look) { Phone.chooseDrawerLayout(it) }

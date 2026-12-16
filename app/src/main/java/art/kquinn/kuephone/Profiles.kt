@@ -6,7 +6,7 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
- * Profiles (v2, 12 December 2026: the ready-made Simple profile; v1, 10 December 2026, from Kevin's launcher blueprint: "separate Home, Work, Travel, Gaming and other
+ * Profiles (v3, 16 December 2026: new apps caught up with when the first profile is back; v2, 12 December 2026: the ready-made Simple profile; v1, 10 December 2026, from Kevin's launcher blueprint: "separate Home, Work, Travel, Gaming and other
  * home-screen profiles" and "automatic switching by time"). Each profile is its own home screen: apps, folders, pages,
  * widgets and dock. One is showing; the others are kept. A profile can have a time ("Work 9:00 to 17:30 on weekdays")
  * and is switched to by itself in that time, checked each time KuePhone comes to the front (no background job eating
@@ -85,6 +85,7 @@ object Profiles {
         Report.note("profile: $name" + if (why.isNotEmpty()) " ($why)" else " (by hand)")
         Nav.home()
         Ui.say("$name profile")
+        Host.settleApps()
     }
 
     /** A new profile, starting with the apps, folders, pages and dock of the home screen showing now. */

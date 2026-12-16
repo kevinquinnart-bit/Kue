@@ -88,7 +88,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v62, 16 December 2026, 02:43, to Kevin's two pictures: each health reading in its own pill; Search, Camera
+ * The Kue card (v63, 16 December 2026, 22:45: the rows sort themselves, the most used first to start, and each holds any
+ * number; a new app has its own icon first in the last row until it is opened; v62, 16 December 2026, 02:43, to Kevin's two pictures: each health reading in its own pill; Search, Camera
  * and Settings in one bar with lines between; v61, 16 December 2026: the weather on its own at the top; the time, date, health and diary together in one
  * panel under it; a Most used folder first in the apps; v60, 14 December 2026, 01:01: health numbers turn amber or red outside normal ranges, steps yellow at
  * the goal; v59, 14 December 2026, 00:43: Settings offers the phone's settings and KuePhone's; v58, 14 December 2026, 00:04: the solid trainer for steps; v57, 13 December 2026, 23:44: a tilted trainer for steps, drawn from Kevin's picture; v56, 13 December 2026, 18:56: more room above each row of apps for the badges; v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
@@ -146,13 +147,22 @@ object KueCard {
     /**
      * A new app or shortcut on the home screen (installed, or sent by Chrome's "Add to home screen" or "Install app"):
      * into the Kue card's rows when the card holds apps, so it is on page 1 where it is seen (Kevin, 10 December 2026:
-     * "the install app and shortcut from web goes to the phone launcher"); else the first free place.
+     * "the install app and shortcut from web goes to the phone launcher"); else the first free place. One in a folder
+     * stays in it too. First in the second row, where it is seen; rows that sort themselves show it there anyway.
      */
     fun addNew(l: Layout, key: String): Layout {
-        if (l.contains(key)) return l
+        if (l.hasIcon(key)) return l
         val item = AppItem(key)
-        return if (Phone.cardApps && l.widgets.any { it.widgetId == ID && it.page >= 0 }) l.intoCard(item.id, item) else l.addApp(key)
+        if (!holdsApps(l)) return l.addApp(key)
+        return l.intoCard(item.id, item, before = l.cardItems.getOrNull(l.cardSplit.coerceAtLeast(0)))
     }
+
+    /** Whether the card is on a home page with apps in it. */
+    fun holdsApps(l: Layout = Store.layout): Boolean = Phone.cardApps && l.widgets.any { it.widgetId == ID && it.page >= 0 }
+
+    /** The card's rows as they show now, by id: what "My own order" starts from when something is moved by hand. */
+    var shownRows: List<List<String>> = emptyList()
+        private set
 
     /** Where the app or shortcut [key] ended up, in words, for the notice and the report. */
     fun whereIs(key: String): String {
@@ -849,13 +859,6 @@ object KueCard {
     private fun AppRows(modifier: Modifier, fill: Boolean = false) {
         val layout = Store.layout
         val placed = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
-        // The most used first (Kevin, 11 December 2026: "setting to show 4 most used 1st"); a folder counts its apps'
-        // opens. Only the order shown: the rest stay as placed, and nothing moves underneath.
-        val items = if (Phone.cardMostUsed <= 0) placed else {
-            fun uses(i: Item) = i.keysIn().sumOf { Phone.usesOf(it) }
-            val top = placed.filter { uses(it) > 0 }.sortedByDescending { uses(it) }.take(Phone.cardMostUsed)
-            top + placed.filter { it !in top }
-        }
         val chosen = iconDp
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val rowWidth = maxWidth
@@ -869,12 +872,10 @@ object KueCard {
         ) {
             // Shown once there is something to put in it.
             val mostUsed = Phone.mostUsedFolder && Phone.mostUsed(1).isNotEmpty()
-            if (items.isEmpty() && !mostUsed) {
+            if (placed.isEmpty() && !mostUsed) {
                 Words("Hold an app or folder and tap Into the card to put it here.", 12, K.Soft, modifier = Modifier.padding(8.dp))
                 return@Column
             }
-            // Each row takes up to "apps in a row" (8 to start; Kevin, 10 December 2026: "allow up to 7/8, lateral scroll"),
-            // then the next row; with more apps than the rows hold at that, the rows share them out.
             // While the player strip shows under the pages, the card running its page has one long row holding every
             // app and folder, swiped sideways, so nothing above it is squashed (Kevin, 11 December 2026: "with mini player
             // on just one long row"). The second row comes back when the strip goes.
@@ -884,15 +885,19 @@ object KueCard {
             // placements"); more in a row swipe along.
             // The Most used folder takes the first place of the first row; the rest follow on as placed.
             val extra = if (mostUsed) 1 else 0
-            val total = items.size + extra
-            val per = if (most == 1) total else maxOf(5, (total + most - 1) / most)
-            val rows = ((total + per - 1) / per).coerceIn(1, most)
+            // Any number in each row, sorted as chosen in Settings (Kevin, 16 December 2026, 22:45). Worked out again when
+            // home is come back to, not while an app is being opened, so nothing jumps under the finger.
+            val rows = remember(placed, Phone.cardOrder, Phone.cardFoldersAbove, most, extra, layout.cardSplit, Nav.resumes, Apps.all, Phone.hidden) {
+                CardRows.arrange(placed, Phone.cardOrder, Phone.cardFoldersAbove, most, extra, layout.cardSplit, rowFacts())
+            }
+            androidx.compose.runtime.SideEffect { shownRows = rows.map { r -> r.map { it.id } } }
             // Icons always at the size chosen; the rows keep their own height and the card's top part gives way.
             val icon = chosen
-            for (r in 0 until rows) {
+            for (r in rows.indices) {
                 val lead = if (r == 0) extra else 0
-                val row = if (r == 0) items.take(per - extra) else items.drop(r * per - extra).take(per)
-                if (row.isEmpty() && lead == 0) continue
+                val row = rows[r]
+                // An empty row shows only while something is dragged, so it can be dropped in.
+                if (row.isEmpty() && lead == 0 && Drags.now == null) continue
                 // A sideways swipe stays in its row: what the row doesn't use isn't passed on to the pages, so only a
                 // deliberate swipe outside the rows turns the page (Kevin: "half moves to the next screen").
                 // Back to the start after KuePhone is left and come back to, or its page is swiped away and back (Kevin,
@@ -903,6 +908,7 @@ object KueCard {
                 // let go first or last (Kevin, 12 December 2026, 23:38: "dragging the folder should also move the row to
                 // allow 1st or last drop").
                 var rowArea by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+                androidx.compose.runtime.DisposableEffect(r) { onDispose { Drags.cardRows.remove(r) } }
                 val dragging = Drags.now != null
                 val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.toPx() }
                 LaunchedEffect(dragging) {
@@ -920,8 +926,9 @@ object KueCard {
                 val oneLine = Phone.labelSp * 1.45f * androidx.compose.ui.platform.LocalDensity.current.fontScale
                 // The row's ends fade out where more of it is off to that side (Kevin, 12 December 2026, 23:15: "give edge fade").
                 androidx.compose.foundation.lazy.LazyRow(
-                    Modifier.fillMaxWidth().nestedScroll(keepSideways)
-                        .onGloballyPositioned { rowArea = it.boundsInRoot() }
+                    Modifier.fillMaxWidth().then(if (row.isEmpty() && lead == 0) Modifier.height((icon + 24f + oneLine).dp).border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier)
+                        .nestedScroll(keepSideways)
+                        .onGloballyPositioned { rowArea = it.boundsInRoot(); Drags.cardRows[r] = rowArea }
                         .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()
@@ -956,6 +963,18 @@ object KueCard {
             }
         }
         }
+    }
+
+    /** What the rows are sorted by: how often, how lately, when put on, and the name. */
+    private fun rowFacts(): CardRows.Facts {
+        val lately = Phone.recent().withIndex().associate { (i, k) -> k to i }
+        return CardRows.Facts(
+            uses = { i -> i.keysIn().sumOf { Phone.usesOf(it) } },
+            recent = { i -> i.keysIn().minOfOrNull { lately[it] ?: Int.MAX_VALUE } ?: Int.MAX_VALUE },
+            installed = { i -> i.keysIn().maxOfOrNull { Apps.byKey[it]?.installedAt ?: 0L } ?: 0L },
+            label = { i -> if (i is FolderItem) i.name else Apps.labelOf((i as AppItem).key) },
+            fresh = { i -> i is AppItem && Apps.byKey[i.key]?.let { Phone.isNew(it) } == true },
+        )
     }
 
     /** Battery level (per cent) and whether it is charging. */
