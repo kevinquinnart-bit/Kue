@@ -77,6 +77,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.positionChange
@@ -2728,6 +2729,22 @@ object Ui {
         }
     }
 
+    private val deleteWork = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+
+    /**
+     * Which file a delete is about, in full (Kevin, 16 December 2026, marked on the box: "make better ID of file"): the
+     * album, its length, the file's own name, what kind and size it is, and the folder it is in on the Drive.
+     */
+    private fun fileFacts(t: Track): List<Pair<String, String>> = buildList {
+        add("File" to t.fileName)
+        if (t.album.isNotBlank()) add("Album" to t.album + if (t.year > 0) " (" + t.year + ")" else "")
+        if (t.durationMs > 0) add("Length" to Library.clock(t.durationMs))
+        fileWords(t).takeIf { it.isNotBlank() }?.let { add("Type" to it) }
+        Scanner.data.folders.firstOrNull { it.id == t.folderId }?.let { add("Folder" to it.name) }
+        val twins = Scanner.data.tracks.count { it.id != t.id && it.title.equals(t.title, ignoreCase = true) && it.artist.equals(t.artist, ignoreCase = true) }
+        if (twins > 0) add("Copies" to if (twins == 1) "You have 1 other file of this song" else "You have $twins other files of this song")
+    }
+
     /**
      * Deletes songs' files: one song, or every song on an album (Kevin, 29 November 2026: "put in Delete file" on the
      * album menu). Asked first. Each file goes to the Drive's bin (kept 30 days there) and leaves KueSounds.
@@ -2735,7 +2752,9 @@ object Ui {
     @Composable
     internal fun DeleteFiles(songs: List<Track>, name: String, onClose: () -> Unit) {
         val context = LocalContext.current
-        val scope = rememberCoroutineScope()
+        // Carries on to the end whatever happens to the page behind: the box used to be taken off the screen as the song
+        // left the library, which stopped it half way, before it could say "Deleted" and close (16 December 2026).
+        val scope = deleteWork
         var busy by remember { mutableStateOf(false) }
         var done by remember { mutableIntStateOf(0) }
         var saying by remember { mutableStateOf("") }
@@ -2770,6 +2789,8 @@ object Ui {
                                 Scanner.removeTracks(gone)
                             }
                         }
+                        // Out of what is lined up too; the one playing gives way to the next.
+                        if (gone.isNotEmpty()) Playing.dropSongs(gone)
                         busy = false
                         val f = failed
                         if (f == null) {
@@ -2795,12 +2816,22 @@ object Ui {
                     with(Motion) { Modifier.arriving(2, since) }.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(K.Raised).padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Cover(first?.let { Scanner.artForTrack(it) ?: Scanner.singleArtFor(it) }, Modifier.size(48.dp), corner = 8.dp, glyphSize = 22.dp)
-                    Spacer(Modifier.width(12.dp))
+                    Cover(first?.let { Scanner.coverOf(it) }, Modifier.size(72.dp), corner = 10.dp, glyphSize = 30.dp)
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Words(name, 16, bold = true, lines = 2)
                         Words(if (many) count(songs.size, "song") else first?.artist.orEmpty(), 13, K.Soft, lines = 1)
                     }
+                }
+                // The very file: its name, album, length, type and folder; for several, their file names.
+                if (!many && first != null) Column(with(Motion) { Modifier.arriving(3, since) }.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for ((label, value) in remember(first.id) { fileFacts(first) }) Row {
+                        Words(label, 14, K.Soft, modifier = Modifier.width(72.dp))
+                        Words(value, 14, modifier = Modifier.weight(1f))
+                    }
+                } else if (many) Column(with(Motion) { Modifier.arriving(3, since) }.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (t in songs.take(8)) Words(t.fileName, 13)
+                    if (songs.size > 8) Words("and " + (songs.size - 8) + " more", 13, K.Soft)
                 }
                 Words(
                     "It goes to your Google Drive bin. You can get " + (if (many) "them" else "it") + " back from there for 30 days.",
@@ -3880,7 +3911,7 @@ object Ui {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
-                val art = Playing.artwork
+                val art = Playing.cover
                 if (art != null) AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 else Sign(Glyph.NOTE, 22.dp, K.Soft)
             }
@@ -3929,9 +3960,44 @@ object Ui {
         var saidCount by remember { mutableStateOf(0) }
         val say = { text: String -> said = text; saidCount++ }
         LaunchedEffect(saidCount) { if (said.isNotEmpty()) { delay(2_000); said = "" } }
+        // The song whose full Song info was opened from the back of its cover.
+        var aboutSong by remember { mutableStateOf<Track?>(null) }
         val scope = rememberCoroutineScope()
         // Pull down anywhere to close the player back to the mini player (Kevin, 26 November 2026).
         var pull by remember { mutableFloatStateOf(0f) }
+        // The song playing, as the library has it now.
+        val songHere = remember(Playing.currentId, Scanner.data) { Scanner.data.tracks.firstOrNull { it.id == Playing.currentId } }
+        // Swipe left for the next song, right for the one before, anywhere above the slider (Kevin, 16 December 2026,
+        // marked twice: "make easier to swipe"). Before, only the cover took the swipe, it had to go nearly a quarter of
+        // the cover's width, and a quick flick didn't count. Now a short drag or a flick does it: the cover and the name
+        // leave the way they were pushed and the next song's come in from the other side.
+        val swipes = !Playing.isRadio && !Playing.isPodcast && !Playing.isBook && !Playing.isRelax
+        val slide = remember { androidx.compose.animation.core.Animatable(0f) }
+        val stillSwipe = Motion.still()
+        var pageWide by remember { mutableFloatStateOf(1f) }
+        var pageTop by remember { mutableFloatStateOf(0f) }
+        var sliderTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+        var turning by remember { mutableStateOf(false) }
+        val turnTo: (Int) -> Unit = turn@{ way ->
+            if (turning) return@turn
+            if (if (way > 0) !Playing.hasNext else !Playing.hasPrevious) {
+                say(if (way > 0) "That's the last one lined up" else "That's the first one")
+                scope.launch { slide.animateTo(0f) }
+                return@turn
+            }
+            turning = true
+            scope.launch {
+                try {
+                    if (!stillSwipe) slide.animateTo(-way * pageWide, androidx.compose.animation.core.tween(130))
+                    val was = Playing.currentId
+                    if (way > 0) Playing.next() else Playing.previousSong()
+                    // The next song's cover and name are there before they slide in.
+                    kotlinx.coroutines.withTimeoutOrNull(600) { while (Playing.currentId == was) delay(16) }
+                    slide.snapTo(if (stillSwipe) 0f else way * pageWide)
+                } finally { turning = false }
+                slide.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f))
+            }
+        }
         Box(
             // The pull is read before the page moves, so the page following the finger doesn't cancel the pull out
             // (Kevin, 29 November 2026: "pull down to minimise to bottom mini player" did nothing).
@@ -3941,7 +4007,36 @@ object Ui {
                     onDragEnd = { if (pull > size.height * 0.15f) close() else pull = 0f },
                     onDragCancel = { pull = 0f },
                 ) { change, dy -> change.consume(); pull = (pull + dy).coerceAtLeast(0f) }
-            }.graphicsLayer { translationY = pull.coerceAtLeast(0f) },
+            }.pointerInput(swipes) {
+                if (!swipes) return@pointerInput
+                val far = 28.dp.toPx()
+                val flick = 350.dp.toPx()
+                val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                var mine = false
+                detectHorizontalDragGestures(
+                    // Below the slider a sideways drag is left alone: the slider and the buttons are there.
+                    onDragStart = { at -> mine = !turning && at.y + pageTop < sliderTop; speed.resetTracking() },
+                    onDragEnd = {
+                        if (mine) {
+                            val v = speed.calculateVelocity().x
+                            val x = slide.value
+                            when {
+                                x < 0 && (x < -far || v < -flick) && v < flick -> turnTo(1)
+                                x > 0 && (x > far || v > flick) && v > -flick -> turnTo(-1)
+                                else -> scope.launch { slide.animateTo(0f) }
+                            }
+                        }
+                    },
+                    onDragCancel = { if (mine) scope.launch { slide.animateTo(0f) } },
+                ) { change, dx ->
+                    change.consume()
+                    if (mine && !turning) {
+                        speed.addPosition(change.uptimeMillis, change.position)
+                        scope.launch { slide.snapTo(slide.value + dx) }
+                    }
+                }
+            }.onGloballyPositioned { pageWide = it.size.width.toFloat(); pageTop = it.positionInRoot().y }
+                .graphicsLayer { translationY = pull.coerceAtLeast(0f) },
         ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // A handle in place of the close and stop buttons (Kevin, 5 December 2026, marked screenshot: "pull down to
@@ -3975,7 +4070,10 @@ object Ui {
             // behind the words at the top instead, stretched and darkened, as on the cards at the top of Home. Worked out
             // each time the screen is laid out, from the room left once the words are in: an earlier try remembered the
             // answer and lost it when the episode moved on, so the cover stayed missing on Kevin's phone (build 355).
-            val artNow = Playing.artwork
+            val artNow = Playing.cover
+            // Tapped, the cover turns over for what is known about the song (Kevin, 16 December 2026, the cover and name
+            // ringed: "provide info on tap, give motion effect"); a new song comes face up.
+            var over by remember(Playing.currentId) { mutableStateOf(false) }
             val canGoBehind = artNow != null && !(PlayPrefs.lyricsOnCover && !Playing.isRadio && !Playing.isPodcast && !Playing.isBook && !Playing.isRelax)
             androidx.compose.ui.layout.Layout(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -4005,42 +4103,30 @@ object Ui {
             // or right on it changes song.
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 val side = if (maxWidth < maxHeight) maxWidth else maxHeight
-                val slide = remember { androidx.compose.animation.core.Animatable(0f) }
-                val swipes = !Playing.isRadio && !Playing.isPodcast && !Playing.isBook && !Playing.isRelax
                 // Karaoke takes the whole space, not just the square, so the words are big enough to read (Kevin, 26 Nov).
                 @Suppress("UNUSED_VARIABLE") val seenKaraokeSize = PlayPrefs.changes
                 val karaoke = PlayPrefs.lyricsOnCover && swipes
+                val turn by androidx.compose.animation.core.animateFloatAsState(
+                    if (over && !karaoke) 180f else 0f,
+                    if (stillSwipe) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(500, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "cover turns",
+                )
+                val back = turn > 90f
                 Box(
                     (if (karaoke) Modifier.fillMaxSize() else Modifier.size(side))
-                        // The swipe is read before the cover moves, so the cover following the finger doesn't cancel it.
-                        .then(
-                            if (!swipes) Modifier else Modifier.pointerInput(Unit) {
-                                val far = size.width * 0.22f
-                                detectHorizontalDragGestures(
-                                    onDragEnd = {
-                                        val x = slide.value
-                                        if (x < -far) Playing.next() else if (x > far) Playing.previous()
-                                        scope.launch { slide.animateTo(0f) }
-                                    },
-                                    onDragCancel = { scope.launch { slide.animateTo(0f) } },
-                                ) { change, dx ->
-                                    change.consume()
-                                    scope.launch { slide.snapTo(slide.value + dx) }
-                                }
-                            },
-                        )
                         // The cover grows into place as Now Playing opens (motion library, Kevin 2 December 2026).
                         .then(with(Motion) { Modifier.growIn() })
-                        .graphicsLayer { translationX = slide.value; alpha = 1f - (kotlin.math.abs(slide.value) / (size.width * 1.4f)).coerceIn(0f, 0.6f) }
+                        .graphicsLayer { translationX = slide.value; alpha = 1f - (kotlin.math.abs(slide.value) / (pageWide * 1.2f)).coerceIn(0f, 0.7f); rotationY = turn; cameraDistance = 14f * density }
                         // A soft shadow and the thin Kue edge set the cover and the rolling words apart from the song's
                         // name below (Kevin, 27 November 2026).
                         .shadow(10.dp, RoundedCornerShape(20.dp), ambientColor = androidx.compose.ui.graphics.Color.Black, spotColor = androidx.compose.ui.graphics.Color.Black)
                         .border(1.dp, K.Edge, RoundedCornerShape(20.dp))
-                        .clip(RoundedCornerShape(20.dp)).background(K.Panel),
+                        .clip(RoundedCornerShape(20.dp)).background(K.Panel)
+                        .then(if (songHere == null || karaoke) Modifier else Modifier.clickable(onClickLabel = if (over) "Turn back to the cover" else "About this song") { over = !over }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val art = Playing.artwork
-                    if (art != null) AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    val art = artNow
+                    if (back && songHere != null) Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) { CoverBack(songHere, art) { aboutSong = songHere } }
+                    else if (art != null) AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else Sign(Glyph.DISC, 96.dp, K.Soft)
                     // Karaoke: the words move up over the cover, darkened, as the song plays (Kevin, 26 November 2026).
                     if (karaoke) {
@@ -4052,25 +4138,33 @@ object Ui {
             // and artist, then one row of small icons with no words (sound, up next, sleep, playlist, karaoke,
             // favourite), the slider, and the play controls.
             // The name big and on the left, who it is by under it (the spec's Now Playing picture, 7 December 2026).
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // In the middle (Kevin, 16 December 2026, marked "centre"), and moving with the cover when it is swiped.
+            Column(
+                Modifier.fillMaxWidth().graphicsLayer { translationX = slide.value; alpha = 1f - (kotlin.math.abs(slide.value) / (pageWide * 1.2f)).coerceIn(0f, 0.7f) }
+                    .then(if (songHere == null || (PlayPrefs.lyricsOnCover && swipes)) Modifier else Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClickLabel = "About this song") { over = !over }),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                // A song's name on one line (Kevin, 16 December 2026, "on the same line"). An episode's or a chapter's keeps
+                // the lines it needs.
+                if (swipes) OneLineName(Playing.title)
                 // A very long name gets smaller until it fits, rather than running out of its box and over the buttons
                 // below (Kevin, 9 December 2026, marked screenshot: "muddled").
-                androidx.compose.foundation.text.BasicText(
+                else androidx.compose.foundation.text.BasicText(
                     Playing.title, modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                    style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 1.15.em),
+                    style = androidx.compose.ui.text.TextStyle(color = K.Ink, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 1.15.em, textAlign = TextAlign.Center),
                     autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 26.sp),
                 )
                 // An episode: the show, the day it came out, and the episode's details (Kevin, 13 December 2026: "date?
                 // info?").
                 val epNow = if (Playing.isPodcast) Podcasts.find(Playing.currentId.removePrefix("pod:")) else null
-                if (epNow != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (epNow != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Words(listOf(Playing.artist, Podcasts.dateWords(epNow.published)).filter { it.isNotBlank() }.joinToString(" · "), 15, K.Soft, modifier = Modifier.weight(1f, fill = false))
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Episode details") { close(); go(Screen.EpisodePage(epNow.id)) },
                         contentAlignment = Alignment.Center,
                     ) { KueSettings.Icon(KueSettings.Icons.INFO, 20.dp, K.Accent, 2f) }
-                } else Words(Playing.artist, 15, K.Soft)
-                if (Playing.problem.isNotEmpty()) Words(Playing.problem, 14, K.Accent, lines = 2)
+                } else Words(Playing.artist, 15, K.Soft, centre = true)
+                if (Playing.problem.isNotEmpty()) Words(Playing.problem, 14, K.Accent, lines = 2, centre = true)
             }
                 },
             ) { parts, c ->
@@ -4108,10 +4202,17 @@ object Ui {
             // December 2026): cast, sound and sleep first ("x3 put to pop up"), then keep on phone, album, artist, mix,
             // song info, ringtone, delete. Podcasts, radio, books and sounds keep cast, sound and up next on the row.
             var action by remember { mutableStateOf("") }
-            val songHere = Scanner.data.tracks.firstOrNull { it.id == Playing.currentId }
-            if (action == "tags" && songHere != null) ExtrasUi.TagBox(songHere.id, songHere.title) { action = "" }
-            else if (action.isNotEmpty() && songHere != null) SongBox(songHere, go, start = action) { action = "" }
-            val songNow = !Playing.isPodcast && !Playing.isRadio && !Playing.isBook && !Playing.isRelax
+            // The song a box was opened for, held until the box closes. It used to follow whatever was playing: once a
+            // deleted song had gone, the next song came on and "Delete this song?" opened again for that one (Kevin, 16
+            // December 2026: "after a deletion this comes up"); a song ending while the box was open did the same.
+            var actionSong by remember { mutableStateOf<Track?>(null) }
+            val act: (String, Track) -> Unit = { what, t -> actionSong = t; action = what }
+            actionSong?.let { t ->
+                if (action == "tags") ExtrasUi.TagBox(t.id, t.title) { action = ""; actionSong = null }
+                else if (action.isNotEmpty()) SongBox(t, go, start = action) { action = ""; actionSong = null }
+            }
+            aboutSong?.let { t -> SongInfo(t) { aboutSong = null } }
+            val songNow = swipes
             val soundOn = Sound.profile(Sound.kindOf(Playing.currentId)).let { it.eqOn || it.bass > 0 || it.surround > 0 || it.louder > 0 }
             // Books and episodes have no row here at all (Kevin, 13 December 2026, "very messy"): Cast went beside the
             // sound drop-down in the player kit, so the picture gets the room.
@@ -4146,8 +4247,10 @@ object Ui {
                     }
                     val ctxP = LocalContext.current
                     var more by remember { mutableStateOf(false) }
+                    // The sheet stays on the song it was opened for, as its boxes do.
+                    var moreSong by remember { mutableStateOf<Track?>(null) }
                     Box {
-                        NamedAction(KueSettings.Icons.MORE, null, "More", more) { more = true }
+                        NamedAction(KueSettings.Icons.MORE, null, "More", more) { moreSong = songHere; more = true }
                         // The rest for this song, in a sheet up from the bottom.
                         val lines: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
                             val line = @Composable { label: String, icon: String?, glyph: Glyph?, lit: Boolean, keepOpen: Boolean, act: () -> Unit ->
@@ -4169,30 +4272,31 @@ object Ui {
                             // Sound and Sleep moved to the player kit under the play buttons (13 December 2026).
                             // Was the cross at the top right (Kevin, 5 December 2026: crossed out on the screenshot).
                             line("Stop and close", null, Glyph.CLOSE, false, false) { Playing.stopAll(); close() }
-                            if (songHere != null) {
-                                val kept = songHere.id in Offline.saved
+                            val sheetSong = moreSong
+                            if (sheetSong != null) {
+                                val kept = sheetSong.id in Offline.saved
                                 line(if (kept) "Take off device" else "Keep on device", if (kept) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, null, kept, false) {
-                                    if (kept) { Offline.remove(listOf(songHere)); say("Taken off this device") } else { Offline.save(ctxP, listOf(songHere)); say("Keeping on this device") }
+                                    if (kept) { Offline.remove(listOf(sheetSong)); say("Taken off this device") } else { Offline.save(ctxP, listOf(sheetSong)); say("Keeping on this device") }
                                 }
-                                Scanner.albumOf(songHere)?.let { al -> line("Go to the album", SongIcons.ALBUM, null, false, false) { close(); go(Screen.AlbumPage(al.key)) } }
-                                if (Scanner.view.artists.any { it.name == songHere.artist }) line("Go to the artist", null, Glyph.PERSON, false, false) { close(); go(Screen.ArtistPage(songHere.artist)) }
+                                Scanner.albumOf(sheetSong)?.let { al -> line("Go to the album", SongIcons.ALBUM, null, false, false) { close(); go(Screen.AlbumPage(al.key)) } }
+                                if (Scanner.view.artists.any { it.name == sheetSong.artist }) line("Go to the artist", null, Glyph.PERSON, false, false) { close(); go(Screen.ArtistPage(sheetSong.artist)) }
                                 line("Mix like this song", null, Glyph.SHUFFLE, false, false) {
-                                    Playing.play(listOf(songHere) + Smart.suggest(listOf(songHere), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
+                                    Playing.play(listOf(sheetSong) + Smart.suggest(listOf(sheetSong), Scanner.data.tracks, Scanner.data, 40).shuffled(), 0)
                                     say("Mix: this song, then ones like it")
                                 }
                                 // Stars 1 to 5, a tap moving one on and round to none; kept in step across devices.
-                                val stars = Sync.rating(songHere.id)
+                                val stars = Sync.rating(sheetSong.id)
                                 line(if (stars == 0) "Rate this song" else "Rated $stars of 5", KueSettings.Icons.STAR, null, stars > 0, true) {
                                     val n = (stars + 1) % 6
-                                    Sync.rate(songHere.id, n)
+                                    Sync.rate(sheetSong.id, n)
                                     say(if (n == 0) "Rating taken off" else "Rated $n of 5")
                                 }
                                 // Tags of your own on the song (the spec's collections and tags).
-                                val songTags = Tags.of(songHere.id)
-                                line(if (songTags.isEmpty()) "Tag this song" else "Tags: " + songTags.joinToString(", "), KueSettings.Icons.PLAYLIST, null, songTags.isNotEmpty(), false) { action = "tags" }
-                                line("Song info and edit", KueSettings.Icons.INFO, null, false, false) { action = "info" }
-                                line("Ringtone", KueSettings.Icons.RING, null, false, false) { action = "ring" }
-                                line("Delete file", KueSettings.Icons.BIN, null, false, false) { action = "delete" }
+                                val songTags = Tags.of(sheetSong.id)
+                                line(if (songTags.isEmpty()) "Tag this song" else "Tags: " + songTags.joinToString(", "), KueSettings.Icons.PLAYLIST, null, songTags.isNotEmpty(), false) { act("tags", sheetSong) }
+                                line("Song info and edit", KueSettings.Icons.INFO, null, false, false) { act("info", sheetSong) }
+                                line("Ringtone", KueSettings.Icons.RING, null, false, false) { act("ring", sheetSong) }
+                                line("Delete file", KueSettings.Icons.BIN, null, false, false) { act("delete", sheetSong) }
                             }
                         }
                         // A sheet up from the bottom (Kevin, 7 December 2026, after trying both: "Bottom up is better").
@@ -4200,7 +4304,7 @@ object Ui {
                     }
                 }
             }
-            Column {
+            Column(Modifier.onGloballyPositioned { sliderTop = it.positionInRoot().y }) {
                 KueSlider(
                     value = if (dragging) dragAt else if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
                     onValueChange = { dragging = true; dragAt = it },
@@ -4351,6 +4455,73 @@ object Ui {
     }
 
     /**
+     * A song's name on one line, in the middle (Kevin, 16 December 2026): as big as fits, down to 14; a name longer than
+     * that slides along to show the rest, or takes two lines where the phone has animations off.
+     */
+    @Composable
+    private fun OneLineName(text: String) {
+        val name = noEmoji(text)
+        val measure = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val wide = with(density) { (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 48).dp.toPx() }
+        val style = androidx.compose.ui.text.TextStyle(fontFamily = K.Poppins, fontWeight = FontWeight.Bold)
+        val size = remember(name, wide, density) {
+            (26 downTo 14).firstOrNull { measure.measure(name, style.copy(fontSize = it.sp), softWrap = false, maxLines = 1).size.width <= wide }
+        }
+        val slides = size == null && !Motion.still()
+        Text(
+            name, color = K.Ink, fontSize = (size ?: if (slides) 20 else 16).sp, fontFamily = K.Poppins, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+            maxLines = if (size == null && !slides) Int.MAX_VALUE else 1, softWrap = size == null && !slides,
+            modifier = Modifier.fillMaxWidth().then(if (slides) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_500) else Modifier),
+        )
+    }
+
+    /**
+     * The back of the player's cover (Kevin, 16 December 2026: "provide info on tap"): what is known about the song, over
+     * its own cover darkened. A tap turns it back; the line at the foot opens everything in the file.
+     */
+    @Composable
+    private fun CoverBack(t: Track, art: Any?, everything: () -> Unit) {
+        val album = remember(t.id, Scanner.view) { Scanner.albumOf(t) }
+        val facts by androidx.compose.runtime.produceState(album?.let { Scanner.data.facts[it.key] }, t.id) {
+            if (album != null && value?.detailed != true) value = withContext(Dispatchers.IO) { runCatching { Scanner.detailsFor(album) }.getOrNull() } ?: value
+        }
+        val rows = buildList {
+            if (t.album.isNotBlank()) add("Album" to t.album)
+            val out = facts?.firstOut?.takeIf { it.isNotBlank() }
+            if (out != null) add("First out" to Library.date(out)) else if (t.year > 0) add("Year" to t.year.toString())
+            Library.shownGenre(t, Scanner.data).takeIf { it.isNotBlank() }?.let { add("Genre" to it) }
+            if (t.trackNo > 0) add("Track" to t.trackNo.toString() + if (t.discNo > 1) ", disc " + t.discNo else "")
+            if (t.durationMs > 0) add("Length" to Library.clock(t.durationMs))
+            if (!t.composer.isNullOrBlank()) add("Written by" to t.composer!!)
+            facts?.label?.takeIf { it.isNotBlank() }?.let { add("Label" to it) }
+            add("File" to fileWords(t))
+        }
+        if (art != null) AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        val scroll = androidx.compose.foundation.rememberScrollState()
+        Column(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.86f)).verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            for ((label, value) in rows) Row {
+                Words(label, 13, Color.White.copy(alpha = 0.7f), modifier = Modifier.width(78.dp))
+                Words(value, 13, Color.White, bold = true, modifier = Modifier.weight(1f))
+            }
+            Words(
+                "Song info and edit", 14, K.Accent, bold = true, centre = true,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Song info and edit", onClick = everything).padding(vertical = 8.dp),
+            )
+        }
+    }
+
+    /** A song's file in a few words: "MP3 · 8.4 MB · 320 kbps". */
+    private fun fileWords(t: Track): String = listOfNotNull(
+        Library.ending(Library.realName(t)).uppercase().ifBlank { null },
+        if (t.size > 0) String.format(java.util.Locale.UK, "%.1f MB", t.size / 1_000_000.0) else null,
+        if (t.size > 0 && t.durationMs > 0) ((t.size * 8 / (t.durationMs / 1000.0)) / 1000).toInt().toString() + " kbps" else null,
+    ).joinToString(" · ")
+
+    /**
      * Karaoke on the cover: the cover dimmed, the words over it, the line being sung big and yellow in the middle,
      * moving up as the song plays. Words with no timings move down the cover with the song.
      */
@@ -4410,7 +4581,8 @@ object Ui {
           }
             // The words fade out at the top and bottom instead of running into the box's edge (Kevin, 27 November 2026).
             val dark = Color.Black.copy(alpha = 0.92f)
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(40.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(dark, Color.Transparent))))
+            // Dark right down past "Singer down", so a line of the song never runs through it (16 December 2026).
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(72.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 0.65f to Color.Black, 1f to Color.Transparent)))
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, dark))))
             // Sing along (the singer turned down) belongs to karaoke, so it is here, not on a button of its own.
             var singAlong by remember { mutableStateOf(SingAlong.on) }
@@ -4465,78 +4637,93 @@ object Ui {
     }
 
     /**
-     * Under the play buttons in the music, podcast and book players (Kevin's player mock-up, 13 December 2026: "include
-     * in player"): the sound drop-down, where Adaptive changes the sound with what is playing, then speed and the sleep
-     * timer, the equaliser and the queue, two a row. Drawn signs and words, no boxes (no box buttons on a phone).
+     * Under the play buttons in the music, podcast and book players, all on one line (Kevin, 16 December 2026, the two
+     * rows and the sound line ringed: "all on 1 line"): the sound, speed, the sleep timer, the equaliser and the queue,
+     * each a drawn sign with a short word under it. Books have Cast at the end (an episode's is in its ⋮ list).
      */
     @Composable
     internal fun PlayerKit(sleepWords: String, sleepLit: Boolean, onSleep: () -> Unit) {
         var open by remember { mutableStateOf("") }
         val kind = Sound.kindOf(Playing.currentId)
         @Suppress("UNUSED_VARIABLE") val seen = Sound.changes
-        val p = Sound.profile(kind)
+        val all = Sound.profile(kind)
+        val song = remember(Playing.currentId, Scanner.data) { if (kind == Sound.Kind.MUSIC) Scanner.data.tracks.firstOrNull { it.id == Playing.currentId } else null }
+        // What this song really plays with, so the word under the speaker changes as the songs do.
+        val p = if (song != null) Sound.forTrack(all, song) else all
         val eqOn = p.eqOn || p.bass > 0 || p.surround > 0 || p.louder > 0 || p.voiceBoost > 0
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            // Cast at the right of the sound line for books and episodes (their row above the picture is gone).
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                SoundPick(kind, p)
-                // Books only: an episode's Cast is in the ⋮ list at the top of its player (13 December 2026).
-                if (Playing.isBook) Box(Modifier.align(Alignment.CenterEnd)) { CastButton(44.dp, round = true, plain = true) }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val s = Playing.speed
-                PlayTile(MoreIcons.SPEED, (if (s % 1f == 0f) s.toInt().toString() else s.toString()) + "×", "Speed", s != 1f, Modifier.weight(1f)) { Playing.nextSpeed() }
-                PlayTile(KueSettings.Icons.SLEEP, sleepWords, "Sleep timer", sleepLit, Modifier.weight(1f), onClick = onSleep)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlayTile(KueSettings.Icons.EQUALISER, "EQ", if (eqOn) "On" else "", eqOn, Modifier.weight(1f)) { open = "sound" }
-                PlayTile(SongIcons.UP_NEXT, "Queue", "", false, Modifier.weight(1f)) { open = "queue" }
+        val soundWord = when {
+            !p.eqOn -> "Sound"
+            song == null && p.followKind -> "Adaptive"
+            p.parametric || p.preset == Sound.OWN -> "Your own"
+            p.followKind && p.preset == 0 -> "Adaptive"
+            else -> Sound.presets[p.preset].name
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            KitSign(MoreIcons.READ_ALOUD, soundWord, "Sound: $soundWord", p.eqOn, Modifier.weight(1.5f)) { open = "pick" }
+            val s = Playing.speed
+            KitSign(MoreIcons.SPEED, (if (s % 1f == 0f) s.toInt().toString() else s.toString()) + "×", "Speed", s != 1f, Modifier.weight(1f)) { Playing.nextSpeed() }
+            KitSign(KueSettings.Icons.SLEEP, if (sleepLit) sleepWords else "Sleep", "Sleep timer", sleepLit, Modifier.weight(1f), onSleep)
+            KitSign(KueSettings.Icons.EQUALISER, "EQ", "EQ", eqOn, Modifier.weight(1f)) { open = "sound" }
+            KitSign(SongIcons.UP_NEXT, "Queue", "Queue", false, Modifier.weight(1f)) { open = "queue" }
+            if (Playing.isBook) Column(Modifier.weight(1f).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                CastButton(36.dp, round = true, plain = true)
+                Words("Cast", 12, K.Soft, centre = true)
             }
         }
         when (open) {
-            "sound" -> SoundBox(kind) { open = "" }
+            "pick" -> SoundPick(kind, all, song) { open = "" }
+            "sound" -> SoundBox(kind, song) { open = "" }
             "queue" -> UpNext { open = "" }
         }
     }
 
+    /** One of the kit's signs: the drawn sign, cyan when it is doing something, and its word on one line under it. */
+    @Composable
+    private fun KitSign(icon: String, word: String, label: String, lit: Boolean, modifier: Modifier, onClick: () -> Unit) {
+        Column(
+            modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = label, onClick = onClick).padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { KueSettings.Icon(icon, 26.dp, if (lit) K.KueBlue else K.Accent, SongIcons.lineFor(icon, 2f)) }
+            // A longer word ("Country and folk", "Episode end") gets smaller to stay on its line.
+            androidx.compose.foundation.text.BasicText(
+                word, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), maxLines = 1, softWrap = false,
+                style = androidx.compose.ui.text.TextStyle(color = if (lit) K.Ink else K.Soft, fontFamily = K.Poppins, textAlign = TextAlign.Center),
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+            )
+        }
+    }
+
     /**
-     * The sound drop-down in the player: what the sound is set to, and a tap for the list. Adaptive picks the setting
-     * for each thing as it plays: a song's kind of music, clear voices for a book or an episode, a station's kind of
-     * music on the radio.
+     * The list of sounds in the player. For a song, a sound picked here is for that song only and every other song takes
+     * the one for its genre (Kevin, 16 December 2026: "needs to adapt per song"); for episodes, books and radio it is for
+     * all of them, as before.
      */
     @Composable
-    private fun SoundPick(kind: Sound.Kind, p: Sound.Profile) {
-        var picking by remember { mutableStateOf(false) }
-        val name = when {
-            p.followKind -> "Adaptive"
-            !p.eqOn -> "Equaliser off"
-            p.parametric || p.preset == Sound.OWN -> "Your own"
-            else -> Sound.presets[p.preset].name
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Row(
-                Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Sound: $name") { picking = true }.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                KueSettings.Icon(KueSettings.Icons.EQUALISER, 20.dp, K.KueBlue, 2f)
-                Spacer(Modifier.width(10.dp))
-                Words(name, 15, bold = true)
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.graphicsLayer { rotationZ = 90f }) { KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2.2f) }
+    private fun SoundPick(kind: Sound.Kind, p: Sound.Profile, song: Track?, onClose: () -> Unit) {
+        val since = remember { System.currentTimeMillis() }
+        val mine = if (song != null) Sound.forSong(p, song.id) else null
+        val adaptive = mine == null && p.followKind
+        val now = mine ?: p
+        Sheet(onClose) { close ->
+            Words("Sound", 18, bold = true, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+            val genre = song?.let { t -> Sound.presetFor(t)?.let { Sound.presets[it].name + " for this one" } }
+            SheetLine("Adaptive", 0, since, icon = KueSettings.Icons.EQUALISER, below = "Changes with each " + (if (song != null) "song" else "thing you play") + (genre?.let { ". $it" } ?: ""), lit = adaptive) {
+                if (song != null) Sound.adaptive(song.id) else Sound.change(kind) { it.copy(followKind = true, eqOn = true, parametric = false) }
+                close()
             }
-        }
-        if (picking) {
-            val since = remember { System.currentTimeMillis() }
-            Sheet({ picking = false }) { close ->
-                Words("Sound", 18, bold = true, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
-                SheetLine("Adaptive", 0, since, icon = KueSettings.Icons.EQUALISER, below = "Changes with what is playing", lit = p.followKind) {
-                    Sound.change(kind) { it.copy(followKind = true, eqOn = true, parametric = false) }; close()
-                }
-                SheetLine("Off", 1, since, lit = !p.followKind && !p.eqOn) {
-                    Sound.change(kind) { it.copy(followKind = false, eqOn = false) }; close()
-                }
-                for ((i, pr) in Sound.presets.withIndex()) SheetLine(pr.name, 2 + i, since, lit = !p.followKind && p.eqOn && !p.parametric && p.preset == i) {
-                    Sound.change(kind) { it.copy(followKind = false, eqOn = true, parametric = false, preset = i) }; close()
+            if (song != null) Words("Just for this song", 13, K.Soft, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+            SheetLine("Off", 1, since, lit = !adaptive && !now.eqOn) {
+                if (song != null) Sound.offForSong(song.id) else Sound.change(kind) { it.copy(followKind = false, eqOn = false) }
+                close()
+            }
+            for ((i, pr) in Sound.presets.withIndex()) {
+                // "Your own" for a song is made in EQ, by moving its bars.
+                if (song != null && i == Sound.OWN && now.preset != Sound.OWN) continue
+                SheetLine(pr.name, 2 + i, since, lit = !adaptive && now.eqOn && !now.parametric && now.preset == i) {
+                    if (song == null) Sound.change(kind) { it.copy(followKind = false, eqOn = true, parametric = false, preset = i) }
+                    else if (i != Sound.OWN) Sound.presetForSong(song.id, i)
+                    close()
                 }
             }
         }
@@ -5047,7 +5234,7 @@ object Ui {
 
     /** The sound settings for music or for podcasts, in a box over Now playing. */
     @Composable
-    private fun SoundBox(kind: Sound.Kind, onClose: () -> Unit) {
+    private fun SoundBox(kind: Sound.Kind, song: Track? = null, onClose: () -> Unit) {
         Dialog(onDismissRequest = onClose) { Ui.Grab {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(18.dp),
@@ -5055,8 +5242,8 @@ object Ui {
             ) {
                 // The standard header, with its handle to pull it closed (Kevin, 7 December 2026: "needs app header with
                 // closer").
-                KueSettings.PanelHeader("Sound: " + kind.label.lowercase(), look, onClose = onClose)
-                SoundPanel(kind)
+                KueSettings.PanelHeader(if (song != null) "Sound: this song" else "Sound: " + kind.label.lowercase(), look, onClose = onClose)
+                SoundPanel(kind, song)
             }
         } }
     }
@@ -5087,30 +5274,41 @@ object Ui {
         }
     }
 
+    /** With a [song] (EQ in the player), the setting and the bars are that song's own; every other song keeps Adaptive. */
     @Composable
-    fun SoundPanel(kind: Sound.Kind) {
+    fun SoundPanel(kind: Sound.Kind, song: Track? = null) {
         @Suppress("UNUSED_VARIABLE") val changed = Sound.changes
         val p = Sound.profile(kind)
         var presetsOpen by remember { mutableStateOf(false) }
         FineVolumeSlider()
-        KueSettings.Toggle("Equaliser", "Shapes the sound: more bass, clearer voices, and the rest.", p.eqOn, look) { on -> Sound.change(kind) { it.copy(eqOn = on) } }
+        val mine = if (song != null) Sound.forSong(p, song.id) else null
+        KueSettings.Toggle("Equaliser", "Shapes the sound: more bass, clearer voices, and the rest.", (mine ?: p).eqOn, look) { on ->
+            if (song == null) Sound.change(kind) { it.copy(eqOn = on) }
+            else if (on) Sound.adaptive(song.id) else Sound.offForSong(song.id)
+        }
         // Each song takes its kind's setting as it comes on (Kevin, 26 November 2026).
         if (kind == Sound.Kind.MUSIC) {
             KueSettings.Toggle(
                 "Follow the genre", "Each song gets the setting for its genre: Classical, Soul, Jazz, Rock and more. Others keep the one below.",
-                p.followKind, look,
-            ) { on -> Sound.change(kind) { it.copy(followKind = on, eqOn = it.eqOn || on) } }
-            if (p.followKind && Sound.following.isNotEmpty()) Words("Playing now: " + Sound.following, 14, K.Accent)
+                p.followKind && mine == null, look,
+            ) { on ->
+                if (song == null) Sound.change(kind) { it.copy(followKind = on, eqOn = it.eqOn || on) }
+                // Off in the player: what is playing now becomes this song's own, and the others still follow.
+                else if (on) Sound.adaptive(song.id)
+                else Sound.presetForSong(song.id, Sound.forTrack(p, song).let { f -> if (f.eqOn && f.preset != Sound.OWN) f.preset else 0 })
+            }
+            if ((p.followKind || mine != null) && Sound.following.isNotEmpty()) Words("Playing now: " + Sound.following, 14, K.Accent)
         }
         // While following the kind of music, the setting and bars shown are the ones playing now, not the one kept for
         // other songs (Kevin, 27 November 2026: "Playing now: Country and folk" above a setting reading Flat). Choosing
         // a setting or moving a bar by hand takes over from following.
         val followed = kind == Sound.kindOf(Playing.currentId) && p.followKind && Sound.followingPreset >= 0
-        val shown = if (followed) p.copy(eqOn = true, preset = Sound.followingPreset, parametric = false) else p
+        val shown = if (song != null) Sound.forTrack(p, song) else if (followed) p.copy(eqOn = true, preset = Sound.followingPreset, parametric = false) else p
         val ctxEq = LocalContext.current
-        val tookOver = { if (followed) android.widget.Toast.makeText(ctxEq, "Your choice now: Follow the genre is off.", android.widget.Toast.LENGTH_LONG).show() }
+        val tookOver = { if (followed && song == null) android.widget.Toast.makeText(ctxEq, "Your choice now: Follow the genre is off.", android.widget.Toast.LENGTH_LONG).show() }
         // Bars, or the parametric equaliser: points you place, each with its pitch, level and width (8 December 2026).
-        KueSettings.Choices("Kind of equaliser", listOf("Ten bars", "Parametric"), if (shown.parametric) 1 else 0, look) { i ->
+        // The parametric one is for all music, so it is set in Settings › Sound profiles, not for one song.
+        if (song == null || shown.parametric) KueSettings.Choices("Kind of equaliser", listOf("Ten bars", "Parametric"), if (shown.parametric) 1 else 0, look) { i ->
             tookOver()
             Sound.change(kind) { it.copy(eqOn = true, parametric = i == 1, followKind = if (i == 1) false else it.followKind) }
         }
@@ -5119,12 +5317,14 @@ object Ui {
             presetsOpen = false
             tookOver()
             // Picking your own starts from the setting in use, so it can be changed a little.
-            Sound.change(kind) { it.copy(eqOn = true, followKind = false, preset = i, own = if (i == Sound.OWN && shown.preset != Sound.OWN) shown.levels else it.own) }
+            if (song != null) { if (i == Sound.OWN) Sound.ownForSong(song.id, shown.levels) else Sound.presetForSong(song.id, i) }
+            else Sound.change(kind) { it.copy(eqOn = true, followKind = false, preset = i, own = if (i == Sound.OWN && shown.preset != Sound.OWN) shown.levels else it.own) }
         }
         // Ten bands as a graphic equaliser: drag each bar up or down (Kevin, 25 November 2026).
         GraphicEq(shown.levels) { band, v ->
             tookOver()
-            Sound.change(kind) { it.copy(eqOn = true, followKind = false, preset = Sound.OWN, own = (if (shown.preset == Sound.OWN) it.own else shown.levels).toMutableList().also { l -> l[band] = v }) }
+            if (song != null) Sound.ownForSong(song.id, shown.levels.toMutableList().also { l -> l[band] = v })
+            else Sound.change(kind) { it.copy(eqOn = true, followKind = false, preset = Sound.OWN, own = (if (shown.preset == Sound.OWN) it.own else shown.levels).toMutableList().also { l -> l[band] = v }) }
         }
         }
         val extra: @Composable (String, Int, (Int) -> Sound.Profile) -> Unit = { label, value, set ->
@@ -5170,7 +5370,7 @@ object Ui {
                 PlayPrefs.spatial, look,
             ) { PlayPrefs.spatial = it }
         }
-        Button("Reset", main = false, modifier = Modifier.fillMaxWidth()) { Sound.save(kind, Sound.Profile()) }
+        Button("Reset", main = false, modifier = Modifier.fillMaxWidth()) { if (song != null) Sound.adaptive(song.id) else Sound.save(kind, Sound.Profile()) }
         if (Sound.missing.isNotEmpty()) KueSettings.Note("This phone doesn't have " + Sound.missing.joinToString(", ") + ", so those don't change anything.", look)
     }
 
@@ -5245,6 +5445,9 @@ object Ui {
     /** The ten bars of the graphic equaliser: each shows its level and is set by dragging it up or down. */
     @Composable
     private fun GraphicEq(levels: List<Float>, onSet: (Int, Float) -> Unit) {
+        // The bars as they are now, not as they were when the box opened: without this, moving a second bar put the first
+        // one back where it started (16 December 2026).
+        val setNow by androidx.compose.runtime.rememberUpdatedState(onSet)
         Row(Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(14.dp)).background(K.Page).padding(vertical = 10.dp, horizontal = 4.dp)) {
             levels.forEachIndexed { b, v ->
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -5253,7 +5456,7 @@ object Ui {
                         Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp).pointerInput(b) {
                             val set = { y: Float ->
                                 val t = (y / size.height).coerceIn(0f, 1f)
-                                onSet(b, Math.round(Sound.RANGE - t * 2 * Sound.RANGE).toFloat())
+                                setNow(b, Math.round(Sound.RANGE - t * 2 * Sound.RANGE).toFloat())
                             }
                             awaitEachGesture {
                                 val down = awaitFirstDown()

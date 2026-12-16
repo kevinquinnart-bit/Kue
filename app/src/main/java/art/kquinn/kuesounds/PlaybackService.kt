@@ -157,6 +157,7 @@ class PlaybackService : MediaLibraryService() {
         listenToPodcasts(player)
         listenToBooks(player)
         listenForSound(player)
+        listenForCovers(player)
         listenForPlaces(player)
         listenForHeadphones(player)
         listenForCrossfade(player, sources)
@@ -255,12 +256,18 @@ class PlaybackService : MediaLibraryService() {
             // Following the kind of music: the song's own kind picks its setting as it comes on (26 November 2026).
             Sound.following = ""
             Sound.followingPreset = -1
-            if (kind == Sound.Kind.MUSIC && p.followKind) {
+            // A sound chosen in the player for this very song comes first (16 December 2026).
+            val mine = if (kind == Sound.Kind.MUSIC) Sound.forSong(p, id) else null
+            if (mine != null) {
+                p = mine
+                if (mine.eqOn) Sound.followingPreset = mine.preset
+                Sound.following = (if (mine.eqOn) Sound.presets[mine.preset].name else "Equaliser off") + ", chosen for this song"
+            } else if (kind == Sound.Kind.MUSIC && p.followKind) {
                 val t = Scanner.data.tracks.firstOrNull { it.id == id }
                 val genre = t?.let { Library.genreOf(it, Scanner.data) }.orEmpty()
-                val chosen = Sound.forKind(p, genre)
+                val chosen = if (t != null) Sound.forTrack(p, t) else p
                 Sound.following = when {
-                    chosen !== p -> Sound.presets[chosen.preset].name + ", for " + genre
+                    chosen !== p -> Sound.presets[chosen.preset].name + ", for " + genre.ifBlank { t?.let { Library.shownGenre(it, Scanner.data) }.orEmpty() }
                     genre.isBlank() -> "Finding this song's genre"
                     else -> genre + ": no setting for it, so yours"
                 }
@@ -306,6 +313,23 @@ class PlaybackService : MediaLibraryService() {
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) = apply()
         })
         Sound.onChange = { apply() }
+    }
+
+    /**
+     * A song lined up before its cover was found gets it as it comes on, so the pull-down player and the lock screen show
+     * it too (Kevin, 16 December 2026). Only the picture changes: the song carries on.
+     */
+    private fun listenForCovers(player: ExoPlayer) {
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                val item = mediaItem ?: return
+                if (item.mediaMetadata.artworkUri != null) return
+                val art = Scanner.data.tracks.firstOrNull { it.id == item.mediaId }?.let { Scanner.coverOf(it) } ?: return
+                val at = player.currentMediaItemIndex
+                if (at < 0 || player.currentMediaItem?.mediaId != item.mediaId) return
+                player.replaceMediaItem(at, item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setArtworkUri(android.net.Uri.fromFile(art)).build()).build())
+            }
+        })
     }
 
     private var cache: androidx.media3.datasource.cache.SimpleCache? = null

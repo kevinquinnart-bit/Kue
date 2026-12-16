@@ -140,7 +140,7 @@ object CarUi {
             // What is playing, large.
             Row(Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueHero(Ui.look) }).clickable { go(Screen.NowPlaying) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(96.dp).clip(RoundedCornerShape(14.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
-                    val art = Playing.artwork
+                    val art = Playing.cover
                     if (art != null) coil3.compose.AsyncImage(model = art, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else KueSettings.Icon(MoreIcons.CAR, 44.dp, K.Soft, 2f)
                 }

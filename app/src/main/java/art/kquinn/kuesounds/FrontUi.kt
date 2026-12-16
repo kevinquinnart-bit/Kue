@@ -144,7 +144,7 @@ object Front {
                 Box(with(Motion) { Modifier.arriving(4, since) }.padding(horizontal = 16.dp)) { Heading("Made from your music", "Mixes from what you play") }
                 CoverRow(mixes.size, since) { i, w ->
                     val m = mixes[i]
-                    Cover(m.songs.firstNotNullOfOrNull { Scanner.artForTrack(it) }, m.name, m.below, w, KueSettings.Icons.PLAYLIST, tag = "Mix") {
+                    Cover(m.songs.firstNotNullOfOrNull { Scanner.coverOf(it) }, m.name, m.below, w, KueSettings.Icons.PLAYLIST, tag = "Mix") {
                         Playing.play(m.songs, 0, shuffled = true)
                         go(Screen.NowPlaying)
                     }
@@ -444,7 +444,7 @@ object Front {
         val cards = ArrayList<Card>()
         @Suppress("UNUSED_VARIABLE") val t = tick
         if (Playing.active) {
-            cards += Card(if (Playing.isPlaying) "Playing now" else "Paused", Playing.title, Playing.artist, Playing.artwork, {
+            cards += Card(if (Playing.isPlaying) "Playing now" else "Paused", Playing.title, Playing.artist, Playing.cover, {
                 if (Playing.durationMs > 0) (Playing.positionMs().toFloat() / Playing.durationMs).coerceIn(0f, 1f) else 0f
             }, KueSettings.Icons.MUSIC, play = { Playing.toggle() }, playGlyph = if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, now = true) { go(Screen.NowPlaying) }
         }
@@ -462,7 +462,7 @@ object Front {
         }
         if (!Playing.active) {
             val last = remember(Scanner.data) { Stats.lastPlayed() }
-            if (last != null) cards += Card("Last played", last.title, last.artist, Scanner.artForTrack(last), { 0f }, KueSettings.Icons.MUSIC) {
+            if (last != null) cards += Card("Last played", last.title, last.artist, Scanner.coverOf(last), { 0f }, KueSettings.Icons.MUSIC) {
                 Playing.play(listOf(last), 0)
                 go(Screen.NowPlaying)
             }
@@ -496,7 +496,7 @@ object Front {
             }
         }
         mix?.let { m ->
-            cards += Card("A mix for you", m.name, m.below, m.songs.firstNotNullOfOrNull { Scanner.artForTrack(it) }, { 0f }, KueSettings.Icons.PLAYLIST) {
+            cards += Card("A mix for you", m.name, m.below, m.songs.firstNotNullOfOrNull { Scanner.coverOf(it) }, { 0f }, KueSettings.Icons.PLAYLIST) {
                 Playing.play(m.songs, 0, shuffled = true)
                 go(Screen.NowPlaying)
             }

@@ -1818,6 +1818,13 @@ object Scanner {
 
     fun singleArtFor(t: Track): File? = data.singleArt[t.id]?.let { File(it) }?.takeIf { it.exists() }
 
+    /**
+     * The picture to show for a song wherever it plays: its album's cover, else its single's. The player only ever asked
+     * for the album's, so a song kept as a single (Kayleigh, alternative mix) played with no cover while its Song info
+     * showed one (Kevin, 16 December 2026).
+     */
+    fun coverOf(t: Track): File? = artForTrack(t) ?: singleArtFor(t)
+
     /** The cover picture kept for an album, if there is one. */
     // An album that is a single of its own shows its single's cover (Kevin, 27 November 2026: albums in the list with no
     // picture while Fix your music files said every song had its cover).
