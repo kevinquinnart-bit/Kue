@@ -4520,6 +4520,14 @@ private fun Pane.SearchPane(
         delay(700)
         value = withContext(Dispatchers.IO) { runCatching { AddOns.search("movie", asked).take(20) to AddOns.search("series", asked).take(20) }.getOrDefault(emptyList<CatItem>() to emptyList()) }
     }
+    // The streaming apps too: which of them has it, from JustWatch (Kevin, 16 December 2026). Null while asked.
+    val appContext = LocalContext.current.applicationContext
+    val streaming by produceState<List<StreamingSearch.Offer>?>(null, asked) {
+        value = null
+        if (asked.length < 3) { value = emptyList(); return@produceState }
+        delay(700)
+        value = withContext(Dispatchers.IO) { runCatching { StreamingSearch.search(appContext, asked) }.getOrDefault(emptyList()) }
+    }
     // The same title from two catalogues shows once (twice, it would crash the list).
     val moreFilms = remember(more) { more?.first.orEmpty().distinctBy { it.id } }
     val moreShows = remember(more) { more?.second.orEmpty().distinctBy { it.id } }
@@ -4665,6 +4673,16 @@ private fun Pane.SearchPane(
                         open,
                         onFocus = { state.searchInfo = InfoCard(show.name, show.poster, show.about, "series" to show.id) },
                         onHold = { menu = show.name to listOf("Episodes" to open) },
+                    )
+                }
+                val offers = streaming.orEmpty().distinctBy { it.title + "|" + it.year + "|" + it.service }
+                if (offers.isNotEmpty()) item(key = "h:stream") { Box(Modifier.padding(top = 14.dp)) { Heading("On the streaming apps") } }
+                itemsIndexed(offers, key = { _, o -> "stream:" + o.title + "|" + o.year + "|" + o.service }) { _, o ->
+                    FocusRow(
+                        o.title + if (o.year.isBlank()) "" else " (" + o.year + ")",
+                        { StreamingSearch.open(context, o) },
+                        onFocus = { state.searchInfo = InfoCard(o.title, o.poster, About(year = o.year)) },
+                        below = "On " + o.service + if (o.pkg != null) "" else " · not on this TV, OK finds it",
                     )
                 }
             }
