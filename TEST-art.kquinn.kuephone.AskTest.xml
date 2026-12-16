@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.AskTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T22:59:58.097Z" hostname="runnervm5g69j" time="0.044">
+  <properties/>
+  <testcase name="settingsPagesAreFound" classname="art.kquinn.kuephone.AskTest" time="0.022"/>
+  <testcase name="thingsToDoAreRead" classname="art.kquinn.kuephone.AskTest" time="0.013"/>
+  <testcase name="appNamesAreNotThingsToDo" classname="art.kquinn.kuephone.AskTest" time="0.0"/>
+  <testcase name="unitsAreConverted" classname="art.kquinn.kuephone.AskTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.LayoutTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-16T22:59:58.193Z" hostname="runnervm5g69j" time="0.012">
+  <properties/>
+  <testcase name="savedAndReadBackTheSame" classname="art.kquinn.kuephone.LayoutTest" time="0.001"/>
+  <testcase name="moveIntoTheDockAndAFullDockSwaps" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="removedAppsComeOffEverywhere" classname="art.kquinn.kuephone.LayoutTest" time="0.001"/>
+  <testcase name="theDockKeepsAppsExactlyWhereTheyArePut" classname="art.kquinn.kuephone.LayoutTest" time="0.001"/>
+  <testcase name="allAppsLettersAndSearch" classname="art.kquinn.kuephone.LayoutTest" time="0.004"/>
+  <testcase name="foldersTidyThemselves" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="widgetsAreDraggedToAnotherPageTheFeedOrTheDock" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="aSavedDockIsReadUpToTheLimit" classname="art.kquinn.kuephone.LayoutTest" time="0.001"/>
+  <testcase name="severalAreMovedTogether" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="aNewAppFromAllAppsIsPutDownOnce" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="appsStayWhereTheyArePut" classname="art.kquinn.kuephone.LayoutTest" time="0.001"/>
+  <testcase name="aTwoRowDockTakesMoreBeforeSwapping" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="appOnAppMakesAFolderWhereTheTargetWas" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="closeGapsClosesUpEveryEmptyPlace" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="addToFolderKeepsTheAppsIconAndItIsInOneFolderOnly" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="moveWithinTheGrid" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="feedWidgetsAreKeptAndCanMoveToTheHomeScreen" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="draggedOutOfAllAppsAnAppInAFolderGetsAnIconToo" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="smartFoldersRememberWhatWasTakenOut" classname="art.kquinn.kuephone.LayoutTest" time="0.001"/>
+  <testcase name="appOnFolderGoesIn" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <testcase name="widgetsResizeWithinLimitsAndMove" classname="art.kquinn.kuephone.LayoutTest" time="0.001"/>
+  <testcase name="newFolderSitsWhereTheAppWas" classname="art.kquinn.kuephone.LayoutTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

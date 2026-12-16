@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.CategoriesTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-16T22:59:58.164Z" hostname="runnervm5g69j" time="0.021">
+  <properties/>
+  <testcase name="pagesSplitAfterTheWidgets" classname="art.kquinn.kuephone.CategoriesTest" time="0.002"/>
+  <testcase name="everyAppInNoFolderIsFoundAndFiled" classname="art.kquinn.kuephone.CategoriesTest" time="0.005"/>
+  <testcase name="theTwoPhoneFoldersBecomeOneAndChromeGoesToItsFolder" classname="art.kquinn.kuephone.CategoriesTest" time="0.001"/>
+  <testcase name="playStoreCategoryPlacesWhatNothingElseDoes" classname="art.kquinn.kuephone.CategoriesTest" time="0.002"/>
+  <testcase name="aNewAppKeepsItsIconAndGoesInItsFolderAsWell" classname="art.kquinn.kuephone.CategoriesTest" time="0.002"/>
+  <testcase name="kevinsOwnChoiceWins" classname="art.kquinn.kuephone.CategoriesTest" time="0.0"/>
+  <testcase name="foldersCanBeChangedAndKeepTheirLook" classname="art.kquinn.kuephone.CategoriesTest" time="0.002"/>
+  <testcase name="theSortPutsEveryAppInAFolderAndKeepsTheDock" classname="art.kquinn.kuephone.CategoriesTest" time="0.001"/>
+  <testcase name="moreAppsFoundAndWhatThePhoneSaysTheyDo" classname="art.kquinn.kuephone.CategoriesTest" time="0.002"/>
+  <testcase name="androidsOwnKindBrowsersGoogleAndTheRest" classname="art.kquinn.kuephone.CategoriesTest" time="0.001"/>
+  <testcase name="kevinsAppsLandInHisKindOfFolders" classname="art.kquinn.kuephone.CategoriesTest" time="0.002"/>
+  <testcase name="miscAppsGoToTheirFoldersOneAloneToo" classname="art.kquinn.kuephone.CategoriesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
