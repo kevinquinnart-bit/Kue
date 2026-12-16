@@ -88,7 +88,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v61, 16 December 2026: the weather on its own at the top; the time, date, health and diary together in one
+ * The Kue card (v62, 16 December 2026, 02:43, to Kevin's two pictures: each health reading in its own pill; Search, Camera
+ * and Settings in one bar with lines between; v61, 16 December 2026: the weather on its own at the top; the time, date, health and diary together in one
  * panel under it; a Most used folder first in the apps; v60, 14 December 2026, 01:01: health numbers turn amber or red outside normal ranges, steps yellow at
  * the goal; v59, 14 December 2026, 00:43: Settings offers the phone's settings and KuePhone's; v58, 14 December 2026, 00:04: the solid trainer for steps; v57, 13 December 2026, 23:44: a tilted trainer for steps, drawn from Kevin's picture; v56, 13 December 2026, 18:56: more room above each row of apps for the badges; v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
  * being cut; v53, 13 December 2026, 17:08: the card fills down to the dock, the apps panel at its foot and the time
@@ -387,7 +388,8 @@ object KueCard {
 
     /**
      * The health square (Kevin, 12 December 2026, 16:47, with his watch's list): the four picked readings two by two,
-     * each a drawn icon on a soft round of its colour, the number, and its unit under it. Tap: allow what isn't allowed
+     * each in its own pill (Kevin's picture, 16 December 2026): a drawn icon on a round of its colour, the number, and its
+     * unit under it. Tap: allow what isn't allowed
      * yet, otherwise open Health Connect.
      */
     @Composable
@@ -397,13 +399,10 @@ object KueCard {
                 if (!ok && Steps.available(context)) Host.askSteps() else Steps.open(context)
             },
         ) {
-            val rows = Health.chosen.take(4).chunked(2)
-            rows.forEachIndexed { r, row ->
-                if (r > 0) Across()
-                // More room above and below each pair (Kevin, 13 December 2026, 00:38: "does the health corner look bunched up").
-                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).padding(vertical = 9.dp)) {
-                    row.forEachIndexed { c, k ->
-                        if (c > 0) Upright(Modifier.padding(horizontal = 4.dp))
+            for ((r, row) in Health.chosen.take(4).chunked(2).withIndex()) {
+                if (r > 0) Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (k in row) {
                         val value = if (k.key == "steps") steps?.let { if (it > 9_999) String.format(Locale.UK, "%.1fk", it / 1000.0) else "%,d".format(Locale.UK, it) } else values[k.key]
                         HealthCell(k, value, Modifier.weight(1f), healthInk(k.key, value, steps))
                     }
@@ -438,15 +437,22 @@ object KueCard {
         }
     }
 
+    /** A pill: fully round ends, a shade lighter than its panel, its edge a Kue-blue line brighter at the top. */
+    private fun Modifier.pill(): Modifier {
+        val shape = RoundedCornerShape(50)
+        return clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(K.Panel, K.Raised.copy(alpha = 0.55f).compositeOver(K.Panel))))
+            .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(K.KueBlue.copy(alpha = 0.6f), K.KueBlue.copy(alpha = 0.18f))), shape)
+    }
+
     @Composable
     private fun HealthCell(k: Health.Kind, value: String?, modifier: Modifier, ink: androidx.compose.ui.graphics.Color = K.Ink) {
-        // Centred in its quarter, clear of the lines either side.
-        Row(modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Box(Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
-                if (k.key == "steps") WeatherPics.Trainer(19.dp, k.colour, k.colour.copy(alpha = 0.24f).compositeOver(K.Panel)) else KueSettings.Icon(k.icon, 15.dp, k.colour, 2.2f, filled = k.filled)
+        Row(modifier.pill().padding(start = 4.dp, end = 5.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.28f)), contentAlignment = Alignment.Center) {
+                if (k.key == "steps") WeatherPics.Footprints(19.dp, k.colour) else KueSettings.Icon(k.icon, 17.dp, k.colour, 2.2f, filled = k.filled)
             }
-            Spacer(Modifier.width(6.dp))
-            Column {
+            Spacer(Modifier.width(5.dp))
+            Column(Modifier.weight(1f)) {
                 // Never cut (Kevin, 13 December 2026, 17:49: "10,000 steps or more ... don't want it truncated"): over
                 // 9,999 steps it reads "10.2k", and anything still too wide for its quarter steps down in size until it fits.
                 var fit by remember(value) { mutableFloatStateOf(1f) }
@@ -455,7 +461,11 @@ object KueCard {
                     maxLines = 1, softWrap = false, lineHeight = 18.sp,
                     onTextLayout = { if (it.didOverflowWidth && fit > 0.6f) fit -= 0.05f },
                 )
-                Text(k.unit, color = K.Soft, fontSize = 11.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false, lineHeight = 13.sp)
+                var unitFit by remember(k.unit) { mutableFloatStateOf(1f) }
+                Text(
+                    k.unit, color = K.Soft, fontSize = (11f * unitFit).sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false, lineHeight = 13.sp,
+                    onTextLayout = { if (it.didOverflowWidth && unitFit > 0.6f) unitFit -= 0.05f },
+                )
             }
         }
     }
@@ -465,7 +475,7 @@ object KueCard {
     private val SIDE = 124.dp
 
     /** The health square's width: room for four readings such as "3h 54" and "12.3k" without cutting them. */
-    private val HEALTH_W = 152.dp
+    private val HEALTH_W = 160.dp
 
     /** The height of the time's line; the steps ring matches it so the two sit level. */
     private val TIME_LINE = 52.dp
@@ -719,10 +729,13 @@ object KueCard {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 // The room left: the screen less the card's sides, the panel's sides, the line and the health square.
-                                val room = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f - 17f - (if (on("health")) HEALTH_W.value else 0f)
+                                val room = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f - 13f - (if (on("health")) HEALTH_W.value else 0f)
                                 val alarm = nextAlarmShort(context)
                                 val battery = !Phone.cardStatus && Phone.cardBattery
-                                val timeSp = ((room - 8f - ALARM_W.value - 6f - (if (battery) 40f else 0f)) / 2.4f).coerceIn(30f, if (on("health")) 50f else 76f)
+                                // With no alarm set the clock sign needs only its own width, so the time gets the rest. Five
+                                // characters such as "20:08" are 2.85 times the letter size across.
+                                val alarmW = if (alarm != null) ALARM_W else 24.dp
+                                val timeSp = ((room - 2f - alarmW.value - 4f - (if (battery) 40f else 0f)) / 2.85f).coerceIn(30f, if (on("health")) 50f else 76f)
                                 val dateSp = (room / 10f).coerceIn(12f, if (on("health")) 18f else 24f)
                                 // The alarm (and battery) are laid out first and the time takes what is left; if the time
                                 // still doesn't fit, it steps down in size until it does (Kevin, 12 December 2026, 23:01:
@@ -741,8 +754,8 @@ object KueCard {
                                         if (battery) { Spacer(Modifier.width(6.dp)); BatteryRing(minute) }
                                         // The alarm clock Kevin asked for at 15:15 (not in the mock-up): its day and time
                                         // under it on separate lines, so it stays narrow.
-                                        Spacer(Modifier.width(6.dp))
-                                        Column(Modifier.width(ALARM_W), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Spacer(Modifier.width(4.dp))
+                                        Column(Modifier.width(alarmW), horizontalAlignment = Alignment.CenterHorizontally) {
                                             KueSettings.Icon(ALARM, 22.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
                                             if (alarm != null) for (part in alarm.split(' ')) {
                                                 Text(part, color = K.Accent, fontSize = 11.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 12.sp)
@@ -756,7 +769,7 @@ object KueCard {
                                 }
                             }
                             if (on("health")) {
-                                if (on("time")) Upright(Modifier.padding(horizontal = 8.dp))
+                                if (on("time")) Upright(Modifier.padding(horizontal = 6.dp))
                                 if (Health.chosen.isEmpty()) StepsCorner(steps, context)
                                 else Box(if (on("time")) Modifier.width(HEALTH_W) else Modifier.weight(1f)) { HealthSquare(steps, health, healthOk, context) }
                             }
@@ -770,11 +783,14 @@ object KueCard {
                     if (on("diary")) {
                         // Search and the camera on their own line, named and in Kue yellow, so they are seen (Kevin, 13
                         // December 2026, 00:15: "you'd totally miss the camera link").
-                        if (fill && Home.searchInCard) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            LineAction(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Drawer.webFirst = true; Nav.drawer = true }
-                            LineAction(CAMERA, "Camera") { openCamera(context) }
+                        // In one bar with a line between each (Kevin's picture, 16 December 2026).
+                        if (fill && Home.searchInCard) Row(Modifier.fillMaxWidth().height(42.dp).pill().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            LineAction(KueSettings.Icons.SEARCH, "Search", Modifier.weight(1f)) { Drawer.searchFirst = true; Drawer.webFirst = true; Nav.drawer = true }
+                            Upright(Modifier.padding(vertical = 6.dp))
+                            LineAction(CAMERA, "Camera", Modifier.weight(1.05f)) { openCamera(context) }
                             // The phone's own settings from the home page (Kevin, 13 December 2026, 06:04).
-                            LineAction(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = Sheet.SettingsPick }
+                            Upright(Modifier.padding(vertical = 6.dp))
+                            LineAction(KueSettings.Icons.GEAR, "Settings", Modifier.weight(1.1f)) { Nav.sheet = Sheet.SettingsPick }
                         }
                     }
                     if (on("dial")) Panel { QuickDial(context) }
@@ -1178,17 +1194,21 @@ object KueCard {
     /** A map pin, in lines. */
     private const val PIN = "M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
 
-    /** A drawn icon and its name in Kue yellow, no box: search and the camera under the diary. */
+    /** One of the bar's three: a drawn icon in Kue yellow and its name in white. */
     @Composable
-    private fun LineAction(path: String, label: String, onTap: () -> Unit) {
+    private fun LineAction(path: String, label: String, modifier: Modifier, onTap: () -> Unit) {
         Row(
-            // Room for three across with nothing cut: Search, Camera and Settings (13 December 2026).
-            Modifier.clip(RoundedCornerShape(12.dp)).cardTap(label) { onTap() }.padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier.fillMaxHeight().cardTap(label) { onTap() }.padding(horizontal = 3.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
         ) {
-            KueSettings.Icon(path, 24.dp, K.Accent, 2f)
-            Spacer(Modifier.width(8.dp))
-            Text(label, color = K.Accent, fontSize = 15.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+            KueSettings.Icon(path, 22.dp, K.Accent, 2.2f)
+            Spacer(Modifier.width(7.dp))
+            // Smaller if the phone's text is set large, never cut.
+            var fit by remember(label) { mutableFloatStateOf(1f) }
+            Text(
+                label, color = K.Ink, fontSize = (14.5f * fit).sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
+                onTextLayout = { if (it.didOverflowWidth && fit > 0.6f) fit -= 0.05f },
+            )
         }
     }
 
