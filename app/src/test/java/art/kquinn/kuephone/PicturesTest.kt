@@ -79,8 +79,19 @@ class PicturesTest {
         captureRoboImage("build/outputs/roborazzi/health.png") {
             androidx.compose.foundation.layout.Column(Modifier.background(K.Panel)) {
                 for (v in listOf(1_885 to mapOf("sleep" to "7h 54", "heart" to "71", "calories" to "116"), 10_240 to mapOf("sleep" to "5h 08", "heart" to "134", "calories" to "1,502")))
-                    Box(Modifier.width(166.dp).padding(vertical = 10.dp)) { KueCard.HealthSquare(v.first, v.second, true, androidx.compose.ui.platform.LocalContext.current) }
+                    Box(Modifier.width(160.dp).padding(vertical = 10.dp)) { KueCard.HealthSquare(v.first, v.second, true, androidx.compose.ui.platform.LocalContext.current) }
             }
+        }
+    }
+
+    /** The widest time, an alarm set. */
+    @Test fun alarm() {
+        ready()
+        val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val am = c.getSystemService(android.app.AlarmManager::class.java)
+        am.setAlarmClock(android.app.AlarmManager.AlarmClockInfo(System.currentTimeMillis() + 3 * 3600_000L, null), android.app.PendingIntent.getBroadcast(c, 0, android.content.Intent("x"), android.app.PendingIntent.FLAG_IMMUTABLE))
+        captureRoboImage("build/outputs/roborazzi/alarm.png") {
+            Box(Modifier.fillMaxSize().background(K.Page)) { Box(Modifier.fillMaxWidth().height(590.dp)) { KueCard.Card(fill = true) } }
         }
     }
 }

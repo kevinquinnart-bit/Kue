@@ -447,11 +447,11 @@ object KueCard {
 
     @Composable
     private fun HealthCell(k: Health.Kind, value: String?, modifier: Modifier, ink: androidx.compose.ui.graphics.Color = K.Ink) {
-        Row(modifier.pill().padding(start = 4.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.28f)), contentAlignment = Alignment.Center) {
-                if (k.key == "steps") WeatherPics.Footprints(20.dp, k.colour) else KueSettings.Icon(k.icon, 18.dp, k.colour, 2.2f, filled = k.filled)
+        Row(modifier.pill().padding(start = 4.dp, end = 5.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(k.colour.copy(alpha = 0.28f)), contentAlignment = Alignment.Center) {
+                if (k.key == "steps") WeatherPics.Footprints(19.dp, k.colour) else KueSettings.Icon(k.icon, 17.dp, k.colour, 2.2f, filled = k.filled)
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
             Column(Modifier.weight(1f)) {
                 // Never cut (Kevin, 13 December 2026, 17:49: "10,000 steps or more ... don't want it truncated"): over
                 // 9,999 steps it reads "10.2k", and anything still too wide for its quarter steps down in size until it fits.
@@ -475,7 +475,7 @@ object KueCard {
     private val SIDE = 124.dp
 
     /** The health square's width: room for four readings such as "3h 54" and "12.3k" without cutting them. */
-    private val HEALTH_W = 166.dp
+    private val HEALTH_W = 160.dp
 
     /** The height of the time's line; the steps ring matches it so the two sit level. */
     private val TIME_LINE = 52.dp
@@ -729,10 +729,13 @@ object KueCard {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 // The room left: the screen less the card's sides, the panel's sides, the line and the health square.
-                                val room = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f - 17f - (if (on("health")) HEALTH_W.value else 0f)
+                                val room = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f - 13f - (if (on("health")) HEALTH_W.value else 0f)
                                 val alarm = nextAlarmShort(context)
                                 val battery = !Phone.cardStatus && Phone.cardBattery
-                                val timeSp = ((room - 8f - ALARM_W.value - 6f - (if (battery) 40f else 0f)) / 2.4f).coerceIn(30f, if (on("health")) 50f else 76f)
+                                // With no alarm set the clock sign needs only its own width, so the time gets the rest. Five
+                                // characters such as "20:08" are 2.85 times the letter size across.
+                                val alarmW = if (alarm != null) ALARM_W else 24.dp
+                                val timeSp = ((room - 2f - alarmW.value - 4f - (if (battery) 40f else 0f)) / 2.85f).coerceIn(30f, if (on("health")) 50f else 76f)
                                 val dateSp = (room / 10f).coerceIn(12f, if (on("health")) 18f else 24f)
                                 // The alarm (and battery) are laid out first and the time takes what is left; if the time
                                 // still doesn't fit, it steps down in size until it does (Kevin, 12 December 2026, 23:01:
@@ -751,8 +754,8 @@ object KueCard {
                                         if (battery) { Spacer(Modifier.width(6.dp)); BatteryRing(minute) }
                                         // The alarm clock Kevin asked for at 15:15 (not in the mock-up): its day and time
                                         // under it on separate lines, so it stays narrow.
-                                        Spacer(Modifier.width(6.dp))
-                                        Column(Modifier.width(ALARM_W), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Spacer(Modifier.width(4.dp))
+                                        Column(Modifier.width(alarmW), horizontalAlignment = Alignment.CenterHorizontally) {
                                             KueSettings.Icon(ALARM, 22.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
                                             if (alarm != null) for (part in alarm.split(' ')) {
                                                 Text(part, color = K.Accent, fontSize = 11.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 12.sp)
@@ -766,7 +769,7 @@ object KueCard {
                                 }
                             }
                             if (on("health")) {
-                                if (on("time")) Upright(Modifier.padding(horizontal = 8.dp))
+                                if (on("time")) Upright(Modifier.padding(horizontal = 6.dp))
                                 if (Health.chosen.isEmpty()) StepsCorner(steps, context)
                                 else Box(if (on("time")) Modifier.width(HEALTH_W) else Modifier.weight(1f)) { HealthSquare(steps, health, healthOk, context) }
                             }
@@ -781,13 +784,13 @@ object KueCard {
                         // Search and the camera on their own line, named and in Kue yellow, so they are seen (Kevin, 13
                         // December 2026, 00:15: "you'd totally miss the camera link").
                         // In one bar with a line between each (Kevin's picture, 16 December 2026).
-                        if (fill && Home.searchInCard) Row(Modifier.fillMaxWidth().height(42.dp).pill(), verticalAlignment = Alignment.CenterVertically) {
+                        if (fill && Home.searchInCard) Row(Modifier.fillMaxWidth().height(42.dp).pill().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             LineAction(KueSettings.Icons.SEARCH, "Search", Modifier.weight(1f)) { Drawer.searchFirst = true; Drawer.webFirst = true; Nav.drawer = true }
                             Upright(Modifier.padding(vertical = 6.dp))
-                            LineAction(CAMERA, "Camera", Modifier.weight(1f)) { openCamera(context) }
+                            LineAction(CAMERA, "Camera", Modifier.weight(1.05f)) { openCamera(context) }
                             // The phone's own settings from the home page (Kevin, 13 December 2026, 06:04).
                             Upright(Modifier.padding(vertical = 6.dp))
-                            LineAction(KueSettings.Icons.GEAR, "Settings", Modifier.weight(1f)) { Nav.sheet = Sheet.SettingsPick }
+                            LineAction(KueSettings.Icons.GEAR, "Settings", Modifier.weight(1.1f)) { Nav.sheet = Sheet.SettingsPick }
                         }
                     }
                     if (on("dial")) Panel { QuickDial(context) }
@@ -1195,15 +1198,15 @@ object KueCard {
     @Composable
     private fun LineAction(path: String, label: String, modifier: Modifier, onTap: () -> Unit) {
         Row(
-            modifier.fillMaxHeight().cardTap(label) { onTap() }.padding(horizontal = 6.dp),
+            modifier.fillMaxHeight().cardTap(label) { onTap() }.padding(horizontal = 3.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
         ) {
             KueSettings.Icon(path, 22.dp, K.Accent, 2.2f)
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(7.dp))
             // Smaller if the phone's text is set large, never cut.
             var fit by remember(label) { mutableFloatStateOf(1f) }
             Text(
-                label, color = K.Ink, fontSize = (15f * fit).sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
+                label, color = K.Ink, fontSize = (14.5f * fit).sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
                 onTextLayout = { if (it.didOverflowWidth && fit > 0.6f) fit -= 0.05f },
             )
         }
