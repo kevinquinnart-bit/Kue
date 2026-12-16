@@ -4455,7 +4455,7 @@ object Ui {
     }
 
     /**
-     * A song's name on one line, in the middle (Kevin, 16 December 2026): as big as fits, down to 17; a name longer than
+     * A song's name on one line, in the middle (Kevin, 16 December 2026): as big as fits, down to 14; a name longer than
      * that slides along to show the rest, or takes two lines where the phone has animations off.
      */
     @Composable
@@ -4466,11 +4466,11 @@ object Ui {
         val wide = with(density) { (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 48).dp.toPx() }
         val style = androidx.compose.ui.text.TextStyle(fontFamily = K.Poppins, fontWeight = FontWeight.Bold)
         val size = remember(name, wide, density) {
-            (26 downTo 17).firstOrNull { measure.measure(name, style.copy(fontSize = it.sp), softWrap = false, maxLines = 1).size.width <= wide }
+            (26 downTo 14).firstOrNull { measure.measure(name, style.copy(fontSize = it.sp), softWrap = false, maxLines = 1).size.width <= wide }
         }
         val slides = size == null && !Motion.still()
         Text(
-            name, color = K.Ink, fontSize = (size ?: if (slides) 20 else 17).sp, fontFamily = K.Poppins, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+            name, color = K.Ink, fontSize = (size ?: if (slides) 20 else 16).sp, fontFamily = K.Poppins, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
             maxLines = if (size == null && !slides) Int.MAX_VALUE else 1, softWrap = size == null && !slides,
             modifier = Modifier.fillMaxWidth().then(if (slides) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_500) else Modifier),
         )
@@ -4665,7 +4665,7 @@ object Ui {
             KitSign(KueSettings.Icons.SLEEP, if (sleepLit) sleepWords else "Sleep", "Sleep timer", sleepLit, Modifier.weight(1f), onSleep)
             KitSign(KueSettings.Icons.EQUALISER, "EQ", "EQ", eqOn, Modifier.weight(1f)) { open = "sound" }
             KitSign(SongIcons.UP_NEXT, "Queue", "Queue", false, Modifier.weight(1f)) { open = "queue" }
-            if (Playing.isBook) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (Playing.isBook) Column(Modifier.weight(1f).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 CastButton(36.dp, round = true, plain = true)
                 Words("Cast", 12, K.Soft, centre = true)
             }
