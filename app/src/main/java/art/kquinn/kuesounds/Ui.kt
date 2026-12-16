@@ -5321,6 +5321,18 @@ object Ui {
             else Sound.change(kind) { it.copy(eqOn = true, followKind = false, preset = i, own = if (i == Sound.OWN && shown.preset != Sound.OWN) shown.levels else it.own) }
         }
         // Ten bands as a graphic equaliser: drag each bar up or down (Kevin, 25 November 2026).
+        // The pre-amp above the bars, as in CloudPlayer (Kevin's picture of it, 15 December 2026): for every song alike.
+        Column {
+            Row {
+                Words("Pre-amp", 14, K.Soft, modifier = Modifier.weight(1f))
+                Words((if (p.preamp > 0) "+" else "") + String.format(java.util.Locale.UK, "%.0f", p.preamp) + " dB", 14, if (p.preamp != 0f) K.Accent else K.Soft)
+            }
+            KueSlider(
+                value = p.preamp, valueRange = -Sound.RANGE..Sound.RANGE, steps = 23,
+                onValueChange = { v -> Sound.change(kind) { it.copy(preamp = Math.round(v).toFloat()) } },
+                colors = SliderDefaults.colors(thumbColor = K.Ink, activeTrackColor = K.Accent, inactiveTrackColor = K.Soft.copy(alpha = 0.35f)),
+            )
+        }
         GraphicEq(shown.levels) { band, v ->
             tookOver()
             if (song != null) Sound.ownForSong(song.id, shown.levels.toMutableList().also { l -> l[band] = v })
