@@ -69,18 +69,43 @@ class LayoutTest {
     fun foldersTidyThemselves() {
         val l = Layout(home = listOf(FolderItem("f", "F", listOf("a", "b")), AppItem("x")))
         val out = l.outOfFolder("a", "f")
-        // One app left: the folder becomes that app, and "a" sits just after it.
-        assertEquals(listOf("b", "a", "x"), out.home.map { (it as AppItem).key })
+        // One app left: it stays a folder, and "a" sits just after it.
+        assertEquals(listOf("b"), out.folder("f")!!.apps)
+        assertEquals(listOf("f", "app:a", "app:x"), out.home.map { it.id })
+        // The last one out: the folder goes.
+        assertEquals(null, out.outOfFolder("b", "f").folder("f"))
+        // Dragged out: its own icon beside the folder, which keeps it. Never a second icon.
+        val beside = l.besideFolder("a", "f")
+        assertEquals(listOf("f", "app:a", "app:x"), beside.home.map { it.id })
+        assertEquals(listOf("a", "b"), beside.folder("f")!!.apps)
+        assertEquals(beside, beside.besideFolder("a", "f"))
+        assertEquals(listOf("app:b", "app:a", "app:x"), beside.takeApart("f").home.map { it.id })
         val apart = l.takeApart("f")
         assertEquals(listOf("a", "b", "x"), apart.home.map { (it as AppItem).key })
     }
 
     @Test
-    fun addToFolderTakesTheAppFromWhereItWas() {
-        val l = Layout(home = listOf(FolderItem("f", "F", listOf("a", "b")), AppItem("c")), dock = apps("d"))
+    fun addToFolderKeepsTheAppsIconAndItIsInOneFolderOnly() {
+        val l = Layout(home = listOf(FolderItem("f", "F", listOf("a", "b")), AppItem("c"), FolderItem("g", "G", listOf("d"))), dock = apps("d"))
         val m = l.addToFolder("d", "f").addToFolder("c", "f")
-        assertEquals(listOf("a", "b", "d", "c"), (m.home.single() as FolderItem).apps)
-        assertTrue(m.dock.isEmpty())
+        assertEquals(listOf("a", "b", "d", "c"), m.folder("f")!!.apps)
+        // Out of its old folder, which is empty and goes; the icons on the home screen and dock stay.
+        assertEquals(null, m.folder("g"))
+        assertTrue(m.hasIcon("c") && m.hasIcon("d"))
+        assertEquals(l.dock, m.dock)
+    }
+
+    @Test
+    fun draggedOutOfAllAppsAnAppInAFolderGetsAnIconToo() {
+        val l = Layout(home = listOf(FolderItem("f", "F", listOf("a", "b"))))
+        val m = l.move("app:a", Zone.HOME, 1, AppItem("a"))
+        assertTrue(m.hasIcon("a"))
+        assertEquals("f", m.folderOf("a")!!.id)
+        // Dropped on another folder: it moves to that one.
+        val two = l.copy(home = l.home + FolderItem("g", "G", listOf("z")))
+        val n = two.dropOnto("app:a", "g", "unused", AppItem("a"))
+        assertEquals(listOf("z", "a"), n.folder("g")!!.apps)
+        assertEquals(listOf("b"), n.folder("f")!!.apps)
     }
 
     @Test
@@ -97,7 +122,8 @@ class LayoutTest {
     fun removedAppsComeOffEverywhere() {
         val l = Layout(home = listOf(AppItem("a"), FolderItem("f", "F", listOf("b", "c"))), dock = apps("d"))
         val m = l.prune(setOf("a", "c"))
-        assertEquals(listOf("a", "c"), m.home.map { (it as AppItem).key })
+        assertEquals(listOf("app:a", "f"), m.home.map { it.id })
+        assertEquals(listOf("c"), m.folder("f")!!.apps)
         assertTrue(m.dock.isEmpty())
         assertFalse(m.contains("b"))
     }
@@ -155,16 +181,15 @@ class LayoutTest {
     }
 
     @Test
-    fun smartFoldersFillThemselvesAndRememberWhatWasTakenOut() {
+    fun smartFoldersRememberWhatWasTakenOut() {
         val l = Layout(home = listOf(FolderItem("n", "News", listOf("bbc"), smart = "News"), AppItem("sky")))
         // A Smart Folder with one app stays a folder.
         assertTrue(l.tidyFolders().home[0] is FolderItem)
-        val filled = l.fillSmart(listOf("guardian" to "News", "sky" to "News", "strava" to "Health & Fitness"))
+        val filled = l.addToFolder("guardian", "n")
         assertEquals(listOf("bbc", "guardian"), (filled.home[0] as FolderItem).apps)
-        // Taken out: it stays out when apps are filled in again.
-        val out = filled.outOfFolder("guardian", "n").takeOut("guardian")
+        // Taken out: remembered.
+        val out = filled.outOfFolder("guardian", "n")
         assertEquals(listOf("guardian"), (out.home[0] as FolderItem).out)
-        assertEquals(listOf("bbc"), (out.fillSmart(listOf("guardian" to "News")).home[0] as FolderItem).apps)
         // Saved and read back with its kind and what was taken out.
         assertEquals(out, Layout.fromJson(out.toJson()))
         // Turned off: an ordinary folder again.

@@ -4,11 +4,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v14, 11 December 2026: a row kept at the foot of page 1 for the search bar; an app goes into a one-app folder), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v15, 16 December 2026: an app can have its own icon and be in a folder too, a folder can hold one app, each card row holds any number; v14, 11 December 2026: a row kept at the foot of page 1 for the search bar; an app goes into a one-app folder), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
- * ([Apps.keyOf]): the same app is only ever in one place on the home screen or dock.
+ * ([Apps.keyOf]). An app has at most one icon of its own, on the home screen or in the dock, and is in at most one
+ * folder; it can have both (Kevin, 16 December 2026: new apps on the home page and "into their correct folder as well").
  */
 
 /** Something in the grid or the dock: an app, or a folder of apps. */
@@ -97,6 +98,9 @@ data class Layout(
     val gridded: Boolean = false,
     /** Apps and folders shown in the Kue card's rows instead of in the grid, in their order there. */
     val cardItems: List<String> = emptyList(),
+    /** How many of [cardItems] are in the card's first row when the rows stand as they were put; the rest are in the
+     * second. -1: shared evenly. */
+    val cardSplit: Int = -1,
     /** The Kue card's panels that show (time, health, weather, agenda, dial), each its own switch, the first four on to
      * start (Kevin, 12 December 2026, 23:21); kept with the home screen, so each profile has its own. */
     val panels: List<String> = PANELS_START,
@@ -164,6 +168,7 @@ data class Layout(
                     pageCount = o.optInt("pages", 1).coerceAtLeast(1),
                     gridded = o.optBoolean("grid", false),
                     cardItems = o.optJSONArray("card")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                    cardSplit = o.optInt("split", -1),
                     // Saved before the panels had switches: as the card's old health and agenda switches were.
                     // The weather and agenda panels became the one diary panel (13 December 2026).
                     panels = (o.optJSONArray("panels")?.let { a -> (0 until a.length()).map { a.getString(it) } }
@@ -190,6 +195,7 @@ data class Layout(
         .put("pages", pageCount)
         .put("grid", gridded)
         .put("card", JSONArray(cardItems))
+        .put("split", cardSplit)
         .put("panels", JSONArray(panels))
         .put("dial", JSONArray(dial))
         .put("home", JSONArray(home.map { itemJson(it) }))
@@ -221,6 +227,12 @@ data class Layout(
 
     fun contains(key: String): Boolean = key in keys()
 
+    /** Whether the app [key] has an icon of its own, on the home screen or in the dock (in a folder or not). */
+    fun hasIcon(key: String): Boolean = where(AppItem(key).id) != null
+
+    /** The folder the app [key] is in, or null. */
+    fun folderOf(key: String): FolderItem? = (home + dock).firstOrNull { it is FolderItem && key in it.apps } as? FolderItem
+
     // ---- Moving ------------------------------------------------------------------------------------------------
 
     /** Takes the item with [id] out of the grid or dock (its apps stay on the phone). */
@@ -234,8 +246,8 @@ data class Layout(
     fun move(id: String, zone: Zone, index: Int, newItem: Item? = null, dockMax: Int = DOCK_MAX): Layout {
         val from = where(id)
         val moving = from?.let { list(it.first)[it.second] } ?: newItem ?: return this
-        // An app already sitting inside a folder isn't put down a second time.
-        if (from == null && moving is AppItem && contains(moving.key)) return this
+        // An app with its own icon already isn't put down a second time.
+        if (from == null && moving is AppItem && hasIcon(moving.key)) return this
         var next = remove(id)
         val target = next.list(zone).toMutableList()
         if (zone == Zone.DOCK && target.size >= dockMax) {
@@ -263,15 +275,15 @@ data class Layout(
         val (zone, at) = where(targetId) ?: return this
         val target = list(zone)[at]
         if (dragged !is AppItem) return move(dragId, zone, at, newItem)
-        if (item(dragId) == null && contains(dragged.key)) return this
         return when (target) {
             is FolderItem -> {
                 val inside = if (dragged.key in target.apps) target.apps else target.apps + dragged.key
-                replace(targetId, target.copy(apps = inside)).leaveGap(dragId)
+                unfiled(dragged.key, targetId).replace(targetId, target.copy(apps = inside)).leaveGap(dragId).tidyFolders()
             }
             is AppItem -> {
+                if (target.key == dragged.key) return this
                 val made = FolderItem(folderId, "Folder", listOf(target.key, dragged.key))
-                val kept = replace(targetId, made).leaveGap(dragId)
+                val kept = unfiled(target.key).unfiled(dragged.key).replace(targetId, made).leaveGap(dragId).tidyFolders()
                 spots[targetId]?.let { s -> kept.copy(spots = kept.spots + (folderId to s)) } ?: kept
             }
             is PageBreak, is Gap -> this
@@ -282,27 +294,29 @@ data class Layout(
     fun replace(id: String, item: Item): Layout =
         copy(home = home.map { if (it.id == id) item else it }, dock = dock.map { if (it.id == id) item else it })
 
-    /** Puts the app [key] at the end of the grid, unless it is already somewhere on the home screen. */
-    fun addApp(key: String): Layout = if (contains(key)) this else copy(home = home + AppItem(key))
+    /** Gives the app [key] an icon at the end of the grid, unless it has its own already. A folder it is in keeps it. */
+    fun addApp(key: String): Layout = if (hasIcon(key)) this else copy(home = home + AppItem(key))
 
     // ---- Folders -----------------------------------------------------------------------------------------------
 
-    /** Adds the app [key] to the folder [folderId], taking it out of the grid or dock if it was there. */
+    /** Puts the app [key] in the folder [folderId], out of any other folder. An icon of its own stays where it is. */
     fun addToFolder(key: String, folderId: String): Layout {
         val f = folder(folderId) ?: return this
         if (key in f.apps) return this
-        // Tidied only after the app is in: a folder holding one app would otherwise turn into that app first and the
-        // new one would go nowhere (found 11 December 2026, filing Chrome into a one-app Browsers folder).
-        val without = lifted(key)
-        val folderNow = without.folder(folderId) ?: return this
-        return without.replace(folderId, folderNow.copy(apps = folderNow.apps + key)).tidyFolders()
+        return unfiled(key, folderId).replace(folderId, f.copy(apps = f.apps + key, out = f.out - key)).tidyFolders()
+    }
+
+    /** Takes [key] out of every folder but [except]; an icon of its own stays. A folder left empty is not tidied here. */
+    fun unfiled(key: String, except: String = ""): Layout {
+        val out = { list: List<Item> -> list.map { if (it is FolderItem && it.id != except && key in it.apps) it.copy(apps = it.apps - key).leaving(key) else it } }
+        return copy(home = out(home), dock = out(dock))
     }
 
     /** Makes a new folder called [name] holding [key], where the app was (or at the end of the grid). */
     fun newFolder(key: String, folderId: String, name: String): Layout {
         val made = FolderItem(folderId, name.ifBlank { "Folder" }, listOf(key))
-        val at = where(AppItem(key).id)
-        return if (at != null) replace(AppItem(key).id, made) else takeOut(key).copy(home = takeOut(key).home + made)
+        val rest = unfiled(key).tidyFolders()
+        return if (hasIcon(key)) rest.replace(AppItem(key).id, made) else rest.copy(home = rest.home + made)
     }
 
     fun renameFolder(folderId: String, name: String): Layout {
@@ -319,18 +333,34 @@ data class Layout(
         val items = list(zone).toMutableList()
         items[at] = f.copy(apps = left).leaving(key)
         var next = with(zone, items)
-        val home = next.home.toMutableList()
-        val after = if (zone == Zone.HOME) at + 1 else home.size
-        home.add(after.coerceIn(0, home.size), AppItem(key))
-        next = next.copy(home = home)
+        if (!hasIcon(key)) {
+            val home = next.home.toMutableList()
+            val after = if (zone == Zone.HOME) at + 1 else home.size
+            home.add(after.coerceIn(0, home.size), AppItem(key))
+            next = next.copy(home = home)
+        }
         return next.tidyFolders()
+    }
+
+    /**
+     * Gives [key] an icon of its own just after the folder [folderId] it is in, beside it in the Kue card's rows when
+     * the folder is there. The folder keeps it (Kevin, 16 December 2026: every app in a folder).
+     */
+    fun besideFolder(key: String, folderId: String): Layout {
+        val f = folder(folderId) ?: return this
+        if (key !in f.apps || hasIcon(key)) return this
+        val item = AppItem(key)
+        val i = cardItems.indexOf(folderId)
+        if (i >= 0) return intoCard(item.id, item, cardItems.getOrNull(i + 1), if (cardSplit < 0 || i < cardSplit) 0 else 1)
+        val at = home.indexOfFirst { it.id == folderId }
+        return copy(home = home.toMutableList().also { it.add(if (at < 0) it.size else at + 1, item) })
     }
 
     /** Opens the folder up: its apps go into the grid where the folder was. */
     fun takeApart(folderId: String): Layout {
         val f = folder(folderId) ?: return this
         val (zone, at) = where(folderId) ?: return this
-        val apps = f.apps.map { AppItem(it) }
+        val apps = f.apps.filter { !hasIcon(it) }.map { AppItem(it) }
         if (zone == Zone.HOME) {
             val home = home.toMutableList()
             home.removeAt(at)
@@ -340,36 +370,9 @@ data class Layout(
         return copy(dock = dock.filter { it.id != folderId }, home = home + apps)
     }
 
-    /** Takes the app [key] off the home screen wherever it is: grid, dock or inside a folder. */
-    fun takeOut(key: String): Layout = lifted(key).tidyFolders()
-
-    /** [takeOut] without tidying the folders afterwards. */
-    private fun lifted(key: String): Layout {
-        val gone = { list: List<Item> ->
-            list.mapNotNull {
-                when (it) {
-                    is AppItem -> if (it.key == key) null else it
-                    is FolderItem -> if (key in it.apps) it.copy(apps = it.apps - key).leaving(key) else it
-                    is PageBreak -> it
-                    is Gap -> it
-                }
-            }
-        }
-        return copy(home = gone(home), dock = gone(dock))
-    }
-
-    /** A folder left with one app becomes that app (not a Smart Folder); an empty folder goes. */
+    /** An empty folder goes. One with a single app stays a folder, so every app has one (Kevin, 16 December 2026). */
     fun tidyFolders(): Layout {
-        val tidy = { list: List<Item> ->
-            list.mapNotNull {
-                if (it is FolderItem) when {
-                    it.apps.isEmpty() -> null
-                    // A Smart Folder stays a folder with one app: more of its kind may come.
-                    it.apps.size == 1 && it.smart.isEmpty() -> AppItem(it.apps[0])
-                    else -> it
-                } else it
-            }
-        }
+        val tidy = { list: List<Item> -> list.filter { it !is FolderItem || it.apps.isNotEmpty() } }
         return copy(home = tidy(home), dock = tidy(dock))
     }
 
@@ -395,33 +398,18 @@ data class Layout(
     }
 
     /**
-     * Makes the folder hold exactly [keys], in that order: apps added are taken from wherever they were on the home
-     * screen; apps left out leave the folder (they stay in All apps).
+     * Makes the folder hold exactly [keys], in that order: apps added come out of any other folder (their own icons
+     * stay); apps left out leave the folder (they stay in All apps).
      */
     fun folderApps(folderId: String, keys: List<String>): Layout {
         val f = folder(folderId) ?: return this
         val wanted = keys.distinct()
         var next = this
-        for (k in wanted) if (k !in f.apps) next = next.takeOutExcept(k, folderId)
+        for (k in wanted) if (k !in f.apps) next = next.unfiled(k, folderId)
         val now = next.folder(folderId) ?: return next
         val dropped = now.apps.filter { it !in wanted }
         val out = if (now.smart.isEmpty()) now.out else (now.out - wanted.toSet() + dropped).distinct()
         return next.replace(folderId, now.copy(apps = wanted, out = out)).tidyFolders()
-    }
-
-    /** Takes [key] off the home screen everywhere except inside [folderId]. */
-    private fun takeOutExcept(key: String, folderId: String): Layout {
-        val gone = { list: List<Item> ->
-            list.mapNotNull {
-                when (it) {
-                    is AppItem -> if (it.key == key) null else it
-                    is FolderItem -> if (it.id == folderId || key !in it.apps) it else it.copy(apps = it.apps - key).leaving(key)
-                    is PageBreak -> it
-                    is Gap -> it
-                }
-            }
-        }
-        return copy(home = gone(home), dock = gone(dock))
     }
 
     /** Puts the folder's apps in A to Z order by [label]. */
@@ -473,7 +461,7 @@ data class Layout(
         val from = where(id)
         val moving = from?.let { list(it.first)[it.second] } ?: newItem ?: return this
         if (moving is PageBreak || moving is Gap) return this
-        if (from == null && moving is AppItem && contains(moving.key)) return this
+        if (from == null && moving is AppItem && hasIcon(moving.key)) return this
         val h = home.toMutableList()
         val d = dock.toMutableList()
         if (from != null) {
@@ -503,7 +491,7 @@ data class Layout(
     fun placeAt(id: String, at: Int, pad: Int = 0, newItem: Item? = null): Layout {
         val from = where(id)
         val moving = from?.let { list(it.first)[it.second] } ?: newItem ?: return this
-        if (from == null && moving is AppItem && contains(moving.key)) return this
+        if (from == null && moving is AppItem && hasIcon(moving.key)) return this
         val h = home.toMutableList()
         val d = dock.toMutableList()
         if (from != null) {
@@ -572,30 +560,17 @@ data class Layout(
         val set = ids.toSet()
         val apps = (home + dock).filter { it.id in set }.flatMap { it.keysIn() }.distinct()
         if (apps.size < 2) return this
+        val rest = apps.fold(this) { acc, k -> acc.unfiled(k) }
         val first = home.indexOfFirst { it.id in set }
-        val kept = home.filter { it.id !in set }.toMutableList()
+        val kept = rest.home.filter { it.id !in set }.toMutableList()
         val at = if (first < 0) kept.size else home.take(first).count { it.id !in set }
         kept.add(at.coerceIn(0, kept.size), FolderItem(folderId, name, apps))
         // The new folder takes the place of the first of them on the home screen.
         val place = home.firstOrNull { it.id in set }?.let { spots[it.id] }
-        return copy(home = kept, dock = dock.filter { it.id !in set }, spots = if (place == null) spots else spots + (folderId to place))
+        return copy(home = kept, dock = rest.dock.filter { it.id !in set }, spots = if (place == null) spots else spots + (folderId to place)).tidyFolders()
     }
 
     // ---- Smart Folders --------------------------------------------------------------------------------------------
-
-    /**
-     * Fills every Smart Folder from [apps] (each app's key and its kind, in the order to add them): an app of the
-     * folder's kind goes in unless it is already somewhere on the home screen or was taken out of that folder.
-     */
-    fun fillSmart(apps: List<Pair<String, String>>): Layout {
-        var next = this
-        for ((key, kind) in apps) {
-            if (next.contains(key)) continue
-            val f = (next.home + next.dock).firstOrNull { it is FolderItem && it.smart == kind && key !in it.out } as? FolderItem ?: continue
-            next = next.replace(f.id, f.copy(apps = f.apps + key))
-        }
-        return next
-    }
 
     /** Makes the folder [folderId] a Smart Folder for apps of [kind] ("" to stop), forgetting what was taken out. */
     fun smartFolder(folderId: String, kind: String): Layout = setFolder(folderId) { it.copy(smart = kind, out = emptyList()) }

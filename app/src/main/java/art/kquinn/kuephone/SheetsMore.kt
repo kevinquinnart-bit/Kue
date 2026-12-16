@@ -43,23 +43,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The newer sheets (v10, 16 December 2026: the folders under Somewhere else can be sorted; v9, 12 December 2026: no boxes round choices; Smart Folder per folder gone, now the whole-app switch; v8: the folder an app fits, shared with its hold menu; v7: where an app should go): customising a folder and choosing its apps, an app's pop-up widget, the
+ * The newer sheets (v11, 16 December 2026: an app keeps its own icon when it is filed; v10, 16 December 2026: the folders under Somewhere else can be sorted; v9, 12 December 2026: no boxes round choices; Smart Folder per folder gone, now the whole-app switch; v8: the folder an app fits, shared with its hold menu; v7: where an app should go): customising a folder and choosing its apps, an app's pop-up widget, the
  * gestures, sorting every app into folders, and icon packs and shapes.
  */
 object More {
-    /** The folder [key] fits (the one chosen for it before wins), or null when the app isn't known. */
-    fun suggestedFolder(key: String): String? {
-        val entry = Apps.byKey[key] ?: return null
-        val facts = Apps.facts().firstOrNull { it.key == key } ?: Categories.Facts(key, entry.label, entry.pkg)
-        return Categories.folderOf(facts)
-    }
-
     /** Puts [key] in the folder [kind] (made when there is none) and keeps that choice for every later sort. */
     fun fileInto(key: String, kind: String, suggest: String) {
         val entry = Apps.byKey[key] ?: return
         Phone.fileAs(entry.pkg, kind)
-        val card = Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }
-        Store.update { Categories.file(it, key, kind, Store.newId(), card) }
+        Store.update { Categories.refile(it, listOf(key to kind), KueCard.holdsApps(it)) { Store.newId() } }
         Report.note("filed " + entry.pkg + " in " + kind + if (kind == suggest) " (suggested)" else " (chosen; suggested $suggest)")
         Ui.say(entry.label + " is in " + kind)
     }
@@ -140,7 +132,7 @@ object More {
                 folder.cover, K.look,
             ) { on -> Store.update { it.setFolder(id) { f -> f.copy(cover = on) } } }
             // The per-folder Smart Folder switch is gone: new apps going into their folder is one switch for the whole
-            // app (Settings › All apps, "New apps into their folders"; Kevin, 12 December 2026).
+            // app (Settings › All apps, "Every app in a folder"; Kevin, 12 December 2026).
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button("Choose apps", modifier = Modifier.weight(1f), icon = KueSettings.Icons.PLUS) { saveName(); Nav.sheet = Sheet.FolderPick(id) }
                 Button("A to Z", modifier = Modifier.weight(1f), icon = KueSettings.Icons.SORT) {

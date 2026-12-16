@@ -7,7 +7,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * (v7, 11 December 2026: the foot row kept for the search bar; v6 names the apps the sort leaves in Misc; v5 lists each widget and maps the pages.) What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings. Holds no notification
+ * (v8, 16 December 2026: the apps in no folder, and the card's rows; v7, 11 December 2026: the foot row kept for the search bar; v6 names the apps the sort leaves in Misc; v5 lists each widget and maps the pages.) What happened, kept on the phone as short lines, for "Copy report for Claude" in Settings. Holds no notification
  * words and no contacts: only what KuePhone did and what came back.
  */
 object Report {
@@ -51,6 +51,13 @@ object Report {
         return "Sort leaves in Misc (" + misc.size + "): " + misc.take(80).joinToString("; ") { it.label + " " + it.pkg + (if (it.roles.isEmpty()) "" else " [" + it.roles.joinToString(",") + "]") } + "\n"
     }
 
+    /** The apps in no folder, and how the card's rows stand. */
+    private fun folderLine(): String {
+        val none = Categories.unfiled(Store.layout, Apps.facts())
+        return "In no folder (" + none.size + ")" + (if (none.isEmpty()) "" else ": " + none.take(40).joinToString(", ") { Apps.byKey[it.first]?.label ?: it.first }) + "\n" +
+            "Card rows: " + CardRows.NAMES[Phone.cardOrder] + (if (Phone.cardFoldersAbove) ", folders above" else "") + ", " + KueCard.shownRows.joinToString(" + ") { it.size.toString() } + "\n"
+    }
+
     fun text(context: Context): String = synchronized(lines) {
         val l = Store.layout
         "KuePhone " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n" +
@@ -60,7 +67,7 @@ object Report {
             (if (l.widgets.isEmpty()) "" else " (" + l.widgets.joinToString(", ") { (if (it.widgetId == KueCard.ID) "Kue card" else "#" + it.widgetId) + " " + KueCard.where(it.page) + " " + it.heightDp + " dp" } + ")") + "\n" +
             "Dots: " + (if (Phone.dots) "on" else "off") + ", access " + (if (Dots.allowed(context)) "allowed" else "not allowed") + " · " +
             Phone.columns + " across · icon " + Phone.iconDp + " dp\n" +
-            pageMap() + miscLine() + "\n" +
+            pageMap() + miscLine() + folderLine() + "\n" +
             lines.takeLast(150).joinToString("\n")
     }
 }

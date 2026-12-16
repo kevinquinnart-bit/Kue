@@ -253,6 +253,8 @@ object Drags {
     /** The Kue card's rows of apps on the screen, and each app or folder there (to drop into the card). */
     var cardArea: Rect = Rect.Zero
     val cardCells = HashMap<String, Rect>()
+    /** Each of the card's rows on the screen (0 the first). */
+    val cardRows = HashMap<Int, Rect>()
     var homeArea: Rect = Rect.Zero
     var dockArea: Rect = Rect.Zero
     /** Where an icon let go on an empty part of the page goes: just after the last item on the page showing. */
@@ -352,20 +354,24 @@ object Drags {
                 return
             }
             Nav.sheet = null
-            Store.update { it.outOfFolder(key, fid) }
-            Ui.say(Apps.labelOf(key) + " is out of the folder, next to it on the home screen")
+            // It gets its own icon and the folder keeps it, so every app has a folder (Kevin, 16 December 2026). Take out,
+            // in the app's hold menu, takes it out of the folder.
+            val folder = Store.layout.folder(fid)?.name.orEmpty()
+            if (Store.layout.hasIcon(key)) Ui.say(Apps.labelOf(key) + " already has its own icon")
+            else {
+                Store.update { it.besideFolder(key, fid) }
+                Ui.say(Apps.labelOf(key) + " is on the home screen, and still in " + folder)
+            }
             return
         }
         // From All apps, an app already on the home screen is moved from where it is (Kevin, 11 December 2026: "Cant drag
         // and drop from apps list at all now": with every app sorted into folders, a drop of one already there was
-        // refused everywhere, as a second copy). Inside a folder, it comes out of the folder first; a whole group dragged
-        // as a folder takes its apps from wherever they are.
+        // refused everywhere, as a second copy). One in a folder gets its own icon and stays in the folder; a whole group
+        // dragged as a folder takes its apps out of the folders they are in.
         var newItem = if (d.fromDrawer) d.item else null
         when (val n = newItem) {
-            is AppItem -> if (Store.layout.contains(n.key)) {
-                if (Store.layout.where(n.id) != null) newItem = null else Store.update { it.takeOut(n.key) }
-            }
-            is FolderItem -> Store.update { l -> n.apps.fold(l) { acc, k -> acc.takeOut(k) } }
+            is AppItem -> if (Store.layout.hasIcon(n.key)) newItem = null
+            is FolderItem -> Store.update { l -> n.apps.fold(l) { acc, k -> acc.unfiled(k) }.tidyFolders() }
             else -> {}
         }
         if (d.fromDrawer) Nav.drawer = false
@@ -373,17 +379,36 @@ object Drags {
         // 2026: "I can't drag and drop any apps into the desktop now", with the card filling page 1).
         if (Phone.cardApps && cardShowing() && cardArea.contains(at)) {
             val group = if (!d.fromDrawer && Pick.on && id in Pick.ids) Pick.ids.toList() else listOf(id)
-            val before = cardCells.entries.firstOrNull { it.key !in group && it.value.contains(at) }?.key
-            // One already in the card let go on another: the two change places, across the rows or within one (Kevin, 12
-            // December 2026, 23:01: "make the 2 app rows interchangeable"). Most-used-first would put them straight back,
-            // so it goes off, said in a line.
-            if (group.size == 1 && before != null && id in Store.layout.cardItems) {
-                if (Phone.cardMostUsed > 0) { Phone.chooseCardMostUsed(0); Ui.say("Most used first is off, so your order stays") }
-                Store.update { it.swapInCard(id, before) }
+            // Let go where it was picked up: nothing moves.
+            if (group.size == 1 && cardCells[id]?.contains(at) == true) return
+            val hit = cardCells.entries.firstOrNull { it.key !in group && it.value.contains(at) }
+            val shown = KueCard.shownRows
+            val inCard = group.any { it in Store.layout.cardItems }
+            // Moving one already in the card by hand: the rows stay just as they show, in his own order from now on, said
+            // in a line. One from outside joins rows that sort themselves where its use puts it.
+            if (inCard && Phone.cardOrder != CardRows.OWN) {
+                Store.update { it.keepRows(shown) }
+                Phone.chooseCardOrder(CardRows.OWN)
+                Ui.say("The rows now keep your own order. Settings, Kue card, sorts them again.")
+            }
+            // On the middle of another: the two change places, across the rows or within one (Kevin, 12 December 2026,
+            // 23:01: "make the 2 app rows interchangeable"). Near its edge: in beside it, so a row can hold more than the
+            // other (Kevin, 16 December 2026: no limit on how many are in each row).
+            val side = hit?.value?.let { (at.x - it.left) / it.width.coerceAtLeast(1f) } ?: 0f
+            if (group.size == 1 && hit != null && inCard && side in 0.28f..0.72f) {
+                Store.update { it.swapInCard(id, hit.key) }
                 Pick.done()
                 return
             }
-            Store.update { l -> group.fold(l) { acc, g -> acc.intoCard(g, if (g == id) newItem else null, before) } }
+            val row = shown.indexOfFirst { hit != null && hit.key in it }.takeIf { it >= 0 }
+                ?: cardRows.entries.minByOrNull { kotlin.math.abs(it.value.center.y - at.y) }?.key
+            val before = when {
+                hit == null -> null
+                side > 0.5f -> row?.let { r -> shown.getOrNull(r)?.let { l -> l.drop(l.indexOf(hit.key) + 1).firstOrNull { it !in group } } }
+                else -> hit.key
+            }
+            Store.update { l -> group.fold(l) { acc, g -> acc.intoCard(g, if (g == id) newItem else null, before, row.takeIf { shown.size > 1 }) } }
+            if (!inCard && Phone.cardOrder != CardRows.OWN) Ui.say("In the card. Its rows sort themselves: " + CardRows.NAMES[Phone.cardOrder].lowercase())
             Pick.done()
             return
         }
@@ -563,6 +588,10 @@ object Host {
     var askContacts: () -> Unit = {}
     /** Picks a contact for quick dial (then asks once for the yes to ring straight away). */
     var pickContact: () -> Unit = {}
+    /** Puts every app that is in no folder into the one it fits, now. */
+    var fileAll: () -> Unit = {}
+    /** Looks for apps not dealt with yet (another home screen profile is showing now). */
+    var settleApps: () -> Unit = {}
     /** Sorts every app into folders (keeping the old home screen for Undo). */
     var sortApps: () -> Unit = {}
     /** Asks for the yes to read the calendar, for the feed. */

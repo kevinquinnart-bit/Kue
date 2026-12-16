@@ -1,7 +1,7 @@
 package art.kquinn.kuephone
 
 /**
- * Sorting every app into folders by kind (v3, 11 December 2026: the Play Store's own category for apps nothing else
+ * Sorting every app into folders by kind (v4, 16 December 2026: every app in a folder, one on its own too, its icon on the home screen or dock kept; v3, 11 December 2026: the Play Store's own category for apps nothing else
  * places; UK mobile networks to Phone & Messages. v2: what the phone itself says each app does, many more
  * known apps, Kevin's own choices kept, and filing one app into its folder). First built 9 December 2026. Kevin: "I'd like all the apps I have installed sorted
  * into categories and then a folder added to screen like that". Folder names follow his Microsoft Launcher folders
@@ -323,15 +323,21 @@ object Categories {
     }
 
     /**
-     * The home screen made from [apps] sorted into folders: a folder for every kind with two or more apps, a lone app
-     * on its own. Apps already in the dock ([keep]) stay there and aren't repeated. Widgets, the dock and pop-up widgets
-     * are kept as they were.
+     * The home screen made from [apps] sorted into folders, every app in one, an app on its own included (Kevin, 16
+     * December 2026: "All apps on the phone should be installed in one folder or another"). The dock stays as it is: a
+     * folder there keeps its apps and takes the rest of its kind; an app there is in its folder as well. Widgets and
+     * pop-up widgets are kept as they were.
      */
     fun layoutFrom(old: Layout, apps: List<Facts>, shortcuts: List<String> = emptyList(), newId: () -> String): Layout {
+        val filed = old.dock.filterIsInstance<FolderItem>().flatMap { it.apps }.toSet()
         val inDock = old.dock.flatMap { it.keysIn() }.toSet()
-        val home = sort(apps.filter { it.key !in inDock }).map { (name, list) ->
-            if (list.size == 1) AppItem(list[0].key) else FolderItem(newId(), name, list.map { it.key })
-        }.toMutableList()
+        var dock = old.dock
+        val home = ArrayList<Item>()
+        for ((name, list) in sort(apps.filter { it.key !in filed })) {
+            val there = dock.firstOrNull { it is FolderItem && it.name.trim().equals(name, true) } as? FolderItem
+            if (there == null) home += FolderItem(newId(), name, list.map { it.key })
+            else dock = dock.map { if (it.id == there.id) there.copy(apps = there.apps + list.map { a -> a.key }) else it }
+        }
         // Web pages and shortcuts that were put on the home screen are kept, together, at the end.
         val shorts = shortcuts.filter { it !in inDock }.distinct()
         when (shorts.size) {
@@ -339,7 +345,7 @@ object Categories {
             1 -> home += AppItem(shorts[0])
             else -> home += FolderItem(newId(), "Shortcuts", shorts)
         }
-        return old.copy(home = home)
+        return old.copy(home = home, dock = dock)
     }
 
     // ---- Filing apps into folders on the home screen (Kevin, 10 December 2026) --------------------------------------
@@ -349,50 +355,31 @@ object Categories {
         (l.dock + l.home).filterIsInstance<FolderItem>().firstOrNull { it.name.trim().equals(name.trim(), true) }
 
     /**
-     * Puts the app [key] in the folder called [kind] ("Upon installation of new app give the category and have the user
-     * accept it"). With no such folder, a new one is made (id [folderId]) where the app was, or at the end (in the Kue
-     * card's rows when [card]). The new folder takes new apps of its kind by itself, so it stays a folder with one app.
-     */
-    fun file(l: Layout, key: String, kind: String, folderId: String, card: Boolean): Layout {
-        folderNamed(l, kind)?.let { f -> return if (key in f.apps) l else l.addToFolder(key, f.id) }
-        val made = FolderItem(folderId, kind, listOf(key), smart = if (kind in ORDER) kind else "")
-        val appId = AppItem(key).id
-        if (l.where(appId) != null) {
-            val r = l.replace(appId, made)
-            return r.copy(
-                spots = l.spots[appId]?.let { r.spots - appId + (folderId to it) } ?: r.spots,
-                cardItems = r.cardItems.map { if (it == appId) folderId else it },
-            )
-        }
-        val gone = l.takeOut(key)
-        val with = gone.copy(home = gone.home + made)
-        return if (card) with.intoCard(folderId) else with
-    }
-
-    /**
-     * Moves each app in [moves] (its key and the folder it belongs in) to that folder: into the folder of that name when
-     * there is one; two or more going to a kind with no folder get a new folder together; one alone sits on its own
-     * (in the Kue card's rows when [card]), as the sort does.
+     * Puts each app in [moves] (its key and the folder it belongs in) in that folder: the folder of that name when there
+     * is one, else a new one (in the Kue card's rows when [card]), one app or many. Out of any other folder; an app's own
+     * icon on the home screen or dock stays, so it is in its folder as well (Kevin, 16 December 2026). A new folder takes
+     * the look of the others, and their colour when they all share one.
      */
     fun refile(l: Layout, moves: List<Pair<String, String>>, card: Boolean, newId: () -> String): Layout {
         var out = l
+        val others = (l.home + l.dock).filterIsInstance<FolderItem>()
+        val look = others.groupingBy { it.look }.eachCount().maxByOrNull { it.value }?.key ?: 0
+        val colour = others.map { it.colour }.distinct().singleOrNull() ?: 0L
         for ((kind, keys) in moves.groupBy({ it.second }, { it.first })) {
             val f = folderNamed(out, kind)
-            out = when {
-                f != null -> keys.fold(out) { acc, k -> acc.addToFolder(k, f.id) }
-                keys.size >= 2 -> {
-                    val gone = keys.fold(out) { acc, k -> acc.takeOut(k) }
-                    val made = FolderItem(newId(), kind, keys)
-                    gone.copy(home = gone.home + made).let { if (card) it.intoCard(made.id) else it }
-                }
-                else -> {
-                    val gone = out.takeOut(keys[0])
-                    val item = AppItem(keys[0])
-                    if (card) gone.intoCard(item.id, item) else gone.addApp(keys[0])
-                }
+            out = if (f != null) keys.fold(out) { acc, k -> acc.addToFolder(k, f.id) } else {
+                val rest = keys.fold(out) { acc, k -> acc.unfiled(k) }
+                val made = FolderItem(newId(), kind, keys.distinct(), colour = colour, look = look, smart = if (kind in ORDER) kind else "")
+                rest.copy(home = rest.home + made).let { if (card) it.intoCard(made.id) else it }.tidyFolders()
             }
         }
         return out
+    }
+
+    /** The apps of [facts] in no folder on [l], each with the folder it belongs in. */
+    fun unfiled(l: Layout, facts: List<Facts>): List<Pair<String, String>> {
+        val filed = (l.home + l.dock).filterIsInstance<FolderItem>().flatMap { it.apps }.toSet()
+        return facts.filter { it.key !in filed }.map { it.key to folderOf(it) }
     }
 
     /** The names the phone folders have gone by on Kevin's screen. */
