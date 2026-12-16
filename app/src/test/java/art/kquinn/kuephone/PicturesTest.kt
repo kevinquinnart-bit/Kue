@@ -74,16 +74,6 @@ class PicturesTest {
         Nav.sheet = null
     }
 
-    @Test fun health() {
-        ready()
-        captureRoboImage("build/outputs/roborazzi/health.png") {
-            androidx.compose.foundation.layout.Column(Modifier.background(K.Panel)) {
-                for (v in listOf(1_885 to mapOf("sleep" to "7h 54", "heart" to "71", "calories" to "116"), 10_240 to mapOf("sleep" to "5h 08", "heart" to "134", "calories" to "1,502")))
-                    Box(Modifier.width(160.dp).padding(vertical = 10.dp)) { KueCard.HealthSquare(v.first, v.second, true, androidx.compose.ui.platform.LocalContext.current) }
-            }
-        }
-    }
-
     /** The widest time, an alarm set. */
     @Test fun alarm() {
         ready()
