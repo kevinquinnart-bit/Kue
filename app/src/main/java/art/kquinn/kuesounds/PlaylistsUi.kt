@@ -387,6 +387,7 @@ object ListUi {
                         since,
                         onPlay = if (has) ({ Playing.play(songs, 0); go?.invoke(Screen.NowPlaying) }) else null,
                         onShuffle = if (has) ({ Playing.play(songs, 0, shuffled = true); go?.invoke(Screen.NowPlaying) }) else null,
+                        title = p.name, about = "The whole playlist · " + songs.size + (if (songs.size == 1) " song" else " songs"), cover = songs.firstNotNullOfOrNull { Scanner.coverOf(it) },
                     ) {
                         Line("Rename", KueSettings.Icons.EDIT) { renaming = p.name }
                         // Keep this playlist on the phone; songs added later are saved too (Kevin, 26 November 2026).

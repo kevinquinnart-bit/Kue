@@ -78,6 +78,17 @@ class SoundTest {
         assertEquals("Rock, for Rock", Sound.whyWords(adaptive, d.tracks.last(), d))
     }
 
+    // Kevin's marked picture, 16 December 2026, 22:10: "Adaptive" circled under a remix.
+    @Test fun aRemixWithNothingElseToGoByIsDance() {
+        val mix = song("mix", "Loren Allred", "Soundtrack").copy(title = "Never Enough (Bright Light Bright Light Remix)")
+        val d = LibraryData(tracks = listOf(mix, song("a", "U2", "Rock")))
+        assertEquals("Dance, as it's a remix", Sound.whyWords(adaptive, mix, d))
+        assertEquals("Dance", Sound.presets[Sound.presetFor(mix, d)!!].name)
+        val rock = mix.copy(id = "mix2", artist = "U2")
+        assertEquals("Rock", Sound.presets[Sound.presetFor(rock, LibraryData(tracks = d.tracks + rock))!!].name)
+        assertNull(Sound.presetFor(mix.copy(id = "mix3", title = "Never Enough (Remastered)"), d))
+    }
+
     @Test fun aSoundtrackSongWithNothingToGoBySaysWhatPlays() {
         val film = song("film", "Hans Zimmer", "Soundtrack")
         val mixed = song("mixed", "Various Artists", "Soundtrack")

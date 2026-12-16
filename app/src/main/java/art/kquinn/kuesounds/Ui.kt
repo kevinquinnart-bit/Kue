@@ -540,14 +540,15 @@ object Ui {
     }
 
     /** The lines of a ⋮ menu; each arrives just after the one above as the menu drops (the motion library's no. 13). */
-    class MenuLines(val since: Long, val close: () -> Unit) {
+    class MenuLines(val since: Long, val sheet: Boolean = false, val close: () -> Unit) {
         private var n = 0
 
         @Composable
         fun Line(label: String, icon: String? = null, glyph: Glyph? = null, below: String = "", lit: Boolean = false, keepOpen: Boolean = false, act: () -> Unit) {
             val c = if (lit) K.Accent else K.Ink
             val at = n++
-            androidx.compose.material3.DropdownMenuItem(
+            if (sheet) SheetLine(label, at, since, icon, glyph, below, lit) { if (!keepOpen) close(); act() }
+            else androidx.compose.material3.DropdownMenuItem(
                 modifier = with(Motion) { Modifier.arriving(at, since) },
                 text = { Column { Words(label, 15, c, bold = lit); if (below.isNotEmpty()) Words(below, 12, K.Soft) } },
                 leadingIcon = { if (icon != null) KueSettings.Icon(icon, 20.dp, c, SongIcons.lineFor(icon, 2f)) else if (glyph != null) Sign(glyph, 20.dp, c) },
@@ -563,11 +564,13 @@ object Ui {
     }
 
     /**
-     * A page's actions: one main button (Play), Shuffle as an icon, and everything else in ⋮, a menu that drops down over
-     * the page. [since] is when the page opened, so the three arrive in turn. No Play when [onPlay] is null.
+     * A page's actions: one main button (Play), Shuffle as an icon, and everything else in ⋮, a sheet up from the bottom
+     * like a song's own (Kevin, 16 December 2026, his pictures of the two side by side: "Repetition and confusing
+     * layout"; "Bottom up is better", 7 December). It starts with the [cover], [title] and [about] of what it is for.
+     * [since] is when the page opened, so the three arrive in turn. No Play when [onPlay] is null.
      */
     @Composable
-    internal fun ActionRow(since: Long, onPlay: (() -> Unit)?, onShuffle: (() -> Unit)?, playLabel: String = "Play", menu: @Composable MenuLines.() -> Unit) {
+    internal fun ActionRow(since: Long, onPlay: (() -> Unit)?, onShuffle: (() -> Unit)?, title: String, about: String, cover: File? = null, round: Boolean = false, playLabel: String = "Play", menu: @Composable MenuLines.() -> Unit) {
         var open by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onPlay != null) Box(with(Motion) { Modifier.weight(1f).arriving(0, since) }) { Button(playLabel, glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth(), onClick = onPlay) }
@@ -575,9 +578,17 @@ object Ui {
             if (onShuffle != null) Box(with(Motion) { Modifier.arriving(1, since) }) { IconCircle("Shuffle", glyph = Glyph.SHUFFLE, onClick = onShuffle) }
             Box(with(Motion) { Modifier.arriving(2, since) }) {
                 IconCircle("More", icon = KueSettings.Icons.MORE, lit = open) { open = true }
-                DropMenu(expanded = open, onDismiss = { open = false }) {
-                    val opened = remember(open) { System.currentTimeMillis() }
-                    MenuLines(opened) { open = false }.menu()
+                if (open) Sheet({ open = false }) { _ ->
+                    val opened = remember { System.currentTimeMillis() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (cover != null) { Cover(cover, Modifier.size(60.dp), corner = 10.dp, glyphSize = 26.dp, round = round); Spacer(Modifier.width(14.dp)) }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Words(title, 17, bold = true, lines = 2)
+                            Words(about, 13, K.Soft, lines = 2)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    MenuLines(opened, sheet = true) { open = false }.menu()
                 }
             }
         }
@@ -1986,7 +1997,7 @@ object Ui {
 
     @Composable
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-    private fun Row2(top: String, below: String, glyph: Glyph?, highlight: Boolean = false, lead: String = "", onHold: (() -> Unit)? = null, picture: (() -> File?)? = null, round: Boolean = false, onClick: () -> Unit) {
+    private fun Row2(top: String, below: String, glyph: Glyph?, highlight: Boolean = false, lead: String = "", onHold: (() -> Unit)? = null, picture: (() -> File?)? = null, round: Boolean = false, play: Boolean = false, onClick: () -> Unit) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp))
                 .nowMark(highlight)
@@ -1994,7 +2005,10 @@ object Ui {
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (lead.isNotEmpty()) {
+            if (play) {
+                Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterStart) { Sign(Glyph.PLAY, 22.dp, K.Accent) }
+                Spacer(Modifier.width(8.dp))
+            } else if (lead.isNotEmpty()) {
                 Words(lead, 15, if (highlight) K.Accent else K.Soft, modifier = Modifier.width(30.dp))
                 Spacer(Modifier.width(8.dp))
             } else if (picture != null) {
@@ -2344,7 +2358,7 @@ object Ui {
      * favourites, saving it to the phone, going to its album or artist, and putting its name right (Kevin, 24 Nov 2026).
      */
     @Composable
-    fun SongBox(t: Track, go: ((Screen) -> Unit)? = null, start: String = "", onClose: () -> Unit) {
+    fun SongBox(t: Track, go: ((Screen) -> Unit)? = null, start: String = "", onAlbum: String = "", onFix: (() -> Unit)? = null, onClose: () -> Unit) {
         var doing by remember { mutableStateOf(start) }
         when (doing) {
             "add" -> ListUi.AddBox("\"" + t.title + "\"", listOf(t.id), onClose = onClose)
@@ -2390,7 +2404,9 @@ object Ui {
                 Spacer(Modifier.height(6.dp))
                 var n = 4
                 SheetLine("Song info and edit", n++, since, icon = KueSettings.Icons.INFO, below = "Everything in the file, to change") { doing = "info" }
-                if (album != null && go != null) SheetLine("Go to the album", n++, since, icon = SongIcons.ALBUM, below = album.title) { onClose(); go(Screen.AlbumPage(album.key)) }
+                if (onFix != null) SheetLine("Fix the file", n++, since, icon = KueSettings.Icons.FIX, below = "The right cover and album put in") { onFix() }
+                // Not offered on the album's own page.
+                if (album != null && go != null && album.key != onAlbum) SheetLine("Go to the album", n++, since, icon = SongIcons.ALBUM, below = album.title) { onClose(); go(Screen.AlbumPage(album.key)) }
                 if (hasArtist && go != null) SheetLine("Go to the artist", n++, since, icon = KueSettings.Icons.PERSON, below = artist) { onClose(); go(Screen.ArtistPage(artist)) }
                 // This song, then songs from your music that go with it; the player opens full screen (3 December 2026).
                 SheetLine("Mix: this song, then ones like it", n++, since, icon = KueSettings.Icons.SHUFFLE) {
@@ -3216,7 +3232,11 @@ object Ui {
     private fun AlbumPage(al: Album, back: () -> Unit, go: (Screen) -> Unit) {
         // Hold a song: add it to a playlist, or put its name right.
         var held by remember { mutableStateOf<Track?>(null) }
-        held?.let { t -> SongBox(t, go) { held = null } }
+        // An album of one song: no Play row and no menu of its own, as both only said again what the song's row and the
+        // song's menu do (Kevin, 16 December 2026, the row circled with an arrow to the song: "Repetition and confusing").
+        val one = al.tracks.size == 1
+        var fixing by remember { mutableStateOf(false) }
+        held?.let { t -> SongBox(t, go, onAlbum = al.key, onFix = if (one && Fixer.canFix(al)) ({ held = null; fixing = true }) else null) { held = null } }
         // Header shrinks as you scroll (motion library no. 55, Kevin 2 December 2026): the big cover eases smaller and
         // fades as it goes up, and a slim bar with the album's name settles in at the top.
         val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -3232,7 +3252,6 @@ object Ui {
         var adding by remember { mutableStateOf(false) }
         var editingAlbum by remember { mutableStateOf(false) }
         var matchingAlbum by remember { mutableStateOf(false) }
-        var fixing by remember { mutableStateOf(false) }
         if (info) AlbumInfo(al) { info = false }
         if (picking) CoverPicker(al) { picking = false }
         if (adding) ListUi.AddBox("the album", al.tracks.map { it.id }) { adding = false }
@@ -3275,13 +3294,16 @@ object Ui {
                     val ctx = LocalContext.current
                     val allSaved = al.tracks.all { it.id in Offline.saved }
                     val saving = !allSaved && (Offline.isWaiting(al) || Offline.status.contains(al.tracks.firstOrNull { it.id !in Offline.saved }?.title ?: "\u0000"))
-                    ActionRow(since, onPlay = { Playing.play(al.tracks, 0); go(Screen.NowPlaying) }, onShuffle = { Playing.play(al.tracks, 0, shuffled = true); go(Screen.NowPlaying) }) {
+                    if (!one) ActionRow(
+                        since, onPlay = { Playing.play(al.tracks, 0); go(Screen.NowPlaying) }, onShuffle = { Playing.play(al.tracks, 0, shuffled = true); go(Screen.NowPlaying) },
+                        title = al.title, about = "The whole album · " + count(al.tracks.size, "song"), cover = Scanner.artFor(al),
+                    ) {
                         Line("Album info", KueSettings.Icons.INFO) { info = true }
                         Line("Choose the cover", KueSettings.Icons.DISC) { picking = true }
                         Line("Add to a playlist", KueSettings.Icons.PLAYLIST) { adding = true }
-                        Line(if (al.tracks.size == 1) "Edit the file" else "Edit the files", KueSettings.Icons.EDIT) { editingAlbum = true }
+                        Line("Edit the files", KueSettings.Icons.EDIT) { editingAlbum = true }
                         // Only this album's songs are listened to (Kevin, 2 December 2026: "every song" read as the whole library).
-                        Line(if (al.tracks.size == 1) "Match this song by sound" else "Match these songs by sound", KueSettings.Icons.EQUALISER) { matchingAlbum = true }
+                        Line("Match these songs by sound", KueSettings.Icons.EQUALISER) { matchingAlbum = true }
                         when {
                             allSaved -> Line("Take off this phone", KueSettings.Icons.BIN, below = "Saved on this phone") { Offline.remove(al.tracks) }
                             saving -> Line("Saving to phone", KueSettings.Icons.PHONE, below = al.tracks.count { it.id in Offline.saved }.toString() + " of " + al.tracks.size, lit = true, keepOpen = true) {}
@@ -3306,7 +3328,9 @@ object Ui {
                     // The song's own artist shows only when it isn't the album's (a guest, or a compilation).
                     val onPhone = if (t.id in Offline.saved) "On phone" else ""
                     val sub = listOf(t.artist.takeIf { it != al.artist }.orEmpty(), len, onPhone).filter { it.isNotEmpty() }.joinToString(" · ")
-                    Row2(t.title, sub, null, highlight = t.id == Playing.currentId, lead = if (t.trackNo > 0) t.trackNo.toString() else (i + 1).toString(), onHold = { held = t }) {
+                    // The only song on it: a Play sign in place of "1", and "Play" when its name is the album's, already above.
+                    val name = if (one && t.title.trim().equals(al.title.trim(), ignoreCase = true)) "Play" else t.title
+                    Row2(name, sub, null, highlight = t.id == Playing.currentId, lead = if (t.trackNo > 0) t.trackNo.toString() else (i + 1).toString(), onHold = { held = t }, play = one) {
                         Playing.play(al.tracks, i)
                         go(Screen.NowPlaying)
                     }
@@ -3835,7 +3859,8 @@ object Ui {
                 }
                 // Play, Shuffle as an icon, the rest in ⋮ (Kevin, 5 December 2026).
                 val ctx = LocalContext.current
-                ActionRow(since, onPlay = { Playing.play(all, 0); go(Screen.NowPlaying) }, onShuffle = { Playing.play(all, 0, shuffled = true); go(Screen.NowPlaying) }, playLabel = "Play all") {
+                ActionRow(since, onPlay = { Playing.play(all, 0); go(Screen.NowPlaying) }, onShuffle = { Playing.play(all, 0, shuffled = true); go(Screen.NowPlaying) },
+                    title = a.name, about = "Everything by them · " + count(a.songCount, "song"), cover = photo, round = true, playLabel = "Play all") {
                     Line("Add all to a playlist", KueSettings.Icons.PLAYLIST) { adding = true }
                     val kept = all.isNotEmpty() && all.all { it.id in Offline.saved }
                     if (kept) Line("Take off this phone", KueSettings.Icons.BIN, below = "All saved on this phone") { Offline.remove(all) }
@@ -4658,9 +4683,10 @@ object Ui {
         val eqOn = p.eqOn || p.bass > 0 || p.surround > 0 || p.louder > 0 || p.voiceBoost > 0
         val soundWord = when {
             !p.eqOn -> "Sound"
-            song == null && p.followKind -> "Adaptive"
+            song == null && p.followKind -> if (Sound.followingPreset >= 0) Sound.presets[Sound.followingPreset].name else "Adaptive"
             p.parametric || p.preset == Sound.OWN -> "Your own"
-            p.followKind && p.preset == 0 -> "Adaptive"
+            // Always the sound that is playing: a song with no setting said only "Adaptive", which told him nothing
+            // (Kevin, 16 December 2026, circled).
             else -> Sound.presets[p.preset].name
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {

@@ -146,7 +146,14 @@ object Sound {
      */
     fun presetFor(t: Track): Int? = presetFor(t, Scanner.data)
 
-    internal fun presetFor(t: Track, d: LibraryData): Int? = byGenre(t, d) ?: byArtist(t, d)
+    internal fun presetFor(t: Track, d: LibraryData): Int? = byGenre(t, d) ?: byArtist(t, d) ?: byRemix(t)
+
+    /**
+     * A remix with nothing else to go by has the dance setting: "Never Enough (Bright Light Bright Light Remix)" on "The
+     * Remixes" (Kevin's marked picture, 16 December 2026). A remix by an artist whose other songs say goes by them.
+     */
+    private val remixed = Regex("""\bremix(?:es|ed)?\b""", RegexOption.IGNORE_CASE)
+    private fun byRemix(t: Track): Int? = if (remixed.containsMatchIn(t.title)) named("Dance").takeIf { it >= 0 } else null
 
     private fun byGenre(t: Track, d: LibraryData): Int? = presetFor(Library.genreOf(t, d)) ?: presetFor(Library.shownGenre(t, d))
 
@@ -169,6 +176,7 @@ object Sound {
         val genre = Library.genreOf(t, d).ifBlank { Library.shownGenre(t, d) }
         byGenre(t, d)?.let { return presets[it].name + ", for " + genre }
         byArtist(t, d)?.let { return presets[it].name + ", as for other " + t.artist + " songs" }
+        byRemix(t)?.let { return presets[it].name + ", as it's a remix" }
         val now = if (p.parametric || p.preset == OWN) "Your own setting" else presets[p.preset].name
         return now + if (genre.isBlank()) ". This song's genre isn't known." else ". There's no special setting for $genre."
     }

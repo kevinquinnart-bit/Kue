@@ -384,6 +384,7 @@ class ScreensTest {
     }
     // A smart playlist made and no other: the page doesn't say there are none (Kevin's marked picture, 16 December 2026).
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedPlaylists() {
+        noPlaylists()
         SmartLists.save(SmartLists.List("s1", "most played - set pl", order = "mostPlayed"))
         SmartLists.save(SmartLists.List("s2", "Smart playlist"))
         tapped("90-playlists", listOf(Screen.Home), want = "tab:PLAYLISTS", settleMs = 400)
@@ -394,17 +395,42 @@ class ScreensTest {
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/92-playlists-foot.png")
         compose.onNode(androidx.compose.ui.test.hasText("You pick the songs"), useUnmergedTree = true).assertExists()
     }
+    /** Any playlist another picture made, taken out: the app's parts are shared between them. */
+    private fun noPlaylists() {
+        for (l in SmartLists.all()) SmartLists.forget(l.id)
+        for (l in Playlists.all()) Playlists.delete(l.id)
+    }
+    private fun albumOf(title: String, artist: String, album: String) { marked(title, artist, album); Playing.forPictures("", "", "", "", 0, null) }
+    private fun albumPage(artist: String, album: String) = listOf(Screen.Home, Screen.AlbumPage(Library.albumKey(artist, album)))
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedOneSong() { albumOf("Kayleigh", "Marillion", "Kayleigh"); tapped("96-one-song", albumPage("Marillion", "Kayleigh"), settleMs = 400) }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedOneSongMenu() {
+        albumOf("Never Enough (Bright Light Bright Light Remix)", "Loren Allred", "Never Enough (The Remixes)")
+        tapped("97-one-song-menu", albumPage("Loren Allred", "Never Enough (The Remixes)"), "Everything you can do with it", settleMs = 400)
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Go to the album"), useUnmergedTree = true).fetchSemanticsNodes().let { org.junit.Assert.assertTrue(it.isEmpty()) }
+        compose.onNode(androidx.compose.ui.test.hasText("Song info and edit"), useUnmergedTree = true).assertExists()
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedAlbumMenu() {
+        tapped("98-album-menu", albumPage("Northern Skies", "Midnight Horizons"), "More", settleMs = 400)
+        compose.onNode(androidx.compose.ui.test.hasText("The whole album", substring = true), useUnmergedTree = true).assertExists()
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedRemix() {
+        val t = marked("Never Enough (Bright Light Bright Light Remix)", "Loren Allred", "Never Enough (The Remixes)")
+        Scanner.dataForPictures(Scanner.data.copy(tracks = Scanner.data.tracks.map { if (it.id == t.id) it.copy(genre = "Soundtrack") else it }))
+        Sound.change(Sound.Kind.MUSIC) { it.copy(eqOn = true, followKind = true, preset = 0) }
+        tapped("99-remix-sound", phone, settleMs = 400)
+        compose.onNode(androidx.compose.ui.test.hasText("Dance"), useUnmergedTree = true).assertExists()
+    }
     private fun toMakeAPlaylist() {
         val list = compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("YOUR PLAYLISTS")), useUnmergedTree = true)
         list[list.fetchSemanticsNodes().size - 1].performScrollToNode(androidx.compose.ui.test.hasText("You pick the songs"))
         compose.waitForIdle()
     }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedPlaylistsEmpty() {
-        for (l in SmartLists.all()) SmartLists.forget(l.id)
-        for (l in Playlists.all()) Playlists.delete(l.id)
+        noPlaylists()
         tapped("93-playlists-none", listOf(Screen.Home), want = "tab:PLAYLISTS", settleMs = 400)
     }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedPlaylistsMixed() {
+        noPlaylists()
         Views.set(Tab.PLAYLISTS, Views.Layout.COVERS)
         SmartLists.save(SmartLists.List("s1", "most played - set pl", order = "mostPlayed"))
         Playlists.create("Driving", listOf("song2", "song3"))
