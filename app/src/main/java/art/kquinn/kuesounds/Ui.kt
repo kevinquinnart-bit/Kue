@@ -1685,11 +1685,11 @@ object Ui {
         val onClick: () -> Unit,
     )
 
-    /** The ⋮ on a row or cover: every action for it (Kevin, 25 November 2026). */
+    /** The ⋯ on a row, a cover or a section's heading: every action for it (Kevin, 25 November 2026). */
     @Composable
-    private fun MoreButton(label: String, onClick: () -> Unit) {
+    internal fun MoreButton(label: String, onClick: () -> Unit) {
         Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
-            KueSettings.Icon(KueSettings.Icons.MORE, 22.dp, K.Soft, 2f, filled = true)
+            KueSettings.Icon(MoreIcons.MORE_ACROSS, 22.dp, K.Soft, 2f, filled = true)
         }
     }
 
@@ -1813,21 +1813,7 @@ object Ui {
                     // Were buttons on the page (Kevin, 5 December 2026: "options from here", as a drop down).
                     val all = Scanner.data.tracks
                     val ctx = LocalContext.current
-                    androidx.compose.material3.DropdownMenuItem(
-                        modifier = arrive(), text = { Words("New playlist", 15) },
-                        leadingIcon = { KueSettings.Icon(KueSettings.Icons.PLAYLIST, 20.dp, K.Accent, SongIcons.lineFor(KueSettings.Icons.PLAYLIST, 2f)) },
-                        onClick = { menu = false; ListUi.asked = "new" },
-                    )
-                    androidx.compose.material3.DropdownMenuItem(
-                        modifier = arrive(), text = { Words("New smart playlist", 15) },
-                        leadingIcon = { KueSettings.Icon(KueSettings.Icons.PLUS, 20.dp, K.Accent, 2f) },
-                        onClick = { menu = false; ListUi.asked = "smart" },
-                    )
-                    androidx.compose.material3.DropdownMenuItem(
-                        modifier = arrive(), text = { Words(if (ListUi.busy) "Reading…" else "Import playlist", 15) },
-                        leadingIcon = { KueSettings.Icon(KueSettings.Icons.OPEN, 20.dp, K.Ink, 2f) },
-                        onClick = { menu = false; ListUi.asked = "import" },
-                    )
+                    // Making and importing playlists are in the ⋯ beside Your playlists (Kevin, 16 December 2026).
                     androidx.compose.material3.DropdownMenuItem(
                         modifier = arrive(), text = { Column { Words("Shuffle all my music", 15); Words(String.format("%,d", all.size) + " songs", 12, K.Soft) } },
                         leadingIcon = { Sign(Glyph.SHUFFLE, 20.dp, K.Ink) },

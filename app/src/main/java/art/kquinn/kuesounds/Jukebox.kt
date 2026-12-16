@@ -127,7 +127,7 @@ object Jukebox {
                 }
                 val more = here.more
                 if (more != null) Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Everything you can do with it", onClick = more), contentAlignment = Alignment.Center) {
-                    KueSettings.Icon(KueSettings.Icons.MORE, 22.dp, K.Soft, 2f, filled = true)
+                    KueSettings.Icon(MoreIcons.MORE_ACROSS, 22.dp, K.Soft, 2f, filled = true)
                 } else Spacer(Modifier.width(40.dp))
             }
             Spacer(Modifier.height(10.dp))

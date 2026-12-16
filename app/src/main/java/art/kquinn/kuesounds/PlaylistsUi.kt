@@ -49,9 +49,6 @@ import kotlinx.coroutines.withContext
 
 /** The playlist screens: the Playlists tab, a playlist, and the box for adding songs to one. */
 object ListUi {
-    /** "new", "smart" or "import", asked from the header's ⋯ menu; the Playlists tab acts on it. */
-    var asked by mutableStateOf<String?>(null)
-
     /** A playlist file being read in. */
     var busy by mutableStateOf(false)
 
@@ -84,14 +81,14 @@ object ListUi {
         var naming by remember { mutableStateOf<String?>(null) }
         var note by remember { mutableStateOf("") }
         var choosing by remember { mutableStateOf(false) }
-        // Asked from the header's ⋯ (Kevin, 5 December 2026: New playlist and Import playlist moved into it).
-        LaunchedEffect(asked) {
-            when (asked) {
-                "new" -> naming = ""
-                "smart" -> go(Screen.SmartEdit(""))
-                "import" -> if (!busy) choosing = true
-            }
-            asked = null
+        // The ⋯ beside Your playlists.
+        var making by remember { mutableStateOf(false) }
+        if (making) Ui.Sheet({ making = false }) { _ ->
+            val since = remember { System.currentTimeMillis() }
+            Ui.Words("Make a playlist", 18, bold = true, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+            Ui.SheetLine("New playlist", 0, since, icon = KueSettings.Icons.PLUS, below = "You pick the songs") { making = false; naming = "" }
+            Ui.SheetLine("Smart playlist", 1, since, icon = KueSettings.Icons.PLAYLIST, below = "Fills itself: ready-made, or by your rules") { making = false; go(Screen.SmartEdit("")) }
+            Ui.SheetLine(if (busy) "Reading a playlist…" else "Import a playlist", 2, since, icon = KueSettings.Icons.OPEN, below = "From a file, a link or a list") { if (!busy) { making = false; choosing = true } }
         }
         val bringIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
@@ -169,21 +166,18 @@ object ListUi {
                 }
             }
             if (note.isNotEmpty()) item(span = full) { Ui.Words(note, 15, K.Accent, lines = 4) }
-            // Above the playlists, not under them: he drew it moved here (Kevin, 16 December 2026, "HERE").
-            item(span = full) {
-                Column(Modifier.padding(top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    KueSettings.GroupLabel("Make a playlist", Ui.look)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        MakeOne("New playlist", "You pick the songs", Modifier.weight(1f)) { naming = "" }
-                        MakeOne("Smart playlist", "Fills itself by your rules", Modifier.weight(1f)) { go(Screen.SmartEdit("")) }
-                    }
-                }
-            }
             // The playlists made, each with its cover, and the ways to make one kept apart from them under a heading of
             // their own: they were one list of rows that looked alike (Kevin, 16 December 2026: "the added playlists and
             // create playlist functions should look and list differently"). Smart ones and the rest are one list, A to Z.
-            item(span = full) { KueSettings.GroupLabel("Your playlists", Ui.look) }
-            if (made.isEmpty()) item(span = full) { Ui.Words("No playlists yet. Hold a song to add it to one, or tap + while one is playing.", 15, K.Soft, lines = 3) }
+            // The ways to make one are in the heading's ⋯ now (Kevin, 16 December 2026, the two circled with an arrow to
+            // three dots drawn here).
+            item(span = full) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    KueSettings.GroupLabel("Your playlists", Ui.look, Modifier.weight(1f))
+                    Ui.MoreButton("Make or import a playlist") { making = true }
+                }
+            }
+            if (made.isEmpty()) item(span = full) { Ui.Words("No playlists yet. Tap the three dots above to make one, or hold a song to add it to one.", 15, K.Soft, lines = 3) }
             items(made.size, key = { made[it].key }) { n ->
                 val m = made[n]
                 val open = { go(if (m.smart != null) Screen.SmartList(m.smart.id) else Screen.PlaylistPage(m.list!!.id)) }
@@ -314,19 +308,6 @@ object ListUi {
         val key = if (list != null) "list:" + list.id else "smart:" + smart!!.id
         val name = list?.name ?: smart!!.name.ifBlank { "Smart playlist" }
         val below = if (list != null) list.ids.size.toString() + (if (list.ids.size == 1) " song" else " songs") else SmartLists.words(smart!!)
-    }
-
-    /** A way to make a playlist: a plus and yellow words with no picture, arrow or box, so it isn't taken for a playlist. */
-    @Composable
-    private fun MakeOne(words: String, below: String, modifier: Modifier, onClick: () -> Unit) {
-        Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = words, onClick = onClick).padding(vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                KueSettings.Icon(KueSettings.Icons.PLUS, 18.dp, K.Accent, 2.4f)
-                Spacer(Modifier.width(6.dp))
-                Ui.Words(words, 15, K.Accent, bold = true)
-            }
-            Ui.Words(below, 12, K.Soft, lines = 2)
-        }
     }
 
     @Composable

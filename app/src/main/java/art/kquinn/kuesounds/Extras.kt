@@ -453,7 +453,13 @@ object ExtrasUi {
             item { Ui.Words(SmartLists.words(l), 13, K.Soft, lines = 4) }
             // Podcast episodes: play them in order, or one.
             if (l.kind == "episodes") {
-                if (eps.isNotEmpty()) item { Ui.Button("Play", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { Playing.playEpisodes(eps, 0); go(Screen.NowPlaying) } }
+                if (eps.isNotEmpty()) item {
+                    // Says what it does (Kevin, 16 December 2026, Play circled: "Play all continual").
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Ui.Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { Playing.playEpisodes(eps, 0); go(Screen.NowPlaying) }
+                        Ui.Words("One after another, without stopping", 12, K.Soft, centre = true)
+                    }
+                }
                 else item { Ui.Words("No episodes fit these rules yet.", 15, K.Soft) }
                 // The same rows as everywhere else in Podcasts: picture, show, date, length, a play sign, and a hold for the
                 // rest. These had only words (Kevin, 16 December 2026: "Podcast images needed").
@@ -485,7 +491,7 @@ object ExtrasUi {
             }
             if (songs.isNotEmpty()) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Ui.Button("Play", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(songs, 0); go(Screen.NowPlaying) }
+                    Ui.Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.weight(1f)) { Playing.play(songs, 0); go(Screen.NowPlaying) }
                     Ui.Button("Shuffle", main = false, modifier = Modifier.weight(1f)) { Playing.play(songs, 0, shuffled = true); go(Screen.NowPlaying) }
                 }
             } else item { Ui.Words("No songs fit these rules yet.", 15, K.Soft) }

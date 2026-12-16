@@ -395,11 +395,11 @@ class ScreensTest {
         tapped("90-playlists", listOf(Screen.Home), want = "tab:PLAYLISTS", settleMs = 400)
         compose.onAllNodes(androidx.compose.ui.test.hasText("No playlists yet", substring = true), useUnmergedTree = true).fetchSemanticsNodes().let { org.junit.Assert.assertTrue(it.isEmpty()) }
         compose.onNode(androidx.compose.ui.test.hasText("3 playlists"), useUnmergedTree = true).assertExists()
-        // The ways to make one sit above the ones made.
-        val yOf = { t: String -> compose.onNode(androidx.compose.ui.test.hasText(t), useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
-        org.junit.Assert.assertTrue(yOf("You pick the songs") < yOf("YOUR PLAYLISTS"))
-        // Made ones and ways to make one, apart: scrolled to the foot for the picture.
-        toMakeAPlaylist()
+        // The ways to make one are in the heading's dots, not on the page.
+        org.junit.Assert.assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("New playlist"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        compose.onNode(androidx.compose.ui.test.SemanticsMatcher("make") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == "Make or import a playlist" }, useUnmergedTree = true).performClickSafely()
+        compose.waitForIdle(); Thread.sleep(400); org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.hasText("New playlist"), useUnmergedTree = true).assertExists()
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/92-playlists-foot.png")
     }
     /** Any playlist another picture made, taken out: the app's parts are shared between them. */

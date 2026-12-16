@@ -49,6 +49,12 @@ import kotlinx.coroutines.delay
 
 /** Drawn icons for KueSounds' newer parts, in the same 24-square line style as KueSettings.Icons. */
 object MoreIcons {
+    /**
+     * The second More sign: three dots across, on rows, covers and section headings. A page's own menu, at its top, keeps
+     * the three dots down (KueSettings.Icons.MORE). Kevin, 16 December 2026: "a primary and secondary more icon".
+     */
+    const val MORE_ACROSS = "M4.6 12a1.4 1.4 0 1 1 2.8 0 1.4 1.4 0 0 1-2.8 0zM10.6 12a1.4 1.4 0 1 1 2.8 0 1.4 1.4 0 0 1-2.8 0zM16.6 12a1.4 1.4 0 1 1 2.8 0 1.4 1.4 0 0 1-2.8 0z"
+
     /** Scissors, for making a clip (13 December 2026). */
     const val SCISSORS = "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 7.6L20 18M8.1 16.4L20 6"
     /** A tree: round crown, trunk and two branches, for Forest (Kevin's mixer mock-up, 13 December 2026). */
