@@ -813,7 +813,8 @@ object KueCard {
      */
     @Composable
     private fun MostUsedTile(modifier: Modifier, icon: Int) {
-        val apps = Phone.mostUsed(MOST_USED)
+        // Counted again each time home is come back to, after the app just used.
+        val apps = remember(Nav.resumes, Apps.all, Phone.hidden) { Phone.mostUsed(MOST_USED) }
         val like = Store.layout.home.filterIsInstance<FolderItem>().firstOrNull()
         Column(
             modifier.clip(RoundedCornerShape(12.dp)).cardTap("Most used apps") { Nav.sheet = Sheet.MostUsed }.padding(vertical = 2.dp),
@@ -850,7 +851,9 @@ object KueCard {
                 .padding(bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (items.isEmpty() && !Phone.mostUsedFolder) {
+            // Shown once there is something to put in it.
+            val mostUsed = Phone.mostUsedFolder && Phone.mostUsed(1).isNotEmpty()
+            if (items.isEmpty() && !mostUsed) {
                 Words("Hold an app or folder and tap Into the card to put it here.", 12, K.Soft, modifier = Modifier.padding(8.dp))
                 return@Column
             }
@@ -864,7 +867,7 @@ object KueCard {
             // Five across, the dock's sizes and places (Kevin, 12 December 2026: "show x5, match tabs bar sizes/
             // placements"); more in a row swipe along.
             // The Most used folder takes the first place of the first row; the rest follow on as placed.
-            val extra = if (Phone.mostUsedFolder) 1 else 0
+            val extra = if (mostUsed) 1 else 0
             val total = items.size + extra
             val per = if (most == 1) total else maxOf(5, (total + most - 1) / most)
             val rows = ((total + per - 1) / per).coerceIn(1, most)
