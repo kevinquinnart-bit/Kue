@@ -1,11 +1,11 @@
 name: KuePhone check
 on:
   push:
-    branches: [ claude/kuephone-check ]
+    branches: [ claude/kuephone-check-1216t ]
 permissions:
   contents: write
 concurrency:
-  group: kuephone-check
+  group: kuephone-check-1216t
   cancel-in-progress: true
 jobs:
   check:
@@ -31,4 +31,4 @@ jobs:
           cp app/build/pictures/*.png out/ 2>/dev/null || true
           cd out && git init -q && git checkout -q -b p && git add -A
           git -c user.name=check -c user.email=noreply@anthropic.com commit -qm "check results"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuephone-pictures
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuephone-pictures-1216t
