@@ -42,6 +42,17 @@ jobs:
           if [ -z "$KUE_SIGNING_KEY" ]; then echo "KUE_SIGNING_KEY is missing from the project's hidden settings"; exit 1; fi
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KUE_SIGNING_KEY -in app/signing/kuesounds.jks.enc -out app/signing/kuesounds.jks
 
+      # Google's own copy of Maven Central: Maven Central turns GitHub's builders away when it is busy (429), which
+      # stopped a release on 16 December 2026.
+      - name: Downloads from Google's copy of Maven Central
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'X'
+          def swap = { r -> if (r instanceof MavenArtifactRepository && r.url.toString().contains('repo.maven.apache.org')) r.url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+          beforeSettings { s -> s.pluginManagement.repositories.all(swap); s.dependencyResolutionManagement.repositories.all(swap) }
+          allprojects { buildscript.repositories.all(swap); repositories.all(swap) }
+          X
+
       - name: Test
         run: |
           chmod +x ./gradlew

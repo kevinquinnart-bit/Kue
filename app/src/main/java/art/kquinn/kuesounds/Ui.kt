@@ -4140,7 +4140,7 @@ object Ui {
                     contentAlignment = Alignment.Center,
                 ) { KueSettings.Icon(KueSettings.Icons.MORE, 22.dp, K.Ink, 2f) }
             } else
-            if (singing) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Words(Playing.title + " · " + Playing.artist, 14, K.Soft, slide = true) }
+            if (singing) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Words(Playing.title + " · " + Playing.artist, 14, K.Soft, slide = true, centre = true) }
             else Words(if (Playing.album.isEmpty()) "" else if (Playing.isBook) "By " + Playing.album else "Playing from " + Playing.album, 14, K.Soft, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), centre = true)
             // The cover as big as the space allows and never bigger, so it can't cover "Playing from" above it or the
             // song's name below (Kevin, 25 November 2026: the square ran over both on a shorter screen). A swipe left
@@ -4642,7 +4642,7 @@ object Ui {
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = label, onClick = act).padding(horizontal = 10.dp, vertical = 10.dp),
                     )
                 }
-                if (timed.isNotEmpty()) sign("Fix timing", fixing, "Line the words up with the song") { fixing = !fixing }
+                if (timed.isNotEmpty()) sign(if (fixing) "Done" else "Fix timing", fixing, "Line the words up with the song") { fixing = !fixing }
                 Spacer(Modifier.weight(1f))
                 sign(if (singAlong) "Singer down: on" else "Singer down", singAlong, "Turn the singer down") { singAlong = !singAlong; SingAlong.on = singAlong }
                 KueSettings.CloseButton(look, "Karaoke off", onClick = onOff)
@@ -4652,12 +4652,11 @@ object Ui {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Words("Tap the line you hear now", 16, K.Accent, bold = true, centre = true)
-                Words(Lyrics.shiftWords(shift) + ". Kept for this song.", 13, K.Soft, centre = true)
+                Words(Lyrics.shiftWords(shift) + if (shift == 0L) "" else " · kept", 13, K.Soft, centre = true)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     Button("Earlier", main = false, icon = KueSettings.Icons.MINUS) { Lyrics.setShift(t.id, shift - 500) }
                     Button("Later", main = false, icon = KueSettings.Icons.PLUS) { Lyrics.setShift(t.id, shift + 500) }
                     if (shift != 0L) Button("Reset", main = false) { Lyrics.setShift(t.id, 0) }
-                    Button("Done") { fixing = false }
                 }
             }
         }
