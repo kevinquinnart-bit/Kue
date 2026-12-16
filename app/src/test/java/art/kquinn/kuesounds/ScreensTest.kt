@@ -387,13 +387,16 @@ class ScreensTest {
         noPlaylists()
         SmartLists.save(SmartLists.List("s1", "most played - set pl", order = "mostPlayed"))
         SmartLists.save(SmartLists.List("s2", "Smart playlist"))
+        SmartLists.save(SmartLists.List("s3", "podcasts playlist", order = "random", kind = "episodes"))
         tapped("90-playlists", listOf(Screen.Home), want = "tab:PLAYLISTS", settleMs = 400)
         compose.onAllNodes(androidx.compose.ui.test.hasText("No playlists yet", substring = true), useUnmergedTree = true).fetchSemanticsNodes().let { org.junit.Assert.assertTrue(it.isEmpty()) }
-        compose.onNode(androidx.compose.ui.test.hasText("2 playlists"), useUnmergedTree = true).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("3 playlists"), useUnmergedTree = true).assertExists()
+        // The ways to make one sit above the ones made.
+        val yOf = { t: String -> compose.onNode(androidx.compose.ui.test.hasText(t), useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
+        org.junit.Assert.assertTrue(yOf("You pick the songs") < yOf("YOUR PLAYLISTS"))
         // Made ones and ways to make one, apart: scrolled to the foot for the picture.
         toMakeAPlaylist()
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/92-playlists-foot.png")
-        compose.onNode(androidx.compose.ui.test.hasText("You pick the songs"), useUnmergedTree = true).assertExists()
     }
     /** Any playlist another picture made, taken out: the app's parts are shared between them. */
     private fun noPlaylists() {
@@ -441,7 +444,7 @@ class ScreensTest {
     }
     private fun toMakeAPlaylist() {
         val list = compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("YOUR PLAYLISTS")), useUnmergedTree = true)
-        list[list.fetchSemanticsNodes().size - 1].performScrollToNode(androidx.compose.ui.test.hasText("You pick the songs"))
+        list[list.fetchSemanticsNodes().size - 1].performScrollToNode(androidx.compose.ui.test.hasText("most played - set pl"))
         compose.waitForIdle()
     }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedPlaylistsEmpty() {

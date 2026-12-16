@@ -275,12 +275,15 @@ object SmartLists {
         return ordered.take(l.most.coerceIn(1, 5000))
     }
 
-    /** The picture for [l] in a list: the cover of the first thing in it that has one. */
-    fun picture(l: List): Any? = when (l.kind) {
-        "episodes" -> episodes(l).asSequence().take(50).firstNotNullOfOrNull { e -> e.art.ifBlank { Podcasts.showOf(e)?.art.orEmpty() }.ifBlank { null } }
-        "books" -> books(l).asSequence().take(50).firstNotNullOfOrNull { Books.coverOf(it) }
-        else -> songs(l).asSequence().take(50).firstNotNullOfOrNull { Scanner.coverOf(it) }
-    }
+    /**
+     * Pictures for [l] in a list, the best first: the covers of the first things in it. For episodes the shows' own
+     * pictures come before an episode's, as they are the ones Podcasts already shows.
+     */
+    fun pictures(l: List): kotlin.collections.List<Any> = when (l.kind) {
+        "episodes" -> episodes(l).take(50).let { eps -> (eps.map { Podcasts.showOf(it)?.art.orEmpty() } + eps.map { it.art }).filter { it.isNotBlank() } }
+        "books" -> books(l).take(50).mapNotNull { Books.coverOf(it) }
+        else -> songs(l).asSequence().take(50).mapNotNull { Scanner.coverOf(it) }.take(1).toList()
+    }.distinct().take(6)
 
     /** How many things [l] holds now, whatever its kind. */
     fun count(l: List): Int = when (l.kind) { "episodes" -> episodes(l).size; "books" -> books(l).size; else -> songs(l).size }
@@ -454,7 +457,7 @@ object ExtrasUi {
                 else item { Ui.Words("No episodes fit these rules yet.", 15, K.Soft) }
                 // The same rows as everywhere else in Podcasts: picture, show, date, length, a play sign, and a hold for the
                 // rest. These had only words (Kevin, 16 December 2026: "Podcast images needed").
-                items(eps.size, key = { "ep:" + eps[it].id }) { i -> PodcastsUi.EpisodeRow(eps[i], showName = true, list = eps, go = go) }
+                items(eps.size, key = { "ep:" + eps[it].id }) { i -> PodUi.EpisodeRow(eps[i], showName = true, list = eps, go = go) }
                 item { Spacer(Modifier.height(90.dp)) }
                 return@LazyColumn
             }

@@ -169,6 +169,16 @@ object ListUi {
                 }
             }
             if (note.isNotEmpty()) item(span = full) { Ui.Words(note, 15, K.Accent, lines = 4) }
+            // Above the playlists, not under them: he drew it moved here (Kevin, 16 December 2026, "HERE").
+            item(span = full) {
+                Column(Modifier.padding(top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    KueSettings.GroupLabel("Make a playlist", Ui.look)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MakeOne("New playlist", "You pick the songs", Modifier.weight(1f)) { naming = "" }
+                        MakeOne("Smart playlist", "Fills itself by your rules", Modifier.weight(1f)) { go(Screen.SmartEdit("")) }
+                    }
+                }
+            }
             // The playlists made, each with its cover, and the ways to make one kept apart from them under a heading of
             // their own: they were one list of rows that looked alike (Kevin, 16 December 2026: "the added playlists and
             // create playlist functions should look and list differently"). Smart ones and the rest are one list, A to Z.
@@ -178,14 +188,18 @@ object ListUi {
                 val m = made[n]
                 val open = { go(if (m.smart != null) Screen.SmartList(m.smart.id) else Screen.PlaylistPage(m.list!!.id)) }
                 // A smart playlist's songs are sorted out of the whole library, so its picture is found off the screen's thread.
-                val pic by androidx.compose.runtime.produceState<Any?>(null, m, Scanner.data, Podcasts.episodes, Books.books) {
-                    value = if (m.list != null) pictureOf(m.list) else withContext(Dispatchers.Default) { runCatching { SmartLists.picture(m.smart!!) }.getOrNull() }
+                // Some to try: his podcasts playlist was a blank square (16 December 2026), as a picture that doesn't load
+                // left nothing. The next is tried then, and the note sign shows until one has come.
+                val pics by androidx.compose.runtime.produceState<List<Any>>(emptyList(), m, Scanner.data, Podcasts.episodes, Books.books) {
+                    value = if (m.list != null) listOfNotNull(pictureOf(m.list)) else withContext(Dispatchers.Default) { runCatching { SmartLists.pictures(m.smart!!) }.getOrNull().orEmpty() }
                 }
+                var at by remember(pics) { mutableStateOf(0) }
+                val pic = pics.getOrNull(at)
                 if (layout == Views.Layout.COVERS) {
                     Column(Modifier.clickable(onClickLabel = m.name, onClick = open), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
-                            if (pic != null) coil3.compose.AsyncImage(model = pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            else Sign(Glyph.NOTE, 40.dp, K.Soft)
+                            Sign(Glyph.NOTE, 40.dp, K.Soft)
+                            if (pic != null) coil3.compose.AsyncImage(model = pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(), onError = { at++ })
                         }
                         Ui.Words(m.name, 15, bold = true, lines = 2)
                         Ui.Words(m.below, 12, K.Soft, lines = 3)
@@ -195,8 +209,8 @@ object ListUi {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(K.Raised), contentAlignment = Alignment.Center) {
-                        if (pic != null) coil3.compose.AsyncImage(model = pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        else Sign(Glyph.NOTE, 22.dp, K.Soft)
+                        Sign(Glyph.NOTE, 22.dp, K.Soft)
+                        if (pic != null) coil3.compose.AsyncImage(model = pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(), onError = { at++ })
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -204,15 +218,6 @@ object ListUi {
                         Ui.Words(m.below, 12, K.Soft, lines = 2)
                     }
                     KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
-                }
-            }
-            item(span = full) {
-                Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    KueSettings.GroupLabel("Make a playlist", Ui.look)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        MakeOne("New playlist", "You pick the songs", Modifier.weight(1f)) { naming = "" }
-                        MakeOne("Smart playlist", "Fills itself by your rules", Modifier.weight(1f)) { go(Screen.SmartEdit("")) }
-                    }
                 }
             }
             item(span = full) { Spacer(Modifier.height(20.dp)) }

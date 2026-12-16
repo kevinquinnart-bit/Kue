@@ -87,10 +87,10 @@ object Podcasts {
         if (::app.isInitialized) return
         app = context.applicationContext
         Sync.init(app)
-        shows = runCatching { gson.fromJson<List<Show>>(showsFile().readText(), object : TypeToken<List<Show>>() {}.type) }.getOrNull().orEmpty()
+        shows = runCatching { gson.fromJson<List<Show>>(showsFile().readText(), object : TypeToken<List<Show>>() {}.type) }.getOrNull().orEmpty().map { it.copy(art = safeArt(it.art)) }
         val eps = HashMap<String, List<Episode>>()
         for (s in shows) {
-            runCatching { gson.fromJson<List<Episode>>(feedFile(s.feed).readText(), object : TypeToken<List<Episode>>() {}.type) }.getOrNull()?.let { eps[s.feed] = it }
+            runCatching { gson.fromJson<List<Episode>>(feedFile(s.feed).readText(), object : TypeToken<List<Episode>>() {}.type) }.getOrNull()?.let { list -> eps[s.feed] = list.map { if (it.art.startsWith("http:", ignoreCase = true)) it.copy(art = safeArt(it.art)) else it } }
         }
         episodes = eps
         saved = folder.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") }?.map { it.nameWithoutExtension }?.toSet().orEmpty()
@@ -571,15 +571,18 @@ object Podcasts {
                     inItem = false
                     if (eUrl.isNotEmpty()) {
                         val key = eGuid.ifEmpty { eUrl }
-                        eps += Episode(hash(feed + "\n" + key), feed, eTitle.ifEmpty { "Episode" }, eUrl, eDate, eDur, plain(eAbout), eArt, eBytes, eChapters.ifEmpty { null }, eWords.ifEmpty { null })
+                        eps += Episode(hash(feed + "\n" + key), feed, eTitle.ifEmpty { "Episode" }, eUrl, eDate, eDur, plain(eAbout), safeArt(eArt), eBytes, eChapters.ifEmpty { null }, eWords.ifEmpty { null })
                     }
                 }
             }
             event = p.next()
         }
-        val show = Show(feed, title.ifEmpty { feed }, author, art, plain(about), link)
+        val show = Show(feed, title.ifEmpty { feed }, author, safeArt(art), plain(about), link)
         return show to eps.sortedByDescending { it.published }
     }
+
+    /** A picture's address made https: Android blocks plain http, so those pictures never showed (16 December 2026). */
+    internal fun safeArt(url: String): String = if (url.startsWith("http://", ignoreCase = true)) "https://" + url.substring(7) else url
 
     /** "Tue, 04 Nov 2025 06:00:00 +0000" and the other ways feeds write their dates. */
     private fun date(text: String): Long {

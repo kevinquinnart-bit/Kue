@@ -13,6 +13,13 @@ class PodcastsTest {
     }
 
     @Test
+    fun oldPictureAddressesAreMadeSafe() {
+        assertEquals("https://a.com/p.jpg?u=http://b", Podcasts.safeArt("http://a.com/p.jpg?u=http://b"))
+        assertEquals("https://a.com/p.jpg", Podcasts.safeArt("https://a.com/p.jpg"))
+        assertEquals("", Podcasts.safeArt(""))
+    }
+
+    @Test
     fun minutesAreSaidPlainly() {
         assertEquals("45 min", Podcasts.minutes(45 * 60_000L))
         assertEquals("1 hr 5 min", Podcasts.minutes(65 * 60_000L))
