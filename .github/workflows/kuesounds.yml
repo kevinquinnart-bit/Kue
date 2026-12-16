@@ -1,101 +1,41 @@
-name: KueSounds
-
-# Every push to this branch: test, build, and put the app on the "kuesounds" download.
+name: KueSounds check
+# Tests and pictures only: nothing is published and no version number is made.
 on:
   push:
-    branches: [ kuesounds ]
-  workflow_dispatch:
-
+    branches: [ claude/kuesounds-check-1216h ]
 permissions:
   contents: write
-
-concurrency:
-  group: kuesounds-build
-  cancel-in-progress: true
-
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
-    env:
-      VERSION_NAME: 0.1.${{ github.run_number }}
-      VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
-
       - uses: gradle/actions/setup-gradle@v6
-
-      # The signing key is kept locked in the project. The password is in GitHub's hidden settings
-      # (KUE_SIGNING_KEY), so only these builds can unlock it.
-      - name: Unlock the signing key
-        env:
-          KUE_SIGNING_KEY: ${{ secrets.KUE_SIGNING_KEY }}
+      - name: Google's copy of Maven Central, when Maven Central itself is busy (429)
         run: |
-          if [ -z "$KUE_SIGNING_KEY" ]; then echo "KUE_SIGNING_KEY is missing from the project's hidden settings"; exit 1; fi
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KUE_SIGNING_KEY -in app/signing/kuesounds.jks.enc -out app/signing/kuesounds.jks
-
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'X'
+          def swap = { r -> if (r instanceof MavenArtifactRepository && r.url.toString().contains('repo.maven.apache.org')) r.url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+          beforeSettings { s -> s.pluginManagement.repositories.all(swap); s.dependencyResolutionManagement.repositories.all(swap) }
+          allprojects { buildscript.repositories.all(swap); repositories.all(swap) }
+          X
       - name: Test
-        run: |
-          chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest --stacktrace
-
-      - name: Build
-        run: |
-          ./gradlew :app:assembleRelease --stacktrace
-          mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/KueSounds.apk
-          printf 'KueSounds, version %s\n' "$VERSION_NAME" > dist/NOTES.md
-          # What the app reads each time it opens, to know whether a newer version is waiting.
-          printf 'code=%s\nname=%s\n' "$VERSION_CODE" "$VERSION_NAME" > dist/version.txt
-
-      # make_latest stays false: the TV's Downloader code for KueTV fetches the project's "latest" download,
-      # which must always be KueTV's.
-      # The app first, then version.txt, which tells phones a new version is there: sent together, version.txt
-      # could arrive first and a phone asking then would get the old app (seen on KueTV, 20 Nov 2026).
-      - name: Publish the app
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: kuesounds
-          target_commitish: ${{ github.sha }}
-          name: KueSounds (${{ env.VERSION_NAME }})
-          files: dist/KueSounds.apk
-          body_path: dist/NOTES.md
-          prerelease: false
-          make_latest: false
-
-      - name: Publish the version number
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: kuesounds
-          target_commitish: ${{ github.sha }}
-          name: KueSounds (${{ env.VERSION_NAME }})
-          files: dist/version.txt
-          body_path: dist/NOTES.md
-          prerelease: false
-          make_latest: false
-
-      # Pictures of the main screens, made after the app is out so they never hold it up (8 December 2026).
-      - name: Screen pictures
-        continue-on-error: true
-        run: ./gradlew :app:testDebugUnitTest -Pscreens --tests '*ScreensTest*' --stacktrace
-
-      # Kept as a download of their own (not the app's), so they can be looked at against the spec.
-      - name: Keep the screen pictures
+        run: chmod +x ./gradlew && ./gradlew :app:testDebugUnitTest --rerun --stacktrace 2>&1 | tee test.log; exit ${PIPESTATUS[0]}
+      - name: Pictures
         if: always()
-        continue-on-error: true
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: kuesounds-screens
-          target_commitish: ${{ github.sha }}
-          name: KueSounds screen pictures (${{ env.VERSION_NAME }})
-          files: app/build/outputs/roborazzi/*.png
-          prerelease: true
-          make_latest: false
+        run: ./gradlew :app:testDebugUnitTest -Pscreens --tests '*ScreensTest.marked*' --rerun --stacktrace 2>&1 | tee pics.log; exit ${PIPESTATUS[0]}
+      - name: Hand over
+        if: always()
+        run: |
+          mkdir out; cp app/build/outputs/roborazzi/*.png out/ || true
+          tail -c 60000 test.log > out/test.txt; tail -c 60000 pics.log > out/pics.txt
+          grep -ho '<testsuite [^>]*' app/build/test-results/testDebugUnitTest/*.xml > out/results.txt || true
+          cd out; git init -q -b p; git add -A; git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "check pictures"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuesounds-pictures-1216h
