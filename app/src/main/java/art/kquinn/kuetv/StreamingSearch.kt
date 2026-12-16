@@ -81,6 +81,18 @@ object StreamingSearch {
     internal fun norm(s: String): String =
         s.lowercase().replace("+", " plus").replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
 
+    /** A title as people read it: no country mark in front ("UK: ", "[UK] ", "|UK| ") and no year at the end. */
+    internal fun bareTitle(name: String): String =
+        name.trim().replace(Regex("^(\\[[^]]*]|\\|[^|]*\\||[A-Z]{2,4}\\s*[-:|]\\s)\\s*"), "")
+            .replace(Regex("\\s*[(\\[]((19|20)\\d\\d)[)\\]]\\s*$"), "").trim().ifBlank { name.trim() }
+
+    /** The same title from anywhere gives the same key: "The Young Pope (2016)", "UK: The Young Pope" and "Young Pope". */
+    internal fun titleKey(name: String): String = norm(bareTitle(name)).removePrefix("the ").removePrefix("a ").replace(" and ", " ")
+
+    /** One name for a service whatever its plan: "Netflix Standard with Ads" is Netflix. */
+    internal fun serviceBase(service: String): String =
+        service.replace(Regex("\\s+(standard |basic )?with ads$", RegexOption.IGNORE_CASE), "").trim()
+
     /** Whether an app on the TV is the service: one name holds the other, as whole words ("Prime Video" in "Amazon Prime Video"). */
     internal fun sameService(appName: String, service: String): Boolean {
         val a = norm(appName)

@@ -50,4 +50,19 @@ class StreamingSearchTest {
         assertFalse(StreamingSearch.sameService("Known Apps", "Now TV"))
         assertFalse(StreamingSearch.sameService("KueSounds", "Netflix"))
     }
+
+    /** The same show from different places is one row in Search (Kevin, 16 December 2026). */
+    @Test fun theSameTitleFromAnywhereIsOneRow() {
+        val k = StreamingSearch.titleKey("The Young Pope")
+        assertEquals(k, StreamingSearch.titleKey("The Young Pope (2016)"))
+        assertEquals(k, StreamingSearch.titleKey("UK: The Young Pope"))
+        assertEquals(k, StreamingSearch.titleKey("[UK] The Young Pope"))
+        assertFalse(k == StreamingSearch.titleKey("The Young Poe"))
+        assertFalse(k == StreamingSearch.titleKey("The New Pope"))
+        assertEquals("Blade Runner 2049", StreamingSearch.bareTitle("Blade Runner 2049"))
+        assertEquals("The Young Pope", StreamingSearch.bareTitle("UK: The Young Pope (2016)"))
+        assertEquals("Netflix", StreamingSearch.serviceBase("Netflix Standard with Ads"))
+        assertEquals("Amazon Prime Video", StreamingSearch.serviceBase("Amazon Prime Video with Ads"))
+        assertEquals("Sky Go", StreamingSearch.serviceBase("Sky Go"))
+    }
 }

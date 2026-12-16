@@ -4638,75 +4638,80 @@ private fun Pane.SearchPane(
                         below = group.name + " · " + whenText + if (onNow) "" else if (programme.startMs > now) " · OK for a reminder, or to record" else " · OK for catch-up",
                     )
                 }
-                if (filmsFound.isNotEmpty()) item(key = "h:film") { Box(Modifier.padding(top = 14.dp)) { Heading("Movies") } }
-                itemsIndexed(filmsFound, key = { _, f -> "film:" + f.id }) { _, film ->
+                // One row for each title, wherever it is: your provider, the catalogues and the streaming apps together,
+                // its places under it, and OK choosing among them when there is more than one (Kevin, 16 December 2026:
+                // "A grouping of results could be better displayed. The same show but from different places").
+                val filmHits = LinkedHashMap<String, SearchHit>()
+                val showHits = LinkedHashMap<String, SearchHit>()
+                // The same title and year is one row; a title with no year joins the one row of that title that has.
+                fun hit(into: LinkedHashMap<String, SearchHit>, name: String, year: String, info: InfoCard): SearchHit {
+                    val t = StreamingSearch.titleKey(name)
+                    val k = "$t|$year".takeIf { it in into }
+                        ?: into.keys.firstOrNull { it.substringBeforeLast('|') == t && (year.isBlank() || it.substringAfterLast('|').isBlank()) }
+                        ?: "$t|$year"
+                    return into.getOrPut(k) { SearchHit(StreamingSearch.bareTitle(name), year, info) }.also { if (it.year.isBlank()) it.year = year }
+                }
+                filmsFound.forEach { film ->
                     val key = "film:" + film.id
                     val favKey = Favourites.key(film, login)
                     val play = { onPlay(listOf(Playable(film.name, film.url, find = finder("movie", film.name, null, null), poster = film.poster)), 0, false, key) }
-                    FocusRow(
-                        (if (favKey in favs) "★ " else "") + film.name,
-                        play,
-                        if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
-                        onFocus = { state.searchInfo = InfoCard(film.name, film.poster, state.filmAbout[film.id] ?: About()) },
-                        onHold = {
-                            menu = film.name to listOf(
-                                "▶ Play" to play,
-                                (if (favKey in favs) "★ Remove from favourites" else "★ Add to favourites") to { favourites.toggle(favKey) },
-                            )
-                        },
-                    )
+                    val h = hit(filmHits, film.name, if (film.year > 0) film.year.toString() else "", InfoCard(film.name, film.poster, state.filmAbout[film.id] ?: About()))
+                    h.places += "Your provider" to play
+                    h.favourite = h.favourite || favKey in favs
+                    h.resumeKey = h.resumeKey ?: key
+                    h.hold = listOf("▶ Play" to play, (if (favKey in favs) "★ Remove from favourites" else "★ Add to favourites") to { favourites.toggle(favKey) })
                 }
-                if (showsFound.isNotEmpty()) item(key = "h:show") { Box(Modifier.padding(top = 14.dp)) { Heading("Series") } }
-                itemsIndexed(showsFound, key = { _, s -> "show:" + s.id }) { _, show ->
+                showsFound.forEach { show ->
                     val favKey = Favourites.key(show)
                     val open = { state.resumeKey = "show:" + show.id; onOpenShow(show) }
-                    FocusRow(
-                        (if (favKey in favs) "★ " else "") + show.name, open,
-                        onFocus = { state.searchInfo = InfoCard(show.name, show.poster, show.about) },
-                        onHold = {
-                            menu = show.name to listOf(
-                                "Episodes" to open,
-                                (if (favKey in favs) "★ Remove from favourites" else "★ Add to favourites") to { favourites.toggle(favKey) },
-                            )
-                        },
-                    )
+                    val h = hit(showHits, show.name, show.about.year, InfoCard(show.name, show.poster, show.about))
+                    h.places += "Your provider" to open
+                    h.favourite = h.favourite || favKey in favs
+                    h.hold = listOf("Episodes" to open, (if (favKey in favs) "★ Remove from favourites" else "★ Add to favourites") to { favourites.toggle(favKey) })
                 }
-                if (more == null) item(key = "h:looking") { Box(Modifier.padding(top = 14.dp)) { Heading("Looking in the catalogues…") } }
-                if (moreFilms.isNotEmpty()) item(key = "h:catfilm") { Box(Modifier.padding(top = 14.dp)) { Heading("More movies, from the catalogues") } }
-                itemsIndexed(moreFilms, key = { _, f -> "catfilm:" + f.id }) { _, film ->
+                moreFilms.forEach { film ->
                     val key = Catalogue.PREFIX + film.id
-                    FocusRow(
-                        film.name + if (film.about.year.isBlank()) "" else " (" + film.about.year + ")",
-                        { onCat(film, key) },
-                        if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
-                        onFocus = { state.searchInfo = InfoCard(film.name, film.poster, film.about, "movie" to film.id) },
-                        onHold = { menu = film.name to listOf("▶ Play" to { onCat(film, key) }) },
-                    )
+                    val h = hit(filmHits, film.name, film.about.year, InfoCard(film.name, film.poster, film.about, "movie" to film.id))
+                    h.places += "The catalogues" to { onCat(film, key) }
+                    h.resumeKey = h.resumeKey ?: key
                 }
-                if (moreShows.isNotEmpty()) item(key = "h:catshow") { Box(Modifier.padding(top = 14.dp)) { Heading("More series, from the catalogues") } }
-                itemsIndexed(moreShows, key = { _, s -> "catshow:" + s.id }) { _, show ->
-                    val open = { state.resumeKey = Catalogue.PREFIX + show.id; onOpenShow(catShow(show)) }
-                    FocusRow(
-                        show.name + if (show.about.year.isBlank()) "" else " (" + show.about.year + ")",
-                        open,
-                        onFocus = { state.searchInfo = InfoCard(show.name, show.poster, show.about, "series" to show.id) },
-                        onHold = { menu = show.name to listOf("Episodes" to open) },
-                    )
+                moreShows.forEach { show ->
+                    val h = hit(showHits, show.name, show.about.year, InfoCard(show.name, show.poster, show.about, "series" to show.id))
+                    h.places += "The catalogues" to { state.resumeKey = Catalogue.PREFIX + show.id; onOpenShow(catShow(show)) }
                 }
-                val offers = streaming.orEmpty().distinctBy { it.title + "|" + it.year + "|" + it.service }
-                if (offers.isNotEmpty()) item(key = "h:stream") { Box(Modifier.padding(top = 14.dp)) { Heading("On the streaming apps") } }
-                itemsIndexed(offers, key = { _, o -> "stream:" + o.title + "|" + o.year + "|" + o.service }) { _, o ->
-                    FocusRow(
-                        o.title + if (o.year.isBlank()) "" else " (" + o.year + ")",
-                        { StreamingSearch.open(context, o) },
-                        onFocus = { state.searchInfo = InfoCard(o.title, o.poster, About(year = o.year)) },
-                        below = "On " + o.service + if (o.pkg != null) "" else " · not on this TV, OK finds it",
-                    )
+                streaming.orEmpty().forEach { o ->
+                    val h = hit(if (o.show) showHits else filmHits, o.title, o.year, InfoCard(o.title, o.poster, About(year = o.year)))
+                    val service = StreamingSearch.serviceBase(o.service)
+                    if (h.places.none { it.first.startsWith(service) }) h.places += (service + if (o.pkg != null) "" else " · not on this TV, OK finds it") to { StreamingSearch.open(context, o) }
                 }
+                for ((heading, hits) in listOf("Movies" to filmHits.entries.toList(), "Series" to showHits.entries.toList())) {
+                    if (hits.isNotEmpty()) item(key = "h:" + heading) { Box(Modifier.padding(top = 14.dp)) { Heading(heading) } }
+                    itemsIndexed(hits, key = { _, e -> heading + ":" + e.key }) { _, e ->
+                        val h = e.value
+                        val resumeHere = h.resumeKey
+                        FocusRow(
+                            (if (h.favourite) "★ " else "") + h.title + if (h.year.isBlank()) "" else " (" + h.year + ")",
+                            { if (h.places.size == 1) h.places[0].second() else menu = h.title to h.places.toList() },
+                            if (resumeHere != null && resumeHere == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
+                            onFocus = { state.searchInfo = h.info },
+                            onHold = h.hold?.let { list -> { menu = h.title to list } },
+                            below = h.places.joinToString(" · ") { it.first.substringBefore(" · ") } + if (h.places.size > 1) " · OK to choose" else "",
+                        )
+                    }
+                }
+                if (more == null || streaming == null) item(key = "h:looking") { Box(Modifier.padding(top = 14.dp)) { Heading("Looking in the catalogues and streaming apps…") } }
             }
         }
     }
     }
+}
+
+/** One title in Search's results, with every place it was found: your provider, the catalogues, the streaming apps. */
+private class SearchHit(val title: String, var year: String, val info: InfoCard) {
+    val places = ArrayList<Pair<String, () -> Unit>>()
+    var favourite = false
+    var hold: List<Pair<String, () -> Unit>>? = null
+    var resumeKey: String? = null
 }
 
 /**
