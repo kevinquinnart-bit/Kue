@@ -185,6 +185,7 @@ object SettingsPage {
                             KueSettings.Stepper("Rows of apps", Phone.cardAppRows, 1, 2, look) { Phone.chooseCardAppRows(it) }
                             // Five across like the dock, at the dock's size (12 December 2026): the card's own count and size switches
                             // are gone.
+                            KueSettings.Toggle("Most used folder", "First in the card: the 12 apps you open most, kept up to date by itself.", Phone.mostUsedFolder, look) { Phone.chooseMostUsedFolder(it) }
                             KueSettings.Stepper("Most used first (0 = off)", Phone.cardMostUsed, 0, 8, look) { Phone.chooseCardMostUsed(it) }
                         }
                         // Which calendars the card reads: every active one Android holds, from every account on the phone.
@@ -192,7 +193,7 @@ object SettingsPage {
                         KueSettings.Toggle("Status line", "The phone's status at the top of the card, shown when the phone's own status bar is off. Off: the battery as a ring beside the time.", Phone.cardStatus, look) { Phone.chooseCard("status", it) }
                         if (KueCard.SHOW_CAMERA) KueSettings.Toggle("Camera button", "Opens the camera from the card.", Phone.cardCamera, look) { Phone.chooseCard("camera", it) }
                         // The card's panels, each its own switch, kept with this home screen (so each profile has its own).
-                        KueSettings.Toggle("Time panel", "The time, date and next alarm.", KueCard.on("time"), look) { on -> Store.update { it.withPanel("time", on) } }
+                        KueSettings.Toggle("Time", "The time, date and next alarm, above the diary.", KueCard.on("time"), look) { on -> Store.update { it.withPanel("time", on) } }
                         if (KueCard.SHOW_STEPS) KueSettings.Toggle("Health square", "Four readings beside the time, from Health Connect: the phone's own and, once its app shares with Health Connect, your watch's.", KueCard.on("health"), look) { on -> Store.update { it.withPanel("health", on) } }
                         // Where today's steps came from, so the watch's sharing can be checked here (13 December 2026).
                         if (KueCard.SHOW_STEPS && KueCard.on("health")) {
@@ -210,7 +211,7 @@ object SettingsPage {
                         if (KueCard.SHOW_STEPS && KueCard.on("health")) for (k in Health.ALL) {
                             KueSettings.Toggle("  " + k.name, "", k.key in Phone.cardHealth, look) { on -> Phone.chooseHealth(k.key, on); if (on) Host.askSteps() }
                         }
-                        KueSettings.Toggle("Diary panel", "The next five days: each day's weather and how many appointments, with that day's below. Tap a day to see it. Search and the camera sit under it.", KueCard.on("diary"), look) { on -> Store.update { it.withPanel("diary", on) } }
+                        KueSettings.Toggle("Weather and diary", "The five-day weather at the top; today's and the next appointments under the date. Search, the camera and Settings sit under them.", KueCard.on("diary"), look) { on -> Store.update { it.withPanel("diary", on) } }
                         KueSettings.Toggle("Quick dial panel", "Up to six people to ring with one tap. Your starred contacts until you add some; hold one to take it off.", KueCard.on("dial"), look) { on -> Store.update { it.withPanel("dial", on) } }
                         KueSettings.Toggle("Next alarm", "", Phone.cardAlarm, look) { Phone.chooseCard("alarm", it) }
                         KueSettings.Toggle("First countdown", "From the feed's countdowns.", Phone.cardCountdown, look) { Phone.chooseCard("countdown", it) }

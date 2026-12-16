@@ -814,7 +814,7 @@ object Home {
         }
     }
 
-    private fun countFor(key: String): Int {
+    internal fun countFor(key: String): Int {
         val pkg = Apps.byKey[key]?.pkg ?: return 0
         if (pkg in Phone.noDots) return 0
         return Dots.counts[pkg] ?: 0

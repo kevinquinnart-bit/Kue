@@ -88,7 +88,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v60, 14 December 2026, 01:01: health numbers turn amber or red outside normal ranges, steps yellow at
+ * The Kue card (v61, 16 December 2026: the weather on its own at the top; the time, date, health and diary together in one
+ * panel under it; a Most used folder first in the apps; v60, 14 December 2026, 01:01: health numbers turn amber or red outside normal ranges, steps yellow at
  * the goal; v59, 14 December 2026, 00:43: Settings offers the phone's settings and KuePhone's; v58, 14 December 2026, 00:04: the solid trainer for steps; v57, 13 December 2026, 23:44: a tilted trainer for steps, drawn from Kevin's picture; v56, 13 December 2026, 18:56: more room above each row of apps for the badges; v55, 13 December 2026, 18:39: the "Playing" line taken off the card; v54, 13 December 2026, 17:49: a health reading too wide for its quarter steps down in size instead of
  * being cut; v53, 13 December 2026, 17:08: the card fills down to the dock, the apps panel at its foot and the time
  * panel taking the rest of the height, its contents centred; v52, 13 December 2026, 16:04: more room above each row of apps for the badges now further out; v51, 13 December 2026, 00:45: the place name gets the room in the heading, not cut to "Wh…"; v50, 13 December 2026, 00:38: the health square less bunched: each reading centred in its quarter, more
@@ -596,6 +597,9 @@ object KueCard {
     // The dock's size, so the card's rows match the dock under them (Kevin, 12 December 2026: "match tabs bar sizes").
     val iconDp: Int get() = Phone.dockIconDp
 
+    /** How many apps the Most used folder holds. */
+    const val MOST_USED = 12
+
     @Composable
     fun Card(modifier: Modifier = Modifier, onContentHeight: (Int) -> Unit = {}, holdModifier: Modifier = Modifier, fill: Boolean = false) {
         val context = LocalContext.current
@@ -698,10 +702,14 @@ object KueCard {
                     // Only when the phone's own status bar is off (Kevin, 11 December 2026: "these shouldn't show when top bar
                     // on phone is" showing): with the bar showing they were there twice.
                     if (Phone.cardStatus && !Phone.statusBar) StatusLine(minute)
+                    // The weather first, on its own; then the time, date, health and diary in one panel (Kevin, 16 December
+                    // 2026, both panels ringed: "needs to be organised, diary/date etc, put weather top").
+                    if (on("diary")) Panel { WeatherAcross(context) }
                     // Kevin's mock-up, 12 December 2026, 17:11: three panels. Time and date with the health square; the 5 days;
                     // the agenda with refresh, search and the camera along its foot. The weather's source is on its details page.
-                    if (on("time") || on("health")) Panel(if (fill && Phone.cardApps) Modifier.weight(1f).heightIn(min = 96.dp) else Modifier) {
-                        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                    if (on("time") || on("health") || on("diary")) Panel(if (fill && Phone.cardApps) Modifier.weight(1f).heightIn(min = 96.dp) else Modifier) {
+                      Column(Modifier.fillMaxWidth()) {
+                        if (on("time") || on("health")) Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                             // The time and date take the room the health square leaves and size themselves to it, so
                             // neither is ever cut (Kevin, 12 December 2026, 17:23: "cut off, needs space").
                             if (on("time")) Box(
@@ -753,9 +761,13 @@ object KueCard {
                                 else Box(if (on("time")) Modifier.width(HEALTH_W) else Modifier.weight(1f)) { HealthSquare(steps, health, healthOk, context) }
                             }
                         }
+                        if (on("diary")) {
+                            if (on("time") || on("health")) { Spacer(Modifier.height(7.dp)); Across(); Spacer(Modifier.height(7.dp)) }
+                            DiaryLines(coming, context)
+                        }
+                      }
                     }
                     if (on("diary")) {
-                        Panel { Diary(coming, context) }
                         // Search and the camera on their own line, named and in Kue yellow, so they are seen (Kevin, 13
                         // December 2026, 00:15: "you'd totally miss the camera link").
                         if (fill && Home.searchInCard) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -795,6 +807,24 @@ object KueCard {
     }
 
     /**
+     * The "Most used" folder (Kevin, 16 December 2026, drawn with an arrow to the first place in the rows): looks like his
+     * other folders and opens like one, but KuePhone fills it with the apps opened most. The apps stay in their own
+     * folders too.
+     */
+    @Composable
+    private fun MostUsedTile(modifier: Modifier, icon: Int) {
+        val apps = Phone.mostUsed(MOST_USED)
+        val like = Store.layout.home.filterIsInstance<FolderItem>().firstOrNull()
+        Column(
+            modifier.clip(RoundedCornerShape(12.dp)).cardTap("Most used apps") { Nav.sheet = Sheet.MostUsed }.padding(vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            FolderIcon(FolderItem("most-used", "Most used", apps, colour = like?.colour ?: 0L, look = (like?.look ?: 2).let { if (it == 3) 2 else it }), icon.dp)
+            if (Phone.labels) { Spacer(Modifier.height(2.dp)); Home.Label("Most used", 1) }
+        }
+    }
+
+    /**
      * The apps and folders in the card, in rows that each swipe sideways, as the rows in KueSounds do (Kevin, 10
      * December 2026: "like in music you can swipe left right on row"). They are shared out over the rows in order.
      */
@@ -820,7 +850,7 @@ object KueCard {
                 .padding(bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (items.isEmpty()) {
+            if (items.isEmpty() && !Phone.mostUsedFolder) {
                 Words("Hold an app or folder and tap Into the card to put it here.", 12, K.Soft, modifier = Modifier.padding(8.dp))
                 return@Column
             }
@@ -833,13 +863,17 @@ object KueCard {
             val most = if (fill && (Media.stripShowing || agendaOpen)) 1 else Phone.cardAppRows
             // Five across, the dock's sizes and places (Kevin, 12 December 2026: "show x5, match tabs bar sizes/
             // placements"); more in a row swipe along.
-            val per = if (most == 1) items.size else maxOf(5, (items.size + most - 1) / most)
-            val rows = ((items.size + per - 1) / per).coerceIn(1, most)
+            // The Most used folder takes the first place of the first row; the rest follow on as placed.
+            val extra = if (Phone.mostUsedFolder) 1 else 0
+            val total = items.size + extra
+            val per = if (most == 1) total else maxOf(5, (total + most - 1) / most)
+            val rows = ((total + per - 1) / per).coerceIn(1, most)
             // Icons always at the size chosen; the rows keep their own height and the card's top part gives way.
             val icon = chosen
             for (r in 0 until rows) {
-                val row = items.drop(r * per).take(per)
-                if (row.isEmpty()) continue
+                val lead = if (r == 0) extra else 0
+                val row = if (r == 0) items.take(per - extra) else items.drop(r * per - extra).take(per)
+                if (row.isEmpty() && lead == 0) continue
                 // A sideways swipe stays in its row: what the row doesn't use isn't passed on to the pages, so only a
                 // deliberate swipe outside the rows turns the page (Kevin: "half moves to the next screen").
                 // Back to the start after KuePhone is left and come back to, or its page is swiped away and back (Kevin,
@@ -888,6 +922,7 @@ object KueCard {
                     // Room above each row for the count badges, which sit out on the icons' corners.
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 16.dp),
                 ) {
+                    if (lead > 0) item(key = "most-used") { MostUsedTile(Modifier.width(cellW), icon) }
                     items(row.size, key = { row[it].id }) { i ->
                         val item = row[i]
                         androidx.compose.runtime.DisposableEffect(item.id) { onDispose { Drags.cardCells.remove(item.id) } }
@@ -1159,20 +1194,15 @@ object KueCard {
         java.time.Instant.ofEpochMilli(e.begin).atZone(if (e.allDay) java.time.ZoneOffset.UTC else java.time.ZoneId.systemDefault()).toLocalDate()
 
     /**
-     * The Diary (Kevin, 13 December 2026, 00:17, "yes build it", to the mock-up): the weather and the agenda were both the
-     * next five days, so they are one panel. Five days across, each with its weather and a blue dot for each appointment
-     * (up to three); the chosen day underlined in yellow (today to start). Under them, two lines: that day's first
-     * appointment (or "nothing on"), then its second with how many more, or the next one coming. Tap a day to choose it;
-     * tap the lines to open the calendar; refresh reads the calendar again; Weather details opens the full forecast.
+     * The weather at the top of the card: the place (tap for places, swipe the panel sideways between them), Details, and
+     * five days across. A tap on a day opens the full forecast. The appointments that shared this panel are under the
+     * date now (Kevin, 16 December 2026: "put weather top").
      */
     @Composable
-    private fun Diary(events: List<Feed.Found>, context: Context) {
+    private fun WeatherAcross(context: Context) {
         val w = weather
         val today = java.time.LocalDate.now()
-        var chosen by remember(Nav.resumes, today) { mutableIntStateOf(0) }
         val days = (0 until 5).map { today.plusDays(it.toLong()) }
-        val byDay = events.groupBy { dayOf(it) }
-        fun at(e: Feed.Found) = if (e.allDay) "All day" else SimpleDateFormat("HH:mm", Locale.UK).format(Date(e.begin))
         // A sideways swipe on the panel moves through the weather places (Kevin, 13 December 2026, 00:32: "different
         // locations that can be swiped through from the front"); the swipe is taken here, so the page doesn't turn.
         val places = allPlaces
@@ -1208,10 +1238,6 @@ object KueCard {
                     }
                 }
               }
-                Box(
-                    Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Refresh the diary") { Feed.refreshCalendar(context) },
-                    contentAlignment = Alignment.Center,
-                ) { KueSettings.Icon(REFRESH, 20.dp, K.Soft, 2f) }
                 Spacer(Modifier.width(4.dp))
                 Text(
                     "Details ›", color = K.KueBlue, fontSize = 13.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
@@ -1223,15 +1249,14 @@ object KueCard {
                 days.forEachIndexed { i, day ->
                     if (i > 0) Upright()
                     val wd = w?.days?.firstOrNull { it.date == day.toString() }
-                    val count = byDay[day]?.size ?: 0
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).cardTap(day.dayOfWeek.toString()) { chosen = i },
+                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).cardTap("Weather for " + day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)) { Nav.sheet = Sheet.Weather },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
                             day.format(java.time.format.DateTimeFormatter.ofPattern("EEE", Locale.UK)).uppercase(Locale.UK),
-                            color = if (i == chosen) K.Accent else K.Soft, fontSize = 12.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
-                            fontWeight = if (i == chosen) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                            color = if (i == 0) K.Accent else K.Soft, fontSize = 12.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
+                            fontWeight = if (i == 0) androidx.compose.ui.text.font.FontWeight.Bold else null,
                         )
                         if (wd != null) {
                             WeatherPics.Pic(describe(wd.code).second, 26.dp)
@@ -1241,28 +1266,31 @@ object KueCard {
                                 Text(Math.round(wd.low).toString() + "°", color = K.Soft, fontSize = 11.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
                             }
                         } else Spacer(Modifier.height(44.dp))
-                        // A blue dot for each appointment that day, up to three.
-                        Row(Modifier.height(10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            repeat(minOf(count, 3)) { Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(K.KueBlue)) }
-                        }
-                        // The chosen day underlined in yellow.
-                        Box(Modifier.padding(top = 2.dp).width(28.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(if (i == chosen) K.Accent else androidx.compose.ui.graphics.Color.Transparent))
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            val day = days[chosen]
-            val dayName = if (chosen == 0) "Today" else if (chosen == 1) "Tomorrow" else day.format(java.time.format.DateTimeFormatter.ofPattern("EEEE", Locale.UK))
-            val list = byDay[day].orEmpty()
-            val line1 = if (list.isEmpty()) "$dayName: nothing on" else dayName + ": " + at(list[0]) + " · " + list[0].title.trim()
-            val line2 = when {
-                list.size >= 2 -> at(list[1]) + " · " + list[1].title.trim() + if (list.size > 2) "  +" + (list.size - 2) + " more" else ""
-                else -> events.firstOrNull { dayOf(it) > day }?.let { n ->
-                    "Next: " + n.let { dayOf(it) }.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) + ", " + at(n).replaceFirstChar { it.lowercase() } + " · " + n.title.trim()
-                } ?: if (Feed.calendarAllowed(context)) "Nothing else this week" else "Calendar: allow it on the feed"
-            }
+        }
+    }
+
+    /**
+     * The diary under the date: what is on today, then the next one coming, or how many more today. A tap opens the
+     * calendar; the arrow reads it again.
+     */
+    @Composable
+    private fun DiaryLines(events: List<Feed.Found>, context: Context) {
+        val today = java.time.LocalDate.now()
+        fun at(e: Feed.Found) = if (e.allDay) "All day" else SimpleDateFormat("HH:mm", Locale.UK).format(Date(e.begin))
+        val list = events.filter { dayOf(it) <= today }
+        val line1 = if (list.isEmpty()) "Today: nothing on" else "Today: " + at(list[0]) + " · " + list[0].title.trim()
+        val line2 = when {
+            list.size >= 2 -> at(list[1]) + " · " + list[1].title.trim() + if (list.size > 2) "  +" + (list.size - 2) + " more" else ""
+            else -> events.firstOrNull { dayOf(it) > today }?.let { n ->
+                "Next: " + dayOf(n).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) + ", " + at(n).replaceFirstChar { it.lowercase() } + " · " + n.title.trim()
+            } ?: if (Feed.calendarAllowed(context)) "Nothing else this week" else "Calendar: allow it on the feed"
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).clip(RoundedCornerShape(8.dp)).cardTap("Open the calendar") { openCalendar(context) },
+                Modifier.weight(1f).height(androidx.compose.foundation.layout.IntrinsicSize.Min).clip(RoundedCornerShape(8.dp)).cardTap("Open the calendar") { openCalendar(context) },
             ) {
                 Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(K.KueBlue))
                 Spacer(Modifier.width(10.dp))
@@ -1271,6 +1299,10 @@ object KueCard {
                     Text(line2, color = K.Soft, fontSize = 13.sp, fontFamily = K.Poppins, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
+            Box(
+                Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).cardTap("Refresh the diary") { Feed.refreshCalendar(context) },
+                contentAlignment = Alignment.Center,
+            ) { KueSettings.Icon(REFRESH, 20.dp, K.Soft, 2f) }
         }
     }
 
