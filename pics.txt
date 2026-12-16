@@ -1,0 +1,108 @@
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:generateDebugRFile UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:bundleDebugClassesToRuntimeJar UP-TO-DATE
+> Task :app:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:compileDebugUnitTestKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:packageDebugUnitTestForUnitTest UP-TO-DATE
+> Task :app:mergeDebugUnitTestManifest UP-TO-DATE
+> Task :app:processDebugUnitTestManifest UP-TO-DATE
+> Task :app:generateDebugUnitTestConfig UP-TO-DATE
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:processDebugUnitTestJavaRes UP-TO-DATE
+
+> Task :app:testDebugUnitTest
+
+ScreensTest > markedDelete STARTED
+
+ScreensTest > markedDelete PASSED
+
+ScreensTest > markedPlayer STARTED
+
+ScreensTest > markedPlayer PASSED
+
+ScreensTest > markedPlaylistsEmpty STARTED
+
+ScreensTest > markedPlaylistsEmpty PASSED
+
+ScreensTest > markedPlaylistsMixed STARTED
+
+ScreensTest > markedPlaylistsMixed PASSED
+
+ScreensTest > markedSoundtrack STARTED
+
+ScreensTest > markedSoundtrack PASSED
+
+ScreensTest > markedSound STARTED
+
+ScreensTest > markedSound PASSED
+
+ScreensTest > markedSwipe STARTED
+
+ScreensTest > markedSwipe PASSED
+
+ScreensTest > markedEpisode STARTED
+
+ScreensTest > markedEpisode PASSED
+
+ScreensTest > markedEq STARTED
+
+ScreensTest > markedEq PASSED
+
+ScreensTest > markedBook STARTED
+
+ScreensTest > markedBook PASSED
+
+ScreensTest > markedInfo STARTED
+
+ScreensTest > markedInfo PASSED
+
+ScreensTest > markedSingleCover STARTED
+
+ScreensTest > markedSingleCover PASSED
+
+ScreensTest > markedDeleteThenNext STARTED
+
+ScreensTest > markedDeleteThenNext PASSED
+
+ScreensTest > markedPlaylists STARTED
+
+ScreensTest > markedPlaylists FAILED
+    java.lang.AssertionError: Failed: assertExists.
+    Reason: Expected exactly '1' node but could not find any node that satisfies: (Text + InputText + EditableText contains '2 playlists' (ignoreCase: false))
+        at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+        at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+        at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
+        at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
+        at art.kquinn.kuesounds.ScreensTest.markedPlaylists(ScreensTest.kt:391)
+
+14 tests completed, 1 failed
+There were failing tests. See the report at: file:///home/runner/work/Kue/Kue/app/build/reports/tests/testDebugUnitTest/index.html
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797458869490.json
+
+BUILD SUCCESSFUL in 51s
+31 actionable tasks: 1 executed, 30 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
