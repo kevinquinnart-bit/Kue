@@ -47,9 +47,11 @@ object TvAppList {
     const val SPAIN = "Spain"
     const val NETHERLANDS = "Netherlands"
     const val NORDICS = "Nordic countries"
+    /** The paid and free streaming services, the same in every country (Kevin, 16 December 2026: "I don't see netflix"). */
+    const val STREAMING = "Streaming services"
 
     /** The countries, in the order Settings shows them. UK and Ireland open; the others folded away. */
-    val countries = listOf(UK, IRELAND, USA, CANADA, AUSTRALIA, NEW_ZEALAND, GERMANY, FRANCE, ITALY, SPAIN, NETHERLANDS, NORDICS)
+    val countries = listOf(UK, IRELAND, STREAMING, USA, CANADA, AUSTRALIA, NEW_ZEALAND, GERMANY, FRANCE, ITALY, SPAIN, NETHERLANDS, NORDICS)
 
     /** The country of KueTV's players for a two-letter country code, or null when it has none for it. */
     fun countryOf(code: String): String? = when (code.uppercase()) {
@@ -154,6 +156,14 @@ object TvAppList {
         TvApp("NRK TV", listOf("nrk tv"), emptyList(), listOf("no.nrk"), country = NORDICS),
         TvApp("DRTV", listOf("drtv", "dr tv"), emptyList(), listOf("dk.dr."), country = NORDICS),
         TvApp("Yle Areena", listOf("yle areena", "areena"), emptyList(), listOf("fi.yle"), country = NORDICS),
+        // Streaming services, in every country: Fire TV's packages and Google TV's.
+        TvApp("Netflix", listOf("netflix"), emptyList(), listOf("com.netflix."), country = STREAMING, playId = "com.netflix.ninja"),
+        TvApp("Prime Video", listOf("prime video"), emptyList(), listOf("com.amazon.avod", "com.amazon.amazonvideo"), country = STREAMING, playId = "com.amazon.amazonvideo.livingroom"),
+        TvApp("Disney+", listOf("disney+", "disney plus"), emptyList(), listOf("com.disney.disneyplus"), country = STREAMING, playId = "com.disney.disneyplus"),
+        TvApp("NOW", listOf("now tv"), listOf("now"), listOf("com.nowtv"), storeSearch = "NOW TV", country = STREAMING),
+        TvApp("Apple TV", listOf("apple tv"), emptyList(), listOf("com.apple.atve"), country = STREAMING),
+        TvApp("YouTube", emptyList(), listOf("youtube"), listOf("com.amazon.firetv.youtube", "com.google.android.youtube.tv"), country = STREAMING, playId = "com.google.android.youtube.tv"),
+        TvApp("discovery+", listOf("discovery+", "discovery plus"), emptyList(), listOf("com.discovery.discoveryplus"), country = STREAMING),
     )
 
     /**

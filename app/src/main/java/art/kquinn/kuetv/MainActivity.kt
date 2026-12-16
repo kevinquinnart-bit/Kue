@@ -3375,7 +3375,7 @@ private fun MainScreen(
                                         val apps = TvAppList.all.withIndex().filter { it.value.country == country }
                                         val missing = apps.filter { here.getOrNull(it.index) == null }.map { it.value }
                                         FocusRow(
-                                            (if (missing.isEmpty()) "✓ " else "") + country + " channel players · " + (apps.size - missing.size) + " of " + apps.size + " on this TV",
+                                            (if (missing.isEmpty()) "✓ " else "") + (if (country == TvAppList.STREAMING) country else "$country channel players") + " · " + (apps.size - missing.size) + " of " + apps.size + " on this TV",
                                             { if (missing.isEmpty()) kueToast(context, "All the $country players are on this TV.") else PlayerApps.addAll(context, missing) },
                                             look = Look.OTHER,
                                             below = if (missing.isEmpty()) "All on this TV" else "OK adds the rest from the app store, one after another",
@@ -3393,7 +3393,7 @@ private fun MainScreen(
                                             )
                                         }
                                     }
-                                        if (country == TvAppList.UK || country == TvAppList.IRELAND || country == tvCountry) body() else fold("$country channel players", body)
+                                        if (country == TvAppList.UK || country == TvAppList.IRELAND || country == TvAppList.STREAMING || country == tvCountry) body() else fold("$country channel players", body)
                                     }
                                 }
                             }
@@ -4724,7 +4724,7 @@ private fun Pane.TvAppsPane() {
                 val c = TvAppList.all[i].country
                 when {
                     apps.getOrNull(i) != null -> 0
-                    c == TvAppList.UK || c == TvAppList.IRELAND || c == tvCountry -> 1
+                    c == TvAppList.UK || c == TvAppList.IRELAND || c == TvAppList.STREAMING || c == tvCountry -> 1
                     else -> 2 + TvAppList.countries.indexOf(c)
                 }
             }

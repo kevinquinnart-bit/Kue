@@ -29,14 +29,35 @@ class TvAppsTest {
 
     @Test fun missingAppsAreNullAndLookalikesDoNotCount() {
         val onTv = linkedMapOf(
-            "com.netflix.ninja" to "Netflix",
             "com.example.five" to "5 Minute Crafts",
             "com.example.radio" to "Radio 5 Live",
-            "com.example.youtube" to "YouTube",
+            "com.example.youtubekids" to "YouTube Kids",
             "com.example.stvp" to "STV News Extra",
             "uk.co.bbc.iplayer" to "BBC iPlayer",
         )
         assertEquals(listOf("uk.co.bbc.iplayer") + List(TvAppList.all.size - 1) { null }, TvAppList.match(onTv))
+    }
+
+    /** Netflix and the other streaming services are on the TV apps page too (Kevin, 16 December 2026). */
+    @Test fun streamingServicesAreFound() {
+        val onTv = linkedMapOf(
+            "com.netflix.ninja" to "Netflix",
+            "com.amazon.avod" to "Prime Video",
+            "com.disney.disneyplus" to "Disney+",
+            "com.amazon.firetv.youtube" to "YouTube",
+            "com.apple.atve.amazon.appletv" to "Apple TV",
+        )
+        val found = TvAppList.match(onTv)
+        fun at(title: String) = found[TvAppList.all.indexOfFirst { it.title == title }]
+        assertEquals("com.netflix.ninja", at("Netflix"))
+        assertEquals("com.amazon.avod", at("Prime Video"))
+        assertEquals("com.disney.disneyplus", at("Disney+"))
+        assertEquals("com.amazon.firetv.youtube", at("YouTube"))
+        assertEquals("com.apple.atve.amazon.appletv", at("Apple TV"))
+        assertEquals(null, at("NOW"))
+        // None of them taken for a channel player.
+        assertEquals(List(TvAppList.all.count { it.country != TvAppList.STREAMING }) { null },
+            found.filterIndexed { i, _ -> TvAppList.all[i].country != TvAppList.STREAMING })
     }
 
     @Test fun nothingOnTheTvGivesAllMissing() {
