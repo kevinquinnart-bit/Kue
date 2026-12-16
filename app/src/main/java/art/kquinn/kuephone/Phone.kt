@@ -167,6 +167,9 @@ object Phone {
     /** How many of the most used apps and folders go first in the Kue card's rows (0: none, kept as placed). */
     var cardMostUsed by mutableIntStateOf(4)
         private set
+    /** The "Most used" folder first in the card's apps (Kevin, 16 December 2026), filled by KuePhone itself. */
+    var mostUsedFolder by mutableStateOf(true)
+        private set
     /** The phone's status line at the top of the Kue card (off: the battery as a ring beside the time). */
     var cardStatus by mutableStateOf(true)
         private set
@@ -375,6 +378,7 @@ object Phone {
         cardDays = p.getBoolean("cardDays", false)
         cardPerRow = p.getInt("cardPerRow", 8).coerceIn(4, 12)
         cardMostUsed = p.getInt("cardMostUsed", 4).coerceIn(0, 8)
+        mostUsedFolder = p.getBoolean("mostUsedFolder", true)
         cardStatus = p.getBoolean("cardStatus", true)
         hiddenCalendars = p.getStringSet("hiddenCalendars", emptySet())!!.toSet()
         shownCalendars = p.getStringSet("shownCalendars", emptySet())!!.toSet()
@@ -647,6 +651,12 @@ object Phone {
             if (first) putStringSet("opened", openedKeys)
         }
     }
+
+    fun chooseMostUsedFolder(on: Boolean) { mostUsedFolder = on; save { putBoolean("mostUsedFolder", on) } }
+
+    /** The apps opened most from KuePhone, the most first; hidden ones left out. Up to [n]. */
+    fun mostUsed(n: Int): List<String> =
+        Apps.all.filter { it.key !in hidden && usesOf(it.key) > 0 }.sortedByDescending { usesOf(it.key) }.take(n).map { it.key }
 
     /** How many times KuePhone has opened [key]. */
     fun usesOf(key: String): Int = uses[key] ?: 0

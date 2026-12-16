@@ -61,6 +61,8 @@ sealed class Sheet {
     data class AppMenu(val key: String, val folderId: String? = null, val fromDrawer: Boolean = false) : Sheet()
     data class FolderView(val id: String) : Sheet()
     data class FolderMenu(val id: String) : Sheet()
+    /** The card's "Most used" folder, opened. */
+    data object MostUsed : Sheet()
     /** A folder's look: name, colour, icon, cover, and which apps are in it. */
     data class FolderStyle(val id: String) : Sheet()
     data class FolderPick(val id: String) : Sheet()

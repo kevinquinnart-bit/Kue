@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -106,6 +108,7 @@ object Sheets {
                     is Sheet.AppMenu -> AppMenu(s)
                     is Sheet.FolderView -> FolderView(s.id)
                     is Sheet.FolderMenu -> FolderMenu(s.id)
+                    Sheet.MostUsed -> MostUsed()
                     is Sheet.FolderStyle -> More.FolderStyle(s.id)
                     is Sheet.FolderPick -> More.FolderPick(s.id)
                     is Sheet.WidgetMenu -> WidgetMenu(s.widgetId)
@@ -391,6 +394,43 @@ object Sheets {
             } else grid(folder.apps)
             if (!Phone.layoutLocked) Words("Hold and drag an app to move it. Drop it outside the folder to take it out.", 12, K.Soft)
             Button("Choose its apps", modifier = Modifier.fillMaxWidth(), icon = KueSettings.Icons.PLUS) { Nav.sheet = Sheet.FolderPick(id) }
+        }
+    }
+
+    /**
+     * The "Most used" folder opened (Kevin, 16 December 2026): the apps opened most, four across. KuePhone fills it, so
+     * nothing is dragged in or out; hold an app for its menu.
+     */
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    @Composable
+    private fun MostUsed() {
+        val context = LocalContext.current
+        // As it stood when opened, so nothing moves under the finger.
+        val apps = remember { Phone.mostUsed(KueCard.MOST_USED) }
+        Frame("Most used", full = Phone.folderFull) {
+            if (apps.isEmpty()) Words("Fills itself as you open apps.", 14, K.Soft)
+            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                for (row in apps.chunked(4)) Row(Modifier.fillMaxWidth()) {
+                    for (k in row) Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).combinedClickable(
+                            onClickLabel = "Open", onLongClickLabel = "Menu",
+                            onLongClick = { Nav.sheet = Sheet.AppMenu(k, null, true) },
+                            onClick = { Nav.sheet = null; Apps.open(context, k) },
+                        ).padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val count = if (Phone.dots) Home.countFor(k) else 0
+                        // Room round the icon for its count, which stands off the corner.
+                        Box(Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp)) {
+                            AppIcon(k, Phone.iconDp.dp)
+                            if (count > 0) Home.Badge(count, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-8).dp))
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Home.Label(Apps.labelOf(k), 2)
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
         }
     }
 
