@@ -1796,6 +1796,11 @@ object Ui {
                         onClick = { menu = false; ListUi.asked = "new" },
                     )
                     androidx.compose.material3.DropdownMenuItem(
+                        modifier = arrive(), text = { Words("New smart playlist", 15) },
+                        leadingIcon = { KueSettings.Icon(KueSettings.Icons.PLUS, 20.dp, K.Accent, 2f) },
+                        onClick = { menu = false; ListUi.asked = "smart" },
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
                         modifier = arrive(), text = { Words(if (ListUi.busy) "Reading…" else "Import playlist", 15) },
                         leadingIcon = { KueSettings.Icon(KueSettings.Icons.OPEN, 20.dp, K.Ink, 2f) },
                         onClick = { menu = false; ListUi.asked = "import" },

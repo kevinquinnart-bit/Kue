@@ -231,6 +231,13 @@ object SmartLists {
         return ordered.take(l.most.coerceIn(1, 5000))
     }
 
+    /** The picture for [l] in a list: the cover of the first thing in it that has one. */
+    fun picture(l: List): Any? = when (l.kind) {
+        "episodes" -> episodes(l).asSequence().take(50).firstNotNullOfOrNull { e -> e.art.ifBlank { Podcasts.showOf(e)?.art.orEmpty() }.ifBlank { null } }
+        "books" -> books(l).asSequence().take(50).firstNotNullOfOrNull { it.cover.ifBlank { null } }
+        else -> songs(l).asSequence().take(50).firstNotNullOfOrNull { Scanner.coverOf(it) }
+    }
+
     /** How many things [l] holds now, whatever its kind. */
     fun count(l: List): Int = when (l.kind) { "episodes" -> episodes(l).size; "books" -> books(l).size; else -> songs(l).size }
 
@@ -377,18 +384,6 @@ object ExtrasUi {
     private val look get() = Ui.look
 
     // ---- Smart playlists ----------------------------------------------------------------------------------------
-
-    /** The smart playlists, for the top of Playlists: each one, and a way to make one. */
-    @Composable
-    fun SmartRows(go: (Screen) -> Unit) {
-        @Suppress("UNUSED_VARIABLE") val seen = Sync.entries
-        val lists = SmartLists.all()
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            KueSettings.GroupLabel("Smart playlists", look)
-            for (l in lists) Front.LinkRow(KueSettings.Icons.PLAYLIST, l.name.ifBlank { "Smart playlist" }, SmartLists.words(l)) { go(Screen.SmartList(l.id)) }
-            Front.LinkRow(KueSettings.Icons.PLUS, "Make a smart playlist", "Songs, episodes or books picked by rules") { go(Screen.SmartEdit("")) }
-        }
-    }
 
     /** One smart playlist: its songs as they are now, to play or shuffle. */
     @Composable

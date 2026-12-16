@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -388,6 +389,29 @@ class ScreensTest {
         tapped("90-playlists", listOf(Screen.Home), want = "tab:PLAYLISTS", settleMs = 400)
         compose.onAllNodes(androidx.compose.ui.test.hasText("No playlists yet", substring = true), useUnmergedTree = true).fetchSemanticsNodes().let { org.junit.Assert.assertTrue(it.isEmpty()) }
         compose.onNode(androidx.compose.ui.test.hasText("2 playlists"), useUnmergedTree = true).assertExists()
+        // Made ones and ways to make one, apart: scrolled to the foot for the picture.
+        toMakeAPlaylist()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/92-playlists-foot.png")
+        compose.onNode(androidx.compose.ui.test.hasText("You pick the songs"), useUnmergedTree = true).assertExists()
+    }
+    private fun toMakeAPlaylist() {
+        val list = compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("YOUR PLAYLISTS")), useUnmergedTree = true)
+        list[list.fetchSemanticsNodes().size - 1].performScrollToNode(androidx.compose.ui.test.hasText("You pick the songs"))
+        compose.waitForIdle()
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedPlaylistsEmpty() {
+        for (l in SmartLists.all()) SmartLists.forget(l.id)
+        for (l in Playlists.all()) Playlists.delete(l.id)
+        tapped("93-playlists-none", listOf(Screen.Home), want = "tab:PLAYLISTS", settleMs = 400)
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedPlaylistsMixed() {
+        Views.set(Tab.PLAYLISTS, Views.Layout.COVERS)
+        SmartLists.save(SmartLists.List("s1", "most played - set pl", order = "mostPlayed"))
+        Playlists.create("Driving", listOf("song2", "song3"))
+        tapped("94-playlists-covers", listOf(Screen.Home), want = "tab:PLAYLISTS", settleMs = 400)
+        toMakeAPlaylist()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/95-playlists-covers-foot.png")
+        Views.set(Tab.PLAYLISTS, Views.Layout.LIST)
     }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedSoundtrack() {
         val t = marked("When the Going Gets Tough", "Billy Ocean", "The Jewel of the Nile")
