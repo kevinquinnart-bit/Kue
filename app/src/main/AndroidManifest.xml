@@ -41,6 +41,13 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Voice search: the device's speech recognition, where it lends it to apps. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <!-- Aerial TV: lets KueTV find the TV's own aerial tuner, and the TV's app that shows its channels. -->
         <intent>
             <action android:name="android.media.tv.TvInputService" />

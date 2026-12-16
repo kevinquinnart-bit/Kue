@@ -53,6 +53,45 @@ object SoundSync {
 }
 
 /**
+ * Subtitles moved earlier or later (Kevin, 16 December 2026: "Provider streams sometimes have a minute or so delay in
+ * subtitles"). The subtitles are worked out as though the film were [offsetUs] further on, so a positive offset shows
+ * them sooner. Sooner can only go as far as the stream held in hand: on a live channel, wind back first.
+ * Each channel and film keeps its own.
+ */
+object SubtitleSync {
+    /** The most it moves: two minutes either way. */
+    const val MOST_MS = 120_000
+
+    /** What the subtitles are moved by, in microseconds; positive is sooner. Read by the subtitles as they play. */
+    @Volatile var offsetUs: Long = 0L
+
+    private fun prefs(context: Context) = context.getSharedPreferences("subtitle_sync", Context.MODE_PRIVATE)
+
+    fun saved(context: Context, key: String): Int = prefs(context).getInt(key, 0)
+
+    fun save(context: Context, key: String, ms: Int) {
+        val edit = prefs(context).edit()
+        if (ms == 0) edit.remove(key) else edit.putInt(key, ms)
+        edit.apply()
+    }
+
+    /** One press: half a second near on time, bigger steps further out, so a minute is a few presses (and a held key). */
+    fun step(ms: Int): Int = when (kotlin.math.abs(ms)) {
+        in 0 until 5_000 -> 500
+        in 5_000 until 20_000 -> 1_000
+        else -> 5_000
+    }
+
+    /** "On time", "Subtitles 1.5 s sooner", "Subtitles 60 s later". */
+    fun words(ms: Int): String {
+        if (ms == 0) return "On time"
+        val s = kotlin.math.abs(ms) / 1000.0
+        val n = if (s % 1.0 == 0.0) s.toInt().toString() else String.format(java.util.Locale.UK, "%.1f", s)
+        return "Subtitles $n s " + if (ms > 0) "sooner" else "later"
+    }
+}
+
+/**
  * A player error in a line for the Report: the deepest cause's kind and words, then the first places in the code
  * it passed through, so the part that stopped can be found.
  */
@@ -81,6 +120,22 @@ class SyncedRenderers(context: Context) : DefaultRenderersFactory(context) {
         return object : ForwardingAudioSink(sink) {
             override fun getCurrentPositionUs(sourceEnded: Boolean): Long = SoundSync.shifted(super.getCurrentPositionUs(sourceEnded), SoundSync.offsetUs)
         }
+    }
+
+    // The subtitles worked out as though the film were further on (or back) by [SubtitleSync.offsetUs].
+    override fun buildTextRenderers(
+        context: Context,
+        output: androidx.media3.exoplayer.text.TextOutput,
+        outputLooper: android.os.Looper,
+        extensionRendererMode: Int,
+        out: ArrayList<androidx.media3.exoplayer.Renderer>,
+    ) {
+        val made = ArrayList<androidx.media3.exoplayer.Renderer>()
+        super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, made)
+        for (renderer in made) out.add(object : androidx.media3.exoplayer.ForwardingRenderer(renderer) {
+            override fun render(positionUs: Long, elapsedRealtimeUs: Long) =
+                super.render((positionUs + SubtitleSync.offsetUs).coerceAtLeast(0L), elapsedRealtimeUs)
+        })
     }
 }
 

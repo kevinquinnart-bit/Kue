@@ -96,6 +96,8 @@ dependencies {
     // The player fetches through OkHttp when a DNS server of the user's choosing is set.
     implementation("androidx.media3:media3-datasource-okhttp:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    // Picture to suit what's on: contrast and colour changes on KueTV's own picture.
+    implementation("androidx.media3:media3-effect:1.11.1")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.5.0")
     implementation("com.google.code.gson:gson:2.13.1")

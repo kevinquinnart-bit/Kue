@@ -74,6 +74,7 @@ internal object SettingsIndex {
         Entry("Watching", "Sound and picture", "Surround sound"),
         Entry("Watching", "Sound and picture", "Night mode"),
         Entry("Watching", "Sound and picture", "Sound to suit what's on"),
+        Entry("Watching", "Sound and picture", "Picture to suit what's on"),
         Entry("Watching", "Sound and picture", "Volume boost"),
         Entry("Watching", "Sound and picture", "Picture quality"),
         Entry("Watching", "Sound and picture", "Player"),

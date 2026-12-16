@@ -404,6 +404,14 @@ private fun App() {
         playing = null
         browse.section = Section.HOME
     }
+    // Words said into KueTV on the phone (or the mic here): Search, with them in it.
+    LaunchedEffect(VoiceSearch.asks) {
+        val words = VoiceSearch.pending ?: return@LaunchedEffect
+        VoiceSearch.pending = null
+        playing = null
+        browse.section = Section.SEARCH
+        browse.query = words
+    }
     // The profile in use: its own favourites, history, watched marks and places. A kids profile hides adult categories.
     val profileId = remember(Profiles.changes) { Profiles.currentId(context) }
     val kids = remember(Profiles.changes) { Profiles.current(context).kids }
@@ -2649,6 +2657,12 @@ private fun MainScreen(
                                     }
                                 }
                             }, look = Look.OTHER, below = "The TV with KueTV on this Wi-Fi goes to standby")
+                            // Voice search for the TV (Kevin, 16 December 2026): said here, searched there.
+                            val searchTv = rememberVoice { words ->
+                                scope.launch { kueToast(context, withContext(Dispatchers.IO) { TvRemote.searchFromPhone(context, words) }) }
+                            }
+                            if (searchTv != null) FocusRow("Search the TV by voice", searchTv, look = Look.OTHER,
+                                below = "Say a channel, film or series: the TV opens Search with it")
                             // The TV opening KueTV when it comes on (Kevin, 13 December 2026), switched on from here. The steps are
                             // shown in place, so whoever does it knows what to do (Kevin: "Needs to say to do that").
                             var guide by remember { mutableStateOf(false) }
@@ -3135,6 +3149,12 @@ private fun MainScreen(
                                 FocusRow(
                                     "Sound to suit what's on: " + if (suit) "on" else "off", { SoundProfile.auto(context, !suit) }, look = Look.OTHER,
                                     below = "Sport, Film, Documentary or Music, picked from the channel's list · change it in Options while watching",
+                                )
+                                // The picture to match (Kevin, 16 December 2026), on KueTV's own picture.
+                                val lookOn = engineNow >= 0 && PictureProfile.auto(context)
+                                FocusRow(
+                                    "Picture to suit what's on: " + if (lookOn) "on" else "off", { PictureProfile.auto(context, !lookOn) }, look = Look.OTHER,
+                                    below = "Colour and contrast for Sport, Film, Documentary or Music · from the next thing you play",
                                 )
                                 val boostNow = if (engineNow >= 0) VolumeBoost.get(context) else 0
                                 FocusRow(
@@ -4520,6 +4540,8 @@ private fun Pane.SearchPane(
     // TV: KueTV's own keyboard beside the results, so a letter goes in the moment OK is pressed. The TV's keyboard was
     // slow to come up and took the OK that opened it as an "a" (Kevin, 26 November 2026). The phone keeps its own.
     val phonePane = LocalPhone.current
+    // The mic, where this device listens for apps (a phone, a Google TV); Fire TV keeps its mic for Alexa.
+    val listen = rememberVoice { state.query = it }
     Row(fill()) {
         // Narrower, so the shows found have more room (Kevin, 4 December 2026: "more width for shows").
         if (!phonePane) TvKeyboard(state.query, { state.query = it }, Modifier.width(276.dp).fillMaxHeight().padding(end = 14.dp))
@@ -4528,12 +4550,16 @@ private fun Pane.SearchPane(
             value = state.query,
             onValueChange = { state.query = it },
             label = { Text("Search channels, movies and series", fontSize = 16.sp) },
+            trailingIcon = if (listen != null) { { androidx.compose.material3.IconButton(onClick = listen) { KueIcon(Glyph.MIC, Ink, Modifier.size(26.dp)) } } } else null,
             singleLine = true,
             textStyle = MaterialTheme.typography.titleLarge,
             modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
         )
         when {
-            state.query.trim().length < 2 -> Note(if (phonePane) "Press OK on the box and type at least two letters." else "Type at least two letters on the keyboard.")
+            state.query.trim().length < 2 -> if (phonePane) Note("Press OK on the box and type at least two letters, or tap the mic.") else {
+                if (listen != null) FocusRow("Search by voice", listen, look = Look.OTHER, below = "Say a channel, film or series")
+                Note("Type at least two letters on the keyboard" + if (listen == null) ", or say it into KueTV on your phone: Settings › Search the TV by voice." else ".")
+            }
             found.isEmpty && onTv.isEmpty() && more == null -> Note("Nothing in your provider's lists matches. Looking in the catalogues…")
             found.isEmpty && onTv.isEmpty() && moreFilms.isEmpty() && moreShows.isEmpty() -> Note("Nothing matches \"" + state.query.trim() + "\".")
             else -> LazyColumn(Modifier.fillMaxSize(), state = state.searchList) {

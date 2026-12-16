@@ -21,7 +21,7 @@ import kotlin.math.sin
  * KueTV's own small pictures, drawn in the same plain line style as the section pictures on Home, in place of
  * the phone-style emoji that were in front of categories, the weather and elsewhere (Kevin, 23 November 2026).
  */
-enum class Glyph { STAR, CLOCK, ALL, FOLDER, BALL, NEWS, GLOBE, NOTE, FILM, TV, KIDS, MORE, AERIAL, SPEAKER, SUN, PART_CLOUD, CLOUD, FOG, RAIN, SNOW, STORM }
+enum class Glyph { STAR, CLOCK, ALL, FOLDER, BALL, NEWS, GLOBE, NOTE, FILM, TV, KIDS, MORE, AERIAL, SPEAKER, SUN, PART_CLOUD, CLOUD, FOG, RAIN, SNOW, STORM, MIC }
 
 /** The picture for each of Live TV's topics, by the topic's key in [Topics]. */
 fun topicGlyph(key: String): Glyph = when (key) {
@@ -172,6 +172,13 @@ private fun DrawScope.draw(glyph: Glyph, color: Color) {
                 drawArc(color, startAngle = -40f, sweepAngle = 80f, useCenter = false, topLeft = corner, size = box, style = stroke)
                 drawArc(color, startAngle = 140f, sweepAngle = 80f, useCenter = false, topLeft = corner, size = box, style = stroke)
             }
+        }
+        Glyph.MIC -> {
+            // A microphone: the head, the cradle round it, the stand (voice search, 16 December 2026).
+            drawRoundRect(color, topLeft = at(0.36f, 0.08f), size = Size(w * 0.28f, h * 0.48f), cornerRadius = CornerRadius(w * 0.14f))
+            drawArc(color, 0f, 180f, false, topLeft = at(0.22f, 0.24f), size = Size(w * 0.56f, h * 0.48f), style = stroke)
+            bar(0.5f, 0.72f, 0.5f, 0.88f)
+            bar(0.34f, 0.9f, 0.66f, 0.9f)
         }
         Glyph.SPEAKER -> {
             val body = Path().apply {

@@ -61,6 +61,11 @@ object TvRemote {
                 Report.note("TV remote", "asked to play a link by " + (client.inetAddress?.hostAddress ?: "?"))
                 send(client, "text/plain", play(link))
             }
+            path.startsWith("/search?") -> {
+                val words = runCatching { java.net.URLDecoder.decode(path.substringAfter("q=").substringBefore('&'), "UTF-8") }.getOrDefault("")
+                Report.note("TV remote", "asked to search by " + (client.inetAddress?.hostAddress ?: "?"))
+                send(client, "text/plain", search(words))
+            }
             path.startsWith("/sleep") -> {
                 Report.note("TV remote", "asked to sleep by " + (client.inetAddress?.hostAddress ?: "?"))
                 val ok = HomeGuard.sleepTv()
@@ -111,6 +116,29 @@ object TvRemote {
         }
         Report.note("TV remote", "no app on the TV opened " + v.id)
         return "The TV has no YouTube app that would open it."
+    }
+
+    /** Words said on the phone: KueTV comes to the front on Search with them (Kevin, 16 December 2026: voice search). */
+    private fun search(words: String): String {
+        val context = app ?: return "The TV isn't ready. Open KueTV on the TV once, then try again."
+        val w = words.trim().take(80)
+        if (w.length < 2) return "Nothing to search for."
+        android.os.Handler(android.os.Looper.getMainLooper()).post { VoiceSearch.ask(w) }
+        val shown = runCatching {
+            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }.isSuccess
+        Report.note("TV remote", "search for \"" + w + "\"" + if (inFront) " (KueTV in front)" else if (shown) " (KueTV brought to the front)" else " (KueTV couldn't come to the front)")
+        return if (inFront || HomeGuard.running != null || android.os.Build.VERSION.SDK_INT < 29) "Searching the TV for \"" + w + "\"."
+        else "Sent. If the TV doesn't change, open KueTV on the TV."
+    }
+
+    /** From the phone: words to search for on the TV. The answer is what to tell the viewer. Off the screen's thread. */
+    fun searchFromPhone(context: Context, words: String): String {
+        val mine = PhoneSetup.localAddress() ?: return "Your phone isn't on Wi-Fi."
+        val tv = findTv(context, mine) ?: return "No TV with KueTV found on this Wi-Fi. Is the TV on, and the phone on the same Wi-Fi?"
+        val answer = SetUpTaker.ask(tv, PORT, "/search?q=" + java.net.URLEncoder.encode(words, "UTF-8"), 3_000)
+            ?: return "The TV didn't answer. Try again."
+        return if (answer.second.startsWith("<!doctype")) "Update KueTV on the TV first." else answer.second.trim()
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("tv-remote", Context.MODE_PRIVATE)

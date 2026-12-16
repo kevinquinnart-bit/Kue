@@ -340,6 +340,11 @@ fun PlayerScreen(
     var sounds by remember { mutableStateOf<List<SoundChoice>>(emptyList()) }
     var shape by remember { mutableIntStateOf(PictureShape.saved(context)) }
     var syncMs by remember { mutableIntStateOf(0) }
+    // Subtitles moved sooner or later, kept for each channel and film (Kevin, 16 December 2026).
+    var subSyncMs by remember { mutableIntStateOf(0) }
+    // The picture to suit what's on, as the sound is: picked by itself, or chosen in Options for this one.
+    var pictureAuto by remember { mutableStateOf(PictureProfile.auto(context)) }
+    var pictureChosen by remember { mutableStateOf<SoundStyle?>(null) }
     // Volume boost, as last chosen; the picture's details as the stream gives them; a film's speed.
     var boost by remember { VolumeBoost.load(context); mutableIntStateOf(VolumeBoost.get(context)) }
     // The sound to suit what's on: picked by itself (Settings › Sound and picture), or chosen in Options for this one.
@@ -434,6 +439,8 @@ fun PlayerScreen(
                     .apply { PictureQuality.size(PictureQuality.get(context)).let { (w, h) -> setMaxVideoSize(w, h) } }
                     .setMaxAudioChannelCount(if (Sound.stereoOnly(context)) 2 else Int.MAX_VALUE)
                     .build()
+                // The picture's path for Picture to suit, set before anything is opened (it can't be set up later).
+                PictureProfile.setUp(context, this)
                 playWhenReady = true
             }
     }
@@ -663,6 +670,8 @@ fun PlayerScreen(
 
             override fun onPlayerError(error: PlaybackException) {
                 hasPlayed[0] = false
+                // A device that can't shape the picture: Picture to suit goes off, for next time.
+                PictureProfile.giveUp(context, error)
                 // Handed to the aerial or the channel's app: no trying again behind it.
                 if (handedOff[0]) {
                     Report.note("Player", items.getOrNull(index)?.name.orEmpty() + ": stopped here while it plays elsewhere (" + error.errorCodeName + ")")
@@ -1005,8 +1014,10 @@ fun PlayerScreen(
         val key = items.getOrNull(index)?.key ?: return@LaunchedEffect
         syncMs = SoundSync.saved(context, key)
         SoundSync.offsetUs = syncMs * 1_000L
+        subSyncMs = SubtitleSync.saved(context, key)
+        SubtitleSync.offsetUs = subSyncMs * 1_000L
     }
-    DisposableEffect(Unit) { onDispose { SoundSync.offsetUs = 0L } }
+    DisposableEffect(Unit) { onDispose { SoundSync.offsetUs = 0L; SubtitleSync.offsetUs = 0L } }
     // While something plays, leaving KueTV (Home) can shrink it to a small picture in the corner, where the device allows.
     DisposableEffect(Unit) {
         Pip.wanted = Pip.on(context)
@@ -1058,9 +1069,10 @@ fun PlayerScreen(
     }
 
     // The sound to suit what's on: worked out again each minute, as a programme ends and the next begins.
-    LaunchedEffect(index) { styleChosen = null }
-    LaunchedEffect(index, guides[index], styleAuto, styleChosen) {
+    LaunchedEffect(index) { styleChosen = null; pictureChosen = null }
+    LaunchedEffect(index, guides[index], styleAuto, styleChosen, pictureAuto, pictureChosen) {
         var said: SoundStyle? = null
+        var shown: SoundStyle? = null
         while (true) {
             val item = items.getOrNull(index)
             val at = System.currentTimeMillis()
@@ -1073,6 +1085,13 @@ fun PlayerScreen(
             if (use != said) {
                 said = use
                 Report.note("Sound", item?.name.orEmpty() + " (" + item?.kind.orEmpty().ifEmpty { "no list" } + "): " + use.label + if (styleChosen != null) ", chosen" else "")
+            }
+            // The picture: the same kind as the sound would pick, or as chosen.
+            val look = pictureChosen ?: if (pictureAuto) stylePicked else SoundStyle.NORMAL
+            if (look != shown) {
+                shown = look
+                PictureProfile.use(player, look)
+                if (PictureProfile.active) Report.note("Picture", item?.name.orEmpty() + ": " + look.label + if (pictureChosen != null) ", chosen" else "")
             }
             delay(60_000)
         }
@@ -1185,6 +1204,13 @@ fun PlayerScreen(
         "Picture details: " + pictureNow,
         "Volume boost: " + VolumeBoost.names[boost],
         "Sound to suit: " + (styleChosen?.label ?: if (styleAuto) stylePicked.label + " (picked for you)" else "off"),
+        "Subtitle sync: " + SubtitleSync.words(subSyncMs),
+        "Picture to suit: " + when {
+            !PictureProfile.active -> "off"
+            pictureChosen != null -> pictureChosen!!.label
+            pictureAuto -> stylePicked.label + " (picked for you)"
+            else -> "Normal"
+        },
     ) + if (live) emptyList() else listOf("Speed: " + PlaySpeed.words(speed))
     val optionHints = listOf(
         if (phone) "Tap for the next sound" else "OK for the next sound",
@@ -1197,6 +1223,9 @@ fun PlayerScreen(
         "What your provider is sending now",
         if (phone) "Tap for louder: 125%, 150%, 200%, then off" else "OK for louder: 125%, 150%, 200%, then off",
         (if (phone) "Tap" else "OK") + " for Normal, Sport, Film, Documentary, Music, then picked for you",
+        (if (phone) "− sooner · + later · tap the words for on time" else "◀ subtitles sooner · ▶ later · OK on time") + if (live) ". Live: wind back first" else "",
+        if (!PictureProfile.active) "Turn on in Settings › Watching, then open the channel again"
+        else (if (phone) "Tap" else "OK") + " for Normal, Sport, Film, Documentary, Music, then picked for you",
     ) + if (live) emptyList() else listOf(if (phone) "Tap for 1.25×, 1.5×, 2×, 0.5×, 0.75×, then normal" else "OK for 1.25×, 1.5×, 2×, 0.5×, 0.75×, then normal")
     val nextSound: () -> Unit = {
         if (sounds.size > 1) {
@@ -1209,6 +1238,18 @@ fun PlayerScreen(
         syncMs = ms.coerceIn(-SoundSync.MOST_MS, SoundSync.MOST_MS)
         SoundSync.offsetUs = syncMs * 1_000L
         items.getOrNull(index)?.let { SoundSync.save(context, it.key, syncMs) }
+    }
+    val setSubSync: (Int) -> Unit = { ms ->
+        subSyncMs = ms.coerceIn(-SubtitleSync.MOST_MS, SubtitleSync.MOST_MS)
+        SubtitleSync.offsetUs = subSyncMs * 1_000L
+        items.getOrNull(index)?.let { SubtitleSync.save(context, it.key, subSyncMs) }
+    }
+    // A press sooner (+) or later (−): the step grows the further from on time it is.
+    val subSooner: (Boolean) -> Unit = { sooner ->
+        val step = SubtitleSync.step(subSyncMs)
+        val next = subSyncMs + if (sooner) step else -step
+        // Passing on time stops there, so on time is never stepped over.
+        setSubSync(if ((subSyncMs > 0 && next < 0) || (subSyncMs < 0 && next > 0)) 0 else next)
     }
     val optionAct: (Int) -> Unit = { row ->
         when (row) {
@@ -1239,7 +1280,18 @@ fun PlayerScreen(
                 else if (chosen.ordinal + 1 < all.size) styleChosen = all[chosen.ordinal + 1]
                 else { styleChosen = null; if (!styleAuto) { SoundProfile.auto(context, true); styleAuto = true } }
             }
-            10 -> {
+            10 -> setSubSync(0)
+            11 -> {
+                // Picked for you → each kind in turn → picked for you again, as the sound.
+                if (PictureProfile.active) {
+                    val all = SoundStyle.values()
+                    val chosen = pictureChosen
+                    if (chosen == null) pictureChosen = all[0]
+                    else if (chosen.ordinal + 1 < all.size) pictureChosen = all[chosen.ordinal + 1]
+                    else { pictureChosen = null; if (!pictureAuto) { PictureProfile.auto(context, true); pictureAuto = true } }
+                } else say("Picture to suit is off. Turn it on in Settings › Watching, then open the channel again.")
+            }
+            12 -> {
                 speed = PlaySpeed.next(speed)
                 player.setPlaybackSpeed(speed)
             }
@@ -1442,6 +1494,7 @@ fun PlayerScreen(
                                     Key.DirectionDown -> optionRow = (optionRow + 1).coerceAtMost(optionRows.size - 1)
                                     Key.DirectionLeft, Key.DirectionRight ->
                                         if (optionRow == 2) setSync(syncMs + if (e.key == Key.DirectionRight) SoundSync.STEP_MS else -SoundSync.STEP_MS)
+                                        else if (optionRow == 10) subSooner(e.key == Key.DirectionLeft)
                                     else -> optionAct(optionRow)
                                 }
                             }
@@ -1916,6 +1969,11 @@ fun PlayerScreen(
                                     PlayerChip("−") { setSync(syncMs - SoundSync.STEP_MS) }
                                     Spacer(Modifier.width(8.dp))
                                     PlayerChip("+") { setSync(syncMs + SoundSync.STEP_MS) }
+                                }
+                                if (phone && i == 10) {
+                                    PlayerChip("−") { subSooner(true) }
+                                    Spacer(Modifier.width(8.dp))
+                                    PlayerChip("+") { subSooner(false) }
                                 }
                             }
                             Text(optionHints[i], color = if (on) Color.Black else Color(0xFFB9C2D3), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
