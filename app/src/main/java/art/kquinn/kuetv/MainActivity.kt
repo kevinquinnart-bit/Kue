@@ -6398,6 +6398,37 @@ private fun HomeScreen(
         }
         } },
         { Column(verticalArrangement = blockSpacing) {
+        // The channels watched lately, newest first, as Live TV's "Recently watched" (Kevin, 16 December 2026:
+        // "Can't see a recently played").
+        val recentNow = Recent.changes
+        val recent = remember(library, recentNow) { Recent.pick(library.groups, Recent.all(context)) { g -> g.versions.map { it.channel.url } } }
+        if (recent.isNotEmpty()) {
+            val recentPlay = remember(recent) { recent.map { livePlayable(it, library.account, library.serverAheadSec) } }
+            Heading("Recently watched")
+            val recentList = remember { LazyListState(recent.indexOfFirst { "recent:" + it.id == state.resumeKey }.coerceAtLeast(0)) }
+            LazyRow(Modifier.fillMaxWidth().focusRestorer(), state = recentList, contentPadding = rowPadding, horizontalArrangement = rowGap) {
+                itemsIndexed(recent, key = { _, c -> c.id }) { i, channel ->
+                    val key = "recent:" + channel.id
+                    val onNow = guideFor(library.account, channel.versions[channel.start].channel.id, channel.name)
+                        ?.let { g -> val at = System.currentTimeMillis(); g.firstOrNull { it.startMs <= at && it.stopMs > at } }
+                    HomeCard(
+                        { onPlay(recentPlay, i, true, key) },
+                        Modifier.width(if (phone) 150.dp else 152.dp).then(if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier),
+                        16f / 9f,
+                        onNow?.title?.ifBlank { null } ?: channel.name,
+                        if (onNow?.title.isNullOrBlank()) null else channel.name,
+                        onHold = { favourites.toggleAll(channel.versions.map { Favourites.key(it.channel, login) }) },
+                        onFocus = { hero = HomeHero.OnChannel(channel) },
+                        bar = onNow?.let { ((System.currentTimeMillis() - it.startMs).toFloat() / (it.stopMs - it.startMs).coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    ) {
+                        if (channel.logo.isNotBlank()) AsyncImage(model = channel.logo, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(14.dp))
+                        else Text(channel.name, color = Soft, fontSize = 15.sp, maxLines = 2, modifier = Modifier.padding(8.dp))
+                    }
+                }
+            }
+        }
+        } },
+        { Column(verticalArrangement = blockSpacing) {
         // Films and episodes left part way through: OK carries on from where it was left.
         val carry = remember(Positions.changes) { Positions.watching(context) }
         if (carry.isNotEmpty()) {
