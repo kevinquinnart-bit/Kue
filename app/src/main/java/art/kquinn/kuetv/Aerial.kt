@@ -264,9 +264,18 @@ object AerialLists {
      * country setting. Where it is comes first (Kevin, 29 November 2026: the list must fit each TV): a TV set to
      * the UK but plugged into an aerial in Ireland gets Ireland's list.
      */
-    private fun country(context: Context): String =
-        Weather.country?.uppercase()?.takeIf { it.isNotBlank() }
+    private fun country(context: Context): String {
+        val p = prefs(context)
+        val now = Weather.country?.uppercase()?.takeIf { it.isNotBlank() }
+        if (now != null) {
+            if (p.getString("where", "") != now) p.edit().putString("where", now).apply()
+            return now
+        }
+        // Where the TV was last found to be, until it is found again: the JVC (set to Ireland, in London) opened on
+        // Ireland's numbers for a minute or two each time, until its whereabouts came in (Kevin, 10 December 2026).
+        return p.getString("where", "").orEmpty().ifBlank { null }
             ?: runCatching { context.resources.configuration.locales[0].country }.getOrDefault("").uppercase()
+    }
 
     /** Picks again, once where the TV is becomes known or changes. Off the screen's thread. */
     fun repick(context: Context) {
@@ -359,10 +368,53 @@ object AerialLists {
 
     private fun useOwn(context: Context) {
         val p = prefs(context)
-        val all = ownChannels(p.getString("ownFetched", "").orEmpty()) + ownChannels(p.getString("ownText", "").orEmpty())
-        // Lines typed in come after the link's, so a typed number wins over the link's for the same channel.
+        val all = ownChannels(p.getString("ownFetched", "").orEmpty()) + ownChannels(p.getString("ownText", "").orEmpty()) +
+            ownChannels(p.getString("setupText", "").orEmpty())
+        // Lines typed in come after the link's, and the set-up's after both, so the newest word on a channel wins.
         own = if (all.isEmpty()) null else Plan("own", "Your own numbers", emptyList(), null, all.reversed())
         Aerial.bump()
+    }
+
+    /** The aerial set-up screen in Settings › This TV. */
+    var setupOpen by mutableStateOf(false)
+
+    /**
+     * Aerial set-up (Kevin, 10 December 2026: "adapts to the user's aerial set-up"): a TV that won't show KueTV its
+     * own channel list (the JVC showed none) gets its numbers from the viewer, one channel at a time, kept on this
+     * TV only. [names] are every name the channel goes by in the list, so each spelling a provider uses finds it.
+     */
+    fun setNumber(context: Context, names: List<String>, number: Int) {
+        val keys = names.map { Aerial.key(it) }.toSet()
+        val kept = setupLines(prefs(context).getString("setupText", "").orEmpty()).filter { (_, name) -> Aerial.key(name) !in keys }
+        val text = (kept + names.map { number to it }).joinToString("\n") { (n, name) -> "$n\t$name" }
+        prefs(context).edit().putString("setupText", text).apply()
+        Report.note("Aerial", "set-up: " + names.firstOrNull().orEmpty() + " is $number on this TV")
+        useOwn(context)
+    }
+
+    /** Whether the set-up has a number for this channel name. */
+    fun setUp(context: Context, name: String): Boolean =
+        Aerial.key(name).let { k -> setupLines(prefs(context).getString("setupText", "").orEmpty()).any { Aerial.key(it.second) == k } }
+
+    /** How many channels the set-up has numbers for. */
+    fun setUpCount(context: Context): Int = setupLines(prefs(context).getString("setupText", "").orEmpty()).map { it.first }.distinct().size
+
+    fun clearSetup(context: Context) {
+        prefs(context).edit().remove("setupText").apply()
+        Report.note("Aerial", "set-up numbers cleared")
+        useOwn(context)
+    }
+
+    private fun setupLines(text: String): List<Pair<Int, String>> = ownChannels(text).map { it.number to it.name }
+
+    /**
+     * The other lists for the same country that give this channel this number: a TV whose BBC One turns out to be 1
+     * numbers its channels the Freely way, so one channel put right can put every channel right.
+     */
+    fun listsWith(name: String, number: Int): List<Plan> {
+        val here = current ?: return emptyList()
+        val k = Aerial.key(name)
+        return plans.filter { it.id != here.id && it.countries.any { c -> c in here.countries } && it.numbers[k] == number }
     }
 
     private fun loadOwn(context: Context) {

@@ -989,6 +989,7 @@ private fun App() {
             stremioOpen -> StremioScreen(onDone = { stremioOpen = false })
             Vpn.screenOpen -> VpnScreen(onDone = { Vpn.screenOpen = false })
             AerialLists.ownOpen -> AerialOwnScreen(onDone = { AerialLists.ownOpen = false })
+            AerialLists.setupOpen -> AerialSetupScreen(onDone = { AerialLists.setupOpen = false })
             addLinkOpen -> AddLinkScreen(onDone = { addLinkOpen = false })
             addOnsOpen -> AddOnsScreen(onDone = { addOnsOpen = false })
             reportOpen -> ReportScreen(onDone = { reportOpen = false })
@@ -3201,6 +3202,10 @@ private fun MainScreen(
                                 fold("Aerial TV") {
                                     FocusRow("Watch aerial TV", { if (!Aerial.open(context)) kueToast(context, "The TV's aerial channels wouldn't open.") },
                                         first(), look = Look.OTHER, below = "The digital channels from the aerial plugged into the TV. They work with no internet")
+                                    // Each TV numbers its aerial channels its own way: the set-up takes them from the viewer (Kevin, 10 December 2026).
+                                    val setUp = remember(Aerial.changes) { AerialLists.setUpCount(context) }
+                                    FocusRow("Aerial set-up" + if (setUp > 0) " ($setUp set)" else "", { AerialLists.setupOpen = true }, look = Look.OTHER,
+                                        below = "Check each channel opens the right one on this TV, and put any wrong number right")
                                     val offer = remember(Aerial.changes) { Aerial.offerWhenOffline(context) }
                                     FocusRow("Offer aerial TV when the internet goes: " + if (offer) "on" else "off", { Aerial.offerWhenOffline(context, !offer) },
                                         look = Look.OTHER, below = "OK to change")
@@ -7571,6 +7576,95 @@ private fun AerialOwnScreen(onDone: () -> Unit) {
             }
         }
         FocusRow("Done", onDone, look = Look.OTHER)
+    }
+}
+
+// --------------------------------------------------------------------------------------------- Aerial set-up
+
+/**
+ * Aerial set-up (Kevin, 10 December 2026): each TV numbers its aerial channels its own way, and a TV like the JVC
+ * won't show KueTV its list. So each channel of the list in use is opened on the aerial here, and the viewer puts any
+ * wrong number right. The numbers are kept on this TV and come before the list's. One channel put right can show the
+ * TV numbers the way another list does (BBC One on 1 is Freely's way), and that list is offered for every channel.
+ */
+@Composable
+private fun AerialSetupScreen(onDone: () -> Unit) {
+    val context = LocalContext.current
+    val phone = LocalPhone.current
+    val tick = Aerial.changes
+    val plan = remember(tick) { AerialLists.current }
+    val own = remember(tick) { AerialLists.own }
+    // Each channel of the list once: its number in the list, and every name it goes by.
+    val channels = remember(plan) {
+        plan?.channels.orEmpty().groupBy { it.number }.toSortedMap().map { (n, cs) -> n to cs.map { it.name }.distinct() }
+    }
+    var open by remember { mutableStateOf<Int?>(null) }
+    var typed by remember { mutableStateOf("") }
+    var said by remember { mutableStateOf<String?>(null) }
+    var offer by remember { mutableStateOf<AerialLists.Plan?>(null) }
+    BackHandler { onDone() }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        if (!phone) runCatching { first.requestFocus() }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (phone) 12.dp else 220.dp, vertical = if (phone) 12.dp else 36.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Aerial set-up", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
+        Note("Every TV numbers its aerial channels its own way. Press OK on a channel, then Watch it. " +
+            "If the TV shows the wrong channel, come back and type the right number. It is kept on this TV only.")
+        if (plan == null) {
+            Note("KueTV has no aerial list for this country. Add your own numbers instead, in Settings › This TV.")
+        }
+        FocusRow("Done", onDone, Modifier.focusRequester(first), look = Look.MAIN,
+            below = "Using the " + (plan?.label ?: "no") + " numbers, with yours first")
+        said?.let { StatusBox(Status(it, if (it.startsWith("Saved")) Status.OK else Status.INFO)) }
+        offer?.let { other ->
+            FocusRow("Use the " + other.label + " numbers for every channel", {
+                AerialLists.choose(context, other.id)
+                said = "Now using the " + other.label + " numbers. Check a few more to be sure."
+                offer = null
+                open = null
+            }, look = Look.MAIN, below = "This TV looks like it numbers its channels that way")
+        }
+        channels.forEach { (listNumber, names) ->
+            val name = names.first()
+            val number = own?.numbers?.get(Aerial.key(name)) ?: listNumber
+            val mine = remember(tick, name) { AerialLists.setUp(context, name) }
+            FocusRow((if (mine) "✓ " else "") + number.toString() + "  " + name, {
+                open = if (open == listNumber) null else listNumber
+                typed = number.toString()
+                said = null
+            }, look = Look.OTHER, arrow = open == listNumber, below = if (mine) "Set on this TV" else null)
+            if (open == listNumber) {
+                FocusRow("Watch it on $number", {
+                    if (!Aerial.openChannel(context, number)) kueToast(context, "Aerial channel $number wouldn't open.")
+                }, look = Look.OTHER, below = "Back comes here again")
+                FocusRow("It's right", {
+                    AerialLists.setNumber(context, names, number)
+                    said = "Saved: $name is $number on this TV."
+                    open = null
+                }, look = Look.OTHER)
+                Field("The right number for $name", typed, onDone = null) { typed = it.filter { c -> c.isDigit() }.take(4) }
+                FocusRow("Save this number", {
+                    val n = typed.toIntOrNull()
+                    if (n == null || n <= 0) {
+                        said = "Type the number the TV shows for $name."
+                    } else {
+                        AerialLists.setNumber(context, names, n)
+                        said = "Saved: $name is $n on this TV."
+                        // Another list giving this channel the same number: offered for all of them.
+                        offer = if (n != listNumber) AerialLists.listsWith(name, n).firstOrNull() else null
+                        open = null
+                    }
+                }, look = Look.OTHER)
+            }
+        }
+        if (remember(tick) { AerialLists.setUpCount(context) } > 0) {
+            FocusRow("Clear this TV's set-up", { AerialLists.clearSetup(context); said = "Cleared. The list's numbers are used again." }, look = Look.OTHER)
+        }
     }
 }
 

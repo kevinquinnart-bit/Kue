@@ -94,6 +94,7 @@ internal object SettingsIndex {
         Entry("This TV", null, "This TV"),
         Entry("This TV", "Aerial TV", "Aerial TV"),
         Entry("This TV", "Aerial TV", "Watch aerial TV"),
+        Entry("This TV", "Aerial TV", "Aerial set-up"),
         Entry("This TV", "Aerial TV", "Offer aerial TV when the internet goes"),
         Entry("This TV", "Aerial TV", "Aerial channel list"),
         Entry("This TV", "Aerial TV", "Your own aerial numbers"),
