@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v26, 13 December 2026: saved weather places; v25, 12 December 2026: the four readings in the card's health square; v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v27, 16 December 2026: the order of the folder list; v26, 13 December 2026: saved weather places; v25, 12 December 2026: the four readings in the card's health square; v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -76,6 +76,9 @@ object Phone {
         private set
     /** All apps: 0 A to Z, 1 in the same kinds as the folders. */
     var drawerMode by mutableIntStateOf(0)
+        private set
+    /** The order of the list of folders when an app is put in one (its place in FolderSort.WAYS; 0: A to Z). */
+    var folderSort by mutableIntStateOf(0)
         private set
     /** A row of the most used apps at the top of All apps. */
     var frequentRow by mutableStateOf(true)
@@ -335,6 +338,7 @@ object Phone {
             p.edit().putBoolean("dockBand", true).putInt("dockStyle", dockStyle).apply()
         }
         drawerMode = p.getInt("drawerMode", 0).coerceIn(0, 1)
+        folderSort = p.getInt("folderSort", 0).coerceIn(0, 3)
         frequentRow = p.getBoolean("frequentRow", true)
         contactsSearch = p.getBoolean("contactsSearch", true)
         mediaStrip = p.getBoolean("mediaStrip", true)
@@ -488,6 +492,7 @@ object Phone {
     fun chooseDotStyle(n: Int) { dotStyle = n.coerceIn(0, 1); save { putInt("dotStyle", dotStyle) } }
     fun chooseLayoutLocked(on: Boolean) { layoutLocked = on; save { putBoolean("layoutLocked", on) } }
     fun chooseDockStyle(n: Int) { dockStyle = n.coerceIn(0, 3); save { putInt("dockStyle", dockStyle) } }
+    fun chooseFolderSort(n: Int) { folderSort = n.coerceIn(0, 3); save { putInt("folderSort", folderSort) } }
     fun chooseDrawerMode(n: Int) { drawerMode = n.coerceIn(0, 1); save { putInt("drawerMode", drawerMode) } }
     fun chooseFrequentRow(on: Boolean) { frequentRow = on; save { putBoolean("frequentRow", on) } }
     fun chooseContactsSearch(on: Boolean) { contactsSearch = on; save { putBoolean("contactsSearch", on) } }
