@@ -65,4 +65,26 @@ class SoundTest {
         assertEquals("Latin", kept("Latin", 5))
         assertEquals("Flat", kept("Gone since", 5))
     }
+
+    private fun song(id: String, artist: String, genre: String) =
+        Track(id, "$id.mp3", "audio/mpeg", 100, "f", "t", id, artist, "A", "", 1, 0, 1985, 200_000, genre, true)
+
+    // Kevin's marked picture, 16 December 2026: "Soundtrack: no setting for it, so yours".
+    @Test fun aSoundtrackSongGoesByItsArtist() {
+        val film = song("film", "Billy Ocean", "Soundtrack")
+        val d = LibraryData(tracks = listOf(film, song("a", "Billy Ocean", "Soul"), song("b", "Billy Ocean", "R&B"), song("c", "Billy Ocean", "Pop"), song("d", "U2", "Rock")))
+        assertEquals("Soul and R&B", Sound.presets[Sound.presetFor(film, d)!!].name)
+        assertEquals("Soul and R&B, as for other Billy Ocean songs", Sound.whyWords(adaptive, film, d))
+        assertEquals("Rock, for Rock", Sound.whyWords(adaptive, d.tracks.last(), d))
+    }
+
+    @Test fun aSoundtrackSongWithNothingToGoBySaysWhatPlays() {
+        val film = song("film", "Hans Zimmer", "Soundtrack")
+        val mixed = song("mixed", "Various Artists", "Soundtrack")
+        val d = LibraryData(tracks = listOf(film, mixed, song("a", "Hans Zimmer", "Soundtrack"), song("b", "Various Artists", "Rock")))
+        assertNull(Sound.presetFor(film, d))
+        assertNull(Sound.presetFor(mixed, d))
+        assertEquals("Flat. There's no special setting for Soundtrack.", Sound.whyWords(adaptive, film, d))
+        assertEquals("Your own setting. There's no special setting for Soundtrack.", Sound.whyWords(adaptive.copy(preset = Sound.OWN), film, d))
+    }
 }

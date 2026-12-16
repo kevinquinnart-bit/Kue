@@ -139,8 +139,39 @@ object Sound {
         return named(name).takeIf { it >= 0 }
     }
 
-    /** The ready-made setting for a song: by its own genre, else by the genre KueSounds shows for it. */
-    fun presetFor(t: Track): Int? = presetFor(Library.genreOf(t, Scanner.data)) ?: presetFor(Library.shownGenre(t, Scanner.data))
+    /**
+     * The ready-made setting for a song: by its own genre, else by the genre KueSounds shows for it, else by what the
+     * rest of its artist's songs are. Kevin, 16 December 2026, marked on a song whose genre is Soundtrack: that says
+     * where a song is from, not how it sounds, so a soul singer's film song now gets the setting for soul.
+     */
+    fun presetFor(t: Track): Int? = presetFor(t, Scanner.data)
+
+    internal fun presetFor(t: Track, d: LibraryData): Int? = byGenre(t, d) ?: byArtist(t, d)
+
+    private fun byGenre(t: Track, d: LibraryData): Int? = presetFor(Library.genreOf(t, d)) ?: presetFor(Library.shownGenre(t, d))
+
+    private class Usual(val id: String, val data: LibraryData, val preset: Int?)
+    /** The last song worked out, as the screens ask again each time they are drawn. */
+    @Volatile private var usual: Usual? = null
+
+    private fun byArtist(t: Track, d: LibraryData): Int? {
+        usual?.let { if (it.id == t.id && it.data === d) return it.preset }
+        val who = Library.mainArtist(t.artist)
+        val preset = if (who.isBlank() || t.artist == Library.UNKNOWN_ARTIST || Catalogue.isVarious(t.artist)) null
+        else d.tracks.asSequence().filter { it.id != t.id && Library.mainArtist(it.artist) == who }
+            .mapNotNull { byGenre(it, d) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        usual = Usual(t.id, d, preset)
+        return preset
+    }
+
+    /** What is playing on Adaptive and why, for under Follow the genre: [p] as set for all music, [t] the song. */
+    internal fun whyWords(p: Profile, t: Track, d: LibraryData): String {
+        val genre = Library.genreOf(t, d).ifBlank { Library.shownGenre(t, d) }
+        byGenre(t, d)?.let { return presets[it].name + ", for " + genre }
+        byArtist(t, d)?.let { return presets[it].name + ", as for other " + t.artist + " songs" }
+        val now = if (p.parametric || p.preset == OWN) "Your own setting" else presets[p.preset].name
+        return now + if (genre.isBlank()) ". This song's genre isn't known." else ". There's no special setting for $genre."
+    }
 
     /** What is kept for a song whose sound is off. */
     private const val SONG_OFF = "off"

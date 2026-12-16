@@ -79,6 +79,7 @@ object ListUi {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val lists = remember(Sync.entries) { Playlists.all() }
+        val smart = remember(Sync.entries) { SmartLists.all() }
         var naming by remember { mutableStateOf<String?>(null) }
         var note by remember { mutableStateOf("") }
         var choosing by remember { mutableStateOf(false) }
@@ -168,7 +169,8 @@ object ListUi {
             // Smart playlists with rules (the spec's feature list, 8 December 2026).
             item(span = full) { ExtrasUi.SmartRows(go) }
             if (note.isNotEmpty()) item(span = full) { Ui.Words(note, 15, K.Accent, lines = 4) }
-            if (lists.isEmpty()) item(span = full) { Ui.Words("No playlists yet. Hold a song to add it to one, or tap + while one is playing.", 16, K.Soft, lines = 3) }
+            // Not said under a smart playlist already made (Kevin, 16 December 2026: "Set?", an arrow from one to these words).
+            if (lists.isEmpty() && smart.isEmpty()) item(span = full) { Ui.Words("No playlists yet. Hold a song to add it to one, or tap + while one is playing.", 16, K.Soft, lines = 3) }
             items(lists.size, key = { lists[it].id }) { n ->
                 val p = lists[n]
                 val songs = p.ids.size.toString() + if (p.ids.size == 1) " song" else " songs"

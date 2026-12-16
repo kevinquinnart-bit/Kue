@@ -267,12 +267,9 @@ class PlaybackService : MediaLibraryService() {
             } else if (kind == Sound.Kind.MUSIC && p.followKind) {
                 val t = Scanner.data.tracks.firstOrNull { it.id == id }
                 val genre = t?.let { Library.genreOf(it, Scanner.data) }.orEmpty()
+                val all = p
                 val chosen = if (t != null) Sound.forTrack(p, t) else p
-                Sound.following = when {
-                    chosen !== p -> Sound.presets[chosen.preset].name + ", for " + genre.ifBlank { t?.let { Library.shownGenre(it, Scanner.data) }.orEmpty() }
-                    genre.isBlank() -> "Finding this song's genre"
-                    else -> genre + ": no setting for it, so yours"
-                }
+                Sound.following = if (t == null || chosen === p && genre.isBlank()) "Finding this song's genre" else Sound.whyWords(p, t, Scanner.data)
                 if (chosen !== p) Sound.followingPreset = chosen.preset
                 p = chosen
                 // Kind not known yet: asked now, kept with the song, and the sound changed as soon as it is known.
@@ -285,7 +282,7 @@ class PlaybackService : MediaLibraryService() {
                         Scanner.markKind(t.id, fromWeb = true)
                         if (Google.canEdit && Net.unmetered(this@PlaybackService)) Kinds.queue(this@PlaybackService, listOf(t))
                         if (player.currentMediaItem?.mediaId == t.id) soundAgain?.invoke()
-                    } else if (player.currentMediaItem?.mediaId == t.id) Sound.following = "Genre not known, so your own setting"
+                    } else if (player.currentMediaItem?.mediaId == t.id) Sound.following = Sound.whyWords(all, t, Scanner.data)
                 }
             }
             // Adaptive for books, episodes and radio (Kevin's player mock-up, 13 December 2026): clear voices for the

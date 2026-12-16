@@ -1195,7 +1195,7 @@ object Ui {
                         Tab.ARTISTS -> KueSettings.Icons.PERSON to nf(Scanner.view.artists.size) + " artists"
                         Tab.GENRES -> KueSettings.Icons.GENRE to "Your music by its kind"
                         Tab.COMPOSERS -> KueSettings.Icons.COMPOSER to "Who wrote it"
-                        Tab.PLAYLISTS -> KueSettings.Icons.PLAYLIST to remember(Sync.entries) { Playlists.all().size }.let { if (it == 0) "Make your first playlist" else nf(it) + if (it == 1) " playlist" else " playlists" }
+                        Tab.PLAYLISTS -> KueSettings.Icons.PLAYLIST to remember(Sync.entries) { Playlists.all().size + SmartLists.all().size }.let { if (it == 0) "Make your first playlist" else nf(it) + if (it == 1) " playlist" else " playlists" }
                         Tab.FAVOURITES -> KueSettings.Icons.STAR to remember(Sync.entries) { Sync.favouriteIds().size }.let { nf(it) + if (it == 1) " song" else " songs" }
                         Tab.ON_PHONE -> KueSettings.Icons.PHONE to "Saved to play with no internet"
                         Tab.FOLDERS -> MoreIcons.FOLDER to "As they are in your Drive"
@@ -5289,7 +5289,7 @@ object Ui {
         // Each song takes its kind's setting as it comes on (Kevin, 26 November 2026).
         if (kind == Sound.Kind.MUSIC) {
             KueSettings.Toggle(
-                "Follow the genre", "Each song gets the setting for its genre: Classical, Soul, Jazz, Rock and more. Others keep the one below.",
+                "Follow the genre", "Each song gets the setting for its genre: Classical, Soul, Jazz, Rock and more. Soundtracks and the like go by the artist.",
                 p.followKind && mine == null, look,
             ) { on ->
                 if (song == null) Sound.change(kind) { it.copy(followKind = on, eqOn = it.eqOn || on) }

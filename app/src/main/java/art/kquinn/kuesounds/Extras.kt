@@ -240,10 +240,24 @@ object SmartLists {
         else -> if (n == 1) "song" else "songs"
     }
 
-    /** The rules in a line, for under its name. */
-    fun words(l: List): String = if (l.rules.isEmpty()) "Every " + (if (l.kind == "songs") "song" else if (l.kind == "books") "book" else "episode") else l.rules.joinToString(if (l.any) " or " else " · ") { r ->
-        val k = kindsFor(l.kind).firstOrNull { it.first == r.kind }?.second?.substringBefore(" (") ?: r.kind
-        if (r.kind in NO_VALUE) k else "$k " + r.value
+    /**
+     * What it is set to, in a line for under its name: its rules, its order and how many. With no rules it only said
+     * "Every song", so one set to the 100 most played looked as if nothing was set (Kevin, 16 December 2026).
+     */
+    fun words(l: List): String {
+        val rules = if (l.rules.isEmpty()) "Any " + (if (l.kind == "songs") "song" else if (l.kind == "books") "book" else "episode") else l.rules.joinToString(if (l.any) " or " else " · ") { r ->
+            val k = kindsFor(l.kind).firstOrNull { it.first == r.kind }?.second?.substringBefore(" (") ?: r.kind
+            if (r.kind in NO_VALUE) k else "$k " + r.value
+        }
+        val order = when (l.order) {
+            "mostPlayed" -> "most played first"
+            "lastPlayed" -> "last played first"
+            "newest" -> if (l.kind == "episodes") "newest first" else "last added first"
+            "oldest" -> "oldest first"
+            "name" -> "A to Z"
+            else -> "shuffled"
+        }
+        return rules + " · " + order + " · up to " + l.most
     }
 }
 

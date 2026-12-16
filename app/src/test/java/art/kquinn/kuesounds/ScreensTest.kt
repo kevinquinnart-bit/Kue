@@ -381,6 +381,22 @@ class ScreensTest {
         compose.mainClock.advanceTimeBy(300)
         compose.onNode(androidx.compose.ui.test.hasText("That's the last one lined up"), useUnmergedTree = true).assertExists()
     }
+    // A smart playlist made and no other: the page doesn't say there are none (Kevin's marked picture, 16 December 2026).
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedPlaylists() {
+        SmartLists.save(SmartLists.List("s1", "most played - set pl", order = "mostPlayed"))
+        SmartLists.save(SmartLists.List("s2", "Smart playlist"))
+        tapped("90-playlists", listOf(Screen.Home), want = "tab:PLAYLISTS", settleMs = 400)
+        compose.onAllNodes(androidx.compose.ui.test.hasText("No playlists yet", substring = true), useUnmergedTree = true).fetchSemanticsNodes().let { org.junit.Assert.assertTrue(it.isEmpty()) }
+        compose.onNode(androidx.compose.ui.test.hasText("2 playlists"), useUnmergedTree = true).assertExists()
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedSoundtrack() {
+        val t = marked("When the Going Gets Tough", "Billy Ocean", "The Jewel of the Nile")
+        Scanner.dataForPictures(Scanner.data.copy(tracks = Scanner.data.tracks.map { if (it.id == t.id) it.copy(genre = "Soundtrack") else it } + song(8, "Suddenly", "Billy Ocean", "Suddenly").copy(genre = "Soul")))
+        Sound.change(Sound.Kind.MUSIC) { it.copy(eqOn = true, followKind = true, preset = 0) }
+        Sound.following = Sound.whyWords(Sound.profile(Sound.Kind.MUSIC), Scanner.data.tracks.first { it.id == t.id }, Scanner.data)
+        tapped("91-eq-soundtrack", phone, "EQ", settleMs = 400)
+        compose.onNode(androidx.compose.ui.test.hasText("as for other Billy Ocean songs", substring = true), useUnmergedTree = true).assertExists()
+    }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedBook() { playBook(); tapped("88-book", phone, settleMs = 400) }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedEpisode() { playEpisode(); tapped("89-episode", phone, settleMs = 400) }
 }
