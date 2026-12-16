@@ -478,6 +478,20 @@ class ScreensTest {
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedAlbumMenu() {
         tapped("98-album-menu", albumPage("Northern Skies", "Midnight Horizons"), "More", settleMs = 400)
         compose.onNode(androidx.compose.ui.test.hasText("The whole album", substring = true), useUnmergedTree = true).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("Shuffle"), useUnmergedTree = true).assertExists()
+    }
+    // Kevin's marked picture, 16 December 2026, 23:39: Play on the songs, Shuffle in the ⋮, the ⋮ at the top right.
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedAlbumPage() {
+        tapped("107-album-page", albumPage("Northern Skies", "Midnight Horizons"), settleMs = 400)
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Play"), useUnmergedTree = true).fetchSemanticsNodes().let { org.junit.Assert.assertTrue(it.isEmpty()) }
+        val play = androidx.compose.ui.test.SemanticsMatcher("play sign") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label in setOf("Play", "Pause") }
+        org.junit.Assert.assertTrue("a sign a song", compose.onAllNodes(play, useUnmergedTree = true).fetchSemanticsNodes().size >= 2)
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedArtistPage() = tapped("108-artist-page", listOf(Screen.Home, Screen.ArtistPage("Northern Skies")), settleMs = 400)
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedPlaylistPage() {
+        noPlaylists()
+        val p = Playlists.create("Driving home", listOf("song2", "song3", "song4"))
+        tapped("109-playlist-page", listOf(Screen.Home, Screen.PlaylistPage(p.id)), settleMs = 400)
     }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedRemix() {
         val t = marked("Never Enough (Bright Light Bright Light Remix)", "Loren Allred", "Never Enough (The Remixes)")

@@ -571,34 +571,39 @@ object Ui {
     }
 
     /**
-     * A page's actions: one main button (Play), Shuffle as an icon, and everything else in ⋮, a sheet up from the bottom
-     * like a song's own (Kevin, 16 December 2026, his pictures of the two side by side: "Repetition and confusing
-     * layout"; "Bottom up is better", 7 December). It starts with the [cover], [title] and [about] of what it is for.
-     * [since] is when the page opened, so the three arrive in turn. No Play when [onPlay] is null.
+     * The ⋮ at the top right of an album's, artist's or playlist's page: everything that can be done with the whole of it,
+     * Shuffle first, in a sheet up from the bottom like a song's own ("Bottom up is better", 7 December 2026). It starts
+     * with the [cover], [title] and [about] of what it is for. Kevin drew it up here from the row under the name (16
+     * December 2026), with an arrow from Shuffle into it and one from Play down to the songs, which have a play sign each.
      */
     @Composable
-    internal fun ActionRow(since: Long, onPlay: (() -> Unit)?, onShuffle: (() -> Unit)?, title: String, about: String, cover: File? = null, round: Boolean = false, playLabel: String = "Play", menu: @Composable MenuLines.() -> Unit) {
+    internal fun PageMenu(since: Long, title: String, about: String, modifier: Modifier = Modifier, cover: File? = null, round: Boolean = false, menu: @Composable MenuLines.() -> Unit) {
         var open by remember { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onPlay != null) Box(with(Motion) { Modifier.weight(1f).arriving(0, since) }) { Button(playLabel, glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth(), onClick = onPlay) }
-            else Spacer(Modifier.weight(1f))
-            if (onShuffle != null) Box(with(Motion) { Modifier.arriving(1, since) }) { IconCircle("Shuffle", glyph = Glyph.SHUFFLE, onClick = onShuffle) }
-            Box(with(Motion) { Modifier.arriving(2, since) }) {
-                IconCircle("More", icon = KueSettings.Icons.MORE, lit = open) { open = true }
-                if (open) Sheet({ open = false }) { _ ->
-                    val opened = remember { System.currentTimeMillis() }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (cover != null) { Cover(cover, Modifier.size(60.dp), corner = 10.dp, glyphSize = 26.dp, round = round); Spacer(Modifier.width(14.dp)) }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Words(title, 17, bold = true, lines = 2)
-                            Words(about, 13, K.Soft, lines = 2)
-                        }
+        Box(with(Motion) { modifier.arriving(1, since) }) {
+            IconCircle("More", 44.dp, icon = KueSettings.Icons.MORE, lit = open) { open = true }
+            if (open) Sheet({ open = false }) { _ ->
+                val opened = remember { System.currentTimeMillis() }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (cover != null) { Cover(cover, Modifier.size(60.dp), corner = 10.dp, glyphSize = 26.dp, round = round); Spacer(Modifier.width(14.dp)) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Words(title, 17, bold = true, lines = 2, name = true)
+                        Words(about, 13, K.Soft, lines = 2)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    MenuLines(opened, sheet = true) { open = false }.menu()
                 }
+                Spacer(Modifier.height(10.dp))
+                MenuLines(opened, sheet = true) { open = false }.menu()
             }
         }
+    }
+
+    /** A play sign on a song's row, as on an episode's: plays from that song and stays on the page; a pause on the one playing. */
+    @Composable
+    internal fun RowPlay(id: String, onPlay: () -> Unit) {
+        val playingThis = Playing.currentId == id
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = if (playingThis && Playing.isPlaying) "Pause" else "Play") { if (playingThis) Playing.toggle() else onPlay() },
+            contentAlignment = Alignment.Center,
+        ) { Sign(if (playingThis && Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY, 24.dp, if (playingThis) K.Accent else K.Ink) }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -2004,7 +2009,7 @@ object Ui {
 
     @Composable
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-    private fun Row2(top: String, below: String, glyph: Glyph?, highlight: Boolean = false, lead: String = "", onHold: (() -> Unit)? = null, picture: (() -> File?)? = null, round: Boolean = false, play: Boolean = false, onClick: () -> Unit) {
+    private fun Row2(top: String, below: String, glyph: Glyph?, highlight: Boolean = false, lead: String = "", onHold: (() -> Unit)? = null, picture: (() -> File?)? = null, round: Boolean = false, play: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp))
                 .nowMark(highlight)
@@ -2012,10 +2017,7 @@ object Ui {
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (play) {
-                Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterStart) { Sign(Glyph.PLAY, 22.dp, K.Accent) }
-                Spacer(Modifier.width(8.dp))
-            } else if (lead.isNotEmpty()) {
+            if (lead.isNotEmpty()) {
                 Words(lead, 15, if (highlight) K.Accent else K.Soft, modifier = Modifier.width(30.dp))
                 Spacer(Modifier.width(8.dp))
             } else if (picture != null) {
@@ -2030,6 +2032,7 @@ object Ui {
                 Words(top, 16, if (highlight) K.Accent else K.Ink, bold = highlight, name = true)
                 if (below.isNotEmpty()) Words(below, 13, K.Soft)
             }
+            play?.invoke()
             if (onHold != null) MoreButton("Everything you can do with it", onHold)
         }
     }
@@ -3272,7 +3275,11 @@ object Ui {
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     handle()
                     val k = if (still) 0f else (scrolled / with(density) { 260.dp.toPx() }).coerceIn(0f, 1f)
+                    val ctx = LocalContext.current
+                    val allSaved = al.tracks.all { it.id in Offline.saved }
+                    val saving = !allSaved && (Offline.isWaiting(al) || Offline.status.contains(al.tracks.firstOrNull { it.id !in Offline.saved }?.title ?: "\u0000"))
                     // Tap the cover to turn it over for the album's details (the motion library's flip card, 2 December 2026).
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Motion.FlipCard(
                         Modifier.size(220.dp).graphicsLayer { scaleX = 1f - 0.25f * k; scaleY = 1f - 0.25f * k; alpha = 1f - 0.6f * k; translationY = 40f * k },
                         front = { Cover(Scanner.artFor(al), Modifier.fillMaxSize(), corner = 18.dp, glyphSize = 72.dp) },
@@ -3292,20 +3299,8 @@ object Ui {
                             }
                         },
                     )
-                    Spacer(Modifier.height(14.dp))
-                    Words(al.title, 22, bold = true, lines = 2, centre = true, name = true)
-                    val bits = listOfNotNull(al.artist, al.year.takeIf { it > 0 }?.toString(), count(al.tracks.size, "song"))
-                    Words(bits.joinToString(" · "), 15, K.Soft, lines = 2, centre = true, modifier = Modifier.clickable { go(Screen.ArtistPage(al.artist)) })
-                    Spacer(Modifier.height(16.dp))
-                    // One main button, Shuffle as an icon, the rest in ⋮ over the page (Kevin, 5 December 2026: "big text
-                    // buttons should be icons", "drop down menus that you can see over the existing page").
-                    val ctx = LocalContext.current
-                    val allSaved = al.tracks.all { it.id in Offline.saved }
-                    val saving = !allSaved && (Offline.isWaiting(al) || Offline.status.contains(al.tracks.firstOrNull { it.id !in Offline.saved }?.title ?: "\u0000"))
-                    if (!one) ActionRow(
-                        since, onPlay = { Playing.play(al.tracks, 0); go(Screen.NowPlaying) }, onShuffle = { Playing.play(al.tracks, 0, shuffled = true); go(Screen.NowPlaying) },
-                        title = al.title, about = "The whole album · " + count(al.tracks.size, "song"), cover = Scanner.artFor(al),
-                    ) {
+                    if (!one) PageMenu(since, al.title, "The whole album · " + count(al.tracks.size, "song"), Modifier.align(Alignment.TopEnd), cover = Scanner.artFor(al)) {
+                        Line("Shuffle", glyph = Glyph.SHUFFLE) { Playing.play(al.tracks, 0, shuffled = true); go(Screen.NowPlaying) }
                         Line("Album info", KueSettings.Icons.INFO) { info = true }
                         Line("Choose the cover", KueSettings.Icons.DISC) { picking = true }
                         Line("Add to a playlist", KueSettings.Icons.PLAYLIST) { adding = true }
@@ -3319,6 +3314,11 @@ object Ui {
                         }
                         if (Fixer.canFix(al)) Line("Fix the files", KueSettings.Icons.TICK) { fixing = true }
                     }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Words(al.title, 22, bold = true, lines = 2, centre = true, name = true)
+                    val bits = listOfNotNull(al.artist, al.year.takeIf { it > 0 }?.toString(), count(al.tracks.size, "song"))
+                    Words(bits.joinToString(" · "), 15, K.Soft, lines = 2, centre = true, modifier = Modifier.clickable { go(Screen.ArtistPage(al.artist)) })
                     if (saving) {
                         Spacer(Modifier.height(10.dp))
                         Words("Saving to phone · " + al.tracks.count { it.id in Offline.saved } + " of " + al.tracks.size, 14, K.Accent, centre = true)
@@ -3336,9 +3336,7 @@ object Ui {
                     // The song's own artist shows only when it isn't the album's (a guest, or a compilation).
                     val onPhone = if (t.id in Offline.saved) "On phone" else ""
                     val sub = listOf(t.artist.takeIf { it != al.artist }.orEmpty(), len, onPhone).filter { it.isNotEmpty() }.joinToString(" · ")
-                    // The only song on it: a Play sign in place of "1", and "Play" when its name is the album's, already above.
-                    val name = if (one && t.title.trim().equals(al.title.trim(), ignoreCase = true)) "Play" else t.title
-                    Row2(name, sub, null, highlight = t.id == Playing.currentId, lead = if (t.trackNo > 0) t.trackNo.toString() else (i + 1).toString(), onHold = { held = t }, play = one) {
+                    Row2(t.title, sub, null, highlight = t.id == Playing.currentId, lead = if (t.trackNo > 0) t.trackNo.toString() else (i + 1).toString(), onHold = { held = t }, play = { RowPlay(t.id) { Playing.play(al.tracks, i) } }) {
                         Playing.play(al.tracks, i)
                         go(Screen.NowPlaying)
                     }
@@ -3864,16 +3862,17 @@ object Ui {
                         Words(a.name, 24, bold = true, lines = 2)
                         Words(count(a.albums.size, "album") + " · " + count(a.songCount, "song"), 15, K.Soft)
                     }
-                }
-                // Play, Shuffle as an icon, the rest in ⋮ (Kevin, 5 December 2026).
-                val ctx = LocalContext.current
-                ActionRow(since, onPlay = { Playing.play(all, 0); go(Screen.NowPlaying) }, onShuffle = { Playing.play(all, 0, shuffled = true); go(Screen.NowPlaying) },
-                    title = a.name, about = "Everything by them · " + count(a.songCount, "song"), cover = photo, round = true, playLabel = "Play all") {
+                    val ctx = LocalContext.current
+                    PageMenu(since, a.name, "Everything by them · " + count(a.songCount, "song"), Modifier.align(Alignment.Top), cover = photo, round = true) {
+                    Line("Shuffle", glyph = Glyph.SHUFFLE) { Playing.play(all, 0, shuffled = true); go(Screen.NowPlaying) }
                     Line("Add all to a playlist", KueSettings.Icons.PLAYLIST) { adding = true }
                     val kept = all.isNotEmpty() && all.all { it.id in Offline.saved }
                     if (kept) Line("Take off this phone", KueSettings.Icons.BIN, below = "All saved on this phone") { Offline.remove(all) }
                     else Line("Save all to phone", KueSettings.Icons.PHONE, below = all.count { it.id in Offline.saved }.toString() + " of " + all.size + " on this phone") { Offline.save(ctx, all) }
+                    }
                 }
+                // The rows here are albums, not songs, so Play all keeps a button of its own.
+                if (all.isNotEmpty()) Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { Playing.play(all, 0); go(Screen.NowPlaying) }
                 Spacer(Modifier.height(4.dp))
             }
         }

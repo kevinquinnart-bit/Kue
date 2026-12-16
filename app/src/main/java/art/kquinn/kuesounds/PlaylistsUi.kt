@@ -383,17 +383,12 @@ object ListUi {
             item {
                 Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     handle()
-                    Ui.Words(p.name, 24, bold = true, lines = 2, modifier = Modifier.clickable { renaming = p.name })
-                    Ui.Words(songs.size.toString() + (if (songs.size == 1) " song" else " songs") + " · hold a song to move or remove it", 13, K.Soft, lines = 2)
-                    // Play, Shuffle as an icon, everything else in ⋮ over the page (Kevin, 5 December 2026).
                     val repeats = remember(p, byId) { Smart.withoutRepeats(p.ids, byId) }
                     val has = songs.isNotEmpty()
-                    Ui.ActionRow(
-                        since,
-                        onPlay = if (has) ({ Playing.play(songs, 0); go?.invoke(Screen.NowPlaying) }) else null,
-                        onShuffle = if (has) ({ Playing.play(songs, 0, shuffled = true); go?.invoke(Screen.NowPlaying) }) else null,
-                        title = p.name, about = "The whole playlist · " + songs.size + (if (songs.size == 1) " song" else " songs"), cover = songs.firstNotNullOfOrNull { Scanner.coverOf(it) },
-                    ) {
+                    Row(verticalAlignment = Alignment.Top) {
+                    Ui.Words(p.name, 24, bold = true, lines = 2, modifier = Modifier.weight(1f).clickable { renaming = p.name })
+                    Ui.PageMenu(since, p.name, "The whole playlist · " + songs.size + (if (songs.size == 1) " song" else " songs"), cover = songs.firstNotNullOfOrNull { Scanner.coverOf(it) }) {
+                        if (has) Line("Shuffle", glyph = Glyph.SHUFFLE) { Playing.play(songs, 0, shuffled = true); go?.invoke(Screen.NowPlaying) }
                         Line("Rename", KueSettings.Icons.EDIT) { renaming = p.name }
                         // Keep this playlist on the phone; songs added later are saved too (Kevin, 26 November 2026).
                         if (has) {
@@ -408,6 +403,8 @@ object ListUi {
                         }
                         Line("Delete the playlist", KueSettings.Icons.BIN) { sure = true }
                     }
+                    }
+                    Ui.Words(songs.size.toString() + (if (songs.size == 1) " song" else " songs") + " · hold a song to move or remove it", 13, K.Soft, lines = 2)
                     // Asked once more on the page before it goes.
                     if (sure) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Ui.Button("Yes, delete it", modifier = Modifier.weight(1f)) { Playlists.delete(id); back() }
@@ -429,9 +426,10 @@ object ListUi {
                 ) {
                     Ui.Words((i + 1).toString(), 15, if (on) K.Accent else K.Soft, modifier = Modifier.width(36.dp))
                     Column(Modifier.weight(1f)) {
-                        Ui.Words(t.title, 16, if (on) K.Accent else K.Ink, bold = on)
+                        Ui.Words(t.title, 16, if (on) K.Accent else K.Ink, bold = on, name = true)
                         Ui.Words(t.artist, 13, K.Soft)
                     }
+                    Ui.RowPlay(t.id) { Playing.play(songs, i) }
                 }
             }
             // Songs from your music that go with this playlist (Kevin, 26 November 2026: "suggested other songs"): the
