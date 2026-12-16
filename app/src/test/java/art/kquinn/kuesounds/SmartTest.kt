@@ -74,6 +74,7 @@ class SmartTest {
         assertEquals("Any song · most played first · up to 100", SmartLists.words(SmartLists.List("1", "most played", order = "mostPlayed")))
         assertEquals("Any song · shuffled · up to 100", SmartLists.words(SmartLists.List("2", "Smart playlist")))
         assertEquals("Rated at least 4 · A to Z · up to 50", SmartLists.words(SmartLists.List("3", "Best", listOf(SmartLists.Rule("rating", "4")), order = "name", most = 50)))
+        assertEquals("Your top 5 shows · Not played · newest first · up to 100", SmartLists.words(SmartLists.READY.first { it.name == "Top shows" }))
         assertEquals("Not played · newest first · up to 25", SmartLists.words(SmartLists.List("4", "New", listOf(SmartLists.Rule("notPlayed")), order = "newest", most = 25, kind = "episodes")))
     }
 }

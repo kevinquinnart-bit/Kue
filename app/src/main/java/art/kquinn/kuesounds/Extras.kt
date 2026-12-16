@@ -54,9 +54,37 @@ object SmartLists {
     val TYPES = listOf("songs" to "Songs", "episodes" to "Podcast episodes", "books" to "Books")
 
     /** Rules that need no value: they are either true of a thing or not. */
-    val NO_VALUE = setOf("favourite", "notPlayed", "onPhone", "started", "notFinished", "audiobook", "ebook")
+    val NO_VALUE = setOf("favourite", "notPlayed", "onPhone", "started", "notFinished", "audiobook", "ebook", "neverPlayed")
+
+    /** Rules about a top few, which start at 5. */
+    val TOP = setOf("topShows", "topArtists")
+
+    /**
+     * Ready-made ones, a tap each (Kevin, 16 December 2026: "more different playlist options ... most listened to podcast
+     * channels etc"). Each is an ordinary smart playlist once made, so its rules can be changed.
+     */
+    val READY: kotlin.collections.List<List> = listOf(
+        List(name = "Top shows", rules = listOf(Rule("topShows", "5"), Rule("notPlayed")), order = "newest", kind = "episodes"),
+        List(name = "New this week", rules = listOf(Rule("newDays", "7"), Rule("notPlayed")), order = "newest", kind = "episodes"),
+        List(name = "Carry on listening", rules = listOf(Rule("started")), order = "newest", kind = "episodes"),
+        List(name = "Under 30 minutes", rules = listOf(Rule("shorterMin", "30"), Rule("notPlayed")), order = "newest", kind = "episodes"),
+        List(name = "Long listens", rules = listOf(Rule("longerMin", "60"), Rule("notPlayed")), order = "newest", kind = "episodes"),
+        List(name = "On the phone", rules = listOf(Rule("onPhone")), order = "newest", kind = "episodes"),
+        List(name = "Most played", order = "mostPlayed"),
+        List(name = "Top artists", rules = listOf(Rule("topArtists", "10")), order = "random"),
+        List(name = "Never played", rules = listOf(Rule("neverPlayed")), order = "random"),
+        List(name = "Not heard lately", rules = listOf(Rule("playedAtLeast", "3"), Rule("notPlayedDays", "30")), order = "random"),
+        List(name = "Added this month", rules = listOf(Rule("addedDays", "30")), order = "newest"),
+        List(name = "4 and 5 stars", rules = listOf(Rule("rating", "4")), order = "random"),
+        List(name = "Favourites, shuffled", rules = listOf(Rule("favourite")), order = "random"),
+        List(name = "Books to finish", rules = listOf(Rule("started")), order = "lastPlayed", kind = "books"),
+        List(name = "Audiobooks to hear", rules = listOf(Rule("audiobook"), Rule("notFinished")), order = "newest", kind = "books"),
+        List(name = "Books to read", rules = listOf(Rule("ebook"), Rule("notFinished")), order = "newest", kind = "books"),
+        List(name = "Added this month", rules = listOf(Rule("addedDays", "30")), order = "newest", kind = "books"),
+    )
 
     val EPISODE_KINDS = listOf(
+        "topShows" to "From your most listened to shows (how many)",
         "show" to "Show's name has the words",
         "words" to "Episode's name has the words",
         "notPlayed" to "Not played",
@@ -83,7 +111,7 @@ object SmartLists {
     fun kindsFor(type: String) = when (type) { "episodes" -> EPISODE_KINDS; "books" -> BOOK_KINDS; else -> KINDS }
 
     fun ordersFor(type: String) = when (type) {
-        "episodes" -> listOf("newest" to "Newest first", "oldest" to "Oldest first", "random" to "Shuffled", "name" to "By name")
+        "episodes" -> listOf("newest" to "Newest first", "oldest" to "Oldest first", "topShows" to "Top shows first", "random" to "Shuffled", "name" to "By name")
         "books" -> listOf("lastPlayed" to "Played last", "newest" to "Added last", "name" to "By name", "random" to "Shuffled")
         else -> ORDERS
     }
@@ -95,7 +123,9 @@ object SmartLists {
     val KINDS = listOf(
         "rating" to "Rated at least (1-5 stars)",
         "favourite" to "In favourites",
+        "topArtists" to "By your most played artists (how many)",
         "playedAtLeast" to "Played at least (times)",
+        "neverPlayed" to "Never played",
         "notPlayedDays" to "Not played for (days)",
         "playedDays" to "Played in the last (days)",
         "addedDays" to "Added in the last (days)",
@@ -127,13 +157,23 @@ object SmartLists {
         java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.parse(t.modified.take(19))?.time
     }.getOrNull() ?: 0L
 
-    private fun fits(t: Track, r: Rule, favourites: Set<String>, now: Long): Boolean {
+    /** How many for a rule about a top few: 5 when left blank. */
+    private fun top(r: Rule): Int = r.value.trim().toIntOrNull()?.coerceAtLeast(1) ?: 5
+
+    /** Artists by how many times their songs have been played, the most first; none never played. */
+    private fun topArtists(): kotlin.collections.List<String> = Scanner.data.tracks.groupBy { Library.mainArtist(it.artist) }
+        .mapValues { (_, ts) -> ts.sumOf { Smart.playsOf(it.id).first } }.filter { it.value > 0 && it.key.isNotBlank() }
+        .entries.sortedByDescending { it.value }.map { it.key }
+
+    private fun fits(t: Track, r: Rule, favourites: Set<String>, now: Long, artists: kotlin.collections.List<String>): Boolean {
         val n = r.value.trim().toLongOrNull() ?: 0L
         val (plays, last) = Smart.playsOf(t.id)
         return when (r.kind) {
             "rating" -> Sync.rating(t.id) >= n.coerceAtLeast(1)
             "favourite" -> t.id in favourites
             "playedAtLeast" -> plays >= n
+            "neverPlayed" -> plays == 0
+            "topArtists" -> artists.indexOf(Library.mainArtist(t.artist)) in 0 until top(r)
             "notPlayedDays" -> last == 0L || now - last > n * 86_400_000L
             "playedDays" -> last > 0 && now - last <= n * 86_400_000L
             "addedDays" -> now - addedAt(t) <= n * 86_400_000L
@@ -152,8 +192,9 @@ object SmartLists {
     fun songs(l: List): kotlin.collections.List<Track> {
         val favourites = Sync.favouriteIds()
         val now = System.currentTimeMillis()
+        val artists = if (l.rules.any { it.kind == "topArtists" }) topArtists() else emptyList()
         val picked = Scanner.data.tracks.filter { t ->
-            if (l.rules.isEmpty()) true else if (l.any) l.rules.any { fits(t, it, favourites, now) } else l.rules.all { fits(t, it, favourites, now) }
+            if (l.rules.isEmpty()) true else if (l.any) l.rules.any { fits(t, it, favourites, now, artists) } else l.rules.all { fits(t, it, favourites, now, artists) }
         }
         val ordered = when (l.order) {
             "mostPlayed" -> picked.sortedByDescending { Smart.playsOf(it.id).first }
@@ -167,9 +208,10 @@ object SmartLists {
 
     private fun has(text: String?, r: Rule) = r.value.isNotBlank() && text.orEmpty().contains(r.value.trim(), ignoreCase = true)
 
-    private fun fitsEpisode(e: Podcasts.Episode, r: Rule, now: Long): Boolean {
+    private fun fitsEpisode(e: Podcasts.Episode, r: Rule, now: Long, shows: kotlin.collections.List<String>): Boolean {
         val n = r.value.trim().toLongOrNull() ?: 0L
         return when (r.kind) {
+            "topShows" -> shows.indexOf(e.feed) in 0 until top(r)
             "show" -> has(Podcasts.showOf(e)?.title, r)
             "words" -> has(e.title, r)
             "notPlayed" -> !Podcasts.isPlayed(e.id)
@@ -187,11 +229,13 @@ object SmartLists {
     /** The episodes [l] holds now, from the shows followed, in its order. */
     fun episodes(l: List): kotlin.collections.List<Podcasts.Episode> {
         val now = System.currentTimeMillis()
+        val shows = if (l.order == "topShows" || l.rules.any { it.kind == "topShows" }) Podcasts.topShows() else emptyList()
         val picked = Podcasts.episodes.values.flatten().distinctBy { it.id }.filter { e ->
-            if (l.rules.isEmpty()) true else if (l.any) l.rules.any { fitsEpisode(e, it, now) } else l.rules.all { fitsEpisode(e, it, now) }
+            if (l.rules.isEmpty()) true else if (l.any) l.rules.any { fitsEpisode(e, it, now, shows) } else l.rules.all { fitsEpisode(e, it, now, shows) }
         }
         val ordered = when (l.order) {
             "oldest" -> picked.sortedBy { it.published }
+            "topShows" -> picked.sortedWith(compareBy<Podcasts.Episode> { e -> shows.indexOf(e.feed).let { if (it < 0) Int.MAX_VALUE else it } }.thenByDescending { it.published })
             "random" -> picked.shuffled(java.util.Random(l.id.hashCode().toLong() + now / 3_600_000L))
             "name" -> picked.sortedBy { it.title.lowercase(Locale.ROOT) }
             else -> picked.sortedByDescending { it.published }
@@ -234,7 +278,7 @@ object SmartLists {
     /** The picture for [l] in a list: the cover of the first thing in it that has one. */
     fun picture(l: List): Any? = when (l.kind) {
         "episodes" -> episodes(l).asSequence().take(50).firstNotNullOfOrNull { e -> e.art.ifBlank { Podcasts.showOf(e)?.art.orEmpty() }.ifBlank { null } }
-        "books" -> books(l).asSequence().take(50).firstNotNullOfOrNull { it.cover.ifBlank { null } }
+        "books" -> books(l).asSequence().take(50).firstNotNullOfOrNull { Books.coverOf(it) }
         else -> songs(l).asSequence().take(50).firstNotNullOfOrNull { Scanner.coverOf(it) }
     }
 
@@ -254,13 +298,14 @@ object SmartLists {
     fun words(l: List): String {
         val rules = if (l.rules.isEmpty()) "Any " + (if (l.kind == "songs") "song" else if (l.kind == "books") "book" else "episode") else l.rules.joinToString(if (l.any) " or " else " · ") { r ->
             val k = kindsFor(l.kind).firstOrNull { it.first == r.kind }?.second?.substringBefore(" (") ?: r.kind
-            if (r.kind in NO_VALUE) k else "$k " + r.value
+            if (r.kind in TOP) "Your top " + top(r) + (if (r.kind == "topShows") " shows" else " artists") else if (r.kind in NO_VALUE) k else "$k " + r.value
         }
         val order = when (l.order) {
             "mostPlayed" -> "most played first"
             "lastPlayed" -> "last played first"
             "newest" -> if (l.kind == "episodes") "newest first" else "last added first"
             "oldest" -> "oldest first"
+            "topShows" -> "top shows first"
             "name" -> "A to Z"
             else -> "shuffled"
         }
@@ -407,19 +452,9 @@ object ExtrasUi {
             if (l.kind == "episodes") {
                 if (eps.isNotEmpty()) item { Ui.Button("Play", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { Playing.playEpisodes(eps, 0); go(Screen.NowPlaying) } }
                 else item { Ui.Words("No episodes fit these rules yet.", 15, K.Soft) }
-                items(eps.size) { i ->
-                    val e = eps[i]
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { Playing.playEpisodes(eps, i); go(Screen.NowPlaying) }.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Ui.Words(e.title, 15, bold = true, lines = 2)
-                            Ui.Words(Podcasts.showOf(e)?.title.orEmpty(), 12, K.Soft)
-                        }
-                        if (e.id in Podcasts.saved) Ui.Words("On phone", 11, K.Accent)
-                    }
-                }
+                // The same rows as everywhere else in Podcasts: picture, show, date, length, a play sign, and a hold for the
+                // rest. These had only words (Kevin, 16 December 2026: "Podcast images needed").
+                items(eps.size, key = { "ep:" + eps[it].id }) { i -> PodcastsUi.EpisodeRow(eps[i], showName = true, list = eps, go = go) }
                 item { Spacer(Modifier.height(90.dp)) }
                 return@LazyColumn
             }
@@ -432,6 +467,8 @@ object ExtrasUi {
                         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { go(Screen.BookPage(b.id)) }.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        BookUi.BookCover(b, 52.dp)
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Ui.Words(b.title, 15, bold = true, lines = 2)
                             Ui.Words(b.author, 12, K.Soft)
@@ -455,6 +492,8 @@ object ExtrasUi {
                     Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable { Playing.play(songs, i); go(Screen.NowPlaying) }.padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Ui.Cover(Scanner.coverOf(t), Modifier.size(52.dp), corner = 10.dp, glyphSize = 22.dp, glyph = Glyph.NOTE)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Ui.Words(t.title, 15, bold = true)
                         Ui.Words(t.artist, 12, K.Soft)
@@ -468,6 +507,7 @@ object ExtrasUi {
     }
 
     /** Making or changing a smart playlist: its name, its rules, all or any, the order and how many. */
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     @Composable
     fun SmartEditPage(id: String, back: () -> Unit, go: (Screen) -> Unit) {
         // A blank id, or "new:" and a kind ("new:episodes", from Podcasts), makes a new one.
@@ -491,6 +531,22 @@ object ExtrasUi {
                     }
                 }
             }
+            if (old == null) item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KueSettings.GroupLabel("Ready-made", look)
+                    Ui.Words("Tap one and it's made. Its rules can be changed after.", 13, K.Soft, lines = 2)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (r in SmartLists.READY.filter { it.kind == type }) KueSettings.SubChip(r.name, false, look) {
+                            // One already made from it is opened, not made twice.
+                            val l = SmartLists.all().firstOrNull { it.copy(id = "") == r } ?: r.copy(id = SmartLists.newId()).also { SmartLists.save(it) }
+                            back()
+                            go(Screen.SmartList(l.id))
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    KueSettings.GroupLabel("Or your own", look)
+                }
+            }
             item { Ui.Words("Its name", 13, K.Soft); Ui.EditField(name) { name = it } }
             item { KueSettings.GroupLabel("Rules", look) }
             for ((i, r) in rules.withIndex()) item(key = "rule$i") {
@@ -508,7 +564,7 @@ object ExtrasUi {
                 if (!adding) Ui.Button("Add a rule", main = false, modifier = Modifier.fillMaxWidth()) { adding = true }
                 else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for ((k, words) in SmartLists.kindsFor(type)) Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { rules += SmartLists.Rule(k, ""); adding = false }.padding(12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { rules += SmartLists.Rule(k, if (k in SmartLists.TOP) "5" else ""); adding = false }.padding(12.dp),
                     ) { Ui.Words(words, 14) }
                 }
             }
@@ -526,7 +582,7 @@ object ExtrasUi {
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Ui.Words("At most $most songs", 15, modifier = Modifier.weight(1f))
+                    Ui.Words("At most " + SmartLists.unit(draft, most), 15, modifier = Modifier.weight(1f))
                     Ui.IconCircle("Fewer", 40.dp, icon = KueSettings.Icons.MINUS) { most = (most - 25).coerceAtLeast(25) }
                     Spacer(Modifier.width(8.dp))
                     Ui.IconCircle("More", 40.dp, icon = KueSettings.Icons.PLUS) { most = (most + 25).coerceAtMost(2000) }

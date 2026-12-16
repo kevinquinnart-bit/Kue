@@ -420,6 +420,25 @@ class ScreensTest {
         tapped("99-remix-sound", phone, settleMs = 400)
         compose.onNode(androidx.compose.ui.test.hasText("Dance"), useUnmergedTree = true).assertExists()
     }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedSmartEpisodes() {
+        SmartLists.save(SmartLists.READY.first { it.name == "Top shows" }.copy(id = "top"))
+        tapped("100-top-shows", listOf(Screen.Home, Screen.SmartList("top")), settleMs = 400)
+        // The half-heard show is the only one listened to, so it alone is in the list.
+        compose.onAllNodes(androidx.compose.ui.test.hasText("The Quiet Hour"), useUnmergedTree = true).fetchSemanticsNodes().let { org.junit.Assert.assertTrue(it.isNotEmpty()) }
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Makers' Table"), useUnmergedTree = true).fetchSemanticsNodes().let { org.junit.Assert.assertTrue(it.isEmpty()) }
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedSmartSongs() {
+        SmartLists.save(SmartLists.READY.first { it.name == "Most played" }.copy(id = "most"))
+        tapped("101-smart-songs", listOf(Screen.Home, Screen.SmartList("most")), settleMs = 400)
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedReadyMade() {
+        noPlaylists()
+        tapped("102-ready-made", listOf(Screen.Home, Screen.SmartEdit("new:episodes")), settleMs = 400)
+        compose.onNode(androidx.compose.ui.test.hasText("Top shows"), useUnmergedTree = true).performClickSafely()
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.hasText("Your top 5 shows", substring = true), useUnmergedTree = true).assertExists()
+        org.junit.Assert.assertEquals(1, SmartLists.all().size)
+    }
     private fun toMakeAPlaylist() {
         val list = compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("YOUR PLAYLISTS")), useUnmergedTree = true)
         list[list.fetchSemanticsNodes().size - 1].performScrollToNode(androidx.compose.ui.test.hasText("You pick the songs"))

@@ -20,6 +20,30 @@ class PodcastsTest {
     }
 }
 
+/** The shows listened to most (Kevin, 16 December 2026). */
+class TopShowsTest {
+    private fun e(id: String, feed: String, min: Int) = Podcasts.Episode(id, feed, id, "", 0, min * 60L, "", "", 0)
+    private val all = mapOf(
+        "a" to listOf(e("a1", "a", 60), e("a2", "a", 60)),
+        "b" to listOf(e("b1", "b", 30), e("b2", "b", 30), e("b3", "b", 30)),
+        "c" to (1..50).map { e("c$it", "c", 120) },
+        "d" to listOf(e("d1", "d", 60)),
+        "f" to listOf(e("f1", "f", 0)),
+    )
+    private val hour = 3_600_000L
+
+    @Test
+    fun byTimeListenedWithMarkAllAsPlayedLeftOut() {
+        val done = mapOf("a1" to hour, "a2" to 2 * hour, "b1" to hour, "f1" to hour) + (1..50).associate { "c$it" to 5 * hour + it }
+        val got = mapOf("b2" to 50 * 60_000L, "c1" to hour * 2)
+        // a: 2 hours. b: 30 minutes finished and 50 into another. f: no length given, half an hour. c: marked, not heard. d: never.
+        assertEquals(listOf("a", "b", "f"), Podcasts.rank(all, done, got))
+    }
+
+    @Test
+    fun nothingHeardIsNoShows() = assertEquals(emptyList<String>(), Podcasts.rank(all, emptyMap(), emptyMap()))
+}
+
 class PlaylistsMatchTest {
     @Test
     fun namesAreMadePlainForMatching() {

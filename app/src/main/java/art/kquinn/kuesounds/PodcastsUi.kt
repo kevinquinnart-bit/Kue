@@ -302,7 +302,7 @@ object PodUi {
      */
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @Composable
-    private fun EpisodeRow(e: Podcasts.Episode, showName: Boolean, list: List<Podcasts.Episode>, go: (Screen) -> Unit) {
+    internal fun EpisodeRow(e: Podcasts.Episode, showName: Boolean, list: List<Podcasts.Episode>, go: (Screen) -> Unit) {
         val touched = Podcasts.touches
         val show = Podcasts.showOf(e)
         val at = remember(touched, Sync.entries, e.id) { Podcasts.position(e.id) }

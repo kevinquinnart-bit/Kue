@@ -667,6 +667,39 @@ object Podcasts {
     /** When an episode was last listened to (0: never), so it can sit among songs and books by time. */
     fun lastHeard(id: String): Long = Sync.entries[PREFIX + "pos:" + id]?.at ?: 0L
 
+    /**
+     * The shows listened to most, the most first (Kevin, 16 December 2026: "most listened to podcast channels"), worked
+     * out from the episodes finished and how far the others have got, so what was heard before today counts too.
+     */
+    fun topShows(): List<String> {
+        val done = HashMap<String, Long>()
+        val got = HashMap<String, Long>()
+        for ((k, v) in Sync.entries) {
+            if (k.startsWith(PREFIX + "done:") && v.value == "1") done[k.removePrefix(PREFIX + "done:")] = v.at
+            else if (k.startsWith(PREFIX + "pos:")) v.value.toLongOrNull()?.takeIf { it > 0 }?.let { got[k.removePrefix(PREFIX + "pos:")] = it }
+        }
+        return rank(episodes, done, got)
+    }
+
+    /**
+     * [list]'s shows by time listened: each episode finished ([done], with when) for its whole length, each started one
+     * for as far as it has [got]. Episodes of a show ticked off within a minute of each other were marked as played, not
+     * listened to ("Mark all as played"), and don't count. Shows never listened to are left out.
+     */
+    internal fun rank(list: Map<String, List<Episode>>, done: Map<String, Long>, got: Map<String, Long>): List<String> =
+        list.mapValues { (_, eps) ->
+            val times = eps.mapNotNull { done[it.id] }.sorted()
+            eps.sumOf { e ->
+                val at = done[e.id]
+                if (at != null) {
+                    val i = times.binarySearch(at)
+                    val together = (i > 0 && at - times[i - 1] < 60_000) || (i in 0 until times.size - 1 && times[i + 1] - at < 60_000)
+                    // A feed that doesn't give lengths: half an hour, so the show still counts.
+                    if (together) 0L else (if (e.durationSec > 0) e.durationSec * 1000 else 1_800_000L)
+                } else got[e.id] ?: 0L
+            }
+        }.filterValues { it > 0 }.entries.sortedByDescending { it.value }.map { it.key }
+
     /** The newest episodes of every followed show, newest first. */
     fun latest(limit: Int = 60): List<Episode> {
         val followedFeeds = followed().map { it.feed }.toSet()
