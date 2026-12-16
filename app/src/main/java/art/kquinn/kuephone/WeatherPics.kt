@@ -77,29 +77,21 @@ object WeatherPics {
         }
     }
 
-    /**
-     * The trainer's shape (filled) and the lines cut through it: a thin sole, laces and the heel. Taking a step: the
-     * front flat on the ground and the sole bending at the ball of the foot up to a lifted heel (Kevin, 14 December
-     * 2026: "not flat foot, bend in sole, less chunky sole").
-     */
-    private const val TRAINER_BODY = "M2.6 13.2C2.0 11.5 2.2 8.4 3.0 6.6Q3.4 5.6 4.5 5.8L7.0 7.0Q8.2 7.4 8.7 6.3L9.5 4.6Q10.1 3.9 10.8 4.4L15.6 10.9Q21.0 13.2 22.0 16.0Q22.4 17.8 20.4 18.4L12.0 18.6Q8.5 18.5 5.6 16.4L3.4 14.4Q2.7 13.8 2.6 13.2Z"
-    private const val TRAINER_CUTS = "M3.6 12.4L6.3 14.8Q9.0 17.0 12.2 17.2L20.2 17.1Q21.4 16.9 21.9 16.0M11.6 6.9L12.8 5.6M13.3 8.5L14.5 7.2M4.9 7.6L6.0 10.0"
+    /** One shoe's print, drawn about its own middle. */
+    private const val PRINT = "M-.6-7.4C2.4-7.4 3.9-4.9 3.6-1.9C3.4-.2 2.3.5 2.2 1.9C2.2 2.9 2.7 3.5 2.6 4.8C2.5 6.5 1.5 7.4 .1 7.4C-1.5 7.4-2.4 6.4-2.4 4.8C-2.4 3.4-2.2 2.7-2.5 1.4C-3-.7-3.9-2.1-3.7-4.3C-3.5-6.4-2.3-7.4-.6-7.4Z"
 
-    /**
-     * A trainer for steps: a solid shape, heel up and toe down, with its sole, laces, heel and treads cut through in
-     * [hole], the colour behind it (Kevin, 14 December 2026: the line drawing was "dreadful"; drawn like his picture).
-     */
+    /** A pair of shoe prints for steps, left ahead of right (Kevin's picture, 16 December 2026; a trainer before it). */
     @Composable
-    fun Trainer(size: Dp, colour: Color, hole: Color) {
-        val body = androidx.compose.runtime.remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(TRAINER_BODY).toPath() }
-        val cuts = androidx.compose.runtime.remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(TRAINER_CUTS).toPath() }
+    fun Footprints(size: Dp, colour: Color) {
+        val print = androidx.compose.runtime.remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(PRINT).toPath() }
         Canvas(Modifier.size(size)) {
             val s = this.size.minDimension / 24f
-            withTransform({ scale(s, s, pivot = Offset.Zero) }) {
-                drawPath(body, colour)
-                drawPath(body, colour, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.6f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                drawPath(cuts, hole, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.95f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            }
+            for (side in listOf(1f, -1f)) withTransform({
+                scale(s, s, pivot = Offset.Zero)
+                translate(if (side > 0) 7f else 17f, if (side > 0) 10f else 14f)
+                rotate(-9f * side, pivot = Offset.Zero)
+                scale(side, 1f, pivot = Offset.Zero)
+            }) { drawPath(print, colour) }
         }
     }
 

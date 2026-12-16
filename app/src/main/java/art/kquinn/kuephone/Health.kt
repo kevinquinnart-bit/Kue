@@ -51,11 +51,11 @@ object Health {
     class Kind(val key: String, val name: String, val unit: String, val icon: String, val filled: Boolean, val colour: Color, val permission: String)
 
     val ALL = listOf(
-        Kind("steps", "Steps", "steps", "", true, Color(0xFF4CC36A), HealthPermission.getReadPermission(StepsRecord::class)),
+        Kind("steps", "Steps", "steps", "", true, Color(0xFF3DE554), HealthPermission.getReadPermission(StepsRecord::class)),
         Kind("distance", "Distance", "miles", "M6 20c0-3 3-3 6-6s6-3 6-6M6 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", false, Color(0xFF2FB57A), HealthPermission.getReadPermission(DistanceRecord::class)),
-        Kind("sleep", "Sleep", "sleep", "M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z", true, Color(0xFF8B6CF0), HealthPermission.getReadPermission(SleepSessionRecord::class)),
-        Kind("heart", "Heart rate", "bpm", "M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z", true, Color(0xFFF0505A), HealthPermission.getReadPermission(HeartRateRecord::class)),
-        Kind("calories", "Calories", "kcal", "M12 21a6 6 0 0 0 6-6c0-4.2-3.2-6.5-4.2-11-1.2 2.8-2.3 3.8-3.8 5C8.4 10.6 6 12.4 6 15a6 6 0 0 0 6 6z", true, Color(0xFFFF6A3D), HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)),
+        Kind("sleep", "Sleep", "sleep", "M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z", true, Color(0xFFA45CFF), HealthPermission.getReadPermission(SleepSessionRecord::class)),
+        Kind("heart", "Heart rate", "bpm", "M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z", true, Color(0xFFFF2D55), HealthPermission.getReadPermission(HeartRateRecord::class)),
+        Kind("calories", "Calories", "kcal", "M12.2 2.5C12.8 5.6 15.4 7.2 16 9.6C16.5 9.2 16.8 8.4 16.9 7.6C18.4 9.6 19 11.8 19 14A7 7 0 0 1 5 14C5 9.8 10.6 7.6 12.2 2.5Z", true, Color(0xFFFF6A1F), HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)),
         Kind("oxygen", "Blood oxygen", "oxygen", "M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z", true, Color(0xFF3EC6D8), HealthPermission.getReadPermission(OxygenSaturationRecord::class)),
     )
 

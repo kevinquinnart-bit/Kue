@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -70,5 +72,15 @@ class PicturesTest {
         Nav.sheet = Sheet.MostUsed
         captureRoboImage("build/outputs/roborazzi/most-used.png") { Box(Modifier.fillMaxSize().background(K.Page)) { Sheets.Show() } }
         Nav.sheet = null
+    }
+
+    @Test fun health() {
+        ready()
+        captureRoboImage("build/outputs/roborazzi/health.png") {
+            androidx.compose.foundation.layout.Column(Modifier.background(K.Panel)) {
+                for (v in listOf(1_885 to mapOf("sleep" to "7h 54", "heart" to "71", "calories" to "116"), 10_240 to mapOf("sleep" to "5h 08", "heart" to "134", "calories" to "1,502")))
+                    Box(Modifier.width(166.dp).padding(vertical = 10.dp)) { KueCard.HealthSquare(v.first, v.second, true, androidx.compose.ui.platform.LocalContext.current) }
+            }
+        }
     }
 }
