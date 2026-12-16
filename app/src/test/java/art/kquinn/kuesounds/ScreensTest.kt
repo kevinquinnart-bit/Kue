@@ -7,6 +7,8 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -406,6 +408,14 @@ class ScreensTest {
     private fun albumOf(title: String, artist: String, album: String) { marked(title, artist, album); Playing.forPictures("", "", "", "", 0, null) }
     private fun albumPage(artist: String, album: String) = listOf(Screen.Home, Screen.AlbumPage(Library.albumKey(artist, album)))
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedOneSong() { albumOf("Kayleigh", "Marillion", "Kayleigh"); tapped("96-one-song", albumPage("Marillion", "Kayleigh"), settleMs = 400) }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedTurnedOver() {
+        albumOf("Never Enough (Bright Light Bright Light Remix)", "Loren Allred", "Never Enough (The Remixes)")
+        tapped("103-turned-over", albumPage("Loren Allred", "Never Enough (The Remixes)"), settleMs = 400)
+        compose.onRoot(useUnmergedTree = true).performTouchInput { click(androidx.compose.ui.geometry.Offset(width / 2f, 180.dp.toPx())) }
+        compose.mainClock.advanceTimeBy(1_500); compose.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/103-turned-over.png")
+        compose.onNode(androidx.compose.ui.test.hasText("Tap to turn back"), useUnmergedTree = true).assertExists()
+    }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedOneSongMenu() {
         albumOf("Never Enough (Bright Light Bright Light Remix)", "Loren Allred", "Never Enough (The Remixes)")
         tapped("97-one-song-menu", albumPage("Loren Allred", "Never Enough (The Remixes)"), "Everything you can do with it", settleMs = 400)

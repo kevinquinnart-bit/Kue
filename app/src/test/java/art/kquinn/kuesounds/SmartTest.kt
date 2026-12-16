@@ -68,6 +68,15 @@ class SmartTest {
         assertEquals("Café © 2024", Plain.noEmoji("Café © 2024"))
     }
 
+    // Kevin's marked picture, 16 December 2026, 22:56: "Separate lines".
+    @Test
+    fun bracketsGoOnALineOfTheirOwn() {
+        assertEquals("Never Enough\n(Bright Light Bright Light Remix)", Plain.bracketsBelow("Never Enough (Bright Light Bright Light Remix)"))
+        assertEquals("Golden Hour\n[Live] (2019)", Plain.bracketsBelow("Golden Hour [Live] (2019)"))
+        assertEquals("(Marie's the Name) His Latest Flame", Plain.bracketsBelow("(Marie's the Name) His Latest Flame"))
+        assertEquals("A long name with no brackets in it", Plain.bracketsBelow("A long name with no brackets in it"))
+    }
+
     // Kevin's marked picture, 16 December 2026: two smart playlists that both said only "Every song".
     @Test
     fun aSmartPlaylistSaysWhatItIsSetTo() {

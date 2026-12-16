@@ -193,6 +193,12 @@ object Smart {
 
 /** Words as Kue shows them. */
 object Plain {
+    /** "Never Enough (The Remixes)" with what is in brackets on a line of its own; a name starting with a bracket is left. */
+    fun bracketsBelow(name: String): String {
+        val i = listOf(name.indexOf(" ("), name.indexOf(" [")).filter { it > 0 }.minOrNull() ?: return name
+        return name.substring(0, i) + "\n" + name.substring(i + 1)
+    }
+
     fun noEmoji(text: String): String {
         if (text.isEmpty()) return text
         val out = StringBuilder(text.length)

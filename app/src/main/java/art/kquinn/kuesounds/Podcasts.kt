@@ -677,9 +677,11 @@ object Podcasts {
     fun topShows(): List<String> {
         val done = HashMap<String, Long>()
         val got = HashMap<String, Long>()
+        // What is kept on this phone, and not yet shared, as well as what is shared.
+        if (::app.isInitialized) for ((k, v) in positions().all) (v as? Long)?.takeIf { it > 0 }?.let { got[k] = it }
         for ((k, v) in Sync.entries) {
             if (k.startsWith(PREFIX + "done:") && v.value == "1") done[k.removePrefix(PREFIX + "done:")] = v.at
-            else if (k.startsWith(PREFIX + "pos:")) v.value.toLongOrNull()?.takeIf { it > 0 }?.let { got[k.removePrefix(PREFIX + "pos:")] = it }
+            else if (k.startsWith(PREFIX + "pos:")) v.value.toLongOrNull()?.takeIf { it > 0 }?.let { got.merge(k.removePrefix(PREFIX + "pos:"), it, ::maxOf) }
         }
         return rank(episodes, done, got)
     }

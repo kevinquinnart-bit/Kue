@@ -330,15 +330,22 @@ object Ui {
          * player bar grew to half the screen with a long name at the largest text). With animations off, it wraps.
          */
         slide: Boolean = false,
+        /**
+         * A name: when it doesn't fit on one line, what is in brackets goes on a line of its own, not broken in the
+         * middle (Kevin, 16 December 2026, on "Never Enough (Bright Light Bright Light Remix)": "Separate lines").
+         */
+        name: Boolean = false,
     ) {
+        var apart by remember(text) { mutableStateOf(false) }
         // Never cut short with "…" (Kevin, 26 November 2026: nothing truncated at the normal text size). [lines] no
         // longer limits; words take the lines they need.
         val sliding = slide && !Motion.still()
         Text(
-            noEmoji(text), modifier = if (sliding) modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_500) else modifier,
+            if (apart) Plain.bracketsBelow(noEmoji(text)) else noEmoji(text), modifier = if (sliding) modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_500) else modifier,
             maxLines = if (sliding) 1 else Int.MAX_VALUE, softWrap = !sliding, color = colour, fontSize = size.sp, fontFamily = K.Poppins,
             fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = if (centre) TextAlign.Center else null, lineHeight = (size * 1.3f).sp,
+            onTextLayout = { if (name && !apart && it.lineCount > 1) apart = true },
         )
     }
 
@@ -2020,7 +2027,7 @@ object Ui {
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                Words(top, 16, if (highlight) K.Accent else K.Ink, bold = highlight)
+                Words(top, 16, if (highlight) K.Accent else K.Ink, bold = highlight, name = true)
                 if (below.isNotEmpty()) Words(below, 13, K.Soft)
             }
             if (onHold != null) MoreButton("Everything you can do with it", onHold)
@@ -2383,7 +2390,7 @@ object Ui {
                     Cover(Scanner.artForTrack(t) ?: Scanner.singleArtFor(t), Modifier.size(60.dp), corner = 10.dp, glyphSize = 26.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Words(t.title, 17, bold = true, lines = 2)
+                        Words(t.title, 17, bold = true, lines = 2, name = true)
                         Words(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), 13, K.Soft, lines = 2)
                     }
                     Spacer(Modifier.width(10.dp))
@@ -3275,17 +3282,18 @@ object Ui {
                                 Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(K.Raised).border(1.dp, K.Accent, RoundedCornerShape(18.dp)).padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                Words(al.title, 16, bold = true, lines = 3)
-                                Words(al.artist, 14, K.Soft, lines = 2)
-                                if (al.year > 0) Words(al.year.toString(), 14)
-                                Words(count(al.tracks.size, "song") + " · " + BookUi.lengthWords(al.tracks.sumOf { it.durationMs }).ifEmpty { "length not known" }, 13, K.Soft)
-                                if (kinds.isNotEmpty()) Words(kinds.joinToString(" · "), 13, K.Accent, lines = 2)
-                                Words("Tap to turn back", 11, K.Soft)
+                                // Every line centred, however many rows it takes (Kevin, 16 December 2026: "Centre text").
+                                Words(al.title, 16, bold = true, lines = 3, centre = true, name = true)
+                                Words(al.artist, 14, K.Soft, lines = 2, centre = true)
+                                if (al.year > 0) Words(al.year.toString(), 14, centre = true)
+                                Words(count(al.tracks.size, "song") + " · " + BookUi.lengthWords(al.tracks.sumOf { it.durationMs }).ifEmpty { "length not known" }, 13, K.Soft, centre = true)
+                                if (kinds.isNotEmpty()) Words(kinds.joinToString(" · "), 13, K.Accent, lines = 2, centre = true)
+                                Words("Tap to turn back", 11, K.Soft, centre = true)
                             }
                         },
                     )
                     Spacer(Modifier.height(14.dp))
-                    Words(al.title, 22, bold = true, lines = 2, centre = true)
+                    Words(al.title, 22, bold = true, lines = 2, centre = true, name = true)
                     val bits = listOfNotNull(al.artist, al.year.takeIf { it > 0 }?.toString(), count(al.tracks.size, "song"))
                     Words(bits.joinToString(" · "), 15, K.Soft, lines = 2, centre = true, modifier = Modifier.clickable { go(Screen.ArtistPage(al.artist)) })
                     Spacer(Modifier.height(16.dp))

@@ -473,7 +473,7 @@ object ExtrasUi {
                         BookUi.BookCover(b, 52.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Ui.Words(b.title, 15, bold = true, lines = 2)
+                            Ui.Words(b.title, 15, bold = true, lines = 2, name = true)
                             Ui.Words(b.author, 12, K.Soft)
                         }
                         val p = Books.place(b.id)
@@ -498,7 +498,7 @@ object ExtrasUi {
                     Ui.Cover(Scanner.coverOf(t), Modifier.size(52.dp), corner = 10.dp, glyphSize = 22.dp, glyph = Glyph.NOTE)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Ui.Words(t.title, 15, bold = true)
+                        Ui.Words(t.title, 15, bold = true, name = true)
                         Ui.Words(t.artist, 12, K.Soft)
                     }
                     val stars = Sync.rating(t.id)
