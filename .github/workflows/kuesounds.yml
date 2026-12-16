@@ -48,7 +48,7 @@ jobs:
           ./gradlew :app:testDebugUnitTest --stacktrace
 
       - name: Pictures
-        run: ./gradlew :app:testDebugUnitTest -Pscreens --tests '*ScreensTest.marked*' --tests '*ScreensTest.bigNowPlaying' --tests '*ScreensTest.longNowPlaying' --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --rerun -Pscreens --tests '*ScreensTest.marked*' --tests '*ScreensTest.bigNowPlaying' --tests '*ScreensTest.longNowPlaying' --stacktrace
 
       - name: Pictures where they can be looked at
         if: always()
