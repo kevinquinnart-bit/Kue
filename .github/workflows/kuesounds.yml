@@ -2,7 +2,7 @@ name: KueSounds check
 # Tests and pictures only: nothing is published and no version number is made.
 on:
   push:
-    branches: [ claude/kuesounds-check ]
+    branches: [ claude/kuesounds-check-1216b ]
 permissions:
   contents: write
 jobs:
@@ -30,4 +30,4 @@ jobs:
           tail -c 60000 test.log > out/test.txt; tail -c 60000 pics.log > out/pics.txt
           grep -ho '<testsuite [^>]*' app/build/test-results/testDebugUnitTest/*.xml > out/results.txt || true
           cd out; git init -q -b p; git add -A; git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "check pictures"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuesounds-pictures
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuesounds-pictures-1216b
