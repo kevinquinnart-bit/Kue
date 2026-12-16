@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v20, 16 December 2026: the list of folders can be sorted; v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -721,9 +721,10 @@ object Sheets {
     @Composable
     private fun PickFolder(key: String) {
         val layout = Store.layout
-        val folders = (layout.home + layout.dock).filterIsInstance<FolderItem>()
+        val folders = FolderSort.now((layout.home + layout.dock).filterIsInstance<FolderItem>())
         val name = Apps.byKey[key]?.label ?: ""
         Frame("Put $name in a folder") {
+            if (folders.size > 1) FolderSort.Chips()
             for (f in folders) {
                 LinkRow(f.name + " · " + f.apps.size, picture = { FolderIcon(f, 34.dp) }) {
                     Store.update { it.addToFolder(key, f.id) }

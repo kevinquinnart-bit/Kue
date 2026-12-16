@@ -43,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The newer sheets (v9, 12 December 2026: no boxes round choices; Smart Folder per folder gone, now the whole-app switch; v8: the folder an app fits, shared with its hold menu; v7: where an app should go): customising a folder and choosing its apps, an app's pop-up widget, the
+ * The newer sheets (v10, 16 December 2026: the folders under Somewhere else can be sorted; v9, 12 December 2026: no boxes round choices; Smart Folder per folder gone, now the whole-app switch; v8: the folder an app fits, shared with its hold menu; v7: where an app should go): customising a folder and choosing its apps, an app's pop-up widget, the
  * gestures, sorting every app into folders, and icon packs and shapes.
  */
 object More {
@@ -311,7 +311,8 @@ object More {
             if (!more) {
                 Button("Somewhere else", modifier = Modifier.fillMaxWidth()) { more = true }
             } else {
-                val onScreen = (layout.dock + layout.home).filterIsInstance<FolderItem>().distinctBy { it.name.trim().lowercase() }
+                val onScreen = FolderSort.now((layout.home + layout.dock).filterIsInstance<FolderItem>().distinctBy { it.name.trim().lowercase() })
+                if (onScreen.size > 1) FolderSort.Chips()
                 for (f in onScreen) {
                     ChoiceRow(f.name, f.name.trim().equals(suggest, true), detail = f.apps.size.toString() + " apps", picture = { FolderIcon(f, 34.dp) }) { put(f.name.trim()) }
                 }
