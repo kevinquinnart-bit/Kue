@@ -38,7 +38,7 @@ class CarLibrary(private val context: Context) : MediaLibraryService.MediaLibrar
         .setMediaId("car|$parent|" + t.id)
         .setMediaMetadata(
             MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album)
-                .setArtworkUri(shared(Scanner.artForTrack(t))).setIsBrowsable(false).setIsPlayable(true)
+                .setArtworkUri(shared(Scanner.coverOf(t))).setIsBrowsable(false).setIsPlayable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build(),
         ).build()
 

@@ -120,6 +120,55 @@ object Sound {
         return named(name).takeIf { it >= 0 }
     }
 
+    /** The ready-made setting for a song: by its own genre, else by the genre KueSounds shows for it. */
+    fun presetFor(t: Track): Int? = presetFor(Library.genreOf(t, Scanner.data)) ?: presetFor(Library.shownGenre(t, Scanner.data))
+
+    /** What is kept for a song whose sound is off. */
+    private const val SONG_OFF = "off"
+    private const val SONG_OWN = "own:"
+    private fun songKey(id: String) = "song.$id"
+
+    /**
+     * A sound chosen in the player belongs to the song playing and no other (Kevin, 16 December 2026, marked on "Country
+     * and folk", which had stayed on for every song: "needs to adapt per song"). Kept by the setting's name, so adding
+     * settings later moves nothing. Settings > Sound profiles still sets one sound for all music.
+     */
+    fun songChoice(id: String): String? = if (!::app.isInitialized || id.isEmpty()) null else prefs().getString(songKey(id), null)
+
+    private fun keepForSong(id: String, choice: String?) {
+        prefs().edit().apply { if (choice == null) remove(songKey(id)) else putString(songKey(id), choice) }.apply()
+        changes++
+        onChange?.invoke()
+    }
+    fun presetForSong(id: String, preset: Int) = keepForSong(id, presets[preset].name)
+    fun offForSong(id: String) = keepForSong(id, SONG_OFF)
+    fun ownForSong(id: String, levels: List<Float>) = keepForSong(id, SONG_OWN + levels.joinToString(","))
+
+    /** Back to Adaptive: this song's own choice forgotten, and every song taking the setting for its genre. */
+    fun adaptive(id: String) {
+        prefs().edit().remove(songKey(id)).apply()
+        // A genre with no setting of its own plays Flat, not whatever was picked last.
+        change(Kind.MUSIC) { it.copy(followKind = true, eqOn = true, parametric = false, preset = if (it.followKind) it.preset else 0) }
+    }
+
+    /** [p] as the choice kept for the song [id] makes it; null when that song has none. */
+    fun forSong(p: Profile, id: String): Profile? = chosen(p, songChoice(id))
+
+    internal fun chosen(p: Profile, choice: String?): Profile? {
+        if (choice == null) return null
+        if (choice == SONG_OFF) return p.copy(eqOn = false, followKind = false)
+        if (choice.startsWith(SONG_OWN)) {
+            val levels = choice.removePrefix(SONG_OWN).split(',').mapNotNull { it.toFloatOrNull()?.coerceIn(-RANGE, RANGE) }
+            return if (levels.size != bands.size) null else p.copy(eqOn = true, followKind = false, parametric = false, preset = OWN, own = levels)
+        }
+        val i = named(choice)
+        return if (i < 0) null else p.copy(eqOn = true, followKind = false, parametric = false, preset = i)
+    }
+
+    /** What plays for song [t]: the sound chosen for it, else its genre's when Adaptive is on, else the one for all music. */
+    fun forTrack(p: Profile, t: Track): Profile =
+        forSong(p, t.id) ?: if (p.followKind) presetFor(t)?.let { p.copy(eqOn = true, preset = it, parametric = false) } ?: p else p
+
     /** What the music profile plays for a song of [kind]: its kind's setting when following, else the one chosen. */
     fun forKind(p: Profile, kind: String): Profile {
         if (!p.followKind) return p
@@ -187,6 +236,15 @@ object Sound {
                 prefs().edit().putBoolean("voices2", true).apply()
                 val p = profile(Kind.PODCASTS)
                 if (p.eqOn && !p.followKind && !p.parametric && p.preset == named("Clear voices")) save(Kind.PODCASTS, p.copy(followKind = true))
+            }
+        }
+        // Once (Kevin, 16 December 2026: "needs to adapt per song"): one ready-made setting left on for all music goes
+        // back to Adaptive. Your own bars and the parametric equaliser, set by hand, are left alone.
+        runCatching {
+            if (!prefs().getBoolean("persong1", false)) {
+                prefs().edit().putBoolean("persong1", true).apply()
+                val m = profile(Kind.MUSIC)
+                if (m.eqOn && !m.followKind && !m.parametric && m.preset != OWN) save(Kind.MUSIC, m.copy(followKind = true, preset = 0))
             }
         }
     }

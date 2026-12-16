@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -329,4 +331,56 @@ class ScreensTest {
     @Test fun tapChapters() { playBook(); tapped("59-chapters", listOf(Screen.Home, Screen.NowPlaying), "Chapters") }
     @Test fun tapBookmark() { playBook(); tapped("60-bookmark", listOf(Screen.Home, Screen.NowPlaying), "Bookmark here") }
     @Test fun tapPodcastTags() { playEpisode(); tapped("61-episode-tags", listOf(Screen.Home, Screen.NowPlaying), "Tags") }
+
+    // Kevin's marked player pictures of 16 December 2026, at his phone's size.
+    private val phone get() = listOf(Screen.Home, Screen.NowPlaying)
+    private fun marked(title: String, artist: String = "Elvis Presley", album: String = "Little Sister", single: Boolean = false): Track {
+        val t = song(9, title, artist, album).copy(fileName = "$artist - $title.mp3", size = 9_200_000, year = 1961, composer = "Doc Pomus, Mort Shuman")
+        val d = Scanner.data
+        val pic = cover("marked", 0xFF7FB7C9.toInt(), 0xFFE9D8B0.toInt()).path
+        Scanner.dataForPictures(
+            if (single) d.copy(tracks = d.tracks + t, singleArt = mapOf(t.id to pic))
+            else d.copy(tracks = d.tracks + t, art = d.art + (Library.albumKey(Library.albumArtistOf(t), t.album) to pic)),
+        )
+        Playing.forPictures(t.id, t.title, t.artist, t.album, t.durationMs, null)
+        return t
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedPlayer() { marked("(Marie's the Name) His Latest Flame"); tapped("81-player-one-line", phone, settleMs = 400) }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedSingleCover() { marked("Kayleigh (alternative mix)", "Marillion", "Kayleigh", single = true); tapped("82-player-single-cover", phone, settleMs = 400) }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedInfo() { marked("The Obvious Child", "Paul Simon", "The Rhythm of the Saints"); tapped("83-player-info", phone, "About this song", settleMs = 400) }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedDelete() { marked("Melodica", "Leama", "Melodica / Fabricate"); tapped("84-delete", phone, "More", "Delete file", settleMs = 400) }
+    // The song goes and the next one comes on while the box is open: it must still name the first song.
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedDeleteThenNext() {
+        val t = marked("Subterranean Homesick Blues", "Bob Dylan", "Bringing It All Back Home")
+        tapped("85-delete-then-next", phone, "More", "Delete file", settleMs = 400) {
+            Scanner.dataForPictures(Scanner.data.copy(tracks = Scanner.data.tracks.filter { it.id != t.id }))
+            playSong()
+        }
+        compose.onNode(androidx.compose.ui.test.hasText("Bob Dylan - Subterranean Homesick Blues.mp3"), useUnmergedTree = true).assertExists()
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedSound() {
+        marked("Carraroe Jig", "The Corrs", "Forgiven, Not Forgotten")
+        Sound.change(Sound.Kind.MUSIC) { it.copy(eqOn = true, followKind = true, preset = 0) }
+        tapped("86-sound-list", phone, "Sound: Pop", settleMs = 400)
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedEq() {
+        val t = marked("Carraroe Jig", "The Corrs", "Forgiven, Not Forgotten")
+        Sound.change(Sound.Kind.MUSIC) { it.copy(eqOn = true, followKind = true, preset = 0) }
+        Sound.presetForSong(t.id, 10)
+        tapped("87-eq-this-song", phone, "EQ", settleMs = 400)
+    }
+    // A short push sideways on the words under the cover is taken as a swipe: with nothing lined up, it says so.
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedSwipe() {
+        marked("Why Does It Always Rain on Me?", "Travis", "The Man Who")
+        Ui.startStack = phone
+        compose.setContent { Ui.App(signedIn = true, signingIn = false, signInProblem = "", onSignIn = {}) }
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.hasText("Why Does It Always Rain on Me?"), useUnmergedTree = true).performTouchInput {
+            down(center); repeat(8) { moveBy(androidx.compose.ui.geometry.Offset(-8.dp.toPx(), 1.dp.toPx())) }; up()
+        }
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNode(androidx.compose.ui.test.hasText("That's the last one lined up"), useUnmergedTree = true).assertExists()
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedBook() { playBook(); tapped("88-book", phone, settleMs = 400) }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedEpisode() { playEpisode(); tapped("89-episode", phone, settleMs = 400) }
 }

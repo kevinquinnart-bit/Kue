@@ -3,14 +3,14 @@ name: KueSounds
 # Every push to this branch: test, build, and put the app on the "kuesounds" download.
 on:
   push:
-    branches: [ kuesounds ]
+    branches: [ claude/kuesounds-check ]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: kuesounds-build
+  group: kuesounds-check
   cancel-in-progress: true
 
 jobs:
@@ -47,55 +47,11 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app:testDebugUnitTest --stacktrace
 
-      - name: Build
-        run: |
-          ./gradlew :app:assembleRelease --stacktrace
-          mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/KueSounds.apk
-          printf 'KueSounds, version %s\n' "$VERSION_NAME" > dist/NOTES.md
-          # What the app reads each time it opens, to know whether a newer version is waiting.
-          printf 'code=%s\nname=%s\n' "$VERSION_CODE" "$VERSION_NAME" > dist/version.txt
+      - name: Pictures
+        run: ./gradlew :app:testDebugUnitTest -Pscreens --tests '*ScreensTest.marked*' --tests '*ScreensTest.bigNowPlaying' --tests '*ScreensTest.longNowPlaying' --stacktrace
 
-      # make_latest stays false: the TV's Downloader code for KueTV fetches the project's "latest" download,
-      # which must always be KueTV's.
-      # The app first, then version.txt, which tells phones a new version is there: sent together, version.txt
-      # could arrive first and a phone asking then would get the old app (seen on KueTV, 20 Nov 2026).
-      - name: Publish the app
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: kuesounds
-          target_commitish: ${{ github.sha }}
-          name: KueSounds (${{ env.VERSION_NAME }})
-          files: dist/KueSounds.apk
-          body_path: dist/NOTES.md
-          prerelease: false
-          make_latest: false
-
-      - name: Publish the version number
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: kuesounds
-          target_commitish: ${{ github.sha }}
-          name: KueSounds (${{ env.VERSION_NAME }})
-          files: dist/version.txt
-          body_path: dist/NOTES.md
-          prerelease: false
-          make_latest: false
-
-      # Pictures of the main screens, made after the app is out so they never hold it up (8 December 2026).
-      - name: Screen pictures
-        continue-on-error: true
-        run: ./gradlew :app:testDebugUnitTest -Pscreens --tests '*ScreensTest*' --stacktrace
-
-      # Kept as a download of their own (not the app's), so they can be looked at against the spec.
-      - name: Keep the screen pictures
+      - uses: actions/upload-artifact@v4
         if: always()
-        continue-on-error: true
-        uses: softprops/action-gh-release@v3
         with:
-          tag_name: kuesounds-screens
-          target_commitish: ${{ github.sha }}
-          name: KueSounds screen pictures (${{ env.VERSION_NAME }})
-          files: app/build/outputs/roborazzi/*.png
-          prerelease: true
-          make_latest: false
+          name: pictures
+          path: app/build/outputs/roborazzi/*.png

@@ -190,11 +190,21 @@ object Playing {
         if (p.isPlaying) problem = ""
     }
 
+    /**
+     * The picture for what is playing: a song's cover as the library has it this moment, so one found or chosen after
+     * the list was lined up shows straight away; otherwise the picture the episode, book or station came with.
+     */
+    val cover: Any?
+        get() {
+            val id = currentId
+            return Scanner.data.tracks.firstOrNull { it.id == id }?.let { Scanner.coverOf(it) } ?: artwork
+        }
+
     /** Where the song has got to, read when the screen asks. */
     fun positionMs(): Long = controller?.currentPosition ?: 0L
 
     fun item(t: Track): MediaItem {
-        val art = Scanner.artForTrack(t)
+        val art = Scanner.coverOf(t)
         // A song saved on the phone plays from there; the rest from the Drive.
         val local = Offline.fileFor(t)
         return MediaItem.Builder()
@@ -664,6 +674,22 @@ object Playing {
     /** Back to the start of the song, or to the song before when it has only just begun. */
     fun previous() {
         controller?.seekToPrevious()
+    }
+
+    /** Whether there is a song after (or before) this one to swipe to. */
+    val hasNext: Boolean get() = controller?.hasNextMediaItem() == true
+    val hasPrevious: Boolean get() = controller?.hasPreviousMediaItem() == true
+
+    /** The song before, always: a swipe back means that song, not this one from its start (Kevin, 16 December 2026). */
+    fun previousSong() {
+        controller?.seekToPreviousMediaItem()
+    }
+
+    /** Takes deleted songs out of what is lined up; when one of them is playing, the next song comes on. */
+    fun dropSongs(ids: Set<String>) {
+        val c = controller ?: return
+        for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).mediaId in ids) c.removeMediaItem(i)
+        originalIds = originalIds.filter { it !in ids }
     }
 
     fun seekTo(ms: Long) {
