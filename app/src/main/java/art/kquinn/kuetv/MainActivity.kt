@@ -84,6 +84,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.composed
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -856,10 +859,28 @@ private fun App() {
         delay(90_000)
         if (Reminders.showing == reminder) Reminders.showing = null
     }
+    // Whether the main screen is the one showing (no player, no page of its own): only then the update card shows.
+    val onMain = remember { BooleanArray(1) }
+    onMain[0] = false
+    val phoneHere = LocalPhone.current
+    // The update card's Update, for OK on a TV remote; Not now puts the offer off until KueTV next starts.
+    val updateTap = remember { arrayOfNulls<() -> Unit>(1) }
+    val putOffUpdate: () -> Unit = {
+        Updates.putOff = Updates.offer?.code ?: 0
+        Updates.offer = null
+    }
     Box(
         Modifier.fillMaxSize().background(Looks.backdrop).then(if (playing == null) Modifier.safeDrawingPadding() else Modifier)
             // With a reminder up, OK watches it and Back puts it away, before anything underneath sees those keys.
             .onPreviewKeyEvent { e ->
+                // With the update card up on a TV: OK updates, Back is Not now.
+                if (Updates.offer != null && onMain[0] && Reminders.showing == null && !Aerial.offering && !phoneHere) {
+                    when (e.key) {
+                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (e.type == KeyEventType.KeyUp) updateTap[0]?.invoke(); return@onPreviewKeyEvent true }
+                        Key.Back -> { if (e.type == KeyEventType.KeyUp) putOffUpdate(); return@onPreviewKeyEvent true }
+                        else -> {}
+                    }
+                }
                 // With the aerial offered, OK watches it and Back puts the offer away.
                 if (Aerial.offering) return@onPreviewKeyEvent when (e.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (e.type == KeyEventType.KeyUp) watchAerial(); true }
@@ -988,11 +1009,6 @@ private fun App() {
                     if (next == account) reload++ else account = next
                 },
             )
-            // A newer version found on opening. "Not now" puts it off until the app is next started.
-            Updates.offer != null -> UpdateOfferScreen(Updates.offer!!, onLater = {
-                Updates.putOff = Updates.offer?.code ?: 0
-                Updates.offer = null
-            })
             driveSignIn -> DriveSignInScreen(onDone = { driveSignIn = false })
             stremioOpen -> StremioScreen(onDone = { stremioOpen = false })
             Vpn.screenOpen -> VpnScreen(onDone = { Vpn.screenOpen = false })
@@ -1016,7 +1032,7 @@ private fun App() {
             categoriesOpen && whole != null -> CategoriesScreen(whole, onDone = { categoriesOpen = false })
             problem != null -> ProblemScreen(problem.orEmpty(), onRetry = { reload++ }, onEdit = { editing = true })
             lib == null -> LoadingScreen(onReport = { reportOpen = true })
-            else -> androidx.compose.runtime.key(profileId) { MainScreen(
+            else -> androidx.compose.runtime.key(profileId) { onMain[0] = true; MainScreen(
                 extras = SettingsExtras(
                     switchProvider = { next ->
                         Providers.keep(context, account)
@@ -1068,6 +1084,8 @@ private fun App() {
         }
         if (reminder != null) ReminderPopUp(reminder, onWatch = watchReminded, onClose = { Reminders.showing = null }, Modifier.align(Alignment.TopCenter))
         if (Aerial.offering) AerialPopUp(onWatch = watchAerial, onClose = { Aerial.offering = false }, Modifier.align(Alignment.TopCenter))
+        // A newer KueTV: the same card as every Kue app, over the main screen at the top (Kevin, 16 December 2026).
+        Updates.offer?.let { o -> if (onMain[0] && reminder == null && !Aerial.offering) UpdateOfferCard(o, updateTap, putOffUpdate, Modifier.align(Alignment.TopCenter)) }
     }
 }
 
@@ -7108,25 +7126,61 @@ private fun SectionIcon(section: Section, color: Color, modifier: Modifier) {
 
 // --------------------------------------------------------------------------------------------- updates
 
-/** Shown on opening when a newer version is on the download. */
+/**
+ * A newer KueTV is ready: the same card as every Kue app (Kevin, 16 December 2026: "Make the Kue TV update pop up the same
+ * as in the rest of the apps"), as KueSounds draws it: one rounded card at the top, the words on the left, Update in yellow
+ * with a ring growing out of it until it is pressed, and a cross for Not now. On a TV, OK is Update and Back is Not now.
+ * What happens after Update is said in the card itself.
+ */
 @Composable
-private fun UpdateOfferScreen(latest: Updates.Latest, onLater: () -> Unit) {
+private fun UpdateOfferCard(latest: Updates.Latest, tap: Array<(() -> Unit)?>, onLater: () -> Unit, modifier: Modifier) {
     val phone = LocalPhone.current
-    BackHandler { onLater() }
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        if (!phone) runCatching { first.requestFocus() }
-    }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (phone) 12.dp else 220.dp, vertical = if (phone) 12.dp else 40.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    val u = rememberUpdateGo(latest)
+    SideEffect { tap[0] = u.go }
+    Row(
+        modifier.padding(top = if (phone) 12.dp else 28.dp, start = 12.dp, end = 12.dp).widthIn(max = 720.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp)).background(Looks.panel.copy(alpha = 0.97f)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("A newer KueTV is ready", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
-        Note("You have version " + BuildConfig.VERSION_NAME + ". Version " + latest.name + " is on the download.")
-        Spacer(Modifier.height(8.dp))
-        UpdateNow(latest, Modifier.focusRequester(first))
-        FocusRow("Not now", onLater, look = Look.OTHER)
+        Text(
+            u.said ?: ("KueTV " + latest.name + " is ready."),
+            color = Ink, fontSize = if (phone) 15.sp else 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 4.dp),
+        )
+        if (!u.busy) {
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier.pingRing().height(44.dp).clip(RoundedCornerShape(22.dp)).background(Accent)
+                    .clickable(onClickLabel = "Update", onClick = u.go).padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Update", color = Color.Black, fontSize = if (phone) 16.sp else 18.sp, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Not now", onClick = onLater),
+                contentAlignment = Alignment.Center,
+            ) { KueSettings.Icon(KueSettings.Icons.CROSS, 18.dp, Soft, 2.2f) }
+        }
+    }
+}
+
+/** KueSounds' live pulse: a ring keeps growing out of the button and fading, until it is pressed. Still when the device's animations are off. */
+private fun Modifier.pingRing(): Modifier = composed {
+    val context = LocalContext.current
+    val still = remember {
+        runCatching { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+    }
+    if (still) return@composed Modifier
+    val ease = androidx.compose.animation.core.Easing { t -> 1f - (1f - t) * (1f - t) * (1f - t) }
+    val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "ping").animateFloat(
+        0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600, easing = ease)), label = "pingT",
+    )
+    val ring = Accent
+    drawBehind {
+        val grow = 9.dp.toPx() * t
+        drawRoundRect(
+            ring.copy(alpha = (1f - t) * 0.7f), topLeft = Offset(-grow, -grow), size = Size(size.width + grow * 2f, size.height + grow * 2f),
+            cornerRadius = CornerRadius(22.dp.toPx() + grow), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()),
+        )
     }
 }
 
@@ -7188,6 +7242,23 @@ private fun AboutScreen(onDone: () -> Unit) {
  */
 @Composable
 private fun UpdateNow(latest: Updates.Latest, modifier: Modifier = Modifier) {
+    val u = rememberUpdateGo(latest)
+    FocusRow(
+        when {
+            u.busy -> "Downloading…"
+            u.downloaded -> "Install version " + latest.name + " now"
+            else -> "Update now to version " + latest.name
+        },
+        u.go, modifier, look = Look.MAIN,
+    )
+    u.said?.let { Note(it) }
+}
+
+/** Putting a newer version on, and what to say while it does: shared by Settings › About and the update card. */
+private class UpdateGo(val go: () -> Unit, val busy: Boolean, val said: String?, val downloaded: Boolean)
+
+@Composable
+private fun rememberUpdateGo(latest: Updates.Latest): UpdateGo {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -7248,16 +7319,7 @@ private fun UpdateNow(latest: Updates.Latest, modifier: Modifier = Modifier) {
             }
         }
     }
-    val downloaded = Updates.readyFor(latest.code)
-    FocusRow(
-        when {
-            busy -> "Downloading…"
-            downloaded -> "Install version " + latest.name + " now"
-            else -> "Update now to version " + latest.name
-        },
-        go, modifier, look = Look.MAIN,
-    )
-    said?.let { Note(it) }
+    return UpdateGo(go, busy, said, Updates.readyFor(latest.code))
 }
 
 // --------------------------------------------------------------------------------------------- live TV picture
