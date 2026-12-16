@@ -45,7 +45,7 @@ jobs:
       - name: Test
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testDirectDebugUnitTest --stacktrace || ./gradlew :app:testDirectDebugUnitTest --stacktrace
+          ./gradlew :app:testDirectDebugUnitTest --rerun --stacktrace || ./gradlew :app:testDirectDebugUnitTest --rerun --stacktrace
 
       - name: Pictures where they can be looked at
         if: always()
