@@ -15,6 +15,8 @@ class SoundTest {
         for ((genre, want) in listOf(
             "Rock" to "Rock", "Pop" to "Pop", "Irish folk" to "Country and folk", "Country" to "Country and folk", "Dance and electronic" to "Dance",
             "Classical" to "Classical", "Jazz and blues" to "Jazz", "Soul and R&B" to "Soul and R&B",
+            "Blues rock" to "Rock", "Garage rock" to "Rock", "Reggae and ska" to "Bass boost", "Hip hop and rap" to "Hip-hop", "Techno" to "Electronic",
+            "Celtic" to "Country and folk", "Bossa nova" to "Latin", "spoken" to "Warm voices",
         )) assertEquals(genre, want, name(Sound.forKind(adaptive, genre)))
     }
 
@@ -38,5 +40,29 @@ class SoundTest {
         assertNull(Sound.chosen(adaptive, null))
         assertNull(Sound.chosen(adaptive, "A setting since taken out"))
         assertNull(Sound.chosen(adaptive, "own:1,2"))
+    }
+
+    // Kevin's other player, CloudPlayer, on Acoustic: each bar's height measured off his screenshot (20 dots a decibel).
+    @Test fun acousticIsWhatHisOtherPlayerShows() {
+        val measured = listOf(5.05f, 4.9f, 4f, 1f, 2.1f, 1.7f, 3.6f, 4.0f, 3.6f, 2.1f)
+        Sound.presets.first { it.name == "Acoustic" }.db.forEachIndexed { i, v -> assertEquals(Sound.bandNames[i], measured[i], v, 0.2f) }
+    }
+
+    @Test fun everySettingHasTenBars() {
+        for (p in Sound.presets) assertEquals(p.name, 10, p.db.size)
+        assertEquals("Your own", Sound.presets[Sound.OWN].name)
+        assertEquals("Flat", Sound.presets[0].name)
+    }
+
+    // What was kept by number before the list changed comes back as the same setting.
+    @Test fun settingsKeptByNumberComeBack() {
+        fun kept(name: String?, number: Int, moved: Boolean = true) = Sound.presets[Sound.keptPreset(name, number, moved)].name
+        assertEquals("Rock", kept(null, 5))
+        assertEquals("Country and folk", kept(null, 11))
+        assertEquals("Soul and R&B", kept(null, 13))
+        assertEquals("Your own", kept(null, 13, moved = false))
+        assertEquals("Your own", kept(null, 14))
+        assertEquals("Latin", kept("Latin", 5))
+        assertEquals("Flat", kept("Gone since", 5))
     }
 }

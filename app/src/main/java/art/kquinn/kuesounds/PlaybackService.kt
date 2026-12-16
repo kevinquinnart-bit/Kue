@@ -68,7 +68,7 @@ class PlaybackService : MediaLibraryService() {
         }
         // The sound goes through Sing along on its way out, so the singer can be turned down (Kevin, 25 November 2026).
         val sink = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(this)
-            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(SingAlong, Leveller, FineVolume)).build()
+            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(SingAlong, Leveller, tone, FineVolume)).build()
         val renderers = androidx.media3.exoplayer.RenderersFactory { handler, _, audioListener, _, metadataOutput ->
             arrayOf(
                 androidx.media3.exoplayer.audio.MediaCodecAudioRenderer(this, androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT, handler, audioListener, sink),
@@ -238,6 +238,8 @@ class PlaybackService : MediaLibraryService() {
         if (Sound.kindOf(id) == Sound.Kind.MUSIC) PlayPrefs.evenLoudness else Sound.profile(Sound.Kind.PODCASTS).voiceBoost > 0
 
     private var effects: Sound.Effects? = null
+    /** The equaliser on the player's sound. */
+    private val tone = Tone()
     /** Puts the sound settings on again (after a song's kind of music is found). */
     private var soundAgain: (() -> Unit)? = null
     /** Songs whose kind of music has been asked for while KueSounds is open, so each is asked once. */
@@ -297,6 +299,7 @@ class PlaybackService : MediaLibraryService() {
                 }
                 p = chosen
             }
+            tone.profile = p
             effects?.apply(p)
             Leveller.on = levelling(id)
             player.skipSilenceEnabled = kind == Sound.Kind.PODCASTS && p.skipSilence
@@ -444,8 +447,15 @@ class PlaybackService : MediaLibraryService() {
                 if (tailOf != id && pos >= dur - ms - 15_000) {
                     drop()
                     val made = runCatching {
-                        ExoPlayer.Builder(this@PlaybackService).setMediaSourceFactory(sources).build().also { t ->
-                            // Same sound session: the equaliser and the rest are on the old song's end too.
+                        // The old song's end keeps the equaliser it was playing with, on a sound line of its own.
+                        val own = Tone().also { it.profile = tone.profile }
+                        val line = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(this@PlaybackService)
+                            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(own)).build()
+                        val voice = androidx.media3.exoplayer.RenderersFactory { handler, _, audioListener, _, _ ->
+                            arrayOf(androidx.media3.exoplayer.audio.MediaCodecAudioRenderer(this@PlaybackService, androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT, handler, audioListener, line))
+                        }
+                        ExoPlayer.Builder(this@PlaybackService, voice).setMediaSourceFactory(sources).build().also { t ->
+                            // Same sound session: deep bass, surround and louder are on the old song's end too.
                             runCatching { t.setAudioSessionId(player.audioSessionId) }
                             t.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
                             t.volume = 0f

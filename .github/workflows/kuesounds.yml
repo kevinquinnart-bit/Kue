@@ -47,13 +47,17 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app:testDebugUnitTest --stacktrace
 
+      - name: Keep the sound results
+        if: always()
+        run: cp app/build/test-results/testDebugUnitTest/*ToneTest*.xml /tmp/keep-tone.xml || true
+
       - name: Pictures
-        run: ./gradlew :app:testDebugUnitTest --rerun -Pscreens --tests '*ScreensTest.marked*' --tests '*ScreensTest.bigNowPlaying' --tests '*ScreensTest.longNowPlaying' --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --rerun -Pscreens --tests '*ScreensTest.markedEq' --tests '*ScreensTest.markedSound' --stacktrace
 
       - name: Pictures where they can be looked at
         if: always()
         run: |
-          mkdir /tmp/out && cp app/build/outputs/roborazzi/*.png /tmp/out/ && cd /tmp/out
+          mkdir /tmp/out; cp app/build/test-results/testDebugUnitTest/*ToneTest*.xml /tmp/tone.xml || true; cp /tmp/keep-tone.xml /tmp/out/tone-results.xml || true; cp app/build/outputs/roborazzi/*.png /tmp/out/ || true; cd /tmp/out
           git init -q && git checkout -q -b pics && git add -A
           git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Screen pictures of a check build (made-up data)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pics:refs/heads/claude/kuesounds-pictures

@@ -2,7 +2,6 @@ package art.kquinn.kuesounds
 
 import android.content.Context
 import android.media.audiofx.BassBoost
-import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
 import androidx.compose.runtime.getValue
@@ -21,16 +20,16 @@ object Sound {
 
     /**
      * The ten bands of the graphic equaliser, in hertz (Kevin, 25 November 2026: CloudPlayer's 10-band equaliser as the
-     * least). Set exactly on phones with Android 9 or later; on older ones the phone's own bands follow them.
+     * least). [Tone] plays them.
      */
     val bands = intArrayOf(31, 62, 125, 250, 500, 1_000, 2_000, 4_000, 8_000, 16_000)
     val bandNames = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
 
-    /** The five points the ready-made settings were first written for; spread over the ten bands by [spread]. */
+    /** The five points an own setting was kept as before 25 November 2026; spread over the ten bands by [spread]. */
     private val fivePoints = intArrayOf(60, 230, 910, 3_600, 14_000)
 
     /** A five-point setting as ten bands, each band taking the level of the curve at its own pitch. */
-    fun spread(five: List<Float>): List<Float> = bands.map { hz -> curve(hz.toDouble(), fivePoints, five) }
+    private fun spread(five: List<Float>): List<Float> = bands.map { hz -> curve(hz.toDouble(), fivePoints, five) }
 
     /** The most each band goes up or down, in decibels. */
     const val RANGE = 12f
@@ -60,38 +59,51 @@ object Sound {
         return sum.toFloat().coerceIn(-RANGE, RANGE)
     }
 
-    /** Third-octave pitches the sound is shaped at on Android 9 and later, fine enough for a narrow parametric point. */
-    val fine = intArrayOf(20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1_000, 1_250, 1_600, 2_000, 2_500, 3_150, 4_000, 5_000, 6_300, 8_000, 10_000, 12_500, 16_000)
-
     private fun peaksText(peaks: List<Peak>) = peaks.joinToString(";") { it.hz.toString() + ":" + it.gain + ":" + it.width }
     private fun peaksFrom(text: String?): List<Peak>? = text?.takeIf { it.isNotBlank() }?.split(';')?.mapNotNull { one ->
         val f = one.split(':')
         if (f.size != 3) null else runCatching { Peak(f[0].toInt().coerceIn(LOW_HZ, HIGH_HZ), f[1].toFloat().coerceIn(-RANGE, RANGE), f[2].toFloat().coerceIn(0.1f, 6f)) }.getOrNull()
     }
 
-    class Preset(val name: String, val db: FloatArray)
+    /** A ready-made setting: the level of each of the ten bands, in decibels. */
+    class Preset(val name: String, vararg val db: Float)
 
+    /**
+     * The ready-made settings. Those most players share have the levels those players use (the ten-band set iTunes made
+     * the usual one): Kevin's other player, CloudPlayer, has them, its Acoustic measured off his screenshot bar by bar (16
+     * December 2026, "double check all the EQ settings ... a bit off"). KueSounds' own had been made up from five points
+     * and were about half as strong, some a different shape.
+     */
     val presets = listOf(
-        Preset("Flat", floatArrayOf(0f, 0f, 0f, 0f, 0f)),
-        Preset("Bass boost", floatArrayOf(6f, 4f, 0f, 0f, 0f)),
-        Preset("Treble boost", floatArrayOf(0f, 0f, 0f, 3f, 6f)),
-        // Warm, not tinny (Kevin, 13 December 2026: the old one, low cut and the top lifted, "sounds a bit tinny with
-        // background scratch"): the body of the voice kept, a little lift where words are, the hiss above taken down.
-        Preset("Clear voices", floatArrayOf(3f, 2f, 1f, 1f, -3f)),
-        Preset("Vocal", floatArrayOf(-2f, -1f, 2f, 4f, 2f)),
-        Preset("Rock", floatArrayOf(4f, 2f, -1f, 2f, 4f)),
-        Preset("Pop", floatArrayOf(-1f, 2f, 4f, 2f, -1f)),
-        Preset("Dance", floatArrayOf(5f, 3f, 0f, 2f, 3f)),
-        Preset("Jazz", floatArrayOf(3f, 1f, -1f, 1f, 3f)),
-        Preset("Classical", floatArrayOf(4f, 2f, -1f, 2f, 3f)),
-        Preset("Acoustic", floatArrayOf(3f, 2f, 1f, 2f, 2f)),
-        Preset("Country and folk", floatArrayOf(2f, 1f, 2f, 3f, 2f)),
-        Preset("Late night, softer", floatArrayOf(-2f, 0f, 2f, 1f, -2f)),
-        // Added 26 November 2026 for following the kind of music: warm low end, smooth voice.
-        Preset("Soul and R&B", floatArrayOf(4f, 3f, 1f, 2f, 1f)),
-        Preset("Your own", floatArrayOf(0f, 0f, 0f, 0f, 0f)),
+        Preset("Flat", 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        Preset("Acoustic", 5f, 4.9f, 3.95f, 1.05f, 2.15f, 1.75f, 3.5f, 4.1f, 3.55f, 2.15f),
+        Preset("Bass boost", 5.5f, 4.25f, 3.5f, 2.5f, 1.25f, 0f, 0f, 0f, 0f, 0f),
+        Preset("Classical", 4.75f, 3.75f, 3f, 2.5f, -1.5f, -1.5f, 0f, 2.25f, 3.25f, 3.75f),
+        // No player has one for these: the same as Acoustic, as it is mostly guitars, fiddles and voices.
+        Preset("Country and folk", 5f, 4.9f, 3.95f, 1.05f, 2.15f, 1.75f, 3.5f, 4.1f, 3.55f, 2.15f),
+        Preset("Dance", 3.6f, 6.55f, 5f, 0f, 1.9f, 3.65f, 5.15f, 4.55f, 3.6f, 0f),
+        Preset("Electronic", 4.25f, 3.8f, 1.2f, 0f, -2.15f, 2.25f, 0.85f, 1.25f, 3.95f, 4.8f),
+        Preset("Hip-hop", 5f, 4.25f, 1.5f, 3f, -1f, -1f, 1.5f, -0.5f, 2f, 3f),
+        Preset("Jazz", 4f, 3f, 1.5f, 2.25f, -1.5f, -1.5f, 0f, 1.5f, 3f, 3.75f),
+        Preset("Latin", 4.5f, 3f, 0f, 0f, -1.5f, -1.5f, -1.5f, 0f, 3f, 4.5f),
+        Preset("Piano", 3f, 2f, 0f, 2.5f, 3f, 1.5f, 3.5f, 4.5f, 3f, 3.5f),
+        Preset("Pop", -1.5f, -1f, 0f, 2f, 4f, 4f, 2f, 0f, -1f, -1.5f),
+        Preset("Rock", 5f, 4f, 3f, 1.5f, -0.5f, -1f, 0.5f, 2.5f, 3.5f, 4.5f),
+        Preset("Soul and R&B", 2.6f, 6.9f, 5.65f, 1.35f, -2.2f, -1.5f, 2.3f, 2.65f, 3f, 3.75f),
+        Preset("Treble boost", 0f, 0f, 0f, 0f, 0f, 1.25f, 2.5f, 3.5f, 4.25f, 5.5f),
+        Preset("Vocal", -1.5f, -3f, -3f, 1.5f, 3.75f, 3.75f, 3f, 1.5f, 0f, -1.5f),
+        // KueSounds' own. Warm voices is what Kevin picked by ear for podcasts and books (13 December 2026: "the best for
+        // this is the bass boost"), kept as it sounded then.
+        Preset("Warm voices", 6f, 6f, 5.5f, 4.2f, 1.9f, 0f, 0f, 0f, 0f, 0f),
+        // Warm, not tinny (Kevin, 13 December 2026): the body of the voice kept, the hiss above taken down.
+        Preset("Clear voices", 3f, 3f, 2.5f, 1.95f, 1.45f, 1f, 1f, 0.7f, -1.35f, -3f),
+        Preset("Late night, softer", -2f, -2f, -0.9f, 0.1f, 1.15f, 1.95f, 1.45f, 0.75f, -1.2f, -2f),
+        Preset("Your own", 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
     )
     val OWN = presets.size - 1
+
+    /** The settings in the order they were kept by number before 16 December 2026; by name since, so the list can change. */
+    private val before = listOf("Flat", "Bass boost", "Treble boost", "Clear voices", "Vocal", "Rock", "Pop", "Dance", "Jazz", "Classical", "Acoustic", "Country and folk", "Late night, softer", "Soul and R&B", "Your own")
 
     private fun named(name: String) = presets.indexOfFirst { it.name == name }
 
@@ -102,18 +114,25 @@ object Sound {
     fun presetFor(kind: String): Int? {
         val g = kind.lowercase()
         fun has(vararg w: String) = w.any { it in g }
+        val words = g.split(' ', '/', ',', ';', '-', '&', '(', ')')
         val name = when {
+            has("blues rock", "jazz rock") -> "Rock"
+            has("indie folk", "acoustic folk") -> "Country and folk"
             has("classical", "opera", "baroque", "orchestra", "symphon", "chamber", "choral", "concerto") -> "Classical"
             has("soul", "r&b", "rnb", "rhythm and blues", "funk", "gospel", "motown") -> "Soul and R&B"
             has("jazz", "blues", "swing", "big band") -> "Jazz"
-            has("hip hop", "hip-hop", "rap", "reggae", "dub", "grime", "trap", "dancehall") -> "Bass boost"
-            has("dance", "house", "techno", "trance", "edm", "electronic", "disco", "garage", "drum and bass", "electro") -> "Dance"
+            has("hip hop", "hip-hop", "grime") || "rap" in words || "trap" in words -> "Hip-hop"
+            has("reggaeton", "salsa", "bossa", "samba", "flamenco", "tango") || "latin" in words && "world" !in words -> "Latin"
+            has("reggae", "dancehall") || "dub" in words || "ska" in words -> "Bass boost"
+            has("dance", "house", "disco") -> "Dance"
+            has("electronic", "electro", "techno", "trance", "edm", "dubstep", "ambient", "drum and bass") -> "Electronic"
             has("rock", "metal", "punk", "grunge", "indie", "alternative") -> "Rock"
             has("folk", "country", "irish", "celtic", "bluegrass", "americana", "traditional") -> "Country and folk"
             has("acoustic", "singer-songwriter", "singer/songwriter") -> "Acoustic"
-            // Podcasts and books on Adaptive get Bass boost: Kevin, 13 December 2026, by ear: "the best for this is the
-            // bass boost, clearer to hear and easier on the ear, can't hear any background noise".
-            has("spoken", "comedy", "audiobook") -> "Bass boost"
+            // Podcasts and books on Adaptive get Warm voices: what Kevin chose as Bass boost, 13 December 2026, by ear:
+            // "the best for this is the bass boost, clearer to hear and easier on the ear, can't hear any background noise".
+            has("spoken", "comedy", "audiobook") -> "Warm voices"
+            "piano" in words -> "Piano"
             has("pop") -> "Pop"
             else -> return null
         }
@@ -202,19 +221,11 @@ object Sound {
          * ear picks out words, low rumble taken down, and loud and quiet stretches evened out.
          */
         val voiceBoost: Int = 0,
+        /** The pre-amp: the whole sound up or down before the bars, in decibels (CloudPlayer has one above its bars). */
+        val preamp: Float = 0f,
     ) {
-        /** Whether anything shapes the sound: the equaliser, or voice boost. */
-        val shaping: Boolean get() = eqOn || voiceBoost > 0
         /** The ten bands as they play now. */
-        val levels: List<Float> get() = if (!eqOn) List(10) { 0f } else if (parametric) bands.map { peaksAt(it.toDouble(), peaks) } else if (preset == OWN) own else spread(presets[preset].db.toList())
-
-        /** The gain at [hz] as it plays now, in decibels. */
-        fun gain(hz: Double): Float {
-            val eq = if (!eqOn) 0f else if (parametric) peaksAt(hz, peaks) else gainAt(hz, levels)
-            if (voiceBoost <= 0) return eq
-            val v = voiceBoost.coerceIn(0, 100) / 100f
-            return (eq + peaksAt(hz, listOf(Peak(2_500, 6f * v, 2f), Peak(70, -6f * v, 1.6f)))).coerceIn(-RANGE, RANGE)
-        }
+        val levels: List<Float> get() = if (!eqOn) List(10) { 0f } else if (parametric) bands.map { peaksAt(it.toDouble(), peaks) } else if (preset == OWN) own else presets[preset].db.toList()
     }
 
     private lateinit var app: Context
@@ -249,6 +260,15 @@ object Sound {
         }
     }
 
+    /**
+     * Which setting was kept: by its name, else by its old [number] ("Your own" was 13 until Soul and R&B came in, 26
+     * November 2026; [moved] says it was kept after that).
+     */
+    internal fun keptPreset(name: String?, number: Int, moved: Boolean): Int {
+        val said = name ?: if (number == 13 && !moved) "Your own" else before.getOrNull(number)
+        return named(said.orEmpty()).coerceAtLeast(0)
+    }
+
     fun profile(kind: Kind): Profile {
         if (!::app.isInitialized) return Profile()
         val p = prefs()
@@ -256,8 +276,9 @@ object Sound {
         return Profile(
             // Off until chosen: nothing sounds different until the person turns it on.
             eqOn = p.getBoolean(k + "eq", false),
-            // "Your own" moved from 13 to 14 when Soul and R&B came in (26 November 2026).
-            preset = p.getInt(k + "preset", if (kind == Kind.PODCASTS) 3 else 0).let { if (it == 13 && !p.contains(k + "presets2")) OWN else it }.coerceIn(0, OWN),
+            preset = keptPreset(p.getString(k + "presetName", null), p.getInt(k + "preset", if (kind == Kind.PODCASTS) 3 else 0), p.contains(k + "presets2"))
+                // Bass boost chosen for podcasts before 16 December 2026 stays as it sounded then, now called Warm voices.
+                .let { if (kind == Kind.PODCASTS && !p.contains(k + "presetName") && presets[it].name == "Bass boost") named("Warm voices") else it },
             // Your own setting, kept as ten bands since 25 November 2026; one kept as five before that is spread over ten.
             own = if (p.contains(k + "own9")) (0 until 10).map { p.getFloat(k + "own" + it, 0f) }
             else spread((0 until 5).map { p.getFloat(k + "own" + it, 0f) }),
@@ -269,6 +290,7 @@ object Sound {
             parametric = p.getBoolean(k + "param", false),
             voiceBoost = p.getInt(k + "voice", 0),
             peaks = peaksFrom(p.getString(k + "peaks", null)) ?: startPeaks,
+            preamp = p.getFloat(k + "preamp", 0f).coerceIn(-RANGE, RANGE),
         )
     }
 
@@ -276,7 +298,8 @@ object Sound {
         val k = kind.name + "."
         prefs().edit().apply {
             putBoolean(k + "eq", profile.eqOn)
-            putInt(k + "preset", profile.preset)
+            putString(k + "presetName", presets[profile.preset].name)
+            putFloat(k + "preamp", profile.preamp)
             profile.own.forEachIndexed { i, v -> putFloat(k + "own" + i, v) }
             putInt(k + "bass", profile.bass)
             putInt(k + "surround", profile.surround)
@@ -286,7 +309,6 @@ object Sound {
             putBoolean(k + "param", profile.parametric)
             putInt(k + "voice", profile.voiceBoost)
             putString(k + "peaks", peaksText(profile.peaks))
-            putBoolean(k + "presets2", true)
         }.apply()
         changes++
         onChange?.invoke()
@@ -298,12 +320,7 @@ object Sound {
     // Books are spoken, so they take the podcasts and radio profile (30 November 2026).
     fun kindOf(mediaId: String): Kind = if (mediaId.startsWith("pod:") || mediaId.startsWith("radio:") || mediaId.startsWith(Books.PREFIX)) Kind.PODCASTS else Kind.MUSIC
 
-    /**
-     * The gain for a frequency, in decibels, from the five bands: in a straight line between the two either side,
-     * measured on the scale the ear hears (each doubling of pitch the same step).
-     */
-    fun gainAt(hz: Double, levels: List<Float>): Float = curve(hz, bands, levels)
-
+    /** The level at [hz] between two points either side, on the scale the ear hears. */
     private fun curve(hz: Double, at: IntArray, levels: List<Float>): Float {
         if (hz <= at.first()) return levels.first()
         if (hz >= at.last()) return levels.last()
@@ -314,62 +331,19 @@ object Sound {
         return levels[i] + (levels[i + 1] - levels[i]) * t
     }
 
-    /** The phone's own sound effects on the player's sound, made again when the player's sound changes. */
+    /** The phone's own deep bass, surround and louder on the player's sound, made again when its sound line changes. */
     class Effects(session: Int) {
-        // Android 9 and later: an equaliser of KueSounds' own on the phone's sound, shaped at thirty pitches a third of
-        // an octave apart (8 December 2026, for the parametric equaliser's narrow points); a phone that won't take
-        // thirty gets the ten bands as before.
-        private fun dynamics(session: Int, count: Int): android.media.audiofx.DynamicsProcessing? = if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
-            val config = android.media.audiofx.DynamicsProcessing.Config.Builder(
-                android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
-                true, count, false, 0, false, 0, false,
-            ).build()
-            android.media.audiofx.DynamicsProcessing(0, session, config)
-        }.getOrNull() else null
-        private val pitches: IntArray
-        private val exact: android.media.audiofx.DynamicsProcessing?
-        init {
-            val many = dynamics(session, fine.size)
-            if (many != null) { exact = many; pitches = fine } else { exact = dynamics(session, bands.size); pitches = bands }
-        }
-        private val eq = if (exact != null) null else runCatching { Equalizer(0, session) }.getOrNull()
         private val bass = runCatching { BassBoost(0, session) }.getOrNull()
         private val surround = runCatching { Virtualizer(0, session) }.getOrNull()
         private val louder = runCatching { LoudnessEnhancer(session) }.getOrNull()
 
         /** Which of them this phone has, for the settings to say. */
         val missing: List<String> = listOfNotNull(
-            "the equaliser".takeIf { eq == null && exact == null }, "deep bass".takeIf { bass == null },
+            "deep bass".takeIf { bass == null },
             "surround".takeIf { surround == null }, "louder".takeIf { louder == null },
         )
 
         fun apply(p: Profile) {
-            exact?.let { d ->
-                runCatching {
-                    for (ch in 0 until 2) {
-                        val eqs = d.getPreEqByChannelIndex(ch)
-                        for (b in pitches.indices) {
-                            // Each band reaches up to halfway (on the ear's scale) to the next one.
-                            val top = if (b == pitches.lastIndex) 20_000f else kotlin.math.sqrt(pitches[b].toFloat() * pitches[b + 1])
-                            eqs.setBand(b, android.media.audiofx.DynamicsProcessing.EqBand(true, top, p.gain(pitches[b].toDouble())))
-                        }
-                        eqs.isEnabled = p.shaping
-                        d.setPreEqByChannelIndex(ch, eqs)
-                    }
-                    d.enabled = p.shaping
-                }
-            }
-            eq?.let { e ->
-                runCatching {
-                    val range = e.bandLevelRange
-                    for (b in 0 until e.numberOfBands) {
-                        val hz = e.getCenterFreq(b.toShort()) / 1000.0
-                        val mb = (p.gain(hz) * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt())
-                        e.setBandLevel(b.toShort(), mb.toShort())
-                    }
-                    e.enabled = p.shaping
-                }
-            }
             bass?.let { b -> runCatching { if (b.strengthSupported) b.setStrength((p.bass * 10).toShort()); b.enabled = p.bass > 0 } }
             surround?.let { v -> runCatching { if (v.strengthSupported) v.setStrength((p.surround * 10).toShort()); v.enabled = p.surround > 0 } }
             // Up to 8 decibels louder: more than that and loud songs break up.
@@ -377,15 +351,13 @@ object Sound {
         }
 
         fun release() {
-            runCatching { exact?.release() }
-            runCatching { eq?.release() }
             runCatching { bass?.release() }
             runCatching { surround?.release() }
             runCatching { louder?.release() }
         }
     }
 
-    /** What the phone lacks of the four, said by the player once it has tried them. */
+    /** What the phone lacks of the three, said by the player once it has tried them. */
     var missing: List<String> = emptyList()
         internal set
 }

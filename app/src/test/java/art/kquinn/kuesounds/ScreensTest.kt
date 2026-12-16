@@ -366,7 +366,7 @@ class ScreensTest {
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedEq() {
         val t = marked("Carraroe Jig", "The Corrs", "Forgiven, Not Forgotten")
         Sound.change(Sound.Kind.MUSIC) { it.copy(eqOn = true, followKind = true, preset = 0) }
-        Sound.presetForSong(t.id, 10)
+        Sound.presetForSong(t.id, Sound.presets.indexOfFirst { it.name == "Acoustic" })
         tapped("87-eq-this-song", phone, "EQ", settleMs = 400)
     }
     // A short push sideways on the words under the cover is taken as a swipe: with nothing lined up, it says so.
