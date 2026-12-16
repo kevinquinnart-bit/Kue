@@ -434,6 +434,33 @@ class ScreensTest {
         Smart.played(t.id)
         tapped("104-recently-played", listOf(Screen.Home), settleMs = 400)
     }
+    /** Karaoke with made-up words: no real song's words are kept in the code. */
+    private fun karaoke(): Track {
+        val t = marked("Up the Long Hill", "The Low Tides and Mara Vale", "Harbour Songs: Music From the Original Stage Play")
+        val lines = listOf("Here is the first line to sing", "The second one is a little bit longer", "", "Third line, short", "Then a fourth that goes on for a while", "Fifth", "And the sixth to finish")
+        Lyrics.setShift(t.id, 0)
+        Lyrics.keptFile(t.id)!!.writeText(com.google.gson.Gson().toJson(mapOf("syncedLyrics" to lines.mapIndexed { i, l -> "[00:" + String.format("%02d", i * 6) + ".00] " + l }.joinToString("\n"))))
+        PlayPrefs.lyricsOnCover = true
+        return t
+    }
+    // Kevin's message and picture, 16 December 2026, 23:05: more room for the words, and the timing off.
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedKaraoke() {
+        try {
+            karaoke(); tapped("105-karaoke", phone, settleMs = 600)
+            compose.onAllNodes(androidx.compose.ui.test.hasText("Queue"), useUnmergedTree = true).fetchSemanticsNodes().let { org.junit.Assert.assertTrue(it.isEmpty()) }
+        } finally { PlayPrefs.lyricsOnCover = false }
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedFixTiming() {
+        try {
+            val t = karaoke()
+            tapped("106-fix-timing", phone, "Line the words up with the song", settleMs = 600) {
+                Thread.sleep(400); org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.waitForIdle()
+                compose.onNode(androidx.compose.ui.test.hasText("Third line, short"), useUnmergedTree = true).performClickSafely()
+            }
+            // Nothing is playing here, so the place is 0: the line timed at 18 seconds was tapped at 0.
+            org.junit.Assert.assertEquals(-18_400L, Lyrics.shift(t.id))
+        } finally { PlayPrefs.lyricsOnCover = false }
+    }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedTurnedOver() {
         albumOf("Never Enough (Bright Light Bright Light Remix)", "Loren Allred", "Never Enough (The Remixes)")
         tapped("103-turned-over", albumPage("Loren Allred", "Never Enough (The Remixes)"), settleMs = 400)

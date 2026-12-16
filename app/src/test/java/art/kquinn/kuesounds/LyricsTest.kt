@@ -24,6 +24,27 @@ class LyricsTest {
         assertEquals(4, Lyrics.lineAt(lines, 70_000))
     }
 
+    // Kevin, 16 December 2026: "the sync on the words and sounds are off".
+    @Test
+    fun aTappedLineBecomesTheOneBeingSung() {
+        val lines = Lyrics.parse("[00:06.00] One\n[00:12.00] Two\n[00:20.00] Three")
+        // A recording whose singing starts 8 seconds later: "One" is heard at 14 seconds and tapped 0.4 after.
+        val shift = Lyrics.shiftFor(6_000, 14_400)
+        assertEquals(8_000L, shift)
+        assertEquals(-1, Lyrics.lineNow(lines, 13_600, shift))
+        assertEquals(0, Lyrics.lineNow(lines, 13_700, shift))
+        assertEquals(1, Lyrics.lineNow(lines, 20_000, shift))
+        // Untouched, as it was: 0.3 of a second ahead.
+        assertEquals(0, Lyrics.lineNow(lines, 5_700, 0))
+    }
+
+    @Test
+    fun theShiftIsSaidPlainly() {
+        assertEquals("Words as they came", Lyrics.shiftWords(0))
+        assertEquals("Words 8.4 seconds later", Lyrics.shiftWords(8_430))
+        assertEquals("Words 1 second earlier", Lyrics.shiftWords(-1_000))
+    }
+
     @Test
     fun anAnswerWithOnlyPlainWordsIsKept() {
         val w = Lyrics.read("""{"plainLyrics":"just words","syncedLyrics":null,"instrumental":false}""")

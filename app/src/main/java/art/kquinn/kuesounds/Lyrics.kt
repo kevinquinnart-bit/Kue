@@ -58,6 +58,34 @@ object Lyrics {
         return found
     }
 
+    /**
+     * How far a song's words are moved to fit its recording, in milliseconds (later when above 0). Kevin, 16 December
+     * 2026: "the sync on the words and sounds are off". The library's timings are for one recording; another of the same
+     * song can start seconds sooner (Up Where We Belong has two sets there, 8 seconds apart) and its length doesn't tell
+     * which is which. Set by ear in karaoke (Fix timing), and kept with the song across devices.
+     */
+    fun shift(id: String): Long = Sync.get("lyr:$id")?.toLongOrNull() ?: 0L
+
+    fun setShift(id: String, ms: Long) = Sync.put("lyr:$id", if (ms == 0L) "" else ms.coerceIn(-120_000, 120_000).toString())
+
+    /** The shift when the line timed at [at] is tapped, as it is heard, at [position]: a tap comes a little after the ear. */
+    fun shiftFor(at: Long, position: Long): Long = position - TAP_LAG - at
+
+    private const val TAP_LAG = 400L
+
+    /** Words come up a little before they are sung, so there is time to read them. */
+    private const val LEAD = 300L
+
+    /** The line to show at [position] with the words moved by [shift]. */
+    fun lineNow(lines: List<Line>, position: Long, shift: Long): Int = lineAt(lines, position + LEAD - shift)
+
+    /** "Words 8.4 seconds later", for under Fix timing. */
+    fun shiftWords(ms: Long): String {
+        if (kotlin.math.abs(ms) < 50) return "Words as they came"
+        val s = kotlin.math.abs(ms) / 100 / 10.0
+        return "Words " + (if (s % 1.0 == 0.0) s.toInt().toString() else s.toString()) + (if (s == 1.0) " second " else " seconds ") + if (ms > 0) "later" else "earlier"
+    }
+
     /** Where a song's words are kept once fetched. */
     fun keptFile(id: String): File? = if (::folder.isInitialized) File(folder, id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(80) + ".json") else null
 

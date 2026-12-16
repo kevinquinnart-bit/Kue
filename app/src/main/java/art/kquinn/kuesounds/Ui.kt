@@ -4010,6 +4010,11 @@ object Ui {
         // the cover's width, and a quick flick didn't count. Now a short drag or a flick does it: the cover and the name
         // leave the way they were pushed and the next song's come in from the other side.
         val swipes = !Playing.isRadio && !Playing.isPodcast && !Playing.isBook && !Playing.isRelax
+        // Karaoke has the page to itself: the words from the top to the slider, with the play buttons under it (Kevin, 16
+        // December 2026: "need to create more space in karaoke so the words can be easier read"). The song's name is one
+        // small line; the rows of signs come back when karaoke is closed, by the cross on the words.
+        @Suppress("UNUSED_VARIABLE") val seenSinging = PlayPrefs.changes
+        val singing = swipes && PlayPrefs.lyricsOnCover
         val slide = remember { androidx.compose.animation.core.Animatable(0f) }
         val stillSwipe = Motion.still()
         var pageWide by remember { mutableFloatStateOf(1f) }
@@ -4135,7 +4140,8 @@ object Ui {
                     contentAlignment = Alignment.Center,
                 ) { KueSettings.Icon(KueSettings.Icons.MORE, 22.dp, K.Ink, 2f) }
             } else
-            Words(if (Playing.album.isEmpty()) "" else if (Playing.isBook) "By " + Playing.album else "Playing from " + Playing.album, 14, K.Soft, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), centre = true)
+            if (singing) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Words(Playing.title + " · " + Playing.artist, 14, K.Soft, slide = true) }
+            else Words(if (Playing.album.isEmpty()) "" else if (Playing.isBook) "By " + Playing.album else "Playing from " + Playing.album, 14, K.Soft, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), centre = true)
             // The cover as big as the space allows and never bigger, so it can't cover "Playing from" above it or the
             // song's name below (Kevin, 25 November 2026: the square ran over both on a shorter screen). A swipe left
             // or right on it changes song.
@@ -4168,7 +4174,7 @@ object Ui {
                     else Sign(Glyph.DISC, 96.dp, K.Soft)
                     // Karaoke: the words move up over the cover, darkened, as the song plays (Kevin, 26 November 2026).
                     if (karaoke) {
-                        Scanner.data.tracks.firstOrNull { it.id == Playing.currentId }?.let { CoverLyrics(it) }
+                        Scanner.data.tracks.firstOrNull { it.id == Playing.currentId }?.let { CoverLyrics(it) { PlayPrefs.lyricsOnCover = false; say("Karaoke off") } }
                     }
                 }
             }
@@ -4184,7 +4190,8 @@ object Ui {
             ) {
                 // A song's name on one line (Kevin, 16 December 2026, "on the same line"). An episode's or a chapter's keeps
                 // the lines it needs.
-                if (swipes) OneLineName(Playing.title)
+                if (singing) Unit
+                else if (swipes) OneLineName(Playing.title)
                 // A very long name gets smaller until it fits, rather than running out of its box and over the buttons
                 // below (Kevin, 9 December 2026, marked screenshot: "muddled").
                 else androidx.compose.foundation.text.BasicText(
@@ -4194,6 +4201,7 @@ object Ui {
                 )
                 // An episode: the show, the day it came out, and the episode's details (Kevin, 13 December 2026: "date?
                 // info?").
+                if (!singing) {
                 val epNow = if (Playing.isPodcast) Podcasts.find(Playing.currentId.removePrefix("pod:")) else null
                 if (epNow != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Words(listOf(Playing.artist, Podcasts.dateWords(epNow.published)).filter { it.isNotBlank() }.joinToString(" · "), 15, K.Soft, modifier = Modifier.weight(1f, fill = false))
@@ -4202,6 +4210,7 @@ object Ui {
                         contentAlignment = Alignment.Center,
                     ) { KueSettings.Icon(KueSettings.Icons.INFO, 20.dp, K.Accent, 2f) }
                 } else Words(Playing.artist, 15, K.Soft, centre = true)
+                }
                 if (Playing.problem.isNotEmpty()) Words(Playing.problem, 14, K.Accent, lines = 2, centre = true)
             }
                 },
@@ -4254,7 +4263,7 @@ object Ui {
             val soundOn = Sound.profile(Sound.kindOf(Playing.currentId)).let { it.eqOn || it.bass > 0 || it.surround > 0 || it.louder > 0 }
             // Books and episodes have no row here at all (Kevin, 13 December 2026, "very messy"): Cast went beside the
             // sound drop-down in the player kit, so the picture gets the room.
-            if (!(Playing.isBook || Playing.isPodcast)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            if (!(Playing.isBook || Playing.isPodcast || singing)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 val fav = Sync.isFavourite(Playing.currentId)
                 var adding by remember { mutableStateOf(false) }
                 if (adding) ListUi.AddBox("this song", listOf(Playing.currentId), onAdded = { say("Added to " + it) }) { adding = false }
@@ -4398,7 +4407,7 @@ object Ui {
                 }
             }
             // The player kit (Kevin's player mock-up, 13 December 2026); sleep goes round off, timers and end of song.
-            PlayerKit(
+            if (!singing) PlayerKit(
                 when {
                     Playing.sleepAtEnd -> "Song end"
                     Playing.sleepAt > 0 -> ((Playing.sleepAt - System.currentTimeMillis()) / 60_000 + 1).toString() + " min"
@@ -4464,7 +4473,7 @@ object Ui {
                     w == null || w.none -> Words("No words found for this song in the lyrics library.", 15, K.Soft, lines = 3)
                     w.instrumental && timed.isEmpty() && w.plain.isBlank() -> Words("This one has no words: it's an instrumental.", 15, K.Soft, lines = 2)
                     timed.isNotEmpty() -> {
-                        val now = Lyrics.lineAt(timed, position + 300)
+                        val now = Lyrics.lineNow(timed, position, Lyrics.shift(t.id))
                         val list = androidx.compose.foundation.lazy.rememberLazyListState()
                         LaunchedEffect(now) { if (now >= 0) runCatching { list.animateScrollToItem((now - 3).coerceAtLeast(0)) } }
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 40.dp)) {
@@ -4475,7 +4484,7 @@ object Ui {
                                     color = if (on) K.Accent else if (i < now) K.Soft.copy(alpha = 0.6f) else K.Ink,
                                     fontSize = if (on) 26.sp else 20.sp, fontFamily = K.Poppins,
                                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, lineHeight = if (on) 32.sp else 26.sp,
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { Playing.seekTo(line.at) }.padding(vertical = 4.dp, horizontal = 6.dp),
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { Playing.seekTo((line.at + Lyrics.shift(t.id)).coerceAtLeast(0)) }.padding(vertical = 4.dp, horizontal = 6.dp),
                                 )
                             }
                         }
@@ -4566,47 +4575,47 @@ object Ui {
      * moving up as the song plays. Words with no timings move down the cover with the song.
      */
     @Composable
-    private fun CoverLyrics(t: Track) {
+    private fun CoverLyrics(t: Track, onOff: () -> Unit) {
         val words by androidx.compose.runtime.produceState<Lyrics.Words?>(null, t.id) {
-            value = withContext(Dispatchers.IO) { runCatching { Lyrics.get(t.id, t.artist, t.title, t.album, t.durationMs / 1000) }.getOrNull() }
+            value = withContext(Dispatchers.IO) { runCatching { Lyrics.get(t.id, t.artist, t.title, t.album, t.durationMs / 1000) }.getOrNull() ?: Lyrics.Words() }
         }
         var position by remember { mutableLongStateOf(Playing.positionMs()) }
         LaunchedEffect(t.id) {
             while (true) {
                 position = Playing.positionMs()
-                delay(200)
+                delay(100)
             }
         }
         val w = words
-        // Said on the cover while the words are found, and when there are none, so it never just looks broken.
-        if (w == null || (w.timed.isEmpty() && w.plain.isBlank())) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                Text(
-                    if (w == null) "Finding the words…" else "No words found for this song",
-                    color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.6f)).padding(10.dp),
-                )
-            }
-            return
-        }
-        val timed = w.timed
-        // The cover almost black behind the words, the words bright (Kevin, 26 November 2026).
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.86f))) {
-          Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            if (timed.isNotEmpty()) {
-                val now = Lyrics.lineAt(timed, position + 300)
+        val timed = w?.timed.orEmpty()
+        val shift = remember(t.id, Sync.entries) { Lyrics.shift(t.id) }
+        // Fix timing: the words wait for a tap on the line being heard.
+        var fixing by remember(t.id) { mutableStateOf(false) }
+        // The cover almost black behind the words, the words bright (Kevin, 26 November 2026), darker still since 16
+        // December so they read easily.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.92f))) {
+          val tall = maxHeight
+          Box(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+            if (w == null || (timed.isEmpty() && w.plain.isBlank())) {
+                // Said while the words are found, and when there are none, so it never just looks broken.
+                Words(if (w == null) "Finding the words…" else "No words found for this song", 16, K.Ink, centre = true, modifier = Modifier.align(Alignment.Center))
+            } else if (timed.isNotEmpty()) {
+                val now = Lyrics.lineNow(timed, position, shift)
                 val list = androidx.compose.foundation.lazy.rememberLazyListState()
-                LaunchedEffect(now) { if (now >= 0) runCatching { list.animateScrollToItem((now - 2).coerceAtLeast(0)) } }
-                LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(top = 56.dp, bottom = 120.dp)) {
+                // The line being sung stays a third of the way down, with what comes next in view under it.
+                LaunchedEffect(now, fixing) { if (now >= 0 && !fixing) runCatching { list.animateScrollToItem(now, -(list.layoutInfo.viewportSize.height * 0.3f).toInt() + list.layoutInfo.beforeContentPadding) } }
+                LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(top = 64.dp, bottom = tall * 0.6f)) {
                     itemsIndexed(timed) { i, line ->
                         val on = i == now
+                        val text = noEmoji(line.words)
                         Text(
-                            noEmoji(line.words).ifBlank { "· · ·" },
-                            color = if (on) K.Accent else if (i < now) Color.White.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.9f),
-                            fontSize = if (on) 28.sp else 21.sp, fontFamily = K.Poppins, textAlign = TextAlign.Center,
-                            fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, lineHeight = if (on) 34.sp else 28.sp,
+                            text.ifBlank { "· · ·" },
+                            color = if (on) K.Accent else if (i < now && !fixing) Color.White.copy(alpha = 0.45f) else Color.White,
+                            fontSize = if (on) 32.sp else 24.sp, fontFamily = K.Poppins, textAlign = TextAlign.Center,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, lineHeight = if (on) 40.sp else 32.sp,
                             // The line being sung sharpens out of a blur as it comes up (motion library no. 63, 2 December 2026).
-                            modifier = Modifier.fillMaxWidth().then(if (on) with(Motion) { Modifier.sharpenIn(i, from = 0.4f) } else Modifier),
+                            modifier = Modifier.fillMaxWidth().then(if (on) with(Motion) { Modifier.sharpenIn(i, from = 0.4f) } else Modifier)
+                                .then(if (fixing && text.isNotBlank()) Modifier.clickable(onClickLabel = "This line is being sung now") { Lyrics.setShift(t.id, Lyrics.shiftFor(line.at, Playing.positionMs())) } else Modifier),
                         )
                     }
                 }
@@ -4614,8 +4623,8 @@ object Ui {
                 val scroll = androidx.compose.foundation.rememberScrollState()
                 val length = Playing.durationMs.coerceAtLeast(1L)
                 LaunchedEffect(position / 2000) { runCatching { scroll.animateScrollTo((scroll.maxValue * (position.toFloat() / length)).toInt()) } }
-                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 56.dp, bottom = 60.dp)) {
-                    Text(noEmoji(w.plain), color = Color.White, fontSize = 21.sp, fontFamily = K.Poppins, textAlign = TextAlign.Center, lineHeight = 30.sp, modifier = Modifier.fillMaxWidth())
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 64.dp, bottom = 60.dp)) {
+                    Text(noEmoji(w.plain), color = Color.White, fontSize = 24.sp, fontFamily = K.Poppins, textAlign = TextAlign.Center, lineHeight = 34.sp, modifier = Modifier.fillMaxWidth())
                 }
             }
           }
@@ -4624,14 +4633,32 @@ object Ui {
             // Dark right down past "Singer down", so a line of the song never runs through it (16 December 2026).
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(72.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 0.65f to Color.Black, 1f to Color.Transparent)))
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, dark))))
-            // Sing along (the singer turned down) belongs to karaoke, so it is here, not on a button of its own.
+            // Along the top: Fix timing, Sing along (the singer turned down, which belongs to karaoke) and the cross.
             var singAlong by remember { mutableStateOf(SingAlong.on) }
-            Row(
-                Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 16.dp).clip(RoundedCornerShape(50))
-                    .clickable(onClickLabel = "Turn the singer down") { singAlong = !singAlong; SingAlong.on = singAlong }.padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 6.dp, start = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val sign = @Composable { text: String, lit: Boolean, label: String, act: () -> Unit ->
+                    Text(
+                        text, color = if (lit) K.Accent else K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = label, onClick = act).padding(horizontal = 10.dp, vertical = 10.dp),
+                    )
+                }
+                if (timed.isNotEmpty()) sign("Fix timing", fixing, "Line the words up with the song") { fixing = !fixing }
+                Spacer(Modifier.weight(1f))
+                sign(if (singAlong) "Singer down: on" else "Singer down", singAlong, "Turn the singer down") { singAlong = !singAlong; SingAlong.on = singAlong }
+                KueSettings.CloseButton(look, "Karaoke off", onClick = onOff)
+            }
+            if (fixing && timed.isNotEmpty()) Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(K.Panel).padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(if (singAlong) "Singer down: on" else "Singer down", color = if (singAlong) K.Accent else K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = FontWeight.SemiBold)
+                Words("Tap the line you hear now", 16, K.Accent, bold = true, centre = true)
+                Words(Lyrics.shiftWords(shift) + ". Kept for this song.", 13, K.Soft, centre = true)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Button("Earlier", main = false, icon = KueSettings.Icons.MINUS) { Lyrics.setShift(t.id, shift - 500) }
+                    Button("Later", main = false, icon = KueSettings.Icons.PLUS) { Lyrics.setShift(t.id, shift + 500) }
+                    if (shift != 0L) Button("Reset", main = false) { Lyrics.setShift(t.id, 0) }
+                    Button("Done") { fixing = false }
+                }
             }
         }
     }
