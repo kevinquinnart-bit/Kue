@@ -49,7 +49,7 @@ import kotlinx.coroutines.withContext
 
 /** The playlist screens: the Playlists tab, a playlist, and the box for adding songs to one. */
 object ListUi {
-    /** "new" or "import", asked from the header's ⋯ menu; the Playlists tab acts on it. */
+    /** "new", "smart" or "import", asked from the header's ⋯ menu; the Playlists tab acts on it. */
     var asked by mutableStateOf<String?>(null)
 
     /** A playlist file being read in. */
@@ -78,8 +78,9 @@ object ListUi {
     fun Home(go: (Screen) -> Unit, layout: Views.Layout = Views.Layout.LIST) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
-        val lists = remember(Sync.entries) { Playlists.all() }
-        val smart = remember(Sync.entries) { SmartLists.all() }
+        val made = remember(Sync.entries) {
+            (Playlists.all().map { Made(it, null) } + SmartLists.all().map { Made(null, it) }).sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
+        }
         var naming by remember { mutableStateOf<String?>(null) }
         var note by remember { mutableStateOf("") }
         var choosing by remember { mutableStateOf(false) }
@@ -87,6 +88,7 @@ object ListUi {
         LaunchedEffect(asked) {
             when (asked) {
                 "new" -> naming = ""
+                "smart" -> go(Screen.SmartEdit(""))
                 "import" -> if (!busy) choosing = true
             }
             asked = null
@@ -166,37 +168,50 @@ object ListUi {
                     Ui.Words("Tap a mix to play it. Hold it to keep it as a playlist.", 13, K.Soft)
                 }
             }
-            // Smart playlists with rules (the spec's feature list, 8 December 2026).
-            item(span = full) { ExtrasUi.SmartRows(go) }
             if (note.isNotEmpty()) item(span = full) { Ui.Words(note, 15, K.Accent, lines = 4) }
-            // Not said under a smart playlist already made (Kevin, 16 December 2026: "Set?", an arrow from one to these words).
-            if (lists.isEmpty() && smart.isEmpty()) item(span = full) { Ui.Words("No playlists yet. Hold a song to add it to one, or tap + while one is playing.", 16, K.Soft, lines = 3) }
-            items(lists.size, key = { lists[it].id }) { n ->
-                val p = lists[n]
-                val songs = p.ids.size.toString() + if (p.ids.size == 1) " song" else " songs"
+            // The playlists made, each with its cover, and the ways to make one kept apart from them under a heading of
+            // their own: they were one list of rows that looked alike (Kevin, 16 December 2026: "the added playlists and
+            // create playlist functions should look and list differently"). Smart ones and the rest are one list, A to Z.
+            item(span = full) { KueSettings.GroupLabel("Your playlists", Ui.look) }
+            if (made.isEmpty()) item(span = full) { Ui.Words("No playlists yet. Hold a song to add it to one, or tap + while one is playing.", 15, K.Soft, lines = 3) }
+            items(made.size, key = { made[it].key }) { n ->
+                val m = made[n]
+                val open = { go(if (m.smart != null) Screen.SmartList(m.smart.id) else Screen.PlaylistPage(m.list!!.id)) }
+                // A smart playlist's songs are sorted out of the whole library, so its picture is found off the screen's thread.
+                val pic by androidx.compose.runtime.produceState<Any?>(null, m, Scanner.data, Podcasts.episodes, Books.books) {
+                    value = if (m.list != null) pictureOf(m.list) else withContext(Dispatchers.Default) { runCatching { SmartLists.picture(m.smart!!) }.getOrNull() }
+                }
                 if (layout == Views.Layout.COVERS) {
-                    Column(Modifier.clickable { go(Screen.PlaylistPage(p.id)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.clickable(onClickLabel = m.name, onClick = open), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(K.Panel), contentAlignment = Alignment.Center) {
-                            val pic = pictureOf(p)
                             if (pic != null) coil3.compose.AsyncImage(model = pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            else KueSettings.Icon(KueSettings.Icons.PLAYLIST, 40.dp, K.Soft, 2f)
+                            else Sign(Glyph.NOTE, 40.dp, K.Soft)
                         }
-                        Ui.Words(p.name, 15, bold = true)
-                        Ui.Words(songs, 13, K.Soft)
+                        Ui.Words(m.name, 15, bold = true, lines = 2)
+                        Ui.Words(m.below, 12, K.Soft, lines = 3)
                     }
                 } else Row(
-                    Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).clickable { go(Screen.PlaylistPage(p.id)) }.padding(14.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = m.name, onClick = open).padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val pic = pictureOf(p)
                     Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(K.Raised), contentAlignment = Alignment.Center) {
                         if (pic != null) coil3.compose.AsyncImage(model = pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         else Sign(Glyph.NOTE, 22.dp, K.Soft)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Ui.Words(p.name, 16, bold = true)
-                        Ui.Words(songs, 13, K.Soft)
+                        Ui.Words(m.name, 16, bold = true, lines = 2)
+                        Ui.Words(m.below, 12, K.Soft, lines = 2)
+                    }
+                    KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
+                }
+            }
+            item(span = full) {
+                Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    KueSettings.GroupLabel("Make a playlist", Ui.look)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MakeOne("New playlist", "You pick the songs", Modifier.weight(1f)) { naming = "" }
+                        MakeOne("Smart playlist", "Fills itself by your rules", Modifier.weight(1f)) { go(Screen.SmartEdit("")) }
                     }
                 }
             }
@@ -287,6 +302,26 @@ object ListUi {
                 }
             }
         } }
+    }
+
+    /** A playlist made, smart or not, as the Playlists page lists it. */
+    private class Made(val list: Playlists.Playlist?, val smart: SmartLists.List?) {
+        val key = if (list != null) "list:" + list.id else "smart:" + smart!!.id
+        val name = list?.name ?: smart!!.name.ifBlank { "Smart playlist" }
+        val below = if (list != null) list.ids.size.toString() + (if (list.ids.size == 1) " song" else " songs") else SmartLists.words(smart!!)
+    }
+
+    /** A way to make a playlist: a plus and yellow words with no picture, arrow or box, so it isn't taken for a playlist. */
+    @Composable
+    private fun MakeOne(words: String, below: String, modifier: Modifier, onClick: () -> Unit) {
+        Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = words, onClick = onClick).padding(vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                KueSettings.Icon(KueSettings.Icons.PLUS, 18.dp, K.Accent, 2.4f)
+                Spacer(Modifier.width(6.dp))
+                Ui.Words(words, 15, K.Accent, bold = true)
+            }
+            Ui.Words(below, 12, K.Soft, lines = 2)
+        }
     }
 
     @Composable
