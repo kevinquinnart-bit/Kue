@@ -873,14 +873,6 @@ private fun App() {
         Modifier.fillMaxSize().background(Looks.backdrop).then(if (playing == null) Modifier.safeDrawingPadding() else Modifier)
             // With a reminder up, OK watches it and Back puts it away, before anything underneath sees those keys.
             .onPreviewKeyEvent { e ->
-                // With the update card up on a TV: OK updates, Back is Not now.
-                if (Updates.offer != null && onMain[0] && Reminders.showing == null && !Aerial.offering && !phoneHere) {
-                    when (e.key) {
-                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (e.type == KeyEventType.KeyUp) updateTap[0]?.invoke(); return@onPreviewKeyEvent true }
-                        Key.Back -> { if (e.type == KeyEventType.KeyUp) putOffUpdate(); return@onPreviewKeyEvent true }
-                        else -> {}
-                    }
-                }
                 // With the aerial offered, OK watches it and Back puts the offer away.
                 if (Aerial.offering) return@onPreviewKeyEvent when (e.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (e.type == KeyEventType.KeyUp) watchAerial(); true }
@@ -1032,6 +1024,8 @@ private fun App() {
             categoriesOpen && whole != null -> CategoriesScreen(whole, onDone = { categoriesOpen = false })
             problem != null -> ProblemScreen(problem.orEmpty(), onRetry = { reload++ }, onEdit = { editing = true })
             lib == null -> LoadingScreen(onReport = { reportOpen = true })
+            // On a TV, a newer version found on opening has its own page, as before; the phone has the Kue card instead.
+            Updates.offer != null && !phoneHere -> UpdateOfferScreen(Updates.offer!!, onLater = putOffUpdate)
             else -> androidx.compose.runtime.key(profileId) { onMain[0] = true; MainScreen(
                 extras = SettingsExtras(
                     switchProvider = { next ->
@@ -1085,7 +1079,7 @@ private fun App() {
         if (reminder != null) ReminderPopUp(reminder, onWatch = watchReminded, onClose = { Reminders.showing = null }, Modifier.align(Alignment.TopCenter))
         if (Aerial.offering) AerialPopUp(onWatch = watchAerial, onClose = { Aerial.offering = false }, Modifier.align(Alignment.TopCenter))
         // A newer KueTV: the same card as every Kue app, over the main screen at the top (Kevin, 16 December 2026).
-        Updates.offer?.let { o -> if (onMain[0] && reminder == null && !Aerial.offering) UpdateOfferCard(o, updateTap, putOffUpdate, Modifier.align(Alignment.TopCenter)) }
+        Updates.offer?.let { o -> if (phoneHere && onMain[0] && reminder == null && !Aerial.offering) UpdateOfferCard(o, updateTap, putOffUpdate, Modifier.align(Alignment.TopCenter)) }
     }
 }
 
@@ -7189,6 +7183,28 @@ private fun Modifier.pingRing(): Modifier = composed {
     }
 }
 
+/** On a TV: shown on opening when a newer version is on the download (Kevin, 16 December 2026: the TV stays as it was). */
+@Composable
+private fun UpdateOfferScreen(latest: Updates.Latest, onLater: () -> Unit) {
+    val phone = LocalPhone.current
+    BackHandler { onLater() }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        if (!phone) runCatching { first.requestFocus() }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (phone) 12.dp else 220.dp, vertical = if (phone) 12.dp else 40.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("A newer KueTV is ready", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
+        Note("You have version " + BuildConfig.VERSION_NAME + ". Version " + latest.name + " is on the download.")
+        Spacer(Modifier.height(8.dp))
+        UpdateNow(latest, Modifier.focusRequester(first))
+        FocusRow("Not now", onLater, look = Look.OTHER)
+    }
+}
+
 /** Settings › About: the version, and checking for a newer one by hand. */
 @Composable
 private fun AboutScreen(onDone: () -> Unit) {
@@ -7254,7 +7270,8 @@ private fun UpdateNow(latest: Updates.Latest, modifier: Modifier = Modifier) {
             u.downloaded -> "Install version " + latest.name + " now"
             else -> "Update now to version " + latest.name
         },
-        u.go, modifier, look = Look.MAIN,
+        // The ring growing out of it, as in KueSounds (Kevin, 16 December 2026: "the blinking update as in sounds").
+        u.go, if (LocalPhone.current && !u.busy) modifier.pingRing() else modifier, look = Look.MAIN,
     )
     u.said?.let { Note(it) }
 }
