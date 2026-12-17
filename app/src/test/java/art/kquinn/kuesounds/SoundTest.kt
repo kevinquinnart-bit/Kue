@@ -98,4 +98,36 @@ class SoundTest {
         assertEquals("Flat. There's no special setting for Soundtrack.", Sound.whyWords(adaptive, film, d))
         assertEquals("Your own setting. There's no special setting for Soundtrack.", Sound.whyWords(adaptive.copy(preset = Sound.OWN), film, d))
     }
+
+    // Kevin's marked picture, 17 December 2026: "Flat. There's no special setting for Christmas."
+    @Test fun aChristmasSongIsNeverLeftFlat() {
+        val dream = song("dream", "Freiheit", "Christmas").copy(title = "Keeping the Dream Alive")
+        val d = LibraryData(tracks = listOf(dream, song("a", "U2", "Rock")))
+        assertEquals("Pop, the nearest for Christmas", Sound.whyWords(adaptive, dream, d))
+        assertEquals("Pop", Sound.presets[Sound.presetFor(dream, d)!!].name)
+        assertTrue(Sound.needsStyle(dream, d))
+        // Its style looked up wins over the nearest, and the library's own word over both.
+        assertEquals("Rock, as this song is Alternative", Sound.whyWords(adaptive, dream, d, "Alternative"))
+        assertEquals("Rock", Sound.presets[Sound.presetFor(dream, d, "Alternative")!!].name)
+        val u2 = dream.copy(id = "u2", artist = "U2")
+        assertEquals("Rock, as for other U2 songs", Sound.whyWords(adaptive, u2, LibraryData(tracks = d.tracks + u2), "Pop"))
+        assertFalse(Sound.needsStyle(u2, LibraryData(tracks = d.tracks + u2)))
+    }
+
+    /** Every genre family has a setting, but for a soundtrack and Other, which say nothing and are looked up. */
+    @Test fun everyFamilyHasASetting() {
+        val none = Library.FAMILIES.filter { g -> song("x", "Nobody Else", g).let { Sound.presetFor(it, LibraryData(tracks = listOf(it))) } == null }
+        assertEquals(listOf(Library.SOUNDTRACK, Library.OTHER), none)
+    }
+
+    @Test fun theStyleIsTheCommonestThatHasASetting() {
+        fun one(who: String, song: String, genre: String) = "{\"artistName\":\"$who\",\"trackName\":\"$song\",\"primaryGenreName\":\"$genre\"}"
+        val dream = "Keeping the Dream Alive"
+        val json = "{\"results\":[" + listOf(one("Freiheit", dream, "Christmas"), one("Münchener Freiheit", dream, "Pop"), one("Münchener Freiheit", "$dream (Remastered)", "Pop"),
+            one("Freiheit", dream, "Rock"), one("Karaoke Stars", dream, "Dance"), one("Karaoke Stars", dream, "Dance"), one("Karaoke Stars", dream, "Dance")).joinToString(",") + "]}"
+        assertEquals("Pop", Covers.parseStyle(json, "Freiheit", dream))
+        assertNull(Covers.parseStyle(json, "Wizzard", dream))
+        assertNull(Covers.parseStyle("{\"results\":[" + one("Freiheit", dream, "Holiday") + "]}", "Freiheit", dream))
+        assertNull(Covers.parseStyle(null, "Freiheit", dream))
+    }
 }

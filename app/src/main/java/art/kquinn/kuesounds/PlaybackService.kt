@@ -274,6 +274,13 @@ class PlaybackService : MediaLibraryService() {
                 Sound.following = if (t == null || chosen === p && genre.isBlank()) "Finding this song's genre" else Sound.whyWords(p, t, Scanner.data)
                 if (chosen !== p) Sound.followingPreset = chosen.preset
                 p = chosen
+                // A genre that doesn't say how the song sounds ("Christmas", "Soundtrack"): its style looked up once and
+                // kept, and the sound changed as soon as it is known (Kevin, 17 December 2026). Its genre stays as it is.
+                if (t != null && genre.isNotBlank() && Sound.needsStyle(t, Scanner.data) && asked.add("style:" + t.id)) scope.launch {
+                    val style = withContext(Dispatchers.IO) { runCatching { Covers.style(t.artist, t.title) }.getOrNull() }
+                    Scanner.note("style for the sound of " + t.artist + " / " + t.title + " (" + genre + "): " + (style ?: "not found"))
+                    if (style != null) Sound.keepStyle(t.id, style)
+                }
                 // Kind not known yet: asked now, kept with the song, and the sound changed as soon as it is known.
                 if (t != null && genre.isBlank() && asked.add(t.id)) scope.launch {
                     val found = withContext(Dispatchers.IO) { runCatching { Covers.genre(t.artist, t.title) }.getOrNull() }

@@ -145,7 +145,28 @@ object Sound {
      */
     fun presetFor(t: Track): Int? = presetFor(t, Scanner.data)
 
-    internal fun presetFor(t: Track, d: LibraryData): Int? = byGenre(t, d) ?: byArtist(t, d) ?: byRemix(t)
+    internal fun presetFor(t: Track, d: LibraryData, style: String? = styleOf(t.id)): Int? =
+        byGenre(t, d) ?: byArtist(t, d) ?: byRemix(t) ?: style?.let { presetFor(it) } ?: nearest(t, d)
+
+    /**
+     * The nearest setting for a kind that says when or for whom a song is, not how it sounds (Kevin, 17 December 2026,
+     * circled on "Keeping the Dream Alive": "Flat. There's no special setting for Christmas"). Used until the song's own
+     * style has been looked up, or when nobody knows it. A soundtrack can be an orchestra or a pop song, so it has none.
+     */
+    private val near = mapOf(Library.CHRISTMAS to "Pop", Library.EASY to "Vocal", Library.RELIGIOUS to "Vocal", Library.KIDS to "Vocal", Library.WORLD to "Acoustic")
+    private fun nearest(t: Track, d: LibraryData): Int? = near[Library.shownGenre(t, d)]?.let { named(it) }?.takeIf { it >= 0 }
+
+    private fun styleKey(id: String) = "style.$id"
+    /** How a song sounds, as looked up for its setting only: the genre shown for it and in its file stays as it is. */
+    fun styleOf(id: String): String? = if (!::app.isInitialized || id.isEmpty()) null else prefs().getString(styleKey(id), null)
+    fun keepStyle(id: String, style: String) {
+        prefs().edit().putString(styleKey(id), style).apply()
+        changes++
+        onChange?.invoke()
+    }
+
+    /** Whether nothing in the library says how [t] sounds, so it is worth looking up. */
+    fun needsStyle(t: Track, d: LibraryData): Boolean = styleOf(t.id) == null && byGenre(t, d) == null && byArtist(t, d) == null && byRemix(t) == null
 
     /**
      * A remix with nothing else to go by has the dance setting: "Never Enough (Bright Light Bright Light Remix)" on "The
@@ -171,11 +192,13 @@ object Sound {
     }
 
     /** What is playing on Adaptive and why, for under Follow the genre: [p] as set for all music, [t] the song. */
-    internal fun whyWords(p: Profile, t: Track, d: LibraryData): String {
+    internal fun whyWords(p: Profile, t: Track, d: LibraryData, style: String? = styleOf(t.id)): String {
         val genre = Library.genreOf(t, d).ifBlank { Library.shownGenre(t, d) }
         byGenre(t, d)?.let { return presets[it].name + ", for " + genre }
         byArtist(t, d)?.let { return presets[it].name + ", as for other " + t.artist + " songs" }
         byRemix(t)?.let { return presets[it].name + ", as it's a remix" }
+        style?.let { s -> presetFor(s)?.let { return presets[it].name + ", as this song is " + s } }
+        nearest(t, d)?.let { return presets[it].name + ", the nearest for " + genre }
         val now = if (p.parametric || p.preset == OWN) "Your own setting" else presets[p.preset].name
         return now + if (genre.isBlank()) ". This song's genre isn't known." else ". There's no special setting for $genre."
     }

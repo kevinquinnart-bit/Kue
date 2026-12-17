@@ -317,6 +317,37 @@ object Covers {
                 .firstOrNull { same(it.get("trackName")?.asString.orEmpty(), name) && sameArtist(it.get("artistName")?.asString.orEmpty(), artist) }
                 ?.get("primaryGenreName")?.asString?.takeIf { it.isNotBlank() && it != "Music" }
         }.getOrNull()?.let { return it }
+        return deezerGenre(artist, name)
+    }
+
+    /**
+     * How a song sounds, for its equaliser setting when its own genre only says when it's played ("Christmas") or where
+     * it's from ("Soundtrack"): the style most of the shop's copies of it have, leaving out any with no setting. Null when
+     * nobody says. Off the main thread.
+     */
+    fun style(artist: String, title: String): String? {
+        if (title.isBlank() || artist.isBlank() || artist == Library.UNKNOWN_ARTIST) return null
+        val name = Library.withoutBrackets(title)
+        fun apple(words: String, limit: String) = get("https://itunes.apple.com/search".toHttpUrl().newBuilder().addQueryParameter("term", words).addQueryParameter("entity", "song").addQueryParameter("limit", limit).addQueryParameter("country", "GB").build())
+        parseStyle(apple(searchName(artist) + " " + name, "25"), artist, name)?.let { return it }
+        // The artist's other songs say it as well: theirs on the shop, not only the ones in the library.
+        parseStyle(apple(searchName(artist), "50"), artist, null)?.let { return it }
+        return deezerGenre(artist, name)?.takeIf { Sound.presetFor(it) != null }
+    }
+
+    /** The commonest style with a setting among the songs in [json] by [artist], called [title] when one is given. */
+    internal fun parseStyle(json: String?, artist: String, title: String?): String? = runCatching {
+        fun words(a: String) = Catalogue.compact(a)
+        JsonParser.parseString(json ?: "").asJsonObject.getAsJsonArray("results").map { it.asJsonObject }.filter { o ->
+            val who = o.get("artistName")?.asString.orEmpty()
+            val named = title != null && same(o.get("trackName")?.asString.orEmpty(), title)
+            // The same song under a band's longer or shorter name: "Freiheit" abroad, "Münchener Freiheit" at home.
+            (title == null || named) && (sameArtist(who, artist) || named && who.split(' ').any { words(it).length >= 5 && words(it) == words(artist) })
+        }.mapNotNull { it.get("primaryGenreName")?.asString }.filter { Sound.presetFor(it) != null }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+    }.getOrNull()
+
+    private fun deezerGenre(artist: String, name: String): String? {
         val deezer = get("https://api.deezer.com/search".toHttpUrl().newBuilder().addQueryParameter("q", searchName(artist) + " " + name).addQueryParameter("limit", "10").build())
         val albumId = runCatching {
             JsonParser.parseString(deezer ?: "").asJsonObject.getAsJsonArray("data").map { it.asJsonObject }
