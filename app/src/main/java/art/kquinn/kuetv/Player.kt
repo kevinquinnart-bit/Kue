@@ -306,6 +306,15 @@ fun PlayerScreen(
     // Why the version was changed for the user, shown with the channel's name for a few seconds.
     var moved by remember { mutableStateOf<String?>(null) }
     var stopped by remember { mutableStateOf(false) }
+    // A film or episode none of whose streams would play: said briefly, then back to where it was chosen (Kevin,
+    // 17 December 2026: "all 8 tried and not working, so exit to previous screen").
+    var givenUp by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(givenUp) {
+        val said = givenUp ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(2500)
+        android.widget.Toast.makeText(context, said, android.widget.Toast.LENGTH_LONG).show()
+        onClose()
+    }
     val stops = remember { ArrayList<Long>() }
     val hasPlayed = remember { booleanArrayOf(false) }
     // What the add-ons gave for each film or episode asked about so far, with the provider's copy at the end.
@@ -702,14 +711,18 @@ fun PlayerScreen(
                     when {
                         now?.subtitle != null && withoutSubtitles.add(now.url) -> reload += 1
                         stream < versions.size - 1 -> change(stream + 1, nextStream(versions, stream + 1))
-                        else -> note = "This isn't playing right now."
+                        else -> {
+                            note = "None of the " + versions.size + " streams would play. Going back."
+                            givenUp = "None of the " + versions.size + " streams for " + items.getOrNull(index)?.name.orEmpty() + " would play."
+                        }
                     }
                     return
                 }
                 tries += 1
                 if (tries >= maxOf(MAX_TRIES, versions.size * 2)) {
                     if (!(live && toOwnApp("This channel isn't playing here."))) {
-                        note = if (live) "This channel isn't playing right now." else "This movie isn't playing right now."
+                        note = if (live) "This channel isn't playing right now." else "This movie isn't playing right now. Going back."
+                        if (!live) givenUp = items.getOrNull(index)?.name.orEmpty() + " isn't playing right now."
                     }
                 } else if (live && versions.size > 1 && tries % 2 == 0) {
                     // Two failures in a row on this version: try the next one, going round to the first after the last.

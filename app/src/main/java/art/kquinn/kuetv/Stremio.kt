@@ -214,7 +214,7 @@ object Stremio : AddOnAccount {
             removed += here.name
         }
         prefs(context).edit().putStringSet("brought", now).apply()
-        Report.note("Stremio", "brought in: " + added.size + " added, " + had.size + " already here, " + removed.size + " removed as gone from Stremio, " + skipped.size + " left out")
+        Report.note("Stremio", "brought in: " + added.size + " added, " + had.size + " already here, " + removed.size + " removed as gone from Stremio, " + skipped.size + " left out" + if (skipped.isEmpty()) "" else ": " + skipped.joinToString("; "))
         return Brought(added, had, skipped, removed)
     }
 

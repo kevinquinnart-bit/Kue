@@ -164,6 +164,11 @@ object UiLang {
 }
 
 /** The app's Text, with its words in the chosen language. Used in place of Material's Text in the screens. */
+/** "S1 E1" is never split over two lines (Kevin, 17 December 2026): the space inside it doesn't break. */
+private val episodeMark = Regex("(?<![A-Za-z0-9])(S\\d{1,3}) (E\\d{1,4})(?![0-9])")
+
+fun keepEpisodeTogether(text: String): String = if (!text.contains(" E")) text else episodeMark.replace(text, "$1\u00A0$2")
+
 @Composable
 fun TrText(
     text: String,
@@ -185,7 +190,7 @@ fun TrText(
     style: TextStyle = LocalTextStyle.current,
 ) {
     // Read here, so every line changes when the language does.
-    val shown = if (UiLang.code == "en") text else UiLang.tr(text)
+    val shown = keepEpisodeTogether(if (UiLang.code == "en") text else UiLang.tr(text))
     // On a phone nothing is cut short with "…" (Kevin, 26 November 2026: nothing truncated at the normal text size, in
     // every Kue phone app); the words take the lines they need. The TV keeps its line limits: its rows are fixed sizes.
     val phone = LocalPhone.current

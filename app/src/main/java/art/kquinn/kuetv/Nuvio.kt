@@ -266,7 +266,7 @@ object Nuvio : AddOnAccount {
             removed += here.name
         }
         prefs(context).edit().putStringSet("brought", now).apply()
-        Report.note("Nuvio", "brought in: " + added.size + " added, " + had.size + " already here, " + removed.size + " removed as gone from Nuvio, " + skipped.size + " left out")
+        Report.note("Nuvio", "brought in: " + added.size + " added, " + had.size + " already here, " + removed.size + " removed as gone from Nuvio, " + skipped.size + " left out" + if (skipped.isEmpty()) "" else ": " + skipped.joinToString("; "))
         return Stremio.Brought(added, had, skipped, removed)
     }
 }

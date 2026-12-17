@@ -370,7 +370,8 @@ object AddOns {
             val subtitleAnswers = addOns.filter { it.subtitles }.map { a ->
                 pool.submit(Callable { fetch(a.base + "/subtitles/" + type + "/" + asked + ".json")?.list("subtitles").orEmpty() })
             }
-            val rows = answers.flatMap { runCatching { it.get(15, TimeUnit.SECONDS) }.getOrDefault(emptyList()) }.mapNotNull { runCatching { it.asJsonObject }.getOrNull() }
+            val each = answers.map { a -> runCatching { a.get(15, TimeUnit.SECONDS) }.getOrNull() }
+            val rows = each.flatMap { it.orEmpty() }.mapNotNull { runCatching { it.asJsonObject }.getOrNull() }
             val spare = subtitleAnswers.asSequence().flatMap { runCatching { it.get(15, TimeUnit.SECONDS) }.getOrDefault(emptyList()).asSequence() }
                 .mapNotNull { runCatching { it.asJsonObject }.getOrNull() }.firstOrNull { Langs.matches(lang, it.text("lang")) }?.text("url")?.takeIf { it.startsWith("http") }
             val ownSub: (JsonObject) -> String? = { row ->
@@ -393,9 +394,28 @@ object AddOns {
                 else magnet(row.text("infoHash"), row.list("sources").map { runCatching { it.asString }.getOrDefault("") }, row.text("fileIdx").toIntOrNull(), season, episode)
             }
             val playable = rows.filter { web(it) || it.text("infoHash").isNotBlank() }
+            // What each add-on gave, in the Report, so one whose streams never show can be seen (Kevin, 17 December 2026).
+            Report.note("Add-ons", "asked for " + asked + ": " + givers.indices.joinToString(", ") { i ->
+                val got = each[i]?.mapNotNull { runCatching { it.asJsonObject }.getOrNull() }
+                givers[i].name + " " + when {
+                    got == null -> "didn't answer"
+                    got.isEmpty() -> "none"
+                    else -> got.size.toString() + " (" + got.count { web(it) } + " web, " + got.count { !web(it) && it.text("infoHash").isNotBlank() } + " torrents)" +
+                        if (got.size == 1) " \"" + Report.clean(got[0].text("title").ifBlank { got[0].text("description") }).take(60) + "\"" else ""
+                }
+            })
+            // Web streams first, then torrents: a web one starts at once, and torrents can fail where web ones play
+            // (Kevin, 17 December 2026: the same episode played in Nuvio from PenguPlay's web streams while KueTV only
+            // tried eight torrents). Ones in another language only, or filmed in a cinema, go after both. Up to
+            // [MOST] of each kind, so torrents never crowd out the web streams.
+            val group: (JsonObject) -> Int = { row -> (if (score(words(row)) > -300) 0 else 2) + if (web(row)) 0 else 1 }
+            val kept = IntArray(2)
             val ranked = playable.withIndex()
-                .sortedWith(compareByDescending<IndexedValue<JsonObject>> { score(words(it.value)) + subScore(it.value) + if (web(it.value)) 0 else torrentScore(words(it.value)) }.thenBy { it.index })
-                .distinctBy { address(it.value) }.take(MOST).map { (_, row) ->
+                .sortedWith(compareBy<IndexedValue<JsonObject>> { group(it.value) }
+                    .thenByDescending { score(words(it.value)) + subScore(it.value) + if (web(it.value)) 0 else torrentScore(words(it.value)) }.thenBy { it.index })
+                .distinctBy { address(it.value) }
+                .filter { val k = if (web(it.value)) 0 else 1; kept[k]++ < MOST }
+                .map { (_, row) ->
                     val own = ownSub(row)
                     val headers = row.inner("behaviorHints")?.inner("proxyHeaders")?.inner("request")?.entrySet()
                         ?.filter { it.value.isJsonPrimitive }?.associate { it.key to it.value.asString }.orEmpty()
