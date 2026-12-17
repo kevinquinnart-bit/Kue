@@ -3605,6 +3605,16 @@ private fun Categories(
     }
 }
 
+/** A search result's poster, small, beside its name; looked up by name when the place it came from gave none. */
+@Composable
+private fun SearchPoster(poster: String, name: String, kind: String) {
+    val picture = if (poster.isNotBlank()) poster
+    else produceState("", name, kind) { value = withContext(Dispatchers.IO) { runCatching { PosterLookup.poster(kind, name) }.getOrDefault("") } }.value
+    Box(Modifier.size(width = 52.dp, height = 78.dp).clip(RoundedCornerShape(6.dp)).background(Looks.faint), contentAlignment = Alignment.Center) {
+        if (picture.isNotBlank()) AsyncImage(model = picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    }
+}
+
 @Composable
 private fun Logo(url: String) {
     Box(Modifier.size(width = 64.dp, height = 40.dp).clip(RoundedCornerShape(6.dp)).background(Looks.faint), contentAlignment = Alignment.Center) {
@@ -4713,13 +4723,22 @@ private fun Pane.SearchPane(
                     itemsIndexed(hits, key = { _, e -> heading + ":" + e.key }) { _, e ->
                         val h = e.value
                         val resumeHere = h.resumeKey
+                        val places = h.places.joinToString(" · ") { it.first.substringBefore(" · ") } + if (h.places.size > 1) " · OK to choose" else ""
+                        // Each result with its poster, and on a phone what it is too (Kevin, 17 December 2026: "bring up
+                        // posters and info for search results"). The TV shows the rest beside the list.
+                        val about = h.info.about
+                        val info = if (!LocalPhone.current) "" else listOf(
+                            about.line.ifBlank { h.year },
+                            about.plot.trim().let { if (it.length > 140) it.take(140).substringBeforeLast(' ') + "…" else it },
+                        ).filter { it.isNotBlank() }.joinToString("\n")
                         FocusRow(
                             (if (h.favourite) "★ " else "") + h.title + if (h.year.isBlank()) "" else " (" + h.year + ")",
                             { if (h.places.size == 1) h.places[0].second() else menu = h.title to h.places.toList() },
                             if (resumeHere != null && resumeHere == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
                             onFocus = { state.searchInfo = h.info },
                             onHold = h.hold?.let { list -> { menu = h.title to list } },
-                            below = h.places.joinToString(" · ") { it.first.substringBefore(" · ") } + if (h.places.size > 1) " · OK to choose" else "",
+                            leading = { SearchPoster(h.info.poster, h.title, if (heading == "Movies") "movie" else "series") },
+                            below = if (info.isEmpty()) places else info + "\n" + places,
                         )
                     }
                 }
