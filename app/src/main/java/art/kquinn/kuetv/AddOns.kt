@@ -408,7 +408,7 @@ object AddOns {
             // (Kevin, 17 December 2026: the same episode played in Nuvio from PenguPlay's web streams while KueTV only
             // tried eight torrents). Ones in another language only, or filmed in a cinema, go after both. Up to
             // [MOST] of each kind, so torrents never crowd out the web streams.
-            val group: (JsonObject) -> Int = { row -> (if (score(words(row)) > -300) 0 else 2) + if (web(row)) 0 else 1 }
+            val group: (JsonObject) -> Int = { row -> (if (score(words(row)) > -150) 0 else 2) + if (web(row)) 0 else 1 }
             val kept = IntArray(2)
             val ranked = playable.withIndex()
                 .sortedWith(compareBy<IndexedValue<JsonObject>> { group(it.value) }
