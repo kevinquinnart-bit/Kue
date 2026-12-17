@@ -7168,7 +7168,7 @@ private fun UpdateOfferCard(latest: Updates.Latest, tap: Array<(() -> Unit)?>, o
     SideEffect { tap[0] = u.go }
     Row(
         modifier.padding(top = if (phone) 12.dp else 28.dp, start = 12.dp, end = 12.dp).widthIn(max = 720.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp)).background(Looks.panel.copy(alpha = 0.97f)).padding(12.dp),
+            .clip(RoundedCornerShape(14.dp)).background(Looks.panel.copy(alpha = 1f)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -7178,11 +7178,13 @@ private fun UpdateOfferCard(latest: Updates.Latest, tap: Array<(() -> Unit)?>, o
         )
         if (!u.busy) {
             Spacer(Modifier.width(10.dp))
+            // As KueSounds' Update: yellow words in bold, no filled box, the ring growing out of it (Kevin, 17 December 2026:
+            // "different from others, app spec").
             Box(
-                Modifier.pingRing().height(44.dp).clip(RoundedCornerShape(22.dp)).background(Accent)
-                    .clickable(onClickLabel = "Update", onClick = u.go).padding(horizontal = 20.dp),
+                Modifier.pingRing().height(44.dp).clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = "Update", onClick = u.go).padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("Update", color = Color.Black, fontSize = if (phone) 16.sp else 18.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("Update", color = Accent, fontSize = if (phone) 16.sp else 18.sp, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.width(8.dp))
             Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Not now", onClick = onLater),
