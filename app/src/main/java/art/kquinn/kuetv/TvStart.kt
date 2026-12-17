@@ -30,11 +30,11 @@ object TvStart {
         "4. If the TV asks whether to allow this phone: tick Always allow, then OK. It only asks the first time.",
     )
 
-    /** The steps shown on the TV, in Settings › Opens with the TV. */
+    /** The steps shown on the TV, in Settings › Opens with the TV: done on the TV itself, no phone needed (17 December 2026). */
     fun stepsOnTv(fire: Boolean): List<String> = listOf(
         "1. Turn on " + (if (fire) "ADB debugging" else "USB debugging") + ": Open Developer options below. " + revealDeveloper(fire),
-        "2. On your phone: KueTV › Settings › Make the TV open KueTV › Start.",
-        "3. If this TV asks whether to allow the phone: tick Always allow, then OK. It only asks the first time.",
+        "2. Come back here and press Switch on.",
+        "3. When the TV asks whether to allow it: tick Always allow, then OK.",
     )
 
     /** How to make Developer options show, when the TV hides them. */
@@ -58,13 +58,24 @@ object TvStart {
         val mine = PhoneSetup.localAddress() ?: return "Your phone isn't on Wi-Fi."
         say("Finding the TV…")
         val tv = TvRemote.findTv(context, mine) ?: return "No TV found. Open KueTV on the TV, then try again."
+        return switchOn(context, tv, say)
+    }
+
+    /** On the TV itself: the TV's own debugging, reached from inside the TV, does the same as the phone would. Off the screen's thread. */
+    fun onTv(context: Context, say: (String) -> Unit): String {
+        say("Asking the TV…")
+        val outcome = switchOn(context, "127.0.0.1", say)
+        return if (Launcher.isHome(context)) "Done. KueTV now opens when the TV comes on and on the Home button." else outcome
+    }
+
+    private fun switchOn(context: Context, tv: String, say: (String) -> Unit): String {
         val dir = File(context.filesDir, "tv-key").apply { mkdirs() }
         val private = File(dir, "adbkey")
         val public = File(dir, "adbkey.pub")
         if (!private.exists() || !public.exists()) runCatching { dadb.AdbKeyPair.generate(private, public) }
             .onFailure { Report.note("TV start", "couldn't make the phone's key: " + it.message); return "The phone couldn't get ready. Try again." }
         val keys = runCatching { dadb.AdbKeyPair.read(private, public) }.getOrElse { return "The phone couldn't get ready. Try again." }
-        say("If the TV asks whether to allow this phone: tick \"Always allow\", then OK.")
+        say(if (tv == "127.0.0.1") "On the TV: tick \"Always allow\", then OK." else "If the TV asks whether to allow this phone: tick \"Always allow\", then OK.")
         val pool = Executors.newSingleThreadExecutor()
         val job = pool.submit<Boolean> {
             dadb.Dadb.create(tv, ADB_PORT, keys).use { d ->
@@ -87,9 +98,10 @@ object TvStart {
         } catch (e: Exception) {
             val why = (e.cause ?: e).let { it.javaClass.simpleName + ": " + it.message }
             Report.note("TV start", "couldn't reach the TV's ADB debugging: $why")
-            "The TV said no. Check step 1 (ADB debugging on), then press Start again."
+            "The TV said no. Check step 1 (" + (if (isFire(context)) "ADB" else "USB") + " debugging on), then press " + (if (tv == "127.0.0.1") "Switch on" else "Start") + " again."
         } finally {
             pool.shutdownNow()
         }
     }
+
 }

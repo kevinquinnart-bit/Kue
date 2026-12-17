@@ -2717,7 +2717,24 @@ private fun MainScreen(
                                 for (line in TvStart.stepsOnTv(isFire(context))) Note(line)
                                 FocusRow("Open Developer options", {
                                     if (!Launcher.openTvSettings(context, developer = true)) kueToast(context, TvStart.revealDeveloper(isFire(context)))
+                                }, look = Look.OTHER)
+                                // Switched on from the TV itself (Kevin, 17 December 2026: it sent him to the phone).
+                                var switching by remember { mutableStateOf("") }
+                                var switched by remember { mutableStateOf("") }
+                                val tvScope = rememberCoroutineScope()
+                                FocusRow(switching.ifEmpty { "Switch on" }, {
+                                    if (switching.isEmpty()) {
+                                        switching = "Asking the TV…"
+                                        switched = ""
+                                        tvScope.launch {
+                                            switched = withContext(Dispatchers.IO) { TvStart.onTv(context) { step -> tvScope.launch { switching = step } } }
+                                            switching = ""
+                                            homeOn = Launcher.isHome(context)
+                                        }
+                                    }
                                 }, look = Look.MAIN)
+                                if (switched.isNotEmpty()) Note(switched)
+                                Note("Or from your phone: KueTV › Settings › Make the TV open KueTV › Start.")
                             }
                         }
                         // Search all settings (Kevin, 25 November 2026): type a word, and every setting it is in is listed with
