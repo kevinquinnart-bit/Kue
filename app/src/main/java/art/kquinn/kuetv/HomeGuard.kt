@@ -33,6 +33,21 @@ class HomeGuard : AccessibilityService() {
     private val retry = Runnable { retryHome() }
     private val uncover = Runnable { cover?.visibility = View.GONE }
 
+    /**
+     * The TV's own home screen when it isn't a Fire TV (Google TV, Android TV): each app that answers the Home button,
+     * other than KueTV and Amazon's, with the screen it opens. Read from the TV itself (version 2, 17 December 2026:
+     * on Kevin's new Google TV the watcher only knew Amazon's home screen, so nothing brought KueTV up).
+     */
+    private val tvHomes: Map<String, String> by lazy {
+        runCatching {
+            packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), android.content.pm.PackageManager.MATCH_ALL)
+                .map { it.activityInfo }
+                .filter { it.packageName != packageName && it.packageName != AMAZON_HOME }
+                .associate { it.packageName to (it.targetActivity ?: it.name) }
+        }.getOrDefault(emptyMap())
+    }
+    private val toldOther = HashSet<String>()
+
     override fun onServiceConnected() {
         running = this
         val view = View(this).apply { setBackgroundColor(android.graphics.Color.BLACK); visibility = View.GONE }
@@ -44,7 +59,7 @@ class HomeGuard : AccessibilityService() {
         ).apply { windowAnimations = 0 }
         runCatching { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(view, params); cover = view }
             .onFailure { Report.note("Home", "cover: " + it.message) }
-        Report.note("Home", "Home button watcher on")
+        Report.note("Home", "Home button watcher on" + if (tvHomes.isEmpty()) "" else "; the TV's own home screen: " + tvHomes.entries.joinToString(", ") { it.key + " / " + it.value.substringAfterLast('.') })
         TvRemote.start(this)
     }
 
@@ -60,6 +75,16 @@ class HomeGuard : AccessibilityService() {
                 if (!onAmazonHome || !Launcher.isHome(this)) { stop(); return }
                 // The TV's settings live inside Amazon's home screen: while they open (the first 3 seconds) it is let
                 // through; after that, Amazon's home screen coming up (Home or Back when done) brings KueTV back.
+                if (SystemClock.uptimeMillis() < pausedUntil) { stop(); return }
+                firstAsk = SystemClock.uptimeMillis()
+                retryHome()
+            }
+            // The TV's own home screen (Google TV, Android TV): brought back to KueTV as Amazon's is. Its other screens
+            // (its app list, its settings panels) are let through, as any other app.
+            tvHomes[pkg] != null -> {
+                onAmazonHome = cls == tvHomes[pkg]
+                if (!onAmazonHome && cls.isNotEmpty() && toldOther.add("$pkg/$cls")) Report.note("Home", "the TV's home app showed another screen: " + cls.substringAfterLast('.') + "; left alone")
+                if (!onAmazonHome || !Launcher.isHome(this)) { stop(); if (!onAmazonHome) cancelAlarm(this); return }
                 if (SystemClock.uptimeMillis() < pausedUntil) { stop(); return }
                 firstAsk = SystemClock.uptimeMillis()
                 retryHome()
@@ -103,7 +128,7 @@ class HomeGuard : AccessibilityService() {
         val now = SystemClock.uptimeMillis()
         if (running !== this || !onAmazonHome || inFront || now - firstAsk > 8_000) return
         if (now - lastLaunch >= 1_000) {
-            if (lastLaunch < firstAsk) Report.note("Home", "Fire TV's home screen came up; KueTV brought back")
+            if (lastLaunch < firstAsk) Report.note("Home", "the TV's home screen came up; KueTV brought back")
             lastLaunch = now
             android.util.Log.i("KueHome", "opening KueTV")
             showCover()

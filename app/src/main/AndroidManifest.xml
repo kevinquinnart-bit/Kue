@@ -41,6 +41,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- The TV's own home screen (Google TV, Android TV), so the Home button watcher knows it. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <!-- Voice search: the device's speech recognition, where it lends it to apps. -->
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
