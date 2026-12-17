@@ -27,6 +27,10 @@ class StartTest {
     /** Set once the card has really been laid out, so a pass means it was drawn, not skipped. */
     private var drawn = false
 
+    /** Sixty pictures a second, as on a phone; the stand-in's own thousand took minutes. */
+    @org.junit.Before
+    fun phoneSpeed() = org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+
     private fun settle() { repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) } }
 
     @Test

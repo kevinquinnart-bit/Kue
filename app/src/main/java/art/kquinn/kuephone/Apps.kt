@@ -47,7 +47,7 @@ data class AppEntry(
 )
 
 /**
- * Every app on the phone that has an icon to open (v5, 11 December 2026: what each app can do, for sorting; v4 10 December 2026), read through Android's own launcher service
+ * Every app on the phone that has an icon to open (v6, 17 December 2026: an app taken off while the list is read can't come back in it; v5, 11 December 2026: what each app can do, for sorting; v4 10 December 2026), read through Android's own launcher service
  * (LauncherApps), the work profile included. Kept fresh as apps are put on, taken off or updated.
  */
 object Apps {
@@ -69,10 +69,38 @@ object Apps {
 
     private fun launcher(context: Context) = context.getSystemService(LauncherApps::class.java)
 
-    /** Reads every app again. Hops off the main thread itself. */
+    /** Goes up each time an app is put on, changed or taken off. */
+    private var changes = 0
+
+    /** Reads every app again, and again if one was put on or taken off meanwhile. Hops off the main thread itself. */
     suspend fun load(context: Context) {
-        val app = context.applicationContext
-        val (list, found) = withContext(Dispatchers.IO) {
+        while (true) {
+            val before = changes
+            val (list, found) = read(context.applicationContext)
+            if (before != changes) continue
+            infos.clear()
+            infos.putAll(found)
+            // An updated app may have a new icon.
+            icons.keys.retainAll(found.keys + Pins.keys())
+            all = list
+            byKey = list.associateBy { it.key }
+            loaded = true
+            return
+        }
+    }
+
+    /** Whether the apps that can be opened differ from the ones last read (Android's word that one came or went was missed). */
+    suspend fun stale(context: Context): Boolean {
+        if (!loaded) return false
+        val now = withContext(Dispatchers.IO) {
+            val me = Process.myUserHandle()
+            runCatching { launcher(context.applicationContext).getActivityList(null, me).map { keyOf(it.componentName, me, 0L, true) }.toSet() }.getOrNull()
+        }
+        return !now.isNullOrEmpty() && now != all.filter { !it.otherProfile }.map { it.key }.toSet()
+    }
+
+    private suspend fun read(app: Context): Pair<List<AppEntry>, Map<String, LauncherActivityInfo>> =
+        withContext(Dispatchers.IO) {
             val la = launcher(app)
             val um = app.getSystemService(UserManager::class.java)
             val me = Process.myUserHandle()
@@ -106,18 +134,17 @@ object Apps {
             list.sortWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
             list to found
         }
-        infos.clear()
-        infos.putAll(found)
-        // An updated app may have a new icon.
-        icons.keys.retainAll(found.keys + Pins.keys())
-        all = list
-        byKey = list.associateBy { it.key }
-        loaded = true
-    }
 
     /** An app changed (put on, updated, taken off): its old icon goes. */
     fun forget(pkg: String) {
+        changes++
         icons.keys.removeAll { it.startsWith("$pkg/") }
+    }
+
+    /** The app has gone: out of the list at once, so nothing puts it back on the home screen before it is read again. */
+    fun drop(gone: (String) -> Boolean) {
+        all = all.filterNot { gone(it.key) }
+        byKey = byKey.filterKeys { !gone(it) }
     }
 
     /** Every icon is drawn again (a new icon pack or shape was chosen). */

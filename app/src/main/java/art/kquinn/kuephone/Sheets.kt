@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v21, 16 December 2026: an app's menu says which folder it is in; v20, 16 December 2026: the list of folders can be sorted; v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v22, 17 December 2026: Undo sort leaves out apps since taken off; v21, 16 December 2026: an app's menu says which folder it is in; v20, 16 December 2026: the list of folders can be sorted; v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -606,6 +606,7 @@ object Sheets {
             if (Phone.beforeSort() != null) tiles.add(3, Tile(PhoneIcons.UNDO, "Undo sort") {
                 Layout.fromJson(Phone.beforeSort())?.let { old -> Store.update { now -> old.copy(widgets = now.widgets, shutters = now.shutters) } }
                 Phone.keepBeforeSort(null)
+                Host.clearGone()
                 Nav.sheet = null
                 Ui.say("Home screen put back as it was before the sort")
             })

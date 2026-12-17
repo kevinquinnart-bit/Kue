@@ -10,7 +10,7 @@ val appVersionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
 android {
     namespace = "art.kquinn.kuephone"
     // The start-up test draws KuePhone's screens on a stand-in phone (Robolectric), so it needs the app's own resources.
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.setForkEvery(1) } } }
     compileSdk = 37
 
     defaultConfig {

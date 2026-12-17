@@ -44,7 +44,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v22, 16 December 2026: a new app gets its own icon and goes in its folder, every app in a folder; v21, 12 December 2026: picking quick-dial contacts; v20, 12 December 2026: a fresh crash shown on screen first; v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v23, 17 December 2026: an uninstalled app never leaves its place behind; v22, 16 December 2026: a new app gets its own icon and goes in its folder, every app in a folder; v21, 12 December 2026: picking quick-dial contacts; v20, 12 December 2026: a fresh crash shown on screen first; v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
         val text = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
         val o = text?.let { runCatching { JSONObject(it) }.getOrNull() }
         if (o == null || !Backups.restore(this, o)) { Ui.say("That isn't a KuePhone backup file"); return@registerForActivityResult }
-        lifecycleScope.launch { Apps.load(this@MainActivity) }
+        reload()
         Ui.say("Backup restored. Undo sort in the home screen menu puts back what was there.")
         Report.note("backup restored")
     }
@@ -144,12 +144,12 @@ class MainActivity : ComponentActivity() {
             Apps.forget(packageName)
             val own = user == Process.myUserHandle()
             val serial = getSystemService(UserManager::class.java).getSerialNumberForUser(user)
-            Store.update { l ->
-                val left = l.keys().filterNot { k -> k.startsWith("$packageName/") && (if (own) !k.contains('@') else k.endsWith("@$serial")) }
-                l.prune(left.toSet())
-            }
+            val gone = { k: String -> k.startsWith("$packageName/") && (if (own) !k.contains('@') else k.endsWith("@$serial")) }
+            Apps.drop(gone)
+            Store.update { l -> l.prune(l.keys().filterNot(gone).toSet()) }
             // Put on again later, it is a new app again.
-            Phone.knownApps?.let { known -> Phone.knowApps(known.filterNot { k -> k.startsWith("$packageName/") && (if (own) !k.contains('@') else k.endsWith("@$serial")) }.toSet()) }
+            Phone.knownApps?.let { known -> Phone.knowApps(known.filterNot(gone).toSet()) }
+            Report.note("uninstalled: $packageName")
             reload()
         }
 
@@ -256,6 +256,7 @@ class MainActivity : ComponentActivity() {
         Host.restore = { openBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }
         Host.sortApps = { sortApps() }
         Host.fileAll = { lifecycleScope.launch { settling.withLock { fileUnfiled(Apps.facts(), say = true) }; if (Phone.lookUp) StoreLookup.sortMisc(this@MainActivity, say = false) } }
+        Host.clearGone = { lifecycleScope.launch { Gone.clear(this@MainActivity) } }
         Host.settleApps = { lifecycleScope.launch { settleApps() } }
         Host.askCalendar = { askCalendar.launch(Manifest.permission.READ_CALENDAR) }
         Host.ask = { p -> runCatching { askOne.launch(p) } }
@@ -273,7 +274,7 @@ class MainActivity : ComponentActivity() {
         Host.restoreKept = { file ->
             val o = runCatching { JSONObject(file.readText()) }.getOrNull()
             if (o != null && Backups.restore(this, o)) {
-                lifecycleScope.launch { Apps.load(this@MainActivity) }
+                reload()
                 Ui.say("Backup from " + Backups.day(file) + " restored. Undo sort in the home screen menu puts back what was there.")
                 Report.note("kept backup restored: " + file.name)
             } else Ui.say("That backup couldn't be read")
@@ -295,6 +296,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             StoreLookup.restore(this@MainActivity)
             Apps.load(this@MainActivity)
+            // Any app taken off while KuePhone wasn't running goes from the home screen too.
+            launch { Gone.clear(this@MainActivity) }
             starterLayout()
             tidyFolders()
             settleApps()
@@ -356,6 +359,8 @@ class MainActivity : ComponentActivity() {
         // Every time KuePhone comes to the front, as in every Kue app (Kevin, 10 December 2026: "Like all the apps it
         // needs to auto find updates and install"). Off the main thread, so the home screen never waits on it.
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
+        // An app that came or went without Android saying so: the apps are read again.
+        lifecycleScope.launch { if (Apps.stale(this@MainActivity)) reload { settleApps() } }
         askNoticesOnce()
         // Profiles: the timed one for now, if it changed. And one backup kept each day, out of sight.
         Profiles.start()
@@ -373,6 +378,7 @@ class MainActivity : ComponentActivity() {
     private fun reload(then: suspend () -> Unit = {}) {
         lifecycleScope.launch {
             Apps.load(this@MainActivity)
+            launch { Gone.clear(this@MainActivity) }
             then()
         }
     }

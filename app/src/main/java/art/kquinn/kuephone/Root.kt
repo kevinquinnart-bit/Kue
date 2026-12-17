@@ -622,6 +622,8 @@ object Host {
     var pickContact: () -> Unit = {}
     /** Puts every app that is in no folder into the one it fits, now. */
     var fileAll: () -> Unit = {}
+    /** Clears apps no longer on the phone off the home screen (an old layout was put back). */
+    var clearGone: () -> Unit = {}
     /** Looks for apps not dealt with yet (another home screen profile is showing now). */
     var settleApps: () -> Unit = {}
     /** Sorts every app into folders (keeping the old home screen for Undo). */
