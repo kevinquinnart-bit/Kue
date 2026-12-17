@@ -4555,6 +4555,12 @@ private fun Pane.SearchPane(
     val filmsFound = remember(found) { found.films.distinctBy { it.id } }
     val showsFound = remember(found) { found.shows.distinctBy { it.id } }
     val context = LocalContext.current
+    // Kept in Search's history once the typing has stopped for a couple of seconds.
+    LaunchedEffect(settled) {
+        if (settled.trim().length < 2) return@LaunchedEffect
+        delay(2_500)
+        SearchHistory.add(context, settled)
+    }
     val clockFmt = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK) }
     val dayFmt = remember { java.text.SimpleDateFormat("EEE", java.util.Locale.UK) }
     // TV: KueTV's own keyboard beside the results, so a letter goes in the moment OK is pressed. The TV's keyboard was
@@ -4576,12 +4582,32 @@ private fun Pane.SearchPane(
             modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
         )
         when {
-            state.query.trim().length < 2 -> if (phonePane) Note("Press OK on the box and type at least two letters, or tap the mic.") else {
-                if (listen != null) FocusRow("Search by voice", listen, look = Look.OTHER, below = "Say a channel, film or series")
-                Note("Type at least two letters on the keyboard" + if (listen == null) ", or say it into KueTV on your phone: Settings › Search the TV by voice." else ".")
+            state.query.trim().length < 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (phonePane) Note("Press OK on the box and type at least two letters, or tap the mic.") else {
+                    if (listen != null) FocusRow("Search by voice", listen, look = Look.OTHER, below = "Say a channel, film or series")
+                    Note("Type at least two letters on the keyboard" + if (listen == null) ", or say it into KueTV on your phone: Settings › Search the TV by voice." else ".")
+                }
+                // The searches made lately: OK searches again; the cross clears one, Clear all clears them all (Kevin, 17 December 2026).
+                val history = remember(SearchHistory.changes) { SearchHistory.all(context) }
+                if (history.isNotEmpty()) {
+                    Box(Modifier.padding(top = 14.dp)) { Heading("Recent searches") }
+                    history.forEach { q ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FocusRow(q, { state.query = q }, Modifier.weight(1f), look = Look.OTHER)
+                            Spacer(Modifier.width(6.dp))
+                            var onCross by remember(q) { mutableStateOf(false) }
+                            Box(
+                                Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).focusRing(onCross).background(if (onCross) Accent else Color.Transparent)
+                                    .onFocusChanged { onCross = it.isFocused }.clickable(onClickLabel = "Clear") { SearchHistory.remove(context, q) },
+                                contentAlignment = Alignment.Center,
+                            ) { KueSettings.Icon(KueSettings.Icons.CROSS, 18.dp, if (onCross) Color.Black else Soft, 2.2f) }
+                        }
+                    }
+                    FocusRow("Clear all", { SearchHistory.clear(context) }, look = Look.OTHER)
+                }
             }
             found.isEmpty && onTv.isEmpty() && more == null -> Note("Nothing in your provider's lists matches. Looking in the catalogues…")
-            found.isEmpty && onTv.isEmpty() && moreFilms.isEmpty() && moreShows.isEmpty() -> Note("Nothing matches \"" + state.query.trim() + "\".")
+            found.isEmpty && onTv.isEmpty() && moreFilms.isEmpty() && moreShows.isEmpty() && streaming.orEmpty().isEmpty() -> Note("Nothing matches \"" + state.query.trim() + "\".")
             else -> LazyColumn(Modifier.fillMaxSize(), state = state.searchList) {
                 if (channelsFound.isNotEmpty()) item(key = "h:live") { Heading("Channels") }
                 itemsIndexed(channelsFound, key = { _, c -> "live:" + c.id }) { _, channel ->
