@@ -94,28 +94,102 @@ object Memory {
 
 /** Why Android last closed KueTV, written into the Report once, where Android keeps it (Android 11 and later). */
 object LastExit {
+    /**
+     * Every close Android recorded since the last time KueTV looked, for each of KueTV's processes, with its reason
+     * whatever it is (version 2, 17 December 2026: version 1 said nothing for reasons it had no words for, so the
+     * crash on playing a torrent left no line). A crash in the device's own parts also gives the names of the parts
+     * it was in, read from Android's crash record.
+     */
     fun note(context: android.content.Context) {
         if (Build.VERSION.SDK_INT < 30) return
         runCatching {
             val am = context.getSystemService(android.app.ActivityManager::class.java) ?: return
-            val last = am.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull() ?: return
             val prefs = context.getSharedPreferences("lastExit", android.content.Context.MODE_PRIVATE)
-            if (prefs.getLong("seen", 0L) == last.timestamp) return
-            prefs.edit().putLong("seen", last.timestamp).apply()
-            val crash = last.reason == android.app.ApplicationExitInfo.REASON_CRASH || last.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
-            val why = when (last.reason) {
-                android.app.ApplicationExitInfo.REASON_CRASH -> "an error in KueTV"
-                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "a crash in the device's own parts (native)"
-                android.app.ApplicationExitInfo.REASON_ANR -> "it stopped answering"
-                android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "the device was short of memory"
-                android.app.ApplicationExitInfo.REASON_SIGNALED -> "a signal"
-                android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "it was closed by hand"
-                android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "it closed itself"
-                else -> return
+            // A new mark, so the closes version 1 passed over (the torrent crashes) are told once now.
+            val seen = prefs.getLong("seen2", 0L)
+            val all = am.getHistoricalProcessExitReasons(context.packageName, 0, 10)
+            val fresh = all.filter { it.timestamp > seen }.sortedBy { it.timestamp }
+            all.maxOfOrNull { it.timestamp }?.let { prefs.edit().putLong("seen2", it).apply() }
+            var crashed = false
+            for (last in fresh) {
+                val crash = last.reason == android.app.ApplicationExitInfo.REASON_CRASH || last.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
+                if (crash) crashed = true
+                val at = SimpleDateFormat("d MMM HH:mm:ss", Locale.UK).format(Date(last.timestamp))
+                val part = if (last.processName == context.packageName) "KueTV" else "KueTV's " + last.processName.substringAfter(':') + " part"
+                val extra = buildList {
+                    last.description?.takeIf { it.isNotBlank() }?.let { add(Report.clean(it).take(160)) }
+                    if (last.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE || last.reason == android.app.ApplicationExitInfo.REASON_SIGNALED) add("signal " + last.status + signalName(last.status))
+                    else if (last.reason == android.app.ApplicationExitInfo.REASON_EXIT_SELF) add("code " + last.status)
+                    add("using " + last.pss / 1024 + " MB")
+                }.joinToString(" · ")
+                Report.note("App", "$part last closed at $at by Android: " + why(last.reason) + " ($extra)")
+                if (last.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE || last.reason == android.app.ApplicationExitInfo.REASON_ANR) where(last)?.let { Report.note("App", "where: $it") }
             }
-            val at = SimpleDateFormat("d MMM HH:mm:ss", Locale.UK).format(Date(last.timestamp))
-            Report.note("App", "last closed at $at by Android: $why" + (last.description?.let { " (" + Report.clean(it).take(160) + ")" } ?: ""))
-            if (crash) PictureProfile.afterCrash(context)
+            if (crashed) PictureProfile.afterCrash(context)
+        }.onFailure { Report.note("App", "couldn't read why Android last closed KueTV: " + it.javaClass.simpleName) }
+    }
+
+    /** Android's reason, in words; ones without words given by number, so none is left out. */
+    fun why(reason: Int): String = when (reason) {
+        android.app.ApplicationExitInfo.REASON_CRASH -> "an error in KueTV"
+        android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "a crash in the device's own parts (native)"
+        android.app.ApplicationExitInfo.REASON_ANR -> "it stopped answering"
+        android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "the device was short of memory"
+        android.app.ApplicationExitInfo.REASON_SIGNALED -> "a signal"
+        android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "it was closed by hand"
+        android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "it was stopped by hand"
+        android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "it closed itself"
+        android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "it failed to start"
+        android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "a permission changed"
+        android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "it used too much of the device"
+        android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "something it depends on closed"
+        android.app.ApplicationExitInfo.REASON_OTHER -> "another reason Android didn't name"
+        android.app.ApplicationExitInfo.REASON_FREEZER -> "it was frozen in the background"
+        android.app.ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE -> "the app was switched off or on"
+        android.app.ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "an update"
+        android.app.ApplicationExitInfo.REASON_UNKNOWN -> "no reason recorded"
+        else -> "reason number $reason"
+    }
+
+    private fun signalName(n: Int): String = when (n) {
+        4 -> " (SIGILL)"; 6 -> " (SIGABRT)"; 7 -> " (SIGBUS)"; 9 -> " (SIGKILL)"; 11 -> " (SIGSEGV)"; 15 -> " (SIGTERM)"
+        else -> ""
+    }
+
+    /** The parts named in Android's record of a native crash or a freeze: the program pieces it was in, first ones first. */
+    private fun where(last: android.app.ApplicationExitInfo): String? {
+        if (Build.VERSION.SDK_INT < 31) return null
+        val bytes = runCatching { last.traceInputStream?.use { it.readNBytesCompat(512 * 1024) } }.getOrNull() ?: return null
+        return names(bytes).take(10).joinToString(" < ").ifEmpty { null }
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(most: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (out.size() < most) {
+            val n = read(buf, 0, minOf(buf.size, most - out.size()))
+            if (n <= 0) break
+            out.write(buf, 0, n)
         }
+        return out.toByteArray()
+    }
+
+    /** Readable names in the record (it is mostly numbers): program pieces (.so) and the functions in them, in order, each once. Public for the tests. */
+    fun names(bytes: ByteArray): List<String> {
+        val found = LinkedHashSet<String>()
+        val run = StringBuilder()
+        fun end() {
+            val t = run.toString().trim()
+            run.setLength(0)
+            if (t.length < 4) return
+            val piece = t.substringAfterLast('/')
+            if (t.contains(".so") || t.contains("::") || t.startsWith("Java_") || t.startsWith("at ")) found += piece.take(120)
+        }
+        for (b in bytes) {
+            val c = b.toInt() and 0xff
+            if (c in 32..126) run.append(c.toChar()) else end()
+        }
+        end()
+        return found.toList()
     }
 }
