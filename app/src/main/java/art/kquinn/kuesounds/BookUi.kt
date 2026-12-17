@@ -178,6 +178,7 @@ object BookUi {
                         15, K.Soft, lines = 5,
                     )
                 }
+                if (Books.books.isNotEmpty()) item(key = "playlists") { ExtrasUi.KindPlaylists("books", go) }
                 itemsIndexed(list, key = { _, b -> b.id }) { _, b -> BookRow(b, go) }
                 // Books bought from Audible and Kindle are locked to Amazon's own apps, so KueSounds can't play or show
                 // them; these open those apps (Kevin, 8 December 2026: "books I bought within Amazon Kindle and Audible").

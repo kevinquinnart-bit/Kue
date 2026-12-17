@@ -173,6 +173,7 @@ object PodUi {
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+            item(key = "playlists") { ExtrasUi.KindPlaylists("episodes", go) }
             if (going.isNotEmpty()) {
                 item { SeeAllHeading("Carry on listening", if (going.size > 1) (if (allGoing) "Fewer" else "See all") else "") { allGoing = !allGoing } }
                 item(key = "going:" + going.first().id) { CarryOnCard(going.first(), going) }
@@ -186,7 +187,6 @@ object PodUi {
                     item { Chip("Bring in shows from another app") { bringIn.launch(arrayOf("*/*")) } }
                     item { Chip("Save shows as a file") { sendOut.launch("KueSounds podcasts.opml") } }
                     item { Chip("Your clips") { go(Screen.Clips) } }
-                    item { Chip("Make a smart list") { go(Screen.SmartEdit("new:episodes")) } }
                 }
             }
             item { Spacer(Modifier.height(20.dp)) }

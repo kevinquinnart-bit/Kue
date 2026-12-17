@@ -145,6 +145,9 @@ object SmartLists {
         .map { it.copy(rules = it.rules ?: emptyList(), name = it.name ?: "", order = it.order ?: "random", kind = it.kind ?: "songs") }
         .sortedBy { it.name.lowercase(Locale.ROOT) }
 
+    /** Those of one [kind]: songs show in Music, episodes in Podcasts and books in Books (Kevin, 17 December 2026: "Not music, place in podcasts"). */
+    fun of(kind: String): kotlin.collections.List<List> = all().filter { it.kind == kind }
+
     fun get(id: String): List? = all().firstOrNull { it.id == id }
 
     fun save(l: List) = Sync.put(PREFIX + l.id, gson.toJson(l))
@@ -433,6 +436,28 @@ object ExtrasUi {
 
     // ---- Smart playlists ----------------------------------------------------------------------------------------
 
+    /**
+     * Your playlists on Podcasts and on Books: the ones of that [kind], each with its picture, and the ⋯ beside the
+     * heading to make one, as on Music's Playlists page.
+     */
+    @Composable
+    fun KindPlaylists(kind: String, go: (Screen) -> Unit) {
+        val lists = remember(Sync.entries) { SmartLists.of(kind) }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                KueSettings.GroupLabel("Your playlists", look, Modifier.weight(1f))
+                Ui.MoreButton("Make a playlist") { go(Screen.SmartEdit("new:$kind")) }
+            }
+            if (lists.isEmpty()) Ui.Words(if (kind == "books") "Tap the three dots to make one, such as Books to finish." else "Tap the three dots to make one, such as Top shows.", 13, K.Soft, lines = 2)
+            for (l in lists) {
+                val pics by androidx.compose.runtime.produceState<kotlin.collections.List<Any>>(emptyList(), l, Podcasts.episodes, Books.books) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { SmartLists.pictures(l) }.getOrNull().orEmpty() }
+                }
+                ListUi.ListRow(l.name.ifBlank { "Smart playlist" }, SmartLists.words(l), pics) { go(Screen.SmartList(l.id)) }
+            }
+        }
+    }
+
     /** One smart playlist: its songs as they are now, to play or shuffle. */
     @Composable
     fun SmartPage(id: String, back: () -> Unit, go: (Screen) -> Unit) {
@@ -521,7 +546,7 @@ object ExtrasUi {
     fun SmartEditPage(id: String, back: () -> Unit, go: (Screen) -> Unit) {
         // A blank id, or "new:" and a kind ("new:episodes", from Podcasts), makes a new one.
         val old = remember(id) { if (id.isBlank() || id.startsWith("new:")) null else SmartLists.get(id) }
-        var type by remember(id) { mutableStateOf(old?.kind ?: id.removePrefix("new:").takeIf { t -> SmartLists.TYPES.any { it.first == t } } ?: "songs") }
+        val type by remember(id) { mutableStateOf(old?.kind ?: id.removePrefix("new:").takeIf { t -> SmartLists.TYPES.any { it.first == t } } ?: "songs") }
         var name by remember(id) { mutableStateOf(old?.name.orEmpty()) }
         val rules = remember(id) { mutableStateListOf<SmartLists.Rule>().apply { old?.rules?.let { addAll(it) } } }
         var any by remember(id) { mutableStateOf(old?.any ?: false) }
@@ -531,15 +556,8 @@ object ExtrasUi {
         val draft = SmartLists.List(old?.id ?: "", name, rules.toList(), any, order, most, type)
         val count = remember(rules.toList(), any, order, most, type, Scanner.data, Podcasts.episodes, Books.books) { SmartLists.count(draft.copy(id = draft.id.ifEmpty { "draft" })) }
         LazyColumn(with(Ui) { Modifier.fillMaxSize().pullToClose(back) }.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Spacer(Modifier.height(6.dp)); Ui.PageTop(if (old == null) "New smart playlist" else "Change smart playlist", SmartLists.unit(draft, count) + " fit now", back) }
-            // What it holds: chosen when it is made.
-            if (old == null) item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((k, w) in SmartLists.TYPES) KueSettings.SubChip(w, type == k, look) {
-                        if (type != k) { type = k; rules.clear(); order = SmartLists.ordersFor(k).first().first }
-                    }
-                }
-            }
+            item { Spacer(Modifier.height(6.dp)); Ui.PageTop(if (old != null) "Change smart playlist" else if (type == "episodes") "New podcast playlist" else if (type == "books") "New book playlist" else "New smart playlist", SmartLists.unit(draft, count) + " fit now", back) }
+            // What it holds is where it was made: songs in Music, episodes in Podcasts, books in Books.
             if (old == null) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     KueSettings.GroupLabel("Ready-made", look)

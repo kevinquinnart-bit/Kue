@@ -76,7 +76,7 @@ object ListUi {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val made = remember(Sync.entries) {
-            (Playlists.all().map { Made(it, null) } + SmartLists.all().map { Made(null, it) }).sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
+            (Playlists.all().map { Made(it, null) } + SmartLists.of("songs").map { Made(null, it) }).sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
         }
         var naming by remember { mutableStateOf<String?>(null) }
         var note by remember { mutableStateOf("") }
@@ -198,21 +198,7 @@ object ListUi {
                         Ui.Words(m.name, 15, bold = true, lines = 2)
                         Ui.Words(m.below, 12, K.Soft, lines = 3)
                     }
-                } else Row(
-                    Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = m.name, onClick = open).padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(K.Raised), contentAlignment = Alignment.Center) {
-                        Sign(Glyph.NOTE, 22.dp, K.Soft)
-                        if (pic != null) coil3.compose.AsyncImage(model = pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(), onError = { at++ })
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Ui.Words(m.name, 16, bold = true, lines = 2)
-                        Ui.Words(m.below, 12, K.Soft, lines = 2)
-                    }
-                    KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
-                }
+                } else ListRow(m.name, m.below, pics, open)
             }
             item(span = full) { Spacer(Modifier.height(20.dp)) }
         }
@@ -301,6 +287,28 @@ object ListUi {
                 }
             }
         } }
+    }
+
+    /** One playlist in a list, the same in Music, Podcasts and Books: its picture (the first of [pics] that loads), name and a line. */
+    @Composable
+    internal fun ListRow(name: String, below: String, pics: List<Any>, onClick: () -> Unit) {
+        var at by remember(pics) { mutableStateOf(0) }
+        val pic = pics.getOrNull(at)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = name, onClick = onClick).padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(K.Raised), contentAlignment = Alignment.Center) {
+                Sign(Glyph.NOTE, 22.dp, K.Soft)
+                if (pic != null) coil3.compose.AsyncImage(model = pic, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(), onError = { at++ })
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Ui.Words(name, 16, bold = true, lines = 2)
+                Ui.Words(below, 12, K.Soft, lines = 2)
+            }
+            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
+        }
     }
 
     /** A playlist made, smart or not, as the Playlists page lists it. */

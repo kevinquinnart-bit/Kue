@@ -1218,7 +1218,7 @@ object Ui {
                         Tab.ARTISTS -> KueSettings.Icons.PERSON to nf(Scanner.view.artists.size) + " artists"
                         Tab.GENRES -> KueSettings.Icons.GENRE to "Your music by its kind"
                         Tab.COMPOSERS -> KueSettings.Icons.COMPOSER to "Who wrote it"
-                        Tab.PLAYLISTS -> KueSettings.Icons.PLAYLIST to remember(Sync.entries) { Playlists.all().size + SmartLists.all().size }.let { if (it == 0) "Make your first playlist" else nf(it) + if (it == 1) " playlist" else " playlists" }
+                        Tab.PLAYLISTS -> KueSettings.Icons.PLAYLIST to remember(Sync.entries) { Playlists.all().size + SmartLists.of("songs").size }.let { if (it == 0) "Make your first playlist" else nf(it) + if (it == 1) " playlist" else " playlists" }
                         Tab.FAVOURITES -> KueSettings.Icons.STAR to remember(Sync.entries) { Sync.favouriteIds().size }.let { nf(it) + if (it == 1) " song" else " songs" }
                         Tab.ON_PHONE -> KueSettings.Icons.PHONE to "Saved to play with no internet"
                         Tab.FOLDERS -> MoreIcons.FOLDER to "As they are in your Drive"

@@ -394,7 +394,9 @@ class ScreensTest {
         SmartLists.save(SmartLists.List("s3", "podcasts playlist", order = "random", kind = "episodes"))
         tapped("90-playlists", listOf(Screen.Home), want = "tab:PLAYLISTS", settleMs = 400)
         compose.onAllNodes(androidx.compose.ui.test.hasText("No playlists yet", substring = true), useUnmergedTree = true).fetchSemanticsNodes().let { org.junit.Assert.assertTrue(it.isEmpty()) }
-        compose.onNode(androidx.compose.ui.test.hasText("3 playlists"), useUnmergedTree = true).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("2 playlists"), useUnmergedTree = true).assertExists()
+        // The podcasts one isn't music: it is in Podcasts (Kevin's marked picture, 17 December 2026).
+        org.junit.Assert.assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("podcasts playlist"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         // The ways to make one are in the heading's dots, not on the page.
         org.junit.Assert.assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("New playlist"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         compose.onNode(androidx.compose.ui.test.SemanticsMatcher("make") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == "Make or import a playlist" }, useUnmergedTree = true).performClickSafely()
@@ -521,6 +523,20 @@ class ScreensTest {
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedSmartSongs() {
         SmartLists.save(SmartLists.READY.first { it.name == "Most played" }.copy(id = "most"))
         tapped("101-smart-songs", listOf(Screen.Home, Screen.SmartList("most")), settleMs = 400)
+    }
+    @Config(qualifiers = "w360dp-h1300dp-xhdpi") @Test fun markedPodcastPlaylists() {
+        noPlaylists()
+        SmartLists.save(SmartLists.List("s1", "most played - set pl", order = "mostPlayed"))
+        SmartLists.save(SmartLists.List("s3", "podcasts playlist", order = "random", kind = "episodes"))
+        tapped("111-podcasts", listOf(Screen.Home), want = "tab:PODCASTS", settleMs = 400)
+        compose.onNode(androidx.compose.ui.test.hasText("podcasts playlist"), useUnmergedTree = true).assertExists()
+        org.junit.Assert.assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("most played - set pl"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedBookPlaylists() {
+        noPlaylists()
+        SmartLists.save(SmartLists.READY.first { it.name == "Books to finish" }.copy(id = "b"))
+        tapped("112-books", listOf(Screen.Home, Screen.Books), "Library", settleMs = 400)
+        compose.onNode(androidx.compose.ui.test.hasText("Books to finish"), useUnmergedTree = true).assertExists()
     }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedReadyMade() {
         noPlaylists()
