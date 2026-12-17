@@ -5435,7 +5435,7 @@ object Ui {
             ) { PlayPrefs.spatial = it }
         }
         Button("Reset", main = false, modifier = Modifier.fillMaxWidth()) { if (song != null) Sound.adaptive(song.id) else Sound.save(kind, Sound.Profile()) }
-        if (Sound.missing.isNotEmpty()) KueSettings.Note("This phone doesn't have " + Sound.missing.joinToString(", ") + ", so those don't change anything.", look)
+        if (Sound.missing.isNotEmpty()) KueSettings.Note("This phone doesn't have " + Sound.missing.joinToString(" or ") + ", so " + (if (Sound.missing.size == 1) "that doesn't" else "those don't") + " change anything.", look)
     }
 
     /** A pitch for the screen: "80 Hz", "1.2 kHz". */

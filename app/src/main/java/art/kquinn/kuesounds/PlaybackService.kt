@@ -68,7 +68,7 @@ class PlaybackService : MediaLibraryService() {
         }
         // The sound goes through Sing along on its way out, so the singer can be turned down (Kevin, 25 November 2026).
         val sink = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(this)
-            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(SingAlong, Leveller, tone, FineVolume)).build()
+            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(SingAlong, tone, FineVolume)).build()
         val renderers = androidx.media3.exoplayer.RenderersFactory { handler, _, audioListener, _, metadataOutput ->
             arrayOf(
                 androidx.media3.exoplayer.audio.MediaCodecAudioRenderer(this, androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT, handler, audioListener, sink),
@@ -168,7 +168,7 @@ class PlaybackService : MediaLibraryService() {
                     .setSpatializationBehavior(if (PlayPrefs.spatial) C.SPATIALIZATION_BEHAVIOR_AUTO else C.SPATIALIZATION_BEHAVIOR_NEVER).build(),
                 PlayPrefs.audioFocus,
             )
-            Leveller.on = levelling(player.currentMediaItem?.mediaId.orEmpty())
+            tone.even = levelling(player.currentMediaItem?.mediaId.orEmpty())
         }
         prefsApply()
         PlayPrefs.onChange = { prefsApply() }
@@ -240,6 +240,8 @@ class PlaybackService : MediaLibraryService() {
     private var effects: Sound.Effects? = null
     /** The equaliser on the player's sound. */
     private val tone = Tone()
+    /** The same on the old song's end, while crossfading. */
+    private var tailTone: Tone? = null
     /** Puts the sound settings on again (after a song's kind of music is found). */
     private var soundAgain: (() -> Unit)? = null
     /** Songs whose kind of music has been asked for while KueSounds is open, so each is asked once. */
@@ -298,7 +300,7 @@ class PlaybackService : MediaLibraryService() {
             }
             tone.profile = p
             effects?.apply(p)
-            Leveller.on = levelling(id)
+            tone.even = levelling(id)
             player.skipSilenceEnabled = kind == Sound.Kind.PODCASTS && p.skipSilence
         }
         val make = { session: Int ->
@@ -445,14 +447,15 @@ class PlaybackService : MediaLibraryService() {
                     drop()
                     val made = runCatching {
                         // The old song's end keeps the equaliser it was playing with, on a sound line of its own.
-                        val own = Tone().also { it.profile = tone.profile }
+                        val own = Tone().also { it.carryOn(tone) }
+                        tailTone = own
                         val line = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(this@PlaybackService)
                             .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(own)).build()
                         val voice = androidx.media3.exoplayer.RenderersFactory { handler, _, audioListener, _, _ ->
                             arrayOf(androidx.media3.exoplayer.audio.MediaCodecAudioRenderer(this@PlaybackService, androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT, handler, audioListener, line))
                         }
                         ExoPlayer.Builder(this@PlaybackService, voice).setMediaSourceFactory(sources).build().also { t ->
-                            // Same sound session: deep bass, surround and louder are on the old song's end too.
+                            // Same sound session: deep bass and surround are on the old song's end too.
                             runCatching { t.setAudioSessionId(player.audioSessionId) }
                             t.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
                             t.volume = 0f
@@ -468,6 +471,7 @@ class PlaybackService : MediaLibraryService() {
                 if (pos < dur - ms) return
                 // Not readied in time (a slow file): this song ends as usual instead.
                 if (t.playbackState != Player.STATE_READY) { drop(); tailOf = id; return }
+                tailTone?.carryOn(tone)
                 t.seekTo(player.currentPosition)
                 t.volume = FineVolume.current()
                 t.setPlaybackParameters(player.playbackParameters)
