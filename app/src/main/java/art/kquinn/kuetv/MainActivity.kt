@@ -4297,14 +4297,17 @@ private fun Pane.EpisodePage(
     var castMenu by remember(show.id) { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
     var castPerson by remember(show.id) { mutableStateOf<Credits.Role?>(null) }
     var seriesMenu by remember(show.id) { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
+    // The asks are put back to nothing only after the answer comes, as on a film's page. Putting them back first
+    // stopped the asking before TVmaze answered, so "Asking TVmaze who is in it…" was all that ever showed
+    // (Kevin, 17 December 2026: "doesn't work").
     LaunchedEffect(castAsked) {
         if (!castAsked) return@LaunchedEffect
-        castAsked = false
         kueToast(castContext, "Asking TVmaze who is in it…", long = false)
         val imdb = if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null
         val cast = withContext(Dispatchers.IO) {
             runCatching { Credits.seriesCast(show.name, imdb ?: AddOns.idFor("series", show.name)) }.getOrNull()
         }
+        castAsked = false
         when {
             cast == null -> kueToast(castContext, "Couldn't reach TVmaze, where the cast is listed. Try again in a minute.")
             cast.isEmpty() -> kueToast(castContext, "TVmaze doesn't list the cast of " + show.name + ".")
@@ -4313,9 +4316,9 @@ private fun Pane.EpisodePage(
     }
     LaunchedEffect(castPerson) {
         val who = castPerson ?: return@LaunchedEffect
-        castPerson = null
         kueToast(castContext, "Finding " + who.person + "'s other series…", long = false)
         val list = withContext(Dispatchers.IO) { runCatching { Credits.seriesOf(who.personId) }.getOrNull() }
+        castPerson = null
         if (list == null) { kueToast(castContext, "Couldn't reach TVmaze. Try again in a minute."); return@LaunchedEffect }
         val mine = shows.groupBy { Credits.plain(it.name) }
         val rows = list.filter { Credits.plain(it.name) != Credits.plain(show.name) }.mapNotNull { s ->
@@ -4401,7 +4404,8 @@ private fun Pane.EpisodePage(
     if (more) {
         val toFetch = episodes.filter { it.url.isNotBlank() && !Watched.isWatched(context, it.url) }.take(5)
         OptionsBox(show.name, listOfNotNull(
-            ("Order: " + (if (newest) "newest first" else "oldest first") + " · OK to change") to { EpisodeOrder.set(context, show.id, !newest) },
+            // Only with more than one season: it orders the seasons, so with one it changed nothing to see.
+            if (seasons.size < 2) null else ("Order: " + (if (newest) "newest first" else "oldest first") + " · OK to change") to { EpisodeOrder.set(context, show.id, !newest) },
             "Cast, and their other series" to { castAsked = true },
             toFetch.takeIf { it.isNotEmpty() }?.let { list ->
                 ("Download the next " + (if (list.size == 1) "episode" else list.size.toString() + " episodes")) to {
