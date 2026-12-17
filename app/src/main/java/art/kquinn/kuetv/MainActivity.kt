@@ -1705,6 +1705,9 @@ private class BrowseState(saved: Map<String, String> = emptyMap()) {
 
     /** In Search, the film or series the remote is on, for its poster and details at the side. */
     var searchInfo by mutableStateOf<InfoCard?>(null)
+
+    /** What Search looks for: everything, or only movies, series or live TV (each section's own Search sets it). */
+    var searchKind by mutableStateOf(SEARCH_ALL)
     // Watched by the screen, so the panel under the small TV fills in when a film's details arrive.
     val filmAbout = androidx.compose.runtime.mutableStateMapOf<String, About>()
     val episodeList = LazyListState()
@@ -2241,6 +2244,7 @@ private fun MainScreen(
                         }
                     },
                     onHold = { id -> if (id in sectionIds) askHide = id },
+                    search = "Search channels" to { state.query = ""; state.searchKind = "Live TV"; section = Section.SEARCH },
                 ) {
                     if (it != state.liveCategory) {
                         state.liveCategory = it
@@ -2458,7 +2462,10 @@ private fun MainScreen(
             Section.FILMS -> {
                 // A film's own page fills the width; the categories come back with it closed.
                 val openFilm = state.openFilm
-                if (openFilm == null) Categories(library.filmCategories + filmCatalogues.map(catCategory), filmCategory, state.filmCategoryList) {
+                if (openFilm == null) Categories(
+                    library.filmCategories + filmCatalogues.map(catCategory), filmCategory, state.filmCategoryList,
+                    search = "Search movies" to { state.query = ""; state.searchKind = "Movies"; section = Section.SEARCH },
+                ) {
                     if (it != state.filmCategory) {
                         state.filmCategory = it
                         scope.launch { state.filmGrid.scrollToItem(0) }
@@ -3530,7 +3537,8 @@ private fun MainScreen(
                 val narrow = section == Section.FILMS || section == Section.SERIES
                 Column(Modifier.width(if (narrow) 220.dp else SIDE_WIDTH).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // ▼ from the bar along the top goes into the section, never onto the small TV (Kevin, 22 November 2026).
-                    if (small != null && wanted) MiniTv(small, Modifier.fillMaxWidth().focusProperties { canFocus = !bar.inside })
+                    // In Search the details have the whole side to themselves (Kevin, 17 December 2026).
+                    if (small != null && wanted && !(section == Section.SEARCH && seriesOpen != null)) MiniTv(small, Modifier.fillMaxWidth().focusProperties { canFocus = !bar.inside })
                     if (seriesOpen != null) InfoBox(seriesOpen, Modifier.fillMaxWidth().weight(1f))
                     else if (group != null) ProgrammeDetails(group, library.account, Modifier.fillMaxWidth().weight(1f))
                 }
@@ -3556,12 +3564,15 @@ private fun Categories(
     onPress: ((String) -> Unit)? = null,
     /** Hold OK on a category, for those that have something to do then. */
     onHold: ((String) -> Unit)? = null,
+    /** The section's own Search ("Search movies"), above the categories. */
+    search: Pair<String, () -> Unit>? = null,
     onChoose: (String) -> Unit,
 ) {
     val press: (String) -> Unit = { id -> if (onPress != null) onPress(id) else onChoose(id) }
     if (LocalPhone.current) {
         // Phone: a strip of categories that slides sideways. A tap shows that category.
         LazyRow(Modifier.fillMaxWidth(), state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (search != null) item(key = "__search") { Chip("Search", false, section = Section.SEARCH) { search.second() } }
             item(key = ALL) { Chip("All", chosen == ALL, icon = Glyph.ALL) { onChoose(ALL) } }
             item(key = FAVOURITES) { Chip("Favourites", chosen == FAVOURITES, icon = Glyph.STAR) { onChoose(FAVOURITES) } }
             itemsIndexed(categories, key = { _, c -> c.id }) { _, c -> Chip(c.name, chosen == c.id, onHold = onHold?.let { h -> { h(c.id) } }, icon = categoryGlyph(c.id)) { press(c.id) } }
@@ -3616,6 +3627,7 @@ private fun Categories(
         Modifier.width(240.dp * LocalTextScale.current).fillMaxHeight().onFocusChanged { panels?.catsHas = it.hasFocus }
             .background(Panel, RoundedCornerShape(18.dp)).padding(vertical = 18.dp, horizontal = 8.dp),
     ) {
+        if (search != null) FocusRow(search.first, search.second, Modifier.focusProperties { canFocus = panels?.bar?.inside != true }, look = Look.OTHER, drawn = KueSettings.Icons.SEARCH, textSize = 19.sp)
         Heading("Categories")
         LazyColumn(
             Modifier.fillMaxSize()
@@ -4214,7 +4226,10 @@ private fun Pane.SeriesPane(
         return
     }
     val scope = rememberCoroutineScope()
-    Categories(library.showCategories + catalogues.map(catCategory), state.showCategory, state.showCategoryList) {
+    Categories(
+        library.showCategories + catalogues.map(catCategory), state.showCategory, state.showCategoryList,
+        search = "Search series" to { state.query = ""; state.searchKind = "Series"; state.section = Section.SEARCH },
+    ) {
         if (it != state.showCategory) {
             state.showCategory = it
             scope.launch { state.showGrid.scrollToItem(0) }
@@ -4499,34 +4514,35 @@ private fun Pane.EpisodePage(
  * types the moment OK is pressed on it; what has been typed shows above, in the box.
  */
 @Composable
-private fun TvKeyboard(text: String, onText: (String) -> Unit, modifier: Modifier) {
+private fun TvKeyboard(text: String, onText: (String) -> Unit, modifier: Modifier, firstKey: FocusRequester? = null) {
     val rows = remember { listOf("abcdef", "ghijkl", "mnopqr", "stuvwx", "yz1234", "567890") }
     val keyCap: @Composable RowScope.(String, Float, () -> Unit) -> Unit = { label, weight, act ->
         var focused by remember { mutableStateOf(false) }
         Box(
-            Modifier.weight(weight).height(46.dp)
+            Modifier.weight(weight).height(38.dp)
+                .then(if (label == "A" && firstKey != null) Modifier.focusRequester(firstKey) else Modifier)
                 .clip(RoundedCornerShape(10.dp))
                 .background(if (focused) Accent else Panel)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(onClick = act),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, color = if (focused) Color.Black else Ink, fontSize = if (label.length == 1) 20.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(label, color = if (focused) Color.Black else Ink, fontSize = if (label.length == 1) 17.sp else 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
-            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp)).background(Panel).padding(horizontal = 14.dp),
+            Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(12.dp)).background(Panel).padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             if (text.isEmpty()) Text("Search channels, movies and series", color = Soft, fontSize = 16.sp, maxLines = 2)
             else Text(text, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (r in rows) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (r in rows) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 for (c in r) keyCap(c.uppercase(), 1f) { onText(text + c) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 keyCap("Space", 2f) { if (text.isNotEmpty() && !text.endsWith(" ")) onText("$text ") }
                 keyCap("Delete", 2f) { onText(text.dropLast(1)) }
                 keyCap("Clear", 2f) { onText("") }
@@ -4556,7 +4572,11 @@ private fun Pane.SearchPane(
     menuChannel?.let { ch -> ChannelMenu(ch, login, favourites, mine, onClose = { menuChannel = null }) }
     menu?.let { (title, options) -> OptionsBox(title, options) { menu = null } }
     // Leaving Search: nothing of it stays at the side.
-    DisposableEffect(Unit) { onDispose { state.searchInfo = null } }
+    DisposableEffect(Unit) { onDispose { state.searchInfo = null; state.searchKind = SEARCH_ALL } }
+    val kind = state.searchKind
+    val wantLive = kind == SEARCH_ALL || kind == "Live TV"
+    val wantFilms = kind == SEARCH_ALL || kind == "Movies"
+    val wantShows = kind == SEARCH_ALL || kind == "Series"
     // Looked for once the typing pauses, away from the screen's own work: searching thousands of channels, films,
     // series and guide entries at each letter held the screen up while typing, and the TV could close KueTV.
     var settled by remember { mutableStateOf(state.query) }
@@ -4611,10 +4631,42 @@ private fun Pane.SearchPane(
     val phonePane = LocalPhone.current
     // The mic, where this device listens for apps (a phone, a Google TV); Fire TV keeps its mic for Alexa.
     val listen = rememberVoice { state.query = it }
+    // TV: the keyboard folds away to a narrow strip once the remote goes into the results, so they and their details
+    // have the screen (Kevin, 17 December 2026: "The search page is dominated by the keyboard"). Left from the results
+    // lands on the strip, which opens the keyboard again on its first key.
+    var typing by remember { mutableStateOf(true) }
+    val firstKey = remember { FocusRequester() }
+    var reopen by remember { mutableStateOf(false) }
+    LaunchedEffect(typing, reopen) {
+        if (!typing || !reopen) return@LaunchedEffect
+        withFrameNanos { }
+        withFrameNanos { }
+        runCatching { firstKey.requestFocus() }
+        reopen = false
+    }
     Row(fill()) {
-        // Narrower, so the shows found have more room (Kevin, 4 December 2026: "more width for shows").
-        if (!phonePane) TvKeyboard(state.query, { state.query = it }, Modifier.width(276.dp).fillMaxHeight().padding(end = 14.dp))
-        Column(Modifier.weight(1f).fillMaxHeight()) {
+        if (!phonePane) {
+            if (typing) TvKeyboard(state.query, { state.query = it }, Modifier.width(236.dp).fillMaxHeight().padding(end = 14.dp), firstKey)
+            else {
+                var onStrip by remember { mutableStateOf(false) }
+                Column(
+                    Modifier.width(64.dp).fillMaxHeight().padding(end = 12.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (onStrip) Accent else Panel)
+                        .onFocusChanged { onStrip = it.isFocused; if (it.isFocused) { typing = true; reopen = true } }
+                        .clickable(onClickLabel = "Type") { typing = true; reopen = true },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                ) {
+                    SectionIcon(Section.SEARCH, if (onStrip) Color.Black else AccentInk, Modifier.size(26.dp))
+                    Text("Type", color = if (onStrip) Color.Black else Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight().onFocusChanged { if (it.hasFocus && !phonePane) typing = false }) {
+        // What to look for: everything, or only movies, series or live TV (each section's own Search starts on its kind).
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (k in SEARCH_KINDS) KindChip(k, k == kind) { state.searchKind = k }
+        }
         if (phonePane) OutlinedTextField(
             value = state.query,
             onValueChange = { state.query = it },
@@ -4651,9 +4703,12 @@ private fun Pane.SearchPane(
             }
             found.isEmpty && onTv.isEmpty() && more == null -> Note("Nothing in your provider's lists matches. Looking in the catalogues…")
             found.isEmpty && onTv.isEmpty() && moreFilms.isEmpty() && moreShows.isEmpty() && streaming.orEmpty().isEmpty() -> Note("Nothing matches \"" + state.query.trim() + "\".")
+            kind == "Live TV" && channelsFound.isEmpty() && onTv.isEmpty() -> Note("No channels or programmes match \"" + state.query.trim() + "\". Try All.")
+            kind == "Movies" && filmsFound.isEmpty() && more != null && moreFilms.isEmpty() && streaming != null && streaming.orEmpty().none { !it.show } -> Note("No movies match \"" + state.query.trim() + "\". Try All.")
+            kind == "Series" && showsFound.isEmpty() && more != null && moreShows.isEmpty() && streaming != null && streaming.orEmpty().none { it.show } -> Note("No series match \"" + state.query.trim() + "\". Try All.")
             else -> LazyColumn(Modifier.fillMaxSize(), state = state.searchList) {
-                if (channelsFound.isNotEmpty()) item(key = "h:live") { Heading("Channels") }
-                itemsIndexed(channelsFound, key = { _, c -> "live:" + c.id }) { _, channel ->
+                if (wantLive && channelsFound.isNotEmpty()) item(key = "h:live") { Heading("Channels") }
+                itemsIndexed(if (wantLive) channelsFound else emptyList(), key = { _, c -> "live:" + c.id }) { _, channel ->
                     val key = "live:" + channel.id
                     FocusRow(
                         (if (channel.versions.any { Favourites.key(it.channel, login) in favs }) "★ " else "") + channel.name,
@@ -4664,8 +4719,8 @@ private fun Pane.SearchPane(
                         leading = { Logo(channel.logo) },
                     )
                 }
-                if (onTv.isNotEmpty()) item(key = "h:tv") { Box(Modifier.padding(top = 14.dp)) { Heading("On TV") } }
-                itemsIndexed(onTv, key = { _, (g, p) -> "tv:" + g.id + ":" + p.startMs }) { _, (group, programme) ->
+                if (wantLive && onTv.isNotEmpty()) item(key = "h:tv") { Box(Modifier.padding(top = 14.dp)) { Heading("On TV") } }
+                itemsIndexed(if (wantLive) onTv else emptyList(), key = { _, (g, p) -> "tv:" + g.id + ":" + p.startMs }) { _, (group, programme) ->
                     val now = System.currentTimeMillis()
                     val key = "tv:" + group.id + ":" + programme.startMs
                     val first = group.versions[group.start].channel
@@ -4747,7 +4802,7 @@ private fun Pane.SearchPane(
                     val service = StreamingSearch.serviceBase(o.service)
                     if (h.places.none { it.first.startsWith(service) }) h.places += (service + if (o.pkg != null) "" else " · not on this TV, OK finds it") to { StreamingSearch.open(context, o) }
                 }
-                for ((heading, hits) in listOf("Movies" to filmHits.entries.toList(), "Series" to showHits.entries.toList())) {
+                for ((heading, hits) in listOf("Movies" to (if (wantFilms) filmHits.entries.toList() else emptyList()), "Series" to (if (wantShows) showHits.entries.toList() else emptyList()))) {
                     if (hits.isNotEmpty()) item(key = "h:" + heading) { Box(Modifier.padding(top = 14.dp)) { Heading(heading) } }
                     itemsIndexed(hits, key = { _, e -> heading + ":" + e.key }) { _, e ->
                         val h = e.value
@@ -4764,18 +4819,33 @@ private fun Pane.SearchPane(
                             (if (h.favourite) "★ " else "") + h.title + if (h.year.isBlank()) "" else " (" + h.year + ")",
                             { if (h.places.size == 1) h.places[0].second() else menu = h.title to h.places.toList() },
                             if (resumeHere != null && resumeHere == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
-                            onFocus = { state.searchInfo = h.info },
+                            onFocus = { state.searchInfo = InfoCard(h.title, h.info.poster, h.info.about, h.info.catalogue, if (heading == "Movies") "movie" else "series", h.places.map { it.first }) },
                             onHold = h.hold?.let { list -> { menu = h.title to list } },
                             leading = { SearchPoster(h.info.poster, h.title, if (heading == "Movies") "movie" else "series") },
                             below = if (info.isEmpty()) places else info + "\n" + places,
                         )
                     }
                 }
-                if (more == null || streaming == null) item(key = "h:looking") { Box(Modifier.padding(top = 14.dp)) { Heading("Looking in the catalogues and streaming apps…") } }
+                if ((wantFilms || wantShows) && (more == null || streaming == null)) item(key = "h:looking") { Box(Modifier.padding(top = 14.dp)) { Heading("Looking in the catalogues and streaming apps…") } }
             }
         }
     }
     }
+}
+
+/** One of Search's kinds (All, Movies, Series, Live TV): yellow while the remote is on it, outlined while chosen. */
+@Composable
+private fun KindChip(text: String, chosen: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier.clip(RoundedCornerShape(20.dp))
+            .background(if (focused) Accent else if (chosen) Looks.nowCell else Panel)
+            .border(if (chosen && !focused) 2.dp else 0.dp, if (chosen && !focused) Accent else Color.Transparent, RoundedCornerShape(20.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = if (focused) Color.Black else Ink, fontSize = 16.sp, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal, maxLines = 1) }
 }
 
 /** One title in Search's results, with every place it was found: your provider, the catalogues, the streaming apps. */
@@ -7040,7 +7110,16 @@ private fun guideFor(primary: Account?, channelId: String, name: String): List<P
 }
 
 /** A film or series to show at the side: its name, poster and details; [catalogue] is its kind and number in the film index, to ask for details missing. */
-internal class InfoCard(val name: String, val poster: String, val about: About, val catalogue: Pair<String, String>? = null)
+internal class InfoCard(
+    val name: String, val poster: String, val about: About, val catalogue: Pair<String, String>? = null,
+    /** "movie" or "series", so details missing from where it came from can be looked up by its name. */
+    val kind: String? = null,
+    /** Where it can be watched: your provider, the catalogues, the streaming apps. */
+    val places: List<String> = emptyList(),
+)
+
+internal const val SEARCH_ALL = "All"
+internal val SEARCH_KINDS = listOf(SEARCH_ALL, "Movies", "Series", "Live TV")
 
 /**
  * Beside an open series, or a film or series in Search, on a TV: the poster (when there is one), the name, the year,
@@ -7049,23 +7128,43 @@ internal class InfoCard(val name: String, val poster: String, val about: About, 
  */
 @Composable
 private fun InfoBox(card: InfoCard, modifier: Modifier) {
-    val fetched by produceState<CatItem?>(null, card.name, card.catalogue) {
-        val (type, id) = card.catalogue ?: return@produceState
-        if (card.about.plot.isNotBlank() && card.poster.isNotBlank()) return@produceState
-        value = withContext(Dispatchers.IO) { runCatching { AddOns.meta(type, id) }.getOrNull() }
+    // What the place it came from didn't say is asked of the film index: by its number when known, else by its name
+    // (Kevin, 17 December 2026: Search had "a lack of info about the programme the way it has in their native panels").
+    val fetched by produceState<CatItem?>(null, card.name, card.catalogue, card.kind) {
+        if (card.about.plot.isNotBlank() && card.poster.isNotBlank() && card.about.backdrop.isNotBlank()) return@produceState
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val (type, id) = card.catalogue ?: card.kind?.let { k -> AddOns.idFor(k, card.name)?.let { k to it } } ?: return@runCatching null
+                AddOns.meta(type, id)
+            }.getOrNull()
+        }
     }
-    val about = if (card.about.plot.isBlank()) fetched?.about ?: card.about else card.about
+    val got = fetched?.about
+    val about = card.about.copy(
+        plot = card.about.plot.ifBlank { got?.plot.orEmpty() },
+        genre = card.about.genre.ifBlank { got?.genre.orEmpty() },
+        year = card.about.year.ifBlank { got?.year.orEmpty() },
+        rating = card.about.rating.ifBlank { got?.rating.orEmpty() },
+        minutes = if (card.about.minutes > 0) card.about.minutes else got?.minutes ?: 0,
+        backdrop = card.about.backdrop.ifBlank { got?.backdrop.orEmpty() },
+    )
     val poster = card.poster.ifBlank { fetched?.poster.orEmpty() }
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(Panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (poster.isNotBlank()) {
-            Box(Modifier.fillMaxWidth(0.62f).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(Looks.faint).align(Alignment.CenterHorizontally)) {
+        // The wide picture when there is one, as a TV's own panels show; the poster otherwise.
+        if (about.backdrop.isNotBlank()) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Looks.faint)) {
+                AsyncImage(model = about.backdrop, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+        } else if (poster.isNotBlank()) {
+            Box(Modifier.fillMaxWidth(0.5f).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(Looks.faint).align(Alignment.CenterHorizontally)) {
                 AsyncImage(model = poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }
-        Text(card.name, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (about.line.isNotBlank()) Text(about.line, color = AccentInk, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (about.plot.isNotBlank()) AutoScrollText(about.plot, Soft, 14.sp, 10)
-        else if (card.catalogue == null || fetched != null) Text("No details for this one.", color = Soft, fontSize = 14.sp)
+        Text(card.name, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (about.line.isNotBlank()) Text(about.line, color = AccentInk, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (card.places.isNotEmpty()) Text("Watch on: " + card.places.joinToString(" · ") { it.substringBefore(" · ") }, color = Ink, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (about.plot.isNotBlank()) AutoScrollText(about.plot, Soft, 15.sp, 12)
+        else if ((card.catalogue == null && card.kind == null) || fetched != null) Text("No details for this one.", color = Soft, fontSize = 14.sp)
     }
 }
 
