@@ -138,7 +138,7 @@ object Offline {
                 val id = next() ?: break
                 val t = Scanner.data.tracks.firstOrNull { it.id == id } ?: continue
                 val left = synchronized(waiting) { waiting.size }
-                status = "Saving to phone · " + t.title + if (left > 0) " · $left more" else ""
+                status = "Saving to device · " + t.title + if (left > 0) " · $left more" else ""
                 progress(status)
                 // The room set aside for saved songs (Settings): full means saving stops, saying so.
                 val limit = PlayPrefs.saveLimitMb * 1_000_000L

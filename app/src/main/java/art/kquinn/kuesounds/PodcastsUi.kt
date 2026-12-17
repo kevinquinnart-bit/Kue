@@ -271,7 +271,7 @@ object PodUi {
             "unplayed" -> "Unplayed" to "Every episode has been started or played."
             "upnext" -> "Up next" to "Play an episode from a list and the ones after it line up here."
             "inbox" -> "Inbox" to "Nothing new in the last fortnight that hasn't been dealt with."
-            else -> "Downloaded" to "Nothing on the phone yet. Open an episode and tap Save to phone."
+            else -> "Downloaded" to "Nothing on the phone yet. Open an episode and tap Save to device."
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Heading(title + if (list.isEmpty()) "" else " · " + String.format("%,d", list.size)) }
@@ -365,8 +365,8 @@ object PodUi {
             Ui.SheetLine(if (played) "Mark as not played" else "Mark as played", 2, since, icon = KueSettings.Icons.TICK, lit = played) {
                 Podcasts.setPlayed(e.id, !played); say(if (played) "Marked as not played" else "Marked as played"); close()
             }
-            Ui.SheetLine(if (onPhone) "Take off the phone" else "Save to the phone", 3, since, icon = if (onPhone) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, lit = onPhone) {
-                if (onPhone) { Podcasts.remove(e); say("Taken off the phone") } else { Podcasts.save(e); say("Saving to the phone") }
+            Ui.SheetLine(if (onPhone) "Delete from device" else "Save to device", 3, since, icon = if (onPhone) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, lit = onPhone) {
+                if (onPhone) { Podcasts.remove(e); say("Deleted from this device") } else { Podcasts.save(e); say("Saving to this device") }
                 close()
             }
             // Was "Set aside" (Kevin, 13 December 2026: "what's that mean?"): it takes the episode out of the Inbox
@@ -639,8 +639,8 @@ object PodUi {
                     Ui.Button(
                         when {
                             saving != null -> "Saving $saving%"
-                            e.id in Podcasts.saved -> "Take off device"
-                            else -> "Keep on device"
+                            e.id in Podcasts.saved -> "Delete from device"
+                            else -> "Save to device"
                         },
                         main = false, glyph = Glyph.SAVE, modifier = Modifier.weight(1f),
                     ) {

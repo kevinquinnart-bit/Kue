@@ -487,6 +487,17 @@ class ScreensTest {
         val play = androidx.compose.ui.test.SemanticsMatcher("play sign") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label in setOf("Play", "Pause") }
         org.junit.Assert.assertTrue("a sign a song", compose.onAllNodes(play, useUnmergedTree = true).fetchSemanticsNodes().size >= 2)
     }
+    // Kevin's marked picture, 17 December 2026: "Delete from device".
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedDeleteFromDevice() {
+        val songs = Scanner.data.tracks.filter { it.album == "Midnight Horizons" }
+        val put = Offline::class.java.declaredMethods.first { it.name.startsWith("setSaved") }.apply { isAccessible = true }
+        val before = Offline.saved
+        put.invoke(Offline, before + songs.map { it.id })
+        try {
+            tapped("110-delete-from-device", albumPage("Northern Skies", "Midnight Horizons"), "More", settleMs = 400)
+            compose.onNode(androidx.compose.ui.test.hasText("Delete from device"), useUnmergedTree = true).assertExists()
+        } finally { put.invoke(Offline, before) }
+    }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedArtistPage() = tapped("108-artist-page", listOf(Screen.Home, Screen.ArtistPage("Northern Skies")), settleMs = 400)
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedPlaylistPage() {
         noPlaylists()

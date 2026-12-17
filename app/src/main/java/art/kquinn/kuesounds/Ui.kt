@@ -1282,7 +1282,7 @@ object Ui {
                     tab == Tab.ON_PHONE -> {
                         val saved = Offline.saved
                         val onPhone = remember(saved, albums) { albums.filter { al -> al.tracks.any { it.id in saved } } }
-                        if (onPhone.isEmpty()) Note("Save an album to play it with no internet. Open an album and tap Save to phone.")
+                        if (onPhone.isEmpty()) Note("Save an album to play it with no internet. Open an album and tap Save to device.")
                         else AlbumShelf(onPhone, Views.layout(Tab.ON_PHONE), go)
                     }
                     else -> FolderList(null, Scanner.data, go)
@@ -1915,7 +1915,7 @@ object Ui {
                         item("Play", KueSettings.Icons.PLAY) { Playing.play(picked, 0) }
                         item("Play next", KueSettings.Icons.PLAY_NEXT) { Playing.playNext(picked); upNextSaid(ctx, "Plays after this song.") }
                         item("Add to Up next", KueSettings.Icons.QUEUE) { Playing.addToQueue(picked); upNextSaid(ctx, "Added to the end of Up next.") }
-                        item("Keep on device", KueSettings.Icons.PHONE) { Offline.save(ctx, picked) }
+                        item("Save to device", KueSettings.Icons.PHONE) { Offline.save(ctx, picked) }
                         item("Add to favourites", KueSettings.Icons.STAR) { picked.forEach { Sync.put("fav:" + it.id, "1") } }
                     }
                 }
@@ -2344,8 +2344,8 @@ object Ui {
             Tile("Play next", KueSettings.Icons.PLAY_NEXT) { Playing.playNext(songs); upNextSaid(context, "Plays after this song. The list button on the player shows Up next."); onClose() },
             Tile("Add to Up next", KueSettings.Icons.QUEUE, short = "Up next") { Playing.addToQueue(songs); upNextSaid(context, "Added to Up next, after any songs you put in. The list button on the player shows it."); onClose() },
             Tile("Add to a playlist", KueSettings.Icons.PLAYLIST, short = "Playlist", onClick = onAdd),
-            if (kept) Tile("Take off device", KueSettings.Icons.PHONE, on = true) { Offline.remove(songs); upNextSaid(context, "Taken off this device."); onClose() }
-            else Tile("Keep on device", KueSettings.Icons.PHONE) { Offline.save(context, songs); upNextSaid(context, "Being kept on this device."); onClose() },
+            if (kept) Tile("Delete from device", KueSettings.Icons.BIN) { Offline.remove(songs); upNextSaid(context, "Deleted from this device. Your cloud copy stays."); onClose() }
+            else Tile("Save to device", KueSettings.Icons.PHONE) { Offline.save(context, songs); upNextSaid(context, "Being saved to this device."); onClose() },
         )
     }
 
@@ -2391,7 +2391,7 @@ object Ui {
                     QuickAction("Up next", 1, since, icon = KueSettings.Icons.QUEUE) { Playing.addToQueue(listOf(t)); upNextSaid(context, "Added to the end of Up next."); close() }
                     QuickAction("Playlist", 2, since, icon = KueSettings.Icons.PLAYLIST) { doing = "add" }
                     QuickAction(if (kept) "On phone" else "Keep", 3, since, icon = KueSettings.Icons.PHONE, lit = kept) {
-                        if (kept) { Offline.remove(listOf(t)); upNextSaid(context, "Taken off this device.") } else { Offline.save(context, listOf(t)); upNextSaid(context, "Being kept on this device.") }
+                        if (kept) { Offline.remove(listOf(t)); upNextSaid(context, "Deleted from this device. Your cloud copy stays.") } else { Offline.save(context, listOf(t)); upNextSaid(context, "Being saved to this device.") }
                         close()
                     }
                 }
@@ -2411,7 +2411,7 @@ object Ui {
                     go?.invoke(Screen.NowPlaying)
                 }
                 SheetLine("Set as ringtone", n++, since, icon = KueSettings.Icons.RING) { doing = "ring" }
-                SheetLine("Delete the file", n++, since, icon = KueSettings.Icons.BIN) { doing = "delete" }
+                SheetLine("Delete the file", n++, since, icon = KueSettings.Icons.BIN, below = "From your cloud as well") { doing = "delete" }
             }
         }
     }
@@ -3294,9 +3294,9 @@ object Ui {
                         // Only this album's songs are listened to (Kevin, 2 December 2026: "every song" read as the whole library).
                         Line("Match these songs by sound", KueSettings.Icons.EQUALISER) { matchingAlbum = true }
                         when {
-                            allSaved -> Line("Take off this phone", KueSettings.Icons.BIN, below = "Saved on this phone") { Offline.remove(al.tracks) }
-                            saving -> Line("Saving to phone", KueSettings.Icons.PHONE, below = al.tracks.count { it.id in Offline.saved }.toString() + " of " + al.tracks.size, lit = true, keepOpen = true) {}
-                            else -> Line("Save to phone", KueSettings.Icons.PHONE) { Offline.save(ctx, al.tracks) }
+                            allSaved -> Line("Delete from device", KueSettings.Icons.BIN, below = "Your cloud copy stays") { Offline.remove(al.tracks) }
+                            saving -> Line("Saving to device", KueSettings.Icons.PHONE, below = al.tracks.count { it.id in Offline.saved }.toString() + " of " + al.tracks.size, lit = true, keepOpen = true) {}
+                            else -> Line("Save to device", KueSettings.Icons.PHONE) { Offline.save(ctx, al.tracks) }
                         }
                         if (Fixer.canFix(al)) Line("Fix the files", KueSettings.Icons.TICK) { fixing = true }
                     }
@@ -3307,7 +3307,7 @@ object Ui {
                     Words(bits.joinToString(" · "), 15, K.Soft, lines = 2, centre = true, modifier = Modifier.clickable { go(Screen.ArtistPage(al.artist)) })
                     if (saving) {
                         Spacer(Modifier.height(10.dp))
-                        Words("Saving to phone · " + al.tracks.count { it.id in Offline.saved } + " of " + al.tracks.size, 14, K.Accent, centre = true)
+                        Words("Saving to device · " + al.tracks.count { it.id in Offline.saved } + " of " + al.tracks.size, 14, K.Accent, centre = true)
                     }
                     val fixRunning = Fixer.running && (Fixer.isWaiting(al) || Fixer.status.contains(al.title))
                     if (fixing || fixRunning) {
@@ -3593,7 +3593,7 @@ object Ui {
         } }
     }
 
-    /** "Save to phone": keeps the album's songs on the phone to play with no internet. */
+    /** "Save to device": keeps the album's songs on the phone to play with no internet. */
     @Composable
     private fun SaveToPhone(al: Album) {
         val context = LocalContext.current
@@ -3602,14 +3602,14 @@ object Ui {
         when {
             all -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Words("Saved on this phone.", 14, K.Soft, modifier = Modifier.weight(1f))
-                Button("Remove", main = false, modifier = Modifier.height(44.dp)) { Offline.remove(al.tracks) }
+                Button("Delete from device", main = false, modifier = Modifier.height(44.dp)) { Offline.remove(al.tracks) }
             }
             Offline.isWaiting(al) || Offline.status.contains(al.tracks.firstOrNull { it.id !in saved }?.title ?: "\u0000") ->
                 Words(
-                    "Saving to phone · " + al.tracks.count { it.id in saved } + " of " + al.tracks.size,
+                    "Saving to device · " + al.tracks.count { it.id in saved } + " of " + al.tracks.size,
                     14, K.Accent, centre = true,
                 )
-            else -> Button("Save to phone", main = false, glyph = Glyph.SAVE, modifier = Modifier.fillMaxWidth()) {
+            else -> Button("Save to device", main = false, glyph = Glyph.SAVE, modifier = Modifier.fillMaxWidth()) {
                 Offline.save(context, al.tracks)
             }
         }
@@ -3853,8 +3853,8 @@ object Ui {
                     Line("Shuffle", glyph = Glyph.SHUFFLE) { Playing.play(all, 0, shuffled = true); go(Screen.NowPlaying) }
                     Line("Add all to a playlist", KueSettings.Icons.PLAYLIST) { adding = true }
                     val kept = all.isNotEmpty() && all.all { it.id in Offline.saved }
-                    if (kept) Line("Take off this phone", KueSettings.Icons.BIN, below = "All saved on this phone") { Offline.remove(all) }
-                    else Line("Save all to phone", KueSettings.Icons.PHONE, below = all.count { it.id in Offline.saved }.toString() + " of " + all.size + " on this phone") { Offline.save(ctx, all) }
+                    if (kept) Line("Delete from device", KueSettings.Icons.BIN, below = "Your cloud copies stay") { Offline.remove(all) }
+                    else Line("Save all to device", KueSettings.Icons.PHONE, below = all.count { it.id in Offline.saved }.toString() + " of " + all.size + " on this phone") { Offline.save(ctx, all) }
                     }
                 }
                 // The rows here are albums, not songs, so Play all keeps a button of its own.
@@ -4307,8 +4307,8 @@ object Ui {
                             val sheetSong = moreSong
                             if (sheetSong != null) {
                                 val kept = sheetSong.id in Offline.saved
-                                line(if (kept) "Take off device" else "Keep on device", if (kept) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, null, kept, false) {
-                                    if (kept) { Offline.remove(listOf(sheetSong)); say("Taken off this device") } else { Offline.save(ctxP, listOf(sheetSong)); say("Keeping on this device") }
+                                line(if (kept) "Delete from device" else "Save to device", if (kept) KueSettings.Icons.BIN else KueSettings.Icons.PHONE, null, kept, false) {
+                                    if (kept) { Offline.remove(listOf(sheetSong)); say("Deleted from this device") } else { Offline.save(ctxP, listOf(sheetSong)); say("Saving to this device") }
                                 }
                                 Scanner.albumOf(sheetSong)?.let { al -> line("Go to the album", SongIcons.ALBUM, null, false, false) { close(); go(Screen.AlbumPage(al.key)) } }
                                 if (Scanner.view.artists.any { it.name == sheetSong.artist }) line("Go to the artist", null, Glyph.PERSON, false, false) { close(); go(Screen.ArtistPage(sheetSong.artist)) }
