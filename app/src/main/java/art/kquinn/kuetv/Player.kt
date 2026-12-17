@@ -743,6 +743,7 @@ fun PlayerScreen(
                 if (speed != 1f) player.setPlaybackSpeed(1f)
                 SharedMini.adopt(player, playingUrl!!)
             } else player.release()
+            PictureProfile.done(context)
             shiftHolder[0]?.close()
             shiftHolder[0] = null
             finishRecording()

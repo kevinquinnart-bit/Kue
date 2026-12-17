@@ -19,10 +19,13 @@ import androidx.media3.exoplayer.ExoPlayer
 object PictureProfile {
     private fun prefs(context: Context) = context.getSharedPreferences("player", Context.MODE_PRIVATE)
 
-    /** Whether the player shapes the picture to suit what's on. On unless turned off. */
-    fun auto(context: Context): Boolean = prefs(context).getBoolean("pictureToSuit", true)
+    /**
+     * Whether the player shapes the picture to suit what's on. Off unless turned on (17 December 2026: with it on,
+     * every film from the catalogues and add-ons closed KueTV on Kevin's phone, which no error of KueTV's explained).
+     */
+    fun auto(context: Context): Boolean = prefs(context).getBoolean("pictureToSuit2", false)
     fun auto(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean("pictureToSuit", on).apply()
+        prefs(context).edit().putBoolean("pictureToSuit2", on).apply()
         Choices.touch()
     }
 
@@ -56,6 +59,24 @@ object PictureProfile {
         if (!active) return
         runCatching { player.setVideoEffects(effects(SoundStyle.NORMAL)) }
             .onFailure { active = false; Report.note("Picture", "couldn't set up: " + it.javaClass.simpleName) }
+        // Marked while the picture goes through its changes: if KueTV is closed by Android before it is put away,
+        // it was closed while doing this, and it goes off by itself (see [afterCrash]).
+        if (active) prefs(context).edit().putBoolean("pictureLive", true).commit()
+    }
+
+    /** The player put away cleanly. */
+    fun done(context: Context) {
+        if (prefs(context).getBoolean("pictureLive", false)) prefs(context).edit().putBoolean("pictureLive", false).apply()
+    }
+
+    /**
+     * KueTV was closed by a crash: when it was shaping the picture at the time, Picture to suit goes off, said in the
+     * Report, so the next film plays as before. Called as KueTV starts.
+     */
+    fun afterCrash(context: Context) {
+        if (!prefs(context).getBoolean("pictureLive", false)) return
+        prefs(context).edit().putBoolean("pictureLive", false).putBoolean("pictureToSuit2", false).apply()
+        Report.note("Picture", "turned off: KueTV was closed while it was shaping the picture")
     }
 
     /** Changes the picture while it plays; nothing when the path wasn't set up. */

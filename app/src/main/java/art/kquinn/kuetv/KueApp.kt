@@ -30,6 +30,9 @@ class KueApp : ICSOpenVPNApplication() {
             // Only KueTV's own process (the VPN runs in a second one, which starts this too).
             val main = android.os.Build.VERSION.SDK_INT < 28 || android.app.Application.getProcessName() == packageName
             if (main) Reopen.onStart(this)
+            // Why KueTV last closed, when Android closed it (a crash in the phone or TV's own parts leaves no error of
+            // KueTV's to write): said once in the Report (Kevin, 17 December 2026: films crashing the app).
+            if (main) LastExit.note(this)
             // On the TV: answer the phone (Play on the TV, sleep) from the moment KueTV runs.
             if (main && isTv(this)) TvRemote.start(this)
         }
@@ -86,5 +89,33 @@ object Memory {
         return "free " + info.availMem / 1_048_576 + " MB of " + info.totalMem / 1_048_576 + " MB" +
             (if (info.lowMemory) " (Android counts this as low)" else "") +
             "; KueTV using " + mine + " MB, plus " + native + " MB for video and sound, allowed " + rt.maxMemory() / 1_048_576 + " MB"
+    }
+}
+
+/** Why Android last closed KueTV, written into the Report once, where Android keeps it (Android 11 and later). */
+object LastExit {
+    fun note(context: android.content.Context) {
+        if (Build.VERSION.SDK_INT < 30) return
+        runCatching {
+            val am = context.getSystemService(android.app.ActivityManager::class.java) ?: return
+            val last = am.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull() ?: return
+            val prefs = context.getSharedPreferences("lastExit", android.content.Context.MODE_PRIVATE)
+            if (prefs.getLong("seen", 0L) == last.timestamp) return
+            prefs.edit().putLong("seen", last.timestamp).apply()
+            val crash = last.reason == android.app.ApplicationExitInfo.REASON_CRASH || last.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
+            val why = when (last.reason) {
+                android.app.ApplicationExitInfo.REASON_CRASH -> "an error in KueTV"
+                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "a crash in the device's own parts (native)"
+                android.app.ApplicationExitInfo.REASON_ANR -> "it stopped answering"
+                android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "the device was short of memory"
+                android.app.ApplicationExitInfo.REASON_SIGNALED -> "a signal"
+                android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "it was closed by hand"
+                android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "it closed itself"
+                else -> return
+            }
+            val at = SimpleDateFormat("d MMM HH:mm:ss", Locale.UK).format(Date(last.timestamp))
+            Report.note("App", "last closed at $at by Android: $why" + (last.description?.let { " (" + Report.clean(it).take(160) + ")" } ?: ""))
+            if (crash) PictureProfile.afterCrash(context)
+        }
     }
 }
