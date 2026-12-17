@@ -21,6 +21,8 @@ class PhoneSetup(
     private val freeList: Boolean = false,
     /** Given: the page asks for a Stremio email and password instead, and they arrive here. */
     private val onStremio: ((email: String, password: String) -> Unit)? = null,
+    /** With [onStremio]: which add-ons account it is, Stremio or Nuvio, for the page's words. */
+    private val accountName: String = "Stremio",
     /** Given: the page asks for a VPN's OpenVPN file (its text, or a link to it) and login instead, and they arrive here. */
     private val onVpn: ((config: String, link: String, user: String, pass: String) -> Unit)? = null,
     /** Given: the page asks for the viewer's own aerial channel numbers (typed lines, or a link to a file of them), and they arrive here. */
@@ -88,7 +90,7 @@ class PhoneSetup(
                 send(client, page("<h1>Sent to your TV</h1><p>The TV says whether it could read the file. You can close this page.</p>"))
             } else if (onStremio != null) {
                 onStremio.invoke(fields["email"].orEmpty(), fields["password"].orEmpty())
-                send(client, page("<h1>Sent to your TV</h1><p>The TV says whether Stremio accepted it. You can close this page.</p>"))
+                send(client, page("<h1>Sent to your TV</h1><p>The TV says whether " + accountName + " accepted it. You can close this page.</p>"))
             } else if (onAddOn != null) {
                 onAddOn.invoke(fields["link"].orEmpty())
                 send(client, page("<h1>Sent to your TV</h1><p>The TV says whether it was added. To add another, go back and paste the next link.</p>"))
@@ -97,7 +99,7 @@ class PhoneSetup(
                 send(client, page("<h1>Sent to your TV</h1><p>You can close this page.</p>"))
             }
         } else {
-            send(client, page(if (onAerial != null) AERIAL_FORM else if (onVpn != null) VPN_FORM else if (onStremio != null) STREMIO_FORM else if (onAddOn == null) FORM else if (freeList) FREE_FORM else ADDON_FORM))
+            send(client, page(if (onAerial != null) AERIAL_FORM else if (onVpn != null) VPN_FORM else if (onStremio != null) accountForm(accountName) else if (onAddOn == null) FORM else if (freeList) FREE_FORM else ADDON_FORM))
         }
     }
 
@@ -130,11 +132,11 @@ class PhoneSetup(
             "<label>Playlist link</label><input name=\"playlist\" autocapitalize=\"none\" autocorrect=\"off\">" +
             "<button type=\"submit\">Send to TV</button></form>"
 
-        private const val STREMIO_FORM = "<h1>KueTV: sign in to Stremio</h1>" +
-            "<p>KueTV brings in the add-ons installed in your Stremio account. Your password goes only to Stremio, and isn't kept.</p>" +
+        private fun accountForm(name: String) = "<h1>KueTV: sign in to $name</h1>" +
+            "<p>KueTV brings in the add-ons in your $name account. Your password goes only to $name, and isn't kept.</p>" +
             "<form method=\"post\" action=\"/\">" +
-            "<label>Stremio email</label><input name=\"email\" type=\"email\" autocapitalize=\"none\" autocorrect=\"off\">" +
-            "<label>Stremio password</label><input name=\"password\" type=\"password\">" +
+            "<label>$name email</label><input name=\"email\" type=\"email\" autocapitalize=\"none\" autocorrect=\"off\">" +
+            "<label>$name password</label><input name=\"password\" type=\"password\">" +
             "<button type=\"submit\">Send to TV</button></form>"
 
         private const val VPN_FORM = "<h1>KueTV: your VPN</h1>" +

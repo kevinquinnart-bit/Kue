@@ -15,18 +15,20 @@ import java.util.concurrent.TimeUnit
  * The user's Stremio account. Signing in once brings every add-on installed in Stremio into KueTV.
  * The password isn't kept: only the key Stremio gives back, which lets KueTV ask for the add-ons again.
  */
-object Stremio {
+object Stremio : AddOnAccount {
+    override val label = "Stremio"
+
     private const val API = "https://api.strem.io/api/"
 
-    var changes by mutableIntStateOf(0)
+    override var changes by mutableIntStateOf(0)
         private set
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("stremio", Context.MODE_PRIVATE)
 
-    fun key(context: Context): String = prefs(context).getString("key", "").orEmpty()
-    fun email(context: Context): String = prefs(context).getString("email", "").orEmpty()
+    override fun key(context: Context): String = prefs(context).getString("key", "").orEmpty()
+    override fun email(context: Context): String = prefs(context).getString("email", "").orEmpty()
 
-    fun signOut(context: Context) {
+    override fun signOut(context: Context) {
         prefs(context).edit().clear().apply()
         changes++
     }
@@ -50,7 +52,7 @@ object Stremio {
     }
 
     /** Signs in, and keeps the key Stremio gives back. Call off the main thread. */
-    fun signIn(context: Context, email: String, password: String) {
+    override fun signIn(context: Context, email: String, password: String) {
         if (email.isBlank() || password.isEmpty()) throw AddOnProblem("Type your Stremio email and password first.")
         val result = ask("login", JsonObject().apply { addProperty("type", "Login"); addProperty("email", email.trim()); addProperty("password", password); addProperty("facebook", false) })
         val key = result.get("authKey")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
@@ -113,7 +115,7 @@ object Stremio {
      * Takes an add-on out of the Stremio account as well, after it has been removed in KueTV. Says what happened.
      * Nothing is sent unless exactly that add-on comes out and every other one stays as it was. Call off the main thread.
      */
-    fun removeFromAccount(context: Context, base: String, name: String): String {
+    override fun removeFromAccount(context: Context, base: String, name: String): String {
         val key = key(context)
         if (key.isEmpty()) return ""
         val r = removal(raw(key), base)
@@ -130,7 +132,7 @@ object Stremio {
     }
 
     /** Puts an add-on added in KueTV into the Stremio account too. Says what happened. Call off the main thread. */
-    fun addToAccount(context: Context, addOn: AddOn): String {
+    override fun addToAccount(context: Context, addOn: AddOn): String {
         val key = key(context)
         if (key.isEmpty()) return ""
         val list = raw(key)
@@ -182,7 +184,7 @@ object Stremio {
     data class Brought(val added: List<String>, val had: List<String>, val skipped: List<String>, val removed: List<String> = emptyList())
 
     /** Adds every usable add-on in the account that KueTV hasn't got; refreshes the ones it has. Call off the main thread. */
-    fun bringIn(context: Context): Brought {
+    override fun bringIn(context: Context): Brought {
         val key = key(context)
         if (key.isEmpty()) throw AddOnProblem("Sign in to Stremio first.")
         val entries = collection(key)
@@ -217,10 +219,10 @@ object Stremio {
     }
 
     /** "Added 3: A, B, C. Already here: D. Left out: E (why)." */
-    fun say(b: Brought): String = buildList {
+    fun say(b: Brought, from: String = "Stremio"): String = buildList {
         add(if (b.added.isEmpty()) "Nothing new to add" else "Added " + b.added.size + ": " + b.added.joinToString(", "))
         if (b.had.isNotEmpty()) add("Already here: " + b.had.joinToString(", "))
-        if (b.removed.isNotEmpty()) add("Removed, as they're gone from Stremio: " + b.removed.joinToString(", "))
+        if (b.removed.isNotEmpty()) add("Removed, as they're gone from " + from + ": " + b.removed.joinToString(", "))
         if (b.skipped.isNotEmpty()) add("Left out: " + b.skipped.joinToString(", "))
     }.joinToString(". ") + "."
 }

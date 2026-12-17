@@ -53,6 +53,8 @@ internal object SettingsIndex {
         Entry("Backup and sync", "Devices sync", "Keep in step"),
         Entry("Movies and series", null, "Movies and series"),
         Entry("Movies and series", "Accounts", "Add-ons account"),
+        Entry("Movies and series", "Accounts", "Nuvio account"),
+        Entry("Movies and series", "Accounts", "Stremio account"),
         Entry("Movies and series", "Add-ons", "My add-ons"),
         Entry("Movies and series", "Add-ons", "Add an add-on or channel list by its link"),
         Entry("Watching", null, "Watching"),

@@ -10,7 +10,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** A problem with an add-on the user can read on screen. */
-class AddOnProblem(message: String) : Exception(message)
+open class AddOnProblem(message: String) : Exception(message)
 
 /** One add-on the user has added: where it answers, its name, and what it can be asked for. */
 data class AddOn(

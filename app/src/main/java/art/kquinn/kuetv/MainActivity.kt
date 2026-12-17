@@ -425,7 +425,7 @@ private fun App() {
     var driveNote by remember { mutableStateOf("") }
     var driveSignIn by remember { mutableStateOf(false) }
     var addOnsOpen by remember { mutableStateOf(false) }
-    var stremioOpen by remember { mutableStateOf(false) }
+    var accountOpen by remember { mutableStateOf<AddOnAccount?>(null) }
     var addLinkOpen by remember { mutableStateOf(false) }
     // 1: sending this device's set-up to another. 2: copying another device's set-up to here.
     var setUpShare by remember { mutableIntStateOf(0) }
@@ -678,10 +678,11 @@ private fun App() {
     }
     // Provider details that have loaded are kept on the list, to switch back to later.
     LaunchedEffect(loaded != null, account) { if (loaded != null) Providers.keep(context, account) }
-    // On opening, when signed in to Stremio: its add-ons brought in, and ones taken out of Stremio taken out here.
+    // On opening, for each add-ons account signed in to (Stremio, Nuvio): its add-ons brought in, and ones taken out there taken out here.
     LaunchedEffect(Unit) {
-        if (Stremio.key(context).isEmpty()) return@LaunchedEffect
-        withContext(Dispatchers.IO) { runCatching { Stremio.bringIn(context) }.onFailure { Report.note("Stremio", "bringing in on opening failed: " + it.message) } }
+        withContext(Dispatchers.IO) {
+            for (a in AddOnAccounts.signedIn(context)) runCatching { a.bringIn(context) }.onFailure { Report.note(a.label, "bringing in on opening failed: " + it.message) }
+        }
     }
     // Each add-on is read again when the app opens, so the lists of films and series it offers are up to date.
     LaunchedEffect(Unit) {
@@ -1002,7 +1003,7 @@ private fun App() {
                 },
             )
             driveSignIn -> DriveSignInScreen(onDone = { driveSignIn = false })
-            stremioOpen -> StremioScreen(onDone = { stremioOpen = false })
+            accountOpen != null -> AccountScreen(accountOpen!!, onDone = { accountOpen = null })
             Vpn.screenOpen -> VpnScreen(onDone = { Vpn.screenOpen = false })
             AerialLists.ownOpen -> AerialOwnScreen(onDone = { AerialLists.ownOpen = false })
             AerialLists.setupOpen -> AerialSetupScreen(onDone = { AerialLists.setupOpen = false })
@@ -1072,7 +1073,7 @@ private fun App() {
                 onAbout = { aboutOpen = true },
                 onHealth = { healthOpen = true },
                 onFree = { freeOpen = true },
-                onStremio = { stremioOpen = true },
+                onAccount = { accountOpen = it },
                 onAddLink = { addLinkOpen = true },
             ) }
         }
@@ -1958,7 +1959,7 @@ private fun MainScreen(
     onAbout: () -> Unit,
     onHealth: () -> Unit,
     onFree: () -> Unit,
-    onStremio: () -> Unit,
+    onAccount: (AddOnAccount) -> Unit,
     onAddLink: () -> Unit,
     extras: SettingsExtras = SettingsExtras(),
 ) {
@@ -3087,14 +3088,17 @@ private fun MainScreen(
                             }
                         "Movies and series" -> {
                             // Three jobs, three screens.
-                            val stremioEmail = remember(Stremio.changes) { if (Stremio.key(context).isEmpty()) "" else Stremio.email(context) }
                             // "Accounts", the account known by its own name with a tick (Kevin, 4 December 2026: "Stremio" -> "Accounts",
                             // "recognise name of account", "maybe not mention Stremio").
                             fold("Accounts") {
-                                FocusRow(
-                                    if (stremioEmail.isEmpty()) "Add an add-ons account" else "✓ $stremioEmail", onStremio, look = Look.OTHER,
-                                    below = if (stremioEmail.isEmpty()) "Sign in once and your add-ons come in" else "Signed in · your add-ons come from here",
-                                )
+                                // Stremio and Nuvio, each known by its email with a tick once signed in (Kevin, 17 December 2026: "enable nuvio the same way").
+                                for (a in AddOnAccounts.all) {
+                                    val signedAs = remember(a.changes) { if (a.key(context).isEmpty()) "" else a.email(context) }
+                                    FocusRow(
+                                        if (signedAs.isEmpty()) "Add your " + a.label + " account" else "✓ $signedAs", { onAccount(a) }, look = Look.OTHER,
+                                        below = if (signedAs.isEmpty()) "Sign in once and your add-ons come in" else a.label + " · your add-ons come from here",
+                                    )
+                                }
                             }
                             fold("Add-ons") {
                                 FocusRow("My add-ons (" + addOns.size + ")", onAddOns, look = Look.OTHER, below = addOnsSummary(addOns))
@@ -5365,9 +5369,9 @@ private fun AddLinkScreen(onDone: () -> Unit) {
                 status = Status(result.said, if (result.ok) Status.OK else Status.FAIL)
                 // An add-on added here goes into the Stremio account too, when signed in.
                 val added = result.addOn
-                if (added != null && Stremio.key(context).isNotEmpty()) {
-                    val more = withContext(Dispatchers.IO) { try { Stremio.addToAccount(context, added) } catch (e: AddOnProblem) { "Couldn't add it to your add-ons account. " + e.message } }
-                    status = Status(result.said + " " + more, if (more.startsWith("Couldn't")) Status.WARN else Status.OK)
+                if (added != null && AddOnAccounts.signedIn(context).isNotEmpty()) {
+                    val more = withContext(Dispatchers.IO) { addToAccounts(context, added) }
+                    status = Status(result.said + " " + more, if (more.contains("Couldn't")) Status.WARN else Status.OK)
                 }
                 busy = false
             }
@@ -7631,8 +7635,8 @@ private fun FreeListsScreen(channelCount: Int, onDone: () -> Unit, onWatch: () -
                 said = result.said
                 // An add-on added here goes into the Stremio account too, when signed in.
                 val added = result.addOn
-                if (added != null && Stremio.key(context).isNotEmpty()) {
-                    val more = withContext(Dispatchers.IO) { try { Stremio.addToAccount(context, added) } catch (e: AddOnProblem) { "Couldn't add it to your add-ons account. " + e.message } }
+                if (added != null && AddOnAccounts.signedIn(context).isNotEmpty()) {
+                    val more = withContext(Dispatchers.IO) { addToAccounts(context, added) }
                     said = result.said + " " + more
                 }
                 busy = false
@@ -7856,15 +7860,15 @@ private fun AerialSetupScreen(onDone: () -> Unit) {
 // --------------------------------------------------------------------------------------------- Stremio
 
 /**
- * The Stremio account, on its own page. Signed out: sign in, typing here or on the phone. Signed in: who, bring
+ * An add-ons account (Stremio or Nuvio), on its own page. Signed out: sign in, typing here or on the phone. Signed in: who, bring
  * the add-ons in now, sign out, and how it works. Which add-ons work is on the My add-ons page.
  */
 @Composable
-private fun StremioScreen(onDone: () -> Unit) {
+private fun AccountScreen(account: AddOnAccount, onDone: () -> Unit) {
     val context = LocalContext.current
     val phone = LocalPhone.current
     val scope = rememberCoroutineScope()
-    val key = remember(Stremio.changes) { Stremio.key(context) }
+    val key = remember(account, account.changes) { account.key(context) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -7889,19 +7893,19 @@ private fun StremioScreen(onDone: () -> Unit) {
             }
         }
     }
-    val bring: () -> Unit = { run("Asking the account…") { withContext(Dispatchers.IO) { Stremio.say(Stremio.bringIn(context)) } } }
+    val bring: () -> Unit = { run("Asking the account…") { withContext(Dispatchers.IO) { Stremio.say(account.bringIn(context), account.label) } } }
     val signIn: (String, String) -> Unit = { e, p ->
         run("Signing in…") {
             withContext(Dispatchers.IO) {
-                Stremio.signIn(context, e, p)
-                "Signed in. " + Stremio.say(Stremio.bringIn(context))
+                account.signIn(context, e, p)
+                "Signed in. " + Stremio.say(account.bringIn(context), account.label)
             }.also { password = "" }
         }
     }
     // While signed out, a TV also answers the phone, so the email and password can be typed there.
     DisposableEffect(key.isEmpty()) {
         val main = Handler(Looper.getMainLooper())
-        val server = if (phone || key.isNotEmpty()) null else PhoneSetup(onStremio = { e, p -> main.post { signIn(e, p) } }) { _, _, _, _ -> }
+        val server = if (phone || key.isNotEmpty()) null else PhoneSetup(onStremio = { e, p -> main.post { signIn(e, p) } }, accountName = account.label) { _, _, _, _ -> }
         phoneAddress = server?.start()
         onDispose { server?.stop() }
     }
@@ -7912,25 +7916,25 @@ private fun StremioScreen(onDone: () -> Unit) {
         if (!phone) runCatching { first.requestFocus() }
     }
     if (key.isNotEmpty()) {
-        Page("✓ " + Stremio.email(context), "Your add-ons account. Add-ons added or removed here change there too.", status) {
+        Page("✓ " + account.email(context), "Your add-ons account. Add-ons added or removed here change there too.", status) {
             FocusRow(if (busy) "Asking the account…" else "Bring in my add-ons now", bring, Modifier.focusRequester(first), look = Look.MAIN)
             FocusRow("Sign out of this account", {
-                Stremio.signOut(context)
+                account.signOut(context)
                 status = Status("Signed out. The add-ons already here stay.", Status.OK)
             }, look = Look.OTHER)
-            Fold("Stremio|How it works", "How it works") {
+            Fold(account.label + "|How it works", "How it works") {
             InfoPanel(
                 "This account holds the list of add-ons.\n" +
                     "Adding or removing one in KueTV does the same on the account.\n" +
                     "Changes made elsewhere come into KueTV each time KueTV opens.\n" +
-                    "Your TV and phone share the list and this sign-in when they keep in step.",
+                    if (account === Nuvio) "Your TV and phone share the list when they keep in step. Each signs in to Nuvio for itself." else "Your TV and phone share the list and this sign-in when they keep in step.",
             )
             Note("Which add-ons work: Settings › Movies and series › My add-ons.")
             }
             FocusRow("‹ Back", onDone, look = Look.OTHER)
         }
     } else {
-        Page("Add an add-ons account", "Sign in once with your Stremio email and password, and every add-on on that account comes in. The password isn't kept.", status) {
+        Page("Add your " + account.label + " account", "Sign in once with your " + account.label + " email and password, and every add-on on that account comes in. The password isn't kept.", status) {
             phoneAddress?.let { address -> InfoPanel("Easiest: on your phone, on the same Wi-Fi, open " + address + " and type them there.") }
             Field("Email", email, modifier = Modifier.focusRequester(first)) { email = it }
             Field("Password", password, secret = true) { password = it }
@@ -8232,21 +8236,29 @@ private fun gives(addOn: AddOn): String {
  */
 private fun removeAddOn(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, addOn: AddOn, say: (String) -> Unit) {
     AddOnStore.remove(context, addOn)
-    if (Stremio.key(context).isEmpty()) {
+    val accounts = AddOnAccounts.signedIn(context)
+    if (accounts.isEmpty()) {
         say("Removed " + addOn.name + ".")
         return
     }
     say("Removed " + addOn.name + " from KueTV. Removing it from your add-ons account…")
     scope.launch {
         val more = withContext(Dispatchers.IO) {
-            try {
-                Stremio.removeFromAccount(context, addOn.base, addOn.name)
-            } catch (e: AddOnProblem) {
-                "Couldn't remove it from your add-ons account, so it will come back. " + e.message
+            accounts.joinToString(" ") { a ->
+                try {
+                    a.removeFromAccount(context, addOn.base, addOn.name)
+                } catch (e: AddOnProblem) {
+                    "Couldn't remove it from your " + a.label + " account, so it will come back. " + e.message
+                }
             }
         }
         say("Removed " + addOn.name + " from KueTV. " + more)
     }
+}
+
+/** Puts an add-on added in KueTV into every add-ons account signed in to, and says what happened. Call off the main thread. */
+private fun addToAccounts(context: android.content.Context, added: AddOn): String = AddOnAccounts.signedIn(context).joinToString(" ") { a ->
+    try { a.addToAccount(context, added) } catch (e: AddOnProblem) { "Couldn't add it to your " + a.label + " account. " + e.message }
 }
 
 /** For the automatic checks only: the My add-ons page as a TV shows it. */
