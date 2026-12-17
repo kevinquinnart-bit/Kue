@@ -466,7 +466,13 @@ private fun App() {
     // Each time KueTV comes to the front: carry on copying any recordings that are waiting for Google Drive.
     LaunchedEffect(Resumes.count) { Recordings.wake(context) }
     // Anything a torrent left behind, if the app was closed while one played, is cleared when the app opens.
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { Torrents.folder(context).deleteRecursively() } } }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            runCatching { Torrents.folder(context).deleteRecursively() }
+            // Where torrents were kept before version 0.1.302.
+            runCatching { context.externalCacheDir?.let { java.io.File(it, "torrents").deleteRecursively() } }
+        }
+    }
     // Programmes set to record or to remind: make sure each still has its alarm.
     LaunchedEffect(Unit) { runCatching { TimedStore.arm(context); Reminders.arm(context) } }
     remember { GuideOffset.load(context); true }
@@ -2129,9 +2135,11 @@ private fun MainScreen(
         val episode = Regex("^(.*) · S(\\d+) E(\\d+)$").find(w.name)
         val item = when {
             film != null -> Playable(film.name, film.url, find = finder("movie", film.name, null, null), poster = film.poster)
-            // From a catalogue, with no address of its own: the add-ons are asked again, by its name.
-            w.url.startsWith(Playable.NO_ADDRESS) && episode != null ->
-                Playable(w.name, "", find = finder("series", episode.groupValues[1], episode.groupValues[2].toIntOrNull(), episode.groupValues[3].toIntOrNull()), poster = w.poster)
+            // An episode: the add-ons are asked by its name, as on the series' own page, with your provider's copy (when
+            // there is one) among the streams. Before, one from your provider was played from there alone, so when the
+            // provider was down (Kevin, 17 December 2026: "Response code: 522" four times) nothing else was tried.
+            episode != null ->
+                Playable(w.name, if (w.url.startsWith(Playable.NO_ADDRESS)) "" else w.url, find = finder("series", episode.groupValues[1], episode.groupValues[2].toIntOrNull(), episode.groupValues[3].toIntOrNull()), poster = w.poster)
             w.url.startsWith(Playable.NO_ADDRESS) -> Playable(w.name, "", find = finder("movie", w.name, null, null), poster = w.poster)
             else -> Playable(w.name, w.url, poster = w.poster)
         }

@@ -37,7 +37,9 @@ object Torrents {
     private var session: SessionManager? = null
     private var current: Open? = null
 
-    fun folder(context: Context): File = File(context.externalCacheDir ?: context.cacheDir, "torrents")
+    /** In KueTV's own storage, as Nuvio keeps its torrents (version 3, 17 December 2026: on Kevin's phone Android stopped
+     *  the torrent part a few seconds into every torrent kept in the shared storage, while Nuvio played the same ones). */
+    fun folder(context: Context): File = File(context.cacheDir, "torrents")
 
     /** One torrent that is being fetched, and the one file in it that is being played. */
     class Open(val key: String, private val handle: TorrentHandle, info: TorrentInfo, index: Int, private val path: File) {
@@ -102,7 +104,9 @@ object Torrents {
         dir.mkdirs()
         try {
             val sm = session ?: SessionManager().also {
-                it.start(SessionParams(SettingsPack().uploadRateLimit(GIVING_LIMIT).connectionsLimit(120).activeDownloads(1)))
+                // Plain file writing, not the "mapped into memory" kind: the torrent library's own notes give this for
+                // Android devices that misbehave with the mapped kind.
+                it.start(SessionParams(SettingsPack().uploadRateLimit(GIVING_LIMIT).connectionsLimit(120).activeDownloads(1)).apply { setPosixDiskIO() })
                 session = it
             }
             val want = AddOns.readMagnet(address)

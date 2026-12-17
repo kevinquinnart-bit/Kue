@@ -24,7 +24,7 @@ object Storage {
     /** Each part and its size, then the rest of KueTV's own files. Call off the main thread. */
     fun parts(context: Context): List<Part> {
         val named = folders(context).map { (name, dir, clear) -> Part(name, size(dir), clear) }
-        val cacheRest = size(context.cacheDir) - named.filter { it.name != "Torrents" && it.name != "Recordings on this TV" }.sumOf { it.bytes }
+        val cacheRest = size(context.cacheDir) - named.filter { it.name != "Recordings on this TV" }.sumOf { it.bytes }
         return named + Part("Other short-term files", cacheRest.coerceAtLeast(0), true) + Part("Lists, guides and settings", size(context.filesDir), false)
     }
 
