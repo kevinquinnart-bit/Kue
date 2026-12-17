@@ -145,6 +145,8 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/home_guard" />
         </service>
+        <!-- The torrent engine, in a process of its own: when Android stops it, KueTV carries on with the next stream. -->
+        <service android:name=".TorrentService" android:exported="false" android:process=":torrent" />
         <service android:name=".CopyService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".TimedService" android:exported="false" android:foregroundServiceType="dataSync" />
         <receiver android:name=".ReminderReceiver" android:exported="false" />

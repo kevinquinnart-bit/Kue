@@ -1,12 +1,6 @@
 package art.kquinn.kuetv
 
 import android.content.Context
-import android.net.Uri
-import androidx.annotation.OptIn
-import androidx.media3.common.C
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.BaseDataSource
-import androidx.media3.datasource.DataSpec
 import org.libtorrent4j.Priority
 import org.libtorrent4j.SessionHandle
 import org.libtorrent4j.SessionManager
@@ -30,6 +24,9 @@ import java.io.RandomAccessFile
  *
  * A torrent is shared between the people fetching it: while one plays, the pieces already here are
  * also given to others. That giving is held to a small trickle.
+ *
+ * This runs in KueTV's own torrent part, a separate process (version 2, 17 December 2026): when Android stops
+ * that part while a torrent loads, KueTV goes on and the player moves to the next stream. See TorrentPart.kt.
  */
 object Torrents {
     private const val FIND_SECONDS = 35
@@ -156,50 +153,5 @@ object Torrents {
         session = null
         runCatching { sm?.stop() }
         runCatching { folder(context).deleteRecursively() }
-    }
-}
-
-/** Lets the player read a film out of a torrent as if it were a file on the internet. */
-@OptIn(UnstableApi::class)
-class TorrentSource(private val context: Context) : BaseDataSource(true) {
-    private var uri: Uri? = null
-    private var playing: Torrents.Open? = null
-    private var position = 0L
-    private var left = 0L
-    private var started = false
-
-    override fun open(dataSpec: DataSpec): Long {
-        uri = dataSpec.uri
-        transferInitializing(dataSpec)
-        val torrent = Torrents.open(context, dataSpec.uri.toString())
-        playing = torrent
-        position = dataSpec.position
-        if (position > torrent.size) throw FileNotFoundException("Asked to read past the end of the movie.")
-        left = if (dataSpec.length != C.LENGTH_UNSET.toLong()) dataSpec.length else torrent.size - position
-        started = true
-        transferStarted(dataSpec)
-        return left
-    }
-
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        if (length == 0) return 0
-        if (left <= 0L) return C.RESULT_END_OF_INPUT
-        val torrent = playing ?: throw IOException("Nothing is open.")
-        val count = torrent.read(position, buffer, offset, minOf(length.toLong(), left).toInt())
-        position += count
-        left -= count
-        bytesTransferred(count)
-        return count
-    }
-
-    override fun getUri(): Uri? = uri
-
-    override fun close() {
-        uri = null
-        playing = null
-        if (started) {
-            started = false
-            transferEnded()
-        }
     }
 }

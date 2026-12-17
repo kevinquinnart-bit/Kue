@@ -752,7 +752,7 @@ fun PlayerScreen(
             // Any torrent that was playing is stopped and what it fetched is removed. That can take a moment.
             if (usedTorrent[0]) {
                 val app = context.applicationContext
-                Thread({ Torrents.close(app) }, "kuetv-torrent-close").start()
+                Thread({ TorrentLink.close(app) }, "kuetv-torrent-close").start()
             }
         }
     }
@@ -799,7 +799,7 @@ fun PlayerScreen(
         val torrent = (now?.url ?: item.url).startsWith("magnet:")
         if (torrent && moved == null) moved = "This one is a torrent. It can take a minute to start."
         if (torrent) usedTorrent[0] = true
-        else if (usedTorrent[0]) Thread({ Torrents.stopCurrent() }, "kuetv-torrent-stop").start()
+        else if (usedTorrent[0]) Thread({ TorrentLink.stop() }, "kuetv-torrent-stop").start()
         http.setDefaultRequestProperties(now?.headers?.takeIf { it.isNotEmpty() } ?: item.headers)
         // Live, with pause and rewind on: the channel is fetched into a copy here and played from that.
         // A stream that comes in many small files (.m3u8) can't be copied this way, so it plays as before.
