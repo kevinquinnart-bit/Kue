@@ -27,14 +27,14 @@ object TvStart {
         "   Not a Fire TV: Settings › Device Preferences › Developer options › USB debugging: On.",
         "2. Open KueTV on the TV. Phone and TV on the same Wi-Fi.",
         "3. Press Start below.",
-        "4. On the TV: tick Always allow, then OK.",
+        "4. If the TV asks whether to allow this phone: tick Always allow, then OK. It only asks the first time.",
     )
 
     /** The steps shown on the TV, in Settings › Opens with the TV. */
     fun stepsOnTv(fire: Boolean): List<String> = listOf(
         "1. Turn on " + (if (fire) "ADB debugging" else "USB debugging") + ": Open Developer options below. " + revealDeveloper(fire),
         "2. On your phone: KueTV › Settings › Make the TV open KueTV › Start.",
-        "3. Back here: tick Always allow, then OK.",
+        "3. If this TV asks whether to allow the phone: tick Always allow, then OK. It only asks the first time.",
     )
 
     /** How to make Developer options show, when the TV hides them. */
@@ -64,7 +64,7 @@ object TvStart {
         if (!private.exists() || !public.exists()) runCatching { dadb.AdbKeyPair.generate(private, public) }
             .onFailure { Report.note("TV start", "couldn't make the phone's key: " + it.message); return "The phone couldn't get ready. Try again." }
         val keys = runCatching { dadb.AdbKeyPair.read(private, public) }.getOrElse { return "The phone couldn't get ready. Try again." }
-        say("On the TV: tick \"Always allow\", then OK.")
+        say("If the TV asks whether to allow this phone: tick \"Always allow\", then OK.")
         val pool = Executors.newSingleThreadExecutor()
         val job = pool.submit<Boolean> {
             dadb.Dadb.create(tv, ADB_PORT, keys).use { d ->
