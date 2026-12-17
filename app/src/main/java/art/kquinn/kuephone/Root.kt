@@ -264,6 +264,8 @@ object Drags {
     var folderArea: Rect = Rect.Zero
 
     fun start(item: Item, fromDrawer: Boolean, at: Offset, folderId: String? = null) {
+        dockWanted = false
+        lookAtDock(at)
         now = Drag(item, fromDrawer, at, folderId)
         // Every step of a drag goes in the report, so a drop that doesn't land can be traced (Kevin, 11 December 2026:
         // "I can't drag and drop apps to 2nd page. For the 3rd time of asking").
@@ -274,7 +276,24 @@ object Drags {
         )
     }
 
-    fun move(at: Offset) { now?.at = at }
+    fun move(at: Offset) { now?.at = at; lookAtDock(at) }
+
+    /**
+     * Whether the dock's hidden second row is open for the drag. With the Kue card's rows on the screen it opens only once
+     * the finger goes below them: opening it as the drag started pushed the rows up from under the finger, so what was
+     * let go went to the wrong row, or to none (Kevin, 16 December 2026, 23:19).
+     */
+    var dockWanted by mutableStateOf(false)
+        private set
+
+    private fun lookAtDock(at: Offset) {
+        val foot = if (Phone.cardApps && cardShowing()) cardRows.values.maxOfOrNull { it.bottom } else null
+        dockWanted = when {
+            foot == null -> true
+            dockWanted -> at.y >= dockArea.top
+            else -> at.y > foot
+        }
+    }
 
     fun cancel() {
         if (now != null) Report.note("drag cut off before the finger lifted (the touch was taken away), showing page " + (if (Nav.onFeed) "feed" else (Nav.page + 1).toString()))
@@ -298,6 +317,9 @@ object Drags {
         val card = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID } ?: return false
         return if (card.page == Layout.FEED_PAGE) Nav.onFeed else !Nav.onFeed && card.page == Nav.page
     }
+
+    /** Whether the finger at [at] is over the card's rows of apps, which slide sideways themselves during a drag. */
+    fun overCardRows(at: Offset): Boolean = cardShowing() && cardRows.values.any { at.y in it.top..it.bottom }
 
     /** A home place counts only on the page showing (for the same reason); the dock and others always count. */
     private fun onShowingPage(p: CellPlace): Boolean = p.spot == null || (!Nav.onFeed && p.spot.page == Nav.page)
@@ -397,17 +419,21 @@ object Drags {
             val side = hit?.value?.let { (at.x - it.left) / it.width.coerceAtLeast(1f) } ?: 0f
             if (group.size == 1 && hit != null && inCard && side in 0.28f..0.72f) {
                 Store.update { it.swapInCard(id, hit.key) }
+                KueCard.reveal = id
                 Pick.done()
                 return
             }
             val row = shown.indexOfFirst { hit != null && hit.key in it }.takeIf { it >= 0 }
                 ?: cardRows.entries.minByOrNull { kotlin.math.abs(it.value.center.y - at.y) }?.key
             val before = when {
-                hit == null -> null
+                // Not on one: before the next one along, so over the Most used folder it goes first; past the last, the end.
+                hit == null -> row?.let { r -> shown.getOrNull(r) }.orEmpty().filter { it !in group }
+                    .firstOrNull { k -> cardCells[k]?.let { it.width > 0f && it.center.x > at.x } == true }
                 side > 0.5f -> row?.let { r -> shown.getOrNull(r)?.let { l -> l.drop(l.indexOf(hit.key) + 1).firstOrNull { it !in group } } }
                 else -> hit.key
             }
             Store.update { l -> group.fold(l) { acc, g -> acc.intoCard(g, if (g == id) newItem else null, before, row.takeIf { shown.size > 1 }) } }
+            KueCard.reveal = id
             if (!inCard && Phone.cardOrder != CardRows.OWN) Ui.say("In the card. Its rows sort themselves: " + CardRows.NAMES[Phone.cardOrder].lowercase())
             Pick.done()
             return
@@ -551,17 +577,23 @@ fun Modifier.holdAndDrag(
             var moved = false
             var total = Offset.Zero
             var lifted = false
-            while (true) {
-                val event = awaitPointerEvent()
-                val c = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!c.pressed) { c.consume(); lifted = true; break }
-                total += c.positionChange()
-                c.consume()
-                if (!moved && start != null && total.getDistance() > slop) {
-                    moved = true
-                    start?.invoke(onScreen(c.position))
+            try {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val c = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!c.pressed) { c.consume(); lifted = true; break }
+                    total += c.positionChange()
+                    c.consume()
+                    if (!moved && start != null && total.getDistance() > slop) {
+                        moved = true
+                        start?.invoke(onScreen(c.position))
+                    }
+                    if (moved) drag(onScreen(c.position))
                 }
-                if (moved) drag(onScreen(c.position))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // The icon itself went from the screen under the finger: the drag ends, so nothing is left hanging there.
+                if (moved) Drags.cancel()
+                throw e
             }
             when {
                 moved && lifted -> drop()

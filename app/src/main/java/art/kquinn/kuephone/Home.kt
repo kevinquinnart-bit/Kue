@@ -76,7 +76,9 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v39, 13 December 2026, 18:56: badges no longer cut off: a little less far out, and the dock no longer
+ * The home screen (v40, 16 December 2026, 23:19: an icon being dragged stays alive when its row slides away under it; the dock's
+ * second row opens only for a drag going down to it, so nothing jumps up under the finger; pages don't
+ * turn while the finger is over the card's rows; v39, 13 December 2026, 18:56: badges no longer cut off: a little less far out, and the dock no longer
  * trims what sticks up over its edge; v38, 13 December 2026, 17:08: the dock slimmer, its page dots and house smaller and closer; v37, 13 December 2026, 16:04: the count badge sits off the icon's corner, not over the icon; v36, 12 December 2026, 23:24: while dragging, the place under the finger lights up in Kue blue; v35, 12 December 2026, 23:10: the count badge a true circle sitting out on the icon's top-right corner; v34, 12 December 2026: the dock's edge matches the Kue card's panels; v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
  * only show when the playing app can use them. v27: page icons the size of the Kue card's; dock band shallower. v26: the Kue card runs edge to edge; search bar nearly full width. v25: no edge lines on the search bar, player strip and banner. v24: search bar at the foot; each page turned while dragging is logged). Every page is one grid; each app, folder and widget keeps its own page, row
  * and column, as in Microsoft Launcher (Kevin: "Yes rebuild"; see Places.kt). Pages (swipe left and right), page dots, a playing-now strip, and the dock along the bottom. Swipe up, swipe down, double
@@ -196,7 +198,10 @@ object Home {
                         val size = if (Phone.verticalPages) heightPx else widthPx
                         val p = pager.currentPage
                         val count = layout.pageCount + feed
-                        val atEdge = pos < edge || pos > size - edge
+                        // Over the card's rows the row slides instead, so the first and last places can be reached (Kevin, 16
+                        // December 2026, 23:19: dragged to the last place, the page turned and it was never put there).
+                        val inRows = Drags.now?.let { Drags.overCardRows(it.at) } == true
+                        val atEdge = !inRows && (pos < edge || pos > size - edge)
                         val now = System.currentTimeMillis()
                         if (!atEdge) since = 0L else if (since == 0L) since = now
                         if (!atEdge || now - since < 500) { delay(60); continue }
@@ -610,8 +615,8 @@ object Home {
         val across = Phone.dockColumns
         val iconDp = Phone.dockIconDp
         val hidesRow = Phone.dockRows == 2 && Phone.dockExpand
-        // While something is being dragged, both rows show so an app can be dropped into either.
-        val showRows = if (hidesRow && !Nav.dockOpen && Drags.now == null) 1 else Phone.dockRows
+        // While something is dragged to the dock, both rows show so an app can be dropped into either.
+        val showRows = if (hidesRow && !Nav.dockOpen && (Drags.now == null || !Drags.dockWanted)) 1 else Phone.dockRows
         Column(
             Modifier.fillMaxWidth().then(if (Phone.dockStyle == 3) Modifier.background(band) else Modifier)
                 .draggable(
@@ -692,6 +697,13 @@ object Home {
         val tall = if (fitHeight == null) iconDp.toFloat() else minOf(iconDp.toFloat(), (fitHeight.value - gaps - labelH).coerceAtLeast(16f))
         val size = (if (fitWidth == null) tall else minOf(tall, (fitWidth.value - 8f).coerceAtLeast(16f))).dp
         val dragging = Drags.now?.item?.id == item.id && !fromDrawer
+        // A row only keeps the icons in view; this one is held on to while it is dragged, or the row sliding along would
+        // take it away with the finger still on it, and the drop with it (Kevin, 16 December 2026, 23:19).
+        val keep = androidx.compose.ui.layout.LocalPinnableContainer.current
+        if (dragging && keep != null) DisposableEffect(keep) {
+            val held = keep.pin()
+            onDispose { held.release() }
+        }
         // An app held over the middle of another app or a folder: that one shows a yellow folder outline, so it is clear
         // letting go makes a folder of the two (or puts the app in the folder), as Microsoft Launcher does (Kevin, 12
         // December 2026, 15:15). The same middle the drop itself uses.

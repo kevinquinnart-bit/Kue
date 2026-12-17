@@ -88,7 +88,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v63, 16 December 2026, 22:45: the rows sort themselves, the most used first to start, and each holds any
+ * The Kue card (v64, 16 December 2026, 23:19: one dragged to a row's first or last place is put there and shown; v63, 16 December 2026, 22:45: the rows sort themselves, the most used first to start, and each holds any
  * number; a new app has its own icon first in the last row until it is opened; v62, 16 December 2026, 02:43, to Kevin's two pictures: each health reading in its own pill; Search, Camera
  * and Settings in one bar with lines between; v61, 16 December 2026: the weather on its own at the top; the time, date, health and diary together in one
  * panel under it; a Most used folder first in the apps; v60, 14 December 2026, 01:01: health numbers turn amber or red outside normal ranges, steps yellow at
@@ -159,6 +159,9 @@ object KueCard {
 
     /** Whether the card is on a home page with apps in it. */
     fun holdsApps(l: Layout = Store.layout): Boolean = Phone.cardApps && l.widgets.any { it.widgetId == ID && it.page >= 0 }
+
+    /** The one just let go in the rows: its row slides so it is seen where it was put. */
+    var reveal by mutableStateOf<String?>(null)
 
     /** The card's rows as they show now, by id: what "My own order" starts from when something is moved by hand. */
     var shownRows: List<List<String>> = emptyList()
@@ -896,14 +899,24 @@ object KueCard {
             for (r in rows.indices) {
                 val lead = if (r == 0) extra else 0
                 val row = rows[r]
-                // An empty row shows only while something is dragged, so it can be dropped in.
-                if (row.isEmpty() && lead == 0 && Drags.now == null) continue
+                if (row.isEmpty() && lead == 0) continue
                 // A sideways swipe stays in its row: what the row doesn't use isn't passed on to the pages, so only a
                 // deliberate swipe outside the rows turns the page (Kevin: "half moves to the next screen").
                 // Back to the start after KuePhone is left and come back to, or its page is swiped away and back (Kevin,
                 // 11 December 2026: "snap icons back to start on nav away + back").
                 val state = androidx.compose.foundation.lazy.rememberLazyListState()
                 LaunchedEffect(Nav.resumes, Nav.page, Nav.homePresses) { state.scrollToItem(0) }
+                // The one just let go here is brought into view (a row keeps showing what it showed, so one put first would
+                // be just off its start).
+                LaunchedEffect(reveal, row) {
+                    val at = row.indexOfFirst { it.id == reveal }
+                    if (at < 0) return@LaunchedEffect
+                    androidx.compose.runtime.withFrameNanos { }
+                    val info = state.layoutInfo
+                    val there = info.visibleItemsInfo.firstOrNull { it.key == reveal }
+                    if (there == null || there.offset < 0 || there.offset + there.size > info.viewportEndOffset) state.animateScrollToItem(if (at == 0) 0 else at + lead)
+                    reveal = null
+                }
                 // While an app or folder is dragged over this row near either end, the row slides that way, so it can be
                 // let go first or last (Kevin, 12 December 2026, 23:38: "dragging the folder should also move the row to
                 // allow 1st or last drop").
@@ -926,7 +939,7 @@ object KueCard {
                 val oneLine = Phone.labelSp * 1.45f * androidx.compose.ui.platform.LocalDensity.current.fontScale
                 // The row's ends fade out where more of it is off to that side (Kevin, 12 December 2026, 23:15: "give edge fade").
                 androidx.compose.foundation.lazy.LazyRow(
-                    Modifier.fillMaxWidth().then(if (row.isEmpty() && lead == 0) Modifier.height((icon + 24f + oneLine).dp).border(1.dp, K.Ink.copy(alpha = 0.25f), RoundedCornerShape(14.dp)) else Modifier)
+                    Modifier.fillMaxWidth()
                         .nestedScroll(keepSideways)
                         .onGloballyPositioned { rowArea = it.boundsInRoot(); Drags.cardRows[r] = rowArea }
                         .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }

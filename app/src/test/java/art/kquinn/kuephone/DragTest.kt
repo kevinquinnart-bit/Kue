@@ -1,0 +1,172 @@
+package art.kquinn.kuephone
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.ui.geometry.Offset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+
+/**
+ * A finger dragging a folder along the card's rows on the whole home screen (v1, 16 December 2026). Kevin, 23:19:
+ * "Dragging a app icon in the 2 rows to the first or last takes it off the screen and doesn't place it".
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+class DragTest {
+    private lateinit var activity: ComponentActivity
+    private var downAt = 0L
+
+    /** Both clocks move together: the screen's own, and the real one that holds, row sliding and page turning go by. */
+    private fun pass(steps: Int) = repeat(steps) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(32))
+        // The stand-in phone only lays the screen out again when it is drawn.
+        val v = activity.window.decorView
+        if (v.width > 0) v.draw(Canvas(canvas))
+        Thread.sleep(32)
+    }
+
+    private val canvas = Bitmap.createBitmap(720, 1560, Bitmap.Config.ARGB_8888)
+
+    private fun touch(action: Int, x: Float, y: Float) {
+        val e = MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, x, y, 0)
+        activity.window.decorView.dispatchTouchEvent(e)
+        e.recycle()
+    }
+
+    private fun open() {
+        activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        Report.init(activity)
+        KueSettings.init(activity)
+        Phone.init(activity)
+        Pins.init(activity)
+        Store.init(activity)
+        Widgets.init(activity)
+        Phone.chooseFeedOn(false)
+        Phone.chooseCardApps(true)
+        Phone.chooseCardAppRows(2)
+        Phone.chooseCardOrder(CardRows.MOST_USED)
+        Phone.opened("a1")
+        val folders = (1..20).map { FolderItem("f$it", "Folder $it", listOf("a$it", "b$it")) }
+        Store.update { Layout(home = folders, widgets = listOf(WidgetSlot(KueCard.ID, 600, 100, 0, 0, 0)), cardItems = folders.map { it.id }, pageCount = 2, gridded = true) }
+        Nav.goToPage = null
+        Nav.page = 0
+        activity.setContent { Ui.App() }
+        pass(20)
+        Nav.home()
+        // Until every place has stood still for a while, each folder inside its own row.
+        var last = ""
+        var still = 0
+        repeat(200) {
+            if (still < 15) {
+                pass(1)
+                val now = Drags.cardRows.toSortedMap().toString() + Drags.cardCells.toSortedMap() + Nav.page
+                if (now == last) still++ else { still = 0; last = now }
+            }
+        }
+        val said = "grid " + Store.grid + ", page " + Nav.page + ", rows " + Drags.cardRows + ", cells " + Drags.cardCells
+        assertEquals(said, 2, KueCard.shownRows.size)
+        assertEquals(said, 0, Nav.page)
+        KueCard.shownRows.forEachIndexed { r, ids -> val c = Drags.cardCells[ids[1]]!!.center; assertTrue(said, Drags.cardRows[r]!!.contains(c)) }
+    }
+
+    /** Holds [id], drags it to [x] along its own row, rests there [rest] steps and lets go. */
+    private fun dragAlong(id: String, x: Float, rest: Int) {
+        val b = Drags.cardCells[id] ?: error("$id isn't on the screen: " + Drags.cardCells.keys)
+        downAt = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, b.center.x, b.center.y)
+        pass(25)
+        for (i in 1..12) { touch(MotionEvent.ACTION_MOVE, b.center.x + (x - b.center.x) * i / 12, b.center.y); pass(1) }
+        if (Drags.now == null) wrong += "the drag never started: $id at $b"
+        // Nothing may jump under the finger when a drag starts.
+        val c = Drags.cardCells[id]
+        if (c != null && c.width > 100f && kotlin.math.abs(c.center.y - b.center.y) > 2f) wrong += "the rows moved as $id was picked up: $b to $c"
+        // A finger is never quite still.
+        repeat(rest) { touch(MotionEvent.ACTION_MOVE, x + it % 2, b.center.y); pass(1) }
+        touch(MotionEvent.ACTION_UP, x, b.center.y)
+        pass(40)
+    }
+
+    /** Holds [id], drags it through [by], rests [rest] steps at the last, then goes to [end] (if any) and lets go. */
+    private fun dragBy(id: String, by: List<Offset>, rest: Int, end: Offset? = null) {
+        var p = Drags.cardCells[id]!!.center
+        downAt = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, p.x, p.y)
+        pass(25)
+        fun to(q: Offset) { for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, p.x + (q.x - p.x) * i / 10, p.y + (q.y - p.y) * i / 10); pass(1) }; p = q }
+        by.forEach { to(it) }
+        repeat(rest) { touch(MotionEvent.ACTION_MOVE, p.x + it % 2, p.y); pass(1) }
+        end?.let { to(it); pass(5) }
+        touch(MotionEvent.ACTION_UP, p.x, p.y)
+        pass(40)
+    }
+
+    private fun onScreen(id: String): Boolean = Drags.cardCells[id]?.let { it.width > 100f && it.left >= -1f && it.right <= 721f } == true
+
+    private val wrong = ArrayList<String>()
+
+    private fun check(what: String, id: String, first: Boolean, row: Int) {
+        val rows = KueCard.shownRows
+        val faults = listOfNotNull(
+            if (Drags.now != null) "still being dragged" else null,
+            if (Nav.page != 0) "page " + Nav.page else null,
+            if (Store.layout.pageCount != 2) "pages " + Store.layout.pageCount else null,
+            if (id != rows.getOrNull(row)?.let { if (first) it.firstOrNull() else it.lastOrNull() }) "not put there" else null,
+            if (!onScreen(id)) "not in view: " + Drags.cardCells[id] else null,
+        )
+        if (faults.isNotEmpty()) wrong += what + " ($id): " + faults.joinToString(", ") + "; rows " + rows
+    }
+
+    /** The rows as they start: the ten most used in view, sorted. */
+    private fun again() {
+        Drags.cancel()
+        Phone.chooseCardOrder(CardRows.MOST_USED)
+        val ids = (1..20).map { "f$it" }
+        Store.update { it.copy(cardItems = ids, cardSplit = -1, spots = emptyMap(), pageCount = 2) }
+        Nav.home()
+        pass(30)
+        Store.update { it.trimPages().newPage() }
+        pass(10)
+    }
+
+    /** One screen for them all: the stand-in phone's clock doesn't carry over to a second. */
+    @Test
+    fun anAppGoesToTheFirstAndLastPlaceOfEitherRow() {
+        open()
+        fun go(what: String, row: Int, from: Int, first: Boolean) {
+            again()
+            val id = KueCard.shownRows[row][from]
+            dragAlong(id, if (first) 8f else 712f, 90)
+            check(what, id, first, row)
+        }
+        go("to the end of row 1", 0, 1, first = false)
+        go("to the end of row 2", 1, 0, first = false)
+        go("to the start of row 1", 0, 3, first = true)
+        go("to the start of row 2", 1, 3, first = true)
+        // From the far end all the way back.
+        go("to the end, then back", 1, 0, first = false)
+        val id = KueCard.shownRows[1].last()
+        if (onScreen(id)) { dragAlong(id, 8f, 120); check("back to the start of row 2", id, true, 1) }
+        // Down to the dock, and up out of the rows to the side for the next page: both still work.
+        again()
+        val down = KueCard.shownRows[0][2]
+        dragBy(down, listOf(Offset(Drags.cardCells[down]!!.center.x, Drags.dockArea.center.y)), 20)
+        if (Store.layout.dock.none { it.id == down } || Drags.now != null) wrong += "$down didn't go in the dock: " + Store.layout.dock
+        again()
+        val away = KueCard.shownRows[0][2]
+        dragBy(away, listOf(Offset(Drags.cardCells[away]!!.center.x, 420f), Offset(712f, 420f)), 26, Offset(360f, 420f))
+        if (Store.layout.spots[away]?.page != 1) wrong += "$away didn't go to page 2: " + Store.layout.spots[away] + ", page " + Nav.page
+        if (wrong.isNotEmpty()) error(wrong.joinToString("\n") + "\n" + Report.text(activity).lines().filter { "drag" in it || "drop" in it }.joinToString("\n"))
+    }
+}
