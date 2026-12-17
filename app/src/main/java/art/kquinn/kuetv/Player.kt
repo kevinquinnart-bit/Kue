@@ -1702,6 +1702,14 @@ fun PlayerScreen(
                             Text("  ·  aired " + clock.format(java.util.Date(aired + player.currentPosition)), color = soft, fontSize = 18.sp, maxLines = 1)
                         }
                         Text("   " + clock.format(java.util.Date(clockNow)), color = soft, fontSize = 22.sp, maxLines = 1)
+                        // Phone: a cross to close the player, upright or on its side, without the phone's Back (Kevin,
+                        // 17 December 2026). The same cross as the update card's.
+                        if (phone) {
+                            Box(
+                                Modifier.padding(start = 8.dp).size(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Close", onClick = onClose),
+                                contentAlignment = Alignment.Center,
+                            ) { KueSettings.Icon(KueSettings.Icons.CROSS, 20.dp, Color.White, 2.2f) }
+                        }
                     }
                     // The keys, small, on a TV while the buttons aren't in use.
                     if (!phone && !controls) {
