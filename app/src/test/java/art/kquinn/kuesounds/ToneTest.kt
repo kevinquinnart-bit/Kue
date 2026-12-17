@@ -21,9 +21,10 @@ class ToneTest {
         ShortArray((rate * seconds).toInt() * 2) { i -> (height * sin(2 * PI * hz * (i / 2) / rate)).roundToInt().toShort() }
 
     /** [sound] (left and right in turn) through the equaliser in uneven pieces, as the player sends it; [then] half way. */
-    private fun through(sound: ShortArray, rate: Int, p: Sound.Profile, then: Sound.Profile? = null): ShortArray {
+    private fun through(sound: ShortArray, rate: Int, p: Sound.Profile, then: Sound.Profile? = null, even: Boolean = false): ShortArray {
         val t = Tone()
         t.profile = p
+        t.even = even
         t.configure(AudioProcessor.AudioFormat(rate, 2, C.ENCODING_PCM_16BIT))
         t.flush()
         val out = ArrayList<Short>(sound.size)
@@ -118,5 +119,80 @@ class ToneTest {
         assertEquals(-8.0, lift(x, through(x, 44_100, p)), 0.1)
         val v = tone(2_500.0, 44_100, 3_000.0)
         assertEquals(6.0, lift(v, through(v, 44_100, Sound.Profile(voiceBoost = 100))), 0.2)
+    }
+
+    /** A band playing quietly for four seconds, then with a kick and a snare whose hits reach full, [seconds] in all. */
+    private fun drums(band: Double, rate: Int = 44_100, seconds: Int = 14): ShortArray {
+        val r = java.util.Random(7)
+        var rush = 0.0
+        val v = DoubleArray(rate * seconds) { i ->
+            val t = i / rate.toDouble()
+            var y = band * (0.6 * sin(2 * PI * 82.4 * t) + 0.35 * sin(2 * PI * 329.6 * t) + 0.3 * sin(2 * PI * 493.9 * t) + 0.2 * sin(2 * PI * 1_318 * t))
+            if (t > 4) {
+                val kick = t % 1.0
+                y += 0.8 * sin(2 * PI * (55 * kick + 9 * (1 - Math.exp(-kick * 30)))) * Math.exp(-kick * 9)
+                if (kick >= 0.5) {
+                    rush += 0.35 * (r.nextDouble() * 2 - 1 - rush)
+                    y += (0.675 * rush + 0.35 * sin(2 * PI * 190 * (kick - 0.5))) * Math.exp(-(kick - 0.5) * 16)
+                }
+            }
+            y
+        }
+        val top = v.maxOf { abs(it) }
+        return ShortArray(v.size * 2) { (v[it / 2] / top * 32_700).roundToInt().toShort() }
+    }
+
+    /** The share of [y] that isn't [clean] at some volume, in each hundredth of a second from [from] to [to], the worst and all. */
+    private fun distortion(clean: ShortArray, y: ShortArray, from: Int, to: Int): Pair<Double, Double> {
+        val w = 882
+        var worst = 0.0
+        var off = 0.0
+        var all = 0.0
+        for (at in from * 88_200 until to * 88_200 - w step w) {
+            var a = 0.0
+            var b = 0.0
+            for (i in at until at + w) { a += clean[i].toDouble() * y[i]; b += clean[i].toDouble() * clean[i] }
+            val g = a / b
+            var e = 0.0
+            for (i in at until at + w) { val d = y[i] - g * clean[i]; e += d * d }
+            worst = maxOf(worst, sqrt(e / (g * g * b)))
+            off += e
+            all += g * g * b
+        }
+        return worst * 100 to sqrt(off / all) * 100
+    }
+
+    // Kevin, 17 December 2026: "very distorted noisier parts, drum beats", with Rock, Even loudness and Louder at 10%.
+    @Test fun drumsStayClean() {
+        for (band in listOf(0.05, 0.12, 0.25, 0.6)) {
+            val x = drums(band)
+            // The same song played a quarter as loud has room for anything Rock lifts: that is how it should sound.
+            val clean = through(ShortArray(x.size) { (x[it] / 4).toShort() }, 44_100, setting("Rock"))
+            val y = through(x, 44_100, setting("Rock").copy(louder = 10), even = true)
+            val (atFirst, _) = distortion(clean, y, 4, 6)
+            val (after, whole) = distortion(clean, y, 6, 13)
+            println("drums over a band at $band: first hits $atFirst %, worst after $after %, all $whole %, tallest ${y.maxOf { abs(it.toInt()) }}")
+            assertTrue("first hits $atFirst", atFirst < 4)
+            assertTrue("after $after", after < 3)
+            assertTrue("all $whole", whole < 0.3)
+            assertTrue(y.all { abs(it.toInt()) < 30_000 })
+        }
+    }
+
+    @Test fun evenLoudnessMeetsInTheMiddle() {
+        fun level(height: Double): Double {
+            val y = through(tone(440.0, 44_100, height, 20.0), 44_100, Sound.Profile(), even = true)
+            return sqrt((y.size * 9 / 10 until y.size).sumOf { y[it].toDouble() * y[it] } / (y.size / 10)) / 32_768
+        }
+        val quiet = level(3_500.0)
+        val loud = level(16_000.0)
+        println("even loudness: quiet to $quiet, loud to $loud")
+        assertEquals(0.16, quiet, 0.015)
+        assertEquals(0.16, loud, 0.015)
+    }
+
+    @Test fun louderIsLouder() {
+        val x = tone(1_000.0, 44_100, 3_000.0)
+        for (n in listOf(10, 50, 100)) assertEquals(n * 0.08, lift(x, through(x, 44_100, Sound.Profile(louder = n))), 0.05)
     }
 }

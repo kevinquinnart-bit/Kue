@@ -16,6 +16,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sinh
+import kotlin.math.sqrt
 
 /**
  * KueSounds' own equaliser (Kevin, 16 December 2026: the sounds "are a bit off" beside his other player). It shapes the
@@ -24,12 +25,44 @@ import kotlin.math.sinh
  * the top, which is heard as harshness. Here each bar gives what it shows ([ToneTest] plays tones through and measures),
  * and a peak that would go over full is eased down just before it comes instead.
  *
+ * Kevin, 17 December 2026, on a rock song with Rock, Even loudness and Louder on: "very distorted noisier parts, drum
+ * beats". Even loudness was a step of its own before this one and bent the tops of loud peaks over: measured on drums,
+ * up to 16% of the sound at a hit was distortion. It is done here now, with no bending: one slow hand on the volume
+ * ([hold]) keeps the shaped sound's own peaks under full, so the easing down is left with next to nothing to do. Louder
+ * is here too: the phone's came after this, and pushed the sound over full again.
+ *
  * Everything passes through it, shaped or not, a constant 5 thousandths of a second late (the look ahead at peaks); with
  * nothing to shape, every sample comes out as it went in.
  */
 class Tone : BaseAudioProcessor() {
     /** The sound to play with, set from the main thread; taken up at the next piece of sound, the old one faded over. */
     @Volatile var profile: Sound.Profile = Sound.Profile()
+
+    /**
+     * Even loudness (Kevin, 25 November 2026, from CloudPlayer's "loudness normalization"): quiet songs brought up and
+     * loud ones down to the same level, listening over about three seconds so it doesn't pump with the beat. A song is
+     * never brought up so far that its peaks would go over full.
+     */
+    @Volatile var even = false
+
+    // The hand on the volume: where it is, where it is going, the tallest peak lately and the average power.
+    @Volatile private var level = 1.0
+    @Volatile private var power = TARGET * TARGET
+    private var going = 1.0
+    private var tallest = 0.0
+    private var heard = 0.0
+    private var inPiece = 0
+    private var ceiling = FULL
+    private var slowUp = 0.0
+    private var quickDown = 0.0
+
+    /** Takes the volume [other] has got to, so a song's end carried on by a second player (crossfade) doesn't jump. */
+    fun carryOn(other: Tone) {
+        profile = other.profile
+        even = other.even
+        power = other.power
+        level = other.level
+    }
 
     /** One bell-shaped filter: the standard peaking equaliser section, [octaves] wide at half its height. */
     internal class Bell(hz: Double, gain: Double, octaves: Double, rate: Int) {
@@ -68,7 +101,8 @@ class Tone : BaseAudioProcessor() {
     }
 
     /** The filters for one profile, with what each remembers of the sound. */
-    private class Chain(val bells: List<Bell>, val level: Double, channels: Int) {
+    private class Chain(val bells: List<Bell>, val level: Double, val over: Double, channels: Int) {
+        val shapes = bells.isNotEmpty() || level != 1.0
         private val memory = Array(channels) { DoubleArray(bells.size * 2) }
         fun run(x: Double, channel: Int): Double {
             var y = x * level
@@ -95,6 +129,7 @@ class Tone : BaseAudioProcessor() {
     private var filled = 0
     private var hand = 1.0
     private var letGo = 0.0
+    private var keepFor = 0
     private var lowInHold = false
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -114,8 +149,16 @@ class Tone : BaseAudioProcessor() {
         filled = 0
         hand = 1.0
         lowInHold = false
-        // Let go of over about a sixth of a second, slow enough not to flutter.
-        letGo = 1 - exp(-1.0 / (rate * 0.16))
+        // Held a twentieth of a second, then let go of over about a third: slow enough not to flutter with a low note.
+        letGo = 1 - exp(-1.0 / (rate * 0.3))
+        keepFor = 0
+        slowUp = 1 - exp(-1.0 / (rate * 3.0))
+        quickDown = 1 - exp(-1.0 / (rate * 0.25))
+        // The level carries on from one song to the next; its peaks are heard afresh.
+        going = level
+        tallest = 0.0
+        heard = 0.0
+        inPiece = 0
         builtFor = null
         chain = null
         old = null
@@ -134,7 +177,10 @@ class Tone : BaseAudioProcessor() {
     private fun takeUp() {
         val p = profile
         if (fadeLeft > 0 || p == builtFor) return
-        val next = Chain(bells(p, rate), if (p.eqOn) 10.0.pow(p.preamp / 20.0) else 1.0, channels)
+        // Louder goes up to 8 decibels. The first two it and the pre-amp add never squash a peak; beyond that they may.
+        val boost = (if (p.eqOn) p.preamp.toDouble() else 0.0) + p.louder.coerceIn(0, 100) * 0.08
+        val next = Chain(bells(p, rate), if (boost == 0.0) 1.0 else 10.0.pow(boost / 20), 10.0.pow(max(0.0, boost - 2) / 20), channels)
+        tallest = 0.0
         old = chain
         chain = next
         // Twenty-odd thousandths of a second from the old sound to the new, so a change is never heard as a click.
@@ -155,6 +201,7 @@ class Tone : BaseAudioProcessor() {
             val now = chain!!
             for (c in 0 until channels) {
                 val x = inputBuffer.getShort().toDouble()
+                heard += x * x
                 var y = now.run(x, c)
                 val o = old
                 if (fadeLeft > 0 && o != null) {
@@ -164,11 +211,38 @@ class Tone : BaseAudioProcessor() {
                 frame[c] = y
             }
             if (fadeLeft > 0 && --fadeLeft == 0) old = null
+            hold(frame)
             push(frame, out)
         }
         // A stray part of a frame at the end is left out: the sound always comes in whole frames.
         inputBuffer.position(inputBuffer.limit())
         out.flip()
+    }
+
+    /**
+     * The hand on the volume, over the shaped sound: to Even loudness's level when that is on, but never so high that the
+     * tallest peak of the last while goes over the ceiling. Down in a quarter of a second, up over three, so it is only
+     * ever a change of volume and never bends the sound.
+     */
+    private fun hold(frame: DoubleArray) {
+        for (v in frame) tallest = max(tallest, abs(v))
+        if (++inPiece == PIECE) {
+            val keep = exp(-PIECE / (rate * 3.0))
+            power = power * keep + heard / (PIECE * channels) / (FULL * FULL) * (1 - keep)
+            heard = 0.0
+            inPiece = 0
+            val now = chain!!
+            // A little under full when anything is done to the sound, as headphones can break up on a peak right at it.
+            ceiling = if (even || now.shapes) FULL * 0.89 else FULL
+            val wanted = if (even) (TARGET / sqrt(power.coerceAtLeast(1e-7))).coerceIn(MOST_DOWN, MOST_UP) else 1.0
+            going = if (tallest > 0) min(wanted, ceiling * now.over / tallest) else wanted
+            tallest *= exp(-PIECE / (rate * 20.0))
+        }
+        if (level != going) {
+            level += (going - level) * (if (going < level) quickDown else slowUp)
+            if (abs(going - level) < 1e-5) level = going
+        }
+        if (level != 1.0) for (c in frame.indices) frame[c] *= level
     }
 
     /** The end of the sound: what is still held back comes out. */
@@ -191,9 +265,13 @@ class Tone : BaseAudioProcessor() {
     private fun push(frame: DoubleArray, out: ByteBuffer?) {
         var peak = 0.0
         for (v in frame) peak = max(peak, abs(v))
-        val need = if (peak > FULL) FULL / peak else 1.0
-        hand = min(need, if (hand < 1.0) hand + (1 - hand) * letGo else 1.0)
-        if (hand > 0.99999) hand = min(need, 1.0)
+        val need = if (peak > ceiling) ceiling / peak else 1.0
+        if (keepFor > 0) keepFor-- else if (hand < 1.0) hand += (1 - hand) * letGo
+        if (hand > 0.99999) hand = 1.0
+        if (need < 1.0 && need <= hand) {
+            hand = need
+            keepFor = rate / 20
+        }
         // The frame held longest, out, at the turn-down worked out for it up to now.
         val gain = if (sum >= ahead - 1e-9) 1.0 else sum / ahead
         val from = place * channels
@@ -217,6 +295,14 @@ class Tone : BaseAudioProcessor() {
     companion object {
         private const val FULL = 32_768.0
         private const val FADE = 1_024
+
+        /** How many frames the hand on the volume listens to at a time. */
+        private const val PIECE = 256
+
+        /** The level Even loudness aims for (a share of full, as average power), and the most it goes up and down. */
+        private const val TARGET = 0.16
+        private const val MOST_UP = 2.8
+        private const val MOST_DOWN = 0.4
 
         /** How wide each bar reaches, in octaves at half its height: enough to meet its neighbours smoothly. */
         private const val BAR = 1.3

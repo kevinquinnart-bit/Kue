@@ -2,7 +2,6 @@ package art.kquinn.kuesounds
 
 import android.content.Context
 import android.media.audiofx.BassBoost
-import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -370,101 +369,31 @@ object Sound {
         return levels[i] + (levels[i + 1] - levels[i]) * t
     }
 
-    /** The phone's own deep bass, surround and louder on the player's sound, made again when its sound line changes. */
+    /** The phone's own deep bass and surround on the player's sound, made again when its sound line changes. [Tone] does Louder. */
     class Effects(session: Int) {
         private val bass = runCatching { BassBoost(0, session) }.getOrNull()
         private val surround = runCatching { Virtualizer(0, session) }.getOrNull()
-        private val louder = runCatching { LoudnessEnhancer(session) }.getOrNull()
 
         /** Which of them this phone has, for the settings to say. */
         val missing: List<String> = listOfNotNull(
             "deep bass".takeIf { bass == null },
-            "surround".takeIf { surround == null }, "louder".takeIf { louder == null },
+            "surround".takeIf { surround == null },
         )
 
         fun apply(p: Profile) {
             bass?.let { b -> runCatching { if (b.strengthSupported) b.setStrength((p.bass * 10).toShort()); b.enabled = p.bass > 0 } }
             surround?.let { v -> runCatching { if (v.strengthSupported) v.setStrength((p.surround * 10).toShort()); v.enabled = p.surround > 0 } }
-            // Up to 8 decibels louder: more than that and loud songs break up.
-            louder?.let { l -> runCatching { l.setTargetGain(p.louder * 8); l.enabled = p.louder > 0 } }
         }
 
         fun release() {
             runCatching { bass?.release() }
             runCatching { surround?.release() }
-            runCatching { louder?.release() }
         }
     }
 
-    /** What the phone lacks of the three, said by the player once it has tried them. */
+    /** What the phone lacks of the two, said by the player once it has tried them. */
     var missing: List<String> = emptyList()
         internal set
-}
-
-/**
- * Even loudness (Kevin, 25 November 2026, from CloudPlayer's "loudness normalization"): a slow, gentle volume hand that
- * brings quiet songs up and loud ones down to the same level, so the volume needn't be touched between them. It listens
- * over about three seconds, so it doesn't pump with the beat, and never lifts a song more than 9 decibels.
- */
-object Leveller : androidx.media3.common.audio.BaseAudioProcessor() {
-    @Volatile var on = false
-
-    /** The level aimed for (as a share of full scale, measured as the average power over a few seconds). */
-    private const val TARGET = 0.16
-    private const val MOST_UP = 2.8
-    private const val MOST_DOWN = 0.4
-    private var power = TARGET * TARGET
-    private var gain = 1.0
-    private var rate = 44_100
-    private var channels = 2
-
-    override fun onConfigure(inputAudioFormat: androidx.media3.common.audio.AudioProcessor.AudioFormat): androidx.media3.common.audio.AudioProcessor.AudioFormat {
-        if (inputAudioFormat.encoding != androidx.media3.common.C.ENCODING_PCM_16BIT) return androidx.media3.common.audio.AudioProcessor.AudioFormat.NOT_SET
-        rate = inputAudioFormat.sampleRate
-        channels = inputAudioFormat.channelCount.coerceAtLeast(1)
-        return inputAudioFormat
-    }
-
-    override fun queueInput(inputBuffer: java.nio.ByteBuffer) {
-        val size = inputBuffer.remaining()
-        if (size == 0) return
-        val out = replaceOutputBuffer(size)
-        if (!on) {
-            out.put(inputBuffer)
-            out.flip()
-            return
-        }
-        val start = inputBuffer.position()
-        val samples = size / 2
-        var sum = 0.0
-        for (i in 0 until samples) {
-            val v = inputBuffer.getShort(start + i * 2) / 32768.0
-            sum += v * v
-        }
-        val frames = (samples / channels).coerceAtLeast(1)
-        // About three seconds to follow a change.
-        val keep = Math.exp(-frames.toDouble() / (rate * 3.0))
-        power = power * keep + (sum / samples) * (1 - keep)
-        val wanted = (TARGET / Math.sqrt(power.coerceAtLeast(1e-7))).coerceIn(MOST_DOWN, MOST_UP)
-        // The change spread across this piece of sound, so it is never heard as a step.
-        val from = gain
-        for (i in 0 until samples) {
-            val g = from + (wanted - from) * i / samples
-            var v = inputBuffer.getShort(start + i * 2) * g
-            // Peaks rounded off softly rather than clipped.
-            if (v > 24_000) v = 24_000 + (v - 24_000) / (1 + (v - 24_000) / 8_767)
-            if (v < -24_000) v = -24_000 + (v + 24_000) / (1 - (v + 24_000) / 8_767)
-            out.putShort(v.toInt().coerceIn(-32768, 32767).toShort())
-        }
-        gain = wanted
-        inputBuffer.position(start + samples * 2)
-        if (inputBuffer.hasRemaining()) out.put(inputBuffer)
-        out.flip()
-    }
-
-    override fun onFlush() {
-        // A new song starts from where the last one's level was: the hand moves on from there.
-    }
 }
 
 /**
