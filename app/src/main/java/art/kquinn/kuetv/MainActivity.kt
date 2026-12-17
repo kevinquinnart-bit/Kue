@@ -3625,6 +3625,9 @@ private fun Categories(
     }
     Column(
         Modifier.width(240.dp * LocalTextScale.current).fillMaxHeight().onFocusChanged { panels?.catsHas = it.hasFocus }
+            // Coming into the column (with the section's Search above it) always lands on the category being shown;
+            // the Search row is reached by going up from the first category.
+            .then(if (search != null) Modifier.focusProperties { onEnter = { if (panels?.bar?.inside != true) runCatching { chosenFocus.requestFocus() } } }.focusGroup() else Modifier)
             .background(Panel, RoundedCornerShape(18.dp)).padding(vertical = 18.dp, horizontal = 8.dp),
     ) {
         if (search != null) FocusRow(search.first, search.second, Modifier.focusProperties { canFocus = panels?.bar?.inside != true }, look = Look.OTHER, drawn = KueSettings.Icons.SEARCH, textSize = 19.sp)
