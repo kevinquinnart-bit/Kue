@@ -1,5 +1,6 @@
 package art.kquinn.kuesounds
 
+import androidx.compose.ui.test.assertIsDisplayed
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -537,6 +538,12 @@ class ScreensTest {
         SmartLists.save(SmartLists.READY.first { it.name == "Books to finish" }.copy(id = "b"))
         tapped("112-books", listOf(Screen.Home, Screen.Books), "Library", settleMs = 400)
         compose.onNode(androidx.compose.ui.test.hasText("Books to finish"), useUnmergedTree = true).assertExists()
+    }
+    // Kevin's marked picture, 17 December 2026: the cog circled, "put into more".
+    @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedSettingsInMore() {
+        tapped("113-more", listOf(Screen.Home), "More", settleMs = 400)
+        compose.onNode(androidx.compose.ui.test.hasText("Settings"), useUnmergedTree = true).assertIsDisplayed()
+        org.junit.Assert.assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Settings"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
     @Config(qualifiers = "w360dp-h765dp-xhdpi") @Test fun markedReadyMade() {
         noPlaylists()

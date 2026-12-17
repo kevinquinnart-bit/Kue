@@ -1186,13 +1186,11 @@ object Ui {
                                 Line("Car mode", icon = MoreIcons.CAR) { go(Screen.Car) }
                                 Line("Wake-up music", icon = MoreIcons.ALARM, below = Alarm.summary()) { go(Screen.WakeUp) }
                                 Line("Sound", icon = KueSettings.Icons.EQUALISER) { settingsAt = "app|Sound profiles"; go(Screen.Settings) }
+                                // Settings is in here, not a cog beside it (Kevin's marked picture, 17 December 2026: "put into more").
+                                Line("Settings", icon = KueSettings.Icons.GEAR) { go(Screen.Settings) }
                             }
                         }
                     }
-                    // Settings back up here: the front page has no bar along the bottom now (Kevin, 7 December 2026).
-                    Spacer(Modifier.width(6.dp))
-                    RoundButton(Glyph.GEAR, "Settings", 40.dp) { go(Screen.Settings) }
-
                 }
                 // The spanner's choices drop down from the top bar, over nothing below (Kevin, 30 November 2026: "drop down").
                 androidx.compose.animation.AnimatedVisibility(
