@@ -1,5 +1,6 @@
 package art.kquinn.kuevault
 
+// v2 (17 December 2026): a tap on the notice opens KueVault, and it has KueVault's own logo.
 // v1 (13 December 2026): Mail, the archive out of Gmail.
 
 import android.app.NotificationChannel
@@ -45,6 +46,8 @@ class MailWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "Mail archive", NotificationManager.IMPORTANCE_LOW))
         val n = NotificationCompat.Builder(applicationContext, CHANNEL)
             .setSmallIcon(R.drawable.kue_status)
+            // The logo, the colour, and a tap opens KueVault (Kevin, 17 December 2026: "tap to open app").
+            .kueLook(applicationContext)
             .setContentTitle("Bringing mail out of Gmail")
             .setContentText(text)
             .setOnlyAlertOnce(true)

@@ -109,9 +109,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
     }
 
-    /** Leaving KueVault: a downloaded update goes on now, when nothing is being moved. */
+    /** Leaving KueVault: a downloaded update goes on now, when nothing is being moved and no mail is being brought out. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && Work.doing.isEmpty()) Updates.installIfReady(applicationContext)
+        if (!isChangingConfigurations && Work.doing.isEmpty() && !Mail.running) Updates.installIfReady(applicationContext)
     }
 }
