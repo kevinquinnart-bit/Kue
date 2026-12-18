@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v2 (18 December 2026): the period reminder.
 // v1 (18 December 2026): reminders for medicines, appointments and bed time. One alarm is kept with Android, for the
 // soonest (as KueHome does its timers).
 
@@ -33,7 +34,7 @@ object Nudges {
     /** Sets Android's alarm for the soonest reminder, or clears it when there is none. */
     fun schedule(context: Context, now: Long = System.currentTimeMillis()) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
-        val next = Records.nudges(Mine.kept, Mine.remindMedicines, Mine.remindAppointments, now, now + 60L * 86_400_000, ZoneId.systemDefault()).firstOrNull()
+        val next = Records.nudges(Mine.kept, Mine.remindMedicines, Mine.remindAppointments, now, now + 60L * 86_400_000, ZoneId.systemDefault(), Mine.women && Mine.remindPeriods).firstOrNull()
         val pi = alarm(context)
         if (next == null) { am.cancel(pi); return }
         runCatching {
@@ -44,7 +45,7 @@ object Nudges {
     /** Shows everything due since the last look (six hours at most, so a phone left off doesn't pour them out), then sets the next. */
     fun show(context: Context, now: Long = System.currentTimeMillis()) {
         val from = maxOf(prefs(context).getLong("shownTo", now - 60_000), now - 6 * 3_600_000L)
-        val due = Records.nudges(Mine.kept, Mine.remindMedicines, Mine.remindAppointments, from, now, ZoneId.systemDefault())
+        val due = Records.nudges(Mine.kept, Mine.remindMedicines, Mine.remindAppointments, from, now, ZoneId.systemDefault(), Mine.women && Mine.remindPeriods)
         prefs(context).edit().putLong("shownTo", now).apply()
         for (n in due) notice(context, n)
         schedule(context, now)

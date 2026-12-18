@@ -29,6 +29,8 @@
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
     <uses-permission android:name="android.permission.health.READ_VO2_MAX" />
+    <!-- Only asked for from the Women's health page, by whoever wants it. -->
+    <uses-permission android:name="android.permission.health.READ_MENSTRUATION" />
 
     <!-- Reminders for medicines and appointments: on the minute when allowed, and set again after a restart. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

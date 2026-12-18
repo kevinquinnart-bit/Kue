@@ -29,7 +29,7 @@ class RecordTest {
     private fun ms(h: Int, m: Int = 0, d: LocalDate = day) = d.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
     private val pill = Medicine("a", "Test tablet", "1 tablet", listOf("08:00", "20:00"))
 
-    @Before fun start() { Mine.init(context); Mine.change { Kept() } }
+    @Before fun start() { Mine.init(context); Units.country = "GB"; Units.chooseWeight(context, "kg"); Units.chooseMiles(context, false); Units.chooseMg(context, false); Mine.change { Kept() } }
 
     @Test fun medicineRemindersComeAtTheirTimes() {
         val k = Kept(medicines = listOf(pill))

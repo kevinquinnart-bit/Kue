@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.5 (18 December 2026): women's health and units.
 // v0.4 (18 December 2026): pages for readings, body age, plans and the record; Back goes back one page.
 // v0.3 (18 December 2026): the day page, and pages that glide up over the front page and back down.
 // v0.1 (13 December 2026): the first KueHealth. No box buttons on a phone (Kevin, 12 December 2026).
@@ -110,6 +111,11 @@ object HealthIcons {
     const val BODY = "M12 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 9.5h12M12 9.5V15M9.5 21l2.5-6 2.5 6"
     const val PILL = "M8.5 20a4.5 4.5 0 0 1-3.2-7.7l7-7a4.5 4.5 0 0 1 6.4 6.4l-7 7A4.5 4.5 0 0 1 8.5 20zM8.8 8.8l6.4 6.4"
     const val FLASK = "M10 3.5h4M10.5 3.5v6L5.5 18a1.7 1.7 0 0 0 1.5 2.5h10a1.7 1.7 0 0 0 1.5-2.5l-5-8.5v-6M8 14.5h8"
+    /** A month going round, with a drop in it. */
+    const val CYCLE = "M20 12a8 8 0 1 1-2.6-5.9M20 3.5v4h-4M12 8.5c1.7 2 2.6 3.3 2.6 4.6a2.6 2.6 0 0 1-5.2 0c0-1.3.9-2.6 2.6-4.6z"
+    const val CROSS = "M6.5 6.5l11 11M17.5 6.5l-11 11"
+    const val BEFORE = "M14.5 5.5L8 12l6.5 6.5"
+    const val AFTER = "M9.5 5.5L16 12l-6.5 6.5"
     const val CAL = "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"
     /** Five faces, stressed to relaxed. */
     val FACES = listOf(
@@ -223,6 +229,7 @@ sealed class Screen {
     data class One(val measure: Measure) : Screen()
     data object Body : Screen()
     data object Plans : Screen()
+    data object Women : Screen()
     /** An appointment, a medicine, a test over time, one result (blank: a new one), and the doctor's summary. */
     data class Visit(val id: String) : Screen()
     data class Pill(val id: String) : Screen()
@@ -274,6 +281,7 @@ object Ui {
                                     is Screen.One -> OnePage.Show(s.measure, back)
                                     Screen.Body -> BodyPage.Show(back)
                                     Screen.Plans -> PlansPage.Show(back)
+                                    Screen.Women -> WomenPage.Show(go, back)
                                     is Screen.Visit -> VisitPage.Show(s.id, back)
                                     is Screen.Pill -> PillPage.Show(s.id, back)
                                     is Screen.Tests -> TestsPage.Show(s.name, go, back)

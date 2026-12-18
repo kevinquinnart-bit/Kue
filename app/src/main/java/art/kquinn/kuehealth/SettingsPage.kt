@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+// v0.4 (18 December 2026): women's health and units.
 // v0.3 (18 December 2026): reminders, and a copy of what has been added saved to a file and brought back.
 // v0.2 (18 December 2026): the switch for steps from the watch and the phone together.
 // v0.1 (13 December 2026): the first KueHealth.
@@ -33,12 +34,17 @@ object SettingsPage {
         KueSettings.Place("app", "KueHealth", "Goals", "Steps a day"),
         KueSettings.Place("app", "KueHealth", "Goals", "Sleep a night"),
         KueSettings.Place("app", "KueHealth", "Steps", "Watch and phone together"),
+        KueSettings.Place("app", "KueHealth", "Units", "Miles or kilometres"),
+        KueSettings.Place("app", "KueHealth", "Units", "Weight and height"),
+        KueSettings.Place("app", "KueHealth", "Units", "Blood sugar"),
+        KueSettings.Place("app", "KueHealth", "Women's health", "Show women's health"),
         KueSettings.Place("app", "KueHealth", "Health Connect", "Open Health Connect"),
         KueSettings.Place("look", "Look and feel", null, "Text size"),
         KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
         KueSettings.Place("notices", "Notifications", null, "Notices"),
         KueSettings.Place("notices", "Notifications", null, "Medicine reminders"),
         KueSettings.Place("notices", "Notifications", null, "Appointment reminders"),
+        KueSettings.Place("notices", "Notifications", null, "Period reminder"),
         KueSettings.Place("backup", "Backup and sync", null, "Save a copy"),
         KueSettings.Place("backup", "Backup and sync", null, "Bring a copy back"),
         KueSettings.Place("backup", "Backup and sync", null, "Android's own backup"),
@@ -112,6 +118,18 @@ object SettingsPage {
                         }
                         if (Health.phone == "no") KueSettings.Note("This phone can't count steps just now. Google Play services may need updating.", look)
                     }
+                    KueSettings.Section("Units", sectionOpen("app|Units"), look, { flip("app|Units") }) {
+                        Words("Distance", 14, K.Soft)
+                        Fields.Chips(listOf("Miles", "Kilometres"), if (Units.miles) "Miles" else "Kilometres") { Units.chooseMiles(context, it == "Miles") }
+                        Words("Weight and height", 14, K.Soft)
+                        val ways = mapOf("Stones, feet" to "st", "Pounds, feet" to "lb", "Kilograms, cm" to "kg")
+                        Fields.Chips(ways.keys.toList(), ways.entries.first { it.value == Units.weight }.key) { Units.chooseWeight(context, ways.getValue(it)) }
+                        Words("Blood sugar", 14, K.Soft)
+                        Fields.Chips(listOf("mmol/L", "mg/dL"), Units.sugarUnit) { Units.chooseMg(context, it == "mg/dL") }
+                    }
+                    KueSettings.Section("Women's health", sectionOpen("app|Women's health"), look, { flip("app|Women's health") }) {
+                        KueSettings.Toggle("Show women's health", "Periods, pregnancy and menopause, under Readings. Turning it off hides it and its reminder; nothing is lost.", Mine.women, look) { Mine.chooseWomen(it) }
+                    }
                     KueSettings.Section("Health Connect", sectionOpen("app|Health Connect"), look, { flip("app|Health Connect") }) {
                         KueSettings.Note("Health Connect is Android's own store for health readings. Your watch's app shares into it; KueHealth only reads.", look)
                         Button("Open Health Connect", icon = KueSettings.Icons.OPEN) { Health.openSettings(context) }
@@ -134,6 +152,7 @@ object SettingsPage {
                 KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Notices: " + if (allowed) "on" else "off", open == "notices", look, { toggle("notices") }) {
                     KueSettings.Toggle("Medicine reminders", "At each time you set, with Taken and In 30 minutes.", Mine.remindMedicines, look) { Mine.chooseMedicines(it) }
                     KueSettings.Toggle("Appointment reminders", "The evening before, and 2 hours before.", Mine.remindAppointments, look) { Mine.chooseAppointments(it) }
+                    if (Mine.women) KueSettings.Toggle("Period reminder", "Two days before your next one is likely. The words are hidden on a locked phone that hides private notices.", Mine.remindPeriods, look) { Mine.choosePeriods(it) }
                     if (!Nudges.exact(context)) Button("Remind me on the minute", icon = KueSettings.Icons.RING) { Nudges.openExactSetting(context) }
                     KueSettings.Toggle("Notices", "All of KueHealth's notices, in your phone's settings.", allowed, look) {
                         runCatching {
@@ -150,7 +169,7 @@ object SettingsPage {
                 KueSettings.Group(KueSettings.Icons.BACKUP, "Backup and sync", "Kept by Android's own backup", open == "backup", look, { toggle("backup") }) {
                     KueSettings.Note("Android's own backup keeps these settings and what you've added, and brings them back on a new phone. Your watch's readings stay in Health Connect.", look)
                     Button("Save a copy", icon = KueSettings.Icons.BACKUP) { saveCopy.launch("KueHealth " + java.time.LocalDate.now() + ".json") }
-                    KueSettings.Note("Appointments, medicines, results and readings you typed in. Keep the file somewhere private.", look)
+                    KueSettings.Note("Appointments, medicines, results, women's health and readings you typed in. Keep the file somewhere private.", look)
                     if (found == null) Button("Bring a copy back", icon = KueSettings.Icons.OPEN) { openCopy.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
                     else {
                         Words("This replaces what's in KueHealth now.", 14)

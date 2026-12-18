@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v2 (18 December 2026): women's health (Women.kt) and its reminder and switch.
 // v1 (18 December 2026): what Kevin adds himself: readings, appointments, test results and medicines (Kevin: "We can
 // enhance ours maybe with other features like test results appointments etc").
 
@@ -45,6 +46,7 @@ data class Kept(
     val ages: Map<String, Double> = emptyMap(),
     val goalWeight: Double = 0.0,
     val bed: String = "",
+    val women: Women = Women(),
 )
 
 /** A reminder to come. [dose]: its key, for a medicine's "Taken" and "In 30 minutes". */
@@ -97,7 +99,7 @@ object Records {
     fun byTest(list: List<TestResult>): List<List<TestResult>> = list.groupBy { it.name.trim().lowercase() }.values.map { l -> l.sortedByDescending { it.day } }.sortedByDescending { it.first().day }
 
     /** Every reminder after [from] and up to [to], soonest first. */
-    fun nudges(k: Kept, medicines: Boolean, appointments: Boolean, from: Long, to: Long, zone: ZoneId): List<Nudge> {
+    fun nudges(k: Kept, medicines: Boolean, appointments: Boolean, from: Long, to: Long, zone: ZoneId, periods: Boolean = true): List<Nudge> {
         val out = ArrayList<Nudge>()
         fun ms(t: LocalDateTime) = t.atZone(zone).toInstant().toEpochMilli()
         val first = Instant.ofEpochMilli(from).atZone(zone).toLocalDate()
@@ -120,6 +122,10 @@ object Records {
             val where = if (a.place.isEmpty()) "" else " · " + a.place
             out += Nudge(ms(t.toLocalDate().minusDays(1).atTime(18, 0)), a.id + "|day", "Tomorrow: " + a.what, time(t.toLocalTime().toString()) + where)
             out += Nudge(ms(t.minusHours(2)), a.id + "|soon", a.what + " at " + time(t.toLocalTime().toString()), "In 2 hours" + where)
+        }
+        // Two days before the next period is likely, at 9 in the morning. Only once a real cycle is known.
+        if (periods && k.women.stage == "periods") Cycle.next(k.women.periods)?.takeIf { it.known }?.let { n ->
+            out += Nudge(ms(n.day.minusDays(2).atTime(9, 0)), "period|" + n.day, "Your period may start soon", "Around " + n.day.format(nice) + ", going by your own cycles")
         }
         if (k.bed.isNotEmpty()) {
             var d = first
@@ -160,6 +166,12 @@ object Mine {
     var remindAppointments by mutableStateOf(true)
         private set
 
+    /** Women's health shown at all (Settings, or "Not for me" on its page), and its reminder. Both on to start. */
+    var women by mutableStateOf(true)
+        private set
+    var remindPeriods by mutableStateOf(true)
+        private set
+
     private val gson = Gson()
     private lateinit var app: Context
 
@@ -167,6 +179,9 @@ object Mine {
         app = context.applicationContext
         remindMedicines = prefs().getBoolean("medicines", true)
         remindAppointments = prefs().getBoolean("appointments", true)
+        women = prefs().getBoolean("women", true)
+        remindPeriods = prefs().getBoolean("periods", true)
+        Units.init(app)
         kept = prefs().getString("kept", null)?.let { read(it) } ?: Kept()
     }
 
@@ -181,8 +196,14 @@ object Mine {
         val born: String? = k.born; val bed: String? = k.bed
         val e: List<Entry>? = k.entries; val a: List<Appointment>? = k.appointments; val r: List<TestResult>? = k.results
         val m: List<Medicine>? = k.medicines; val t: List<String>? = k.taken; val l: List<String>? = k.later; val g: Map<String, Double>? = k.ages
-        Kept(born.orEmpty(), k.height, e.orEmpty(), a.orEmpty(), r.orEmpty(), m.orEmpty(), t.orEmpty(), l.orEmpty(), g.orEmpty(), k.goalWeight, bed.orEmpty())
+        Kept(born.orEmpty(), k.height, e.orEmpty(), a.orEmpty(), r.orEmpty(), m.orEmpty(), t.orEmpty(), l.orEmpty(), g.orEmpty(), k.goalWeight, bed.orEmpty(), readWomen(k.women))
     }.onFailure { Report.note("couldn't read what was added: " + it.message) }.getOrNull()
+
+    private fun readWomen(w: Women?): Women {
+        if (w == null) return Women()
+        val s: String? = w.stage; val p: List<Period>? = w.periods; val d: Map<String, DayNote>? = w.days; val g: List<String>? = w.gone; val u: String? = w.due
+        return Women(s ?: "periods", p.orEmpty(), d.orEmpty(), g.orEmpty(), u.orEmpty())
+    }
 
     fun text(): String = gson.toJson(kept)
 
@@ -196,6 +217,9 @@ object Mine {
 
     fun chooseMedicines(on: Boolean) { remindMedicines = on; prefs().edit().putBoolean("medicines", on).apply(); Nudges.schedule(app) }
     fun chooseAppointments(on: Boolean) { remindAppointments = on; prefs().edit().putBoolean("appointments", on).apply(); Nudges.schedule(app) }
+
+    fun chooseWomen(on: Boolean) { women = on; prefs().edit().putBoolean("women", on).apply(); Nudges.schedule(app) }
+    fun choosePeriods(on: Boolean) { remindPeriods = on; prefs().edit().putBoolean("periods", on).apply(); Nudges.schedule(app) }
 
     /** A medicine's time marked as taken, or not. Three months are kept. */
     fun take(key: String, yes: Boolean) = change { k ->

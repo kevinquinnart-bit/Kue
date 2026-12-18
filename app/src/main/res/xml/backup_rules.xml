@@ -3,5 +3,6 @@
 <full-backup-content>
     <include domain="sharedpref" path="health.xml" />
     <include domain="sharedpref" path="record.xml" />
+    <include domain="sharedpref" path="units.xml" />
     <include domain="sharedpref" path="kue-look.xml" />
 </full-backup-content>

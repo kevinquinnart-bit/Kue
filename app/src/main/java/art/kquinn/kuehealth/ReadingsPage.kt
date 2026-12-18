@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v2 (18 December 2026): women's health, units to suit the person, and what is paused in pregnancy.
 // v1 (18 December 2026): the Readings tab, a page for each reading, body age, and the three plans.
 
 import androidx.compose.foundation.Canvas
@@ -66,7 +67,7 @@ object ReadingsTab {
             val aged = remember(k, month) { Readings.bodyAge(k, month, zone) }
             Fields.OpenRow(
                 HealthIcons.BODY, "Body age",
-                when { k.born.isEmpty() -> "Add your birthday to see it"; aged == null -> "Needs a few days of readings"; else -> BodyAge.words(aged.years).let { if (aged.years > 0.05) it.drop(1) + " older than you are" else if (aged.years < -0.05) it.drop(1) + " younger than you are" else "The same as you are" } },
+                when { k.born.isEmpty() -> "Add your birthday to see it"; k.women.pregnant -> "Paused while you're pregnant"; aged == null -> "Needs a few days of readings"; else -> BodyAge.words(aged.years).let { if (aged.years > 0.05) it.drop(1) + " older than you are" else if (aged.years < -0.05) it.drop(1) + " younger than you are" else "The same as you are" } },
                 aged?.let { Math.round(it.age).toString() } ?: "", K.Accent,
             ) { onGo(Screen.Body) }
 
@@ -81,13 +82,14 @@ object ReadingsTab {
                 val last = remember(month, k.entries, m) { Readings.all(m, month, k.entries, zone).lastOrNull() }
                 Fields.OpenRow(
                     m.icon, m.word, last?.let { whenWas(it.at, zone, m.daily) } ?: if (m.adds) "Nothing yet · tap to add" else "No app shares this yet",
-                    last?.let { Readings.shown(m, it) } ?: "", m.colour, endSmall = if (last == null) "" else m.unit,
+                    last?.let { Readings.shown(m, it) } ?: "", m.colour, endSmall = if (last == null) "" else Readings.unit(m),
                 ) { onGo(Screen.One(m)) }
             }
+            if (Mine.women) Fields.OpenRow(HealthIcons.CYCLE, "Women's health", WomenPage.line(k.women, LocalDate.now(zone)), colour = WomenPage.Rose) { onGo(Screen.Women) }
             Fields.Head("Plans")
             Fields.OpenRow(HealthIcons.MOON, "Steadier sleep", if (k.bed.isEmpty()) "Set a bed time" else "Bed by " + Records.time(k.bed), colour = Shades.Rem) { onGo(Screen.Plans) }
             Fields.OpenRow(HealthIcons.STEPS, "Walk a bit further", "A little more each week", colour = K.KueBlue) { onGo(Screen.Plans) }
-            Fields.OpenRow(HealthIcons.SCALES, "Weight", if (k.goalWeight > 0) "Aiming for " + Records.number(k.goalWeight) + " kg" else "Set a goal if you want one", colour = Color(0xFFFFB74D)) { onGo(Screen.Plans) }
+            Fields.OpenRow(HealthIcons.SCALES, "Weight", if (k.goalWeight > 0) "Aiming for " + Units.weightWords(k.goalWeight) else "Set a goal if you want one", colour = Color(0xFFFFB74D)) { onGo(Screen.Plans) }
             Spacer(Modifier.height(28.dp))
         }
     }
@@ -115,10 +117,10 @@ object OnePage {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Words(Readings.shown(m, last), 40, bold = true)
                         Spacer(Modifier.width(8.dp))
-                        Words(m.unit, 15, K.Soft, modifier = Modifier.padding(bottom = 8.dp))
+                        Words(Readings.unit(m), 15, K.Soft, modifier = Modifier.padding(bottom = 8.dp))
                     }
                     Words(whenWas(last.at, zone, m.daily) + " · " + if (last.source.isEmpty()) "added by you" else Health.appName(context, last.source), 14, K.Soft)
-                    if (m == Measure.PRESSURE) Readings.pressure(last.a, last.b)?.let { Words(it, 14, Fields.Warn, modifier = Modifier.padding(top = 6.dp)) }
+                    if (m == Measure.PRESSURE) Readings.pressure(last.a, last.b, Mine.kept.women.pregnant)?.let { Words(it, 14, Fields.Warn, modifier = Modifier.padding(top = 6.dp)) }
                 }
                 Words(m.about, 13, K.Soft, modifier = Modifier.padding(top = 6.dp))
 
@@ -136,7 +138,7 @@ object OnePage {
                     Fields.Head("Added by you")
                     for (e in mine.take(12)) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                            Words(Readings.shown(m, Point(e.at, e.a, e.b)) + (if (m.unit.isEmpty()) "" else " " + m.unit), 15)
+                            Words(Readings.shown(m, Point(e.at, e.a, e.b)) + (if (Readings.unit(m).isEmpty()) "" else " " + Readings.unit(m)), 15)
                             Words(Records.shortDay(Instant.ofEpochMilli(e.at).atZone(zone).toLocalDate(), today) + ", " + Sums.time(Instant.ofEpochMilli(e.at), zone), 12, K.Soft)
                         }
                         IconButton(KueSettings.Icons.BIN, "Remove this one") { Mine.change { k -> k.copy(entries = k.entries.filterNot { it.id == e.id }) }; Health.told = "Removed." }
@@ -161,7 +163,7 @@ object OnePage {
         var picked by remember { mutableIntStateOf(cells.indexOfLast { it.third > 0 }.coerceAtLeast(0)) }
         val c = cells[picked]
         Words(c.second + " · " + (if (c.third > 0) Sums.count(Math.round(c.third)) + " " + m.unit else "nothing"), 15, bold = true)
-        Charts.Columns(cells.map { Column1(it.third.toFloat(), m.colour, it.first, it.second + ", " + Sums.count(Math.round(it.third)) + " " + m.unit) }, if (m == Measure.ACTIVE) 12f else null, 130.dp, picked, track = span == 0) { picked = it }
+        Charts.Columns(cells.map { Column1(it.third.toFloat(), m.colour, it.first, it.second + ", " + Sums.count(Math.round(it.third)) + " " + Readings.unit(m)) }, if (m == Measure.ACTIVE) 12f else null, 130.dp, picked, track = span == 0) { picked = it }
         val real = shown.filter { it.a > 0 }
         if (real.size > 1) Words(Sums.count(Math.round(real.map { it.a }.average())) + " " + m.unit + " a day on average, over " + real.size + " days", 13, K.Soft, modifier = Modifier.padding(top = 8.dp))
     }
@@ -171,7 +173,7 @@ object OnePage {
     private fun Moments(m: Measure, shown: List<Point>, from: Long, zone: ZoneId) {
         var picked by remember { mutableIntStateOf(shown.lastIndex) }
         val p = shown[picked.coerceIn(shown.indices)]
-        Words(Readings.shown(m, p) + (if (m.unit.isEmpty()) "" else " " + m.unit) + " · " + whenWas(p.at, zone, false), 15, bold = true)
+        Words(Readings.shown(m, p) + (if (Readings.unit(m).isEmpty()) "" else " " + Readings.unit(m)) + " · " + whenWas(p.at, zone, false), 15, bold = true)
         val now = System.currentTimeMillis()
         val line = remember(shown) { shown.map { ((it.at - from).toFloat() / (now - from)).coerceIn(0f, 1f) to it.a.toFloat() } }
         Charts.ScrubLine(line, m.colour, 150.dp, picked) { picked = it }
@@ -211,13 +213,21 @@ object OnePage {
                 var a by rememberSaveable { mutableStateOf("") }
                 var b by rememberSaveable { mutableStateOf("") }
                 var said by rememberSaveable { mutableStateOf("") }
-                if (m == Measure.PRESSURE) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val context = LocalContext.current
+                // The unit, changed where it's typed.
+                if (m == Measure.WEIGHT) { Fields.Chips(listOf("Kilograms", "Stones", "Pounds"), mapOf("kg" to "Kilograms", "st" to "Stones", "lb" to "Pounds")[Units.weight] ?: "") { w -> Units.chooseWeight(context, when (w) { "Stones" -> "st"; "Pounds" -> "lb"; else -> "kg" }); a = ""; b = "" }; Spacer(Modifier.height(10.dp)) }
+                if (m == Measure.SUGAR) { Fields.Chips(listOf("mmol/L", "mg/dL"), Units.sugarUnit) { u -> Units.chooseMg(context, u == "mg/dL"); a = "" }; Spacer(Modifier.height(10.dp)) }
+                if (m == Measure.WEIGHT && Units.weight == "st") Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Fields.Field("Stones", a, "12", true, Modifier.weight(1f)) { a = it.take(6) }
+                    Fields.Field("Pounds", b, "5", true, Modifier.weight(1f)) { b = it.take(6) }
+                } else if (m == Measure.PRESSURE) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Fields.Field("Higher number", a, "128", true, Modifier.weight(1f)) { a = it.take(6) }
                     Fields.Field("Lower number", b, "82", true, Modifier.weight(1f)) { b = it.take(6) }
-                } else Fields.Field(m.word + ", " + m.unit, a, when (m) { Measure.WEIGHT -> "78.5"; Measure.SUGAR -> "5.4"; else -> "97" }, true) { a = it.take(6) }
+                } else Fields.Field(m.word + ", " + Readings.unit(m), a, when (m) { Measure.WEIGHT -> if (Units.weight == "lb") "173" else "78.5"; Measure.SUGAR -> if (Units.mg) "97" else "5.4"; else -> "97" }, true) { a = it.take(6) }
                 if (said.isNotEmpty()) Words(said, 14, Fields.Wrong, modifier = Modifier.padding(top = 6.dp))
                 Button("Save", main = true, icon = KueSettings.Icons.TICK, modifier = Modifier.padding(top = 4.dp)) {
-                    val x = Records.typed(a); val y = if (m == Measure.PRESSURE) Records.typed(b) else 0.0
+                    val y = if (m == Measure.PRESSURE) Records.typed(b) else 0.0
+                    val x = Records.typed(a).let { if (m == Measure.WEIGHT) Units.weightFrom(it, if (b.isBlank()) 0.0 else Records.typed(b)) else if (m == Measure.SUGAR) Units.sugarFrom(it) else it }
                     said = Readings.wrong(m, x, y).orEmpty()
                     if (said.isEmpty() && x != null) { Mine.add(m, x, y ?: 0.0); a = ""; b = ""; focus.clearFocus(); Health.told = "Saved." }
                 }
@@ -267,7 +277,7 @@ object BodyPage {
                     }
                 } else {
                     Spacer(Modifier.height(20.dp))
-                    Words(if (k.born.isEmpty()) "Add your birthday and KueHealth works out a body age from your own steps, sleep and heart rate." else "Not enough readings yet. It needs at least three days of steps, or a few nights of sleep.", 15, K.Soft)
+                    Words(if (k.women.pregnant) "Paused while you're pregnant. Your heart beats faster and sleep changes then, so it would mislead." else if (k.born.isEmpty()) "Add your birthday and KueHealth works out a body age from your own steps, sleep and heart rate." else "Not enough readings yet. It needs at least three days of steps, or a few nights of sleep.", 15, K.Soft)
                 }
                 Fields.Head("About you")
                 Fields.Pick("Your birthday", if (k.born.isEmpty()) "Choose the date" else Records.date(k.born), HealthIcons.CAL) { Fields.pickDate(context, k.born.ifEmpty { "1975-01-01" }) { d -> Mine.change { it.copy(born = d) } } }
@@ -359,26 +369,38 @@ object PlansPage {
 
                 Fields.Head("Weight")
                 val last = Readings.all(Measure.WEIGHT, month, k.entries, zone).lastOrNull()
-                var goal by rememberSaveable { mutableStateOf(if (k.goalWeight > 0) Records.number(k.goalWeight) else "") }
-                var tall by rememberSaveable { mutableStateOf(if (k.height > 0) Records.number(k.height) else "") }
+                if (k.women.pregnant) Words("Paused while you're pregnant. Your midwife can advise on weight.", 14, K.Soft) else {
+                var goal by rememberSaveable { mutableStateOf(Units.weightTyped(k.goalWeight).first) }
+                var goal2 by rememberSaveable { mutableStateOf(Units.weightTyped(k.goalWeight).second) }
+                var tall by rememberSaveable { mutableStateOf(Units.heightTyped(k.height).first) }
+                var tall2 by rememberSaveable { mutableStateOf(Units.heightTyped(k.height).second) }
                 var said by rememberSaveable { mutableStateOf("") }
-                if (last != null && k.goalWeight > 0) Words(Readings.shown(Measure.WEIGHT, last) + " kg now · " + Records.number(Math.round(Math.abs(last.a - k.goalWeight) * 10) / 10.0) + " kg to go", 15, bold = true)
+                if (last != null && k.goalWeight > 0) Words(Units.weightWords(last.a) + " now · " + Units.weightWords(Math.abs(last.a - k.goalWeight)) + " to go", 15, bold = true)
                 else if (last == null) Words("Add your weight under Readings, Weight, to see how far there is to go.", 14, K.Soft)
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Fields.Field("Goal, kg", goal, "75", true, Modifier.weight(1f)) { goal = it.take(6) }
-                    Fields.Field("Your height, cm", tall, "178", true, Modifier.weight(1f)) { tall = it.take(6) }
+                    if (Units.weight == "st") {
+                        Fields.Field("Goal, stones", goal, "11", true, Modifier.weight(1f)) { goal = it.take(6) }
+                        Fields.Field("and pounds", goal2, "7", true, Modifier.weight(1f)) { goal2 = it.take(6) }
+                    } else Fields.Field("Goal, " + Units.weight, goal, if (Units.weight == "lb") "160" else "75", true, Modifier.weight(1f)) { goal = it.take(6) }
+                    if (!Units.feet) Fields.Field("Your height, cm", tall, "178", true, Modifier.weight(1f)) { tall = it.take(6) }
+                }
+                if (Units.feet) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Fields.Field("Your height, feet", tall, "5", true, Modifier.weight(1f)) { tall = it.take(6) }
+                    Fields.Field("and inches", tall2, "9", true, Modifier.weight(1f)) { tall2 = it.take(6) }
                 }
                 if (said.isNotEmpty()) Words(said, 14, Fields.Wrong, modifier = Modifier.padding(top = 6.dp))
                 Button("Save", main = true, icon = KueSettings.Icons.TICK) {
-                    val g = Records.typed(goal); val h = Records.typed(tall)
+                    fun rest(t: String) = if (t.isBlank()) 0.0 else Records.typed(t)
+                    val g = Units.weightFrom(Records.typed(goal), rest(goal2)); val h = Units.heightFrom(Records.typed(tall), rest(tall2))
                     said = when {
                         goal.isBlank() -> ""
-                        g == null || g !in 25.0..350.0 -> "Use kilograms for the goal, like 75."
-                        h == null || h !in 100.0..230.0 -> "Add your height in centimetres, like 178, so the goal can be checked."
-                        (Records.bmi(g, h) ?: 0.0) < 18.5 -> "That's below the healthy range for your height. Your GP can help you pick a goal."
+                        g == null || g !in 25.0..350.0 -> Units.weightLike
+                        h == null || h !in 100.0..230.0 -> "Add your height in " + (if (Units.feet) "feet and inches, like 5 and 9" else "centimetres, like 178") + ", so the goal can be checked."
+                        (Records.bmi(g, h) ?: 0.0) < 18.5 -> "That's below the healthy range for your height. Your doctor can help you pick a goal."
                         else -> ""
                     }
                     if (said.isEmpty()) { Mine.change { it.copy(goalWeight = if (goal.isBlank()) 0.0 else g ?: 0.0, height = h ?: it.height) }; Health.told = "Saved." }
+                }
                 }
                 Spacer(Modifier.height(28.dp))
             }
