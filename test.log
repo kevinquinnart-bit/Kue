@@ -1,0 +1,126 @@
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDirectDebugBuild UP-TO-DATE
+> Task :app:generateDirectDebugBuildConfig UP-TO-DATE
+> Task :app:generateDirectDebugResources UP-TO-DATE
+> Task :app:packageDirectDebugResources UP-TO-DATE
+> Task :app:processDirectDebugNavigationResources UP-TO-DATE
+> Task :app:parseDirectDebugLocalResources UP-TO-DATE
+> Task :app:generateDirectDebugRFile UP-TO-DATE
+> Task :app:compileDirectDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDirectDebug UP-TO-DATE
+> Task :app:compileDirectDebugJavaWithJavac UP-TO-DATE
+> Task :app:checkDirectDebugAarMetadata UP-TO-DATE
+> Task :app:mapDirectDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDirectDebugNavigationResources UP-TO-DATE
+> Task :app:mergeDirectDebugResources UP-TO-DATE
+> Task :app:createDirectDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDirectDebug UP-TO-DATE
+> Task :app:processDirectDebugMainManifest UP-TO-DATE
+> Task :app:processDirectDebugManifest UP-TO-DATE
+> Task :app:processDirectDebugManifestForPackage UP-TO-DATE
+> Task :app:processDirectDebugResources UP-TO-DATE
+> Task :app:bundleDirectDebugClassesToCompileJar UP-TO-DATE
+> Task :app:preDirectDebugUnitTestBuild UP-TO-DATE
+> Task :app:bundleDirectDebugClassesToRuntimeJar
+> Task :app:compileDirectDebugUnitTestKotlin UP-TO-DATE
+> Task :app:generateDirectDebugAssets UP-TO-DATE
+> Task :app:javaPreCompileDirectDebugUnitTest
+> Task :app:mergeDirectDebugAssets
+> Task :app:compileDirectDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:packageDirectDebugUnitTestForUnitTest
+> Task :app:mergeDirectDebugUnitTestManifest
+> Task :app:processDirectDebugUnitTestManifest
+> Task :app:generateDirectDebugUnitTestConfig
+> Task :app:processDirectDebugJavaRes
+> Task :app:processDirectDebugUnitTestJavaRes
+> Task :app:testDirectDebugUnitTest
+
+DragTest > anAppGoesToTheFirstAndLastPlaceOfEitherRow FAILED
+    java.lang.IllegalStateException: the folder didn't wait for it: Offset(223.0, 1258.5) from Offset(361.0, 1258.5)
+    the next folder: not in the folder, [a10, b10]; rows [[f1, f2, f3, f4, f5, f6, f7, f8], [f9, f10, app:z, f11, f12, f13, f14]]
+    the next folder: the rows changed to [[f1, f2, f3, f4, f5, f6, f7, f8], [f9, f10, app:z, f11, f12, f13, f14]]
+    a folder further along: not in the folder, [a12, b12]; rows [[f1, f2, f3, f4, f5, f6, f7, f8], [f9, f10, f11, f12, f13, f14, app:z]]
+    a folder further along: the rows changed to [[f1, f2, f3, f4, f5, f6, f7, f8], [f9, f10, f11, f12, f13, f14, app:z]]
+    the folder before it: not in the folder, [a9, b9]; rows [[f1, f2, f3, f4, f5, f6, f7, f8], [app:z, f9, f10, f11, f12, f13, f14]]
+    the folder before it: the rows changed to [[f1, f2, f3, f4, f5, f6, f7, f8], [app:z, f9, f10, f11, f12, f13, f14]]
+    a folder in the other row: not in the folder, [a3, b3]; rows [[f1, f2, app:z, f3, f4, f5, f6, f7, f8], [f9, f10, f11, f12, f13, f14]]
+    a folder in the other row: the rows changed to [[f1, f2, app:z, f3, f4, f5, f6, f7, f8], [f9, f10, f11, f12, f13, f14]]
+    from the dock: not in the folder, [a11, b11]; rows [[f1, f2, f3, f4, f5, f6, f7, f8], [f9, f10, app:z, f11, f12, f13, f14]]
+    from the dock: the rows changed to [[f1, f2, f3, f4, f5, f6, f7, f8], [f9, f10, app:z, f11, f12, f13, f14]]
+    18 Dec 16:01:00  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:01:05  drop at x 713 y 1055: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:01:05  drop folder: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:01:09  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:01:13  drop at x 713 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:01:13  drop folder: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:01:17  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:01:21  drop at x 9 y 1055: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:01:21  drop folder: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:01:25  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:01:29  drop at x 9 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:01:29  drop folder: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:01:33  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:01:37  drop at x 713 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:01:37  drop folder: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:01:40  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:01:46  drop at x 9 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:01:46  drop folder: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:01:50  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:01:52  drop at x 499 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:01:52  drop folder: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:01:54  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:01:56  drop at x 85 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:01:56  drop folder: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:02:00  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:02:02  drop at x 361 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:02:02  drop folder: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:02:13  drag start: app from the Kue card, showing page 1
+    18 Dec 16:02:14  drop at x 361 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:02:14  drop app: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:02:19  drag start: app from the Kue card, showing page 1
+    18 Dec 16:02:21  drop at x 626 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:02:21  drop app: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:02:26  drag start: app from the Kue card, showing page 1
+    18 Dec 16:02:27  drop at x 95 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:02:27  drop app: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:02:32  drag start: app from the Kue card, showing page 1
+    18 Dec 16:02:34  drop at x 361 y 1055: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:02:34  drop app: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:02:39  drag start: app from the Kue card, showing page 1
+    18 Dec 16:02:40  drop at x 549 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:02:40  drop app: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:02:45  drag start: app from the Kue card, showing page 1
+    18 Dec 16:02:49  drop at x 713 y 1258: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:02:49  drop app: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:02:54  drag start: app from the Kue card, showing page 1
+    18 Dec 16:02:56  drop at x 307 y 1055: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:02:56  drop app: from home, no place yet, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:03:02  drag start: app from dock place 1, showing page 1
+    18 Dec 16:03:03  drop at x 361 y 1250: places known on this page 0 (0 of them off the screen), over the Kue card
+    18 Dec 16:03:03  drop app: from dock place 1, onto the page, no cell, showing page 1 → home, no place yet
+    18 Dec 16:03:08  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:03:09  drop at x 362 y 1492: places known on this page 0 (0 of them off the screen)
+    18 Dec 16:03:09  drop folder: from home, no place yet, onto empty place DOCK 7, showing page 1 → dock place 8
+    18 Dec 16:03:14  drag start: folder from the Kue card, showing page 1
+    18 Dec 16:03:15  drag: page turned on to 2 (finger at the right edge)
+    18 Dec 16:03:16  drop at x 360 y 420: places known on this page 35 (0 of them off the screen)
+    18 Dec 16:03:16  drop folder: from home, no place yet, onto empty place page 2 row 3 column 3, showing page 2 → page 2 row 3 column 3
+        at art.kquinn.kuephone.DragTest.anAppGoesToTheFirstAndLastPlaceOfEitherRow(DragTest.kt:253)
+
+1 test completed, 1 failed
+
+> Task :app:testDirectDebugUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797609639549.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:testDirectDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/Kue/Kue/app/build/reports/tests/testDirectDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 2m 48s
+31 actionable tasks: 10 executed, 21 up-to-date
+ended 1
