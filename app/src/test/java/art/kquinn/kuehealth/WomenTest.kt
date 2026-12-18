@@ -148,7 +148,7 @@ class WomenTest {
         Units.chooseWeight(context, "st")
         val kg = Units.weightFrom(12.0, 5.0)!!
         assertEquals(78.47, kg, 0.01)
-        assertEquals("12 st 5 lb", Units.weightWords(kg)); assertEquals("12" to "5", Units.weightTyped(kg)); assertNull(Units.weightFrom(12.0, 14.0))
+        assertEquals("12 st 5 lb", Units.weightWords(kg)); assertEquals("12" to "5", Units.weightTyped(kg)); assertNull(Units.weightFrom(12.0, 14.0)); assertEquals("9 lb", Units.weightWords(4.2))
         assertEquals("12 st 5 lb", Readings.shown(Measure.WEIGHT, Point(0, kg))); assertEquals("", Readings.unit(Measure.WEIGHT))
         assertEquals(175.26, Units.heightFrom(5.0, 9.0)!!, 0.01); assertEquals("5" to "9", Units.heightTyped(175.26))
         Units.chooseWeight(context, "lb")

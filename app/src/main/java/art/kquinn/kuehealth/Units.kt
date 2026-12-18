@@ -57,7 +57,7 @@ object Units {
 
     /** "72.1 kg", "11 st 5 lb", "159 lb". */
     fun weightWords(kg: Double): String = when (weight) {
-        "st" -> Math.round(kg * LB).let { (it / 14).toString() + " st" + if (it % 14 == 0L) "" else " " + it % 14 + " lb" }
+        "st" -> Math.round(kg * LB).let { if (it < 14) "$it lb" else (it / 14).toString() + " st" + if (it % 14 == 0L) "" else " " + it % 14 + " lb" }
         "lb" -> Math.round(kg * LB).toString() + " lb"
         else -> Records.number(Math.round(kg * 10) / 10.0) + " kg"
     }

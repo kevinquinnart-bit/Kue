@@ -370,10 +370,10 @@ object PlansPage {
                 Fields.Head("Weight")
                 val last = Readings.all(Measure.WEIGHT, month, k.entries, zone).lastOrNull()
                 if (k.women.pregnant) Words("Paused while you're pregnant. Your midwife can advise on weight.", 14, K.Soft) else {
-                var goal by rememberSaveable { mutableStateOf(Units.weightTyped(k.goalWeight).first) }
-                var goal2 by rememberSaveable { mutableStateOf(Units.weightTyped(k.goalWeight).second) }
-                var tall by rememberSaveable { mutableStateOf(Units.heightTyped(k.height).first) }
-                var tall2 by rememberSaveable { mutableStateOf(Units.heightTyped(k.height).second) }
+                var goal by rememberSaveable(Units.weight) { mutableStateOf(Units.weightTyped(k.goalWeight).first) }
+                var goal2 by rememberSaveable(Units.weight) { mutableStateOf(Units.weightTyped(k.goalWeight).second) }
+                var tall by rememberSaveable(Units.weight) { mutableStateOf(Units.heightTyped(k.height).first) }
+                var tall2 by rememberSaveable(Units.weight) { mutableStateOf(Units.heightTyped(k.height).second) }
                 var said by rememberSaveable { mutableStateOf("") }
                 if (last != null && k.goalWeight > 0) Words(Units.weightWords(last.a) + " now · " + Units.weightWords(Math.abs(last.a - k.goalWeight)) + " to go", 15, bold = true)
                 else if (last == null) Words("Add your weight under Readings, Weight, to see how far there is to go.", 14, K.Soft)

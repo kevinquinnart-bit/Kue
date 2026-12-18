@@ -58,6 +58,9 @@ object WomenPage {
         else -> "Periods, pregnancy and menopause"
     }
 
+    /** A day in the middle of a sentence: "today", "Fri 18 Dec". */
+    private fun low(d: LocalDate, today: LocalDate): String = Records.shortDay(d, today).let { if (it in listOf("Today", "Tomorrow", "Yesterday")) it.lowercase() else it }
+
     private fun change(f: (Women) -> Women) = Mine.change { it.copy(women = f(it.women)) }
 
     @Composable
@@ -76,7 +79,7 @@ object WomenPage {
                     else -> Periods(w, today)
                 }
                 Spacer(Modifier.height(18.dp))
-                Words("Kept on this phone. KueHealth has no server, and shares this only if you do.", 13, K.Soft)
+                Words("Kept on this phone, and in Android's own backup if you have that on. KueHealth has no server, and shares this only if you do.", 13, K.Soft)
                 Button("Not for me: hide this page", icon = HealthIcons.CROSS) {
                     Mine.chooseWomen(false)
                     Health.told = "Hidden. To bring it back: Settings, KueHealth, Women's health."
@@ -97,7 +100,7 @@ object WomenPage {
             Words(Cycle.now(w.periods, today), 26, bold = true)
             if (next != null) {
                 if (next.to < today && !next.known) Words("Was there one since? Tap its first day on the calendar.", 15, K.Soft)
-                else Words("Next: around " + Records.shortDay(next.day, today) + ", between " + Records.shortDay(next.from, today) + " and " + Records.shortDay(next.to, today), 15)
+                else Words("Next: around " + low(next.day, today) + ", between " + low(next.from, today) + " and " + low(next.to, today), 15)
                 if (!next.known) Words("Going by 28 days, the average, until you've noted two.", 13, K.Soft)
                 if (next.known && next.to < today) Words("Being late has many causes. If you could be pregnant, a test can tell you from the first day a period is late.", 13, K.Soft, modifier = Modifier.padding(top = 4.dp))
             }
@@ -107,7 +110,7 @@ object WomenPage {
         Calendar(w, today, next, ovulation, Cycle.SIGNS)
         if (ovulation != null) {
             Fields.Head("Ovulation")
-            Words("Most likely " + Records.shortDay(ovulation.first, today) + " to " + Records.shortDay(ovulation.second, today), 15, bold = true)
+            Words("This cycle, most likely " + low(ovulation.first, today) + " to " + low(ovulation.second, today), 15, bold = true)
             Words("It's usually 10 to 16 days before the next period. Pregnancy is most likely around then, but possible at other times. This is a guess from dates: never use it as contraception.", 13, K.Soft)
         }
         val real = Cycle.lengths(w.periods).takeLast(8)
