@@ -1093,6 +1093,7 @@ private fun App() {
         }
         if (reminder != null) ReminderPopUp(reminder, onWatch = watchReminded, onClose = { Reminders.showing = null }, Modifier.align(Alignment.TopCenter))
         if (Aerial.offering) AerialPopUp(onWatch = watchAerial, onClose = { Aerial.offering = false }, Modifier.align(Alignment.TopCenter))
+        if (VoiceListen.on) VoiceCard(Modifier.align(Alignment.TopCenter))
         // A newer KueTV: the same card as every Kue app, over the main screen at the top (Kevin, 16 December 2026).
         Updates.offer?.let { o -> if (phoneHere && onMain[0] && reminder == null && !Aerial.offering) UpdateOfferCard(o, updateTap, putOffUpdate, Modifier.align(Alignment.TopCenter)) }
     }
@@ -1111,6 +1112,35 @@ private fun Modifier.popUpTakesRemote(onClose: () -> Unit): Modifier {
     if (phone) return this
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { focus.requestFocus() } }
     return this.focusRequester(focus).focusable()
+}
+
+/** KueTV listening: what has been heard so far, and a mic that grows with the sound. The pop-ups' own look. */
+@Composable
+private fun VoiceCard(modifier: Modifier) {
+    val phone = LocalPhone.current
+    Row(
+        modifier.padding(top = if (phone) 12.dp else 28.dp, start = 12.dp, end = 12.dp).widthIn(min = 320.dp, max = 720.dp)
+            .popUpTakesRemote { VoiceListen.stop() }
+            .background(Looks.panel.copy(alpha = 0.95f), RoundedCornerShape(16.dp)).border(2.dp, Accent, RoundedCornerShape(16.dp))
+            .padding(horizontal = 22.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        val grow by androidx.compose.animation.core.animateFloatAsState(1f + VoiceListen.level * 0.35f, label = "mic")
+        Box(
+            Modifier.size(52.dp).graphicsLayer { scaleX = grow; scaleY = grow }.clip(CircleShape).background(Accent),
+            contentAlignment = Alignment.Center,
+        ) { KueIcon(Glyph.MIC, Color.Black, Modifier.size(28.dp)) }
+        Column(Modifier.weight(1f, fill = false)) {
+            Text("Listening…", color = AccentInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(
+                VoiceListen.heard.ifBlank { "Say a channel, film, series or a name" },
+                color = if (VoiceListen.heard.isBlank()) Soft else Ink, fontSize = Sizes.ROW, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Text(if (phone) "Tap away or Back to stop" else "Back to stop", color = Soft, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
 }
 
 /** The home internet gone: the TV's aerial channels offered, over whatever is on screen, at the top. */

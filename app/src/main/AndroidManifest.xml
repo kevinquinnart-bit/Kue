@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Voice search inside KueTV: the device's own speech recognition listens through the microphone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Leave to open over other apps, given from the TV's debugging when KueTV is made the TV's home screen: so KueTV
          can bring itself up when the TV comes on. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
