@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuehealth.ConsensusTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-18T03:24:50.982Z" hostname="runnervm5g69j" time="0.243">
+  <properties/>
+  <testcase name="phoneLeftOnTheDesk" classname="art.kquinn.kuehealth.ConsensusTest" time="0.107"/>
+  <testcase name="healthConnectsNamesForThisPhone" classname="art.kquinn.kuehealth.ConsensusTest" time="0.011"/>
+  <testcase name="distanceFollowsTheSteps" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="nothingCounted" classname="art.kquinn.kuehealth.ConsensusTest" time="0.003"/>
+  <testcase name="watchLeftOffForTheMorning" classname="art.kquinn.kuehealth.ConsensusTest" time="0.01"/>
+  <testcase name="thePhoneKeptTwiceIsOnePhone" classname="art.kquinn.kuehealth.ConsensusTest" time="0.0"/>
+  <testcase name="clocksGoingBack" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="neverAddedTogether" classname="art.kquinn.kuehealth.ConsensusTest" time="0.007"/>
+  <testcase name="phoneHoursKept" classname="art.kquinn.kuehealth.ConsensusTest" time="0.056"/>
+  <testcase name="watchLeftOffAllDay" classname="art.kquinn.kuehealth.ConsensusTest" time="0.003"/>
+  <testcase name="aWalkOverTheHourAndOverMidnight" classname="art.kquinn.kuehealth.ConsensusTest" time="0.0"/>
+  <testcase name="oneCountForTheWholeDay" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="oneNightFromTwoApps" classname="art.kquinn.kuehealth.ConsensusTest" time="0.013"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,30 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDirectDebugBuild UP-TO-DATE
+> Task :app:generateDirectDebugBuildConfig
+> Task :app:generateDirectDebugResources
+> Task :app:packageDirectDebugResources
+> Task :app:processDirectDebugNavigationResources
+> Task :app:javaPreCompileDirectDebug
+> Task :app:parseDirectDebugLocalResources
+> Task :app:checkDirectDebugAarMetadata
+> Task :app:mapDirectDebugSourceSetPaths
+> Task :app:compileDirectDebugNavigationResources
+> Task :app:generateDirectDebugRFile
+> Task :app:mergeDirectDebugResources
+> Task :app:createDirectDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDirectDebug
+> Task :app:processDirectDebugMainManifest
+> Task :app:processDirectDebugManifest
+> Task :app:preDirectDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDirectDebugManifestForPackage
+> Task :app:processDirectDebugResources
+> Task :app:compileDirectDebugKotlin
+> Task :app:compileDirectDebugJavaWithJavac
+> Task :app:bundleDirectDebugClassesToCompileJar
+> Task :app:compileDirectDebugUnitTestKotlin
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797564234130.json
+
+BUILD SUCCESSFUL in 52s
+21 actionable tasks: 21 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
