@@ -268,6 +268,7 @@ object Drags {
         lookAtDock(at)
         now = Drag(item, fromDrawer, at, folderId)
         KueCard.moving = null
+        KueCard.into = null
         // Every step of a drag goes in the report, so a drop that doesn't land can be traced (Kevin, 11 December 2026:
         // "I can't drag and drop apps to 2nd page. For the 3rd time of asking").
         Report.note(
@@ -286,9 +287,18 @@ object Drags {
     fun lookAtRows() {
         val d = now ?: return
         val mine = !d.fromDrawer && d.folderId == null && !(Pick.on && d.item.id in Pick.ids) && d.item.id in Store.layout.cardItems
-        if (!mine || !Phone.cardApps || !cardShowing() || !cardArea.contains(d.at)) { KueCard.moving = null; return }
+        if (!mine || !Phone.cardApps || !cardShowing() || !cardArea.contains(d.at)) {
+            KueCard.moving = null
+            // An app from a page, the dock or All apps: the rows stay still, and a folder there takes it on its middle too.
+            val on = if (d.item !is AppItem || d.folderId != null || Pick.on && d.item.id in Pick.ids || !Phone.cardApps || !cardShowing() || !cardArea.contains(d.at)) null
+            else cardCells.entries.firstOrNull { (k, b) ->
+                Store.layout.item(k) is FolderItem && b.contains(d.at) && (d.at.x - b.left) / b.width in CardMove.SIDE..1 - CardMove.SIDE
+            }?.key
+            KueCard.into = on
+            return
+        }
         val row = cardRows.entries.minByOrNull { kotlin.math.abs(it.value.center.y - d.at.y) } ?: return
-        KueCard.makeRoom(d.item.id, row.key, d.at.x - row.value.left)
+        KueCard.makeRoom(d.item.id, row.key, d.at.x - row.value.left, app = d.item is AppItem)
     }
 
     /**
@@ -312,6 +322,7 @@ object Drags {
         if (now != null) Report.note("drag cut off before the finger lifted (the touch was taken away), showing page " + (if (Nav.onFeed) "feed" else (Nav.page + 1).toString()))
         now = null
         KueCard.moving = null
+        KueCard.into = null
     }
 
     /** The finger has lifted: the icon goes where it was let go. */
@@ -378,8 +389,10 @@ object Drags {
         val d = now ?: return
         lookAtRows()
         val moving = KueCard.moving
+        val into = KueCard.into
         now = null
         KueCard.moving = null
+        KueCard.into = null
         val at = d.at
         val id = d.item.id
         // Inside an open folder: drop on another app to change the order; let go outside the folder to take it out.
@@ -418,6 +431,13 @@ object Drags {
         // 2026: "I can't drag and drop any apps into the desktop now", with the card filling page 1).
         if (Phone.cardApps && cardShowing() && cardArea.contains(at)) {
             val group = if (!d.fromDrawer && Pick.on && id in Pick.ids) Pick.ids.toList() else listOf(id)
+            // On the middle of a folder there: into it, and the rows stay as they were.
+            val folder = into?.let { Store.layout.folder(it) }
+            if (folder != null) {
+                Store.update { it.dropOnto(id, folder.id, Store.newId(), newItem) }
+                Ui.say(Apps.labelOf((d.item as AppItem).key) + " is in " + folder.name)
+                return
+            }
             val shown = KueCard.shownRows
             val inCard = group.any { it in Store.layout.cardItems }
             // The rows have already made room for it (Kevin, 18 December 2026): it goes where the gap is.

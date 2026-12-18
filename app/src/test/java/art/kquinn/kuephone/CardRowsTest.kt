@@ -86,6 +86,21 @@ class CardRowsTest {
         assertEquals(null, CardMove.place(rest, "not here", 1))
     }
 
+    /** Kevin, 18 December 2026, 15:51: "Can't drag + drop into folder as moving". */
+    @Test
+    fun aFolderTakesAnAppOnItsMiddleAndMovesAlongAtItsSides() {
+        // The app is second; the folder after it.
+        val rest = listOf("a", "folder", "c")
+        assertEquals(1 to true, CardMove.byFolder(rest, "folder", 1, 0.5f))
+        assertEquals(1 to false, CardMove.byFolder(rest, "folder", 1, 0.1f))
+        assertEquals(2 to false, CardMove.byFolder(rest, "folder", 1, 0.9f))
+        // Coming back from the right.
+        assertEquals(2 to true, CardMove.byFolder(rest, "folder", 3, 0.5f))
+        assertEquals(1 to false, CardMove.byFolder(rest, "folder", 3, 0.1f))
+        // From the other row: the middle leaves the rows as they are.
+        assertEquals(null to true, CardMove.byFolder(rest, "folder", null, 0.5f))
+    }
+
     @Test
     fun anAppDraggedOutOfAFolderSitsBesideItInTheCard() {
         val f = folders(3)

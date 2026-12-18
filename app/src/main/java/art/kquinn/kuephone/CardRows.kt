@@ -1,7 +1,8 @@
 package art.kquinn.kuephone
 
 /**
- * The Kue card's rows of apps and folders (v2, 18 December 2026: the others move along for one being dragged; v1, 16 December
+ * The Kue card's rows of apps and folders (v3, 18 December 2026: an app held on the middle of a folder goes in it; v2, 18 December 2026: the others
+ * move along for one being dragged; v1, 16 December
  * 2026). Kevin, 22:45: "I really don't see why there should be
  * [a] limit on the amount of apps or folders put in each row ... Perhaps add a few auto sort row selections. But
  * generally the default will be that folders with most used apps go first."
@@ -104,6 +105,27 @@ data class CardMove(val id: String, val row: Int, val index: Int) {
         fun place(rest: List<String>, under: String, now: Int?): Int? {
             val j = rest.indexOf(under)
             return if (j < 0) null else if (now != null && j >= now) j + 1 else j
+        }
+
+        /** How much of a folder's width, at each side, moves it along; the middle takes the app in. */
+        const val SIDE = 0.25f
+
+        /**
+         * An app held over a folder, [folder] in [rest], [across] of the way over it (0 its left edge, 1 its right).
+         * Kevin, 18 December 2026, 15:51, on KueTV beside his Kue folder: "Can't drag + drop into folder as moving". Over
+         * its middle the folder stays still and takes the app (second value true); over a side the app goes beside it.
+         * The place is null when the rows should stay as they are.
+         */
+        fun byFolder(rest: List<String>, folder: String, now: Int?, across: Float): Pair<Int?, Boolean> {
+            val j = rest.indexOf(folder)
+            return when {
+                j < 0 -> null to false
+                across < SIDE -> j to false
+                across > 1 - SIDE -> j + 1 to false
+                // Waiting just beside it, on the side it came from, so the folder doesn't move.
+                now == null -> null to true
+                else -> (if (j >= now) j else j + 1) to true
+            }
         }
     }
 }

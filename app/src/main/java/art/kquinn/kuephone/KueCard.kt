@@ -87,7 +87,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v66, 18 December 2026, 15:23: while one is dragged along the rows, the others move along to make room;
+ * The Kue card (v67, 18 December 2026, 15:51: an app held on the middle of a folder in the rows goes in it; v66, 18 December
+ * 2026, 15:23: while one is dragged along the rows, the others move along to make room;
  * v65, 18 December 2026: A to Z follows a new name; v64, 16 December 2026, 23:19: one dragged to a row's first or last place is put there and shown; v63, 16 December 2026, 22:45: the rows sort themselves, the most used first to start, and each holds any
  * number; a new app has its own icon first in the last row until it is opened; v62, 16 December 2026, 02:43, to Kevin's two pictures: each health reading in its own pill; Search, Camera
  * and Settings in one bar with lines between; v61, 16 December 2026: the weather on its own at the top; the time, date, health and diary together in one
@@ -166,6 +167,9 @@ object KueCard {
     /** The one being dragged along the rows and the place the others have made for it; null when none is. */
     var moving by mutableStateOf<CardMove?>(null)
 
+    /** The folder in the rows that takes the app being dragged if it is let go now (outlined in yellow); null when none. */
+    var into by mutableStateOf<String?>(null)
+
     /** Each row's sliding state (0 the first), and how many places at its start aren't apps (the Most used folder). */
     private val sliding = HashMap<Int, Pair<androidx.compose.foundation.lazy.LazyListState, Int>>()
 
@@ -175,9 +179,10 @@ object KueCard {
 
     /**
      * The finger holding [id] is over row [row], [x] from its left edge: it gets the place there and the others move
-     * along. Goes by where each place in the row ends up, not by icons still on their way there.
+     * along. An [app] held on the middle of a folder is going in it, so that folder keeps still. Goes by where each
+     * place in the row ends up, not by icons still on their way there.
      */
-    fun makeRoom(id: String, row: Int, x: Float) {
+    fun makeRoom(id: String, row: Int, x: Float, app: Boolean) {
         val (state, lead) = sliding[row] ?: return
         val from = shownRows.indexOfFirst { id in it }
         val rest = shownRows.getOrNull(row)?.filter { it != id } ?: return
@@ -192,13 +197,24 @@ object KueCard {
         if (now != null && at != null && at != now || now == null && at != null) return
         val inside = x.coerceIn(info.viewportStartOffset + 1f, info.viewportEndOffset - 1f)
         val under = seen.firstOrNull { inside >= it.offset && inside < it.offset + it.size }
-        val place = when (val key = under?.key) {
+        val key = under?.key
+        if (app && key is String && Store.layout.item(key) is FolderItem) {
+            val (beside, takes) = CardMove.byFolder(rest, key, now, (inside - under.offset) / under.size)
+            into = if (takes) key else null
+            move(was, beside?.let { CardMove(id, row, it) } ?: was)
+            return
+        }
+        into = null
+        val place = when (key) {
             null -> if (inside < seen.first().offset) 0 else rest.size
             id, GAP + id -> now ?: return
             "most-used" -> 0
             else -> CardMove.place(rest, key as String, now) ?: return
         }
-        val next = CardMove(id, row, place)
+        move(was, CardMove(id, row, place))
+    }
+
+    private fun move(was: CardMove, next: CardMove) {
         if (next == was) { if (moving == null) moving = was; return }
         // The rows stay where they are slid to: left alone, a row follows its first icon when that one moves.
         for ((s, _) in sliding.values) s.requestScrollToItem(s.firstVisibleItemIndex, s.firstVisibleItemScrollOffset)
