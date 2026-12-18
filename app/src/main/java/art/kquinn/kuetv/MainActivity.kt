@@ -4463,9 +4463,8 @@ private fun Pane.EpisodePage(
     // Cast: who is in it (from TVmaze), then the other series one of them was in.
     val castContext = LocalContext.current
     var castAsked by remember(show.id) { mutableStateOf(false) }
-    var castMenu by remember(show.id) { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
+    var castList by remember(show.id) { mutableStateOf<List<Credits.Role>?>(null) }
     var castPerson by remember(show.id) { mutableStateOf<Credits.Role?>(null) }
-    var seriesMenu by remember(show.id) { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
     // The asks are put back to nothing only after the answer comes, as on a film's page. Putting them back first
     // stopped the asking before TVmaze answered, so "Asking TVmaze who is in it…" was all that ever showed
     // (Kevin, 17 December 2026: "doesn't work").
@@ -4480,30 +4479,15 @@ private fun Pane.EpisodePage(
         when {
             cast == null -> kueToast(castContext, "Couldn't reach TVmaze, where the cast is listed. Try again in a minute.")
             cast.isEmpty() -> kueToast(castContext, "TVmaze doesn't list the cast of " + show.name + ".")
-            else -> castMenu = show.name to cast.map { r -> (r.person + if (r.character.isBlank()) "" else " as " + r.character) to { castPerson = r } }
+            else -> castList = cast
         }
     }
-    LaunchedEffect(castPerson) {
-        val who = castPerson ?: return@LaunchedEffect
-        kueToast(castContext, "Finding " + who.person + "'s other series…", long = false)
-        val list = withContext(Dispatchers.IO) { runCatching { Credits.seriesOf(who.personId) }.getOrNull() }
-        castPerson = null
-        if (list == null) { kueToast(castContext, "Couldn't reach TVmaze. Try again in a minute."); return@LaunchedEffect }
-        val mine = shows.groupBy { Credits.plain(it.name) }
-        val rows = list.filter { Credits.plain(it.name) != Credits.plain(show.name) }.mapNotNull { s ->
-            val ours = mine[Credits.plain(s.name)]?.firstOrNull()
-            val label = s.name + (s.year?.let { " ($it)" } ?: "")
-            when {
-                ours != null -> "▶ $label · in your series" to { state.openShow = ours }
-                s.imdb.startsWith("tt") -> "$label · from the movie index" to { state.openShow = Show(Catalogue.PREFIX + s.imdb, s.name, s.poster, "") }
-                else -> null
-            }
-        }.sortedBy { if (it.first.startsWith("▶")) 0 else 1 }
-        if (rows.isEmpty()) kueToast(castContext, "No other series of " + who.person + "'s are listed.")
-        else seriesMenu = "With " + who.person + " · " + rows.size + " series" to rows
-    }
-    castMenu?.let { (title, options) -> OptionsBox("Cast · $title", options) { castMenu = null } }
-    seriesMenu?.let { (title, options) -> OptionsBox(title, options) { seriesMenu = null } }
+    // The cast on its own sheet, with TVmaze's photos, and each person's other series on theirs (Kevin, 18 December 2026:
+    // "the cast is just a list of names without photos"; the same sheets as a film's cast).
+    val castNow = castList
+    val personNow = castPerson
+    if (personNow != null) SeriesPersonSheet(personNow, show, shows, state) { castPerson = null }
+    else if (castNow != null) SeriesCastSheet(show.name, castNow, onPerson = { castPerson = it }) { castList = null }
 
     val loaded by produceState<Result<List<Episode>>?>(state.loadedEpisodes[show.id]?.let { Result.success(it) }, show.id) {
         if (value != null) return@produceState
@@ -4560,7 +4544,12 @@ private fun Pane.EpisodePage(
     val indexPictures by produceState(emptyMap<Pair<Int, Int>, String>(), show.id, episodes) {
         if (episodes.any { it.image.isBlank() }) value = withContext(Dispatchers.IO) { PosterLookup.episodePictures(show.name) }
     }
-    val pictureOf: (Episode) -> String = { e -> e.image.ifBlank { indexPictures[e.season to e.number].orEmpty() }.ifBlank { seriesPoster } }
+    // When no list has a picture for an episode, the series' own wide picture stands in, before its poster (Kevin, 18
+    // December 2026, A Place in the Sun: neither the film index nor TVmaze has a picture for any of its episodes).
+    val seriesWide by produceState("", show.id) {
+        value = withContext(Dispatchers.IO) { Backdrops.of("series", show.name, if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null) }
+    }
+    val pictureOf: (Episode) -> String = { e -> e.image.ifBlank { indexPictures[e.season to e.number].orEmpty() }.ifBlank { seriesWide }.ifBlank { seriesPoster } }
     val newest = remember(Listing.changes, show.id) { EpisodeOrder.newestFirst(context, show.id) }
     // Seasons newest first or oldest first, as chosen for the series; the episodes in each in their own order.
     val seasons = remember(episodes, newest) {
@@ -9478,4 +9467,77 @@ private fun TvHomeRows(context: android.content.Context, tv: String?) {
         else "The TV opens KueTV whenever it comes on, and on Home. Needs USB debugging on, as Switch on does. The TV's own home screen can be put back here.",
     )
     if (outcome.isNotEmpty()) Note(outcome)
+}
+
+
+/** A series' cast, with TVmaze's photos and who they play; OK opens their other series. */
+@Composable
+private fun SeriesCastSheet(title: String, cast: List<Credits.Role>, onPerson: (Credits.Role) -> Unit, onClose: () -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; withFrameNanos { }; runCatching { first.requestFocus() } }
+    Sheet(onClose, header = {
+        Text("Cast", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = Soft, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }) {
+        itemsIndexed(cast, key = { _, r -> r.personId }) { i, r ->
+            FocusRow(
+                r.person,
+                { onPerson(r) },
+                if (i == 0) Modifier.focusRequester(first) else Modifier,
+                leading = { PersonPhoto(r.photo) },
+                below = (if (r.character.isBlank()) "" else "As " + r.character + " · ") + "OK for their other series",
+            )
+        }
+    }
+}
+
+/** Someone in a series: their photo and their other series, each with its poster; OK opens that series' page. */
+@Composable
+private fun SeriesPersonSheet(who: Credits.Role, show: Show, shows: List<Show>, state: BrowseState, onClose: () -> Unit) {
+    val first = remember { FocusRequester() }
+    val list by produceState<List<Credits.Series>?>(null, who.personId) {
+        value = withContext(Dispatchers.IO) { runCatching { Credits.seriesOf(who.personId) }.getOrDefault(emptyList()) }
+            .filter { Credits.plain(it.name) != Credits.plain(show.name) }
+    }
+    val mine = remember(shows) { shows.groupBy { Credits.plain(it.name) } }
+    LaunchedEffect(list) { withFrameNanos { }; withFrameNanos { }; runCatching { first.requestFocus() } }
+    Sheet(onClose, header = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            PersonPhoto(who.photo, 84.dp, 112.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(who.person, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (who.character.isNotBlank()) Text("As " + who.character + " in " + show.name, color = Soft, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                HeroButton(KueSettings.Icons.CROSS, "Close", onClose)
+            }
+        }
+    }) {
+        val l = list
+        when {
+            l == null -> item(key = "wait") { Note("Finding " + who.person + "'s other series…") }
+            l.isEmpty() -> item(key = "none") { Note("No other series of " + who.person + "'s are listed.") }
+            else -> {
+                item(key = "h") { Box(Modifier.padding(top = 8.dp)) { Heading("Series · " + l.size) } }
+                itemsIndexed(l, key = { _, s -> s.name + s.year }) { i, s ->
+                    val ours = mine[Credits.plain(s.name)]?.firstOrNull()
+                    FocusRow(
+                        s.name + (s.year?.let { " ($it)" } ?: ""),
+                        {
+                            when {
+                                ours != null -> { onClose(); state.openShow = ours }
+                                s.imdb.startsWith("tt") -> { onClose(); state.openShow = Show(Catalogue.PREFIX + s.imdb, s.name, s.poster, "") }
+                                else -> Unit
+                            }
+                        },
+                        if (i == 0) Modifier.focusRequester(first) else Modifier,
+                        leading = { SearchPoster(s.poster.replace("http://", "https://"), s.name, "series") },
+                        below = when {
+                            ours != null -> "In your series"
+                            s.imdb.startsWith("tt") -> "From the add-ons"
+                            else -> "Not in the lists KueTV can play from"
+                        },
+                    )
+                }
+            }
+        }
+    }
 }

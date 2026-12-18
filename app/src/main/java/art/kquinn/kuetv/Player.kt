@@ -807,7 +807,24 @@ fun PlayerScreen(
             found[index] = if (item.url.isEmpty()) theirs else theirs + Stream(PROVIDER_COPY, item.url, subtitle = result?.subtitle)
             note = null
             if (theirs.isEmpty() && item.url.isEmpty()) {
-                note = if (result == null) "Couldn't ask your add-ons. Check the internet and try again." else "Your add-ons have nothing to play this from."
+                // Not from the add-ons: the streaming apps are asked who has it, and the one on this TV opens on it
+                // (Kevin, 18 December 2026, A Place in the Sun: "it should check the player apps ... who will have it").
+                note = (if (result == null) "Couldn't ask your add-ons." else "Your add-ons have nothing for this.") + " Looking in your TV apps…"
+                val title = item.name.substringBefore(" · ").replace(Regex("\\s*\\(\\d{4}\\)$"), "").trim()
+                val offers = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { StreamingSearch.search(context, title) }.getOrDefault(emptyList()) }
+                    .filter { Credits.nameWords(it.title) == Credits.nameWords(title) }
+                val here = offers.firstOrNull { it.pkg != null }
+                Report.note("Add-ons", item.name + ": streaming apps with it: " + offers.joinToString(", ") { it.service + if (it.pkg != null) " (on this TV)" else "" }.ifEmpty { "none" })
+                when {
+                    here != null -> {
+                        note = "It's on " + here.service + ". Opening it…"
+                        kotlinx.coroutines.delay(1_500)
+                        StreamingSearch.open(context, here)
+                        onClose()
+                    }
+                    offers.isNotEmpty() -> note = "Not on your add-ons. It's on " + offers.map { it.service }.distinct().take(3).joinToString(", ") + ", which isn't on this TV."
+                    else -> note = "Neither your add-ons nor your TV apps have this one."
+                }
                 return@LaunchedEffect
             }
             if (theirs.isEmpty()) moved = "Nothing from your add-ons for this one. Playing your provider's copy."

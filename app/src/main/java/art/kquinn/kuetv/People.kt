@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
  */
 object Credits {
     /** One person in a series' cast, as TVmaze has them: their name, who they play, and TVmaze's number for them. */
-    class Role(val person: String, val character: String, val personId: Int)
+    class Role(val person: String, val character: String, val personId: Int, val photo: String = "")
 
     /** A series someone was in: its name, first year and IMDb number (empty when TVmaze doesn't have one). */
     class Series(val name: String, val year: Int?, val imdb: String, val poster: String)
@@ -39,7 +39,13 @@ object Credits {
             runCatching {
                 val o = e.asJsonObject
                 val person = o.getAsJsonObject("person")
-                Role(person.get("name").asString, o.getAsJsonObject("character")?.get("name")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty(), person.get("id").asInt)
+                Role(
+                    person.get("name").asString,
+                    o.getAsJsonObject("character")?.get("name")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty(),
+                    person.get("id").asInt,
+                    // TVmaze's own photo of them, in the same answer (Kevin, 18 December 2026: the cast was names only).
+                    person.getAsJsonObject("image")?.get("medium")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty().replace("http://", "https://"),
+                )
             }.getOrNull()
         }.distinctBy { it.personId }.take(10)
     }
