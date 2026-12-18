@@ -1096,17 +1096,46 @@ private fun App() {
     }
 }
 
+/**
+ * A pop-up at the top takes the remote itself while it is up. Its OK and Back were only heard while something on the
+ * screen underneath held the remote; when nothing did (Kevin, 18 December 2026, on Settings after the TV's own "allow"
+ * question had been up), OK did nothing at all. Phone: Back puts it away.
+ */
+@Composable
+private fun Modifier.popUpTakesRemote(onClose: () -> Unit): Modifier {
+    val phone = LocalPhone.current
+    val focus = remember { FocusRequester() }
+    BackHandler(onBack = onClose)
+    if (phone) return this
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { focus.requestFocus() } }
+    return this.focusRequester(focus).focusable()
+}
+
 /** The home internet gone: the TV's aerial channels offered, over whatever is on screen, at the top. */
 @Composable
 private fun AerialPopUp(onWatch: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    val phone = LocalPhone.current
     Column(
-        modifier.padding(top = 28.dp, start = 12.dp, end = 12.dp).widthIn(max = 720.dp)
+        modifier.padding(top = if (phone) 12.dp else 28.dp, start = 12.dp, end = 12.dp).widthIn(max = 720.dp)
+            .popUpTakesRemote(onClose)
             .background(Looks.panel.copy(alpha = 0.95f), RoundedCornerShape(16.dp)).border(2.dp, Accent, RoundedCornerShape(16.dp))
             .padding(horizontal = 22.dp, vertical = 16.dp),
     ) {
         Text("No internet", color = AccentInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Text("Watch the TV's aerial channels?", color = Ink, fontSize = Sizes.ROW, fontWeight = FontWeight.Bold)
-        Text("OK to watch  ·  Back to put this away", color = Soft, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp))
+        if (phone) {
+            // The phone had no buttons on it: nothing to tap.
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Watch", color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.background(Accent, RoundedCornerShape(22.dp)).clickable(onClick = onWatch).padding(horizontal = 18.dp, vertical = 9.dp),
+                )
+                Text(
+                    "Not now", color = Ink, fontSize = 18.sp,
+                    modifier = Modifier.background(Panel, RoundedCornerShape(22.dp)).clickable(onClick = onClose).padding(horizontal = 18.dp, vertical = 9.dp),
+                )
+            }
+        } else Text("OK to watch  ·  Back to put this away", color = Soft, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -1118,6 +1147,7 @@ private fun ReminderPopUp(reminder: Reminder, onWatch: () -> Unit, onClose: () -
     val started = System.currentTimeMillis() >= reminder.startMs
     Column(
         modifier.padding(top = if (phone) 12.dp else 28.dp, start = 12.dp, end = 12.dp).widthIn(max = 720.dp)
+            .popUpTakesRemote(onClose)
             .background(Looks.panel.copy(alpha = 0.95f), RoundedCornerShape(16.dp)).border(2.dp, Accent, RoundedCornerShape(16.dp))
             .padding(horizontal = 22.dp, vertical = 16.dp),
     ) {
@@ -9383,7 +9413,7 @@ private fun PersonSheet(person: Credits.Person, films: List<Film>, state: Browse
 @Composable
 private fun TvHomeRows(context: android.content.Context, tv: String?) {
     val scope = rememberCoroutineScope()
-    var on by remember { mutableStateOf(tv != null && TvHome.isOn(context)) }
+    var on by remember { mutableStateOf(tv != null && (TvHome.isOn(context) || TvHome.switchedOff(context))) }
     var busy by remember { mutableStateOf("") }
     var outcome by remember { mutableStateOf("") }
     fun go(want: Boolean) {
@@ -9397,7 +9427,7 @@ private fun TvHomeRows(context: android.content.Context, tv: String?) {
                 else TvHome.set(context, address, want) { step -> scope.launch { busy = step } }
             }
             busy = ""
-            if (tv != null) on = TvHome.isOn(context) else if (outcome.startsWith("Done")) on = want
+            if (tv != null) on = TvHome.isOn(context) || TvHome.switchedOff(context) else if (outcome.startsWith("Done")) on = want
         }
     }
     FocusRow(

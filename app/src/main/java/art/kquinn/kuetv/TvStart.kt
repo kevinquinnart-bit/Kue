@@ -127,6 +127,10 @@ object TvHome {
             .filter { it != "art.kquinn.kuetv" && it != "android" && !it.contains("settings", ignoreCase = true) }
             .distinct().toList()
 
+    /** Whether home screens were switched off by KueTV and not given back yet (read on the TV itself). */
+    fun switchedOff(context: Context): Boolean =
+        runCatching { android.provider.Settings.Global.getString(context.contentResolver, KEPT) }.getOrNull().let { !it.isNullOrBlank() && it != "none" }
+
     /** Whether the TV's home screen is KueTV now. */
     fun isOn(context: Context): Boolean = runCatching {
         val home = context.packageManager.resolveActivity(
@@ -169,11 +173,18 @@ object TvHome {
                     run("settings delete global $KEPT")
                 }
                 val now = d.shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").output
-                Report.note("TV home", "the TV's home screen now: " + now.trim().lines().lastOrNull().orEmpty())
+                Report.note("TV home", "the TV's home screen now: " + now.trim().replace('\n', ' ').take(200))
                 val ours = now.contains("art.kquinn.kuetv")
+                // Not taken: everything put back as it was, so the TV is never left without its own home screen.
+                if (on && !ours) {
+                    val kept = d.shell("settings get global $KEPT").output.trim().takeUnless { it == "null" || it == "none" }.orEmpty()
+                    for (p in kept.split(',').filter { it.isNotBlank() }) run("pm enable $p")
+                    run("pm disable $ALIAS")
+                    run("settings delete global $KEPT")
+                }
                 when {
                     on && ours -> "Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button."
-                    on -> "The TV didn't take KueTV as its home screen. Send a report from Settings › Report for Claude."
+                    on -> "The TV didn't take KueTV as its home screen, so everything was put back as it was. Send a report from Settings › Report for Claude."
                     !ours -> "Done. The TV's own home screen is back."
                     else -> "The TV kept KueTV as its home screen. Send a report from Settings › Report for Claude."
                 }
