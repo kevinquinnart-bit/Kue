@@ -233,8 +233,8 @@ object Health {
         }
         val client = HealthConnectClient.getOrCreate(context)
         val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
-        if (granted.none { it in wanted }) { state = "ask"; return }
         notAllowed = wanted.count { it !in granted }
+        if (granted.none { it in wanted }) { state = "ask"; return }
         state = "ok"
         runCatching { reading = read(context, client) }.onFailure { Report.note("Health Connect read failed: " + it.message); told = "Couldn't read Health Connect just now." }
         runCatching {

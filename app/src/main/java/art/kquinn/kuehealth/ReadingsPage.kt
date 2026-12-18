@@ -59,7 +59,7 @@ object ReadingsTab {
         val month = Health.month
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(8.dp))
-            if (Health.state == "ok" && Health.notAllowed > 0) Column(Modifier.arriving(0)) {
+            if (Health.state in listOf("ok", "ask") && Health.notAllowed > 0) Column(Modifier.arriving(0)) {
                 Words("KueHealth can read more from your watch now.", 14, K.Soft)
                 Button("Allow the new readings", main = true, icon = HealthIcons.WATCH, onClick = onMore)
             }
