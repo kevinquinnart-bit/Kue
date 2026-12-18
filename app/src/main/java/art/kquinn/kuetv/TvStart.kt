@@ -105,3 +105,91 @@ object TvStart {
     }
 
 }
+
+/**
+ * KueTV as the TV's own home screen (Kevin, 18 December 2026), for any Android TV or Google TV that allows it, not
+ * Fire TV. The TV then opens KueTV itself whenever it starts and on the Home button, with nothing of KueTV's needing to
+ * be running first (on Kevin's TCL Google TV, the Home button watcher was often not running after the TV came back on,
+ * so nothing opened KueTV). Done through the TV's own debugging, as "Switch on" is:
+ *  - KueTV's home-screen entry is switched on and set as the home screen;
+ *  - the TV's other home screens (Google TV's, and Google TV's stand-in for it) are switched off, and their names
+ *    kept on the TV, so "Give back the TV's home screen" can switch exactly those on again.
+ * The TV's settings stay as they were (they are never switched off).
+ */
+object TvHome {
+    const val ALIAS = "art.kquinn.kuetv/art.kquinn.kuetv.TvHome"
+    private const val KEPT = "kuetv_switched_off_homes"
+    private const val ADB_PORT = 5555
+
+    /** The packages of the home screens in the TV's answer, other than KueTV's and the TV's settings (kept on always). */
+    fun othersIn(answer: String): List<String> =
+        Regex("([A-Za-z][\\w.]*)/([\\w.$]+)").findAll(answer).map { it.groupValues[1] }
+            .filter { it != "art.kquinn.kuetv" && it != "android" && !it.contains("settings", ignoreCase = true) }
+            .distinct().toList()
+
+    /** Whether the TV's home screen is KueTV now. */
+    fun isOn(context: Context): Boolean = runCatching {
+        val home = context.packageManager.resolveActivity(
+            android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME),
+            android.content.pm.PackageManager.MATCH_DEFAULT_ONLY,
+        )
+        home?.activityInfo?.packageName == context.packageName
+    }.getOrDefault(false)
+
+    /** Switches KueTV in as the TV's home screen, or [on] false gives the TV's own back. Off the screen's thread. */
+    fun set(context: Context, tv: String, on: Boolean, say: (String) -> Unit): String {
+        val dir = File(context.filesDir, "tv-key").apply { mkdirs() }
+        val private = File(dir, "adbkey")
+        val public = File(dir, "adbkey.pub")
+        if (!private.exists() || !public.exists()) runCatching { dadb.AdbKeyPair.generate(private, public) }
+            .onFailure { return "Couldn't get ready. Try again." }
+        val keys = runCatching { dadb.AdbKeyPair.read(private, public) }.getOrElse { return "Couldn't get ready. Try again." }
+        say(if (tv == "127.0.0.1") "On the TV: tick \"Always allow\", then OK." else "If the TV asks whether to allow this phone: tick \"Always allow\", then OK.")
+        val pool = Executors.newSingleThreadExecutor()
+        val job = pool.submit<String> {
+            dadb.Dadb.create(tv, ADB_PORT, keys).use { d ->
+                fun run(c: String): Boolean {
+                    val r = d.shell(c)
+                    Report.note("TV home", c + ": " + (if (r.exitCode == 0) "done" else "refused (" + r.allOutput.trim().take(100) + ")"))
+                    return r.exitCode == 0
+                }
+                val maker = d.shell("getprop ro.product.manufacturer").output.trim()
+                if (maker.equals("Amazon", ignoreCase = true)) return@submit "Fire TV doesn't let another app be its home screen. \"Opens with the TV\" is the way on a Fire TV."
+                val homes = "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+                if (on) {
+                    run("pm enable $ALIAS")
+                    val others = othersIn(d.shell(homes).output)
+                    run("settings put global $KEPT " + others.joinToString(",").ifEmpty { "none" })
+                    run("cmd package set-home-activity --user 0 $ALIAS")
+                    for (p in others) run("pm disable-user --user 0 $p")
+                } else {
+                    val kept = d.shell("settings get global $KEPT").output.trim().takeUnless { it == "null" || it == "none" }.orEmpty()
+                    for (p in kept.split(',').filter { it.isNotBlank() }) run("pm enable $p")
+                    run("pm disable $ALIAS")
+                    run("settings delete global $KEPT")
+                }
+                val now = d.shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").output
+                Report.note("TV home", "the TV's home screen now: " + now.trim().lines().lastOrNull().orEmpty())
+                val ours = now.contains("art.kquinn.kuetv")
+                when {
+                    on && ours -> "Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button."
+                    on -> "The TV didn't take KueTV as its home screen. Send a report from Settings › Report for Claude."
+                    !ours -> "Done. The TV's own home screen is back."
+                    else -> "The TV kept KueTV as its home screen. Send a report from Settings › Report for Claude."
+                }
+            }
+        }
+        return try {
+            job.get(120, TimeUnit.SECONDS)
+        } catch (e: TimeoutException) {
+            job.cancel(true)
+            "Nothing was accepted on the TV in time. Try again, then OK on the TV."
+        } catch (e: Exception) {
+            val why = (e.cause ?: e).let { it.javaClass.simpleName + ": " + it.message }
+            Report.note("TV home", "couldn't reach the TV's debugging: $why")
+            "Couldn't reach the TV. Turn on USB debugging (Settings › Device Preferences › Developer options), then try again."
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+}

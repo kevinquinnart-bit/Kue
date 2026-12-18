@@ -2726,6 +2726,8 @@ private fun MainScreen(
                                 }, look = Look.MAIN)
                                 if (outcome.isNotEmpty()) Note(outcome)
                             }
+                            // The same from the phone, for a TV with KueTV on the same Wi-Fi (not a Fire TV: the TV says so).
+                            TvHomeRows(context, null)
                         } else {
                             // On the TV: whether it opens KueTV when it comes on, and the steps to switch it on, in place.
                             var homeOn by remember { mutableStateOf(Launcher.isHome(context)) }
@@ -2757,6 +2759,9 @@ private fun MainScreen(
                                 if (switched.isNotEmpty()) Note(switched)
                                 Note("Or from your phone: KueTV › Settings › Make the TV open KueTV › Start.")
                             }
+                            // KueTV as the TV's own home screen: the TV opens it whenever it starts, with nothing of KueTV's
+                            // needing to run first (Kevin, 18 December 2026). Any Android TV or Google TV; not Fire TV.
+                            if (!isFire(context)) TvHomeRows(context, "127.0.0.1")
                         }
                         // Search all settings (Kevin, 25 November 2026): type a word, and every setting it is in is listed with
                         // where it lives; OK goes straight there, with its section open.
@@ -9364,4 +9369,39 @@ private fun PersonSheet(person: Credits.Person, films: List<Film>, state: Browse
             }
         }
     }
+}
+
+
+/**
+ * Settings rows: make KueTV the TV's home screen, or give the TV's own back. [tv] is "127.0.0.1" on the TV itself;
+ * null on the phone, which finds the TV with KueTV on the same Wi-Fi first.
+ */
+@Composable
+private fun TvHomeRows(context: android.content.Context, tv: String?) {
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf(tv != null && TvHome.isOn(context)) }
+    var busy by remember { mutableStateOf("") }
+    var outcome by remember { mutableStateOf("") }
+    fun go(want: Boolean) {
+        if (busy.isNotEmpty()) return
+        busy = if (want) "Making KueTV the home screen…" else "Giving back the TV's home screen…"
+        outcome = ""
+        scope.launch {
+            outcome = withContext(Dispatchers.IO) {
+                val address = tv ?: PhoneSetup.localAddress()?.let { TvRemote.findTv(context, it) }
+                if (address == null) "No TV found. Open KueTV on the TV, phone and TV on the same Wi-Fi, then try again."
+                else TvHome.set(context, address, want) { step -> scope.launch { busy = step } }
+            }
+            busy = ""
+            if (tv != null) on = TvHome.isOn(context) else if (outcome.startsWith("Done")) on = want
+        }
+    }
+    FocusRow(
+        busy.ifEmpty { if (on) "Give back the TV's own home screen" else "Make KueTV the TV's home screen" },
+        { go(!on) },
+        look = Look.OTHER,
+        below = if (on) "KueTV is the TV's home screen. OK puts the TV's own back."
+        else "The TV opens KueTV whenever it comes on, and on Home. Needs USB debugging on, as Switch on does. The TV's own home screen can be put back here.",
+    )
+    if (outcome.isNotEmpty()) Note(outcome)
 }

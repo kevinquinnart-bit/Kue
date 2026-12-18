@@ -116,6 +116,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- KueTV as the TV's own home screen, in place of the TV maker's (Kevin, 18 December 2026). Off until switched on
+             in Settings › Opens with the TV, and only on a TV that allows it (not Fire TV). -->
+        <activity-alias
+            android:name=".TvHome"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
         <!-- "Play on the TV" in the phone's share list: a YouTube link goes to the TV with KueTV on the same Wi-Fi. -->
         <activity
             android:name=".PlayOnTv"
