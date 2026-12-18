@@ -305,7 +305,7 @@ object Health {
         newest?.let { seen.merge(it.metadata.dataOrigin.packageName, minOf(it.endTime, now)) { a, b -> maxOf(a, b) } }
         // Shown as the latest only when it is from the last day.
         val latest = newest?.takeIf { it.endTime > now.minus(Duration.ofDays(1)) }
-        val heartFrom = heartSums?.dataOrigins?.map { it.packageName }?.toSet().orEmpty() + listOfNotNull(latest?.metadata?.dataOrigin?.packageName)
+        val heartFrom = heartSums?.dataOrigins?.map { it.packageName }?.toSet().orEmpty() + listOfNotNull(newest?.metadata?.dataOrigin?.packageName)
         val heart = Heart(
             heartSums?.get(HeartRateRecord.BPM_MIN), heartSums?.get(HeartRateRecord.BPM_AVG), heartSums?.get(HeartRateRecord.BPM_MAX),
             heartSums?.get(RestingHeartRateRecord.BPM_AVG),

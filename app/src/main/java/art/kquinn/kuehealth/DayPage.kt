@@ -103,7 +103,7 @@ object DayPage {
             14, if (d.steps >= goal) K.Accent else K.Soft,
         )
         if (!today) Sums.averageSteps(r.days.dropLast(1).filter { it.date != d.date })?.let { usual ->
-            Sums.against(d.steps, usual)?.let { Words(it + " your other days this week", 14, K.Soft) }
+            Sums.against(d.steps, usual)?.let { Words(it + " your usual day this week", 14, K.Soft) }
         }
 
         if (d.parts.isNotEmpty()) {
@@ -160,7 +160,7 @@ object DayPage {
         Sums.averageSleep(others)?.let { usual ->
             val gap = n.asleep - usual
             Words(
-                if (kotlin.math.abs(gap) < 15) "About the same as your other nights this week" else Sums.hours(kotlin.math.abs(gap)) + (if (gap > 0) " more" else " less") + " than your other nights this week",
+                if (kotlin.math.abs(gap) < 15) "About the same as your usual night this week" else Sums.hours(kotlin.math.abs(gap)) + (if (gap > 0) " more" else " less") + " than your usual night this week",
                 14, K.Soft, modifier = Modifier.padding(top = 10.dp),
             )
         }

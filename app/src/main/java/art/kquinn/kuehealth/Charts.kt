@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -67,7 +69,7 @@ object Charts {
                 val dim by animateFloatAsState(if (picked == null || picked == i) 1f else 0.45f, label = "dim")
                 val share by animateFloatAsState(c.value / top, label = "share")
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = c.says) { onPick(i) }.drawBehind {
+                    Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = c.says }.clickable { onPick(i) }.drawBehind {
                         val w = size.width * (if (columns.size > 10) 0.72f else 0.55f)
                         val x = (size.width - w) / 2
                         val r = CornerRadius(minOf(w / 3, 6.dp.toPx()))
@@ -99,7 +101,8 @@ object Charts {
                         if (w > 0) drawRoundRect(colours[i], Offset.Zero, Size(w, size.height), CornerRadius(size.height / 2))
                     },
                 )
-                Words(words, 14, bold = true, modifier = Modifier.padding(start = 10.dp))
+                // One width, so every bar is measured on the same track.
+                Box(Modifier.width(84.dp), contentAlignment = Alignment.CenterEnd) { Words(words, 14, bold = true) }
             }
         }
     }
