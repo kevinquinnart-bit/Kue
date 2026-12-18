@@ -225,6 +225,15 @@ class DragTest {
         rows = withApp()
         dragBy("app:z", listOf(place("f11") + Offset(50f, 0f)), 25)
         if (KueCard.shownRows[1] != listOf("f9", "f10", "f11", "app:z", "f12", "f13", "f14")) wrong += "past a folder: " + KueCard.shownRows[1]
+        // Right to the end of its row, sliding past folders that don't take it on the way.
+        rows = withApp()
+        dragBy("app:z", listOf(Offset(712f, place("app:z").y)), 90)
+        if (KueCard.shownRows[1] != rows[1] - "app:z" + "app:z") wrong += "to the end past folders: " + KueCard.shownRows[1]
+        // Beside a folder in the other row: held there a moment, that row makes room.
+        rows = withApp()
+        val third = rows[0][2]
+        dragBy("app:z", listOf(place(third) - Offset(55f, 0f)), 30)
+        if (KueCard.shownRows[0] != rows[0].take(2) + "app:z" + rows[0].drop(2)) wrong += "beside a folder in the other row: " + KueCard.shownRows[0]
         // From the dock.
         rows = withApp()
         Store.update { it.placeInDock("app:z", 0, null, Phone.dockMax) }

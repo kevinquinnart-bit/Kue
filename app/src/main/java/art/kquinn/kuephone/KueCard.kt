@@ -170,6 +170,15 @@ object KueCard {
     /** The folder in the rows that takes the app being dragged if it is let go now (outlined in yellow); null when none. */
     var into by mutableStateOf<String?>(null)
 
+    /** The row the finger came over last, and when. */
+    private var cameOver: Pair<Int, Long>? = null
+
+    /** How long an app waits over the other row before that row makes room, so a folder there can be reached first. */
+    private const val SETTLE_MS = 300L
+
+    /** Nothing is being dragged along the rows (any more). */
+    fun stopMoving() { moving = null; into = null; cameOver = null }
+
     /** Each row's sliding state (0 the first), and how many places at its start aren't apps (the Most used folder). */
     private val sliding = HashMap<Int, Pair<androidx.compose.foundation.lazy.LazyListState, Int>>()
 
@@ -182,8 +191,10 @@ object KueCard {
      * along. An [app] held on the middle of a folder is going in it, so that folder keeps still. Goes by where each
      * place in the row ends up, not by icons still on their way there.
      */
-    fun makeRoom(id: String, row: Int, x: Float, app: Boolean) {
+    fun makeRoom(id: String, row: Int, x: Float, app: Boolean, letGo: Boolean = false) {
         val (state, lead) = sliding[row] ?: return
+        val clock = android.os.SystemClock.uptimeMillis()
+        if (cameOver?.first != row) cameOver = row to clock
         val from = shownRows.indexOfFirst { id in it }
         val rest = shownRows.getOrNull(row)?.filter { it != id } ?: return
         if (from < 0) return
@@ -198,13 +209,19 @@ object KueCard {
         val inside = x.coerceIn(info.viewportStartOffset + 1f, info.viewportEndOffset - 1f)
         val under = seen.firstOrNull { inside >= it.offset && inside < it.offset + it.size }
         val key = under?.key
-        if (app && key is String && Store.layout.item(key) is FolderItem) {
+        val wait = app && now == null && !letGo && clock - (cameOver?.second ?: 0L) < SETTLE_MS
+        // At the very end of a row with more to come, the row slides on and no folder going by takes the app.
+        val slides = under != null && (state.canScrollForward && inside > info.viewportEndOffset - under.size * CardMove.SIDE ||
+            state.canScrollBackward && inside < info.viewportStartOffset + under.size * CardMove.SIDE)
+        if (app && !slides && key is String && Store.layout.item(key) is FolderItem) {
             val (beside, takes) = CardMove.byFolder(rest, key, now, (inside - under.offset) / under.size)
             into = if (takes) key else null
+            if (wait) return
             move(was, beside?.let { CardMove(id, row, it) } ?: was)
             return
         }
         into = null
+        if (wait) return
         val place = when (key) {
             null -> if (inside < seen.first().offset) 0 else rest.size
             id, GAP + id -> now ?: return
@@ -1003,9 +1020,11 @@ object KueCard {
                     while (dragging) {
                         val d = Drags.now ?: break
                         val a = rowArea
+                        // For an app only the very end, as wide as a folder's side, so the last folder in view can take it.
+                        val edge = if (d.item is AppItem) a.width / CardRows.ACROSS * CardMove.SIDE else edgePx
                         if (d.at.y in a.top..a.bottom) {
-                            if (d.at.x > a.right - edgePx && state.canScrollForward) state.dispatchRawDelta(14f)
-                            else if (d.at.x < a.left + edgePx && state.canScrollBackward) state.dispatchRawDelta(-14f)
+                            if (d.at.x > a.right - edge && state.canScrollForward) state.dispatchRawDelta(14f)
+                            else if (d.at.x < a.left + edge && state.canScrollBackward) state.dispatchRawDelta(-14f)
                         }
                         if (r == 0) Drags.lookAtRows()
                         kotlinx.coroutines.delay(16)
