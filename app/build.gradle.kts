@@ -60,7 +60,7 @@ android {
     }
 
     // The notice checks run on a stand-in phone (Robolectric), which needs the app's own resources.
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.setForkEvery(1); it.maxParallelForks = 4 } } }
 
     buildFeatures {
         compose = true
@@ -105,6 +105,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // A stand-in phone, for the notice checks.
     testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 // A failed check prints its own message in the build log, saying what was wrong.
