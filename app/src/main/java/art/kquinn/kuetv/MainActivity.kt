@@ -167,6 +167,8 @@ class MainActivity : ComponentActivity() {
         PhoneSetup.app = applicationContext
         // How long the TV has been on tells a TV that restarted when switched on from one that only woke up.
         Report.note("App", "opened, version " + BuildConfig.VERSION_NAME + "; the TV has been on for " + android.os.SystemClock.elapsedRealtime() / 60_000 + " min")
+        // A TV left without its own home screen by an earlier try is put right first thing.
+        Thread { runCatching { TvHome.repairIfBroken(applicationContext) } }.start()
         Stalls.start()
         Thread { runCatching { Report.note("Storage", Storage.line(applicationContext)) } }.start()
         runCatching { Report.note("Memory", Memory.line(applicationContext)) }

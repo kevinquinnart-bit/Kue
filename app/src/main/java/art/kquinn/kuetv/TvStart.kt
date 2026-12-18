@@ -131,6 +131,18 @@ object TvHome {
     fun switchedOff(context: Context): Boolean =
         runCatching { android.provider.Settings.Global.getString(context.contentResolver, KEPT) }.getOrNull().let { !it.isNullOrBlank() && it != "none" }
 
+    /**
+     * The TV left without a home screen: KueTV switched the TV's own off but isn't the home screen itself (Kevin, 18
+     * December 2026: 0.1.327 switched Google TV's home screen off, the TV didn't take KueTV, and it was left that way,
+     * so the TV started to a blank screen). Put back at once, on the TV, when KueTV starts and when the TV starts.
+     */
+    fun repairIfBroken(context: Context) {
+        if (isFire(context) || !switchedOff(context) || isOn(context)) return
+        Report.note("TV home", "the TV's own home screen is off and KueTV isn't the home screen: putting the TV's back")
+        val outcome = set(context.applicationContext, "127.0.0.1", false) { }
+        Report.note("TV home", "putting back: $outcome")
+    }
+
     /** Whether the TV's home screen is KueTV now. */
     fun isOn(context: Context): Boolean = runCatching {
         val home = context.packageManager.resolveActivity(
