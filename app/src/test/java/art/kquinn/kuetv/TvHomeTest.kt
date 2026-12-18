@@ -20,3 +20,25 @@ class TvHomeTest {
         assertEquals(emptyList<String>(), TvHome.othersIn("art.kquinn.kuetv/.TvHome\ncom.android.tv.settings/.FallbackHome"))
     }
 }
+
+/** People found from part of their name (Kevin, 18 December 2026: "tom hank" should already show Tom Hanks). */
+class PeopleSearchTest {
+    private val answer = """{"search":[
+      {"id":"Q2263","label":"Tom Hanks","description":"American actor and filmmaker (born 1956)"},
+      {"id":"Q999","label":"Tom Hankins","description":"British politician"},
+      {"id":"Q1001","label":"Colin Hanks","description":"American actor"},
+      {"id":"Q2263","label":"Tom Hanks","description":"American actor and filmmaker (born 1956)"}
+    ]}"""
+
+    @Test fun partOfTheLastNameFindsHim() {
+        assertEquals(listOf("Tom Hanks"), Credits.pickPeople(answer, "tom hank").map { it.name })
+    }
+
+    @Test fun lastNameAloneFindsEveryActor() {
+        assertEquals(listOf("Tom Hanks", "Colin Hanks"), Credits.pickPeople(answer, "hanks").map { it.name })
+    }
+
+    @Test fun accentsDontMatter() {
+        assertEquals(listOf("penelope", "cruz"), Credits.nameWords("Penélope Cruz"))
+    }
+}

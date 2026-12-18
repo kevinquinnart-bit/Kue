@@ -4609,7 +4609,7 @@ private fun TvKeyboard(text: String, onText: (String) -> Unit, modifier: Modifie
             Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(12.dp)).background(Panel).padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (text.isEmpty()) Text("Search channels, movies and series", color = Soft, fontSize = 16.sp, maxLines = 2)
+            if (text.isEmpty()) Text("Search channels, movies, series and people", color = Soft, fontSize = 16.sp, maxLines = 2)
             else Text(text, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -4651,16 +4651,20 @@ private fun Pane.SearchPane(
     // The words as someone in films, asked of Wikidata once typing stops. Only who they are is waited for here (two
     // quick look-ups); their films are found on their own sheet. Before, the films were found first, one list after
     // the other, and the person showed only when all four answers were in (Kevin, 18 December 2026: about a minute).
-    val person by produceState<Credits.Person?>(null, state.query) {
-        value = null
+    // People whose name fits what is typed so far, narrowing as each letter goes in: those that no longer fit go at once,
+    // and Wikidata is asked again once the typing pauses (Kevin, 18 December 2026: "tom hank" didn't show Tom Hanks).
+    val people by produceState(emptyList<Credits.Person>(), state.query) {
         val q = state.query.trim()
-        if (q.length < 4) return@produceState
-        delay(600)
+        if (q.length < 3) { value = emptyList(); return@produceState }
+        val words = Credits.nameWords(q)
+        value = value.filter { p -> words.all { w -> Credits.nameWords(p.name).any { it.startsWith(w) } } }
+        delay(450)
         val began = System.currentTimeMillis()
-        value = withContext(Dispatchers.IO) { runCatching { Credits.findPerson(q) }.getOrNull() }
-        value?.let { Report.note("Search", "found " + it.name + " in Wikidata in " + (System.currentTimeMillis() - began) + " ms") }
+        val got = withContext(Dispatchers.IO) { runCatching { Credits.findPeople(q) } }
+        got.getOrNull()?.let { value = it }
+        Report.note("Search", "people for \"" + q + "\": " + (got.getOrNull()?.size ?: "failed") + " in " + (System.currentTimeMillis() - began) + " ms")
     }
-    val personFound = person != null && (kind == SEARCH_ALL || kind == "Movies")
+    val personFound = people.isNotEmpty() && (kind == SEARCH_ALL || kind == "Movies")
     val wantLive = kind == SEARCH_ALL || kind == "Live TV"
     val wantFilms = kind == SEARCH_ALL || kind == "Movies"
     val wantShows = kind == SEARCH_ALL || kind == "Series"
@@ -4761,7 +4765,7 @@ private fun Pane.SearchPane(
         if (phonePane) OutlinedTextField(
             value = state.query,
             onValueChange = { state.query = it },
-            label = { Text("Search channels, movies and series", fontSize = 16.sp) },
+            label = { Text("Channels, movies, series, actors, directors", fontSize = 16.sp) },
             trailingIcon = if (listen != null) { { androidx.compose.material3.IconButton(onClick = listen) { KueIcon(Glyph.MIC, Ink, Modifier.size(26.dp)) } } } else null,
             singleLine = true,
             textStyle = MaterialTheme.typography.titleLarge,
@@ -4769,9 +4773,10 @@ private fun Pane.SearchPane(
         )
         when {
             state.query.trim().length < 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (phonePane) Note("Press OK on the box and type at least two letters, or tap the mic.") else {
+                // Search finds people too, by name (Kevin, 18 December 2026: "Search needs to show you can search by name too").
+                if (phonePane) Note("Type a channel, film or series, or an actor's or director's name: their films come up with their photo. Or tap the mic.") else {
                     if (listen != null) FocusRow("Search by voice", listen, look = Look.OTHER, below = "Say a channel, film or series")
-                    Note("Type at least two letters on the keyboard" + if (listen == null) ", or say it into KueTV on your phone: Settings › Search the TV by voice." else ".")
+                    Note("Type a channel, film or series, or an actor's or director's name: their films come up with their photo" + if (listen == null) ". Or say it into KueTV on your phone: Settings › Search the TV by voice." else ".")
                 }
                 // Favourite people: OK opens their sheet (Kevin, 18 December 2026: "add as favourite").
                 val people = remember(FavouritePeople.changes) { FavouritePeople.all(context) }
@@ -4914,10 +4919,9 @@ private fun Pane.SearchPane(
                 }
                 // Someone in films, when the words name them: their photo, what they are, and their films to pick from
                 // (Kevin, 18 December 2026: "I like to sometimes search films by actor").
-                val p = person
-                if (wantFilms && p != null) {
+                if (wantFilms && people.isNotEmpty()) {
                     item(key = "h:people") { Box(Modifier.padding(top = 14.dp)) { Heading("People") } }
-                    item(key = "person:" + p.id) {
+                    items(people, key = { "person:" + it.id }) { p ->
                         FocusRow(
                             p.name,
                             { state.personSheet = p },

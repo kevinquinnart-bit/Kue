@@ -107,6 +107,52 @@ object Credits {
         return Person(id, hit.get("label")?.asString ?: asked, hit.get("description")?.asString.orEmpty(), photo)
     }
 
+    /**
+     * People in films whose name fits what has been typed so far, best first (Kevin, 18 December 2026: "tom hank" didn't
+     * show Tom Hanks until the s went in; it should narrow down to the possibilities left). Each typed word only has to
+     * start a word of their name, so "tom hank" and "hanks" both find him. One search and one photo look-up for them all.
+     * Blocks; call off the main thread.
+     */
+    fun findPeople(text: String, most: Int = 5): List<Person> {
+        val asked = text.trim()
+        if (asked.length < 3) return emptyList()
+        val url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&uselang=en&type=item&limit=20&search=" + URLEncoder.encode(asked, "UTF-8")
+        val hits = pickPeople(wiki(url), asked).take(most)
+        if (hits.isEmpty()) return emptyList()
+        val photos = runCatching {
+            val ids = hits.joinToString("|") { it.id }
+            val entities = JsonParser.parseString(wiki("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids=$ids")).asJsonObject.getAsJsonObject("entities")
+            hits.associate { h ->
+                val file = runCatching {
+                    entities.getAsJsonObject(h.id).getAsJsonObject("claims").getAsJsonArray("P18")?.get(0)?.asJsonObject
+                        ?.getAsJsonObject("mainsnak")?.getAsJsonObject("datavalue")?.get("value")?.asString
+                }.getOrNull()
+                h.id to (if (file.isNullOrBlank()) "" else photoUrl(file))
+            }
+        }.getOrDefault(emptyMap())
+        return hits.map { Person(it.id, it.name, it.about, photos[it.id].orEmpty()) }
+    }
+
+    /** From Wikidata's name search: the people in films whose name each typed word starts a word of, in its order. */
+    internal fun pickPeople(answer: String, asked: String): List<Person> {
+        val words = nameWords(asked)
+        if (words.isEmpty()) return emptyList()
+        val found = JsonParser.parseString(answer).asJsonObject.getAsJsonArray("search") ?: return emptyList()
+        return found.mapNotNull { e ->
+            val o = runCatching { e.asJsonObject }.getOrNull() ?: return@mapNotNull null
+            val label = o.get("label")?.asString.orEmpty()
+            val about = o.get("description")?.asString.orEmpty()
+            val theirs = nameWords(label)
+            if (!screenWork.containsMatchIn(about) || !words.all { w -> theirs.any { it.startsWith(w) } }) return@mapNotNull null
+            Person(o.get("id")?.asString ?: return@mapNotNull null, label, about, "")
+        }.distinctBy { it.id }
+    }
+
+    /** A name's words, lower case, without accents or marks: "Penélope Cruz" is "penelope", "cruz". */
+    internal fun nameWords(name: String): List<String> =
+        java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+            .lowercase().replace(Regex("[^a-z0-9]+"), " ").trim().split(' ').filter { it.isNotBlank() }
+
     private fun wiki(url: String): String =
         http.newCall(Request.Builder().url(url).header("User-Agent", AGENT).build()).execute().use { r ->
             if (!r.isSuccessful) throw java.io.IOException("Wikidata answered " + r.code) else r.body.string()
