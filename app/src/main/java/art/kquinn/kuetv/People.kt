@@ -87,6 +87,64 @@ object Credits {
         }.distinctBy { it.imdb }
     }
 
+    /** Someone in films, as Wikidata knows them: its number for them, their name, what they are, and a photo when there is one. */
+    class Person(val id: String, val name: String, val about: String, val photo: String)
+
+    private val screenWork = Regex("actor|actress|director|film ?maker|comedian|screenwriter|performer|presenter|entertainer", RegexOption.IGNORE_CASE)
+
+    /**
+     * The person a search is for, when it names someone in films (18 December 2026: Kevin searches films by actor).
+     * Wikidata's own name search, which doesn't mind capitals; only someone described as an actor, director and the
+     * like counts. Null when the words aren't such a person. Blocks; call off the main thread.
+     */
+    fun findPerson(text: String): Person? {
+        val asked = text.trim()
+        if (asked.length < 4) return null
+        val url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&uselang=en&type=item&limit=7&search=" + URLEncoder.encode(asked, "UTF-8")
+        val found = JsonParser.parseString(wiki(url)).asJsonObject.getAsJsonArray("search") ?: return null
+        val hit = found.mapNotNull { runCatching { it.asJsonObject }.getOrNull() }.firstOrNull { o ->
+            val about = o.get("description")?.asString.orEmpty()
+            screenWork.containsMatchIn(about) && plain(o.get("label")?.asString.orEmpty()) == plain(asked)
+        } ?: return null
+        val id = hit.get("id").asString
+        val photo = runCatching {
+            val claims = JsonParser.parseString(wiki("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids=$id")).asJsonObject
+                .getAsJsonObject("entities").getAsJsonObject(id).getAsJsonObject("claims")
+            val file = claims.getAsJsonArray("P18")?.get(0)?.asJsonObject?.getAsJsonObject("mainsnak")?.getAsJsonObject("datavalue")?.get("value")?.asString
+            if (file.isNullOrBlank()) "" else "https://commons.wikimedia.org/wiki/Special:FilePath/" + URLEncoder.encode(file.replace(' ', '_'), "UTF-8").replace("+", "%20") + "?width=240"
+        }.getOrDefault("")
+        return Person(id, hit.get("label")?.asString ?: asked, hit.get("description")?.asString.orEmpty(), photo)
+    }
+
+    private fun wiki(url: String): String =
+        http.newCall(Request.Builder().url(url).header("User-Agent", AGENT).build()).execute().use { r ->
+            if (!r.isSuccessful) throw java.io.IOException("Wikidata answered " + r.code) else r.body.string()
+        }
+
+    /** The films the person with Wikidata number [id] was in, or directed when [directed], newest first; at most 60. Blocks. */
+    fun filmsOf(id: String, directed: Boolean): List<Film> {
+        if (!Regex("Q\\d+").matches(id)) return emptyList()
+        val role = if (directed) "P57" else "P161"
+        val query = """
+            SELECT ?imdb ?title (MIN(?date) AS ?first) WHERE {
+              ?film wdt:$role wd:$id ; wdt:P31 wd:Q11424 ; wdt:P345 ?imdb ; rdfs:label ?title .
+              FILTER(LANG(?title) = "en")
+              OPTIONAL { ?film wdt:P577 ?date }
+            } GROUP BY ?imdb ?title ORDER BY DESC(?first) LIMIT 60
+        """.trimIndent()
+        val text = http.newCall(
+            Request.Builder().url(ENDPOINT + "?format=json&query=" + URLEncoder.encode(query, "UTF-8")).header("User-Agent", AGENT)
+                .header("Accept", "application/sparql-results+json").build(),
+        ).execute().use { r -> if (!r.isSuccessful) throw java.io.IOException("Wikidata answered " + r.code) else r.body.string() }
+        val rows = JsonParser.parseString(text).asJsonObject.getAsJsonObject("results").getAsJsonArray("bindings")
+        return rows.mapNotNull { row ->
+            val o = row.asJsonObject
+            val value: (String) -> String? = { k -> o.getAsJsonObject(k)?.get("value")?.asString }
+            val imdb = value("imdb")?.takeIf { it.startsWith("tt") } ?: return@mapNotNull null
+            Film(value("title").orEmpty(), imdb, value("first")?.take(4)?.toIntOrNull())
+        }.distinctBy { it.imdb }
+    }
+
     /** A title made plain for comparing with the provider's: "EN - The Terminal (2004) 4K" and "The Terminal" are the same. */
     fun plain(name: String): String =
         name.lowercase()

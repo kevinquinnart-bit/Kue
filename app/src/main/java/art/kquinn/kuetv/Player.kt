@@ -345,6 +345,10 @@ fun PlayerScreen(
     // Skip intro and Skip recap (Kevin, 18 December 2026): the episode's parts to skip, and the one playing now.
     var skipParts by remember { mutableStateOf<List<SkipTimes.Part>>(emptyList()) }
     var skipNow by remember { mutableStateOf<SkipTimes.Part?>(null) }
+    // Carrying on from where it was left: for a few seconds, a button to start from the beginning instead (Kevin,
+    // 18 December 2026: "Can it hold a continue watching or restart").
+    var offerStart by remember { mutableStateOf(false) }
+    LaunchedEffect(offerStart) { if (offerStart) { delay(12_000); offerStart = false } }
     var upNextIn by remember { mutableIntStateOf(0) }
     // The Options panel: the sound, the picture's shape and the sound sync. Which row the remote is on.
     var options by remember { mutableStateOf(false) }
@@ -592,7 +596,8 @@ fun PlayerScreen(
                         val place = Positions.of(context, item.key)
                         if (place > 0 && player.duration > 0 && place < player.duration && carriedOn.add(index)) {
                             player.seekTo(place)
-                            say("Carrying on from " + place / 60_000 + " minutes in. Rewind to start again.")
+                            say("Carrying on from " + place / 60_000 + " minutes in.")
+                            offerStart = true
                         } else if (place > 0 && index in carriedOn) {
                             // Another stream of the same film, after the first gave up: back to the same place.
                             player.seekTo(place)
@@ -1525,6 +1530,11 @@ fun PlayerScreen(
                             if (e.type == KeyEventType.KeyDown) go(upNext)
                             return@onPreviewKeyEvent true
                         }
+                        // Carrying on, nothing else up: OK starts from the beginning instead.
+                        if (offerStart && skipNow == null && ok && !controls && !options) {
+                            if (e.type == KeyEventType.KeyDown) { player.seekTo(0); offerStart = false }
+                            return@onPreviewKeyEvent true
+                        }
                         // Skip intro / Skip recap showing, nothing else up: OK skips it.
                         if (skipNow != null && ok && !controls && !options) {
                             if (e.type == KeyEventType.KeyDown) skip()
@@ -1964,6 +1974,19 @@ fun PlayerScreen(
                             }
                         }
                     }
+                }
+            }
+            // Start from the beginning, on the right, for a few seconds after carrying on.
+            if (offerStart && skipNow == null && upNext < 0 && !options) {
+                Row(
+                    Modifier.align(Alignment.CenterEnd).padding(end = if (phone) 16.dp else 48.dp)
+                        .clip(RoundedCornerShape(26.dp)).background(Color(0xFFFFD23F))
+                        .clickable(onClickLabel = "Start from the beginning") { player.seekTo(0); offerStart = false }
+                        .padding(horizontal = 22.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Start from the beginning", color = Color.Black, fontSize = if (phone) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    if (!phone && !controls) Text("  ·  OK", color = Color(0xFF3A3A3A), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
             // Skip intro / Skip recap, on the right, clear of the controls.

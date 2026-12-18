@@ -4579,6 +4579,19 @@ private fun Pane.SearchPane(
     // Leaving Search: nothing of it stays at the side.
     DisposableEffect(Unit) { onDispose { state.searchInfo = null; state.searchKind = SEARCH_ALL } }
     val kind = state.searchKind
+    // The words as someone in films, asked of Wikidata once typing stops.
+    val person by produceState<Triple<Credits.Person, List<Credits.Film>, List<Credits.Film>>?>(null, state.query) {
+        value = null
+        val q = state.query.trim()
+        if (q.length < 4) return@produceState
+        delay(800)
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                Credits.findPerson(q)?.let { p -> Triple(p, runCatching { Credits.filmsOf(p.id, false) }.getOrDefault(emptyList()), runCatching { Credits.filmsOf(p.id, true) }.getOrDefault(emptyList())) }
+            }.getOrNull()
+        }
+    }
+    val personFound = person?.let { it.second.isNotEmpty() || it.third.isNotEmpty() } == true && (kind == SEARCH_ALL || kind == "Movies")
     val wantLive = kind == SEARCH_ALL || kind == "Live TV"
     val wantFilms = kind == SEARCH_ALL || kind == "Movies"
     val wantShows = kind == SEARCH_ALL || kind == "Series"
@@ -4706,10 +4719,10 @@ private fun Pane.SearchPane(
                     FocusRow("Clear all", { SearchHistory.clear(context) }, look = Look.OTHER)
                 }
             }
-            found.isEmpty && onTv.isEmpty() && more == null -> Note("Nothing in your provider's lists matches. Looking in the catalogues…")
-            found.isEmpty && onTv.isEmpty() && moreFilms.isEmpty() && moreShows.isEmpty() && streaming.orEmpty().isEmpty() -> Note("Nothing matches \"" + state.query.trim() + "\".")
+            !personFound && found.isEmpty && onTv.isEmpty() && more == null -> Note("Nothing in your provider's lists matches. Looking in the catalogues…")
+            !personFound && found.isEmpty && onTv.isEmpty() && moreFilms.isEmpty() && moreShows.isEmpty() && streaming.orEmpty().isEmpty() -> Note("Nothing matches \"" + state.query.trim() + "\".")
             kind == "Live TV" && channelsFound.isEmpty() && onTv.isEmpty() -> Note("No channels or programmes match \"" + state.query.trim() + "\". Try All.")
-            kind == "Movies" && filmsFound.isEmpty() && more != null && moreFilms.isEmpty() && streaming != null && streaming.orEmpty().none { !it.show } -> Note("No movies match \"" + state.query.trim() + "\". Try All.")
+            !personFound && kind == "Movies" && filmsFound.isEmpty() && more != null && moreFilms.isEmpty() && streaming != null && streaming.orEmpty().none { !it.show } -> Note("No movies match \"" + state.query.trim() + "\". Try All.")
             kind == "Series" && showsFound.isEmpty() && more != null && moreShows.isEmpty() && streaming != null && streaming.orEmpty().none { it.show } -> Note("No series match \"" + state.query.trim() + "\". Try All.")
             else -> LazyColumn(Modifier.fillMaxSize(), state = state.searchList) {
                 if (wantLive && channelsFound.isNotEmpty()) item(key = "h:live") { Heading("Channels") }
@@ -4788,6 +4801,7 @@ private fun Pane.SearchPane(
                         onPlay(listOf(Playable(film.name, film.url, find = finder("movie", asked, null, null), poster = film.poster)), 0, false, key)
                     }
                     h.places += "Your provider" to play
+                    h.details = h.details ?: { state.resumeKey = key; state.openFilmCat = null; state.openFilm = film; state.section = Section.FILMS }
                     h.favourite = h.favourite || favKey in favs
                     h.resumeKey = h.resumeKey ?: key
                     h.hold = listOf("▶ Play" to play, (if (favKey in favs) "★ Remove from favourites" else "★ Add to favourites") to { favourites.toggle(favKey) })
@@ -4804,6 +4818,7 @@ private fun Pane.SearchPane(
                     val key = Catalogue.PREFIX + film.id
                     val h = hit(filmHits, film.name, film.about.year, InfoCard(film.name, film.poster, film.about, "movie" to film.id))
                     if (h.places.none { it.first == "The catalogues" }) h.places += "The catalogues" to { onCat(film, key) }
+                    h.details = h.details ?: { state.resumeKey = key; state.openFilm = null; state.openFilmCat = film; state.section = Section.FILMS }
                     h.resumeKey = h.resumeKey ?: key
                 }
                 moreShows.forEach { show ->
@@ -4814,6 +4829,36 @@ private fun Pane.SearchPane(
                     val h = hit(if (o.show) showHits else filmHits, o.title, o.year, InfoCard(o.title, o.poster, About(year = o.year)))
                     val service = StreamingSearch.serviceBase(o.service)
                     if (h.places.none { it.first.startsWith(service) }) h.places += (service + if (o.pkg != null) "" else " · not on this TV, OK finds it") to { StreamingSearch.open(context, o) }
+                }
+                // Someone in films, when the words name them: their photo, what they are, and their films to pick from
+                // (Kevin, 18 December 2026: "I like to sometimes search films by actor").
+                val who = person
+                if (wantFilms && who != null && (who.second.isNotEmpty() || who.third.isNotEmpty())) {
+                    item(key = "h:people") { Box(Modifier.padding(top = 14.dp)) { Heading("People") } }
+                    item(key = "person:" + who.first.id) {
+                        val p = who.first
+                        val mine = remember(library) { library.films.groupBy { Credits.plain(it.name) } }
+                        val pick: (Credits.Film, String) -> Pair<String, () -> Unit> = { c, prefix ->
+                            val ours = mine[Credits.plain(c.title)]?.firstOrNull()
+                            val label = prefix + c.title + (c.year?.let { " ($it)" } ?: "")
+                            if (ours != null) "▶ $label · in your movies" to { onPlay(listOf(Playable(ours.name, ours.url, find = finder("movie", ours.name, null, null), poster = ours.poster)), 0, false, "film:" + ours.id) }
+                            else label to { onPlay(listOf(Playable(c.title, "", find = finder("movie", c.title + (c.year?.let { " ($it)" } ?: ""), null, null))), 0, false, "credit:" + c.imdb) }
+                        }
+                        FocusRow(
+                            p.name,
+                            { menu = p.name to (who.second.map { pick(it, "") } + who.third.map { pick(it, "Directed: ") }) },
+                            leading = {
+                                Box(Modifier.size(width = 52.dp, height = 78.dp).clip(RoundedCornerShape(6.dp)).background(Looks.faint), contentAlignment = Alignment.Center) {
+                                    if (p.photo.isNotBlank()) AsyncImage(model = p.photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                }
+                            },
+                            below = listOf(
+                                p.about.replaceFirstChar { it.uppercase() },
+                                (if (who.second.isNotEmpty()) who.second.size.toString() + " films" else "") + (if (who.third.isNotEmpty()) (if (who.second.isNotEmpty()) ", " else "") + who.third.size + " directed" else ""),
+                                "OK to see them",
+                            ).filter { it.isNotBlank() }.joinToString(" · "),
+                        )
+                    }
                 }
                 for ((heading, hits) in listOf("Movies" to (if (wantFilms) filmHits.entries.toList() else emptyList()), "Series" to (if (wantShows) showHits.entries.toList() else emptyList()))) {
                     if (hits.isNotEmpty()) item(key = "h:" + heading) { Box(Modifier.padding(top = 14.dp)) { Heading(heading) } }
@@ -4830,11 +4875,16 @@ private fun Pane.SearchPane(
                         ).filter { it.isNotBlank() }.joinToString("\n")
                         FocusRow(
                             (if (h.favourite) "★ " else "") + h.title + if (h.year.isBlank()) "" else " (" + h.year + ")",
-                            { if (h.places.size == 1) h.places[0].second() else menu = h.title to h.places.toList() },
+                            { if (h.places.size == 1) h.places[0].second() else menu = h.title to (h.places.toList() + listOfNotNull(h.details?.let { "Details, cast and director" to it })) },
                             if (resumeHere != null && resumeHere == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
                             onFocus = { state.searchInfo = InfoCard(h.title, h.info.poster, h.info.about, h.info.catalogue, if (heading == "Movies") "movie" else "series", h.places.map { it.first }) },
                             onHold = h.hold?.let { list -> { menu = h.title to list } },
-                            leading = { SearchPoster(h.info.poster, h.title, if (heading == "Movies") "movie" else "series") },
+                            leading = {
+                                val open = h.details ?: if (heading == "Series") h.places.firstOrNull { it.first == "Your provider" || it.first == "The catalogues" }?.second else null
+                                Box(if (open != null) Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Details", onClick = open) else Modifier) {
+                                    SearchPoster(h.info.poster, h.title, if (heading == "Movies") "movie" else "series")
+                                }
+                            },
                             below = if (info.isEmpty()) places else info + "\n" + places,
                         )
                     }
@@ -4865,6 +4915,8 @@ private fun KindChip(text: String, chosen: Boolean, onClick: () -> Unit) {
 private class SearchHit(val title: String, var year: String, val info: InfoCard) {
     val places = ArrayList<Pair<String, () -> Unit>>()
     var favourite = false
+    /** Its own page: the details, the cast and the director (Kevin, 18 December 2026: tap the poster for them). */
+    var details: (() -> Unit)? = null
     var hold: List<Pair<String, () -> Unit>>? = null
     var resumeKey: String? = null
 }

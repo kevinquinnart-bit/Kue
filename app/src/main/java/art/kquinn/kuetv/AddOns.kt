@@ -328,6 +328,9 @@ object AddOns {
      * A subtitle file in [lang] from the subtitle add-ons, for a film or episode playing from the provider's own copy.
      * An episode is named "Show · S1 E2". Null when no subtitle add-on has one. Blocks; call off the main thread.
      */
+    /** An add-on whose "streams" are only news about other add-ons. */
+    fun statusOnly(addOn: AddOn): Boolean = addOn.name.trim().equals("Stremio Status", ignoreCase = true)
+
     fun subtitleFor(addOns: List<AddOn>, name: String, lang: Lang): String? {
         val givers = addOns.filter { it.subtitles }
         if (givers.isEmpty() || name.isBlank()) return null
@@ -359,7 +362,9 @@ object AddOns {
         /** The number add-ons know it by, when that is already known; otherwise it is found from [name]. */
         knownId: String? = null,
     ): Search {
-        val givers = addOns.filter { it.streams }
+        // Stremio Status sends messages about the add-ons, not films: each one failed as "not a video" before the real
+        // streams were tried (Kevin, 18 December 2026: "Yes skip").
+        val givers = addOns.filter { it.streams && !statusOnly(it) }
         if (givers.isEmpty()) return Search(emptyList())
         val id = knownId ?: idFor(type, name) ?: return Search(emptyList())
         val asked = if (season != null && episode != null) "$id:$season:$episode" else id
