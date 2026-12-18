@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.4 (18 December 2026): the month behind the Readings tab, and more kinds of reading (Measures.kt).
 // v0.3 (18 December 2026): the hours of each day, when the watch last shared, usual steps by now, a day's heart rate.
 // v0.2 (18 December 2026): steps settled between the watch and the phone (Steps.kt); one app's sleep a night, never two added.
 // v0.1 (13 December 2026): the first KueHealth.
@@ -30,7 +31,7 @@ import java.time.format.DateTimeFormatter
 
 /** One day's steps and distance; [parts]: what each source counted; [phoneAdded]: steps only the
  * phone caught; [hours] and [by]: hour by hour and who counted (see [Settled]). */
-data class Day(val date: LocalDate, val steps: Long, val metres: Double, val parts: Map<String, Long> = emptyMap(), val phoneAdded: Long = 0, val hours: List<Long> = emptyList(), val by: List<By> = emptyList())
+data class Day(val date: LocalDate, val steps: Long, val metres: Double, val parts: Map<String, Long> = emptyMap(), val phoneAdded: Long = 0, val hours: List<Long> = emptyList(), val by: List<By> = emptyList(), val brisk: Long = 0)
 
 /** A day's heart rate: the average for each hour that has one. */
 data class Beats(val low: Long?, val high: Long?, val resting: Long?, val hours: List<Pair<Int, Long>>)
@@ -152,9 +153,22 @@ object Health {
         HealthPermission.getReadPermission(SleepSessionRecord::class),
         HealthPermission.getReadPermission(HeartRateRecord::class),
         HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.ActiveCaloriesBurnedRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.TotalCaloriesBurnedRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.ExerciseSessionRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.OxygenSaturationRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.BloodPressureRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.BloodGlucoseRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.HydrationRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.WeightRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class),
+        HealthPermission.getReadPermission(androidx.health.connect.client.records.Vo2MaxRecord::class),
     )
 
     var reading by mutableStateOf<Reading?>(null)
+    var month by mutableStateOf<Month?>(null)
+    /** Kinds of reading KueHealth could read but hasn't been allowed to yet. */
+    var notAllowed by mutableStateOf(0)
     var told by mutableStateOf("")
     /** "ok", "missing" (not on the phone), "update" (needs updating), "ask" (not allowed yet), "" (not checked). */
     var state by mutableStateOf("")
@@ -203,6 +217,9 @@ object Health {
         return true
     }
 
+    /** True the first time only: the newer kinds of reading are asked for once, when Readings is first opened. */
+    fun firstMore(): Boolean = !prefs().getBoolean("askedMore", false).also { prefs().edit().putBoolean("askedMore", true).apply() }
+
     /** True the first time only: the phone's question is put once by itself, and after that only when pressed. */
     fun firstAsk(): Boolean = !prefs().getBoolean("askedPhone", false).also { prefs().edit().putBoolean("askedPhone", true).apply() }
 
@@ -216,13 +233,23 @@ object Health {
         }
         val client = HealthConnectClient.getOrCreate(context)
         val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
+        notAllowed = wanted.count { it !in granted }
         if (granted.none { it in wanted }) { state = "ask"; return }
         state = "ok"
         runCatching { reading = read(context, client) }.onFailure { Report.note("Health Connect read failed: " + it.message); told = "Couldn't read Health Connect just now." }
+        runCatching {
+            month = Readings.read(context, client) { list -> if (together) settled(context, client, list, emptyMap(), ZoneId.systemDefault(), Instant.now(), HashMap()) else plain(client, list) }
+            // Today's body age is kept, so its line grows day by day.
+            Readings.bodyAge(Mine.kept, month, ZoneId.systemDefault())?.let { a ->
+                val day = LocalDate.now().toString()
+                val years = Math.round(a.years * 10) / 10.0
+                if (Mine.kept.ages[day] != years) Mine.change { k -> k.copy(ages = (k.ages + (day to years)).toSortedMap().entries.toList().takeLast(400).associate { it.key to it.value }) }
+            }
+        }.onFailure { Report.note("month: " + it.message) }
     }
 
     /** Every record of one kind since [range] began, however many pages it takes. */
-    private suspend inline fun <reified T : androidx.health.connect.client.records.Record> everything(client: HealthConnectClient, range: TimeRangeFilter): List<T> {
+    internal suspend inline fun <reified T : androidx.health.connect.client.records.Record> everything(client: HealthConnectClient, range: TimeRangeFilter): List<T> {
         val all = ArrayList<T>()
         var page: String? = null
         do {
@@ -232,6 +259,17 @@ object Health {
         } while (!page.isNullOrEmpty())
         return all
     }
+
+    /** Health Connect's own total for each day (Watch and phone together switched off). */
+    private suspend fun plain(client: HealthConnectClient, list: List<LocalDate>): List<Day> {
+        val by = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(StepsRecord.COUNT_TOTAL, DistanceRecord.DISTANCE_TOTAL), TimeRangeFilter.between(list.first().atStartOfDay(), list.last().plusDays(1).atStartOfDay()), Period.ofDays(1)))
+            .associate { g -> g.startTime.toLocalDate() to Day(g.startTime.toLocalDate(), g.result[StepsRecord.COUNT_TOTAL] ?: 0L, g.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0) }
+        return list.map { by[it] ?: Day(it, 0, 0.0) }
+    }
+
+    /** Sleep records as nights. */
+    fun nightsOf(sessions: List<SleepSessionRecord>, zone: ZoneId): List<Night> =
+        Sums.nights(sessions.map { s -> Session(s.startTime, s.endTime, s.stages.map { Stage(it.stage, it.startTime, it.endTime) }, s.metadata.dataOrigin.packageName) }, zone)
 
     /** The week's days settled between every app that shares steps and the phone itself. Null when the steps can't be read. */
     private suspend fun settled(context: Context, client: HealthConnectClient, week: List<LocalDate>, plain: Map<LocalDate, Day>, zone: ZoneId, now: Instant, seen: MutableMap<String, Instant>): List<Day>? {
@@ -258,7 +296,7 @@ object Health {
         val stride = walked.sumOf { (_, s) -> s.parts[name] ?: 0 }.takeIf { it > 0 }?.let { n -> walked.sumOf { (d, _) -> metres[d] ?: 0.0 } / n }
         return days.map { (d, s) ->
             val m = if (name == null) plain[d]?.metres ?: 0.0 else Consensus.metres(s.total, s.parts[name] ?: 0, metres[d] ?: 0.0, stride)
-            Day(d, s.total, m, s.parts, s.phoneAdded, s.hours, s.by)
+            Day(d, s.total, m, s.parts, s.phoneAdded, s.hours, s.by, Readings.brisk(pieces, d, zone))
         }
     }
 
@@ -293,7 +331,7 @@ object Health {
         }.onFailure { Report.note("sleep: " + it.message) }.getOrDefault(emptyList())
         for (s in sessions) seen.merge(s.metadata.dataOrigin.packageName, minOf(s.endTime, now)) { a, b -> maxOf(a, b) }
         val sleepFrom = sessions.map { it.metadata.dataOrigin.packageName }.toSet()
-        val nights = Sums.nights(sessions.map { s -> Session(s.startTime, s.endTime, s.stages.map { Stage(it.stage, it.startTime, it.endTime) }, s.metadata.dataOrigin.packageName) }, zone)
+        val nights = nightsOf(sessions, zone)
 
         val dayRange = TimeRangeFilter.between(today.atStartOfDay(zone).toInstant(), now)
         val heartSums = runCatching {
