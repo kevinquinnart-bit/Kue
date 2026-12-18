@@ -194,6 +194,14 @@ sealed class Screen {
 object Ui {
     @Composable
     fun App() {
+        // The "KueTools … is on" notice needs Android's yes (13 on). Asked once, the first time it opens; it never was, so the
+        // notice never showed (found in KueHealth, Kevin, 18 December 2026).
+        val noticeContext = androidx.compose.ui.platform.LocalContext.current
+        val askNotices = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+            Report.note("notices allowed: $ok")
+            if (ok) Reopen.catchUp(noticeContext)
+        }
+        androidx.compose.runtime.LaunchedEffect(Unit) { if (Reopen.mayAsk(noticeContext)) askNotices.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
         var screen by remember { mutableStateOf<Screen>(Screen.Hub) }
         LaunchedEffect(Tools.told) { if (Tools.told.isNotEmpty()) { delay(3500); Tools.told = "" } }
         BackHandler(enabled = screen != Screen.Hub) { screen = Screen.Hub }

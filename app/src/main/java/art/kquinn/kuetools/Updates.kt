@@ -381,6 +381,34 @@ object Reopen {
         // Every update gives the notice, including the ones that went on by themselves (Kevin, 10 December 2026: "auto
         // find updates and install. They should give the notify too").
         val shown = if (byHand) name else BuildConfig.VERSION_NAME
+        // Not allowed yet (Android 13 on): kept, and shown the moment it is.
+        if (!androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            context.getSharedPreferences("notices", Context.MODE_PRIVATE).edit().putString("missed", shown).apply()
+            Report.note("update on, notice kept back: notices aren't allowed yet")
+            return
+        }
+        show(context, shown, byHand)
+    }
+
+    /** Whether to ask to show notices: Android 13 on, not allowed yet and never asked. Marks it asked. */
+    fun mayAsk(context: Context): Boolean {
+        if (BuildConfig.STORE || Build.VERSION.SDK_INT < 33) return false
+        if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        val prefs = context.getSharedPreferences("notices", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("asked", false)) return false
+        prefs.edit().putBoolean("asked", true).apply()
+        return true
+    }
+
+    /** Notices have just been allowed: the one an update couldn't show comes up now. */
+    fun catchUp(context: Context) {
+        val prefs = context.getSharedPreferences("notices", Context.MODE_PRIVATE)
+        val missed = prefs.getString("missed", null) ?: return
+        prefs.edit().remove("missed").apply()
+        show(context, missed, true)
+    }
+
+    private fun show(context: Context, shown: String, byHand: Boolean) {
         val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(android.app.NotificationChannel("updates", "Updates", android.app.NotificationManager.IMPORTANCE_HIGH))
