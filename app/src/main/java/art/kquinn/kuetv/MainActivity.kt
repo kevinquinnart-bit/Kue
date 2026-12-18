@@ -167,6 +167,7 @@ class MainActivity : ComponentActivity() {
         PhoneSetup.app = applicationContext
         // How long the TV has been on tells a TV that restarted when switched on from one that only woke up.
         Report.note("App", "opened, version " + BuildConfig.VERSION_NAME + "; the TV has been on for " + android.os.SystemClock.elapsedRealtime() / 60_000 + " min")
+        searchFrom(intent)
         // A TV left without its own home screen by an earlier try is put right first thing.
         Thread { runCatching { TvHome.repairIfBroken(applicationContext) } }.start()
         Stalls.start()
@@ -300,6 +301,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(android.content.Intent.CATEGORY_HOME)) HomePresses.count++
+        searchFrom(intent)
+    }
+
+    /** Words to search for handed to KueTV (Android's search request): Search opens on them. */
+    private fun searchFrom(intent: android.content.Intent?) {
+        if (intent?.action != android.content.Intent.ACTION_SEARCH) return
+        val words = intent.getStringExtra(android.app.SearchManager.QUERY)?.trim().orEmpty()
+        if (words.isNotEmpty()) { Report.note("Search", "asked from outside KueTV: \"$words\""); VoiceSearch.ask(words) }
     }
 
     /** A held arrow's last move has not been drawn yet (see [dispatchKeyEvent]). */
@@ -420,6 +429,8 @@ private fun App() {
         val words = VoiceSearch.pending ?: return@LaunchedEffect
         VoiceSearch.pending = null
         playing = null
+        // Kept as Search opens: Search starts empty only when opened by hand.
+        browse.keepSearch = browse.section != Section.SEARCH
         browse.section = Section.SEARCH
         browse.query = words
     }
@@ -4494,9 +4505,22 @@ private fun Pane.EpisodePage(
         value = withContext(Dispatchers.IO) {
             try {
                 when {
-                    // A series from a catalogue: its episodes come from the film index.
-                    show.id.startsWith(Catalogue.PREFIX) -> AddOns.episodes(show.id.removePrefix(Catalogue.PREFIX))?.let { Result.success(it) }
-                        ?: Result.failure(ProviderProblem("Couldn't load the episodes for this series. Check the internet and try again."))
+                    // A series from a catalogue: its episodes come from the film index. When your provider has the same
+                    // series, each episode it has plays from your provider (Kevin, 18 December 2026, A Place in the Sun:
+                    // "Provider does have it ... but it is not picking up"); the add-ons are still asked first.
+                    show.id.startsWith(Catalogue.PREFIX) -> {
+                        val index = AddOns.episodes(show.id.removePrefix(Catalogue.PREFIX)).orEmpty()
+                        val twin = if (account == null) null else shows.firstOrNull { !it.id.startsWith(Catalogue.PREFIX) && Credits.plain(it.name) == Credits.plain(show.name) }
+                        val own = if (twin == null || account == null) emptyList() else runCatching { Provider.episodes(account, twin.id) }.getOrDefault(emptyList())
+                        if (twin != null) Report.note("Series", show.name + ": your provider has it too, " + own.size + " episodes")
+                        val byNumber = own.associateBy { it.season to it.number }
+                        val joined = index.map { e -> byNumber[e.season to e.number]?.let { o -> e.copy(url = o.url) } ?: e }
+                        val merged = joined + own.filter { o -> index.none { it.season == o.season && it.number == o.number } }
+                        when {
+                            merged.isNotEmpty() -> Result.success(merged.sortedWith(compareBy({ it.season }, { it.number })))
+                            else -> Result.failure(ProviderProblem("Couldn't load the episodes for this series. Check the internet and try again."))
+                        }
+                    }
                     account == null -> Result.failure(ProviderProblem("Couldn't load the episodes for this series."))
                     else -> {
                         // Your provider gives no episodes (some series it lists only point at streams): the film index's
