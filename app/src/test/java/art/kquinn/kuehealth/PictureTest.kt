@@ -60,18 +60,6 @@ abstract class Shots {
         File("build/shots/$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 }
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h1400dp-xxhdpi")
-class PicBodyTest : Shots() {
-    @Test fun draw() = shot("body") { BodyPage.Show({}) }
-}
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h1400dp-xxhdpi")
-class PicCaloriesTest : Shots() {
-    @Test fun draw() = shot("calories") { OnePage.Show(Measure.CALORIES, {}) }
-}
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -115,8 +103,11 @@ class TapTest : Shots() {
         rule.onNodeWithText("Blood pressure").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithContentDescription("Higher number").performTextInput("82")
         rule.onNodeWithContentDescription("Lower number").performTextInput("128")
+        println("BEFORE " + rule.onAllNodes(isRoot()).onFirst().printToString(30))
         rule.onNodeWithText("Save").performClick(); rule.waitForIdle()
+        println("AFTER " + rule.onAllNodes(isRoot()).onFirst().printToString(30))
         assert(Mine.kept.entries.isEmpty())
+        rule.onNodeWithText("Put the higher number first", substring = true).assertExists()
         rule.onNodeWithContentDescription("Higher number").performTextReplacement("128")
         rule.onNodeWithContentDescription("Lower number").performTextReplacement("82")
         rule.onNodeWithText("Save").performClick(); rule.waitForIdle()

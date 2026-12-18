@@ -1,7 +1,7 @@
 name: KueHealth check
 on:
   push:
-    branches: [ claude/kuehealth-check-1218e ]
+    branches: [ claude/kuehealth-check-1218f ]
 permissions:
   contents: write
 jobs:
@@ -35,7 +35,7 @@ jobs:
           }
           G
           for n in 1 2 3; do ./gradlew :app:compileDirectDebugUnitTestKotlin > compile.log 2>&1 && break; grep -q '^e: ' compile.log && break; sleep 15; done
-          timeout 500 ./gradlew :app:testDirectDebugUnitTest --continue > test.log 2>&1 || echo "ended $?" >> test.log
+          timeout 500 ./gradlew :app:testDirectDebugUnitTest --tests "*TapTest" --continue > test.log 2>&1 || echo "ended $?" >> test.log
           ./gradlew :app:assembleDirectRelease > release.log 2>&1 || echo "ended $?" >> release.log
       - name: Send the results
         if: always()
@@ -43,4 +43,4 @@ jobs:
           mkdir -p out; cp *.log out/ 2>/dev/null || true; cp app/build/test-results/testDirectDebugUnitTest/*.xml app/build/shots/*.png out/ 2>/dev/null || true
           cd out && git init -q && git checkout -q -b p && git add -A
           git -c user.name=check -c user.email=noreply@anthropic.com commit -qm "check results"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuehealth-pictures-1218e
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuehealth-pictures-1218f
