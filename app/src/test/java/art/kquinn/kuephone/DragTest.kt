@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 import java.time.Duration
 
 /**
- * A finger dragging a folder along the card's rows on the whole home screen (v2, 18 December 2026: the others move along while it is held; v1, 16
+ * A finger dragging a folder along the card's rows on the whole home screen (v3, 18 December 2026: into a folder in the rows; v2, 18 December 2026: the others move along while it is held; v1, 16
  * December 2026). Kevin, 23:19:
  * "Dragging a app icon in the 2 rows to the first or last takes it off the screen and doesn't place it".
  */
@@ -100,8 +100,8 @@ class DragTest {
     }
 
     /** Holds [id], drags it through [by], rests [rest] steps at the last, then goes to [end] (if any) and lets go. */
-    private fun dragBy(id: String, by: List<Offset>, rest: Int, end: Offset? = null, held: () -> Unit = {}) {
-        var p = Drags.cardCells[id]!!.center
+    private fun dragBy(id: String, by: List<Offset>, rest: Int, end: Offset? = null, from: Offset? = null, held: () -> Unit = {}) {
+        var p = from ?: Drags.cardCells[id]!!.center
         downAt = SystemClock.uptimeMillis()
         touch(MotionEvent.ACTION_DOWN, p.x, p.y)
         pass(25)
@@ -190,6 +190,57 @@ class DragTest {
         val same = KueCard.shownRows
         dragBy(same[1][2], listOf(place(same[1][2]) + Offset(30f, 0f)), 5)
         if (KueCard.shownRows != same || Phone.cardOrder != CardRows.MOST_USED) wrong += "put back down, yet changed: " + KueCard.shownRows
+        // An app dropped in a folder in the rows, as KueTV into Kue: the folder keeps still, outlined, and takes it.
+        fun withApp(): List<List<String>> {
+            again()
+            val top = (1..8).map { "f$it" }
+            val low = listOf("f9", "app:z", "f10", "f11", "f12", "f13", "f14")
+            Phone.chooseCardOrder(CardRows.OWN)
+            Store.update { l -> l.copy(home = l.home.filter { it !is AppItem || it.key != "z" }.map { if (it is FolderItem) it.copy(apps = it.apps - "z") else it } + AppItem("z"), dock = l.dock.filter { "z" !in it.keysIn() }, cardItems = top + low, cardSplit = top.size) }
+            pass(20)
+            return KueCard.shownRows
+        }
+        fun took(folder: String, what: String, rows: List<List<String>>) {
+            val apps = Store.layout.folder(folder)?.apps.orEmpty()
+            if ("z" !in apps || Store.layout.hasIcon("z")) wrong += "$what: not in the folder, " + apps + "; rows " + KueCard.shownRows
+            if (KueCard.shownRows != rows.map { it - "app:z" }) wrong += "$what: the rows changed to " + KueCard.shownRows
+            if (Drags.now != null || KueCard.into != null || KueCard.moving != null) wrong += "$what: not finished"
+        }
+        var rows = withApp()
+        val next = place("f10")
+        dragBy("app:z", listOf(next), 25) { if (!near(place("f10"), next) || KueCard.into != "f10") wrong += "the folder didn't wait for it: " + place("f10") + " from " + next + ", into " + KueCard.into }
+        took("f10", "the next folder", rows)
+        // One further along, past two others; and one behind it.
+        rows = withApp()
+        dragBy("app:z", listOf(place("f12") - Offset(10f, 0f)), 25)
+        took("f12", "a folder further along", rows)
+        rows = withApp()
+        dragBy("app:z", listOf(place("f9") + Offset(10f, 0f)), 25)
+        took("f9", "the folder before it", rows)
+        // One in the other row.
+        rows = withApp()
+        dragBy("app:z", listOf(place(rows[0][2])), 25)
+        took(rows[0][2], "a folder in the other row", rows)
+        // Past the middle of a folder it still moves along, and stays an icon of its own.
+        rows = withApp()
+        dragBy("app:z", listOf(place("f11") + Offset(50f, 0f)), 25)
+        if (KueCard.shownRows[1] != listOf("f9", "f10", "f11", "app:z", "f12", "f13", "f14")) wrong += "past a folder: " + KueCard.shownRows[1]
+        // Right to the end of its row, sliding past folders that don't take it on the way.
+        rows = withApp()
+        dragBy("app:z", listOf(Offset(712f, place("app:z").y)), 90)
+        if (KueCard.shownRows[1] != rows[1] - "app:z" + "app:z") wrong += "to the end past folders: " + KueCard.shownRows[1]
+        // Beside a folder in the other row: held there a moment, that row makes room.
+        rows = withApp()
+        val third = rows[0][2]
+        dragBy("app:z", listOf(place(third) - Offset(55f, 0f)), 30)
+        if (KueCard.shownRows[0] != rows[0].take(2) + "app:z" + rows[0].drop(2)) wrong += "beside a folder in the other row: " + KueCard.shownRows[0]
+        // From the dock.
+        rows = withApp()
+        Store.update { it.placeInDock("app:z", 0, null, Phone.dockMax) }
+        pass(20)
+        dragBy("app:z", listOf(place("f11")), 25, from = Drags.cells["app:z"]!!.bounds.center)
+        took("f11", "from the dock", rows)
+        Store.update { l -> l.copy(home = l.home.filter { it.id != "app:z" }) }
         // Down to the dock, and up out of the rows to the side for the next page: both still work.
         again()
         val down = KueCard.shownRows[0][2]
