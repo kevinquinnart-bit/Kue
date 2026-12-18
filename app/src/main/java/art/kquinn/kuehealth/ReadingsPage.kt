@@ -1,0 +1,386 @@
+package art.kquinn.kuehealth
+
+// v1 (18 December 2026): the Readings tab, a page for each reading, body age, and the three plans.
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
+import art.kquinn.kuehealth.Motion.arriving
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** When a reading is from: "7:43 am" today, "Yesterday", "Tue 15 Dec". */
+internal fun whenWas(at: Long, zone: ZoneId, daily: Boolean): String {
+    val t = Instant.ofEpochMilli(at).atZone(zone)
+    val today = LocalDate.now(zone)
+    return if (t.toLocalDate() == today && !daily) Sums.time(t.toInstant(), zone) else Records.shortDay(t.toLocalDate(), today)
+}
+
+/** Every reading in one list, body age on top. */
+object ReadingsTab {
+    @Composable
+    fun Show(onMore: () -> Unit, onGo: (Screen) -> Unit) {
+        val zone = ZoneId.systemDefault()
+        val k = Mine.kept
+        val month = Health.month
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(8.dp))
+            if (Health.state == "ok" && Health.notAllowed > 0) Column(Modifier.arriving(0)) {
+                Words("KueHealth can read more from your watch now.", 14, K.Soft)
+                Button("Allow the new readings", main = true, icon = HealthIcons.WATCH, onClick = onMore)
+            }
+            val aged = remember(k, month) { Readings.bodyAge(k, month, zone) }
+            Fields.OpenRow(
+                HealthIcons.BODY, "Body age",
+                when { k.born.isEmpty() -> "Add your birthday to see it"; aged == null -> "Needs a few days of readings"; else -> BodyAge.words(aged.years).let { if (aged.years > 0.05) it.drop(1) + " older than you are" else if (aged.years < -0.05) it.drop(1) + " younger than you are" else "The same as you are" } },
+                aged?.let { Math.round(it.age).toString() } ?: "", K.Accent,
+            ) { onGo(Screen.Body) }
+
+            Health.reading?.let { r ->
+                val today = r.days.last()
+                Fields.OpenRow(HealthIcons.STEPS, "Steps", if (today.metres > 0) Sums.distance(today.metres) + " today" else "Today", Sums.count(today.steps)) { onGo(Screen.Day(today.date, Part.STEPS)) }
+                val night = r.nights.firstOrNull()
+                Fields.OpenRow(HealthIcons.MOON, "Sleep", night?.let { Records.shortDay(it.date, LocalDate.now(zone)) } ?: "Nothing this week", night?.let { Sums.hours(it.asleep) } ?: "", Shades.Rem) { onGo(Screen.Day(night?.date ?: today.date, Part.SLEEP)) }
+                Fields.OpenRow(HealthIcons.HEART, "Heart rate", r.heart.latest?.let { Sums.time(it.second, zone) } ?: "Nothing today", r.heart.latest?.first?.toString() ?: "", Shades.Heart, endSmall = if (r.heart.latest == null) "" else "bpm") { onGo(Screen.Day(today.date, Part.HEART)) }
+            }
+            for (m in Measure.entries) {
+                val last = remember(month, k.entries, m) { Readings.all(m, month, k.entries, zone).lastOrNull() }
+                Fields.OpenRow(
+                    m.icon, m.word, last?.let { whenWas(it.at, zone, m.daily) } ?: if (m.adds) "Nothing yet · tap to add" else "No app shares this yet",
+                    last?.let { Readings.shown(m, it) } ?: "", m.colour, endSmall = if (last == null) "" else m.unit,
+                ) { onGo(Screen.One(m)) }
+            }
+            Fields.Head("Plans")
+            Fields.OpenRow(HealthIcons.MOON, "Steadier sleep", if (k.bed.isEmpty()) "Set a bed time" else "Bed by " + Records.time(k.bed), colour = Shades.Rem) { onGo(Screen.Plans) }
+            Fields.OpenRow(HealthIcons.STEPS, "Walk a bit further", "A little more each week", colour = K.KueBlue) { onGo(Screen.Plans) }
+            Fields.OpenRow(HealthIcons.SCALES, "Weight", if (k.goalWeight > 0) "Aiming for " + Records.number(k.goalWeight) + " kg" else "Set a goal if you want one", colour = Color(0xFFFFB74D)) { onGo(Screen.Plans) }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+/** One kind of reading: the newest, its line over time, adding one, and the ones typed in. */
+object OnePage {
+    @Composable
+    fun Show(m: Measure, onBack: () -> Unit) {
+        val context = LocalContext.current
+        val zone = ZoneId.systemDefault()
+        val all = remember(m, Health.month, Mine.kept.entries) { Readings.all(m, Health.month, Mine.kept.entries, zone) }
+        var span by rememberSaveable { mutableIntStateOf(1) }
+        val days = listOf(7L, 30L, 365L)[span]
+        val today = LocalDate.now(zone)
+        val from = today.minusDays(days - 1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val shown = all.filter { it.at >= from }
+        Column(Modifier.fillMaxSize()) {
+            Title(m.word, onBack)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                Spacer(Modifier.height(12.dp))
+                val last = all.lastOrNull()
+                if (last == null) Words(if (m.adds) "Nothing yet. Add the first below." else "No app shares this with KueHealth yet.", 15, K.Soft)
+                else {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Words(Readings.shown(m, last), 40, bold = true)
+                        Spacer(Modifier.width(8.dp))
+                        Words(m.unit, 15, K.Soft, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    Words(whenWas(last.at, zone, m.daily) + " · " + if (last.source.isEmpty()) "added by you" else Health.appName(context, last.source), 14, K.Soft)
+                    if (m == Measure.PRESSURE) Readings.pressure(last.a, last.b)?.let { Words(it, 14, Fields.Warn, modifier = Modifier.padding(top = 6.dp)) }
+                }
+                Words(m.about, 13, K.Soft, modifier = Modifier.padding(top = 6.dp))
+
+                if (all.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    Motion.SlidingPill(listOf("Week", "Month", "Year"), span) { span = it }
+                    Spacer(Modifier.height(10.dp))
+                    if (shown.isEmpty()) Words("Nothing in this time.", 14, K.Soft)
+                    else androidx.compose.runtime.key(span, shown.size) { if (m.daily) Daily(m, shown, span, today, zone) else Moments(m, shown, from, zone) }
+                }
+
+                if (m.adds) Add(m)
+                val mine = Mine.kept.entries.filter { it.kind == m.name }.sortedByDescending { it.at }
+                if (mine.isNotEmpty()) {
+                    Fields.Head("Added by you")
+                    for (e in mine.take(12)) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                            Words(Readings.shown(m, Point(e.at, e.a, e.b)) + (if (m.unit.isEmpty()) "" else " " + m.unit), 15)
+                            Words(Records.shortDay(Instant.ofEpochMilli(e.at).atZone(zone).toLocalDate(), today) + ", " + Sums.time(Instant.ofEpochMilli(e.at), zone), 12, K.Soft)
+                        }
+                        IconButton(KueSettings.Icons.BIN, "Remove this one") { Mine.change { k -> k.copy(entries = k.entries.filterNot { it.id == e.id }) }; Health.told = "Removed." }
+                    }
+                }
+                Spacer(Modifier.height(28.dp))
+            }
+        }
+    }
+
+    /** Days (or months of a year) as rising columns. */
+    @Composable
+    private fun Daily(m: Measure, shown: List<Point>, span: Int, today: LocalDate, zone: ZoneId) {
+        val by = shown.associateBy { Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate() }
+        val cells: List<Triple<String, String, Double>> = if (span < 2) {
+            val n = if (span == 0) 7L else 30L
+            (n - 1 downTo 0L).map { today.minusDays(it) }.map { d -> Triple(if (span == 0) Sums.dayName(d) else if (d.dayOfMonth % 7 == 1) d.dayOfMonth.toString() else "", Records.shortDay(d, today), by[d]?.a ?: 0.0) }
+        } else (11L downTo 0L).map { java.time.YearMonth.from(today).minusMonths(it) }.map { y ->
+            val l = by.filterKeys { java.time.YearMonth.from(it) == y }.values
+            Triple(y.month.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.UK), y.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.UK) + ", a day", if (l.isEmpty()) 0.0 else l.map { it.a }.average())
+        }
+        var picked by remember { mutableIntStateOf(cells.indexOfLast { it.third > 0 }.coerceAtLeast(0)) }
+        val c = cells[picked]
+        Words(c.second + " · " + (if (c.third > 0) Sums.count(Math.round(c.third)) + " " + m.unit else "nothing"), 15, bold = true)
+        Charts.Columns(cells.map { Column1(it.third.toFloat(), m.colour, it.first, it.second + ", " + Sums.count(Math.round(it.third)) + " " + m.unit) }, if (m == Measure.ACTIVE) 12f else null, 130.dp, picked, track = span == 0) { picked = it }
+        val real = shown.filter { it.a > 0 }
+        if (real.size > 1) Words(Sums.count(Math.round(real.map { it.a }.average())) + " " + m.unit + " a day on average, over " + real.size + " days", 13, K.Soft, modifier = Modifier.padding(top = 8.dp))
+    }
+
+    /** Readings at a moment as a line to slide along. */
+    @Composable
+    private fun Moments(m: Measure, shown: List<Point>, from: Long, zone: ZoneId) {
+        var picked by remember { mutableIntStateOf(shown.lastIndex) }
+        val p = shown[picked.coerceIn(shown.indices)]
+        Words(Readings.shown(m, p) + (if (m.unit.isEmpty()) "" else " " + m.unit) + " · " + whenWas(p.at, zone, false), 15, bold = true)
+        val now = System.currentTimeMillis()
+        val line = remember(shown) { shown.map { ((it.at - from).toFloat() / (now - from)).coerceIn(0f, 1f) to it.a.toFloat() } }
+        Charts.ScrubLine(line, m.colour, 150.dp, picked) { picked = it }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Words(Records.shortDay(Instant.ofEpochMilli(from).atZone(zone).toLocalDate(), LocalDate.now(zone)), 11, K.Soft)
+            Words("Today", 11, K.Soft)
+        }
+        if (shown.size > 1 && m != Measure.MOOD) {
+            val low = shown.minOf { it.a }; val high = shown.maxOf { it.a }
+            Words((if (m == Measure.PRESSURE) "Higher number: lowest " else "Lowest ") + Readings.shown(if (m == Measure.PRESSURE) Measure.OXYGEN else m, Point(0, low)) + " · highest " + Readings.shown(if (m == Measure.PRESSURE) Measure.OXYGEN else m, Point(0, high)), 13, K.Soft, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+
+    @Composable
+    private fun Add(m: Measure) {
+        val focus = LocalFocusManager.current
+        Fields.Head(if (m == Measure.MOOD) "How do you feel now?" else "Add one")
+        when (m) {
+            Measure.MOOD -> Row(Modifier.fillMaxWidth()) {
+                Readings.MOODS.forEachIndexed { i, w ->
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = w) { Mine.add(m, i + 1.0); Health.told = "$w, saved." }.padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        KueSettings.Icon(HealthIcons.FACES[i], 36.dp, m.colour)
+                        Words(w, 11, K.Soft, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+            Measure.WATER -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((w, n) in listOf("Cup 200" to 200.0, "Glass 300" to 300.0, "Bottle 500" to 500.0)) KueSettings.SubChip("+ $w ml", false, K.look) { Mine.add(m, n); Health.told = Records.number(n) + " ml added." }
+                }
+            }
+            else -> {
+                var a by rememberSaveable { mutableStateOf("") }
+                var b by rememberSaveable { mutableStateOf("") }
+                var said by rememberSaveable { mutableStateOf("") }
+                if (m == Measure.PRESSURE) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Fields.Field("Higher number", a, "128", true, Modifier.weight(1f)) { a = it.take(6) }
+                    Fields.Field("Lower number", b, "82", true, Modifier.weight(1f)) { b = it.take(6) }
+                } else Fields.Field(m.word + ", " + m.unit, a, when (m) { Measure.WEIGHT -> "78.5"; Measure.SUGAR -> "5.4"; else -> "97" }, true) { a = it.take(6) }
+                if (said.isNotEmpty()) Words(said, 14, Fields.Wrong, modifier = Modifier.padding(top = 6.dp))
+                Button("Save", main = true, icon = KueSettings.Icons.TICK, modifier = Modifier.padding(top = 4.dp)) {
+                    val x = Records.typed(a); val y = if (m == Measure.PRESSURE) Records.typed(b) else 0.0
+                    said = Readings.wrong(m, x, y).orEmpty()
+                    if (said.isEmpty() && x != null) { Mine.add(m, x, y ?: 0.0); a = ""; b = ""; focus.clearFocus(); Health.told = "Saved." }
+                }
+            }
+        }
+    }
+}
+
+/** Body age, what moves it, and how it is worked out. */
+object BodyPage {
+    @Composable
+    fun Show(onBack: () -> Unit) {
+        val context = LocalContext.current
+        val zone = ZoneId.systemDefault()
+        val k = Mine.kept
+        val aged = remember(k, Health.month) { Readings.bodyAge(k, Health.month, zone) }
+        Column(Modifier.fillMaxSize()) {
+            Title("Body age", onBack)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                if (aged != null) {
+                    val colour = if (aged.years > 0.05) Fields.Warn else Fields.Good
+                    Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
+                        Ring(colour)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Words(Motion.counted(Math.round(aged.age)).toString(), 56, bold = true)
+                            Words(BodyAge.words(Math.abs(aged.years)).trimStart('+', '-') + if (aged.years > 0.05) " older" else if (aged.years < -0.05) " younger" else " different", 15, colour)
+                        }
+                    }
+                    aged.help?.let { Words(it, 15, K.KueBlue, bold = true, modifier = Modifier.padding(vertical = 8.dp)) }
+                    for ((i, f) in aged.factors.withIndex()) Column(Modifier.arriving(i).padding(vertical = 10.dp)) {
+                        Row(Modifier.fillMaxWidth()) {
+                            Words(f.name, 15, bold = true, modifier = Modifier.weight(1f))
+                            f.years?.let { Words(BodyAge.words(it), 15, if (it > 0.05) Fields.Warn else if (it < -0.05) Fields.Good else K.Soft, bold = true) }
+                        }
+                        if (f.shown.isNotEmpty()) Words(f.shown, 14)
+                        Scale(f)
+                        Words(f.line, 13, K.Soft)
+                    }
+                    val line = k.ages.entries.sortedBy { it.key }.takeLast(90)
+                    if (line.size > 1) {
+                        Fields.Head("Over time")
+                        var picked by remember(line.size) { mutableIntStateOf(line.lastIndex) }
+                        val at = line[picked.coerceIn(line.indices)]
+                        Words(BodyAge.words(at.value) + " · " + Records.date(at.key), 15, bold = true)
+                        val points = remember(line) { line.mapIndexed { i, e -> i / (line.size - 1f) to e.value.toFloat() } }
+                        Charts.ScrubLine(points, K.KueBlue, 120.dp, picked) { picked = it }
+                    }
+                } else {
+                    Spacer(Modifier.height(20.dp))
+                    Words(if (k.born.isEmpty()) "Add your birthday and KueHealth works out a body age from your own steps, sleep and heart rate." else "Not enough readings yet. It needs at least three days of steps, or a few nights of sleep.", 15, K.Soft)
+                }
+                Fields.Head("About you")
+                Fields.Pick("Your birthday", if (k.born.isEmpty()) "Choose the date" else Records.date(k.born), HealthIcons.CAL) { Fields.pickDate(context, k.born.ifEmpty { "1975-01-01" }) { d -> Mine.change { it.copy(born = d) } } }
+                Fields.Head("How it's worked out")
+                Words(
+                    "Big studies link each of these habits to risk. Having a birthday raises yearly risk by about 9%, so a habit with the same link counts as a year.\n\n" +
+                        "KueHealth counts only half of each link, because studies like these show patterns, not proof, and no single habit can move it more than 3 years. Exercise is counted through your steps, never twice.\n\n" +
+                        "It's a guide to what's worth changing, not a medical test. It won't match your watch's number, which doesn't say how it's worked out.\n\n" +
+                        "From: Lancet Public Health 2025 (steps), Journal of the American Heart Association 2017 (sleep length), Sleep 2023 (regularity), Canadian Medical Association Journal 2016 (heart rate), BMC Medical Informatics 2016 (turning risk into years).",
+                    13, K.Soft,
+                )
+                Spacer(Modifier.height(28.dp))
+            }
+        }
+    }
+
+    /** A slow ring of dots round the number. Still when the phone has Remove animations on. */
+    @Composable
+    private fun Ring(colour: Color) {
+        val still = Motion.still()
+        val dots = remember { val r = kotlin.random.Random(7); List(420) { Triple(r.nextFloat() * 2 * PI.toFloat(), 1f + (r.nextFloat() - 0.5f) * r.nextFloat() * 0.34f, 0.35f + r.nextFloat() * 0.65f) } }
+        var turn by remember { mutableFloatStateOf(0f) }
+        if (!still) LaunchedEffect(Unit) { while (true) androidx.compose.animation.core.withInfiniteAnimationFrameMillis { turn = (it % 90_000L) / 90_000f } }
+        val ink = K.KueBlue
+        Canvas(Modifier.size(230.dp)) {
+            val r = size.minDimension / 2 * 0.84f
+            dots.forEachIndexed { i, (a, far, bright) ->
+                val t = a + turn * 2 * PI.toFloat() * (if (i % 2 == 0) 1 else -1)
+                drawCircle(if (i % 3 == 0) ink else colour, (0.8f + bright) * density, Offset(center.x + cos(t) * r * far, center.y + sin(t) * r * far), alpha = bright)
+            }
+        }
+    }
+
+    /** Ten steps from poor to good, and where this one sits. */
+    @Composable
+    private fun Scale(f: Factor) {
+        val at = Motion.grown(f.place, 900, 120, Motion.spring)
+        val ink = K.Ink
+        val off = K.Raised
+        val known = f.years != null
+        Canvas(Modifier.fillMaxWidth().height(22.dp).padding(vertical = 2.dp)) {
+            val gap = 3.dp.toPx()
+            val w = (size.width - gap * 9) / 10
+            val h = 7.dp.toPx()
+            for (i in 0 until 10) {
+                val c = if (!known) off else androidx.compose.ui.graphics.lerp(Color(0xFFFFA62B), Color(0xFF3DDC97), i / 9f)
+                drawRoundRect(c, Offset(i * (w + gap), size.height - h), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+            }
+            if (known) {
+                val x = (size.width * f.place * at()).coerceIn(5.dp.toPx(), size.width - 5.dp.toPx())
+                val p = androidx.compose.ui.graphics.Path().apply { moveTo(x - 5.dp.toPx(), 0f); lineTo(x + 5.dp.toPx(), 0f); lineTo(x, 7.dp.toPx()); close() }
+                drawPath(p, ink)
+            }
+        }
+    }
+}
+
+/** Three plans: steadier sleep, walking a bit further, and weight. */
+object PlansPage {
+    @Composable
+    fun Show(onBack: () -> Unit) {
+        val context = LocalContext.current
+        val zone = ZoneId.systemDefault()
+        val k = Mine.kept
+        val month = Health.month
+        val today = LocalDate.now(zone)
+        Column(Modifier.fillMaxSize()) {
+            Title("Plans", onBack)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                Fields.Head("Steadier sleep")
+                Words("Pick a bed time and stick near it. You'll get a nudge 45 minutes before.", 14, K.Soft)
+                Fields.Pick("Bed by", if (k.bed.isEmpty()) "Choose a time" else Records.time(k.bed), HealthIcons.CLOCK, onClear = if (k.bed.isEmpty()) null else { { Mine.change { it.copy(bed = "") } } }) {
+                    Fields.pickTime(context, k.bed.ifEmpty { "22:45" }) { t -> Mine.change { it.copy(bed = t) } }
+                }
+                val week = month?.nights?.filter { it.date > today.minusDays(7) }.orEmpty()
+                if (k.bed.isNotEmpty() && week.isNotEmpty()) Words(Records.onTime(week, k.bed, zone).toString() + " of " + week.size + " nights within half an hour of it, this last week", 15, bold = true)
+
+                Fields.Head("Walk a bit further")
+                val before = month?.days?.filter { it.date >= today.minusDays(14) && it.date < today.minusDays(7) }.orEmpty()
+                val now = month?.days?.filter { it.date >= today.minusDays(7) && it.date < today }.orEmpty()
+                val target = Records.walkTarget(before, Health.stepGoal)
+                val average = Sums.averageSteps(now)
+                if (target == null || average == null) Words("Once there are two weeks of steps, this sets a target 500 a day above the week before. Small jumps are the ones that last.", 14, K.Soft)
+                else {
+                    Words("Target: " + Sums.count(target) + " a day", 18, bold = true)
+                    Words("Your last seven days: " + Sums.count(average) + " a day" + if (average >= target) ". Target met." else ", " + Sums.count(target - average) + " to find", 14, if (average >= target) K.Accent else K.Soft)
+                    Charts.Columns(now.map { Column1(it.steps.toFloat(), if (it.steps >= target) K.Accent else K.KueBlue, Sums.dayName(it.date), Sums.dayName(it.date) + ", " + Sums.count(it.steps) + " steps") }, target.toFloat(), 100.dp, null) {}
+                }
+
+                Fields.Head("Weight")
+                val last = Readings.all(Measure.WEIGHT, month, k.entries, zone).lastOrNull()
+                var goal by rememberSaveable { mutableStateOf(if (k.goalWeight > 0) Records.number(k.goalWeight) else "") }
+                var tall by rememberSaveable { mutableStateOf(if (k.height > 0) Records.number(k.height) else "") }
+                var said by rememberSaveable { mutableStateOf("") }
+                if (last != null && k.goalWeight > 0) Words(Readings.shown(Measure.WEIGHT, last) + " kg now · " + Records.number(Math.round(Math.abs(last.a - k.goalWeight) * 10) / 10.0) + " kg to go", 15, bold = true)
+                else if (last == null) Words("Add your weight under Readings, Weight, to see how far there is to go.", 14, K.Soft)
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Fields.Field("Goal, kg", goal, "75", true, Modifier.weight(1f)) { goal = it.take(6) }
+                    Fields.Field("Your height, cm", tall, "178", true, Modifier.weight(1f)) { tall = it.take(6) }
+                }
+                if (said.isNotEmpty()) Words(said, 14, Fields.Wrong, modifier = Modifier.padding(top = 6.dp))
+                Button("Save", main = true, icon = KueSettings.Icons.TICK) {
+                    val g = Records.typed(goal); val h = Records.typed(tall)
+                    said = when {
+                        goal.isBlank() -> ""
+                        g == null || g !in 25.0..350.0 -> "Use kilograms for the goal, like 75."
+                        h == null || h !in 100.0..230.0 -> "Add your height in centimetres, like 178, so the goal can be checked."
+                        (Records.bmi(g, h) ?: 0.0) < 18.5 -> "That's below the healthy range for your height. Your GP can help you pick a goal."
+                        else -> ""
+                    }
+                    if (said.isEmpty()) { Mine.change { it.copy(goalWeight = if (goal.isBlank()) 0.0 else g ?: 0.0, height = h ?: it.height) }; Health.told = "Saved." }
+                }
+                Spacer(Modifier.height(28.dp))
+            }
+        }
+    }
+}

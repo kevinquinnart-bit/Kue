@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+// v0.3 (18 December 2026): reminders, and a copy of what has been added saved to a file and brought back.
 // v0.2 (18 December 2026): the switch for steps from the watch and the phone together.
 // v0.1 (13 December 2026): the first KueHealth.
 
@@ -36,6 +37,10 @@ object SettingsPage {
         KueSettings.Place("look", "Look and feel", null, "Text size"),
         KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
         KueSettings.Place("notices", "Notifications", null, "Notices"),
+        KueSettings.Place("notices", "Notifications", null, "Medicine reminders"),
+        KueSettings.Place("notices", "Notifications", null, "Appointment reminders"),
+        KueSettings.Place("backup", "Backup and sync", null, "Save a copy"),
+        KueSettings.Place("backup", "Backup and sync", null, "Bring a copy back"),
         KueSettings.Place("backup", "Backup and sync", null, "Android's own backup"),
         KueSettings.Place("privacy", "Privacy and storage", null, "What leaves this phone"),
         KueSettings.Place("privacy", "Privacy and storage", null, "Device permissions"),
@@ -58,6 +63,17 @@ object SettingsPage {
         val sectionOpen = { id: String -> id in sections.split("\n") }
         // One section open at a time, as in every Kue app.
         val flip = { id: String -> sections = if (sectionOpen(id)) "" else "\n" + id }
+        // A copy of what has been added, to a file the person picks, and back from one.
+        var found by androidx.compose.runtime.remember { mutableStateOf<Kept?>(null) }
+        val saveCopy = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri != null) Health.told = if (runCatching { requireNotNull(context.contentResolver.openOutputStream(uri)).use { it.write(Mine.text().toByteArray()) } }.isSuccess) "Copy saved." else "Couldn't save it there."
+        }
+        val openCopy = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                found = runCatching { requireNotNull(context.contentResolver.openInputStream(uri)).use { String(it.readBytes()) } }.getOrNull()?.takeIf { "\"appointments\"" in it }?.let { Mine.read(it) }
+                if (found == null) Health.told = "That isn't a KueHealth copy."
+            }
+        }
         var query by rememberSaveable { mutableStateOf("") }
         var searching by rememberSaveable { mutableStateOf(false) }
         BackHandler(enabled = searching) { searching = false; query = "" }
@@ -74,7 +90,7 @@ object SettingsPage {
 
                 // 1. Account: nothing to sign in to.
                 KueSettings.Group(KueSettings.Icons.ACCOUNT, "Account", "No account needed", open == "account", look, { toggle("account") }) {
-                    KueSettings.Note("KueHealth needs no account. It reads Health Connect on this phone and sends nothing anywhere.", look)
+                    KueSettings.Note("KueHealth needs no account. It reads Health Connect on this phone and has no server to send anything to.", look)
                 }
 
                 // 2. KueHealth itself.
@@ -116,7 +132,10 @@ object SettingsPage {
                 val allowed = android.os.Build.VERSION.SDK_INT < 33 ||
                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 KueSettings.Group(KueSettings.Icons.NOTICES, "Notifications", "Notices: " + if (allowed) "on" else "off", open == "notices", look, { toggle("notices") }) {
-                    KueSettings.Toggle("Notices", "When a new KueHealth is on.", allowed, look) {
+                    KueSettings.Toggle("Medicine reminders", "At each time you set, with Taken and In 30 minutes.", Mine.remindMedicines, look) { Mine.chooseMedicines(it) }
+                    KueSettings.Toggle("Appointment reminders", "The evening before, and 2 hours before.", Mine.remindAppointments, look) { Mine.chooseAppointments(it) }
+                    if (!Nudges.exact(context)) Button("Remind me on the minute", icon = KueSettings.Icons.RING) { Nudges.openExactSetting(context) }
+                    KueSettings.Toggle("Notices", "All of KueHealth's notices, in your phone's settings.", allowed, look) {
                         runCatching {
                             context.startActivity(
                                 android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -129,12 +148,22 @@ object SettingsPage {
 
                 // 5. Backup and sync
                 KueSettings.Group(KueSettings.Icons.BACKUP, "Backup and sync", "Kept by Android's own backup", open == "backup", look, { toggle("backup") }) {
-                    KueSettings.Note("Android's own backup keeps these settings and brings them back on a new phone. Your health readings stay in Health Connect.", look)
+                    KueSettings.Note("Android's own backup keeps these settings and what you've added, and brings them back on a new phone. Your watch's readings stay in Health Connect.", look)
+                    Button("Save a copy", icon = KueSettings.Icons.BACKUP) { saveCopy.launch("KueHealth " + java.time.LocalDate.now() + ".json") }
+                    KueSettings.Note("Appointments, medicines, results and readings you typed in. Keep the file somewhere private.", look)
+                    if (found == null) Button("Bring a copy back", icon = KueSettings.Icons.OPEN) { openCopy.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
+                    else {
+                        Words("This replaces what's in KueHealth now.", 14)
+                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            Button("Replace it", main = true) { found?.let { k -> Mine.change { k } }; found = null; Health.told = "Brought back." }
+                            Button("Not now") { found = null }
+                        }
+                    }
                 }
 
                 // 6. Privacy and storage
-                KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Nothing leaves this phone", open == "privacy", look, { toggle("privacy") }) {
-                    KueSettings.Note("There is no KueHealth server. Your health readings never leave this phone. KueHealth only checks for a newer KueHealth.", look)
+                KueSettings.Group(KueSettings.Icons.PRIVACY, "Privacy and storage", "Kept on this phone", open == "privacy", look, { toggle("privacy") }) {
+                    KueSettings.Note("There is no KueHealth server. Your health stays on this phone, and in Android's own backup if you have that on. It only goes anywhere else if you share it. KueHealth goes online only to check for a newer KueHealth.", look)
                     Button("Device permissions") { KueSettings.openPermissions(context) }
                 }
 

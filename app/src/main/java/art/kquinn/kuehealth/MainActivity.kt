@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.2 (18 December 2026): what Kevin has added, and its reminders.
 // v0.1 (13 December 2026): the first KueHealth.
 
 import android.os.Bundle
@@ -16,6 +17,8 @@ class MainActivity : ComponentActivity() {
         KueSettings.init(this)
         Health.init(this)
         Health.loadGoals()
+        Mine.init(this)
+        Nudges.schedule(applicationContext)
         // Words on screen can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue apps until
         // completion then they can be disabled").
         setContent { androidx.compose.foundation.text.selection.SelectionContainer { Ui.App() } }

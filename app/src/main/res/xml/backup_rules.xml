@@ -2,5 +2,6 @@
 <!-- Android's own backup of KueHealth's settings (Android 11 and older).  -->
 <full-backup-content>
     <include domain="sharedpref" path="health.xml" />
+    <include domain="sharedpref" path="record.xml" />
     <include domain="sharedpref" path="kue-look.xml" />
 </full-backup-content>

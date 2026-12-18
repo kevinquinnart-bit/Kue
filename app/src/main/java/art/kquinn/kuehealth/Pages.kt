@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.4 (18 December 2026): three tabs, Today, Readings and Record; medicines and appointments due soon on Today.
 // v0.3 (18 December 2026): charts that open the day in full, movement from Kevin's library, how today compares, and a
 // word when the watch has gone quiet.
 // v0.2 (18 December 2026): what the watch and the phone each counted, under today's steps.
@@ -24,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +59,9 @@ object Shades {
 /** The front page: today, last night, heart rate, the week, and where it all comes from. */
 object TodayPage {
     @Composable
-    fun Show(onSettings: () -> Unit, onDay: (LocalDate, Part) -> Unit) {
+    fun Show(onSettings: () -> Unit, onGo: (Screen) -> Unit) {
+        val onDay = { d: LocalDate, p: Part -> onGo(Screen.Day(d, p)) }
+        var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val look = K.look
@@ -86,21 +91,29 @@ object TodayPage {
             TopBar(onHome = {}, onSettings = onSettings)
             // A newer KueHealth: under the title, as KueSounds shows it (Kevin, 13 December 2026).
             UpdateOffer(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp))
-            when (Health.state) {
-                "missing", "update" -> Middle(
-                    HealthIcons.HEART,
-                    if (Health.state == "missing") "Health Connect isn't on this phone" else "Health Connect needs updating",
-                    "KueHealth reads your steps, sleep and heart rate through it.",
-                    if (Health.state == "missing") "Get Health Connect" else "Update Health Connect",
-                ) { Health.getIt(context) }
-                "ask" -> Middle(
-                    HealthIcons.HEART,
-                    "Let KueHealth read your health",
-                    "Steps, sleep and heart rate, from your watch's app through Android's Health Connect. Read only: nothing is changed.",
-                    "Allow",
-                ) { ask.launch(Health.wanted) }
-                "ok" -> Body(Health.reading, look, onDay) { askPhone.launch(PhoneSteps.PERMISSION) }
-                else -> {}
+            Box(Modifier.padding(horizontal = 16.dp)) { Motion.UnderlineTabs(listOf("Today", "Readings", "Record"), tab) { tab = it } }
+            // The newer kinds of reading: asked for once, the first time Readings is opened, then only from its line.
+            LaunchedEffect(tab, Health.notAllowed > 0) { if (tab == 1 && Health.state == "ok" && Health.notAllowed > 0 && Health.firstMore()) ask.launch(Health.wanted) }
+            val (shown, moving) = Motion.swapping(tab)
+            Box(moving.fillMaxSize()) {
+                // The record is Kevin's own, so it works without Health Connect.
+                if (shown == 2) RecordTab.Show(onGo)
+                else when (Health.state) {
+                    "missing", "update" -> Middle(
+                        HealthIcons.HEART,
+                        if (Health.state == "missing") "Health Connect isn't on this phone" else "Health Connect needs updating",
+                        "KueHealth reads your steps, sleep and heart rate through it.",
+                        if (Health.state == "missing") "Get Health Connect" else "Update Health Connect",
+                    ) { Health.getIt(context) }
+                    "ask" -> Middle(
+                        HealthIcons.HEART,
+                        "Let KueHealth read your health",
+                        "Steps, sleep, heart rate and more, from your watch's app through Android's Health Connect. Read only: nothing is changed.",
+                        "Allow",
+                    ) { ask.launch(Health.wanted) }
+                    "ok" -> if (shown == 1) ReadingsTab.Show({ ask.launch(Health.wanted) }, onGo) else Body(Health.reading, look, onDay, onGo) { askPhone.launch(PhoneSteps.PERMISSION) }
+                    else -> {}
+                }
             }
         }
     }
@@ -119,7 +132,7 @@ object TodayPage {
     }
 
     @Composable
-    private fun Body(r: Reading?, look: KueSettings.Look, onDay: (LocalDate, Part) -> Unit, onCount: () -> Unit) {
+    private fun Body(r: Reading?, look: KueSettings.Look, onDay: (LocalDate, Part) -> Unit, onGo: (Screen) -> Unit, onCount: () -> Unit) {
         val context = LocalContext.current
         val zone = ZoneId.systemDefault()
         if (r == null) { Working("Reading Health Connect"); return }
@@ -131,6 +144,16 @@ object TodayPage {
                     Words("Nothing from $name since " + Sums.since(at, r.at, zone), 14, K.Soft)
                     Button("Open $name to catch up", main = true, icon = HealthIcons.WATCH) { Health.openWatchApp(context, pkg) }
                 }
+            }
+
+            // Medicines today, and anything in the next week.
+            val now = java.time.LocalDateTime.now()
+            val soon = Records.coming(Mine.kept.appointments, now).filter { it.at < now.plusDays(7).toString() }
+            val doses = Records.doses(Mine.kept.medicines, Mine.kept.taken, now.toLocalDate())
+            if (soon.isNotEmpty() || doses.isNotEmpty()) Column(Modifier.arriving(0)) {
+                Label(HealthIcons.CAL, "Coming up", look)
+                for (a in soon) Fields.OpenRow(HealthIcons.CAL, a.what, Records.whenIs(a.at, now.toLocalDate()) + if (a.place.isEmpty()) "" else " · " + a.place) { onGo(Screen.Visit(a.id)) }
+                Doses(now.toLocalDate())
             }
 
             // Today's steps.

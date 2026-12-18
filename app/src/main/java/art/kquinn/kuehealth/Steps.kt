@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.4 (18 December 2026): asked for a month, Google Play services (which keeps ten days) is only asked for nine.
 // v0.3 (18 December 2026): the settling is in Consensus.kt, shared with KuePhone.
 // v0.2 (18 December 2026): steps settled between the watch and the phone (Kevin: "at least 2 sources of recording and
 // maybe make a consensus from that because I left my watch off the other day but my phone was on me").
@@ -59,7 +60,7 @@ object PhoneSteps {
         if (since != null) runCatching {
             val answer = client.readData(
                 LocalDataReadRequest.Builder().aggregate(LocalDataType.TYPE_STEP_COUNT_DELTA).bucketByTime(1, TimeUnit.HOURS)
-                    .setTimeRange(from.epochSecond, now.epochSecond, TimeUnit.SECONDS).build(),
+                    .setTimeRange(maxOf(from, now.minusSeconds(9 * 86_400).truncatedTo(java.time.temporal.ChronoUnit.HOURS)).epochSecond, now.epochSecond, TimeUnit.SECONDS).build(),
             ).done()
             for (b in answer.buckets) {
                 val n = b.dataSets.sumOf { d -> d.dataPoints.sumOf { it.getValue(LocalField.FIELD_STEPS).asInt().toLong() } }
