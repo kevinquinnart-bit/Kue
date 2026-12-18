@@ -1,5 +1,6 @@
 package art.kquinn.kuesounds
 
+// v2026.12.18b: a show's episodes can be picked (Select) to mark played or unplayed, or put in Up next or a playlist.
 // v2026.12.18: the Inbox gets Read, swipe right to mark as read, swipe left to delete, and Undo for five seconds.
 
 import androidx.compose.ui.graphics.graphicsLayer
@@ -352,7 +353,11 @@ object PodUi {
      */
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @Composable
-    internal fun EpisodeRow(e: Podcasts.Episode, showName: Boolean, list: List<Podcasts.Episode>, go: (Screen) -> Unit) {
+    internal fun EpisodeRow(
+        e: Podcasts.Episode, showName: Boolean, list: List<Podcasts.Episode>, go: (Screen) -> Unit,
+        /** Picking several (a show's Select): null when not picking, else whether this one is picked. */
+        picked: Boolean? = null, onPick: () -> Unit = {},
+    ) {
         val touched = Podcasts.touches
         val show = Podcasts.showOf(e)
         val at = remember(touched, Sync.entries, e.id) { Podcasts.position(e.id) }
@@ -362,7 +367,12 @@ object PodUi {
         if (held) EpisodeOptions(e, played, list, go) { held = false }
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .combinedClickable(onClickLabel = "Open the episode", onLongClickLabel = "What you can do with it", onLongClick = { held = true }) { go(Screen.EpisodePage(e.id)) }
+                .then(if (picked == true) Modifier.background(K.Raised) else Modifier)
+                .then(
+                    // While picking, a tap (or a hold) picks it or lets it go.
+                    if (picked != null) Modifier.combinedClickable(onClickLabel = if (picked) "Let it go" else "Pick it", onLongClick = onPick, onClick = onPick)
+                    else Modifier.combinedClickable(onClickLabel = "Open the episode", onLongClickLabel = "What you can do with it", onLongClick = { held = true }) { go(Screen.EpisodePage(e.id)) },
+                )
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -388,7 +398,14 @@ object PodUi {
                 }
             }
             Spacer(Modifier.width(8.dp))
-            Box(
+            if (picked != null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                // A ring, filled yellow with a tick once picked.
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(if (picked) K.Accent else K.Panel)
+                        .border(2.dp, if (picked) K.Accent else K.Soft, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { if (picked) KueSettings.Icon(KueSettings.Icons.TICK, 18.dp, K.Page, 2.6f) }
+            } else Box(
                 Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Play") {
                     if (playingThis) Playing.toggle() else Playing.playEpisodes(list, list.indexOf(e).coerceAtLeast(0))
                 },
@@ -531,6 +548,11 @@ object PodUi {
         var filter by rememberSaveable { mutableStateOf(0) } // 0 all, 1 not played, 2 on phone
         var oldestFirst by rememberSaveable { mutableStateOf(false) }
         var more by remember { mutableStateOf(false) }
+        // Select (Kevin, 18 December 2026: "make all [episodes] in a podcast selectable, to mark as played or unplayed
+        // and to move to a playlist or Up next"): null when not picking, else the ids picked.
+        var picking by remember { mutableStateOf<Set<String>?>(null) }
+        var toPlaylist by remember { mutableStateOf(false) }
+        androidx.activity.compose.BackHandler(enabled = picking != null) { picking = null }
         // A show opened that isn't kept yet (from the directory): read now.
         LaunchedEffect(feed) {
             if (show == null) withContext(Dispatchers.IO) { runCatching { Podcasts.follow(feed) } }
@@ -567,6 +589,17 @@ object PodUi {
                 }
             }
         }
+        val chosen = picking
+        val pickedList = if (chosen == null) emptyList() else shown.filter { it.id in chosen }
+        if (toPlaylist && pickedList.isNotEmpty()) {
+            val ctx = LocalContext.current
+            ListUi.AddBox(
+                pickedList.size.toString() + if (pickedList.size == 1) " episode" else " episodes", pickedList.map { "pod:" + it.id },
+                onAdded = { name -> android.widget.Toast.makeText(ctx, "Added to " + name, android.widget.Toast.LENGTH_SHORT).show(); picking = null },
+                onClose = { toPlaylist = false },
+            )
+        }
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Box(Modifier.fillMaxWidth()) {
@@ -619,9 +652,65 @@ object PodUi {
                     item { Chip(if (oldestFirst) "Oldest first" else "Newest first") { oldestFirst = !oldestFirst } }
                 }
             }
+            // Select, then tap the episodes; Select all picks every one in the list showing (All, Not played or On phone).
+            if (shown.isNotEmpty()) item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (chosen == null) Chip("Select") { picking = emptySet() }
+                    else {
+                        val everyOne = shown.all { it.id in chosen }
+                        Chip(if (everyOne) "Select none" else "Select all", on = everyOne) { picking = if (everyOne) emptySet() else shown.map { it.id }.toSet() }
+                        Chip("Cancel") { picking = null }
+                        Ui.Words(pickedList.size.toString() + " picked", 14, K.Soft)
+                    }
+                }
+            }
             if (shown.isEmpty()) item { Ui.Words(if (all.isEmpty()) "Reading the show's episodes…" else "No episodes here.", 15, K.Soft) }
-            items(shown, key = { it.id }) { e -> EpisodeRow(e, showName = false, list = shown, go = go) }
-            item { Spacer(Modifier.height(20.dp)) }
+            items(shown, key = { it.id }) { e ->
+                EpisodeRow(
+                    e, showName = false, list = shown, go = go,
+                    picked = chosen?.let { e.id in it },
+                    onPick = { picking = chosen?.let { if (e.id in it) it - e.id else it + e.id } },
+                )
+            }
+            item { Spacer(Modifier.height(if (chosen != null) 150.dp else 20.dp)) }
+        }
+            // What to do with the ones picked, along the bottom while picking.
+            if (chosen != null) Column(
+                Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp)).background(K.Raised).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val ctx = LocalContext.current
+                val say = { words: String -> android.widget.Toast.makeText(ctx, words, android.widget.Toast.LENGTH_SHORT).show() }
+                val none = pickedList.isEmpty()
+                val n = pickedList.size
+                val them = n.toString() + if (n == 1) " episode" else " episodes"
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        Chip("Played", fill = true) {
+                            if (none) say("Tap the episodes to pick them first.")
+                            else { pickedList.forEach { if (!Podcasts.isPlayed(it.id)) Podcasts.setPlayed(it.id, true) }; say(them + " marked as played"); picking = null }
+                        }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        Chip("Unplayed", fill = true) {
+                            if (none) say("Tap the episodes to pick them first.")
+                            else { pickedList.forEach { if (Podcasts.isPlayed(it.id)) Podcasts.setPlayed(it.id, false) }; say(them + " marked as not played"); picking = null }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        Chip("Up next", fill = true) {
+                            if (none) say("Tap the episodes to pick them first.")
+                            else { Playing.addEpisodes(pickedList); pickedList.forEach { Podcasts.setAside(it.id) }; say(them + " added to Up next"); picking = null }
+                        }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        Chip("Playlist", fill = true) { if (none) say("Tap the episodes to pick them first.") else toPlaylist = true }
+                    }
+                }
+            }
         }
     }
 

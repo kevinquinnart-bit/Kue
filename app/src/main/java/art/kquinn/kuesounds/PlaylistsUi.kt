@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.18: a playlist holds podcast episodes as well as songs.
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,6 +51,12 @@ import kotlinx.coroutines.withContext
 
 /** The playlist screens: the Playlists tab, a playlist, and the box for adding songs to one. */
 object ListUi {
+    /** One in a playlist: a song or a podcast episode, and [at], its place in the playlist's own list. */
+    private class Entry(val at: Int, val id: String, val song: Track?, val episode: Podcasts.Episode?) {
+        val title: String get() = song?.title ?: episode?.title.orEmpty()
+        val below: String get() = song?.artist ?: episode?.let { Podcasts.showOf(it)?.title }.orEmpty()
+    }
+
     /** A playlist file being read in. */
     var busy by mutableStateOf(false)
 
@@ -351,7 +359,17 @@ object ListUi {
             return
         }
         val byId = remember(Scanner.data.tracks) { Scanner.data.tracks.associateBy { it.id } }
-        val songs = remember(p, byId) { p.ids.mapNotNull { byId[it] } }
+        // Songs and podcast episodes (Kevin, 18 December 2026: episodes put in a playlist from a show), each with its
+        // place in the playlist, so moving and taking out work on the right one when some are no longer here.
+        val entries = remember(p, byId, Podcasts.episodes) {
+            p.ids.mapIndexedNotNull { i, x ->
+                if (x.startsWith("pod:")) Podcasts.find(x.removePrefix("pod:"))?.let { Entry(i, x, null, it) } else byId[x]?.let { Entry(i, x, it, null) }
+            }
+        }
+        val songs = remember(entries) { entries.mapNotNull { it.song } }
+        val episodes = entries.size - songs.size
+        val counted = songs.size.toString() + (if (songs.size == 1) " song" else " songs") +
+            if (episodes > 0) " · " + episodes + (if (episodes == 1) " episode" else " episodes") else ""
         var renaming by remember { mutableStateOf<String?>(null) }
         var sure by remember { mutableStateOf(false) }
         var holding by remember { mutableStateOf(-1) }
@@ -373,14 +391,14 @@ object ListUi {
                 Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     handle()
                     val repeats = remember(p, byId) { Smart.withoutRepeats(p.ids, byId) }
-                    val has = songs.isNotEmpty()
+                    val has = entries.isNotEmpty()
                     Row(verticalAlignment = Alignment.Top) {
                     Ui.Words(p.name, 24, bold = true, lines = 2, modifier = Modifier.weight(1f).clickable { renaming = p.name })
-                    Ui.PageMenu(since, p.name, "The whole playlist · " + songs.size + (if (songs.size == 1) " song" else " songs"), cover = songs.firstNotNullOfOrNull { Scanner.coverOf(it) }) {
-                        if (has) Line("Shuffle", glyph = Glyph.SHUFFLE) { Playing.play(songs, 0, shuffled = true); go?.invoke(Screen.NowPlaying) }
+                    Ui.PageMenu(since, p.name, "The whole playlist · " + counted, cover = songs.firstNotNullOfOrNull { Scanner.coverOf(it) }) {
+                        if (has) Line("Shuffle", glyph = Glyph.SHUFFLE) { Playing.playIds(p.ids, 0, shuffled = true); go?.invoke(Screen.NowPlaying) }
                         Line("Rename", KueSettings.Icons.EDIT) { renaming = p.name }
                         // Keep this playlist on the phone; songs added later are saved too (Kevin, 26 November 2026).
-                        if (has) {
+                        if (songs.isNotEmpty()) {
                             val kept = id in Offline.keepLists
                             val onPhone = songs.count { it.id in Offline.saved }
                             Line(if (kept) "Kept on this device" else "Keep on this device", if (kept) KueSettings.Icons.TICK else KueSettings.Icons.PHONE, below = "$onPhone of ${songs.size} on this phone", lit = kept) { Offline.setKeepList(context, id, !kept) }
@@ -393,7 +411,7 @@ object ListUi {
                         Line("Delete the playlist", KueSettings.Icons.BIN) { sure = true }
                     }
                     }
-                    Ui.Words(songs.size.toString() + (if (songs.size == 1) " song" else " songs") + " · hold a song to move or remove it", 13, K.Soft, lines = 2)
+                    Ui.Words(counted + " · hold one to move or remove it", 13, K.Soft, lines = 2)
                     // Asked once more on the page before it goes.
                     if (sure) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Ui.Button("Yes, delete it", modifier = Modifier.weight(1f)) { Playlists.delete(id); back() }
@@ -406,19 +424,19 @@ object ListUi {
                     }
                 }
             }
-            itemsIndexed(songs, key = { i, t -> "$i:" + t.id }) { i, t ->
-                val on = t.id == Playing.currentId
+            itemsIndexed(entries, key = { i, en -> "$i:" + en.id }) { i, en ->
+                val on = en.id == Playing.currentId
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(12.dp)).nowMark(on)
-                        .combinedClickable(onClick = { Playing.play(songs, i); go?.invoke(Screen.NowPlaying) }, onLongClick = { holding = i }).padding(horizontal = 12.dp, vertical = 6.dp),
+                        .combinedClickable(onClick = { Playing.playIds(p.ids, en.at); go?.invoke(Screen.NowPlaying) }, onLongClick = { holding = i }).padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Ui.Words((i + 1).toString(), 15, if (on) K.Accent else K.Soft, modifier = Modifier.width(36.dp))
                     Column(Modifier.weight(1f)) {
-                        Ui.Words(t.title, 16, if (on) K.Accent else K.Ink, bold = on, name = true)
-                        Ui.Words(t.artist, 13, K.Soft)
+                        Ui.Words(en.title, 16, if (on) K.Accent else K.Ink, bold = on, name = en.song != null)
+                        Ui.Words(en.below, 13, K.Soft)
                     }
-                    Ui.RowPlay(t.id) { Playing.play(songs, i) }
+                    Ui.RowPlay(en.id) { Playing.playIds(p.ids, en.at) }
                 }
             }
             // Songs from your music that go with this playlist (Kevin, 26 November 2026: "suggested other songs"): the
@@ -460,11 +478,13 @@ object ListUi {
             val at = holding
             Dialog(onDismissRequest = { holding = -1 }) { Ui.Grab {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(K.Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Ui.Words(songs.getOrNull(at)?.title.orEmpty(), 18, bold = true, lines = 2)
-                    if (at > 0) Ui.Button("Move up", main = false, modifier = Modifier.fillMaxWidth()) { Playlists.move(id, at, at - 1); holding = at - 1 }
-                    if (at < songs.size - 1) Ui.Button("Move down", main = false, modifier = Modifier.fillMaxWidth()) { Playlists.move(id, at, at + 1); holding = at + 1 }
-                    if (at > 0) Ui.Button("Move to the top", main = false, modifier = Modifier.fillMaxWidth()) { Playlists.move(id, at, 0); holding = -1 }
-                    Ui.Button("Take out of this playlist", main = false, modifier = Modifier.fillMaxWidth()) { Playlists.removeAt(id, at); holding = -1 }
+                    // Moved and taken out by their places in the playlist itself (see entries).
+                    val placeOf = { n: Int -> entries.getOrNull(n)?.at ?: -1 }
+                    Ui.Words(entries.getOrNull(at)?.title.orEmpty(), 18, bold = true, lines = 2)
+                    if (at > 0) Ui.Button("Move up", main = false, modifier = Modifier.fillMaxWidth()) { Playlists.move(id, placeOf(at), placeOf(at - 1)); holding = at - 1 }
+                    if (at < entries.size - 1) Ui.Button("Move down", main = false, modifier = Modifier.fillMaxWidth()) { Playlists.move(id, placeOf(at), placeOf(at + 1)); holding = at + 1 }
+                    if (at > 0) Ui.Button("Move to the top", main = false, modifier = Modifier.fillMaxWidth()) { Playlists.move(id, placeOf(at), placeOf(0)); holding = -1 }
+                    Ui.Button("Take out of this playlist", main = false, modifier = Modifier.fillMaxWidth()) { Playlists.removeAt(id, placeOf(at)); holding = -1 }
                     Ui.Button("Done", modifier = Modifier.fillMaxWidth()) { holding = -1 }
                 }
             } }

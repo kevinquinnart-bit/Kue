@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.18: playIds, a playlist of songs and podcast episodes.
+
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
@@ -650,6 +652,47 @@ object Playing {
         c.prepare()
         c.play()
         return true
+    }
+
+    /**
+     * Plays a playlist that may hold podcast episodes as well as songs (Kevin, 18 December 2026: episodes put in a
+     * playlist from a show), from the one at [start], a place in [ids]. All songs: as [play]. Ones no longer here are
+     * left out; with no internet, so are the ones not kept on this device.
+     */
+    fun playIds(ids: List<String>, start: Int, shuffled: Boolean = false) {
+        val c = controller ?: return
+        val byId = Scanner.data.tracks.associateBy { it.id }
+        if (ids.none { it.startsWith("pod:") }) {
+            val tracks = ids.mapNotNull { byId[it] }
+            val chosen = ids.getOrNull(start)?.let { byId[it] }
+            return play(tracks, chosen?.let { tracks.indexOf(it) }?.takeIf { it >= 0 } ?: 0, shuffled)
+        }
+        var found = ids.mapIndexedNotNull { i, id ->
+            val one = if (id.startsWith("pod:")) Podcasts.find(id.removePrefix("pod:"))?.let { episodeItem(it) } else byId[id]?.let { item(it) }
+            one?.let { i to it }
+        }
+        if (!Net.online(appContext)) found = found.filter { it.second.localConfiguration?.uri?.scheme == "file" }
+        if (found.isEmpty()) {
+            problem = "No internet, and none of these are kept on this device."
+            return
+        }
+        val items = if (shuffled) found.map { it.second }.shuffled() else found.map { it.second }
+        val first = if (shuffled) 0 else found.indexOfFirst { it.first >= start }.coerceAtLeast(0)
+        if (relaxRepeat >= 0) { c.repeatMode = relaxRepeat; relaxRepeat = -1 }
+        c.shuffleModeEnabled = false
+        shuffle = false
+        addedIds.clear()
+        addedWaiting = 0
+        originalIds = items.map { it.mediaId }
+        // An episode starts where it was left, at the podcast speed; a song from its start, at its own speed.
+        val firstId = items[first].mediaId
+        val episode = firstId.startsWith("pod:")
+        val epId = firstId.removePrefix("pod:")
+        val at = if (episode && !Podcasts.isPlayed(epId)) Podcasts.position(epId) else 0L
+        c.setPlaybackSpeed(if (episode) Podcasts.speed() else 1f)
+        c.setMediaItems(items, first, at)
+        c.prepare()
+        c.play()
     }
 
     /** Everything lined up, from the one playing on, for keeping as a named queue (radio and sounds left out). */
