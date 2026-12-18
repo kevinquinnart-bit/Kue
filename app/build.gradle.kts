@@ -59,6 +59,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The notice checks run on a stand-in phone (Robolectric), which needs the app's own resources.
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -100,6 +103,8 @@ dependencies {
     // The phone's own step count, kept in the background with no account (the Recording API).
     implementation("com.google.android.gms:play-services-fitness:21.2.0")
     testImplementation("junit:junit:4.13.2")
+    // A stand-in phone, for the notice checks.
+    testImplementation("org.robolectric:robolectric:4.16")
 }
 
 // A failed check prints its own message in the build log, saying what was wrong.

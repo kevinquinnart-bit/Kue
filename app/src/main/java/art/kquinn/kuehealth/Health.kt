@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.3 (18 December 2026): the hours of each day, when the watch last shared, usual steps by now, a day's heart rate.
 // v0.2 (18 December 2026): steps settled between the watch and the phone (Steps.kt); one app's sleep a night, never two added.
 // v0.1 (13 December 2026): the first KueHealth.
 
@@ -14,6 +15,7 @@ import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -26,8 +28,12 @@ import java.time.Period
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** One day's steps and distance; [parts]: what each source counted; [phoneAdded]: steps only the phone caught. */
-data class Day(val date: LocalDate, val steps: Long, val metres: Double, val parts: Map<String, Long> = emptyMap(), val phoneAdded: Long = 0)
+/** One day's steps and distance; [parts]: what each source counted; [phoneAdded]: steps only the
+ * phone caught; [hours] and [by]: hour by hour and who counted (see [Settled]). */
+data class Day(val date: LocalDate, val steps: Long, val metres: Double, val parts: Map<String, Long> = emptyMap(), val phoneAdded: Long = 0, val hours: List<Long> = emptyList(), val by: List<By> = emptyList())
+
+/** A day's heart rate: the average for each hour that has one. */
+data class Beats(val low: Long?, val high: Long?, val resting: Long?, val hours: List<Pair<Int, Long>>)
 
 /** A stretch of a sleep session: [type] is Health Connect's stage number. */
 data class Stage(val type: Int, val start: Instant, val end: Instant)
@@ -59,6 +65,8 @@ data class Reading(
     val sleepFrom: Set<String>,
     val heartFrom: Set<String>,
     val at: Instant,
+    /** The watch's app (any app but this phone) and when its newest reading is from; null when none has shared this week. */
+    val watch: Pair<String, Instant>? = null,
 )
 
 /** The plain sums and words, so the checks can test them. */
@@ -114,6 +122,25 @@ object Sums {
     /** An average of the days that have any steps (a day the watch was off doesn't pull it down). */
     fun averageSteps(days: List<Day>): Long? = days.filter { it.steps > 0 }.takeIf { it.isNotEmpty() }?.let { l -> l.sumOf { it.steps } / l.size }
 
+    /** "1,200 more than", "about the same as"; null when there is nothing to set it against. */
+    fun against(n: Long, usual: Long): String? = when {
+        usual <= 0 -> null
+        kotlin.math.abs(n - usual) * 10 < usual -> "About the same as"
+        n > usual -> count(n - usual) + " more than"
+        else -> count(usual - n) + " fewer than"
+    }
+
+    /** Usual steps by this time of day, from the days before (three at least, or it says nothing). */
+    fun usualBy(before: List<Day>, time: LocalTime): Long? = before.filter { it.hours.size >= 24 }.takeIf { it.size >= 3 }
+        ?.map { d -> d.hours.take(time.hour).sum() + d.hours[time.hour] * time.minute / 60 }?.average()?.toLong()
+
+    /** When something was last seen: "since 9:40 pm" today, "since Sunday" before that. */
+    fun since(at: Instant, now: Instant, zone: ZoneId): String {
+        val d = at.atZone(zone).toLocalDate()
+        val today = now.atZone(zone).toLocalDate()
+        return if (d == today) time(at, zone) else if (d == today.minusDays(1)) "yesterday at " + time(at, zone) else d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.UK)
+    }
+
     fun averageSleep(nights: List<Night>): Long? = nights.filter { it.asleep > 0 }.takeIf { it.isNotEmpty() }?.let { l -> l.sumOf { it.asleep } / l.size }
 }
 
@@ -168,6 +195,14 @@ object Health {
         if (!on) { phone = ""; PhoneSteps.stop(app) }
     }
 
+    /** True once a day: the day's goal has just been reached, so it is marked with a burst of confetti. */
+    fun cheer(): Boolean {
+        val day = LocalDate.now().toString()
+        if (prefs().getString("cheered", "") == day) return false
+        prefs().edit().putString("cheered", day).apply()
+        return true
+    }
+
     /** True the first time only: the phone's question is put once by itself, and after that only when pressed. */
     fun firstAsk(): Boolean = !prefs().getBoolean("askedPhone", false).also { prefs().edit().putBoolean("askedPhone", true).apply() }
 
@@ -199,11 +234,12 @@ object Health {
     }
 
     /** The week's days settled between every app that shares steps and the phone itself. Null when the steps can't be read. */
-    private suspend fun settled(context: Context, client: HealthConnectClient, week: List<LocalDate>, plain: Map<LocalDate, Day>, zone: ZoneId, now: Instant): List<Day>? {
+    private suspend fun settled(context: Context, client: HealthConnectClient, week: List<LocalDate>, plain: Map<LocalDate, Day>, zone: ZoneId, now: Instant, seen: MutableMap<String, Instant>): List<Day>? {
         val from = week.first().atStartOfDay(zone).toInstant()
         val range = TimeRangeFilter.between(from, week.last().plusDays(1).atStartOfDay(zone).toInstant())
         val shared = runCatching { everything<StepsRecord>(client, range) }.onFailure { Report.note("steps one by one: " + it.message) }.getOrNull() ?: return null
         val pieces = shared.map { r -> r.metadata.dataOrigin.packageName.let { Piece(if (Consensus.isPhone(it)) Consensus.PHONE else it, r.startTime, r.endTime, r.count) } }.toMutableList()
+        for (p in pieces) if (p.source != Consensus.PHONE) seen.merge(p.source, minOf(p.end, now)) { a, b -> maxOf(a, b) }
         val own = PhoneSteps.read(context, from, now)
         own?.let { pieces += it }
         phone = when {
@@ -222,7 +258,7 @@ object Health {
         val stride = walked.sumOf { (_, s) -> s.parts[name] ?: 0 }.takeIf { it > 0 }?.let { n -> walked.sumOf { (d, _) -> metres[d] ?: 0.0 } / n }
         return days.map { (d, s) ->
             val m = if (name == null) plain[d]?.metres ?: 0.0 else Consensus.metres(s.total, s.parts[name] ?: 0, metres[d] ?: 0.0, stride)
-            Day(d, s.total, m, s.parts, s.phoneAdded)
+            Day(d, s.total, m, s.parts, s.phoneAdded, s.hours, s.by)
         }
     }
 
@@ -247,13 +283,15 @@ object Health {
             g.startTime.toLocalDate() to Day(g.startTime.toLocalDate(), g.result[StepsRecord.COUNT_TOTAL] ?: 0L, g.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0)
         }
         val week = (0L..6L).map { weekStart.plusDays(it) }
-        val both = if (together) settled(context, client, week, byDay, zone, now) else null
+        val seen = HashMap<String, Instant>()
+        val both = if (together) settled(context, client, week, byDay, zone, now, seen) else null
         if (both != null) stepsFrom = both.flatMap { it.parts.keys }.toSet()
         val days = both ?: week.map { byDay[it] ?: Day(it, 0, 0.0) }
 
         val sessions = runCatching {
             client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, TimeRangeFilter.between(weekStart.minusDays(1).atStartOfDay(zone).toInstant(), now))).records
         }.onFailure { Report.note("sleep: " + it.message) }.getOrDefault(emptyList())
+        for (s in sessions) seen.merge(s.metadata.dataOrigin.packageName, minOf(s.endTime, now)) { a, b -> maxOf(a, b) }
         val sleepFrom = sessions.map { it.metadata.dataOrigin.packageName }.toSet()
         val nights = Sums.nights(sessions.map { s -> Session(s.startTime, s.endTime, s.stages.map { Stage(it.stage, it.startTime, it.endTime) }, s.metadata.dataOrigin.packageName) }, zone)
 
@@ -261,17 +299,37 @@ object Health {
         val heartSums = runCatching {
             client.aggregate(AggregateRequest(setOf(HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MAX, RestingHeartRateRecord.BPM_AVG), dayRange))
         }.onFailure { Report.note("heart: " + it.message) }.getOrNull()
-        val latest = runCatching {
-            client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(now.minus(Duration.ofDays(1)), now), ascendingOrder = false, pageSize = 1)).records.firstOrNull()
+        val newest = runCatching {
+            client.readRecords(ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(weekStart.atStartOfDay(zone).toInstant(), now), ascendingOrder = false, pageSize = 1)).records.firstOrNull()
         }.getOrNull()
-        val heartFrom = heartSums?.dataOrigins?.map { it.packageName }?.toSet().orEmpty() + listOfNotNull(latest?.metadata?.dataOrigin?.packageName)
+        newest?.let { seen.merge(it.metadata.dataOrigin.packageName, minOf(it.endTime, now)) { a, b -> maxOf(a, b) } }
+        // Shown as the latest only when it is from the last day.
+        val latest = newest?.takeIf { it.endTime > now.minus(Duration.ofDays(1)) }
+        val heartFrom = heartSums?.dataOrigins?.map { it.packageName }?.toSet().orEmpty() + listOfNotNull(newest?.metadata?.dataOrigin?.packageName)
         val heart = Heart(
             heartSums?.get(HeartRateRecord.BPM_MIN), heartSums?.get(HeartRateRecord.BPM_AVG), heartSums?.get(HeartRateRecord.BPM_MAX),
             heartSums?.get(RestingHeartRateRecord.BPM_AVG),
             latest?.samples?.maxByOrNull { it.time }?.let { it.beatsPerMinute to it.time },
         )
         Report.note("read: steps from " + stepsFrom + ", sleep from " + sleepFrom + ", heart from " + heartFrom)
-        return Reading(days, nights, heart, stepsFrom, sleepFrom, heartFrom, now)
+        val watch = seen.filterKeys { !Consensus.isPhone(it) }.maxByOrNull { it.value }?.toPair()
+        return Reading(days, nights, heart, stepsFrom, sleepFrom, heartFrom, now, watch)
+    }
+
+    /** A day's heart rate, an average for each hour. Empty when there is none. */
+    suspend fun beats(context: Context, date: LocalDate): Beats {
+        val none = Beats(null, null, null, emptyList())
+        if (available(context) != HealthConnectClient.SDK_AVAILABLE) return none
+        val zone = ZoneId.systemDefault()
+        val from = date.atStartOfDay(zone).toInstant()
+        val range = TimeRangeFilter.between(from, date.plusDays(1).atStartOfDay(zone).toInstant())
+        return runCatching {
+            val client = HealthConnectClient.getOrCreate(context)
+            val day = client.aggregate(AggregateRequest(setOf(HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX, RestingHeartRateRecord.BPM_AVG), range))
+            val hours = client.aggregateGroupByDuration(AggregateGroupByDurationRequest(setOf(HeartRateRecord.BPM_AVG), range, Duration.ofHours(1)))
+                .mapNotNull { g -> g.result[HeartRateRecord.BPM_AVG]?.let { g.startTime.atZone(zone).hour to it } }.distinctBy { it.first }.sortedBy { it.first }
+            Beats(day[HeartRateRecord.BPM_MIN], day[HeartRateRecord.BPM_MAX], day[RestingHeartRateRecord.BPM_AVG], hours)
+        }.onFailure { Report.note("heart for a day: " + it.message) }.getOrDefault(none)
     }
 
     /** An app's name from its package ("com.veryfit2hr.second" to "VeryFit"). */
@@ -279,6 +337,12 @@ object Health {
         val pm = context.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)
+
+    /** Opens the watch's own app, which is when most of them fetch from the watch and share. */
+    fun openWatchApp(context: Context, pkg: String) {
+        val go = context.packageManager.getLaunchIntentForPackage(pkg)?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (go == null || runCatching { context.startActivity(go) }.isFailure) told = "Couldn't open " + appName(context, pkg) + "."
+    }
 
     /** Health Connect's own settings, to see and change which apps share what. */
     fun openSettings(context: Context) {

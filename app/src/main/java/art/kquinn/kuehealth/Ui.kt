@@ -1,7 +1,18 @@
 package art.kquinn.kuehealth
 
+// v0.3 (18 December 2026): the day page, and pages that glide up over the front page and back down.
 // v0.1 (13 December 2026): the first KueHealth. No box buttons on a phone (Kevin, 12 December 2026).
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.draggable
 import androidx.activity.compose.BackHandler
@@ -182,6 +193,7 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
 sealed class Screen {
     data object Today : Screen()
     data object Settings : Screen()
+    data class Day(val date: java.time.LocalDate, val part: Part) : Screen()
 }
 
 object Ui {
@@ -199,10 +211,35 @@ object Ui {
             Box(Modifier.fillMaxSize().background(K.Page)) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Box(Modifier.weight(1f)) {
-                        when (screen) {
-                            Screen.Today -> TodayPage.Show(onSettings = { screen = Screen.Settings })
-                            Screen.Settings -> SettingsPage.Show(onBack = { screen = Screen.Today })
+                        // The front page stays where it was; the others glide up over it (library no. 45).
+                        TodayPage.Show(onSettings = { screen = Screen.Settings }, onDay = { d, p -> screen = Screen.Day(d, p) })
+                        val still = Motion.still()
+                        AnimatedContent(
+                            screen, contentKey = { it::class }, label = "page",
+                            transitionSpec = {
+                                when {
+                                    still -> EnterTransition.None togetherWith ExitTransition.None
+                                    targetState == Screen.Today -> EnterTransition.None togetherWith (slideOutVertically(tween(300, easing = Motion.glide)) { it } + fadeOut(tween(300)))
+                                    else -> (slideInVertically(tween(450, easing = Motion.glide)) { it } + fadeIn(tween(200))) togetherWith ExitTransition.None
+                                }.using(null)
+                            },
+                        ) { s ->
+                            val home = { screen = Screen.Today }
+                            if (s == Screen.Today) Box(Modifier.fillMaxSize())
+                            // Taps stop at the page on top.
+                            else Box(Modifier.fillMaxSize().background(K.Page).pointerInput(Unit) {}) {
+                                when (s) {
+                                    Screen.Settings -> SettingsPage.Show(onBack = home)
+                                    is Screen.Day -> Health.reading?.let { r -> DayPage.Show(r, s.date, s.part, onMove = { d, p -> screen = Screen.Day(d, p) }, onBack = home) }
+                                    Screen.Today -> {}
+                                }
+                            }
                         }
+                        // The day's goal, the moment it is reached: one short burst, once a day (library no. 56).
+                        var cheering by remember { mutableStateOf(false) }
+                        val steps = Health.reading?.days?.lastOrNull()?.steps ?: 0L
+                        LaunchedEffect(steps >= Health.stepGoal) { if (steps > 0 && steps >= Health.stepGoal && Health.cheer()) cheering = true }
+                        if (cheering) Motion.Confetti { cheering = false }
                     }
                     if (Health.told.isNotEmpty()) {
                         Box(Modifier.fillMaxWidth().background(K.Raised).padding(horizontal = 20.dp, vertical = 10.dp)) { Words(Health.told, 14) }

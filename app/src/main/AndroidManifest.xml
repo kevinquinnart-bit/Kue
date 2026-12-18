@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- v0.2 (18 December 2026): the phone's own steps. v0.1 (13 December 2026): the first KueHealth. -->
+    <!-- v0.3 (18 December 2026): the watch's app can be named and opened; steps for KuePhone's card. v0.2 (18 December 2026): the phone's own steps. v0.1 (13 December 2026): the first KueHealth. -->
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -38,6 +38,12 @@
         <package android:name="art.kquinn.kuego" />
         <!-- Health Connect itself (built into Android 14 on; an app before that). -->
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- The apps that share with Health Connect (they all answer this), to name them and open the watch's own. -->
+        <intent><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+            <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+        </intent>
     </queries>
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -87,6 +93,13 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- This phone's own steps, for KuePhone's card. Only apps signed with the Kue key are answered (StepsProvider). -->
+        <provider
+            android:name=".StepsProvider"
+            android:authorities="${applicationId}.steps"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
 
         <!-- Hands a downloaded newer KueHealth to the installer. -->
         <provider
