@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuehealth.WomenTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-18T12:43:34.967Z" hostname="runnervmee2he" time="7.444">
+  <properties/>
+  <testcase name="keptCopiedAndLeftOutOfTheSummary" classname="art.kquinn.kuehealth.WomenTest" time="5.807"/>
+  <testcase name="startingAndFinishing" classname="art.kquinn.kuehealth.WomenTest" time="0.109"/>
+  <testcase name="cyclesAreCountedFirstDayToFirstDay" classname="art.kquinn.kuehealth.WomenTest" time="0.092"/>
+  <testcase name="onePeriodGoesByTwentyEightDaysAndSaysSo" classname="art.kquinn.kuehealth.WomenTest" time="0.093"/>
+  <testcase name="theReminderIsTwoDaysBeforeAndCanBeOff" classname="art.kquinn.kuehealth.WomenTest" time="0.089"/>
+  <testcase name="onlyUnusualCyclesAreMentioned" classname="art.kquinn.kuehealth.WomenTest" time="0.066"/>
+  <testcase name="unitsSuitTheCountryAndGoBothWays" classname="art.kquinn.kuehealth.WomenTest" time="0.128"/>
+  <testcase name="bleedingAfterAYearIsAlwaysMentioned" classname="art.kquinn.kuehealth.WomenTest" time="0.065"/>
+  <testcase name="ovulationOnlyFromRegularCycles" classname="art.kquinn.kuehealth.WomenTest" time="0.086"/>
+  <testcase name="sharedPeriodsJoinWithoutDoubling" classname="art.kquinn.kuehealth.WomenTest" time="0.088"/>
+  <testcase name="pregnancyIsCountedFromTheLastPeriod" classname="art.kquinn.kuehealth.WomenTest" time="0.122"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
