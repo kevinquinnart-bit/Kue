@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuehealth.SumsTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-18T08:37:42.014Z" hostname="runnervmee2he" time="0.139">
+  <properties/>
+  <testcase name="aNightWithStages" classname="art.kquinn.kuehealth.SumsTest" time="0.082"/>
+  <testcase name="words" classname="art.kquinn.kuehealth.SumsTest" time="0.032"/>
+  <testcase name="averagesLeaveOutEmptyDays" classname="art.kquinn.kuehealth.SumsTest" time="0.008"/>
+  <testcase name="nightsByTheMorningTheyEnd" classname="art.kquinn.kuehealth.SumsTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
