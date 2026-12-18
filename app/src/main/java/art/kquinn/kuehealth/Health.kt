@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.5 (18 December 2026): periods from other apps, when asked for; miles.
 // v0.4 (18 December 2026): the month behind the Readings tab, and more kinds of reading (Measures.kt).
 // v0.3 (18 December 2026): the hours of each day, when the watch last shared, usual steps by now, a day's heart rate.
 // v0.2 (18 December 2026): steps settled between the watch and the phone (Steps.kt); one app's sleep a night, never two added.
@@ -109,8 +110,8 @@ object Sums {
     /** "6,214". */
     fun count(n: Long): String = "%,d".format(n)
 
-    /** "4.2 km" (one place) or "850 m". */
-    fun distance(metres: Double): String = if (metres < 1000) metres.toInt().toString() + " m" else "%.1f km".format(metres / 1000)
+    /** "4.2 km" or "850 m", or in miles (Units.kt). */
+    fun distance(metres: Double): String = Units.distance(metres)
 
     private val clock = DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.UK)
 
@@ -164,6 +165,10 @@ object Health {
         HealthPermission.getReadPermission(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class),
         HealthPermission.getReadPermission(androidx.health.connect.client.records.Vo2MaxRecord::class),
     )
+
+    /** Periods another app keeps. Never asked for with the rest: only from the Women's health page. */
+    val PERIODS = HealthPermission.getReadPermission(androidx.health.connect.client.records.MenstruationPeriodRecord::class)
+    var periodsAllowed by mutableStateOf(false)
 
     var reading by mutableStateOf<Reading?>(null)
     var month by mutableStateOf<Month?>(null)
@@ -234,6 +239,8 @@ object Health {
         val client = HealthConnectClient.getOrCreate(context)
         val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
         notAllowed = wanted.count { it !in granted }
+        periodsAllowed = PERIODS in granted
+        if (periodsAllowed && Mine.women) runCatching { periods(client) }.onFailure { Report.note("periods: " + it.message?.take(120)) }
         if (granted.none { it in wanted }) { state = "ask"; return }
         state = "ok"
         runCatching { reading = read(context, client) }.onFailure { Report.note("Health Connect read failed: " + it.message); told = "Couldn't read Health Connect just now." }
@@ -246,6 +253,24 @@ object Health {
                 if (Mine.kept.ages[day] != years) Mine.change { k -> k.copy(ages = (k.ages + (day to years)).toSortedMap().entries.toList().takeLast(400).associate { it.key to it.value }) }
             }
         }.onFailure { Report.note("month: " + it.message) }
+    }
+
+    /** Periods shared in the last month, kept here so cycles build up over time. */
+    private suspend fun periods(client: HealthConnectClient) {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val range = TimeRangeFilter.between(today.minusDays(29).atStartOfDay(zone).toInstant(), Instant.now())
+        fun day(t: Instant) = t.atZone(zone).toLocalDate()
+        val whole = everything<androidx.health.connect.client.records.MenstruationPeriodRecord>(client, range).map { r ->
+            // An end at midnight means the day before.
+            Period("shared|" + day(r.startTime), day(r.startTime).toString(), maxOf(day(r.startTime), day(r.endTime.minusSeconds(1))).toString(), r.metadata.dataOrigin.packageName)
+        }
+        val days = everything<androidx.health.connect.client.records.MenstruationFlowRecord>(client, range)
+        // Health Connect's light, medium and heavy are 1 to 3; here spotting is 1.
+        val flows = days.groupBy { day(it.time).toString() }.mapValues { (_, l) -> l.maxOf { if (it.flow in 1..3) it.flow + 1 else 0 } }
+        val all = whole.ifEmpty { Cycle.fromFlows(flows, days.firstOrNull()?.metadata?.dataOrigin?.packageName ?: "") }
+        val new = Cycle.merge(Mine.kept.women, all, flows, today)
+        if (new != Mine.kept.women) Mine.change { it.copy(women = Cycle.merge(it.women, all, flows, today)) }
     }
 
     /** Every record of one kind since [range] began, however many pages it takes. */

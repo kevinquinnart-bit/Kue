@@ -96,7 +96,7 @@ object TodayPage {
             LaunchedEffect(tab, Health.notAllowed > 0) { if (tab == 1 && Health.state == "ok" && Health.notAllowed > 0 && Health.firstMore()) ask.launch(Health.wanted) }
             val (shown, moving) = Motion.swapping(tab)
             Box(moving.fillMaxSize()) {
-                // Readings can be typed in and the record is Kevin's own, so both work without Health Connect.
+                // Readings can be typed in and the record is the person's own, so both work without Health Connect.
                 if (shown == 2) RecordTab.Show(onGo)
                 else if (shown == 1) ReadingsTab.Show({ ask.launch(Health.wanted) }, onGo)
                 else when (Health.state) {

@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v2 (18 December 2026): units to suit the person (Units.kt), words for pregnancy, women's health in the doctor's summary.
 // v1 (18 December 2026): every reading the watch's app covers (Kevin, with its screens: "make sure everything is included
 // in our own app"), from whichever app shares it, or typed in.
 
@@ -56,9 +57,14 @@ object Readings {
     fun shown(m: Measure, p: Point): String = when (m) {
         Measure.PRESSURE -> Records.number(Math.rint(p.a)) + "/" + Records.number(Math.rint(p.b))
         Measure.MOOD -> MOODS.getOrElse(Math.round(p.a).toInt() - 1) { "" }
-        Measure.WEIGHT, Measure.SUGAR, Measure.FITNESS -> Records.number(Math.round(p.a * 10) / 10.0)
+        Measure.WEIGHT -> Units.weightWords(p.a).let { if (Units.weight == "st") it else it.substringBefore(" ") }
+        Measure.SUGAR -> Units.sugarWords(p.a)
+        Measure.FITNESS -> Records.number(Math.round(p.a * 10) / 10.0)
         else -> Sums.count(Math.round(p.a))
     }
+
+    /** The unit shown beside it. Stones and pounds carry their own. */
+    fun unit(m: Measure): String = when (m) { Measure.WEIGHT -> if (Units.weight == "st") "" else Units.weight; Measure.SUGAR -> Units.sugarUnit; else -> m.unit }
 
     /** What was shared and what was typed in, oldest first. Daily ones are added up to one for each day. */
     fun all(m: Measure, month: Month?, entries: List<Entry>, zone: ZoneId): List<Point> {
@@ -69,19 +75,22 @@ object Readings {
     }
 
     /** Blood pressure beside the NHS's home figures; null when there is nothing to say. */
-    fun pressure(upper: Double, lower: Double): String? = when {
-        upper >= 180 || lower >= 120 -> "Very high. Rest five minutes and check again. If it's still 180/120 or more, get help from NHS 111 today. Chest pain, trouble breathing, weakness or trouble speaking: call 999."
-        upper >= 135 || lower >= 85 -> "At or over 135/85, which the NHS counts as high at home. One reading doesn't settle it: check again over a few days and tell your GP or pharmacist."
+    fun pressure(upper: Double, lower: Double, pregnant: Boolean = false): String? = when {
+        // High blood pressure in pregnancy can't wait a few days.
+        pregnant && (upper >= 135 || lower >= 85) -> "High for pregnancy. Call your midwife or maternity unit now, even if you feel well. A severe headache, blurred vision, chest pain or trouble breathing: call " + (if (Units.uk) "999." else "your emergency number.")
+        upper >= 180 || lower >= 120 -> "Very high. Rest five minutes and check again. If it's still 180/120 or more, get " + (if (Units.uk) "help from NHS 111 today" else "medical help today") + ". Chest pain, trouble breathing, weakness or trouble speaking: call " + (if (Units.uk) "999." else "your emergency number.")
+        upper >= 135 || lower >= 85 -> "At or over 135/85, which the NHS counts as high at home. One reading doesn't settle it: check again over a few days and tell your doctor or pharmacist."
         else -> null
     }
 
     /** Whether a typed reading can be right; otherwise what to say. */
     fun wrong(m: Measure, a: Double?, b: Double?): String? = when {
+        a == null && m == Measure.WEIGHT -> Units.weightLike
         a == null || (m == Measure.PRESSURE && b == null) -> "That isn't a number."
         m == Measure.PRESSURE && (a !in 60.0..260.0 || b!! !in 30.0..160.0 || b >= a) -> "Put the higher number first, like 128 and 82."
         m == Measure.OXYGEN && a !in 50.0..100.0 -> "Blood oxygen is a percentage, like 97."
-        m == Measure.SUGAR && a !in 0.5..50.0 -> "Use mmol/L, like 5.4."
-        m == Measure.WEIGHT && a !in 25.0..350.0 -> "Use kilograms, like 78.5."
+        m == Measure.SUGAR && a !in 0.5..50.0 -> Units.sugarLike
+        m == Measure.WEIGHT && a !in 25.0..350.0 -> Units.weightLike
         m == Measure.WATER && a !in 1.0..5000.0 -> "Use millilitres, like 250."
         else -> null
     }
@@ -146,14 +155,15 @@ object Readings {
 
     /** Body age from the month, or null: no birthday, or too little to go on. */
     fun bodyAge(k: Kept, month: Month?, zone: ZoneId): Aged? {
+        if (k.women.pregnant) return null
         val today = LocalDate.now(zone)
         val age = BodyAge.ageOn(k.born, today) ?: return null
         if (month == null) return null
         return BodyAge.work(age, month.days.filter { it.date < today }, month.nights, all(Measure.RESTING, month, emptyList(), zone).takeLast(7).takeIf { it.isNotEmpty() }?.map { it.a }?.average(), zone)
     }
 
-    /** Everything a GP might ask for, as plain words to send or print. */
-    fun doctor(k: Kept, month: Month?, zone: ZoneId): String {
+    /** Everything a doctor might ask for, as plain words to send or print. */
+    fun doctor(k: Kept, month: Month?, zone: ZoneId, women: Boolean = true): String {
         val today = LocalDate.now(zone)
         val out = StringBuilder("Health summary, " + Records.date(today.toString()) + "\n")
         fun head(t: String) { out.append("\n").append(t).append("\n") }
@@ -167,13 +177,14 @@ object Readings {
             val l = all(m, month, k.entries, zone).filter { it.at >= today.minusDays(30).atStartOfDay(zone).toInstant().toEpochMilli() }
             if (l.isEmpty()) continue
             val mean = Point(0, l.map { it.a }.average(), l.map { it.b }.average())
-            val unit = if (m.unit.isEmpty() || m.unit == "%") m.unit else " " + m.unit
+            val unit = unit(m).let { if (it.isEmpty() || it == "%") it else " $it" }
             bits += when (m) {
                 Measure.WEIGHT -> m.word + ": " + shown(m, l.last()) + unit + " on " + Records.date(Instant.ofEpochMilli(l.last().at).atZone(zone).toLocalDate().toString())
                 else -> m.word + ": " + shown(m, mean) + unit + " on average, from " + l.size + if (l.size == 1) " reading" else " readings"
             }
         }
         if (bits.isNotEmpty()) { head("The last 30 days"); for (b in bits) out.append("- $b\n") }
+        if (women) Cycle.summary(k.women, today).let { l -> if (l.isNotEmpty()) { head("Women's health"); for (b in l) out.append("- $b\n") } }
         if (k.results.isNotEmpty()) {
             head("Latest test results")
             for (l in Records.byTest(k.results)) l.first().let { r -> out.append("- " + r.name + ": " + Records.number(r.value) + (if (r.unit.isEmpty()) "" else " " + r.unit) + (if (r.day.isEmpty()) "" else ", " + Records.date(r.day)) + (if (Records.range(r).isEmpty()) "" else " (range " + Records.range(r) + ", " + Records.against(r).lowercase() + ")") + "\n") }

@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v2 (18 December 2026): women's health can be left out of the summary; appointments for it.
 // v1 (18 December 2026): the Record tab: appointments, medicines, test results, and a summary for the doctor.
 
 import android.content.Intent
@@ -120,7 +121,7 @@ object VisitPage {
         var said by rememberSaveable { mutableStateOf("") }
         Form(if (old == null) "Add an appointment" else "Appointment", onBack) {
             Fields.Field("What it's for", what, "Blood test") { what = it.take(80) }
-            if (old == null) Fields.Chips(listOf("GP", "Dentist", "Optician", "Blood test", "Hospital", "Hearing"), what) { what = it }
+            if (old == null) Fields.Chips(listOf("GP", "Dentist", "Optician", "Blood test", "Hospital", "Hearing") + (if (Mine.women) listOf("Smear test", "Mammogram", "Midwife", "Baby scan") else emptyList()), what) { what = it }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Fields.Pick("Day", if (day.isEmpty()) "Choose" else Records.date(day), HealthIcons.CAL, Modifier.weight(1f)) { Fields.pickDate(context, day) { day = it } }
                 Fields.Pick("Time", Records.time(time), HealthIcons.CLOCK, Modifier.weight(1f)) { Fields.pickTime(context, time) { time = it } }
@@ -299,12 +300,14 @@ object TestPage {
     }
 }
 
-/** The summary for a GP, sent only where Kevin sends it. */
+/** The summary for a doctor, sent only where the person sends it. */
 object DoctorPage {
     @Composable
     fun Show(onBack: () -> Unit) {
         val context = LocalContext.current
-        val text = remember(Mine.kept, Health.month) { Readings.doctor(Mine.kept, Health.month, ZoneId.systemDefault()) }
+        var women by rememberSaveable { mutableStateOf(true) }
+        val has = Mine.women && Cycle.summary(Mine.kept.women, LocalDate.now()).isNotEmpty()
+        val text = remember(Mine.kept, Health.month, women && has) { Readings.doctor(Mine.kept, Health.month, ZoneId.systemDefault(), women && has) }
         Form("For the doctor", onBack) {
             Words("Read it through first. It goes nowhere unless you share it.", 14, K.Soft)
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -316,6 +319,7 @@ object DoctorPage {
                     Health.told = "Copied."
                 }
             }
+            if (has) KueSettings.Toggle("Include women's health", "Turn it off if someone else will read this.", women, K.look) { women = it }
             Box(Modifier.fillMaxWidth()) { Words(text, 14) }
         }
     }
