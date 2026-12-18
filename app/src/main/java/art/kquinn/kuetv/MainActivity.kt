@@ -4770,7 +4770,7 @@ private fun Pane.SearchPane(
                 fun hit(into: LinkedHashMap<String, SearchHit>, name: String, year: String, info: InfoCard): SearchHit {
                     val t = StreamingSearch.titleKey(name)
                     // Matched on the year the row has now, not the one it started with: a row that started with no year
-                    // and took 1952 from one catalogue no longer takes in another film of that name from 2022 (Kevin,
+                    // and took 1952 from one catalogue no longer takes in another film of that name from 1958 (Kevin,
                     // 18 December 2026: The Quiet Man offered "The catalogues" twice, one of them a different film).
                     val k = "$t|$year".takeIf { it in into }
                         ?: into.entries.firstOrNull { (key, h) -> key.substringBeforeLast('|') == t && (year.isBlank() || h.year.isBlank() || h.year == year) }?.key
@@ -4782,7 +4782,7 @@ private fun Pane.SearchPane(
                     val favKey = Favourites.key(film, login)
                     val h = hit(filmHits, film.name, if (film.year > 0) film.year.toString() else "", InfoCard(film.name, film.poster, state.filmAbout[film.id] ?: About()))
                     // The add-ons are asked for the film of the row's year, when it has one: by name alone, "The Quiet Man"
-                    // was taken for a 2022 film of that name, and the add-ons found nothing for it.
+                    // was taken for a 1958 film of that name (tt13857546), and the add-ons found nothing for it.
                     val play = {
                         val asked = if (h.year.isNotBlank() && !Regex("\\(\\d{4}\\)").containsMatchIn(film.name)) film.name + " (" + h.year + ")" else film.name
                         onPlay(listOf(Playable(film.name, film.url, find = finder("movie", asked, null, null), poster = film.poster)), 0, false, key)
