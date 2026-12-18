@@ -1799,6 +1799,9 @@ private class BrowseState(saved: Map<String, String> = emptyMap()) {
 
     /** A film page opened from Search: Back on it goes back to Search. */
     var backToSearch = false
+
+    /** Coming back to Search from something opened from it: its words stay. Any other way in, the box starts empty. */
+    var keepSearch = false
     // Watched by the screen, so the panel under the small TV fills in when a film's details arrive.
     val filmAbout = androidx.compose.runtime.mutableStateMapOf<String, About>()
     val episodeList = LazyListState()
@@ -3753,13 +3756,13 @@ private fun closeFilmPage(state: BrowseState) {
         state.openFilm = film
         state.openFilmCat = cat
         state.beforeSheetFilm = null
-        state.beforeSheetSection?.let { state.section = it }
+        state.beforeSheetSection?.let { if (it == Section.SEARCH) state.keepSearch = true; state.section = it }
         state.beforeSheetSection = null
         return
     }
     state.openFilm = null
     state.openFilmCat = null
-    if (state.backToSearch) { state.backToSearch = false; state.section = Section.SEARCH }
+    if (state.backToSearch) { state.backToSearch = false; state.keepSearch = true; state.section = Section.SEARCH }
 }
 
 /**
@@ -4707,6 +4710,13 @@ private fun Pane.SearchPane(
     menu?.let { (title, options) -> OptionsBox(title, options) { menu = null } }
     // Leaving Search: nothing of it stays at the side.
     DisposableEffect(Unit) { onDispose { state.searchInfo = null; state.searchKind = SEARCH_ALL } }
+    // A finished search doesn't wait in the box for the next one (Kevin, 18 December 2026: "When it's completed a search
+    // the box should clear for the next one"); it is kept in Recent searches. Coming back from a film or a person opened
+    // from the results keeps them.
+    LaunchedEffect(Unit) {
+        if (!state.keepSearch && state.query.isNotEmpty()) state.query = ""
+        state.keepSearch = false
+    }
     val kind = state.searchKind
     // The words as someone in films, asked of Wikidata once typing stops. Only who they are is waited for here (two
     // quick look-ups); their films are found on their own sheet. Before, the films were found first, one list after
