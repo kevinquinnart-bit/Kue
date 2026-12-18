@@ -118,6 +118,7 @@ class TimedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // Written to the report even with KueTV's screens closed (lines from here were lost before).
         if (Report.file == null) Report.keepIn(java.io.File(context.filesDir, "report.txt"))
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) Report.note("Home", "the TV started up (Android's start-up message); Home button watcher " + (if (HomeGuard.running != null) "running" else "not running yet"))
         if (intent.action == START) TimedService.start(context.applicationContext, intent.getIntExtra("id", 0))
         else {
             TimedStore.arm(context)

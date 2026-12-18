@@ -202,8 +202,15 @@ class HomeGuard : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    // When the TV stops the watcher, and how: so the report shows it, not just its absence.
+    override fun onUnbind(intent: Intent?): Boolean {
+        Report.note("Home", "Home button watcher stopped by the TV")
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
         // The TV keeps answering the phone while KueTV is running (TvRemote is also started when KueTV opens).
+        Report.note("Home", "Home button watcher closed")
         stop()
         main.removeCallbacks(uncover)
         main.removeCallbacks(wakeSteps)

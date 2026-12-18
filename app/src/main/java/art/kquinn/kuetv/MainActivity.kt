@@ -165,7 +165,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (Report.file == null) Report.keepIn(java.io.File(filesDir, "report.txt"))
         PhoneSetup.app = applicationContext
-        Report.note("App", "opened, version " + BuildConfig.VERSION_NAME)
+        // How long the TV has been on tells a TV that restarted when switched on from one that only woke up.
+        Report.note("App", "opened, version " + BuildConfig.VERSION_NAME + "; the TV has been on for " + android.os.SystemClock.elapsedRealtime() / 60_000 + " min")
         Stalls.start()
         Thread { runCatching { Report.note("Storage", Storage.line(applicationContext)) } }.start()
         runCatching { Report.note("Memory", Memory.line(applicationContext)) }

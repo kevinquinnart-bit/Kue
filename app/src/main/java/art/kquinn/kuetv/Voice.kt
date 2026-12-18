@@ -56,7 +56,7 @@ fun rememberVoice(onWords: (String) -> Unit): (() -> Unit)? {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
         val words = VoiceSearch.cleaned(said)
-        Report.note("Voice", if (words.isEmpty()) "nothing heard" else "heard \"$words\"")
+        Report.note("Voice", (if (words.isEmpty()) "nothing heard" else "heard \"$words\"") + " (answer " + result.resultCode + (if (result.data == null) ", no words sent back" else "") + ")")
         if (words.isNotEmpty()) onWords(words)
     }
     if (!can) return null
