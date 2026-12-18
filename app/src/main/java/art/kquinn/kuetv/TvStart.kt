@@ -152,8 +152,24 @@ object TvHome {
         home?.activityInfo?.packageName == context.packageName
     }.getOrDefault(false)
 
-    /** Switches KueTV in as the TV's home screen, or [on] false gives the TV's own back. Off the screen's thread. */
+    /** KueTV's own home-screen entry, switched on or off by KueTV. */
+    private fun alias(context: Context, on: Boolean) {
+        runCatching {
+            context.packageManager.setComponentEnabledSetting(
+                android.content.ComponentName(context.packageName, "art.kquinn.kuetv.TvHome"),
+                if (on) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP,
+            )
+            Report.note("TV home", "KueTV's home-screen entry " + if (on) "on" else "off")
+        }.onFailure { Report.note("TV home", "KueTV's home-screen entry: " + it.javaClass.simpleName + " " + it.message) }
+    }
+
+    /**
+     * Switches KueTV in as the TV's home screen, or [on] false gives the TV's own back. Only on the TV itself ([tv] is
+     * "127.0.0.1"): KueTV's own entry has to be switched by KueTV on the TV. Off the screen's thread.
+     */
     fun set(context: Context, tv: String, on: Boolean, say: (String) -> Unit): String {
+        if (tv != "127.0.0.1") return "Do this on the TV: KueTV › Settings › Opens with the TV."
         val dir = File(context.filesDir, "tv-key").apply { mkdirs() }
         val private = File(dir, "adbkey")
         val public = File(dir, "adbkey.pub")
@@ -172,28 +188,28 @@ object TvHome {
                 val maker = d.shell("getprop ro.product.manufacturer").output.trim()
                 if (maker.equals("Amazon", ignoreCase = true)) return@submit "Fire TV doesn't let another app be its home screen. \"Opens with the TV\" is the way on a Fire TV."
                 val homes = "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+                fun putBack() {
+                    val kept = d.shell("settings get global $KEPT").output.trim().takeUnless { it == "null" || it == "none" }.orEmpty()
+                    for (p in kept.split(',').filter { it.isNotBlank() }) run("pm enable $p")
+                    alias(context, false)
+                    run("settings delete global $KEPT")
+                }
+                // KueTV's home-screen entry is switched by KueTV itself: the TV refuses that to its own debugging ("Shell
+                // cannot change component state", on Kevin's TCL, 18 December 2026). That refusal is why 0.1.327 left the
+                // TV with no home screen at all: Google TV's was off, and KueTV's had never come on.
                 if (on) {
-                    run("pm enable $ALIAS")
+                    alias(context, true)
                     val others = othersIn(d.shell(homes).output)
                     run("settings put global $KEPT " + others.joinToString(",").ifEmpty { "none" })
                     run("cmd package set-home-activity --user 0 $ALIAS")
                     for (p in others) run("pm disable-user --user 0 $p")
-                } else {
-                    val kept = d.shell("settings get global $KEPT").output.trim().takeUnless { it == "null" || it == "none" }.orEmpty()
-                    for (p in kept.split(',').filter { it.isNotBlank() }) run("pm enable $p")
-                    run("pm disable $ALIAS")
-                    run("settings delete global $KEPT")
-                }
-                val now = d.shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").output
-                Report.note("TV home", "the TV's home screen now: " + now.trim().replace('\n', ' ').take(200))
-                val ours = now.contains("art.kquinn.kuetv")
+                } else putBack()
+                Thread.sleep(1_000)
+                // Read on the TV itself, as Android answers the Home button (the debugging's own answer came back empty).
+                val ours = isOn(context)
+                Report.note("TV home", "the TV's home screen is " + (if (ours) "KueTV" else "not KueTV") + " now")
                 // Not taken: everything put back as it was, so the TV is never left without its own home screen.
-                if (on && !ours) {
-                    val kept = d.shell("settings get global $KEPT").output.trim().takeUnless { it == "null" || it == "none" }.orEmpty()
-                    for (p in kept.split(',').filter { it.isNotBlank() }) run("pm enable $p")
-                    run("pm disable $ALIAS")
-                    run("settings delete global $KEPT")
-                }
+                if (on && !ours) putBack()
                 when {
                     on && ours -> "Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button."
                     on -> "The TV didn't take KueTV as its home screen, so everything was put back as it was. Send a report from Settings › Report for Claude."

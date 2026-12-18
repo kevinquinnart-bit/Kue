@@ -2758,8 +2758,6 @@ private fun MainScreen(
                                 }, look = Look.MAIN)
                                 if (outcome.isNotEmpty()) Note(outcome)
                             }
-                            // The same from the phone, for a TV with KueTV on the same Wi-Fi (not a Fire TV: the TV says so).
-                            TvHomeRows(context, null)
                         } else {
                             // On the TV: whether it opens KueTV when it comes on, and the steps to switch it on, in place.
                             var homeOn by remember { mutableStateOf(Launcher.isHome(context)) }
@@ -9436,7 +9434,7 @@ private fun TvHomeRows(context: android.content.Context, tv: String?) {
         busy.ifEmpty { if (on) "Give back the TV's own home screen" else "Make KueTV the TV's home screen" },
         { go(!on) },
         look = Look.OTHER,
-        below = if (on) "KueTV is the TV's home screen. OK puts the TV's own back."
+        below = if (on) "KueTV is the TV's home screen. OK puts the TV's own back. Do that before ever removing KueTV."
         else "The TV opens KueTV whenever it comes on, and on Home. Needs USB debugging on, as Switch on does. The TV's own home screen can be put back here.",
     )
     if (outcome.isNotEmpty()) Note(outcome)
