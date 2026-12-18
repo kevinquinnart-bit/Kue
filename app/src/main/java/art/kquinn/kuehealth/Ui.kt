@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
@@ -248,7 +249,8 @@ object Ui {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Box(Modifier.weight(1f)) {
                         // The front page stays where it was; the others glide up over it (library no. 45).
-                        TodayPage.Show(onSettings = { go(Screen.Settings) }, onGo = go)
+                        // Covered, it is out of sight for a screen reader too.
+                        Box(if (pages.size > 1) Modifier.clearAndSetSemantics {} else Modifier) { TodayPage.Show(onSettings = { go(Screen.Settings) }, onGo = go) }
                         val still = Motion.still()
                         AnimatedContent(
                             pages, contentKey = { l -> l.last().let { if (it is Screen.Day) Screen.Day::class else it } }, label = "page",

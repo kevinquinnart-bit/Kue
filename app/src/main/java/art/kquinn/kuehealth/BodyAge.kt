@@ -46,7 +46,8 @@ object BodyAge {
     fun steps(n: Double) = years(on(STEPS, n) / on(STEPS, MID_STEPS))
     /** 7 to 8 hours costs nothing; 6% for each hour under, 13% for each over. */
     fun sleep(hours: Double) = years(if (hours < 7) Math.pow(1.06, 7 - hours) else if (hours > 8) Math.pow(1.13, hours - 8) else 1.0)
-    fun regular(score: Double) = years(on(REGULAR, score) / on(REGULAR, MID_REGULAR))
+    /** The study's wristbands also saw naps and waking in the night, which our scores miss, so 5 is taken off ours (a guess, on the cautious side). */
+    fun regular(score: Double) = years(on(REGULAR, score - 5) / on(REGULAR, MID_REGULAR))
     fun heart(bpm: Double) = years(Math.pow(1.09, (bpm - MID_HEART) / 10))
 
     /**

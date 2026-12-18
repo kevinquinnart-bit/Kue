@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v2 (18 December 2026): a month's day numbers stay on one line.
 // v1 (18 December 2026): charts that answer a tap (Kevin: "Tapping on the chart should give breakdown").
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,7 +84,7 @@ object Charts {
             }
         }
         if (columns.any { it.label.isNotEmpty() }) Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            for (c in columns) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (c.label.isNotEmpty()) Words(c.label, 11, if (c.lit) K.KueBlue else K.Soft) }
+            for (c in columns) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (c.label.isNotEmpty()) Words(c.label, 11, if (c.lit) K.KueBlue else K.Soft, modifier = Modifier.wrapContentWidth(unbounded = true)) }
         }
     }
 
