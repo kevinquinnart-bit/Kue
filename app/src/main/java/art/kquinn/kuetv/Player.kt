@@ -1763,19 +1763,26 @@ fun PlayerScreen(
                     // cut the name short when the box first showed (Kevin, 21 November 2026): they are on a line of
                     // their own now, under it.
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(title, color = Color.White, fontSize = if (phone) 22.sp else 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         // Catch-up: the time it was on air at this point in the programme.
                         items.getOrNull(index)?.airedFromMs?.let { aired ->
                             Text("  ·  aired " + clock.format(java.util.Date(aired + player.currentPosition)), color = soft, fontSize = 18.sp, maxLines = 1)
                         }
-                        Text("   " + clock.format(java.util.Date(clockNow)), color = soft, fontSize = 22.sp, maxLines = 1)
+                        Text("   " + clock.format(java.util.Date(clockNow)), color = soft, fontSize = if (phone) 18.sp else 22.sp, maxLines = 1)
                         // Phone: a cross to close the player, upright or on its side, without the phone's Back (Kevin,
                         // 17 December 2026). The same cross as the update card's.
+                        // A clear button with its word, as the player's other buttons (Kevin, 18 December 2026: "a better
+                        // sign than the tiny white x").
                         if (phone) {
-                            Box(
-                                Modifier.padding(start = 8.dp).size(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Close", onClick = onClose),
-                                contentAlignment = Alignment.Center,
-                            ) { KueSettings.Icon(KueSettings.Icons.CROSS, 20.dp, Color.White, 2.2f) }
+                            Row(
+                                Modifier.padding(start = 10.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF3A4660))
+                                    .clickable(onClickLabel = "Close", onClick = onClose).padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                KueSettings.Icon(KueSettings.Icons.CROSS, 16.dp, Color.White, 2.6f)
+                                androidx.compose.material3.Text("Close", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
                         }
                     }
                     // The keys, small, on a TV while the buttons aren't in use.
@@ -1807,23 +1814,24 @@ fun PlayerScreen(
                             }
                         }
                     }
+                    // Phone: smaller, and cut short, so the box doesn't fill the screen upright or on its side (Kevin,
+                    // 18 December 2026: "oversized in portrait and landscape"). The plain Text here, because KueTV's own
+                    // text lets lines run on uncut on a phone, which is why the earlier line limits did nothing.
+                    val sideways = phone && androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
                     if (phone && onNow != null) {
-                        Text(
-                            "Now · " + clock.format(java.util.Date(onNow.startMs)) + " to " + clock.format(java.util.Date(onNow.stopMs)),
-                            color = Color(0xFFFFD23F), fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp),
+                        androidx.compose.material3.Text(
+                            "Now · " + clock.format(java.util.Date(onNow.startMs)) + " to " + clock.format(java.util.Date(onNow.stopMs)) + " · " + onNow.title.ifBlank { "No title" },
+                            color = Color(0xFFFFD23F), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
                         )
-                        Text(onNow.title.ifBlank { "No title" }, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        // The whole description, not cut short.
-                        // TV: the whole description. Phone: three lines, so the box doesn't fill the screen.
-                        if (onNow.description.isNotBlank()) Text(onNow.description, color = soft, fontSize = 18.sp, maxLines = if (phone) 3 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                        if (onNow.description.isNotBlank()) androidx.compose.material3.Text(
+                            onNow.description, color = soft, fontSize = 14.sp, lineHeight = 18.sp, maxLines = if (sideways) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
                     if (phone && nextUp != null) {
-                        Text(
+                        androidx.compose.material3.Text(
                             "Next · " + clock.format(java.util.Date(nextUp.startMs)) + " · " + nextUp.title.ifBlank { "No title" },
-                            color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp),
+                            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
                         )
-                        // A line or two about what is on next.
-                        if (nextUp.description.isNotBlank()) Text(nextUp.description, color = soft, fontSize = 16.sp, maxLines = if (phone) 1 else 2, overflow = TextOverflow.Ellipsis)
                     }
                     // A film, a recording or catch-up: how far through, along a bar. On a phone the bar can be tapped or dragged.
                     if (!live) {
