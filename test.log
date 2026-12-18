@@ -1,0 +1,65 @@
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDirectDebugBuild UP-TO-DATE
+> Task :app:generateDirectDebugBuildConfig UP-TO-DATE
+> Task :app:generateDirectDebugResources UP-TO-DATE
+> Task :app:packageDirectDebugResources UP-TO-DATE
+> Task :app:processDirectDebugNavigationResources UP-TO-DATE
+> Task :app:parseDirectDebugLocalResources UP-TO-DATE
+> Task :app:generateDirectDebugRFile UP-TO-DATE
+> Task :app:compileDirectDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDirectDebug UP-TO-DATE
+> Task :app:compileDirectDebugJavaWithJavac UP-TO-DATE
+> Task :app:checkDirectDebugAarMetadata UP-TO-DATE
+> Task :app:mapDirectDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDirectDebugNavigationResources UP-TO-DATE
+> Task :app:mergeDirectDebugResources UP-TO-DATE
+> Task :app:createDirectDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDirectDebug UP-TO-DATE
+> Task :app:processDirectDebugMainManifest UP-TO-DATE
+> Task :app:processDirectDebugManifest UP-TO-DATE
+> Task :app:processDirectDebugManifestForPackage UP-TO-DATE
+> Task :app:processDirectDebugResources UP-TO-DATE
+> Task :app:bundleDirectDebugClassesToCompileJar UP-TO-DATE
+> Task :app:preDirectDebugUnitTestBuild UP-TO-DATE
+> Task :app:bundleDirectDebugClassesToRuntimeJar
+> Task :app:compileDirectDebugUnitTestKotlin UP-TO-DATE
+> Task :app:generateDirectDebugAssets UP-TO-DATE
+> Task :app:javaPreCompileDirectDebugUnitTest
+> Task :app:mergeDirectDebugAssets
+> Task :app:compileDirectDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:packageDirectDebugUnitTestForUnitTest
+> Task :app:mergeDirectDebugUnitTestManifest
+> Task :app:processDirectDebugUnitTestManifest
+> Task :app:generateDirectDebugUnitTestConfig
+> Task :app:processDirectDebugJavaRes
+> Task :app:processDirectDebugUnitTestJavaRes
+
+> Task :app:testDirectDebugUnitTest
+
+TapTest > addingThings FAILED
+    java.lang.AssertionError: Action performScrollTo() failed.
+    Can't retrieve node at index '0' of 'Text + InputText + EditableText contains 'Calories' (ignoreCase: false)'
+    There are no existing nodes for that selector.
+        at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:175)
+        at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+        at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+        at androidx.compose.ui.test.ActionsKt.performScrollTo(Actions.kt:82)
+        at art.kquinn.kuehealth.TapTest.addingThings(PictureTest.kt:120)
+
+1 test completed, 1 failed
+
+> Task :app:testDirectDebugUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797584571791.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:testDirectDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/Kue/Kue/app/build/reports/tests/testDirectDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 23s
+31 actionable tasks: 10 executed, 21 up-to-date
+ended 1
