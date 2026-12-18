@@ -4510,7 +4510,9 @@ private fun Pane.EpisodePage(
                     // "Provider does have it ... but it is not picking up"); the add-ons are still asked first.
                     show.id.startsWith(Catalogue.PREFIX) -> {
                         val index = AddOns.episodes(show.id.removePrefix(Catalogue.PREFIX)).orEmpty()
-                        val twin = if (account == null) null else shows.firstOrNull { !it.id.startsWith(Catalogue.PREFIX) && Credits.plain(it.name) == Credits.plain(show.name) }
+                        // The same name and a year within two of it: by name alone, the provider's A Place in the Sun (the
+                        // 2000 property show) was joined to an Italian drama of that name from 1996 (seen on Kevin's TV).
+                        val twin = if (account == null) null else shows.firstOrNull { !it.id.startsWith(Catalogue.PREFIX) && Credits.plain(it.name) == Credits.plain(show.name) && closeYears(it.about.year, show.about.year) }
                         val own = if (twin == null || account == null) emptyList() else runCatching { Provider.episodes(account, twin.id) }.getOrDefault(emptyList())
                         if (twin != null) Report.note("Series", show.name + ": your provider has it too, " + own.size + " episodes")
                         val byNumber = own.associateBy { it.season to it.number }
@@ -4571,7 +4573,13 @@ private fun Pane.EpisodePage(
     // When no list has a picture for an episode, the series' own wide picture stands in, before its poster (Kevin, 18
     // December 2026, A Place in the Sun: neither the film index nor TVmaze has a picture for any of its episodes).
     val seriesWide by produceState("", show.id) {
-        value = withContext(Dispatchers.IO) { Backdrops.of("series", show.name, if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null) }
+        value = withContext(Dispatchers.IO) {
+            val url = Backdrops.of("series", show.name, if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null)
+            // Only a picture that is really there: an address with nothing behind it left the episodes blank.
+            if (url.isBlank()) "" else runCatching {
+                Provider.http.newCall(okhttp3.Request.Builder().url(url).head().build()).execute().use { if (it.isSuccessful) url else "" }
+            }.getOrDefault("")
+        }
     }
     val pictureOf: (Episode) -> String = { e -> e.image.ifBlank { indexPictures[e.season to e.number].orEmpty() }.ifBlank { seriesWide }.ifBlank { seriesPoster } }
     val newest = remember(Listing.changes, show.id) { EpisodeOrder.newestFirst(context, show.id) }
@@ -4951,6 +4959,11 @@ private fun Pane.SearchPane(
                 // The same title and year is one row; a title with no year joins the one row of that title that has.
                 fun hit(into: LinkedHashMap<String, SearchHit>, name: String, year: String, info: InfoCard): SearchHit {
                     val t = StreamingSearch.titleKey(name)
+                    // A series is one row when the years are within two of each other: the lists date a series
+                    // differently (your provider's A Place in the Sun said 2002, the catalogues 2000, and it showed as
+                    // two rows, so its episodes were looked for in the add-ons only; Kevin, 18 December 2026).
+                    if (into === showHits && year.isNotBlank()) into.entries.firstOrNull { (key, h) -> key.substringBeforeLast('|') == t && h.year.isNotBlank() && closeYears(h.year, year) }
+                        ?.let { return it.value }
                     // Matched on the year the row has now, not the one it started with: a row that started with no year
                     // and took 1952 from one catalogue no longer takes in another film of that name from 1958 (Kevin,
                     // 18 December 2026: The Quiet Man offered "The catalogues" twice, one of them a different film).
@@ -9564,4 +9577,12 @@ private fun SeriesPersonSheet(who: Credits.Role, show: Show, shows: List<Show>, 
             }
         }
     }
+}
+
+
+/** Two years, as the lists write them ("2000", "1996–", "2002-2024"), within two of each other. False when either is missing. */
+internal fun closeYears(a: String, b: String): Boolean {
+    val x = Regex("\\d{4}").find(a)?.value?.toIntOrNull() ?: return false
+    val y = Regex("\\d{4}").find(b)?.value?.toIntOrNull() ?: return false
+    return kotlin.math.abs(x - y) <= 2
 }

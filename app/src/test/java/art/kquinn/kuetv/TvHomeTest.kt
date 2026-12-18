@@ -42,3 +42,13 @@ class PeopleSearchTest {
         assertEquals(listOf("penelope", "cruz"), Credits.nameWords("Penélope Cruz"))
     }
 }
+
+/** The lists date a series differently; within two years it is the same series. */
+class CloseYearsTest {
+    @Test fun nearYearsAreTheSameSeries() {
+        assertEquals(true, closeYears("2002", "2000"))
+        assertEquals(true, closeYears("2000–", "2002-2024"))
+        assertEquals(false, closeYears("2002", "1996–"))
+        assertEquals(false, closeYears("", "2000"))
+    }
+}
