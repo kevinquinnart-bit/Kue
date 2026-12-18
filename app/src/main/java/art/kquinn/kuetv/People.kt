@@ -87,6 +87,20 @@ object Credits {
         }.distinctBy { it.imdb }
     }
 
+    /**
+     * The address of a small copy of a Wikimedia Commons picture, straight from Wikimedia's picture store (no redirect
+     * through Commons on the way). Its folder is made from the file name's MD5, as Wikimedia lays them out.
+     * Photos (.jpg, .jpeg, .png) get a 330-wide copy, a size Wikimedia keeps ready; anything else goes by Commons.
+     */
+    fun photoUrl(file: String): String {
+        val name = file.trim().replace(' ', '_')
+        val enc = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext !in setOf("jpg", "jpeg", "png")) return "https://commons.wikimedia.org/wiki/Special:FilePath/$enc?width=330"
+        val md5 = java.security.MessageDigest.getInstance("MD5").digest(name.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        return "https://upload.wikimedia.org/wikipedia/commons/thumb/${md5[0]}/${md5.substring(0, 2)}/$enc/330px-$enc"
+    }
+
     /** Someone in films, as Wikidata knows them: its number for them, their name, what they are, and a photo when there is one. */
     class Person(val id: String, val name: String, val about: String, val photo: String)
 
@@ -111,7 +125,7 @@ object Credits {
             val claims = JsonParser.parseString(wiki("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids=$id")).asJsonObject
                 .getAsJsonObject("entities").getAsJsonObject(id).getAsJsonObject("claims")
             val file = claims.getAsJsonArray("P18")?.get(0)?.asJsonObject?.getAsJsonObject("mainsnak")?.getAsJsonObject("datavalue")?.get("value")?.asString
-            if (file.isNullOrBlank()) "" else "https://commons.wikimedia.org/wiki/Special:FilePath/" + URLEncoder.encode(file.replace(' ', '_'), "UTF-8").replace("+", "%20") + "?width=240"
+            if (file.isNullOrBlank()) "" else photoUrl(file)
         }.getOrDefault("")
         return Person(id, hit.get("label")?.asString ?: asked, hit.get("description")?.asString.orEmpty(), photo)
     }

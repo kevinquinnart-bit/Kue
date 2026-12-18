@@ -122,6 +122,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.network.httpHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -1708,6 +1709,13 @@ private class BrowseState(saved: Map<String, String> = emptyMap()) {
 
     /** What Search looks for: everything, or only movies, series or live TV (each section's own Search sets it). */
     var searchKind by mutableStateOf(SEARCH_ALL)
+
+    /** A person opened in Search, with the words that found them: kept while one of their films is open. */
+    var searchPerson by mutableStateOf<Triple<Credits.Person, List<Credits.Film>, List<Credits.Film>>?>(null)
+    var searchPersonQuery = ""
+
+    /** A film page opened from Search: Back on it goes back to Search. */
+    var backToSearch = false
     // Watched by the screen, so the panel under the small TV fills in when a film's details arrive.
     val filmAbout = androidx.compose.runtime.mutableStateMapOf<String, About>()
     val episodeList = LazyListState()
@@ -3647,6 +3655,23 @@ private fun Categories(
     }
 }
 
+/** A catalogue film's own page, opened from Search; Back on it comes back to Search. */
+private fun openCatFilm(state: BrowseState, item: CatItem) {
+    state.openFilmCat = item
+    state.openFilm = Film(Catalogue.PREFIX + item.id, item.name, item.poster, "", "", rating = ratingOf(item.about.rating))
+    state.backToSearch = true
+    state.section = Section.FILMS
+}
+
+/**
+ * A picture from Wikimedia (a person's photo), asked for with KueTV's own name: Wikimedia turns away picture requests
+ * that don't say who is asking (Kevin, 18 December 2026: Tom Hanks's photo didn't show).
+ */
+private fun wikiPicture(context: android.content.Context, url: String): coil3.request.ImageRequest =
+    coil3.request.ImageRequest.Builder(context).data(url)
+        .httpHeaders(coil3.network.NetworkHeaders.Builder().set("User-Agent", "KueTV/1.0 (https://github.com/kevinquinnart-bit/Kue)").build())
+        .build()
+
 /** A search result's poster, small, beside its name; looked up by name when the place it came from gave none. */
 @Composable
 private fun SearchPoster(poster: String, name: String, kind: String) {
@@ -4592,9 +4617,9 @@ private fun Pane.SearchPane(
         }
     }
     // A person opened from the results: their films in place of the results.
-    var personOpen by remember { mutableStateOf<Triple<Credits.Person, List<Credits.Film>, List<Credits.Film>>?>(null) }
+    var personOpen by state::searchPerson
     val personFirst = remember { FocusRequester() }
-    LaunchedEffect(state.query) { personOpen = null }
+    LaunchedEffect(state.query) { if (state.query != state.searchPersonQuery) personOpen = null }
     val personFound = person?.let { it.second.isNotEmpty() || it.third.isNotEmpty() } == true && (kind == SEARCH_ALL || kind == "Movies")
     val wantLive = kind == SEARCH_ALL || kind == "Live TV"
     val wantFilms = kind == SEARCH_ALL || kind == "Movies"
@@ -4710,7 +4735,7 @@ private fun Pane.SearchPane(
                     item(key = "who") {
                         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Box(Modifier.size(width = 72.dp, height = 96.dp).clip(RoundedCornerShape(8.dp)).background(Looks.faint)) {
-                                if (p.photo.isNotBlank()) AsyncImage(model = p.photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                if (p.photo.isNotBlank()) AsyncImage(model = wikiPicture(searchContext, p.photo), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(p.name, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -4724,15 +4749,19 @@ private fun Pane.SearchPane(
                         itemsIndexed(films, key = { _, c -> heading + ":" + c.imdb }) { i, c ->
                             val ours = mine[Credits.plain(c.title)]?.firstOrNull()
                             val year = c.year?.let { " ($it)" } ?: ""
+                            // Its poster and what it's about, from the film index by its number (Kevin, 18 December
+                            // 2026: "List films with short description of plot", then on to the film's own page).
+                            val meta by produceState<CatItem?>(null, c.imdb) { value = withContext(Dispatchers.IO) { runCatching { AddOns.meta("movie", c.imdb) }.getOrNull() } }
+                            val plot = meta?.about?.plot.orEmpty().trim().let { if (it.length > 120) it.take(120).substringBeforeLast(' ') + "…" else it }
                             FocusRow(
                                 c.title + year,
                                 {
-                                    if (ours != null) onPlay(listOf(Playable(ours.name, ours.url, find = finder("movie", c.title + year, null, null), poster = ours.poster)), 0, false, "film:" + ours.id)
-                                    else onPlay(listOf(Playable(c.title, "", find = finder("movie", c.title + year, null, null))), 0, false, "credit:" + c.imdb)
+                                    if (ours != null) { state.openFilmCat = null; state.openFilm = ours; state.backToSearch = true; state.section = Section.FILMS }
+                                    else openCatFilm(state, meta ?: CatItem(c.imdb, "movie", c.title, "", About(year = c.year?.toString().orEmpty())))
                                 },
                                 if (heading == "Films" && i == 0) Modifier.focusRequester(personFirst) else Modifier,
-                                leading = { SearchPoster(ours?.poster.orEmpty(), c.title, "movie") },
-                                below = if (ours != null) "Your provider · the add-ons" else "The add-ons",
+                                leading = { SearchPoster(meta?.poster?.takeIf { it.isNotBlank() } ?: ours?.poster.orEmpty(), c.title, "movie") },
+                                below = listOf(plot, if (ours != null) "In your provider's movies" else "").filter { it.isNotBlank() }.joinToString("\n").ifBlank { "From the add-ons" },
                             )
                         }
                     }
@@ -4845,7 +4874,7 @@ private fun Pane.SearchPane(
                         onPlay(listOf(Playable(film.name, film.url, find = finder("movie", asked, null, null), poster = film.poster)), 0, false, key)
                     }
                     h.places += "Your provider" to play
-                    h.details = h.details ?: { state.resumeKey = key; state.openFilmCat = null; state.openFilm = film; state.section = Section.FILMS }
+                    h.details = h.details ?: { state.resumeKey = key; state.openFilmCat = null; state.openFilm = film; state.backToSearch = true; state.section = Section.FILMS }
                     h.favourite = h.favourite || favKey in favs
                     h.resumeKey = h.resumeKey ?: key
                     h.hold = listOf("▶ Play" to play, (if (favKey in favs) "★ Remove from favourites" else "★ Add to favourites") to { favourites.toggle(favKey) })
@@ -4862,7 +4891,8 @@ private fun Pane.SearchPane(
                     val key = Catalogue.PREFIX + film.id
                     val h = hit(filmHits, film.name, film.about.year, InfoCard(film.name, film.poster, film.about, "movie" to film.id))
                     if (h.places.none { it.first == "The catalogues" }) h.places += "The catalogues" to { onCat(film, key) }
-                    h.details = h.details ?: { state.resumeKey = key; state.openFilm = null; state.openFilmCat = film; state.section = Section.FILMS }
+                    // The page opens on the film itself (before, only the catalogue's copy was set and no page opened).
+                    h.details = h.details ?: { state.resumeKey = key; openCatFilm(state, film) }
                     h.resumeKey = h.resumeKey ?: key
                 }
                 moreShows.forEach { show ->
@@ -4883,10 +4913,10 @@ private fun Pane.SearchPane(
                         val p = who.first
                         FocusRow(
                             p.name,
-                            { personOpen = who },
+                            { state.searchPersonQuery = state.query; personOpen = who },
                             leading = {
                                 Box(Modifier.size(width = 52.dp, height = 78.dp).clip(RoundedCornerShape(6.dp)).background(Looks.faint), contentAlignment = Alignment.Center) {
-                                    if (p.photo.isNotBlank()) AsyncImage(model = p.photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    if (p.photo.isNotBlank()) AsyncImage(model = wikiPicture(searchContext, p.photo), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 }
                             },
                             below = listOf(
@@ -9087,7 +9117,7 @@ private fun FilmPage(
     modifier: Modifier,
 ) {
     val context = LocalContext.current
-    BackHandler { state.openFilm = null; state.openFilmCat = null; state.filmJustClosed = true }
+    BackHandler { state.openFilm = null; state.openFilmCat = null; state.filmJustClosed = true; if (state.backToSearch) { state.backToSearch = false; state.section = Section.SEARCH } }
     val told by produceState(about, film.id) {
         if (value != null || account == null || film.id.startsWith(Catalogue.PREFIX)) return@produceState
         value = withContext(Dispatchers.IO) { runCatching { Provider.filmAbout(account, film.id) }.getOrDefault(About()) }.also { state.filmAbout[film.id] = it }
@@ -9108,7 +9138,7 @@ private fun FilmPage(
         modifier = modifier, first = first,
         rating = if (film.rating > 0f) film.rating else ratingOf(told?.rating.orEmpty()),
         buttons = { focusFirst ->
-            HeroButton(KueSettings.Icons.BACK, null, { state.openFilm = null; state.openFilmCat = null; state.filmJustClosed = true })
+            HeroButton(KueSettings.Icons.BACK, null, { state.openFilm = null; state.openFilmCat = null; state.filmJustClosed = true; if (state.backToSearch) { state.backToSearch = false; state.section = Section.SEARCH } })
             HeroButton(KueSettings.Icons.PLAY, "Play", onPlay, focusFirst, main = true)
             val trailer = told?.trailer
             if (!trailer.isNullOrBlank()) HeroButton(KueSettings.Icons.VIDEO, "Trailer", { if (!openTrailer(context, trailer)) kueToast(context, "Nothing on this device can play YouTube trailers.") })

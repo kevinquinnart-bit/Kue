@@ -1711,8 +1711,27 @@ fun PlayerScreen(
             }
         }
         if (phone && !live) {
-            // A tap on the picture brings up the box and its buttons.
-            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { if (nameVisible) { nameVisible = false; controls = false } else { controls = true; showName += 1 } }) })
+            // A tap on the picture brings up the box and its buttons. A long swipe down makes it a small picture in the
+            // corner; a long swipe up closes it (Kevin, 18 December 2026: "sort swipes out so we have minimise and close").
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        var up = 0f
+                        var across = 0f
+                        detectDragGestures(
+                            onDragStart = { up = 0f; across = 0f },
+                            onDragEnd = {
+                                val far = size.height / 4f
+                                if (kotlin.math.abs(up) > kotlin.math.abs(across) * 1.5f) {
+                                    if (up >= far) Pip.shrink(context)
+                                    else if (up <= -far) onClose()
+                                }
+                            },
+                        ) { _, by -> up += by.y; across += by.x }
+                    }
+                    .pointerInput(Unit) { detectTapGestures(onTap = { if (nameVisible) { nameVisible = false; controls = false } else { controls = true; showName += 1 } }) },
+            )
         }
         if (phone && live) {
             // A clear sheet over the picture that takes the touches: swipe to change channel, tap for the name.
@@ -1769,21 +1788,6 @@ fun PlayerScreen(
                             Text("  ·  aired " + clock.format(java.util.Date(aired + player.currentPosition)), color = soft, fontSize = 18.sp, maxLines = 1)
                         }
                         Text("   " + clock.format(java.util.Date(clockNow)), color = soft, fontSize = if (phone) 18.sp else 22.sp, maxLines = 1)
-                        // Phone: a cross to close the player, upright or on its side, without the phone's Back (Kevin,
-                        // 17 December 2026). The same cross as the update card's.
-                        // A clear button with its word, as the player's other buttons (Kevin, 18 December 2026: "a better
-                        // sign than the tiny white x").
-                        if (phone) {
-                            Row(
-                                Modifier.padding(start = 10.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF3A4660))
-                                    .clickable(onClickLabel = "Close", onClick = onClose).padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                KueSettings.Icon(KueSettings.Icons.CROSS, 16.dp, Color.White, 2.6f)
-                                androidx.compose.material3.Text("Close", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
-                        }
                     }
                     // The keys, small, on a TV while the buttons aren't in use.
                     if (!phone && !controls) {
@@ -1947,6 +1951,18 @@ fun PlayerScreen(
                         }
                     }
                     if (phone && live && items.size > 1) Text("Swipe up or down to change channel", color = soft, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp))
+                    if (phone && !live) androidx.compose.material3.Text("Swipe down for a small picture  ·  up to close", color = soft, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+            // Phone: Close, and Small (the picture in a corner), at the top right of the screen, away from the box
+            // (Kevin, 18 December 2026: "the close stream button should be outside the info box ... top right").
+            if (phone && (nameVisible || note != null)) {
+                Row(
+                    Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (Pip.can(context)) TopPill(null, "Small") { Pip.shrink(context) }
+                    TopPill(KueSettings.Icons.CROSS, "Close", onClose)
                 }
             }
             // A channel number being typed, large, in the top right corner.
@@ -2511,9 +2527,44 @@ private const val TYPED_WAIT_MS = 1_500L
 private const val LIST_PAGE = 8
 
 /** Picture-in-picture: whether leaving KueTV now should shrink what is playing to a corner, and whether it has. */
+/** A button at the top of the phone player: a dark pill with its word (and a cross for Close). */
+@Composable
+private fun TopPill(icon: String?, word: String, onClick: () -> Unit) {
+    Row(
+        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xE63A4660))
+            .clickable(onClickLabel = word, onClick = onClick).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon != null) KueSettings.Icon(icon, 16.dp, Color.White, 2.6f)
+        androidx.compose.material3.Text(word, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
 object Pip {
     @Volatile var wanted = false
     var inPip by mutableStateOf(false)
+
+    private fun activity(context: android.content.Context): android.app.Activity? {
+        var c: android.content.Context? = context
+        while (c is android.content.ContextWrapper) {
+            if (c is android.app.Activity) return c
+            c = c.baseContext
+        }
+        return null
+    }
+
+    /** Whether this phone can show the picture small in a corner. Never on a TV. */
+    fun can(context: android.content.Context): Boolean =
+        !isTv(context) && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    /** The picture, small, in a corner of the screen, asked for by a swipe or the Small button. */
+    fun shrink(context: android.content.Context) {
+        val a = activity(context)
+        if (a == null || !can(context)) { kueToast(context, "This phone can't show a small picture."); return }
+        runCatching { a.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build()) }
+            .onFailure { Report.note("Player", "couldn't go to a small picture: " + it.message); kueToast(context, "Couldn't make the picture small.") }
+    }
 
     private fun prefs(context: android.content.Context) = context.getSharedPreferences("player", android.content.Context.MODE_PRIVATE)
     fun on(context: android.content.Context): Boolean = prefs(context).getBoolean("pip", true)
