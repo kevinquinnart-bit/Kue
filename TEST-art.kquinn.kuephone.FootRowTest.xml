@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.FootRowTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:02:58.844Z" hostname="ip-10-0-135-65" time="0.032">
+  <properties/>
+  <testcase name="aWidgetOnPageOneStopsAboveTheFoot" classname="art.kquinn.kuephone.FootRowTest" time="0.023"/>
+  <testcase name="takingTheCardOffPutsItsAppsBackOnThePages" classname="art.kquinn.kuephone.FootRowTest" time="0.005"/>
+  <testcase name="theFootRowOfPageOneTakesNothing" classname="art.kquinn.kuephone.FootRowTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

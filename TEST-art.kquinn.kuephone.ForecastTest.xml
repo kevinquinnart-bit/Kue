@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.ForecastTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:02:59.229Z" hostname="ip-10-0-135-65" time="0.031">
+  <properties/>
+  <testcase name="theForecastIsRead" classname="art.kquinn.kuephone.ForecastTest" time="0.016"/>
+  <testcase name="weatherCodesHaveWords" classname="art.kquinn.kuephone.ForecastTest" time="0.001"/>
+  <testcase name="theHoursAreReadFromThisHourOn" classname="art.kquinn.kuephone.ForecastTest" time="0.01"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

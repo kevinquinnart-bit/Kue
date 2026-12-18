@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.GoneTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:02:59.741Z" hostname="ip-10-0-135-65" time="7.694">
+  <properties/>
+  <testcase name="anAppUninstalledWhileKuePhoneWasClosedLeavesNothingBehind" classname="art.kquinn.kuephone.GoneTest" time="7.488"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

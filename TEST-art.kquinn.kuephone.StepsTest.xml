@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.StepsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:03:34.757Z" hostname="ip-10-0-135-65" time="2.029">
+  <properties/>
+  <testcase name="theWatchAndThisPhoneSettleOnOneCount" classname="art.kquinn.kuephone.StepsTest" time="1.77"/>
+  <testcase name="kueHealthsSwitchIsFollowed" classname="art.kquinn.kuephone.StepsTest" time="0.034"/>
+  <testcase name="noKueHealthOnThisPhone" classname="art.kquinn.kuephone.StepsTest" time="0.031"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

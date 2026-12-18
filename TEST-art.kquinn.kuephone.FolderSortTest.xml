@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.FolderSortTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:02:58.467Z" hostname="ip-10-0-135-65" time="0.028">
+  <properties/>
+  <testcase name="asOnHomeIsLeftAlone" classname="art.kquinn.kuephone.FolderSortTest" time="0.024"/>
+  <testcase name="mostUsedAddsUpTheFoldersApps" classname="art.kquinn.kuephone.FolderSortTest" time="0.0"/>
+  <testcase name="aToZWhateverTheCapitals" classname="art.kquinn.kuephone.FolderSortTest" time="0.0"/>
+  <testcase name="mostAppsThenAToZ" classname="art.kquinn.kuephone.FolderSortTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

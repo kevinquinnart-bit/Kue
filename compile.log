@@ -1,0 +1,45 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDirectDebugBuild UP-TO-DATE
+> Task :app:generateDirectDebugBuildConfig
+> Task :app:generateDirectDebugResources
+> Task :app:packageDirectDebugResources
+> Task :app:processDirectDebugNavigationResources
+> Task :app:javaPreCompileDirectDebug
+> Task :app:parseDirectDebugLocalResources
+> Task :app:checkDirectDebugAarMetadata
+> Task :app:mapDirectDebugSourceSetPaths
+> Task :app:compileDirectDebugNavigationResources
+> Task :app:generateDirectDebugRFile
+> Task :app:mergeDirectDebugResources
+> Task :app:createDirectDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDirectDebug
+> Task :app:processDirectDebugMainManifest
+> Task :app:processDirectDebugManifest
+> Task :app:preDirectDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDirectDebugManifestForPackage
+> Task :app:processDirectDebugResources
+> Task :app:compileDirectDebugKotlin
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Dots.kt:90:117 'static field MODE_BACKGROUND_ACTIVITY_START_ALLOWED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Feed.kt:561:76 'fun unsafeCheckOpNoThrow(p0: String, p1: Int, p2: String): Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Home.kt:741:32 Check for instance is always 'true'.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Home.kt:917:30 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Modifier'.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Home.kt:917:114 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Modifier'.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Home.kt:917:128 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Dp'.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Home.kt:917:138 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Dp'.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Home.kt:941:29 Condition is always 'true'.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Home.kt:990:128 Redundant call of conversion method.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Root.kt:811:122 Redundant call of conversion method.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Sheets.kt:490:87 Redundant call of conversion method.
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuephone/Sheets.kt:637:144 Redundant call of conversion method.
+
+> Task :app:compileDirectDebugJavaWithJavac
+> Task :app:bundleDirectDebugClassesToCompileJar
+> Task :app:compileDirectDebugUnitTestKotlin
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797609565750.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Kue/Kue/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 58s
+21 actionable tasks: 21 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html

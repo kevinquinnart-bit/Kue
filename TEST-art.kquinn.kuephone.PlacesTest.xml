@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.PlacesTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:03:22.149Z" hostname="ip-10-0-135-65" time="0.054">
+  <properties/>
+  <testcase name="aGroupFillsFreePlacesFromWhereItIsDropped" classname="art.kquinn.kuephone.PlacesTest" time="0.021"/>
+  <testcase name="aWidgetTooTallForItsPageStaysOnIt" classname="art.kquinn.kuephone.PlacesTest" time="0.005"/>
+  <testcase name="aWidgetTakesItsPlacesAndOnlyWhatIsUnderItMoves" classname="art.kquinn.kuephone.PlacesTest" time="0.001"/>
+  <testcase name="everyFolderKindHasItsOwnPicture" classname="art.kquinn.kuephone.PlacesTest" time="0.011"/>
+  <testcase name="theCardComesHomeWithPageOnesAppsInIt" classname="art.kquinn.kuephone.PlacesTest" time="0.001"/>
+  <testcase name="anAppDroppedOnTheCardGoesInWhereItIsLetGo" classname="art.kquinn.kuephone.PlacesTest" time="0.001"/>
+  <testcase name="appsInTheCardLeaveTheGridAndComeBack" classname="art.kquinn.kuephone.PlacesTest" time="0.007"/>
+  <testcase name="closeGapsPacksUpAndRemovingAPageKeepsItsApps" classname="art.kquinn.kuephone.PlacesTest" time="0.001"/>
+  <testcase name="anAppGoesExactlyWhereItIsDroppedAndNothingElseMoves" classname="art.kquinn.kuephone.PlacesTest" time="0.001"/>
+  <testcase name="aWidgetTooBigForThePageItIsAddedToGoesOnANewPage" classname="art.kquinn.kuephone.PlacesTest" time="0.0"/>
+  <testcase name="theOldOrderIsLaidOutAsItLooked" classname="art.kquinn.kuephone.PlacesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

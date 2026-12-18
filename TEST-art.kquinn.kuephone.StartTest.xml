@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.StartTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:03:29.974Z" hostname="ip-10-0-135-65" time="4.271">
+  <properties/>
+  <testcase name="simpleCardDraws" classname="art.kquinn.kuephone.StartTest" time="3.365"/>
+  <testcase name="kueCardDrawsFullPage" classname="art.kquinn.kuephone.StartTest" time="0.114"/>
+  <testcase name="kueCardDrawsFilled" classname="art.kquinn.kuephone.StartTest" time="0.266"/>
+  <testcase name="kueCardDrawsItsRowsInEveryOrder" classname="art.kquinn.kuephone.StartTest" time="0.329"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

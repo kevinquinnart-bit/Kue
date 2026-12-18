@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.CardRowsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:00:27.906Z" hostname="ip-10-0-135-65" time="0.053">
+  <properties/>
+  <testcase name="aFolderTakesAnAppOnItsMiddleAndMovesAlongAtItsSides" classname="art.kquinn.kuephone.CardRowsTest" time="0.011"/>
+  <testcase name="theMostUsedAreAllInViewFirst" classname="art.kquinn.kuephone.CardRowsTest" time="0.014"/>
+  <testcase name="anAppDraggedOutOfAFolderSitsBesideItInTheCard" classname="art.kquinn.kuephone.CardRowsTest" time="0.004"/>
+  <testcase name="theOthersMoveAlongForTheOneDragged" classname="art.kquinn.kuephone.CardRowsTest" time="0.001"/>
+  <testcase name="oneRowCanHoldFarMoreThanTheOther" classname="art.kquinn.kuephone.CardRowsTest" time="0.014"/>
+  <testcase name="theOtherOrders" classname="art.kquinn.kuephone.CardRowsTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

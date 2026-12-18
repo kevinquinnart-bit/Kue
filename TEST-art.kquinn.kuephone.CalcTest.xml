@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuephone.CalcTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-18T16:00:27.512Z" hostname="ip-10-0-135-65" time="0.017">
+  <properties/>
+  <testcase name="sumsAreAnswered" classname="art.kquinn.kuephone.CalcTest" time="0.013"/>
+  <testcase name="wordsAndBrokenSumsAreNot" classname="art.kquinn.kuephone.CalcTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
