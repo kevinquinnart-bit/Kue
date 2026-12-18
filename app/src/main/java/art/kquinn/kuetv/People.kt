@@ -61,32 +61,6 @@ object Credits {
     private const val ENDPOINT = "https://query.wikidata.org/sparql"
     private const val AGENT = "KueTV/1.0 (https://github.com/kevinquinnart-bit/Kue)"
 
-    /** The films [person] was in, or directed when [directed], newest first; at most 60. Blocks; call off the main thread. */
-    fun films(person: String, directed: Boolean): List<Film> {
-        val who = person.replace("\\", "").replace("\"", "").trim()
-        if (who.isEmpty()) return emptyList()
-        val role = if (directed) "P57" else "P161"
-        val query = """
-            SELECT ?imdb ?title (MIN(?date) AS ?first) WHERE {
-              ?person rdfs:label "$who"@en ; wdt:P31 wd:Q5 .
-              ?film wdt:$role ?person ; wdt:P31 wd:Q11424 ; wdt:P345 ?imdb ; rdfs:label ?title .
-              FILTER(LANG(?title) = "en")
-              OPTIONAL { ?film wdt:P577 ?date }
-            } GROUP BY ?imdb ?title ORDER BY DESC(?first) LIMIT 60
-        """.trimIndent()
-        val url = ENDPOINT + "?format=json&query=" + URLEncoder.encode(query, "UTF-8")
-        val text = http.newCall(
-            Request.Builder().url(url).header("User-Agent", AGENT).header("Accept", "application/sparql-results+json").build(),
-        ).execute().use { r -> if (!r.isSuccessful) throw java.io.IOException("Wikidata answered " + r.code) else r.body.string() }
-        val rows = JsonParser.parseString(text).asJsonObject.getAsJsonObject("results").getAsJsonArray("bindings")
-        return rows.mapNotNull { row ->
-            val o = row.asJsonObject
-            val value: (String) -> String? = { k -> o.getAsJsonObject(k)?.get("value")?.asString }
-            val imdb = value("imdb")?.takeIf { it.startsWith("tt") } ?: return@mapNotNull null
-            Film(value("title").orEmpty(), imdb, value("first")?.take(4)?.toIntOrNull())
-        }.distinctBy { it.imdb }
-    }
-
     /**
      * The address of a small copy of a Wikimedia Commons picture, straight from Wikimedia's picture store (no redirect
      * through Commons on the way). Its folder is made from the file name's MD5, as Wikimedia lays them out.
@@ -135,28 +109,40 @@ object Credits {
             if (!r.isSuccessful) throw java.io.IOException("Wikidata answered " + r.code) else r.body.string()
         }
 
-    /** The films the person with Wikidata number [id] was in, or directed when [directed], newest first; at most 60. Blocks. */
-    fun filmsOf(id: String, directed: Boolean): List<Film> {
-        if (!Regex("Q\\d+").matches(id)) return emptyList()
-        val role = if (directed) "P57" else "P161"
+    /**
+     * The films the person with Wikidata number [id] was in, and the ones they directed, newest first, at most 80 of
+     * each. One question to Wikidata for both (there were two, one after the other). Blocks; call off the main thread.
+     */
+    fun filmsOf(id: String): Pair<List<Film>, List<Film>> {
+        if (!Regex("Q\\d+").matches(id)) return emptyList<Film>() to emptyList()
         val query = """
-            SELECT ?imdb ?title (MIN(?date) AS ?first) WHERE {
-              ?film wdt:$role wd:$id ; wdt:P31 wd:Q11424 ; wdt:P345 ?imdb ; rdfs:label ?title .
-              FILTER(LANG(?title) = "en")
+            SELECT ?role ?imdb ?title (MIN(?date) AS ?first) WHERE {
+              VALUES (?prop ?role) { (wdt:P161 "acted") (wdt:P57 "directed") }
+              ?film ?prop wd:$id ; wdt:P31 wd:Q11424 ; wdt:P345 ?imdb .
+              ?film rdfs:label ?title . FILTER(LANG(?title) = "en")
               OPTIONAL { ?film wdt:P577 ?date }
-            } GROUP BY ?imdb ?title ORDER BY DESC(?first) LIMIT 60
+            } GROUP BY ?role ?imdb ?title ORDER BY DESC(?first) LIMIT 160
         """.trimIndent()
         val text = http.newCall(
             Request.Builder().url(ENDPOINT + "?format=json&query=" + URLEncoder.encode(query, "UTF-8")).header("User-Agent", AGENT)
                 .header("Accept", "application/sparql-results+json").build(),
         ).execute().use { r -> if (!r.isSuccessful) throw java.io.IOException("Wikidata answered " + r.code) else r.body.string() }
+        return parseFilms(text)
+    }
+
+    /** Wikidata's answer to [filmsOf], read: (acted, directed). */
+    internal fun parseFilms(text: String): Pair<List<Film>, List<Film>> {
         val rows = JsonParser.parseString(text).asJsonObject.getAsJsonObject("results").getAsJsonArray("bindings")
-        return rows.mapNotNull { row ->
+        val acted = ArrayList<Film>()
+        val directed = ArrayList<Film>()
+        for (row in rows) {
             val o = row.asJsonObject
             val value: (String) -> String? = { k -> o.getAsJsonObject(k)?.get("value")?.asString }
-            val imdb = value("imdb")?.takeIf { it.startsWith("tt") } ?: return@mapNotNull null
-            Film(value("title").orEmpty(), imdb, value("first")?.take(4)?.toIntOrNull())
-        }.distinctBy { it.imdb }
+            val imdb = value("imdb")?.takeIf { it.startsWith("tt") } ?: continue
+            val film = Film(value("title").orEmpty(), imdb, value("first")?.take(4)?.toIntOrNull())
+            if (value("role") == "directed") directed += film else acted += film
+        }
+        return acted.distinctBy { it.imdb }.take(80) to directed.distinctBy { it.imdb }.take(80)
     }
 
     /** A title made plain for comparing with the provider's: "EN - The Terminal (2004) 4K" and "The Terminal" are the same. */
@@ -167,4 +153,44 @@ object Credits {
             .replace(Regex("\\b(4k|uhd|fhd|hd|sd)\\b"), " ")
             .replace("&", "and")
             .replace(Regex("[^a-z0-9]"), "")
+}
+
+/** People kept as favourites (Kevin, 18 December 2026): listed at the top of Search, a tap opens their sheet. */
+object FavouritePeople {
+    /** Goes up by one each time the list changes, so the screens can follow. */
+    var changes by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    private fun prefs(context: android.content.Context) =
+        context.applicationContext.getSharedPreferences(Profiles.scoped(context, "people"), android.content.Context.MODE_PRIVATE)
+
+    fun all(context: android.content.Context): List<Credits.Person> = read(prefs(context).getString("list", "").orEmpty())
+
+    fun has(context: android.content.Context, id: String): Boolean = all(context).any { it.id == id }
+
+    /** Kept when not kept yet, let go when it is. True when it is kept now. */
+    fun toggle(context: android.content.Context, p: Credits.Person): Boolean {
+        val now = all(context)
+        val kept = now.none { it.id == p.id }
+        val list = if (kept) listOf(p) + now else now.filter { it.id != p.id }
+        prefs(context).edit().putString("list", write(list)).apply()
+        changes++
+        return kept
+    }
+
+    internal fun write(list: List<Credits.Person>): String =
+        com.google.gson.JsonArray().apply {
+            list.forEach { p ->
+                add(com.google.gson.JsonObject().apply { addProperty("id", p.id); addProperty("name", p.name); addProperty("about", p.about); addProperty("photo", p.photo) })
+            }
+        }.toString()
+
+    internal fun read(text: String): List<Credits.Person> =
+        runCatching {
+            JsonParser.parseString(text).asJsonArray.mapNotNull { e ->
+                val o = e.asJsonObject
+                val id = o.get("id")?.asString ?: return@mapNotNull null
+                Credits.Person(id, o.get("name")?.asString.orEmpty(), o.get("about")?.asString.orEmpty(), o.get("photo")?.asString.orEmpty())
+            }
+        }.getOrDefault(emptyList())
 }

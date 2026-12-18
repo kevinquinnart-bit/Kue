@@ -75,6 +75,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
@@ -121,10 +122,12 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import coil3.compose.AsyncImage
 import coil3.network.httpHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableLongStateOf
 import kotlinx.coroutines.launch
@@ -1304,9 +1307,18 @@ private fun Modifier.holdOk(onHold: (() -> Unit)?): Modifier {
 /** OK or a tap does [onClick]. Holding OK on a TV, or pressing and holding on a phone, does [onHold]. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.press(onClick: () -> Unit, onHold: (() -> Unit)?): Modifier =
-    if (LocalPhone.current && onHold != null) this.combinedClickable(onClick = onClick, onLongClick = onHold)
+private fun Modifier.press(
+    onClick: () -> Unit,
+    onHold: (() -> Unit)?,
+    touch: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
+): Modifier {
+    val ripple = androidx.compose.foundation.LocalIndication.current
+    return if (LocalPhone.current && onHold != null) {
+        if (touch != null) this.combinedClickable(interactionSource = touch, indication = ripple, onClick = onClick, onLongClick = onHold)
+        else this.combinedClickable(onClick = onClick, onLongClick = onHold)
+    } else if (touch != null) this.holdOk(onHold).clickable(interactionSource = touch, indication = ripple, onClick = onClick)
     else this.holdOk(onHold).clickable(onClick = onClick)
+}
 
 /** A pill to tap, for the phone's menu and category strips: yellow while it is the chosen one. */
 @Composable
@@ -1710,9 +1722,16 @@ private class BrowseState(saved: Map<String, String> = emptyMap()) {
     /** What Search looks for: everything, or only movies, series or live TV (each section's own Search sets it). */
     var searchKind by mutableStateOf(SEARCH_ALL)
 
-    /** A person opened in Search, with the words that found them: kept while one of their films is open. */
-    var searchPerson by mutableStateOf<Triple<Credits.Person, List<Credits.Film>, List<Credits.Film>>?>(null)
-    var searchPersonQuery = ""
+    /** Someone in films, open on their own sheet (from Search, a film's cast, or favourite people). */
+    var personSheet by mutableStateOf<Credits.Person?>(null)
+
+    /** A film's cast and director, open on their sheet: the film's name and who is in it. */
+    var castSheet by mutableStateOf<Pair<String, AddOns.People>?>(null)
+
+    /** A film page opened from a person's sheet: closing it goes back to the sheet, over what was open before. */
+    var sheetFilm by mutableStateOf(false)
+    var beforeSheetFilm: Pair<Film?, CatItem?>? = null
+    var beforeSheetSection: Section? = null
 
     /** A film page opened from Search: Back on it goes back to Search. */
     var backToSearch = false
@@ -2171,6 +2190,14 @@ private fun MainScreen(
         SpareKeys.asked = null
         Section.entries.firstOrNull { it.label == asked }?.let { section = it }
     }
+    // A film's cast, and a person's films, on sheets over whatever is open (Kevin, 18 December 2026). Hidden while a film
+    // opened from a person's sheet is on screen; closing that film brings the sheet back.
+    val sheetPerson = state.personSheet
+    val sheetCast = state.castSheet
+    if (!state.sheetFilm) {
+        if (sheetPerson != null) PersonSheet(sheetPerson, library.films, state) { state.personSheet = null }
+        else if (sheetCast != null) CastSheet(sheetCast.first, sheetCast.second, onPerson = { state.personSheet = it }) { state.castSheet = null }
+    }
     val body: @Composable Pane.() -> Unit = {
         when (section) {
             Section.HOME -> HomeScreen(
@@ -2504,44 +2531,15 @@ private fun MainScreen(
                 var menuFilm by remember { mutableStateOf<Film?>(null) }
                 // Cast and director: whose films to list (with true for a director), and the lists once found.
                 var peopleOf by remember { mutableStateOf<Film?>(null) }
-                var peopleMenu by remember { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
-                var creditsOf by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-                var creditsMenu by remember { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
                 LaunchedEffect(peopleOf) {
                     val film = peopleOf ?: return@LaunchedEffect
                     kueToast(context, "Asking the movie index who is in it…", long = false)
                     val found = withContext(Dispatchers.IO) { runCatching { AddOns.people("movie", film.name) }.getOrNull() }
                     peopleOf = null
                     if (found == null) { kueToast(context, "The movie index doesn't know who is in " + film.name + "."); return@LaunchedEffect }
-                    peopleMenu = film.name to (found.cast.map { who -> "With $who" to { creditsOf = who to false } } + found.directors.map { who -> "Directed by $who" to { creditsOf = who to true } })
+                    // On their own sheet, with photos (Kevin, 18 December 2026: the pop-up list was out of spec).
+                    state.castSheet = film.name to found
                 }
-                LaunchedEffect(creditsOf) {
-                    val (who, directed) = creditsOf ?: return@LaunchedEffect
-                    kueToast(context, "Finding " + who + "'s movies…", long = false)
-                    val films = withContext(Dispatchers.IO) { runCatching { Credits.films(who, directed) }.getOrNull() }
-                    creditsOf = null
-                    if (films == null) { kueToast(context, "Couldn't reach Wikidata, where the movies are listed. Try again in a minute."); return@LaunchedEffect }
-                    if (films.isEmpty()) { kueToast(context, "No movies are listed for $who."); return@LaunchedEffect }
-                    val mine = library.films.groupBy { Credits.plain(it.name) }
-                    val canStream = addOns.any { it.streams }
-                    val rows = films.mapNotNull { c ->
-                        val ours = mine[Credits.plain(c.title)]?.firstOrNull()
-                        val label = c.title + (c.year?.let { " ($it)" } ?: "")
-                        when {
-                            ours != null -> "▶ $label · in your movies" to {
-                                onPlay(listOf(Playable(ours.name, ours.url, find = finder("movie", ours.name, null, null), poster = ours.poster)), 0, false, "film:" + ours.id)
-                            }
-                            canStream -> "$label · from your add-ons" to {
-                                onPlay(listOf(Playable(c.title, "", find = streamFinder(addOns, "movie", c.title, null, null, subtitleLang, knownId = c.imdb))), 0, false, "credit:" + c.imdb)
-                            }
-                            else -> null
-                        }
-                    }.sortedBy { if (it.first.startsWith("▶")) 0 else 1 }
-                    if (rows.isEmpty()) kueToast(context, "None of $who's movies are in your movies, and you have no add-ons to play the rest from.")
-                    else creditsMenu = (if (directed) "Directed by " else "With ") + who + " · " + rows.size + " movies" to rows
-                }
-                peopleMenu?.let { (title, options) -> OptionsBox("Cast and director · $title", options) { peopleMenu = null } }
-                creditsMenu?.let { (title, options) -> OptionsBox(title, options) { creditsMenu = null } }
                 menuFilm?.let { film ->
                     val favKey = Favourites.key(film, login)
                     TitleMenu(
@@ -2568,7 +2566,11 @@ private fun MainScreen(
                     val alike = remember(openFilm.id, library) {
                         library.films.filter { it.categoryId == openFilm.categoryId && it.id != openFilm.id }.sortedByDescending { it.rating }.take(24)
                     }
-                    FilmPage(
+                    // A fresh page for each film (Kevin, 18 December 2026: The Mark of Zorro, opened from "More like this",
+                    // showed The Phoenician Scheme's year, plot and picture). produceState doesn't start again from its
+                    // first value when its keys change; it kept the film before's, and with it already filled in, never
+                    // asked for the new one's.
+                    key(openFilm.id) { FilmPage(
                         openFilm, cat?.about ?: state.filmAbout[openFilm.id], library.account, state,
                         favourite = Favourites.key(openFilm, login) in favs,
                         alike = alike,
@@ -2577,7 +2579,7 @@ private fun MainScreen(
                         onMore = { menuFilm = openFilm },
                         onOpen = { other -> state.openFilmCat = null; state.openFilm = other },
                         modifier = fill(),
-                    )
+                    ) }
                 } else Column(fill()) {
                     LaunchedEffect(Unit) {
                         if (!state.filmJustClosed) return@LaunchedEffect
@@ -3663,6 +3665,36 @@ private fun openCatFilm(state: BrowseState, item: CatItem) {
     state.section = Section.FILMS
 }
 
+/** A film's page, opened from a person's sheet: the page or section open before is kept, to come back to. */
+private fun openFromSheet(state: BrowseState, film: Film?, cat: CatItem?) {
+    if (!state.sheetFilm) {
+        state.beforeSheetFilm = state.openFilm to state.openFilmCat
+        state.beforeSheetSection = state.section
+    }
+    state.sheetFilm = true
+    state.openFilmCat = cat
+    state.openFilm = film ?: cat?.let { Film(Catalogue.PREFIX + it.id, it.name, it.poster, "", "", rating = ratingOf(it.about.rating)) }
+    state.section = Section.FILMS
+}
+
+/** A film's page closing (Back, or its back button): to the sheet it came from, Search, or the films. */
+private fun closeFilmPage(state: BrowseState) {
+    state.filmJustClosed = true
+    if (state.sheetFilm) {
+        state.sheetFilm = false
+        val (film, cat) = state.beforeSheetFilm ?: (null to null)
+        state.openFilm = film
+        state.openFilmCat = cat
+        state.beforeSheetFilm = null
+        state.beforeSheetSection?.let { state.section = it }
+        state.beforeSheetSection = null
+        return
+    }
+    state.openFilm = null
+    state.openFilmCat = null
+    if (state.backToSearch) { state.backToSearch = false; state.section = Section.SEARCH }
+}
+
 /**
  * A picture from Wikimedia (a person's photo), asked for with KueTV's own name: Wikimedia turns away picture requests
  * that don't say who is asking (Kevin, 18 December 2026: Tom Hanks's photo didn't show).
@@ -3708,17 +3740,20 @@ private fun Poster(
     lookup: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // Phone: the yellow edge while a finger is on it too, as the remote gives it (Kevin, 18 December 2026: "border when tapped").
+    val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val touched by touch.collectIsPressedAsState()
     val picture = if (poster.isNotBlank() || lookup == null) poster
     else produceState("", name, lookup) { value = withContext(Dispatchers.IO) { PosterLookup.poster(lookup, name) } }.value
     Column(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .border((3 + Looks.outlineWidth).dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(12.dp))
+            .border((3 + Looks.outlineWidth).dp, if (focused || touched) Accent else Color.Transparent, RoundedCornerShape(12.dp))
             .onFocusChanged {
                 if (it.isFocused && !focused) onFocus()
                 focused = it.isFocused
             }
-            .press(onClick, onHold)
+            .press(onClick, onHold, touch)
             .padding(6.dp),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Panel)) {
@@ -4246,7 +4281,9 @@ private fun Pane.SeriesPane(
     val account = library.account
     val opened = state.openShow
     if (opened != null && (account != null || opened.id.startsWith(Catalogue.PREFIX))) {
-        EpisodePage(opened, account, state, resume, finder, onPlay, library.shows, favourites)
+        // Keyed by the series: Compose's produceState keeps its last value when its keys change, so a page opened
+        // from "More like this" showed the series before's words and pictures. A fresh page for each one.
+        key(opened.id) { EpisodePage(opened, account, state, resume, finder, onPlay, library.shows, favourites) }
         return
     }
     if ((account == null || library.shows.isEmpty()) && catalogues.isEmpty()) {
@@ -4604,23 +4641,19 @@ private fun Pane.SearchPane(
     // Leaving Search: nothing of it stays at the side.
     DisposableEffect(Unit) { onDispose { state.searchInfo = null; state.searchKind = SEARCH_ALL } }
     val kind = state.searchKind
-    // The words as someone in films, asked of Wikidata once typing stops.
-    val person by produceState<Triple<Credits.Person, List<Credits.Film>, List<Credits.Film>>?>(null, state.query) {
+    // The words as someone in films, asked of Wikidata once typing stops. Only who they are is waited for here (two
+    // quick look-ups); their films are found on their own sheet. Before, the films were found first, one list after
+    // the other, and the person showed only when all four answers were in (Kevin, 18 December 2026: about a minute).
+    val person by produceState<Credits.Person?>(null, state.query) {
         value = null
         val q = state.query.trim()
         if (q.length < 4) return@produceState
-        delay(800)
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                Credits.findPerson(q)?.let { p -> Triple(p, runCatching { Credits.filmsOf(p.id, false) }.getOrDefault(emptyList()), runCatching { Credits.filmsOf(p.id, true) }.getOrDefault(emptyList())) }
-            }.getOrNull()
-        }
+        delay(600)
+        val began = System.currentTimeMillis()
+        value = withContext(Dispatchers.IO) { runCatching { Credits.findPerson(q) }.getOrNull() }
+        value?.let { Report.note("Search", "found " + it.name + " in Wikidata in " + (System.currentTimeMillis() - began) + " ms") }
     }
-    // A person opened from the results: their films in place of the results.
-    var personOpen by state::searchPerson
-    val personFirst = remember { FocusRequester() }
-    LaunchedEffect(state.query) { if (state.query != state.searchPersonQuery) personOpen = null }
-    val personFound = person?.let { it.second.isNotEmpty() || it.third.isNotEmpty() } == true && (kind == SEARCH_ALL || kind == "Movies")
+    val personFound = person != null && (kind == SEARCH_ALL || kind == "Movies")
     val wantLive = kind == SEARCH_ALL || kind == "Live TV"
     val wantFilms = kind == SEARCH_ALL || kind == "Movies"
     val wantShows = kind == SEARCH_ALL || kind == "Series"
@@ -4723,55 +4756,19 @@ private fun Pane.SearchPane(
             textStyle = MaterialTheme.typography.titleLarge,
             modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
         )
-        val shownPerson = personOpen
         when {
-            // A person's films, as the results are shown: poster, title and year, and where it plays from (Kevin,
-            // 18 December 2026: the pop-up list was "out of spec"). Back returns to the results.
-            shownPerson != null -> {
-                BackHandler { personOpen = null }
-                val (p, acted, directed) = shownPerson
-                val mine = remember(library) { library.films.groupBy { Credits.plain(it.name) } }
-                LazyColumn(Modifier.fillMaxSize()) {
-                    item(key = "who") {
-                        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Box(Modifier.size(width = 72.dp, height = 96.dp).clip(RoundedCornerShape(8.dp)).background(Looks.faint)) {
-                                if (p.photo.isNotBlank()) AsyncImage(model = wikiPicture(searchContext, p.photo), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(p.name, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                if (p.about.isNotBlank()) Text(p.about.replaceFirstChar { it.uppercase() }, color = Soft, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                    for ((heading, films) in listOf("Films" to acted, "Directed" to directed)) {
-                        if (films.isEmpty()) continue
-                        item(key = "h:" + heading) { Box(Modifier.padding(top = 8.dp)) { Heading(heading) } }
-                        itemsIndexed(films, key = { _, c -> heading + ":" + c.imdb }) { i, c ->
-                            val ours = mine[Credits.plain(c.title)]?.firstOrNull()
-                            val year = c.year?.let { " ($it)" } ?: ""
-                            // Its poster and what it's about, from the film index by its number (Kevin, 18 December
-                            // 2026: "List films with short description of plot", then on to the film's own page).
-                            val meta by produceState<CatItem?>(null, c.imdb) { value = withContext(Dispatchers.IO) { runCatching { AddOns.meta("movie", c.imdb) }.getOrNull() } }
-                            val plot = meta?.about?.plot.orEmpty().trim().let { if (it.length > 120) it.take(120).substringBeforeLast(' ') + "…" else it }
-                            FocusRow(
-                                c.title + year,
-                                {
-                                    if (ours != null) { state.openFilmCat = null; state.openFilm = ours; state.backToSearch = true; state.section = Section.FILMS }
-                                    else openCatFilm(state, meta ?: CatItem(c.imdb, "movie", c.title, "", About(year = c.year?.toString().orEmpty())))
-                                },
-                                if (heading == "Films" && i == 0) Modifier.focusRequester(personFirst) else Modifier,
-                                leading = { SearchPoster(meta?.poster?.takeIf { it.isNotBlank() } ?: ours?.poster.orEmpty(), c.title, "movie") },
-                                below = listOf(plot, if (ours != null) "In your provider's movies" else "").filter { it.isNotBlank() }.joinToString("\n").ifBlank { "From the add-ons" },
-                            )
-                        }
-                    }
-                }
-                LaunchedEffect(p.id) { withFrameNanos { }; runCatching { personFirst.requestFocus() } }
-            }
             state.query.trim().length < 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (phonePane) Note("Press OK on the box and type at least two letters, or tap the mic.") else {
                     if (listen != null) FocusRow("Search by voice", listen, look = Look.OTHER, below = "Say a channel, film or series")
                     Note("Type at least two letters on the keyboard" + if (listen == null) ", or say it into KueTV on your phone: Settings › Search the TV by voice." else ".")
+                }
+                // Favourite people: OK opens their sheet (Kevin, 18 December 2026: "add as favourite").
+                val people = remember(FavouritePeople.changes) { FavouritePeople.all(context) }
+                if (people.isNotEmpty()) {
+                    Box(Modifier.padding(top = 14.dp)) { Heading("Your people") }
+                    people.forEach { p ->
+                        FocusRow(p.name, { state.personSheet = p }, leading = { PersonPhoto(p.photo) }, below = p.about.replaceFirstChar { it.uppercase() }.ifBlank { null })
+                    }
                 }
                 // The searches made lately: OK searches again; the cross clears one, Clear all clears them all (Kevin, 17 December 2026).
                 val history = remember(SearchHistory.changes) { SearchHistory.all(context) }
@@ -4906,24 +4903,15 @@ private fun Pane.SearchPane(
                 }
                 // Someone in films, when the words name them: their photo, what they are, and their films to pick from
                 // (Kevin, 18 December 2026: "I like to sometimes search films by actor").
-                val who = person
-                if (wantFilms && who != null && (who.second.isNotEmpty() || who.third.isNotEmpty())) {
+                val p = person
+                if (wantFilms && p != null) {
                     item(key = "h:people") { Box(Modifier.padding(top = 14.dp)) { Heading("People") } }
-                    item(key = "person:" + who.first.id) {
-                        val p = who.first
+                    item(key = "person:" + p.id) {
                         FocusRow(
                             p.name,
-                            { state.searchPersonQuery = state.query; personOpen = who },
-                            leading = {
-                                Box(Modifier.size(width = 52.dp, height = 78.dp).clip(RoundedCornerShape(6.dp)).background(Looks.faint), contentAlignment = Alignment.Center) {
-                                    if (p.photo.isNotBlank()) AsyncImage(model = wikiPicture(searchContext, p.photo), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                }
-                            },
-                            below = listOf(
-                                p.about.replaceFirstChar { it.uppercase() },
-                                (if (who.second.isNotEmpty()) who.second.size.toString() + " films" else "") + (if (who.third.isNotEmpty()) (if (who.second.isNotEmpty()) ", " else "") + who.third.size + " directed" else ""),
-                                "OK to see them",
-                            ).filter { it.isNotBlank() }.joinToString(" · "),
+                            { state.personSheet = p },
+                            leading = { PersonPhoto(p.photo) },
+                            below = listOf(p.about.replaceFirstChar { it.uppercase() }, "OK for their films").filter { it.isNotBlank() }.joinToString(" · "),
                         )
                     }
                 }
@@ -8959,17 +8947,21 @@ private fun StripWithTv(strip: @Composable () -> Unit) {
 private fun HeroButton(icon: String, label: String?, onClick: () -> Unit, modifier: Modifier = Modifier, main: Boolean = false, filled: Boolean = false) {
     var focused by remember { mutableStateOf(false) }
     val ink = if (focused || main) Color.Black else Ink
+    // Phone: a smaller button, and only the main one (Play) keeps its word, so the row fits across the screen.
+    val phone = LocalPhone.current
+    val word = if (phone && !main) null else label
     Row(
-        modifier.height(52.dp).clip(RoundedCornerShape(12.dp)).focusRing(focused)
+        modifier.height(if (phone) 46.dp else 52.dp).clip(RoundedCornerShape(12.dp)).focusRing(focused)
             .background(if (focused) Accent else if (main) Accent.copy(alpha = 0.85f) else Panel.copy(alpha = 0.85f))
             .onFocusChanged { focused = it.isFocused }
             .press(onClick, null)
-            .padding(horizontal = if (label == null) 14.dp else 20.dp),
+            .semantics { if (label != null) contentDescription = label }
+            .padding(horizontal = if (word == null) (if (phone) 12.dp else 14.dp) else (if (phone) 16.dp else 20.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        KueSettings.Icon(icon, 24.dp, ink, 2.2f, filled = filled || icon == KueSettings.Icons.PLAY)
-        if (label != null) Text(label, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        KueSettings.Icon(icon, if (phone) 22.dp else 24.dp, ink, 2.2f, filled = filled || icon == KueSettings.Icons.PLAY)
+        if (word != null) Text(word, color = ink, fontSize = if (phone) 17.sp else 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -9033,22 +9025,24 @@ private fun TitlePage(
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Page.copy(alpha = 0.95f))))
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = if (phone) 14.dp else 32.dp, end = if (phone) 14.dp else 20.dp, top = if (phone) 14.dp else 24.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(start = if (phone) 14.dp else 32.dp, end = if (phone) 14.dp else 20.dp, top = if (phone) 12.dp else 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 14.dp),
         ) {
             item(key = "hero") {
                 Column(
                     Modifier.fillMaxWidth(if (phone) 1f else 0.66f).onFocusChanged { heroFocused = it.hasFocus },
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(name, color = Ink, fontSize = if (phone) 26.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // Phone: smaller, and the stars left out (the line has the rating), so the buttons and "More like
+                    // this" fit on the screen without scrolling (Kevin, 18 December 2026: "condense to remove need for scroll").
+                    Text(name, color = Ink, fontSize = if (phone) 22.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val line = shown?.line.orEmpty()
-                    if (line.isNotBlank()) Text(line, color = AccentInk, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (rating > 0f) Stars(rating)
+                    if (line.isNotBlank()) Text(line, color = AccentInk, fontSize = if (phone) 15.sp else 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (rating > 0f && !phone) Stars(rating)
                     val plot = shown?.plot.orEmpty()
-                    if (plot.isNotBlank()) Box(Modifier.padding(top = 2.dp)) { AutoScrollText(plot, Ink, 17.sp, 4, msPerDot = 45) }
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (plot.isNotBlank()) Box(Modifier.padding(top = 2.dp)) { AutoScrollText(plot, Ink, if (phone) 15.sp else 17.sp, if (phone) 3 else 4, msPerDot = 45) }
+                    if (!phone) Spacer(Modifier.height(8.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         buttons(Modifier.focusRequester(first))
                     }
                 }
@@ -9092,10 +9086,11 @@ private fun EpisodeCard(e: Episode, picture: String, watched: Boolean, progress:
 @Composable
 private fun AlikeRow(items: List<Triple<String, String, Float>>, lookup: String = "movie", onOpen: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("More like this", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
+        val phone = LocalPhone.current
+        Text("More like this", color = Ink, fontSize = if (phone) 19.sp else 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = if (phone) 4.dp else 8.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 10.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
             itemsIndexed(items) { i, (name, poster, rating) ->
-                Box(Modifier.width(if (LocalPhone.current) 112.dp else 150.dp)) { Poster(name, poster, { onOpen(i) }, rating = rating, lookup = lookup) }
+                Box(Modifier.width(if (phone) 100.dp else 150.dp)) { Poster(name, poster, { onOpen(i) }, rating = rating, lookup = lookup) }
             }
         }
     }
@@ -9117,7 +9112,7 @@ private fun FilmPage(
     modifier: Modifier,
 ) {
     val context = LocalContext.current
-    BackHandler { state.openFilm = null; state.openFilmCat = null; state.filmJustClosed = true; if (state.backToSearch) { state.backToSearch = false; state.section = Section.SEARCH } }
+    BackHandler { closeFilmPage(state) }
     val told by produceState(about, film.id) {
         if (value != null || account == null || film.id.startsWith(Catalogue.PREFIX)) return@produceState
         value = withContext(Dispatchers.IO) { runCatching { Provider.filmAbout(account, film.id) }.getOrDefault(About()) }.also { state.filmAbout[film.id] = it }
@@ -9138,7 +9133,7 @@ private fun FilmPage(
         modifier = modifier, first = first,
         rating = if (film.rating > 0f) film.rating else ratingOf(told?.rating.orEmpty()),
         buttons = { focusFirst ->
-            HeroButton(KueSettings.Icons.BACK, null, { state.openFilm = null; state.openFilmCat = null; state.filmJustClosed = true; if (state.backToSearch) { state.backToSearch = false; state.section = Section.SEARCH } })
+            HeroButton(KueSettings.Icons.BACK, null, { closeFilmPage(state) })
             HeroButton(KueSettings.Icons.PLAY, "Play", onPlay, focusFirst, main = true)
             val trailer = told?.trailer
             if (!trailer.isNullOrBlank()) HeroButton(KueSettings.Icons.VIDEO, "Trailer", { if (!openTrailer(context, trailer)) kueToast(context, "Nothing on this device can play YouTube trailers.") })
@@ -9185,4 +9180,182 @@ private object TopOfGrid : androidx.compose.foundation.gestures.BringIntoViewSpe
 @androidx.compose.runtime.Composable
 fun Grab(content: @androidx.compose.runtime.Composable () -> Unit) {
     if (LocalPhone.current) androidx.compose.foundation.text.selection.SelectionContainer { content() } else content()
+}
+
+
+/** A person's photo, the size of a search result's poster. */
+@Composable
+private fun PersonPhoto(photo: String, width: Dp = 52.dp, height: Dp = 78.dp) {
+    val context = LocalContext.current
+    Box(Modifier.size(width = width, height = height).clip(RoundedCornerShape(6.dp)).background(Looks.faint), contentAlignment = Alignment.Center) {
+        if (photo.isNotBlank()) AsyncImage(model = wikiPicture(context, photo), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else KueSettings.Icon(KueSettings.Icons.ACCOUNT, 26.dp, Soft, 1.8f)
+    }
+}
+
+/**
+ * A sheet over the screen, the app's page colour, with a handle at the top: pulled down, it closes (Kevin, 18 December
+ * 2026: "pull down to close"). Back closes it too. On the TV the remote moves through it as through any list; an OK
+ * still held from the press that opened it doesn't count.
+ */
+@Composable
+private fun Sheet(onClose: () -> Unit, header: @Composable ColumnScope.() -> Unit, body: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    val phone = LocalPhone.current
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) { Grab {
+        val armed = remember { booleanArrayOf(false) }
+        var pulled by remember { mutableStateOf(0f) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val far = with(density) { 110.dp.toPx() }
+        Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier
+                    .then(if (phone) Modifier.fillMaxWidth().fillMaxHeight(0.94f) else Modifier.fillMaxHeight(0.92f).width(720.dp))
+                    .graphicsLayer { translationY = pulled }
+                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                    .background(Page)
+                    .onPreviewKeyEvent { e ->
+                        if (armed[0]) return@onPreviewKeyEvent false
+                        if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) { armed[0] = true; false } else true
+                    },
+            ) {
+                // The top: the handle and the header. A drag down here moves the sheet; far enough, it closes.
+                Column(
+                    Modifier.fillMaxWidth().pointerInput(Unit) {
+                        androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                            onDragEnd = { if (pulled >= far) onClose() else pulled = 0f },
+                            onDragCancel = { pulled = 0f },
+                        ) { _, by -> pulled = (pulled + by).coerceAtLeast(0f) }
+                    }.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
+                ) {
+                    Box(Modifier.align(Alignment.CenterHorizontally).size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(Soft.copy(alpha = 0.6f)))
+                    Spacer(Modifier.height(12.dp))
+                    header()
+                }
+                LazyColumn(
+                    Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    content = body,
+                )
+            }
+        }
+    } }
+}
+
+/** A film's cast and director: each with their photo and what they are; OK opens their sheet. */
+@Composable
+private fun CastSheet(title: String, people: AddOns.People, onPerson: (Credits.Person) -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val first = remember { FocusRequester() }
+    val rows = remember(people) { people.cast.map { it to "Actor" } + people.directors.map { it to "Director" } }
+    // Every one looked up at once, not one after another.
+    val found by produceState<Map<String, Credits.Person?>>(emptyMap(), people) {
+        withContext(Dispatchers.IO) {
+            kotlinx.coroutines.coroutineScope {
+                rows.map { (name, _) -> async { name to runCatching { Credits.findPerson(name) }.getOrNull() } }
+                    .forEach { job -> val (name, p) = job.await(); value = value + (name to p) }
+            }
+        }
+    }
+    LaunchedEffect(Unit) { withFrameNanos { }; withFrameNanos { }; runCatching { first.requestFocus() } }
+    Sheet(onClose, header = {
+        Text("Cast and director", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = Soft, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }) {
+        itemsIndexed(rows, key = { _, r -> r.second + ":" + r.first }) { i, (name, role) ->
+            val p = found[name]
+            val looked = name in found
+            FocusRow(
+                name,
+                {
+                    when {
+                        p != null -> onPerson(p)
+                        looked -> kueToast(context, "Wikidata has no page for $name, so their movies can't be listed.")
+                        else -> scope.launch {
+                            val now = withContext(Dispatchers.IO) { runCatching { Credits.findPerson(name) }.getOrNull() }
+                            if (now != null) onPerson(now) else kueToast(context, "Wikidata has no page for $name, so their movies can't be listed.")
+                        }
+                    }
+                },
+                if (i == 0) Modifier.focusRequester(first) else Modifier,
+                leading = { PersonPhoto(p?.photo.orEmpty()) },
+                below = role + (p?.about?.takeIf { it.isNotBlank() }?.let { " · " + it.replaceFirstChar { c -> c.uppercase() } } ?: ""),
+            )
+        }
+    }
+}
+
+/**
+ * Someone in films, on their own sheet: their photo, what they are, the star to keep them, and their films, each with its
+ * poster and a line of what it's about. OK on a film opens its own page (Play is there), not straight to playing
+ * (Kevin, 18 December 2026: "bring up movie info 1st not the play links").
+ */
+@Composable
+private fun PersonSheet(person: Credits.Person, films: List<Film>, state: BrowseState, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val first = remember { FocusRequester() }
+    val star = remember { FocusRequester() }
+    val kept = remember(FavouritePeople.changes, person.id) { FavouritePeople.has(context, person.id) }
+    val mine = remember(films) { films.groupBy { Credits.plain(it.name) } }
+    // Their films: null while being asked, and an empty pair when Wikidata couldn't be reached.
+    val lists by produceState<Pair<List<Credits.Film>, List<Credits.Film>>?>(null, person.id) {
+        val began = System.currentTimeMillis()
+        val got = withContext(Dispatchers.IO) { runCatching { Credits.filmsOf(person.id) } }
+        Report.note("People", person.name + ": films from Wikidata in " + (System.currentTimeMillis() - began) + " ms" + (got.exceptionOrNull()?.let { " (failed: " + it.message + ")" } ?: ""))
+        value = got.getOrNull() ?: (emptyList<Credits.Film>() to emptyList())
+    }
+    var failed by remember(person.id) { mutableStateOf(false) }
+    LaunchedEffect(lists) {
+        withFrameNanos { }
+        withFrameNanos { }
+        val l = lists
+        runCatching { if (l != null && (l.first.isNotEmpty() || l.second.isNotEmpty())) first.requestFocus() else star.requestFocus() }
+        failed = l != null && l.first.isEmpty() && l.second.isEmpty()
+    }
+    Sheet(onClose, header = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            PersonPhoto(person.photo, 84.dp, 112.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(person.name, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (person.about.isNotBlank()) androidx.compose.material3.Text(person.about.replaceFirstChar { it.uppercase() }, color = Soft, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeroButton(KueSettings.Icons.STAR, if (kept) "Favourite" else "Add as favourite", {
+                        val now = FavouritePeople.toggle(context, person)
+                        kueToast(context, if (now) person.name + " is in your people, at the top of Search." else person.name + " taken out of your people.", long = false)
+                    }, Modifier.focusRequester(star), main = kept, filled = kept)
+                    HeroButton(KueSettings.Icons.CROSS, "Close", onClose)
+                }
+            }
+        }
+    }) {
+        val l = lists
+        when {
+            l == null -> item(key = "wait") { Note("Finding " + person.name + "'s movies…") }
+            failed -> item(key = "none") { Note("No movies listed for " + person.name + ", or Wikidata couldn't be reached. Try again in a minute.") }
+            else -> for ((heading, list) in listOf("Films" to l.first, "Directed" to l.second)) {
+                if (list.isEmpty()) continue
+                item(key = "h:$heading") { Box(Modifier.padding(top = 8.dp)) { Heading(heading + " · " + list.size) } }
+                itemsIndexed(list, key = { _, c -> heading + ":" + c.imdb }) { i, c ->
+                    val ours = mine[Credits.plain(c.title)]?.firstOrNull()
+                    val year = c.year?.let { " ($it)" } ?: ""
+                    val meta by produceState<CatItem?>(null, c.imdb) { value = withContext(Dispatchers.IO) { runCatching { AddOns.meta("movie", c.imdb) }.getOrNull() } }
+                    val plot = meta?.about?.plot.orEmpty().trim().let { if (it.length > 110) it.take(110).substringBeforeLast(' ') + "…" else it }
+                    FocusRow(
+                        c.title + year,
+                        {
+                            if (ours != null) openFromSheet(state, ours, null)
+                            else openFromSheet(state, null, meta ?: CatItem(c.imdb, "movie", c.title, "", About(year = c.year?.toString().orEmpty())))
+                        },
+                        if (heading == "Films" && i == 0 || heading == "Directed" && i == 0 && l.first.isEmpty()) Modifier.focusRequester(first) else Modifier,
+                        leading = { SearchPoster(meta?.poster?.takeIf { it.isNotBlank() } ?: ours?.poster.orEmpty(), c.title, "movie") },
+                        below = listOf(if (ours != null) "In your movies" else "", plot).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "From the add-ons" },
+                    )
+                }
+            }
+        }
+    }
 }
