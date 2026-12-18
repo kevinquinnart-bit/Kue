@@ -2016,7 +2016,9 @@ private fun MainScreen(
             val theirs = AddOns.titleYear(f.name)
             theirs == null || year == null || kotlin.math.abs(theirs - year) <= 1
         }
-        onPlay(listOf(Playable(item.name, mine?.url.orEmpty(), find = finder("movie", item.name, null, null), poster = item.poster)), 0, false, key)
+        // Asked for by name and the catalogue's year, so a newer film of the same name isn't taken for it.
+        val asked = if (year != null && AddOns.titleYear(item.name) == null) item.name + " (" + year + ")" else item.name
+        onPlay(listOf(Playable(item.name, mine?.url.orEmpty(), find = finder("movie", asked, null, null), poster = item.poster)), 0, false, key)
     }
     var section by state::section
     val liveCategory = state.liveCategory
@@ -4767,16 +4769,24 @@ private fun Pane.SearchPane(
                 // The same title and year is one row; a title with no year joins the one row of that title that has.
                 fun hit(into: LinkedHashMap<String, SearchHit>, name: String, year: String, info: InfoCard): SearchHit {
                     val t = StreamingSearch.titleKey(name)
+                    // Matched on the year the row has now, not the one it started with: a row that started with no year
+                    // and took 1952 from one catalogue no longer takes in another film of that name from 2022 (Kevin,
+                    // 18 December 2026: The Quiet Man offered "The catalogues" twice, one of them a different film).
                     val k = "$t|$year".takeIf { it in into }
-                        ?: into.keys.firstOrNull { it.substringBeforeLast('|') == t && (year.isBlank() || it.substringAfterLast('|').isBlank()) }
+                        ?: into.entries.firstOrNull { (key, h) -> key.substringBeforeLast('|') == t && (year.isBlank() || h.year.isBlank() || h.year == year) }?.key
                         ?: "$t|$year"
                     return into.getOrPut(k) { SearchHit(StreamingSearch.bareTitle(name), year, info) }.also { if (it.year.isBlank()) it.year = year }
                 }
                 filmsFound.forEach { film ->
                     val key = "film:" + film.id
                     val favKey = Favourites.key(film, login)
-                    val play = { onPlay(listOf(Playable(film.name, film.url, find = finder("movie", film.name, null, null), poster = film.poster)), 0, false, key) }
                     val h = hit(filmHits, film.name, if (film.year > 0) film.year.toString() else "", InfoCard(film.name, film.poster, state.filmAbout[film.id] ?: About()))
+                    // The add-ons are asked for the film of the row's year, when it has one: by name alone, "The Quiet Man"
+                    // was taken for a 2022 film of that name, and the add-ons found nothing for it.
+                    val play = {
+                        val asked = if (h.year.isNotBlank() && !Regex("\\(\\d{4}\\)").containsMatchIn(film.name)) film.name + " (" + h.year + ")" else film.name
+                        onPlay(listOf(Playable(film.name, film.url, find = finder("movie", asked, null, null), poster = film.poster)), 0, false, key)
+                    }
                     h.places += "Your provider" to play
                     h.favourite = h.favourite || favKey in favs
                     h.resumeKey = h.resumeKey ?: key
@@ -4793,12 +4803,12 @@ private fun Pane.SearchPane(
                 moreFilms.forEach { film ->
                     val key = Catalogue.PREFIX + film.id
                     val h = hit(filmHits, film.name, film.about.year, InfoCard(film.name, film.poster, film.about, "movie" to film.id))
-                    h.places += "The catalogues" to { onCat(film, key) }
+                    if (h.places.none { it.first == "The catalogues" }) h.places += "The catalogues" to { onCat(film, key) }
                     h.resumeKey = h.resumeKey ?: key
                 }
                 moreShows.forEach { show ->
                     val h = hit(showHits, show.name, show.about.year, InfoCard(show.name, show.poster, show.about, "series" to show.id))
-                    h.places += "The catalogues" to { state.resumeKey = Catalogue.PREFIX + show.id; onOpenShow(catShow(show)) }
+                    if (h.places.none { it.first == "The catalogues" }) h.places += "The catalogues" to { state.resumeKey = Catalogue.PREFIX + show.id; onOpenShow(catShow(show)) }
                 }
                 streaming.orEmpty().forEach { o ->
                     val h = hit(if (o.show) showHits else filmHits, o.title, o.year, InfoCard(o.title, o.poster, About(year = o.year)))
