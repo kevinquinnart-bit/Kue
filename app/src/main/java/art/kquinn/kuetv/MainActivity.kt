@@ -4723,6 +4723,7 @@ private fun Pane.SearchPane(
         withFrameNanos { }
         withFrameNanos { }
         runCatching { firstKey.requestFocus() }
+        withFrameNanos { }
         reopen = false
     }
     Row(fill()) {
@@ -4743,7 +4744,10 @@ private fun Pane.SearchPane(
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().onFocusChanged { if (it.hasFocus && !phonePane) typing = false }) {
+        // While the keyboard is opening, the results don't fold it away again. The strip goes as the keyboard comes, and
+        // the TV handed the remote's place to the results in between, which folded the keyboard straight back into the
+        // strip (Kevin, 18 December 2026: "it flickers but doesn't expand out").
+        Column(Modifier.weight(1f).fillMaxHeight().onFocusChanged { if (it.hasFocus && !phonePane && !reopen) typing = false }) {
         // What to look for: everything, or only movies, series or live TV (each section's own Search starts on its kind).
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (k in SEARCH_KINDS) KindChip(k, k == kind) { state.searchKind = k }
