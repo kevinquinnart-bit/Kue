@@ -39,7 +39,7 @@ import java.time.ZoneId
 /** Today's medicines, each ticked with one tap. Shown on Today and on the Record tab. */
 @Composable
 internal fun Doses(today: LocalDate) {
-    for (x in Records.doses(Mine.kept.medicines, Mine.kept.taken, today)) Row(
+    androidx.compose.foundation.text.selection.DisableSelection { for (x in Records.doses(Mine.kept.medicines, Mine.kept.taken, today)) Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Checkbox, onClickLabel = if (x.taken) "Not taken" else "Taken") { Mine.take(x.key, !x.taken) }.padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -50,7 +50,7 @@ internal fun Doses(today: LocalDate) {
             if (x.medicine.dose.isNotEmpty()) Words(x.medicine.dose, 12, K.Soft)
         }
         Words(if (x.taken) "Taken" else Records.time(x.time), 14, if (x.taken) Fields.Good else K.Ink)
-    }
+    } }
 }
 
 object RecordTab {

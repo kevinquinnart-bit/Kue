@@ -190,7 +190,8 @@ object OnePage {
         val focus = LocalFocusManager.current
         Fields.Head(if (m == Measure.MOOD) "How do you feel now?" else "Add one")
         when (m) {
-            Measure.MOOD -> Row(Modifier.fillMaxWidth()) {
+            // Quick taps are presses, never picking out a word (see Button).
+            Measure.MOOD -> androidx.compose.foundation.text.selection.DisableSelection { Row(Modifier.fillMaxWidth()) {
                 Readings.MOODS.forEachIndexed { i, w ->
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = w) { Mine.add(m, i + 1.0); Health.told = "$w, saved." }.padding(vertical = 8.dp),
@@ -200,8 +201,8 @@ object OnePage {
                         Words(w, 11, K.Soft, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
-            }
-            Measure.WATER -> {
+            } }
+            Measure.WATER -> androidx.compose.foundation.text.selection.DisableSelection {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((w, n) in listOf("Cup 200" to 200.0, "Glass 300" to 300.0, "Bottle 500" to 500.0)) KueSettings.SubChip("+ $w ml", false, K.look) { Mine.add(m, n); Health.told = Records.number(n) + " ml added." }
                 }

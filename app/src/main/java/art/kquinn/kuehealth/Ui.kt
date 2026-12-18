@@ -135,15 +135,16 @@ internal fun Words(text: String, size: Int = 15, colour: Color = K.Ink, bold: Bo
 internal fun Button(text: String, main: Boolean = false, modifier: Modifier = Modifier, icon: String? = null, onClick: () -> Unit) {
     // NO BOX BUTTONS ON A PHONE (Kevin, 12 December 2026: "Don't want loads of pop ups with clunky box buttons, it looks
     // dreadful and the only app of all the Kue range that needs that in places is the TV"). Icon and words, no fill, no
-    // edge; the main one is yellow words.
-    Row(
+    // edge; the main one is yellow words. Its words can't be selected: a quick second tap was taken as picking out the
+    // word, and the press was lost.
+    androidx.compose.foundation.text.selection.DisableSelection { Row(
         modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) { KueSettings.Icon(icon, 20.dp, if (main) K.Accent else K.Ink); Spacer(Modifier.width(10.dp)) }
         Words(text, 15, if (main) K.Accent else K.Ink, bold = main, modifier = Modifier.weight(1f, fill = false))
-    }
+    } }
 }
 
 /** A square icon button, 44 by 44, with its name read out and shown when held. */
