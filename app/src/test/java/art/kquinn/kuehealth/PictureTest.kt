@@ -21,7 +21,7 @@ import java.time.*
 @Config(sdk = [34], qualifiers = "w393dp-h1400dp-xxhdpi")
 class PictureTest {
     private fun shot(name: String, page: String, days: List<Day>, phone: String) {
-        val c = Robolectric.buildActivity(MainActivity::class.java).create().start().resume()
+        val c = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
         val a = c.get()
         Health.state = "ok"; Health.phone = phone
         Health.reading = Reading(days, emptyList(), Heart(null, null, null, null, null), days.flatMap { it.parts.keys }.toSet(), emptySet(), emptySet(), Instant.now())
@@ -30,6 +30,7 @@ class PictureTest {
         Health.state = "ok"; Health.phone = phone
         repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); Thread.sleep(20) }
         val v = a.window.decorView
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(1179, 1 shl 30), android.view.View.MeasureSpec.makeMeasureSpec(4200, 1 shl 30)); v.layout(0, 0, 1179, 4200)
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(b))
         File("build/shots").mkdirs()
