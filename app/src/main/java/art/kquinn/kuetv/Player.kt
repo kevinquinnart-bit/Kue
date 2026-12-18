@@ -89,6 +89,8 @@ data class Stream(
     val headers: Map<String, String> = emptyMap(),
     /** English subtitles kept in a file of their own, for a stream that may carry none. */
     val subtitle: String? = null,
+    /** What its add-on says about it (how sharp, the sound, the size…), for the Streams list. */
+    val info: StreamInfo? = null,
 )
 
 /** How an episode's name ends ("Show · S1 E2"), to tell it from a film. */
@@ -352,6 +354,9 @@ fun PlayerScreen(
     var upNextIn by remember { mutableIntStateOf(0) }
     // The Options panel: the sound, the picture's shape and the sound sync. Which row the remote is on.
     var options by remember { mutableStateOf(false) }
+    // The Streams list: each stream of a film with its details, to pick one (Kevin, 18 December 2026).
+    var streamsOpen by remember { mutableStateOf(false) }
+    var streamsPick by remember { mutableIntStateOf(0) }
     var optionRow by remember { mutableIntStateOf(0) }
     var sounds by remember { mutableStateOf<List<SoundChoice>>(emptyList()) }
     var shape by remember { mutableIntStateOf(PictureShape.saved(context)) }
@@ -1224,7 +1229,10 @@ fun PlayerScreen(
         Control(
             if (live) "Picture" else "Stream", Icon.PICTURE, badge = versions[stream].label,
             status = versions[stream].label.take(12) + " · " + (stream + 1) + " of " + versions.size,
-        ) { change((stream + 1) % versions.size, null) }
+        ) {
+            if (!live && versions.any { it.info != null }) { streamsPick = stream; streamsOpen = true; controls = false }
+            else change((stream + 1) % versions.size, null)
+        }
     } else null
     // Above the wind-back button: how far back the copy goes, or how far behind live the picture is.
     val copyNow = shiftHolder[0]
@@ -1452,6 +1460,8 @@ fun PlayerScreen(
             upNext = -1
         } else if (channelList) {
             channelList = false
+        } else if (streamsOpen) {
+            streamsOpen = false
         } else if (options) {
             options = false
         } else if (nameVisible) {
@@ -1538,6 +1548,21 @@ fun PlayerScreen(
                         // Skip intro / Skip recap showing, nothing else up: OK skips it.
                         if (skipNow != null && ok && !controls && !options) {
                             if (e.type == KeyEventType.KeyDown) skip()
+                            return@onPreviewKeyEvent true
+                        }
+                        // The Streams list: ▲ ▼ along it, OK plays that one.
+                        if (streamsOpen) {
+                            val dpad = ok || e.key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+                            if (!dpad) return@onPreviewKeyEvent false
+                            if (e.type == KeyEventType.KeyDown) {
+                                val all = streamsAt(index)
+                                when (e.key) {
+                                    Key.DirectionUp -> streamsPick = (streamsPick - 1).coerceAtLeast(0)
+                                    Key.DirectionDown -> streamsPick = (streamsPick + 1).coerceAtMost(all.size - 1)
+                                    Key.DirectionLeft, Key.DirectionRight -> {}
+                                    else -> { if (streamsPick != stream) change(streamsPick, null); streamsOpen = false }
+                                }
+                            }
                             return@onPreviewKeyEvent true
                         }
                         // The Options panel: ▲ ▼ move along its rows, OK changes the row, ◀ ▶ move the sound sync.
@@ -2025,6 +2050,62 @@ fun PlayerScreen(
                     } else {
                         Text("OK play now  ·  BACK stay here", color = Color(0xFFB9C2D3), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                     }
+                }
+            }
+            // Streams: every stream of the film with what its add-on says about it, the one playing marked.
+            if (streamsOpen) {
+                val all = streamsAt(index)
+                Column(
+                    Modifier
+                        .align(if (phone) Alignment.BottomCenter else Alignment.CenterEnd)
+                        .padding(if (phone) 16.dp else 36.dp)
+                        .then(if (phone) Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier.width(560.dp))
+                        .background(Color(0xF00E1626), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Streams", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 6.dp, bottom = 4.dp))
+                        if (phone) PlayerChip("Close") { streamsOpen = false }
+                    }
+                    val window = 5
+                    val first = if (phone) 0 else (streamsPick - window / 2).coerceIn(0, (all.size - window).coerceAtLeast(0))
+                    val shown = if (phone) all.indices else first until minOf(all.size, first + window)
+                    if (!phone && first > 0) Text("▲ more", color = Color(0xFFB9C2D3), fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+                    for (i in shown) {
+                        val s = all[i]
+                        val info = s.info
+                        val on = !phone && i == streamsPick
+                        val ink = if (on) Color.Black else Color.White
+                        val soft = if (on) Color(0xFF2A2A2A) else Color(0xFFB9C2D3)
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .background(if (on) Color(0xFFFFD23F) else Color(0xFF16213A), RoundedCornerShape(10.dp))
+                                .then(if (phone) Modifier.clickable { if (i != stream) change(i, null); streamsOpen = false } else Modifier)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (i == stream) Text("▶", color = if (on) Color.Black else Color(0xFFFFD23F), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                val badges = info?.badges.orEmpty().ifEmpty { listOf(s.label) }
+                                // Badges in a line, as many as fit; the first one, how sharp it is, stands out.
+                                Row(Modifier.weight(1f).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    badges.forEachIndexed { b, text ->
+                                        Text(
+                                            text, color = if (b == 0) Color.Black else ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                            modifier = Modifier.background(if (b == 0) (if (on) Color.White else Color(0xFFFFD23F)) else if (on) Color(0x33000000) else Color(0xFF24324F), RoundedCornerShape(6.dp))
+                                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            val line = info?.line.orEmpty()
+                            if (line.isNotBlank()) Text(line, color = soft, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (info != null && info.file.isNotBlank()) Text(info.file, color = soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (!phone && first + window < all.size) Text("▼ more", color = Color(0xFFB9C2D3), fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+                    if (!phone) Text("OK play this one  ·  BACK close", color = Color(0xFFB9C2D3), fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
                 }
             }
             // Options: the sound, the picture's shape and the sound sync, on the right of the screen.

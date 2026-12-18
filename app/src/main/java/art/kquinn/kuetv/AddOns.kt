@@ -377,6 +377,9 @@ object AddOns {
             }
             val each = answers.map { a -> runCatching { a.get(15, TimeUnit.SECONDS) }.getOrNull() }
             val rows = each.flatMap { it.orEmpty() }.mapNotNull { runCatching { it.asJsonObject }.getOrNull() }
+            // Which add-on each stream came from, for its details.
+            val from = java.util.IdentityHashMap<JsonObject, String>()
+            each.forEachIndexed { i, got -> got.orEmpty().forEach { e -> runCatching { e.asJsonObject }.getOrNull()?.let { from[it] = givers[i].name } } }
             val spare = subtitleAnswers.asSequence().flatMap { runCatching { it.get(15, TimeUnit.SECONDS) }.getOrDefault(emptyList()).asSequence() }
                 .mapNotNull { runCatching { it.asJsonObject }.getOrNull() }.firstOrNull { Langs.matches(lang, it.text("lang")) }?.text("url")?.takeIf { it.startsWith("http") }
             val ownSub: (JsonObject) -> String? = { row ->
@@ -424,7 +427,14 @@ object AddOns {
                     val own = ownSub(row)
                     val headers = row.inner("behaviorHints")?.inner("proxyHeaders")?.inner("request")?.entrySet()
                         ?.filter { it.value.isJsonPrimitive }?.associate { it.key to it.value.asString }.orEmpty()
-                    Stream("Add-on stream", address(row), headers, own ?: spare)
+                    val hints = row.inner("behaviorHints")
+                    val info = StreamInfo.read(
+                        row.text("name") + "\n" + row.text("title") + "\n" + row.text("description"),
+                        hints?.text("filename").orEmpty(),
+                        hints?.get("videoSize")?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asLong }.getOrNull() },
+                        from[row].orEmpty(), !web(row),
+                    )
+                    Stream(info.short, address(row), headers, own ?: spare, info)
                 }
             return Search(ranked, spare)
         } finally {
