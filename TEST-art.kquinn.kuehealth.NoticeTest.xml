@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuehealth.NoticeTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-18T04:57:58.166Z" hostname="runnervm5g69j" time="12.477">
+  <properties/>
+  <testcase name="everyUpdateShowsItAndATapOpensKueHealth" classname="art.kquinn.kuehealth.NoticeTest" time="8.421"/>
+  <testcase name="askedOnceOnly" classname="art.kquinn.kuehealth.NoticeTest" time="0.155"/>
+  <testcase name="anUpdateBeforeTheYesShowsItsNoticeAfterIt" classname="art.kquinn.kuehealth.NoticeTest" time="0.149"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
