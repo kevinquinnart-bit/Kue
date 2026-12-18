@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
@@ -68,6 +69,10 @@ class TapTest : Shots() {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private fun tab(w: String) { rule.onNode(hasText(w) and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick(); rule.waitForIdle() }
     private fun back() { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+    private fun see(w: String) {
+        val all = runCatching { rule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().flatMap { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text } } }
+        println("SEE " + w + " finishing=" + rule.activity.isFinishing + " :: " + all.getOrElse { listOf(it.toString()) }.take(14).joinToString(" | "))
+    }
     @Test fun addingThings() {
         rule.runOnUiThread { load(); Mine.change { Kept() } }
         rule.waitForIdle()
@@ -117,7 +122,9 @@ class TapTest : Shots() {
         assert(Mine.kept.entries.last().a == 4.0)
         back()
         for (w in listOf("Body age", "Steps", "Sleep", "Heart rate", "Calories", "Exercise", "Active hours", "Resting heart rate", "Blood oxygen", "Blood sugar", "Water", "Weight", "Heart rate variability", "VO2 max")) {
+            see("BEFORE " + w)
             rule.onAllNodesWithText(w).onFirst().performScrollTo().performClick(); rule.mainClock.advanceTimeBy(1500)
+            see("OPENED " + w)
             back()
         }
         rule.onNodeWithText("PLANS").assertExists()

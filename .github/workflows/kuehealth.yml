@@ -1,7 +1,7 @@
 name: KueHealth check
 on:
   push:
-    branches: [ claude/kuehealth-check-1218g ]
+    branches: [ claude/kuehealth-check-1218h ]
 permissions:
   contents: write
 jobs:
@@ -43,4 +43,4 @@ jobs:
           mkdir -p out; cp *.log out/ 2>/dev/null || true; cp app/build/test-results/testDirectDebugUnitTest/*.xml app/build/shots/*.png out/ 2>/dev/null || true
           cd out && git init -q && git checkout -q -b p && git add -A
           git -c user.name=check -c user.email=noreply@anthropic.com commit -qm "check results"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuehealth-pictures-1218g
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuehealth-pictures-1218h
