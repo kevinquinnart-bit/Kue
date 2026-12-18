@@ -225,7 +225,17 @@ class HomeGuard : AccessibilityService() {
             if (since > 7_000) return
             if (inFront) { Report.note("Home", "KueTV in front " + since / 100 / 10.0 + " s after the TV came on"); return }
             running?.showCover()
-            openKueTv(context)
+            // Started straight away, not through an alarm: on Kevin's TCL the alarm's start never came after the TV woke
+            // (no start of KueTV in the TV's log, 18 December 2026). Android lets this through with the watcher running
+            // or with leave to open over other apps.
+            val direct = runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClass(context, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
+                )
+            }
+            if (since < 500) Report.note("Home", "opening KueTV: " + (direct.exceptionOrNull()?.let { "refused (" + it.javaClass.simpleName + ")" } ?: "asked"))
+            if (direct.isFailure) openKueTv(context)
             val next = listOf(1_000L, 3_000L, 6_000L).firstOrNull { it > since }
             if (next == null) {
                 wakeMain.postDelayed({ if (!inFront) Report.note("Home", "KueTV still not in front 7 s after the TV came on") }, 1_000)
