@@ -15,6 +15,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -9224,7 +9225,7 @@ private fun Sheet(onClose: () -> Unit, header: @Composable ColumnScope.() -> Uni
                 // The top: the handle and the header. A drag down here moves the sheet; far enough, it closes.
                 Column(
                     Modifier.fillMaxWidth().pointerInput(Unit) {
-                        androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                        detectVerticalDragGestures(
                             onDragEnd = { if (pulled >= far) onClose() else pulled = 0f },
                             onDragCancel = { pulled = 0f },
                         ) { _, by -> pulled = (pulled + by).coerceAtLeast(0f) }

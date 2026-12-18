@@ -1,5 +1,8 @@
 package art.kquinn.kuetv
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.google.gson.JsonParser
 import okhttp3.Request
 import java.net.URLEncoder
@@ -158,7 +161,7 @@ object Credits {
 /** People kept as favourites (Kevin, 18 December 2026): listed at the top of Search, a tap opens their sheet. */
 object FavouritePeople {
     /** Goes up by one each time the list changes, so the screens can follow. */
-    var changes by androidx.compose.runtime.mutableIntStateOf(0)
+    var changes by mutableIntStateOf(0)
         private set
 
     private fun prefs(context: android.content.Context) =
