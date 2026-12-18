@@ -1,5 +1,7 @@
 package art.kquinn.kuesounds
 
+// v2026.12.18: the Inbox gets Read, swipe right to mark as read, swipe left to delete, and Undo for five seconds.
+
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.combinedClickable
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
@@ -66,11 +70,13 @@ object PodUi {
     }
 
     @Composable
-    private fun Chip(label: String, on: Boolean = false, onClick: () -> Unit) {
+    private fun Chip(label: String, on: Boolean = false, fill: Boolean = false, onClick: () -> Unit) {
+        // [fill]: as wide as its share of a row, closer in, so four fit across a phone (the Inbox's buttons).
         Box(
-            Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (on) K.Accent else K.Panel).clickable(onClick = onClick).padding(horizontal = 16.dp),
+            (if (fill) Modifier.fillMaxWidth().heightIn(min = 40.dp) else Modifier.height(40.dp)).clip(RoundedCornerShape(20.dp))
+                .background(if (on) K.Accent else K.Panel).clickable(onClick = onClick).padding(horizontal = if (fill) 6.dp else 16.dp),
             contentAlignment = Alignment.Center,
-        ) { Ui.Words(label, 15, if (on) K.Page else K.Ink, bold = on) }
+        ) { Ui.Words(label, if (fill) 14 else 15, if (on) K.Page else K.Ink, bold = on, centre = fill) }
     }
 
     @Composable
@@ -273,25 +279,69 @@ object PodUi {
             "inbox" -> "Inbox" to "Nothing new in the last fortnight that hasn't been dealt with."
             else -> "Downloaded" to "Nothing on the phone yet. Open an episode and tap Save to device."
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Heading(title + if (list.isEmpty()) "" else " · " + String.format("%,d", list.size)) }
-            if (list.isEmpty()) item { Ui.Words(empty, 16, K.Soft, lines = 3) }
-            if (list.isNotEmpty() && which != "upnext" && which != "inbox") item {
-                Ui.Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { Playing.playEpisodes(list, 0) }
-            }
-            if (which == "inbox" && list.isNotEmpty()) item { Ui.Words("New episodes to deal with: line each up, save it, or set it aside.", 13, K.Soft, lines = 2) }
-            items(list, key = { which + ":" + it.id }) { e ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EpisodeRow(e, showName = true, list = list, go = go)
-                    // The Inbox's three ways to deal with each new episode.
-                    if (which == "inbox") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) { Chip("Up next") { Playing.addEpisodes(listOf(e)); Podcasts.setAside(e.id) } }
-                        Box(Modifier.weight(1f)) { Chip(if (e.id in Podcasts.saved) "On phone" else "Save") { if (e.id !in Podcasts.saved) Podcasts.save(e) } }
-                        Box(Modifier.weight(1f)) { Chip("Take out") { Podcasts.setAside(e.id) } }
+        // Inbox: Mark as read and Delete (swiped right and left, Kevin, 18 December 2026) wait five seconds before they
+        // happen, so Undo can take them back. One at a time: the next one, leaving the list or the five seconds ending
+        // makes the one waiting happen.
+        var waiting by remember { mutableStateOf<Pair<Podcasts.Episode, Boolean>?>(null) } // the episode, and true for Delete
+        val happen: (Pair<Podcasts.Episode, Boolean>) -> Unit = { (e, delete) ->
+            if (delete) {
+                Podcasts.setAside(e.id)
+                if (e.id in Podcasts.saved) Podcasts.remove(e)
+            } else Podcasts.setPlayed(e.id, true)
+        }
+        val act: (Podcasts.Episode, Boolean) -> Unit = { e, delete -> waiting?.let(happen); waiting = e to delete }
+        androidx.compose.runtime.LaunchedEffect(waiting) {
+            val w = waiting ?: return@LaunchedEffect
+            kotlinx.coroutines.delay(5_000)
+            happen(w)
+            waiting = null
+        }
+        androidx.compose.runtime.DisposableEffect(which) { onDispose { waiting?.let(happen); waiting = null } }
+        val shown = waiting?.let { w -> list.filter { it.id != w.first.id } } ?: list
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { Heading(title + if (shown.isEmpty()) "" else " · " + String.format("%,d", shown.size)) }
+                if (shown.isEmpty()) item { Ui.Words(empty, 16, K.Soft, lines = 3) }
+                if (shown.isNotEmpty() && which != "upnext" && which != "inbox") item {
+                    Ui.Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) { Playing.playEpisodes(shown, 0) }
+                }
+                if (which == "inbox" && shown.isNotEmpty()) item {
+                    Ui.Words("New episodes to deal with: line each up, save it, mark it read or take it out. Swipe right to mark as read, left to delete.", 13, K.Soft, lines = 3)
+                }
+                items(shown, key = { which + ":" + it.id }) { e ->
+                    val card: @Composable () -> Unit = {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            EpisodeRow(e, showName = true, list = shown, go = go)
+                            // The Inbox's four ways to deal with each new episode.
+                            if (which == "inbox") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.weight(1f)) { Chip("Up next", fill = true) { Playing.addEpisodes(listOf(e)); Podcasts.setAside(e.id) } }
+                                Box(Modifier.weight(1f)) { Chip(if (e.id in Podcasts.saved) "Saved" else "Save", fill = true) { if (e.id !in Podcasts.saved) Podcasts.save(e) } }
+                                Box(Modifier.weight(1f)) { Chip("Read", fill = true) { act(e, false) } }
+                                Box(Modifier.weight(1f)) { Chip("Take out", fill = true) { Podcasts.setAside(e.id) } }
+                            }
+                        }
                     }
+                    if (which == "inbox") Motion.SwipeBothWays(
+                        right = Motion.SwipeAct("Mark as read", KueSettings.Icons.TICK, K.Accent) { act(e, false) },
+                        left = Motion.SwipeAct("Delete", KueSettings.Icons.BIN, Color(0xFFE5484D)) { act(e, true) },
+                    ) { card() } else card()
+                }
+                item { Spacer(Modifier.height(if (waiting != null) 84.dp else 20.dp)) }
+            }
+            // Undo, along the bottom while one waits.
+            waiting?.let { (_, delete) ->
+                Row(
+                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp)).background(K.Raised).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Ui.Words(if (delete) "Deleted from your Inbox" else "Marked as read", 14, K.Ink, modifier = Modifier.weight(1f))
+                    Box(
+                        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Undo") { waiting = null }.padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Ui.Words("Undo", 15, K.Accent, bold = true) }
                 }
             }
-            item { Spacer(Modifier.height(20.dp)) }
         }
     }
 

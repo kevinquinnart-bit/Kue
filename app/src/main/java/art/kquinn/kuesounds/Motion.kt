@@ -1,5 +1,6 @@
 package art.kquinn.kuesounds
 
+// v2026.12.18: SwipeBothWays, a row swiped right or left to act (the podcast Inbox).
 // v2026.12.12: no box buttons on a phone (Kevin, 12 December 2026).
 
 import androidx.compose.animation.animateColorAsState
@@ -432,6 +433,62 @@ object Motion {
                         scope.launch { x.snapTo((x.value + dx).coerceIn(-widthPx, 0f)) }
                     }
                 },
+            ) { content() }
+        }
+    }
+
+    /** One way of [SwipeBothWays]: the words and icon shown underneath, their colour, and what it does. */
+    class SwipeAct(val label: String, val icon: String, val colour: Color, val run: () -> Unit)
+
+    /**
+     * Swipe a row either way to act (Kevin, 18 December 2026, the podcast Inbox: "swipe left and right for close/ mark
+     * as read and delete"): drag it right for [right], left for [left]. Past a third of the way it slides off and that
+     * one runs; short of that it springs back. What each will do shows underneath as it moves, stronger once far enough.
+     */
+    @Composable
+    fun SwipeBothWays(right: SwipeAct, left: SwipeAct, content: @Composable () -> Unit) {
+        val still = still()
+        // The newest of each, as the drag is set up once.
+        val toRight by androidx.compose.runtime.rememberUpdatedState(right)
+        val toLeft by androidx.compose.runtime.rememberUpdatedState(left)
+        val x = remember { Animatable(0f) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+            val far = kotlin.math.abs(x.value) > widthPx / 3f
+            val act = if (x.value > 0f) toRight else toLeft
+            if (kotlin.math.abs(x.value) > 1f) Row(
+                Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(act.colour.copy(alpha = if (far) 0.4f else 0.2f))
+                    .padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, if (x.value > 0f) Alignment.Start else Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KueSettings.Icon(act.icon, 20.dp, act.colour, 2.2f)
+                Ui.Words(act.label, 15, act.colour, bold = true)
+            }
+            Box(
+                Modifier.offset { IntOffset(x.value.roundToInt(), 0) }
+                    // The row covers what is underneath only while it moves, so it looks as before when still.
+                    .then(if (x.value != 0f) Modifier.clip(RoundedCornerShape(12.dp)).background(K.Page) else Modifier)
+                    .pointerInput(widthPx) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                scope.launch {
+                                    val at = x.value
+                                    if (kotlin.math.abs(at) > widthPx / 3f) {
+                                        val going = if (at > 0f) toRight else toLeft
+                                        if (!still) x.animateTo(if (at > 0f) widthPx else -widthPx, tween(180, easing = easeOutCubic))
+                                        going.run()
+                                        x.snapTo(0f)
+                                    } else x.animateTo(0f, if (still) snap() else spring(dampingRatio = 0.75f, stiffness = 400f))
+                                }
+                            },
+                            onDragCancel = { scope.launch { x.animateTo(0f) } },
+                        ) { change, dx ->
+                            change.consume()
+                            scope.launch { x.snapTo((x.value + dx).coerceIn(-widthPx, widthPx)) }
+                        }
+                    },
             ) { content() }
         }
     }
