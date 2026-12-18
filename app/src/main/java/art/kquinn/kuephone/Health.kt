@@ -44,7 +44,10 @@ object Health {
             client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(midnight, Instant.now()), pageSize = 500))
                 .records.map { it.metadata.dataOrigin.packageName }.distinct()
         }.getOrDefault(emptyList())
-        return pkgs.map { p -> runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(p, 0)).toString() }.getOrDefault(p) }
+        // This phone's own count, whether Health Connect or KueHealth keeps it.
+        val kue = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Steps.fromKueHealth(context) }
+        val mine = if (pkgs.any { Consensus.isPhone(it) } || (kue != null && kue.together && kue.pieces.isNotEmpty())) listOf("this phone") else emptyList()
+        return mine + pkgs.filterNot { Consensus.isPhone(it) }.map { p -> runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(p, 0)).toString() }.getOrDefault(p) }
     }
 
     /** One reading: its name in Settings, its unit, its drawn icon (filled or in lines) and colour, and its permission. */

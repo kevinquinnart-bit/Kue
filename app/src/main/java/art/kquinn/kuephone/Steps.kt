@@ -6,13 +6,17 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Today's steps from Health Connect (v1, 12 December 2026). Health Connect is part of Android on Kevin's phone and costs
+ * Today's steps, settled between the watch and the phone exactly as KueHealth does it (v2, 18 December 2026, Kevin: yes
+ * to the card using the same step count; see [Consensus]). From Health Connect (v1, 12 December 2026). Health Connect is part of Android on Kevin's phone and costs
  * nothing; it holds the day's real total from whatever records steps (Google Fit, Samsung Health, the phone itself). The
  * phone's own step counter only knows steps since it was switched on, so read alone it missed everything before
  * KuePhone first looked each day (Kevin's card showed 14 steps at lunchtime).
@@ -32,11 +36,40 @@ object Steps {
             val client = HealthConnectClient.getOrCreate(context)
             if (PERMISSION !in client.permissionController.getGrantedPermissions()) return null
             val zone = ZoneId.systemDefault()
-            val start = LocalDate.now(zone).atStartOfDay(zone).toInstant()
+            val day = LocalDate.now(zone)
+            val start = day.atStartOfDay(zone).toInstant()
+            val kue = withContext(Dispatchers.IO) { fromKueHealth(context) }
+            if (kue?.together != false) runCatching { everyRecord(client, start, day.plusDays(1).atStartOfDay(zone).toInstant()) }
+                .onFailure { Report.note("health connect steps one by one: " + it.message) }.getOrNull()
+                ?.let { return Consensus.settle(it + kue?.pieces.orEmpty(), day, zone).total.toInt() }
             val got = client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, Instant.now())))
             (got[StepsRecord.COUNT_TOTAL] ?: 0L).toInt()
         }.onFailure { Report.note("health connect steps: " + it.message) }.getOrNull()
     }
+
+    /** Each app's own steps, so the watch's and the phone's can be set beside each other. */
+    private suspend fun everyRecord(client: HealthConnectClient, from: Instant, to: Instant): List<Piece> {
+        val all = ArrayList<Piece>()
+        var page: String? = null
+        do {
+            val got = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(from, to), pageSize = 5000, pageToken = page))
+            for (r in got.records) r.metadata.dataOrigin.packageName.let { all += Piece(if (Consensus.isPhone(it)) Consensus.PHONE else it, r.startTime, r.endTime, r.count) }
+            page = got.pageToken
+        } while (!page.isNullOrEmpty())
+        return all
+    }
+
+    /** What KueHealth has counted on this phone today, and whether its "Watch and phone together" switch is on. */
+    class Shared(val together: Boolean, val pieces: List<Piece>)
+
+    /** Asks KueHealth, when it is on this phone; null when it isn't (or is an older one). Call off the main thread. */
+    fun fromKueHealth(context: Context): Shared? = runCatching {
+        context.contentResolver.query(android.net.Uri.parse("content://art.kquinn.kuehealth.steps/today"), null, null, null, null)?.use { c ->
+            val pieces = ArrayList<Piece>()
+            while (c.moveToNext()) pieces += Piece(Consensus.PHONE_PLAY, Instant.ofEpochMilli(c.getLong(0)), Instant.ofEpochMilli(c.getLong(1)), c.getLong(2))
+            Shared(c.extras?.getBoolean("together", true) ?: true, pieces)
+        }
+    }.onFailure { Report.note("steps from KueHealth: " + it.message) }.getOrNull()
 
     /** Opens Health Connect, where the steps are kept and where its permissions are set. */
     fun open(context: Context) {
