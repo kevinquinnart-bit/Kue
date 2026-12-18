@@ -342,6 +342,9 @@ fun PlayerScreen(
     var recording by remember { mutableStateOf(false) }
     // The next episode (or programme), counting down to start: its place in the list, or -1 with none waiting.
     var upNext by remember { mutableIntStateOf(-1) }
+    // Skip intro and Skip recap (Kevin, 18 December 2026): the episode's parts to skip, and the one playing now.
+    var skipParts by remember { mutableStateOf<List<SkipTimes.Part>>(emptyList()) }
+    var skipNow by remember { mutableStateOf<SkipTimes.Part?>(null) }
     var upNextIn by remember { mutableIntStateOf(0) }
     // The Options panel: the sound, the picture's shape and the sound sync. Which row the remote is on.
     var options by remember { mutableStateOf(false) }
@@ -1011,6 +1014,30 @@ fun PlayerScreen(
         val visible = listState.layoutInfo.visibleItemsInfo
         if (visible.isEmpty() || listPick <= visible.first().index || listPick >= visible.last().index) listState.scrollToItem((listPick - 3).coerceAtLeast(0))
     }
+    // An episode's opening titles and "previously on", from IntroDB, asked for as it starts.
+    LaunchedEffect(index) {
+        skipParts = emptyList()
+        skipNow = null
+        if (live) return@LaunchedEffect
+        val name = items.getOrNull(index)?.name ?: return@LaunchedEffect
+        skipParts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SkipTimes.forName(name) }
+    }
+    // While one of them plays, the button to skip it shows; it goes when the part is over.
+    LaunchedEffect(skipParts) {
+        if (skipParts.isEmpty()) return@LaunchedEffect
+        while (true) {
+            val at = player.currentPosition
+            skipNow = skipParts.firstOrNull { at >= it.startMs && at < it.endMs - 2_000 }
+            delay(500)
+        }
+    }
+    val skip: () -> Unit = {
+        skipNow?.let { part ->
+            player.seekTo(part.endMs)
+            Report.note("Skip", (items.getOrNull(index)?.name ?: "") + ": " + part.kind + " skipped")
+        }
+        skipNow = null
+    }
     // The next episode or programme: a few seconds to see what it is, then it starts. OK starts it now, Back stays here.
     LaunchedEffect(upNext) {
         if (upNext < 0) return@LaunchedEffect
@@ -1498,6 +1525,11 @@ fun PlayerScreen(
                             if (e.type == KeyEventType.KeyDown) go(upNext)
                             return@onPreviewKeyEvent true
                         }
+                        // Skip intro / Skip recap showing, nothing else up: OK skips it.
+                        if (skipNow != null && ok && !controls && !options) {
+                            if (e.type == KeyEventType.KeyDown) skip()
+                            return@onPreviewKeyEvent true
+                        }
                         // The Options panel: ▲ ▼ move along its rows, OK changes the row, ◀ ▶ move the sound sync.
                         if (options) {
                             val dpad = ok || e.key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
@@ -1931,6 +1963,21 @@ fun PlayerScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+            // Skip intro / Skip recap, on the right, clear of the controls.
+            skipNow?.let { part ->
+                if (upNext < 0 && !options) {
+                    Row(
+                        Modifier.align(Alignment.CenterEnd).padding(end = if (phone) 16.dp else 48.dp)
+                            .clip(RoundedCornerShape(26.dp)).background(Color(0xFFFFD23F))
+                            .clickable(onClickLabel = part.label, onClick = skip)
+                            .padding(horizontal = 22.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(part.label, color = Color.Black, fontSize = if (phone) 17.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        if (!phone && !controls) Text("  ·  OK", color = Color(0xFF3A3A3A), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }
