@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v33, 16 December 2026: the order of the card's rows, every app in a folder; v32, 14 December 2026: the Kue card's note says what it shows now; v31, 13 December 2026: where today's steps came from; v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v34, 18 December 2026: how dragging in the card's rows works; v33, 16 December 2026: the order of the card's rows, every app in a folder; v32, 14 December 2026: the Kue card's note says what it shows now; v31, 13 December 2026: where today's steps came from; v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -193,7 +193,7 @@ object SettingsPage {
                             if (Phone.cardAppRows > 1 && Phone.cardOrder != CardRows.OWN) {
                                 KueSettings.Toggle("Folders above, apps below", "Folders in the first row and single apps in the second. Off: shared over both.", Phone.cardFoldersAbove, look) { Phone.chooseCardFoldersAbove(it) }
                             }
-                            KueSettings.Note("Each row takes as many as you like; swipe it sideways. Drag one by hand and the rows keep your own order: drop it between two to add it to that row, or on the middle of one to swap them.", look)
+                            KueSettings.Note("Each row takes as many as you like; swipe it sideways. Drag one along and the others move to make room, in either row. The rows then keep your own order.", look)
                         }
                         // Which calendars the card reads: every active one Android holds, from every account on the phone.
                         Feed.CalendarChoices(look)

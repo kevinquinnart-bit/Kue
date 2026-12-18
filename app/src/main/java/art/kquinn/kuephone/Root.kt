@@ -267,6 +267,7 @@ object Drags {
         dockWanted = false
         lookAtDock(at)
         now = Drag(item, fromDrawer, at, folderId)
+        KueCard.moving = null
         // Every step of a drag goes in the report, so a drop that doesn't land can be traced (Kevin, 11 December 2026:
         // "I can't drag and drop apps to 2nd page. For the 3rd time of asking").
         Report.note(
@@ -276,7 +277,19 @@ object Drags {
         )
     }
 
-    fun move(at: Offset) { now?.at = at; lookAtDock(at) }
+    fun move(at: Offset) { now?.at = at; lookAtDock(at); lookAtRows() }
+
+    /**
+     * One of the card's own apps or folders dragged over the card: the others in the row under the finger move along to
+     * make room for it. Also looked at as a row slides under a finger held still.
+     */
+    fun lookAtRows() {
+        val d = now ?: return
+        val mine = !d.fromDrawer && d.folderId == null && !(Pick.on && d.item.id in Pick.ids) && d.item.id in Store.layout.cardItems
+        if (!mine || !Phone.cardApps || !cardShowing() || !cardArea.contains(d.at)) { KueCard.moving = null; return }
+        val row = cardRows.entries.minByOrNull { kotlin.math.abs(it.value.center.y - d.at.y) } ?: return
+        KueCard.makeRoom(d.item.id, row.key, d.at.x - row.value.left)
+    }
 
     /**
      * Whether the dock's hidden second row is open for the drag. With the Kue card's rows on the screen it opens only once
@@ -298,6 +311,7 @@ object Drags {
     fun cancel() {
         if (now != null) Report.note("drag cut off before the finger lifted (the touch was taken away), showing page " + (if (Nav.onFeed) "feed" else (Nav.page + 1).toString()))
         now = null
+        KueCard.moving = null
     }
 
     /** The finger has lifted: the icon goes where it was let go. */
@@ -362,7 +376,10 @@ object Drags {
 
     private fun dropIt() {
         val d = now ?: return
+        lookAtRows()
+        val moving = KueCard.moving
         now = null
+        KueCard.moving = null
         val at = d.at
         val id = d.item.id
         // Inside an open folder: drop on another app to change the order; let go outside the folder to take it out.
@@ -401,11 +418,12 @@ object Drags {
         // 2026: "I can't drag and drop any apps into the desktop now", with the card filling page 1).
         if (Phone.cardApps && cardShowing() && cardArea.contains(at)) {
             val group = if (!d.fromDrawer && Pick.on && id in Pick.ids) Pick.ids.toList() else listOf(id)
-            // Let go where it was picked up: nothing moves.
-            if (group.size == 1 && cardCells[id]?.contains(at) == true) return
-            val hit = cardCells.entries.firstOrNull { it.key !in group && it.value.contains(at) }
             val shown = KueCard.shownRows
             val inCard = group.any { it in Store.layout.cardItems }
+            // The rows have already made room for it (Kevin, 18 December 2026): it goes where the gap is.
+            val made = moving?.takeIf { group.size == 1 && it.id == id }?.made(shown) { it }
+            // Let go where it was picked up: nothing moves.
+            if (made == shown || made == null && group.size == 1 && cardCells[id]?.contains(at) == true) return
             // Moving one already in the card by hand: the rows stay just as they show, in his own order from now on, said
             // in a line. One from outside joins rows that sort themselves where its use puts it.
             if (inCard && Phone.cardOrder != CardRows.OWN) {
@@ -413,16 +431,15 @@ object Drags {
                 Phone.chooseCardOrder(CardRows.OWN)
                 Ui.say("The rows now keep your own order. Settings, Kue card, sorts them again.")
             }
-            // On the middle of another: the two change places, across the rows or within one (Kevin, 12 December 2026,
-            // 23:01: "make the 2 app rows interchangeable"). Near its edge: in beside it, so a row can hold more than the
-            // other (Kevin, 16 December 2026: no limit on how many are in each row).
-            val side = hit?.value?.let { (at.x - it.left) / it.width.coerceAtLeast(1f) } ?: 0f
-            if (group.size == 1 && hit != null && inCard && side in 0.28f..0.72f) {
-                Store.update { it.swapInCard(id, hit.key) }
+            if (made != null) {
+                // With one long row showing, each keeps the row it will be back in when there are two.
+                if (made.size > 1) Store.update { it.keepRows(made) }
+                else Store.update { it.intoCard(id, before = made[0].getOrNull(made[0].indexOf(id) + 1)) }
                 KueCard.reveal = id
-                Pick.done()
                 return
             }
+            val hit = cardCells.entries.firstOrNull { it.key !in group && it.value.contains(at) }
+            val side = hit?.value?.let { (at.x - it.left) / it.width.coerceAtLeast(1f) } ?: 0f
             val row = shown.indexOfFirst { hit != null && hit.key in it }.takeIf { it >= 0 }
                 ?: cardRows.entries.minByOrNull { kotlin.math.abs(it.value.center.y - at.y) }?.key
             val before = when {

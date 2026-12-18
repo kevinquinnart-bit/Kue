@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v40, 16 December 2026, 23:19: an icon being dragged stays alive when its row slides away under it; the dock's
+ * The home screen (v41, 18 December 2026: no landing mark in the card's rows while they make room; v40, 16 December 2026, 23:19: an icon being dragged stays alive when its row slides away under it; the dock's
  * second row opens only for a drag going down to it, so nothing jumps up under the finger; pages don't
  * turn while the finger is over the card's rows; v39, 13 December 2026, 18:56: badges no longer cut off: a little less far out, and the dock no longer
  * trims what sticks up over its edge; v38, 13 December 2026, 17:08: the dock slimmer, its page dots and house smaller and closer; v37, 13 December 2026, 16:04: the count badge sits off the icon's corner, not over the icon; v36, 12 December 2026, 23:24: while dragging, the place under the finger lights up in Kue blue; v35, 12 December 2026, 23:10: the count badge a true circle sitting out on the icon's top-right corner; v34, 12 December 2026: the dock's edge matches the Kue card's panels; v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
@@ -532,7 +532,8 @@ object Home {
         val v by remember(id) {
             androidx.compose.runtime.derivedStateOf {
                 val d = Drags.now
-                if (d == null || d.item.id == id) false else (Drags.cells[id]?.bounds ?: Drags.cardCells[id])?.contains(d.at) == true
+                // In the card's rows the others move along instead, so the gap shows where it would land.
+                if (d == null || d.item.id == id || KueCard.moving != null && Drags.cells[id] == null) false else (Drags.cells[id]?.bounds ?: Drags.cardCells[id])?.contains(d.at) == true
             }
         }
         return v

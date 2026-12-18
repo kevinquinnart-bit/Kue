@@ -61,8 +61,6 @@ class CardRowsTest {
         // Before one in the second row: into the second row.
         val back = l.intoCard("f1", before = "f11", row = 1).normalize(g)
         assertEquals(listOf((2..10).map { "f$it" }, listOf("f1", "f11", "f12")), rows(back))
-        // Two change places: each row keeps its number.
-        assertEquals(listOf(10, 2), rows(l.swapInCard("f1", "f12")).map { it.size })
         // Every one out of the second row, and one put back in it.
         val all = l.intoCard("f11", row = 0).intoCard("f12", row = 0).normalize(g)
         assertEquals(listOf(12, 0), rows(all).map { it.size })
@@ -70,6 +68,22 @@ class CardRowsTest {
         // One taken out of the card, or off the phone: the rest stay in their rows.
         assertEquals(listOf(9, 2), rows(l.outOfCard("f2").normalize(g)).map { it.size })
         assertEquals(listOf(9, 2), rows(l.prune(l.keys() - setOf("a2", "b2")).normalize(g)).map { it.size })
+    }
+
+    /** Kevin, 18 December 2026, 15:23: "the next app in line should move along". */
+    @Test
+    fun theOthersMoveAlongForTheOneDragged() {
+        val rows = listOf(listOf("a", "b", "c", "d"), listOf("x", "y"))
+        val rest = listOf("a", "c", "d")
+        // b, from second place, onto c: c moves back into b's place; on to d; then back onto a.
+        assertEquals(2, CardMove.place(rest, "c", 1))
+        assertEquals(listOf("a", "c", "b", "d"), CardMove("b", 0, 2).made(rows) { it }[0])
+        assertEquals(3, CardMove.place(rest, "d", 2))
+        assertEquals(0, CardMove.place(rest, "a", 1))
+        // Into the other row, onto y: y moves along, and the row it left closes up.
+        assertEquals(1, CardMove.place(listOf("x", "y"), "y", null))
+        assertEquals(listOf(listOf("a", "c", "d"), listOf("x", "b", "y")), CardMove("b", 1, 1).made(rows) { it })
+        assertEquals(null, CardMove.place(rest, "not here", 1))
     }
 
     @Test

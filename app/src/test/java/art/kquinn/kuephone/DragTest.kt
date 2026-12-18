@@ -19,7 +19,8 @@ import org.robolectric.annotation.Config
 import java.time.Duration
 
 /**
- * A finger dragging a folder along the card's rows on the whole home screen (v1, 16 December 2026). Kevin, 23:19:
+ * A finger dragging a folder along the card's rows on the whole home screen (v2, 18 December 2026: the others move along while it is held; v1, 16
+ * December 2026). Kevin, 23:19:
  * "Dragging a app icon in the 2 rows to the first or last takes it off the screen and doesn't place it".
  */
 @RunWith(RobolectricTestRunner::class)
@@ -99,7 +100,7 @@ class DragTest {
     }
 
     /** Holds [id], drags it through [by], rests [rest] steps at the last, then goes to [end] (if any) and lets go. */
-    private fun dragBy(id: String, by: List<Offset>, rest: Int, end: Offset? = null) {
+    private fun dragBy(id: String, by: List<Offset>, rest: Int, end: Offset? = null, held: () -> Unit = {}) {
         var p = Drags.cardCells[id]!!.center
         downAt = SystemClock.uptimeMillis()
         touch(MotionEvent.ACTION_DOWN, p.x, p.y)
@@ -107,6 +108,7 @@ class DragTest {
         fun to(q: Offset) { for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, p.x + (q.x - p.x) * i / 10, p.y + (q.y - p.y) * i / 10); pass(1) }; p = q }
         by.forEach { to(it) }
         repeat(rest) { touch(MotionEvent.ACTION_MOVE, p.x + it % 2, p.y); pass(1) }
+        held()
         end?.let { to(it); pass(5) }
         touch(MotionEvent.ACTION_UP, p.x, p.y)
         pass(40)
@@ -158,6 +160,36 @@ class DragTest {
         go("to the end, then back", 1, 0, first = false)
         val id = KueCard.shownRows[1].last()
         if (onScreen(id)) { dragAlong(id, 8f, 120); check("back to the start of row 2", id, true, 1) }
+        // While one is held over another place, the others have already moved along; let go, they stay so.
+        fun place(i: String) = Drags.cardCells[i]?.center ?: Offset.Zero
+        fun near(a: Offset, b: Offset) = (a - b).getDistance() < 4f
+        again()
+        val two = KueCard.shownRows[1]
+        val was = two.take(5).map { place(it) }
+        dragBy(two[1], listOf(was[3]), 25) {
+            if (!near(place(two[2]), was[1]) || !near(place(two[3]), was[2])) wrong += "the next ones didn't move along: " + two.take(5).map { it to place(it) } + " from " + was
+            if (!near(place(two[0]), was[0]) || !near(place(two[4]), was[4])) wrong += "ones out of the way moved: " + two.take(5).map { it to place(it) } + " from " + was
+        }
+        if (KueCard.shownRows[1] != listOf(two[0], two[2], two[3], two[1]) + two.drop(4)) wrong += "not where the gap was: " + KueCard.shownRows[1] + " from " + two
+        // And back to the left.
+        dragBy(two[1], listOf(was[0]), 25) { if (!near(place(two[0]), was[1])) wrong += "the first one didn't move along: " + place(two[0]) }
+        if (KueCard.shownRows[1] != listOf(two[1], two[0], two[2], two[3]) + two.drop(4)) wrong += "not put back at the start: " + KueCard.shownRows[1]
+        // Into the other row: that one makes room, and its own closes up.
+        again()
+        val (one, other) = KueCard.shownRows
+        val top = one.take(4).map { place(it) }
+        val low = other.take(5).map { place(it) }
+        dragBy(one[1], listOf(low[2]), 25) {
+            if (Drags.now == null) wrong += "lost on the way to the other row"
+            if (!near(place(one[2]), top[1])) wrong += "its own row didn't close up: " + place(one[2]) + " not " + top[1]
+            if (!near(place(other[2]), low[3]) || !near(place(other[1]), low[1])) wrong += "the other row didn't make room: " + other.take(5).map { it to place(it) } + " from " + low
+        }
+        if (KueCard.shownRows != listOf(one - one[1], other.take(2) + one[1] + other.drop(2))) wrong += "not put in the other row: " + KueCard.shownRows
+        // Picked up and put down where it was: nothing changes, and the rows go on sorting themselves.
+        again()
+        val same = KueCard.shownRows
+        dragBy(same[1][2], listOf(place(same[1][2]) + Offset(30f, 0f)), 5)
+        if (KueCard.shownRows != same || Phone.cardOrder != CardRows.MOST_USED) wrong += "put back down, yet changed: " + KueCard.shownRows
         // Down to the dock, and up out of the rows to the side for the next page: both still work.
         again()
         val down = KueCard.shownRows[0][2]

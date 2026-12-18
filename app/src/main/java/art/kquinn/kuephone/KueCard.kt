@@ -67,7 +67,6 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
@@ -88,7 +87,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v65, 18 December 2026: A to Z follows a new name; v64, 16 December 2026, 23:19: one dragged to a row's first or last place is put there and shown; v63, 16 December 2026, 22:45: the rows sort themselves, the most used first to start, and each holds any
+ * The Kue card (v66, 18 December 2026, 15:23: while one is dragged along the rows, the others move along to make room;
+ * v65, 18 December 2026: A to Z follows a new name; v64, 16 December 2026, 23:19: one dragged to a row's first or last place is put there and shown; v63, 16 December 2026, 22:45: the rows sort themselves, the most used first to start, and each holds any
  * number; a new app has its own icon first in the last row until it is opened; v62, 16 December 2026, 02:43, to Kevin's two pictures: each health reading in its own pill; Search, Camera
  * and Settings in one bar with lines between; v61, 16 December 2026: the weather on its own at the top; the time, date, health and diary together in one
  * panel under it; a Most used folder first in the apps; v60, 14 December 2026, 01:01: health numbers turn amber or red outside normal ranges, steps yellow at
@@ -162,6 +162,48 @@ object KueCard {
 
     /** The one just let go in the rows: its row slides so it is seen where it was put. */
     var reveal by mutableStateOf<String?>(null)
+
+    /** The one being dragged along the rows and the place the others have made for it; null when none is. */
+    var moving by mutableStateOf<CardMove?>(null)
+
+    /** Each row's sliding state (0 the first), and how many places at its start aren't apps (the Most used folder). */
+    private val sliding = HashMap<Int, Pair<androidx.compose.foundation.lazy.LazyListState, Int>>()
+
+    /** What one place in a row shows: the app itself; the one being dragged, gone to the other row; or its place there. */
+    private enum class Place { HERE, AWAY, GAP }
+    private const val GAP = "gap:"
+
+    /**
+     * The finger holding [id] is over row [row], [x] from its left edge: it gets the place there and the others move
+     * along. Goes by where each place in the row ends up, not by icons still on their way there.
+     */
+    fun makeRoom(id: String, row: Int, x: Float) {
+        val (state, lead) = sliding[row] ?: return
+        val from = shownRows.indexOfFirst { id in it }
+        val rest = shownRows.getOrNull(row)?.filter { it != id } ?: return
+        if (from < 0) return
+        val was = moving?.takeIf { it.id == id } ?: CardMove(id, from, shownRows[from].indexOf(id))
+        val info = state.layoutInfo
+        val seen = info.visibleItemsInfo.filter { it.size > 0 && it.offset < info.viewportEndOffset && it.offset + it.size > info.viewportStartOffset }
+        if (seen.isEmpty()) { if (rest.isEmpty() && was.row != row) moving = CardMove(id, row, 0); return }
+        // The row hasn't been laid out since the last move yet: looked at again in a moment.
+        val now = was.index.takeIf { was.row == row }
+        val at = seen.firstOrNull { it.key == id || it.key == GAP + id }?.index?.minus(lead)
+        if (now != null && at != null && at != now || now == null && at != null) return
+        val inside = x.coerceIn(info.viewportStartOffset + 1f, info.viewportEndOffset - 1f)
+        val under = seen.firstOrNull { inside >= it.offset && inside < it.offset + it.size }
+        val place = when (val key = under?.key) {
+            null -> if (inside < seen.first().offset) 0 else rest.size
+            id, GAP + id -> now ?: return
+            "most-used" -> 0
+            else -> CardMove.place(rest, key as String, now) ?: return
+        }
+        val next = CardMove(id, row, place)
+        if (next == was) { if (moving == null) moving = was; return }
+        // The rows stay where they are slid to: left alone, a row follows its first icon when that one moves.
+        for ((s, _) in sliding.values) s.requestScrollToItem(s.firstVisibleItemIndex, s.firstVisibleItemScrollOffset)
+        moving = next
+    }
 
     /** The card's rows as they show now, by id: what "My own order" starts from when something is moved by hand. */
     var shownRows: List<List<String>> = emptyList()
@@ -899,6 +941,20 @@ object KueCard {
             for (r in rows.indices) {
                 val lead = if (r == 0) extra else 0
                 val row = rows[r]
+                // While one is dragged: the others with its place among them. Gone to the other row, it stays here with no
+                // width, since the finger is still on it.
+                val move = moving
+                val places: List<Pair<Item, Place>> = remember(row, move) {
+                    val own = move?.let { m -> row.indexOfFirst { it.id == m.id } } ?: -1
+                    val one = move?.let { m -> rows.flatten().firstOrNull { it.id == m.id } }
+                    if (move == null || one == null) row.map { it to Place.HERE }
+                    else {
+                        val rest = row.filter { it.id != move.id }.map { it to Place.HERE }.toMutableList()
+                        if (move.row == r) rest.add(move.index.coerceIn(0, rest.size), one to if (own >= 0) Place.HERE else Place.GAP)
+                        else if (own >= 0) rest.add(own.coerceAtMost(rest.size), one to Place.AWAY)
+                        rest
+                    }
+                }
                 if (row.isEmpty() && lead == 0) continue
                 // A sideways swipe stays in its row: what the row doesn't use isn't passed on to the pages, so only a
                 // deliberate swipe outside the rows turns the page (Kevin: "half moves to the next screen").
@@ -921,7 +977,10 @@ object KueCard {
                 // let go first or last (Kevin, 12 December 2026, 23:38: "dragging the folder should also move the row to
                 // allow 1st or last drop").
                 var rowArea by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-                androidx.compose.runtime.DisposableEffect(r) { onDispose { Drags.cardRows.remove(r) } }
+                androidx.compose.runtime.DisposableEffect(r, lead, state) {
+                    sliding[r] = state to lead
+                    onDispose { Drags.cardRows.remove(r); sliding.remove(r) }
+                }
                 val dragging = Drags.now != null
                 val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.toPx() }
                 LaunchedEffect(dragging) {
@@ -929,9 +988,10 @@ object KueCard {
                         val d = Drags.now ?: break
                         val a = rowArea
                         if (d.at.y in a.top..a.bottom) {
-                            if (d.at.x > a.right - edgePx && state.canScrollForward) state.scrollBy(14f)
-                            else if (d.at.x < a.left + edgePx && state.canScrollBackward) state.scrollBy(-14f)
+                            if (d.at.x > a.right - edgePx && state.canScrollForward) state.dispatchRawDelta(14f)
+                            else if (d.at.x < a.left + edgePx && state.canScrollBackward) state.dispatchRawDelta(-14f)
                         }
+                        if (r == 0) Drags.lookAtRows()
                         kotlinx.coroutines.delay(16)
                     }
                 }
@@ -962,19 +1022,41 @@ object KueCard {
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 16.dp),
                 ) {
                     if (lead > 0) item(key = "most-used") { MostUsedTile(Modifier.width(cellW), icon) }
-                    items(row.size, key = { row[it].id }) { i ->
-                        val item = row[i]
+                    items(places.size, key = { places[it].let { (item, place) -> if (place == Place.GAP) GAP + item.id else item.id } }) { i ->
+                        val (item, place) = places[i]
+                        // The others glide along while one is dragged; at any other time a row changes at once.
+                        val glide = Modifier.animateItem(
+                            fadeInSpec = null, fadeOutSpec = null,
+                            placementSpec = if (!dragging) null else androidx.compose.animation.core.spring(
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow, visibilityThreshold = androidx.compose.ui.unit.IntOffset(1, 1),
+                            ),
+                        )
+                        if (place == Place.GAP) { Held(item, glide.width(cellW), icon); return@items }
                         androidx.compose.runtime.DisposableEffect(item.id) { onDispose { Drags.cardCells.remove(item.id) } }
                         Home.Cell(
                             item, null, layout.home.indexOf(item), Phone.labels,
                             // One line for the name, so the rows sit close like the dock's ("squeeze").
-                            Modifier.width(cellW).onGloballyPositioned { Drags.cardCells[item.id] = it.boundsInRoot() }, iconDp = icon,
+                            glide.then(if (place == Place.AWAY) Modifier.graphicsLayer { alpha = 0f }.width(0.dp) else Modifier.width(cellW))
+                                .onGloballyPositioned { Drags.cardCells[item.id] = it.boundsInRoot() },
+                            iconDp = icon,
                             fitHeight = (icon + 6f + oneLine + 2f).dp,
                         )
                     }
                 }
             }
         }
+        }
+    }
+
+    /** The place made for one dragged over from the other row: the same faint icon it leaves in its own. */
+    @Composable
+    private fun Held(item: Item, modifier: Modifier, icon: Int) {
+        Column(modifier.graphicsLayer { alpha = 0.25f }.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (item is FolderItem) FolderIcon(item, icon.dp) else if (item is AppItem) AppIcon(item.key, icon.dp)
+            if (Phone.labels) {
+                Spacer(Modifier.height(2.dp))
+                Home.Label(if (item is FolderItem) item.name else Apps.labelOf((item as AppItem).key), 1)
+            }
         }
     }
 

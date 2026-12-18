@@ -1,7 +1,8 @@
 package art.kquinn.kuephone
 
 /**
- * The Kue card's rows of apps and folders (v1, 16 December 2026). Kevin, 22:45: "I really don't see why there should be
+ * The Kue card's rows of apps and folders (v2, 18 December 2026: the others move along for one being dragged; v1, 16 December
+ * 2026). Kevin, 22:45: "I really don't see why there should be
  * [a] limit on the amount of apps or folders put in each row ... Perhaps add a few auto sort row selections. But
  * generally the default will be that folders with most used apps go first."
  *
@@ -77,6 +78,33 @@ object CardRows {
         val rows = listOf(ArrayList<Item>(), ArrayList())
         items.forEachIndexed { i, item -> rows[((i + lead) / ACROSS) % 2] += item }
         return rows
+    }
+}
+
+/**
+ * One being dragged along the card's rows: it has place [index] of [row], counted without it, and the others move along to
+ * make room while the finger is still down (Kevin, 18 December 2026, 15:23: "the next app in line should move along").
+ */
+data class CardMove(val id: String, val row: Int, val index: Int) {
+    /** [rows] (by id) as they will be when it is let go. */
+    fun <T> made(rows: List<List<T>>, idOf: (T) -> String): List<List<T>> {
+        val one = rows.flatten().firstOrNull { idOf(it) == id } ?: return rows
+        return rows.mapIndexed { r, list ->
+            val rest = list.filter { idOf(it) != id }
+            if (r != row) rest else rest.toMutableList().also { it.add(index.coerceIn(0, rest.size), one) }
+        }
+    }
+
+    companion object {
+        /**
+         * The place to give the dragged one when the finger is on [under], one of [rest] (its row without it). [now] is
+         * its place in that row already, or null when it is coming from the other row. It always takes the place under
+         * the finger, so the one there moves towards where it came from.
+         */
+        fun place(rest: List<String>, under: String, now: Int?): Int? {
+            val j = rest.indexOf(under)
+            return if (j < 0) null else if (now != null && j >= now) j + 1 else j
+        }
     }
 }
 
