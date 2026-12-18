@@ -1,11 +1,13 @@
 package art.kquinn.kuehealth
 
+// v0.3 (18 December 2026): charts that open the day in full, movement from Kevin's library, how today compares, and a
+// word when the watch has gone quiet.
 // v0.2 (18 December 2026): what the watch and the phone each counted, under today's steps.
 // v0.1 (13 December 2026): the first KueHealth. No box buttons, no boxes round rows (Kevin, 12 December 2026).
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,14 +28,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
+import art.kquinn.kuehealth.Motion.arriving
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
@@ -45,12 +48,15 @@ object Shades {
     val Rem = Color(0xFFB388FF)
     val Awake = Color(0xFFFFB74D)
     val Heart = Color(0xFFE5534B)
+    /** Who counted the steps: this phone, or the watch alone (both together: Kue blue). */
+    val Phone = Color(0xFF3DDC97)
+    val Watch = Color(0xFFB388FF)
 }
 
 /** The front page: today, last night, heart rate, the week, and where it all comes from. */
 object TodayPage {
     @Composable
-    fun Show(onSettings: () -> Unit) {
+    fun Show(onSettings: () -> Unit, onDay: (LocalDate, Part) -> Unit) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val look = K.look
@@ -58,12 +64,24 @@ object TodayPage {
             Report.note("allowed: " + got.size + " of " + Health.wanted.size)
             scope.launch { Health.refresh(context) }
         }
+        // The "KueHealth … is on" notice needs Android's yes (13 on). KueHealth never asked, so its notice never showed
+        // (Kevin, 18 December 2026: "app didn't popup with installed notification like the others"). Asked once, after the
+        // other questions: Android takes one at a time.
+        val askNotices = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+            Report.note("notices allowed: $ok")
+            if (ok) Reopen.catchUp(context)
+        }
+        val notices = { if (Reopen.mayAsk(context)) askNotices.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
         // The phone's own steps: asked once by itself, then only from the line under today's steps.
         val askPhone = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
             Report.note("phone steps allowed: $ok")
+            if (!ok) notices()
             if (ok) scope.launch { Health.refresh(context) } else Health.told = "Not allowed. It's under Settings, Privacy and storage, Device permissions."
         }
-        LaunchedEffect(Health.phone) { if (Health.phone == "ask" && Health.firstAsk()) askPhone.launch(PhoneSteps.PERMISSION) }
+        LaunchedEffect(Health.reading != null, Health.phone) {
+            if (Health.reading == null) return@LaunchedEffect
+            if (Health.phone == "ask" && Health.firstAsk()) askPhone.launch(PhoneSteps.PERMISSION) else notices()
+        }
         Column(Modifier.fillMaxSize()) {
             TopBar(onHome = {}, onSettings = onSettings)
             // A newer KueHealth: under the title, as KueSounds shows it (Kevin, 13 December 2026).
@@ -81,7 +99,7 @@ object TodayPage {
                     "Steps, sleep and heart rate, from your watch's app through Android's Health Connect. Read only: nothing is changed.",
                     "Allow",
                 ) { ask.launch(Health.wanted) }
-                "ok" -> Body(Health.reading, look) { askPhone.launch(PhoneSteps.PERMISSION) }
+                "ok" -> Body(Health.reading, look, onDay) { askPhone.launch(PhoneSteps.PERMISSION) }
                 else -> {}
             }
         }
@@ -101,82 +119,111 @@ object TodayPage {
     }
 
     @Composable
-    private fun Body(r: Reading?, look: KueSettings.Look, onCount: () -> Unit) {
+    private fun Body(r: Reading?, look: KueSettings.Look, onDay: (LocalDate, Part) -> Unit, onCount: () -> Unit) {
         val context = LocalContext.current
         val zone = ZoneId.systemDefault()
         if (r == null) { Working("Reading Health Connect"); return }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            // The watch has gone quiet: said once, at the top, with the way to wake it.
+            r.watch?.takeIf { java.time.Duration.between(it.second, r.at).toHours() >= 12 }?.let { (pkg, at) ->
+                val name = Health.appName(context, pkg)
+                Column(Modifier.arriving(0).padding(top = 12.dp)) {
+                    Words("Nothing from $name since " + Sums.since(at, r.at, zone), 14, K.Soft)
+                    Button("Open $name to catch up", main = true, icon = HealthIcons.WATCH) { Health.openWatchApp(context, pkg) }
+                }
+            }
+
             // Today's steps.
             val today = r.days.last()
-            Label(HealthIcons.STEPS, "Today", look)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Words(Sums.count(today.steps), 34, bold = true)
-                Spacer(Modifier.width(8.dp))
-                Words("steps of " + Sums.count(Health.stepGoal), 15, K.Soft, modifier = Modifier.padding(bottom = 6.dp))
+            Column(Modifier.arriving(0).clickable(onClickLabel = "Today in full") { onDay(today.date, Part.STEPS) }) {
+                Label(HealthIcons.STEPS, "Today", look)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Words(Sums.count(Motion.counted(today.steps)), 34, bold = true)
+                    Spacer(Modifier.width(8.dp))
+                    Words("steps of " + Sums.count(Health.stepGoal), 15, K.Soft, modifier = Modifier.padding(bottom = 6.dp))
+                }
+                Line(today.steps.toFloat() / Health.stepGoal, if (today.steps >= Health.stepGoal) K.Accent else K.KueBlue)
+                Words(
+                    (if (today.metres > 0) Sums.distance(today.metres) + " · " else "") +
+                        if (today.steps >= Health.stepGoal) "goal reached" else Sums.count(Health.stepGoal - today.steps) + " to go",
+                    13, if (today.steps >= Health.stepGoal) K.Accent else K.Soft, modifier = Modifier.padding(top = 4.dp),
+                )
+                // How today is going beside the days before, once there is enough to say.
+                val usual = Sums.usualBy(r.days.dropLast(1), r.at.atZone(zone).toLocalTime())
+                if (usual != null && maxOf(usual, today.steps) >= 500) Sums.against(today.steps, usual)?.let { Words("$it usual by this time", 13, K.Soft, modifier = Modifier.padding(top = 2.dp)) }
+                // What each counted, and what only the phone caught.
+                if (today.parts.size > 1) Words(today.parts.entries.sortedBy { it.key == Consensus.PHONE }.joinToString(" · ") { Health.appName(context, it.key) + " " + Sums.count(it.value) }, 13, K.Soft, modifier = Modifier.padding(top = 2.dp))
+                if (today.parts.keys == setOf(Consensus.PHONE)) Words("All counted by this phone", 13, K.KueBlue, modifier = Modifier.padding(top = 2.dp))
+                if (today.phoneAdded >= 100) Words("This phone added " + Sums.count(today.phoneAdded) + " your watch missed", 13, K.KueBlue, modifier = Modifier.padding(top = 2.dp))
             }
-            Line(today.steps.toFloat() / Health.stepGoal, if (today.steps >= Health.stepGoal) K.Accent else K.KueBlue)
-            Words(
-                (if (today.metres > 0) Sums.distance(today.metres) + " · " else "") +
-                    if (today.steps >= Health.stepGoal) "goal reached" else Sums.count(Health.stepGoal - today.steps) + " to go",
-                13, if (today.steps >= Health.stepGoal) K.Accent else K.Soft, modifier = Modifier.padding(top = 4.dp),
-            )
-            // What each counted, and what only the phone caught.
-            if (today.parts.size > 1) Words(today.parts.entries.sortedBy { it.key == Consensus.PHONE }.joinToString(" · ") { Health.appName(context, it.key) + " " + Sums.count(it.value) }, 13, K.Soft, modifier = Modifier.padding(top = 2.dp))
-            if (today.parts.keys == setOf(Consensus.PHONE)) Words("All counted by this phone", 13, K.KueBlue, modifier = Modifier.padding(top = 2.dp))
-            if (today.phoneAdded >= 100) Words("This phone added " + Sums.count(today.phoneAdded) + " your watch missed", 13, K.KueBlue, modifier = Modifier.padding(top = 2.dp))
             if (Health.phone == "ask") Button("Count steps on this phone too", main = true, icon = HealthIcons.STEPS, onClick = onCount)
 
             // Last night.
             val night = r.nights.firstOrNull { it.date == LocalDate.now(zone) }
-            Label(HealthIcons.MOON, "Last night", look)
-            if (night == null) Words("No sleep recorded for last night.", 15, K.Soft)
-            else {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Words(Sums.hours(night.asleep), 34, bold = true)
-                    Spacer(Modifier.width(8.dp))
-                    Words("asleep", 15, K.Soft, modifier = Modifier.padding(bottom = 6.dp))
-                }
-                Words(Sums.time(night.start, zone) + " to " + Sums.time(night.end, zone), 14, K.Soft)
-                if (night.deep + night.light + night.rem > 0) {
-                    Spacer(Modifier.height(8.dp))
-                    StageBar(night)
-                    Spacer(Modifier.height(6.dp))
-                    // Two to a line, so the words never break on a phone.
-                    Row(Modifier.fillMaxWidth()) {
-                        Box(Modifier.weight(1f)) { Key(Shades.Deep, "Deep " + Sums.hours(night.deep)) }
-                        Box(Modifier.weight(1f)) { Key(Shades.Light, "Light " + Sums.hours(night.light)) }
+            Column(Modifier.arriving(1).fillMaxWidth().clickable(onClickLabel = "Last night in full") { onDay(today.date, Part.SLEEP) }) {
+                Label(HealthIcons.MOON, "Last night", look)
+                if (night == null) Words("No sleep recorded for last night.", 15, K.Soft)
+                else {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Words(Sums.hours(Motion.counted(night.asleep)), 34, bold = true)
+                        Spacer(Modifier.width(8.dp))
+                        Words("asleep", 15, K.Soft, modifier = Modifier.padding(bottom = 6.dp))
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                        Box(Modifier.weight(1f)) { Key(Shades.Rem, "REM " + Sums.hours(night.rem)) }
-                        Box(Modifier.weight(1f)) { if (night.awake > 0) Key(Shades.Awake, "Awake " + Sums.hours(night.awake)) }
+                    Words(Sums.time(night.start, zone) + " to " + Sums.time(night.end, zone), 14, K.Soft)
+                    if (night.deep + night.light + night.rem > 0) {
+                        Spacer(Modifier.height(8.dp))
+                        StageBar(night)
+                        Spacer(Modifier.height(6.dp))
+                        // Two to a line, so the words never break on a phone.
+                        Row(Modifier.fillMaxWidth()) {
+                            Box(Modifier.weight(1f)) { Key(Shades.Deep, "Deep " + Sums.hours(night.deep)) }
+                            Box(Modifier.weight(1f)) { Key(Shades.Light, "Light " + Sums.hours(night.light)) }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                            Box(Modifier.weight(1f)) { Key(Shades.Rem, "REM " + Sums.hours(night.rem)) }
+                            Box(Modifier.weight(1f)) { if (night.awake > 0) Key(Shades.Awake, "Awake " + Sums.hours(night.awake)) }
+                        }
                     }
                 }
             }
 
             // Heart rate.
-            Label(HealthIcons.HEART, "Heart rate", look)
-            val h = r.heart
-            if (h.latest == null && h.average == null) Words("No heart rate recorded today.", 15, K.Soft)
-            else {
-                h.latest?.let { (bpm, at) ->
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Words(bpm.toString(), 34, bold = true)
-                        Spacer(Modifier.width(8.dp))
-                        Words("beats a minute at " + Sums.time(at, zone), 15, K.Soft, modifier = Modifier.padding(bottom = 6.dp))
+            Column(Modifier.arriving(2).fillMaxWidth().clickable(onClickLabel = "Heart rate in full") { onDay(today.date, Part.HEART) }) {
+                Label(HealthIcons.HEART, "Heart rate", look)
+                val h = r.heart
+                if (h.latest == null && h.average == null) Words("No heart rate recorded today.", 15, K.Soft)
+                else {
+                    h.latest?.let { (bpm, at) ->
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Words(Motion.counted(bpm).toString(), 34, bold = true)
+                            Spacer(Modifier.width(8.dp))
+                            Words("beats a minute at " + Sums.time(at, zone), 15, K.Soft, modifier = Modifier.padding(bottom = 6.dp))
+                        }
                     }
+                    if (h.low != null && h.high != null) Words("Today " + h.low + " to " + h.high + (h.average?.let { " · average $it" } ?: ""), 14, K.Soft)
+                    h.resting?.let { Words("Resting $it", 14, K.Soft) }
                 }
-                if (h.low != null && h.high != null) Words("Today " + h.low + " to " + h.high + (h.average?.let { " · average $it" } ?: ""), 14, K.Soft)
-                h.resting?.let { Words("Resting $it", 14, K.Soft) }
             }
 
-            // The week.
-            Label(HealthIcons.CHART, "This week", look)
-            Words("Steps" + (Sums.averageSteps(r.days)?.let { " · " + Sums.count(it) + " a day on average" } ?: ""), 14, K.Soft)
-            Bars(r.days.map { it.date to it.steps.toFloat() }, Health.stepGoal.toFloat(), K.KueBlue)
-            Spacer(Modifier.height(12.dp))
-            val week = r.days.map { d -> d.date to (r.nights.firstOrNull { it.date == d.date }?.asleep ?: 0L).toFloat() }
-            Words("Sleep" + (Sums.averageSleep(r.nights.filter { n -> r.days.any { it.date == n.date } })?.let { " · " + Sums.hours(it) + " a night on average" } ?: ""), 14, K.Soft)
-            Bars(week, Health.sleepGoal.toFloat(), Shades.Rem)
+            // The week: tap a day to open it in full.
+            Column(Modifier.arriving(3)) {
+                Label(HealthIcons.CHART, "This week", look)
+                Words("Tap a day to see it in full", 13, K.KueBlue, modifier = Modifier.padding(bottom = 6.dp))
+                // Today isn't over, so it is left out of the average.
+                Words("Steps" + (Sums.averageSteps(r.days.dropLast(1))?.let { " · " + Sums.count(it) + " a day on average" } ?: ""), 14, K.Soft)
+                Charts.Columns(
+                    r.days.map { Column1(it.steps.toFloat(), if (it.steps >= Health.stepGoal) K.Accent else K.KueBlue, Sums.dayName(it.date), Sums.dayName(it.date) + ", " + Sums.count(it.steps) + " steps", it === today) },
+                    Health.stepGoal.toFloat(), 110.dp, null,
+                ) { onDay(r.days[it].date, Part.STEPS) }
+                Spacer(Modifier.height(16.dp))
+                val nights = r.days.map { d -> r.nights.firstOrNull { it.date == d.date } }
+                val slept = nights.filterNotNull().filter { it.asleep > 0 }
+                Words("Sleep" + (Sums.averageSleep(slept)?.let { " · " + Sums.hours(it) + if (slept.size == 7) " a night on average" else if (slept.size == 1) " on the one night recorded" else " a night over " + slept.size + " nights" } ?: ""), 14, K.Soft)
+                Charts.Columns(
+                    r.days.mapIndexed { i, d -> (nights[i]?.asleep ?: 0L).let { Column1(it.toFloat(), if (it >= Health.sleepGoal) K.Accent else Shades.Rem, Sums.dayName(d.date), Sums.dayName(d.date) + ", " + if (it > 0) Sums.hours(it) + " asleep" else "no sleep recorded", d === today) } },
+                    Health.sleepGoal.toFloat(), 110.dp, null,
+                ) { onDay(r.days[it].date, Part.SLEEP) }
+            }
 
             // Where it comes from: which apps share with Health Connect.
             Label(HealthIcons.WATCH, "Where it comes from", look)
@@ -209,9 +256,13 @@ object TodayPage {
 
     @Composable
     private fun Line(frac: Float, colour: Color) {
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(K.Raised)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(frac.coerceIn(0f, 1f)).clip(RoundedCornerShape(3.dp)).background(colour))
-        }
+        val at = Motion.grown(Unit, 900, 0, Motion.spring)
+        Box(
+            Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(K.Raised).drawBehind {
+                val w = (size.width * frac * at()).coerceIn(0f, size.width)
+                if (w > 0) drawRoundRect(colour, Offset.Zero, Size(w, size.height), CornerRadius(size.height / 2))
+            },
+        )
     }
 
     @Composable
@@ -231,29 +282,6 @@ object TodayPage {
             for ((m, c) in listOf(n.deep to Shades.Deep, n.light to Shades.Light, n.rem to Shades.Rem, n.awake to Shades.Awake)) {
                 if (m > 0) Box(Modifier.weight(m.toFloat() / total).fillMaxHeight().background(c))
             }
-        }
-    }
-
-    /** Seven bars, a dashed line at the goal, the day names under them. */
-    @Composable
-    private fun Bars(values: List<Pair<LocalDate, Float>>, goal: Float, colour: Color) {
-        val top = maxOf(goal * 1.15f, values.maxOfOrNull { it.second } ?: 0f, 1f)
-        val soft = K.Soft
-        val raised = K.Raised
-        Canvas(Modifier.fillMaxWidth().height(110.dp).padding(top = 8.dp)) {
-            val gap = size.width / values.size
-            val w = gap * 0.55f
-            for ((i, v) in values.withIndex()) {
-                val x = gap * i + (gap - w) / 2
-                drawRoundRect(raised, Offset(x, 0f), Size(w, size.height), CornerRadius(6f, 6f))
-                val h = size.height * (v.second / top)
-                if (h > 0) drawRoundRect(colour, Offset(x, size.height - h), Size(w, h), CornerRadius(6f, 6f))
-            }
-            val y = size.height * (1 - goal / top)
-            drawLine(soft, Offset(0f, y), Offset(size.width, y), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            for ((d, _) in values) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Words(Sums.dayName(d), 11, if (d == values.last().first) K.KueBlue else K.Soft) }
         }
     }
 }

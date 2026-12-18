@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.3 (18 December 2026): the hours and who counted them, usual steps by now.
 // v0.2 (18 December 2026): steps settled between the watch and the phone.
 
 import org.junit.Assert.assertEquals
@@ -19,7 +20,47 @@ class ConsensusTest {
     private fun hour(source: String, h: Int, n: Long) = Piece(source, at(h), at(h, 59), n)
     private fun settle(vararg p: Piece) = Consensus.settle(p.toList(), day, zone)
 
-    @Test fun watchLeftOffAllDay() = assertEquals(Settled(5200, mapOf(phone to 5200L), 0), settle(hour(phone, 9, 3000), hour(phone, 13, 2200)))
+    @Test fun watchLeftOffAllDay() {
+        val s = settle(hour(phone, 9, 3000), hour(phone, 13, 2200))
+        assertEquals(5200L, s.total)
+        assertEquals(mapOf(phone to 5200L), s.parts)
+        assertEquals(0L, s.phoneAdded)
+        assertEquals(24, s.hours.size)
+        assertEquals(listOf(3000L, 2200L), s.hours.filter { it > 0 })
+        assertEquals(By.PHONE, s.by[9])
+        assertEquals(By.NONE, s.by[10])
+    }
+
+    @Test fun whoCountedEachHour() {
+        val s = settle(hour(phone, 9, 4000), hour(phone, 14, 1900), hour(watch, 14, 2000), hour(watch, 18, 700))
+        assertEquals(listOf(By.PHONE, By.BOTH, By.WATCH), listOf(s.by[9], s.by[14], s.by[18]))
+        assertEquals(listOf(4000L, 1950L, 700L), listOf(s.hours[9], s.hours[14], s.hours[18]))
+        assertEquals(s.total, s.hours.sum())
+    }
+
+    @Test fun oneCountForTheDayHasNoHoursOfItsOwn() {
+        val whole = Piece(watch, at(0), at(23, 59), 8000)
+        assertEquals(emptyList<Long>(), settle(whole).hours)
+        // With the phone beside it, the day is laid out as the phone saw it.
+        val s = settle(whole, hour(phone, 8, 4000), hour(phone, 17, 4000))
+        assertEquals(listOf(4000L, 4000L), listOf(s.hours[8], s.hours[17]))
+        assertEquals(8000L, s.hours.sum())
+    }
+
+    @Test fun usualByThisTime() {
+        val hours = List(24) { if (it in 8..11) 1000L else 0L }
+        val d = Day(day, 4000, 0.0, hours = hours)
+        assertEquals(2500L, Sums.usualBy(listOf(d, d, d), java.time.LocalTime.of(10, 30)))
+        assertEquals(null, Sums.usualBy(listOf(d, d), java.time.LocalTime.of(10, 30)))
+        assertEquals("1,500 more than", Sums.against(4000, 2500))
+        assertEquals("1,000 fewer than", Sums.against(1500, 2500))
+        assertEquals("About the same as", Sums.against(2600, 2500))
+    }
+
+    @Test fun lastSeen() {
+        assertEquals("9:30 am", Sums.since(at(9, 30), at(22), zone))
+        assertEquals("Wednesday", Sums.since(at(9, 30), at(22).plusSeconds(3 * 86_400), zone))
+    }
 
     @Test fun watchLeftOffForTheMorning() {
         // Off until noon: the phone's 4,000 stand. Both on after: 2,000 and 1,900 agree, so their middle.
@@ -80,6 +121,9 @@ class ConsensusTest {
         PhoneSteps.keep(f, mapOf(3600L to 50L, 7200L to 100L), Instant.EPOCH)
         assertEquals(mapOf(7200L to 160L, 10800L to 20L), PhoneSteps.keep(f, mapOf(7200L to 160L, 10800L to 20L), from))
         assertEquals(mapOf(7200L to 160L, 10800L to 20L), PhoneSteps.keep(f, emptyMap(), from))
+        // Reading only today doesn't lose the days before.
+        assertEquals(mapOf(10800L to 20L), PhoneSteps.keep(f, emptyMap(), Instant.ofEpochSecond(10800)))
+        assertEquals(mapOf(3600L to 50L, 7200L to 160L, 10800L to 20L), PhoneSteps.keep(f, emptyMap(), Instant.EPOCH))
         f.delete()
     }
 
