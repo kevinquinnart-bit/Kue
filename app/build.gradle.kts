@@ -97,6 +97,8 @@ dependencies {
     implementation("com.google.code.gson:gson:2.13.1")
     // Health Connect: steps, sleep and heart rate written by the watch's app (VeryFit) or any other.
     implementation("androidx.health.connect:connect-client:1.1.0")
+    // The phone's own step count, kept in the background with no account (the Recording API).
+    implementation("com.google.android.gms:play-services-fitness:21.2.0")
     testImplementation("junit:junit:4.13.2")
 }
 

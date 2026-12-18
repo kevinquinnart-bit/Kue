@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- v0.1 (13 December 2026): the first KueHealth. -->
+    <!-- v0.2 (18 December 2026): the phone's own steps. v0.1 (13 December 2026): the first KueHealth. -->
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -19,6 +19,9 @@
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+
+    <!-- The phone's own step count, beside the watch's. The phone asks first (Android 10 on). -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
     <queries>
         <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->

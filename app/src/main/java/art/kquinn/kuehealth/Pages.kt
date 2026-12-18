@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.2 (18 December 2026): what the watch and the phone each counted, under today's steps.
 // v0.1 (13 December 2026): the first KueHealth. No box buttons, no boxes round rows (Kevin, 12 December 2026).
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,6 +58,12 @@ object TodayPage {
             Report.note("allowed: " + got.size + " of " + Health.wanted.size)
             scope.launch { Health.refresh(context) }
         }
+        // The phone's own steps: asked once by itself, then only from the line under today's steps.
+        val askPhone = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+            Report.note("phone steps allowed: $ok")
+            if (ok) scope.launch { Health.refresh(context) } else Health.told = "Not allowed. It's under Settings, Privacy and storage, Device permissions."
+        }
+        LaunchedEffect(Health.phone) { if (Health.phone == "ask" && Health.firstAsk()) askPhone.launch(PhoneSteps.PERMISSION) }
         Column(Modifier.fillMaxSize()) {
             TopBar(onHome = {}, onSettings = onSettings)
             // A newer KueHealth: under the title, as KueSounds shows it (Kevin, 13 December 2026).
@@ -74,7 +81,7 @@ object TodayPage {
                     "Steps, sleep and heart rate, from your watch's app through Android's Health Connect. Read only: nothing is changed.",
                     "Allow",
                 ) { ask.launch(Health.wanted) }
-                "ok" -> Body(Health.reading, look)
+                "ok" -> Body(Health.reading, look) { askPhone.launch(PhoneSteps.PERMISSION) }
                 else -> {}
             }
         }
@@ -94,7 +101,7 @@ object TodayPage {
     }
 
     @Composable
-    private fun Body(r: Reading?, look: KueSettings.Look) {
+    private fun Body(r: Reading?, look: KueSettings.Look, onCount: () -> Unit) {
         val context = LocalContext.current
         val zone = ZoneId.systemDefault()
         if (r == null) { Working("Reading Health Connect"); return }
@@ -113,6 +120,11 @@ object TodayPage {
                     if (today.steps >= Health.stepGoal) "goal reached" else Sums.count(Health.stepGoal - today.steps) + " to go",
                 13, if (today.steps >= Health.stepGoal) K.Accent else K.Soft, modifier = Modifier.padding(top = 4.dp),
             )
+            // What each counted, and what only the phone caught.
+            if (today.parts.size > 1) Words(today.parts.entries.sortedBy { it.key == Consensus.PHONE }.joinToString(" · ") { Health.appName(context, it.key) + " " + Sums.count(it.value) }, 13, K.Soft, modifier = Modifier.padding(top = 2.dp))
+            if (today.parts.keys == setOf(Consensus.PHONE)) Words("All counted by this phone", 13, K.KueBlue, modifier = Modifier.padding(top = 2.dp))
+            if (today.phoneAdded >= 100) Words("This phone added " + Sums.count(today.phoneAdded) + " your watch missed", 13, K.KueBlue, modifier = Modifier.padding(top = 2.dp))
+            if (Health.phone == "ask") Button("Count steps on this phone too", main = true, icon = HealthIcons.STEPS, onClick = onCount)
 
             // Last night.
             val night = r.nights.firstOrNull { it.date == LocalDate.now(zone) }
