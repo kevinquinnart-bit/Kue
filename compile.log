@@ -1,0 +1,34 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDirectDebugBuild UP-TO-DATE
+> Task :app:generateDirectDebugBuildConfig
+> Task :app:generateDirectDebugResources
+> Task :app:packageDirectDebugResources
+> Task :app:processDirectDebugNavigationResources
+> Task :app:javaPreCompileDirectDebug
+> Task :app:mapDirectDebugSourceSetPaths
+> Task :app:checkDirectDebugAarMetadata
+> Task :app:parseDirectDebugLocalResources
+> Task :app:compileDirectDebugNavigationResources
+> Task :app:generateDirectDebugRFile
+> Task :app:mergeDirectDebugResources
+> Task :app:createDirectDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDirectDebug
+> Task :app:processDirectDebugMainManifest
+> Task :app:processDirectDebugManifest
+> Task :app:preDirectDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDirectDebugManifestForPackage
+> Task :app:processDirectDebugResources
+> Task :app:compileDirectDebugKotlin
+> Task :app:compileDirectDebugJavaWithJavac
+> Task :app:bundleDirectDebugClassesToCompileJar
+
+> Task :app:compileDirectDebugUnitTestKotlin
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuehealth/PictureTest.kt:69:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797584773684.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Kue/Kue/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 1m 14s
+21 actionable tasks: 21 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
