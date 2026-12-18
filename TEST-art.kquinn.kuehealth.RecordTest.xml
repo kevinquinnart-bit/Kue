@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuehealth.RecordTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-18T12:38:18.386Z" hostname="runnervmee2he" time="8.016">
+  <properties/>
+  <testcase name="pressureWords" classname="art.kquinn.kuehealth.RecordTest" time="5.688"/>
+  <testcase name="medicineRemindersComeAtTheirTimes" classname="art.kquinn.kuehealth.RecordTest" time="0.145"/>
+  <testcase name="regularNights" classname="art.kquinn.kuehealth.RecordTest" time="0.122"/>
+  <testcase name="appointmentsRemindTheEveningBeforeAndTwoHoursBefore" classname="art.kquinn.kuehealth.RecordTest" time="0.135"/>
+  <testcase name="comingAndPast" classname="art.kquinn.kuehealth.RecordTest" time="0.127"/>
+  <testcase name="bodyAgeMovesTheRightWay" classname="art.kquinn.kuehealth.RecordTest" time="0.088"/>
+  <testcase name="plans" classname="art.kquinn.kuehealth.RecordTest" time="0.092"/>
+  <testcase name="theDoctorsSummary" classname="art.kquinn.kuehealth.RecordTest" time="0.125"/>
+  <testcase name="inThirtyMinutesComesBack" classname="art.kquinn.kuehealth.RecordTest" time="0.072"/>
+  <testcase name="whatWasAddedSurvives" classname="art.kquinn.kuehealth.RecordTest" time="0.08"/>
+  <testcase name="briskWalking" classname="art.kquinn.kuehealth.RecordTest" time="0.062"/>
+  <testcase name="bodyAgeNeedsSomethingToGoOn" classname="art.kquinn.kuehealth.RecordTest" time="0.037"/>
+  <testcase name="resultsAgainstTheirOwnRange" classname="art.kquinn.kuehealth.RecordTest" time="0.037"/>
+  <testcase name="bedTimePastMidnight" classname="art.kquinn.kuehealth.RecordTest" time="0.034"/>
+  <testcase name="aReminderShowsOnceAndIsAnswered" classname="art.kquinn.kuehealth.RecordTest" time="0.299"/>
+  <testcase name="readingsAddUpByTheDay" classname="art.kquinn.kuehealth.RecordTest" time="0.103"/>
+  <testcase name="typedReadingsAreChecked" classname="art.kquinn.kuehealth.RecordTest" time="0.06"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

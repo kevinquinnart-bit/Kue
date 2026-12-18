@@ -1,0 +1,63 @@
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDirectReleaseBuild UP-TO-DATE
+> Task :app:mergeDirectReleaseJniLibFolders
+> Task :app:mergeDirectReleaseNativeLibs
+> Task :app:generateDirectReleaseBuildConfig
+> Task :app:generateDirectReleaseResources
+> Task :app:checkDirectReleaseDuplicateClasses
+
+> Task :app:stripDirectReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :app:packageDirectReleaseResources
+> Task :app:extractDirectReleaseNativeSymbolTables
+> Task :app:processDirectReleaseNavigationResources
+> Task :app:mergeDirectReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:javaPreCompileDirectRelease
+> Task :app:checkDirectReleaseAarMetadata
+> Task :app:mapDirectReleaseSourceSetPaths
+> Task :app:parseDirectReleaseLocalResources
+> Task :app:compileDirectReleaseNavigationResources
+> Task :app:generateDirectReleaseRFile
+> Task :app:createDirectReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksDirectRelease
+> Task :app:processDirectReleaseMainManifest
+> Task :app:processDirectReleaseManifest
+> Task :app:mergeDirectReleaseStartupProfile
+> Task :app:processDirectReleaseManifestForPackage
+> Task :app:mergeDirectReleaseResources
+> Task :app:desugarDirectReleaseFileDependencies
+> Task :app:processDirectReleaseResources
+> Task :app:compileDirectReleaseKotlin
+> Task :app:mergeExtDexDirectRelease
+> Task :app:compileDirectReleaseJavaWithJavac
+> Task :app:dexBuilderDirectRelease
+> Task :app:mergeDirectReleaseArtProfile
+> Task :app:generateDirectReleaseAssets UP-TO-DATE
+> Task :app:mergeDirectReleaseGlobalSynthetics
+> Task :app:mergeDirectReleaseAssets
+> Task :app:compressDirectReleaseAssets
+> Task :app:extractDirectReleaseVersionControlInfo
+> Task :app:extractProguardFiles
+> Task :app:generateDirectReleaseLintVitalReportModel
+> Task :app:processDirectReleaseJavaRes
+> Task :app:optimizeDirectReleaseResources
+> Task :app:collectDirectReleaseDependencies
+> Task :app:sdkDirectReleaseDependencyData
+> Task :app:validateSigningDirectRelease
+> Task :app:writeDirectReleaseAppMetadata
+> Task :app:writeDirectReleaseSigningConfigVersions
+> Task :app:mergeDirectReleaseJavaResource
+> Task :app:mergeDexDirectRelease
+> Task :app:compileDirectReleaseArtProfile
+> Task :app:lintVitalAnalyzeDirectRelease
+> Task :app:lintVitalReportDirectRelease
+> Task :app:lintVitalDirectRelease
+> Task :app:packageDirectRelease
+> Task :app:createDirectReleaseApkListingFileRedirect
+> Task :app:assembleDirectRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797597530385.json
+
+BUILD SUCCESSFUL in 1m 39s
+50 actionable tasks: 50 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="art.kquinn.kuehealth.ConsensusTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-18T12:37:49.042Z" hostname="runnervmee2he" time="0.368">
+  <properties/>
+  <testcase name="phoneLeftOnTheDesk" classname="art.kquinn.kuehealth.ConsensusTest" time="0.113"/>
+  <testcase name="usualByThisTime" classname="art.kquinn.kuehealth.ConsensusTest" time="0.011"/>
+  <testcase name="lastSeen" classname="art.kquinn.kuehealth.ConsensusTest" time="0.164"/>
+  <testcase name="healthConnectsNamesForThisPhone" classname="art.kquinn.kuehealth.ConsensusTest" time="0.017"/>
+  <testcase name="distanceFollowsTheSteps" classname="art.kquinn.kuehealth.ConsensusTest" time="0.0"/>
+  <testcase name="nothingCounted" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="watchLeftOffForTheMorning" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="oneCountForTheDayHasNoHoursOfItsOwn" classname="art.kquinn.kuehealth.ConsensusTest" time="0.0"/>
+  <testcase name="thePhoneKeptTwiceIsOnePhone" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="clocksGoingBack" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="neverAddedTogether" classname="art.kquinn.kuehealth.ConsensusTest" time="0.0"/>
+  <testcase name="phoneHoursKept" classname="art.kquinn.kuehealth.ConsensusTest" time="0.037"/>
+  <testcase name="watchLeftOffAllDay" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="whoCountedEachHour" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="aWalkOverTheHourAndOverMidnight" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="oneCountForTheWholeDay" classname="art.kquinn.kuehealth.ConsensusTest" time="0.001"/>
+  <testcase name="oneNightFromTwoApps" classname="art.kquinn.kuehealth.ConsensusTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
