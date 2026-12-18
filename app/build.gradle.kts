@@ -59,7 +59,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    testOptions { unitTests { isIncludeAndroidResources = true; all { it.setForkEvery(1) } } }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.setForkEvery(1); it.maxParallelForks = 4 } } }
 
     buildFeatures {
         compose = true
