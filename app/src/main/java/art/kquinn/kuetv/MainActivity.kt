@@ -4591,6 +4591,10 @@ private fun Pane.SearchPane(
             }.getOrNull()
         }
     }
+    // A person opened from the results: their films in place of the results.
+    var personOpen by remember { mutableStateOf<Triple<Credits.Person, List<Credits.Film>, List<Credits.Film>>?>(null) }
+    val personFirst = remember { FocusRequester() }
+    LaunchedEffect(state.query) { personOpen = null }
     val personFound = person?.let { it.second.isNotEmpty() || it.third.isNotEmpty() } == true && (kind == SEARCH_ALL || kind == "Movies")
     val wantLive = kind == SEARCH_ALL || kind == "Live TV"
     val wantFilms = kind == SEARCH_ALL || kind == "Movies"
@@ -4694,7 +4698,47 @@ private fun Pane.SearchPane(
             textStyle = MaterialTheme.typography.titleLarge,
             modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
         )
+        val shownPerson = personOpen
         when {
+            // A person's films, as the results are shown: poster, title and year, and where it plays from (Kevin,
+            // 18 December 2026: the pop-up list was "out of spec"). Back returns to the results.
+            shownPerson != null -> {
+                BackHandler { personOpen = null }
+                val (p, acted, directed) = shownPerson
+                val mine = remember(library) { library.films.groupBy { Credits.plain(it.name) } }
+                LazyColumn(Modifier.fillMaxSize()) {
+                    item(key = "who") {
+                        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Box(Modifier.size(width = 72.dp, height = 96.dp).clip(RoundedCornerShape(8.dp)).background(Looks.faint)) {
+                                if (p.photo.isNotBlank()) AsyncImage(model = p.photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(p.name, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (p.about.isNotBlank()) Text(p.about.replaceFirstChar { it.uppercase() }, color = Soft, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    for ((heading, films) in listOf("Films" to acted, "Directed" to directed)) {
+                        if (films.isEmpty()) continue
+                        item(key = "h:" + heading) { Box(Modifier.padding(top = 8.dp)) { Heading(heading) } }
+                        itemsIndexed(films, key = { _, c -> heading + ":" + c.imdb }) { i, c ->
+                            val ours = mine[Credits.plain(c.title)]?.firstOrNull()
+                            val year = c.year?.let { " ($it)" } ?: ""
+                            FocusRow(
+                                c.title + year,
+                                {
+                                    if (ours != null) onPlay(listOf(Playable(ours.name, ours.url, find = finder("movie", c.title + year, null, null), poster = ours.poster)), 0, false, "film:" + ours.id)
+                                    else onPlay(listOf(Playable(c.title, "", find = finder("movie", c.title + year, null, null))), 0, false, "credit:" + c.imdb)
+                                },
+                                if (heading == "Films" && i == 0) Modifier.focusRequester(personFirst) else Modifier,
+                                leading = { SearchPoster(ours?.poster.orEmpty(), c.title, "movie") },
+                                below = if (ours != null) "Your provider · the add-ons" else "The add-ons",
+                            )
+                        }
+                    }
+                }
+                LaunchedEffect(p.id) { withFrameNanos { }; runCatching { personFirst.requestFocus() } }
+            }
             state.query.trim().length < 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (phonePane) Note("Press OK on the box and type at least two letters, or tap the mic.") else {
                     if (listen != null) FocusRow("Search by voice", listen, look = Look.OTHER, below = "Say a channel, film or series")
@@ -4837,16 +4881,9 @@ private fun Pane.SearchPane(
                     item(key = "h:people") { Box(Modifier.padding(top = 14.dp)) { Heading("People") } }
                     item(key = "person:" + who.first.id) {
                         val p = who.first
-                        val mine = remember(library) { library.films.groupBy { Credits.plain(it.name) } }
-                        val pick: (Credits.Film, String) -> Pair<String, () -> Unit> = { c, prefix ->
-                            val ours = mine[Credits.plain(c.title)]?.firstOrNull()
-                            val label = prefix + c.title + (c.year?.let { " ($it)" } ?: "")
-                            if (ours != null) "▶ $label · in your movies" to { onPlay(listOf(Playable(ours.name, ours.url, find = finder("movie", ours.name, null, null), poster = ours.poster)), 0, false, "film:" + ours.id) }
-                            else label to { onPlay(listOf(Playable(c.title, "", find = finder("movie", c.title + (c.year?.let { " ($it)" } ?: ""), null, null))), 0, false, "credit:" + c.imdb) }
-                        }
                         FocusRow(
                             p.name,
-                            { menu = p.name to (who.second.map { pick(it, "") } + who.third.map { pick(it, "Directed: ") }) },
+                            { personOpen = who },
                             leading = {
                                 Box(Modifier.size(width = 52.dp, height = 78.dp).clip(RoundedCornerShape(6.dp)).background(Looks.faint), contentAlignment = Alignment.Center) {
                                     if (p.photo.isNotBlank()) AsyncImage(model = p.photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

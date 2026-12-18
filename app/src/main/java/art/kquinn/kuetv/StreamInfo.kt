@@ -37,7 +37,7 @@ data class StreamInfo(
 
     companion object {
         private fun has(text: String, vararg any: String): Boolean = any.any { Regex("(?<![A-Z0-9])" + it + "(?![A-Z0-9])").containsMatchIn(text) }
-        private val flag = Regex("[\\uD83C][\\uDDE6-\\uDDFF][\\uD83C][\\uDDE6-\\uDDFF]")
+        private val flag = Regex("[\\x{1F1E6}-\\x{1F1FF}]{2}")
         private val sizeMark = Regex("(\\d+(?:[.,]\\d+)?)\\s?(GB|GIB|MB|MIB)(?![A-Z])")
         private val seedMark = Regex("👤\\s*(\\d+)")
 
