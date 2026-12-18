@@ -51,18 +51,6 @@ class HomeGuard : AccessibilityService() {
     /** The last app the TV put in front, for the report when the TV comes on. */
     private var lastFront = ""
 
-    /**
-     * The TV coming on. Nothing reacted to that before (Kevin, 18 December 2026: "The app is not starting with the TV
-     * on"): only the Home button and the TV's own home screen coming to the front did, and a Google TV coming on from
-     * standby goes back to whatever was on before, without any of those. Now the screen coming on opens KueTV.
-     */
-    private val screenOn = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_ON) wake("the TV came on")
-        }
-    }
-    private var waking = 0L
-    private val wakeSteps = Runnable { wakeStep() }
 
     override fun onServiceConnected() {
         running = this
@@ -77,40 +65,11 @@ class HomeGuard : AccessibilityService() {
             .onFailure { Report.note("Home", "cover: " + it.message) }
         Report.note("Home", "Home button watcher on" + if (tvHomes.isEmpty()) "" else "; the TV's own home screen: " + tvHomes.entries.joinToString(", ") { it.key + " / " + it.value.substringAfterLast('.') })
         TvRemote.start(this)
-        runCatching {
-            val filter = android.content.IntentFilter(Intent.ACTION_SCREEN_ON)
-            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(screenOn, filter, Context.RECEIVER_EXPORTED) else registerReceiver(screenOn, filter)
-        }.onFailure { Report.note("Home", "couldn't listen for the TV coming on: " + it.message) }
         // The TV starting from cold (a restart, or a TV that switches fully off): the watcher starts with it.
-        if (SystemClock.elapsedRealtime() < 5 * 60_000L) wake("the TV started up")
-    }
-
-    /**
-     * Opens KueTV after the TV comes on: at once, then again at 1, 3 and 6 seconds while it isn't in front, since the TV
-     * puts its own screen (its home, or the app that was on) up over it in those first seconds. Only while KueTV is
-     * set to open with the TV. Each try goes in the report, with what the TV had in front.
-     */
-    private fun wake(why: String) {
-        if (!Launcher.isHome(this)) { Report.note("Home", "$why; KueTV isn't set to open with the TV"); return }
-        Report.note("Home", "$why; in front: " + lastFront.ifBlank { "nothing yet" } + (if (inFront) " (KueTV already)" else "") + "; opening KueTV")
-        waking = SystemClock.uptimeMillis()
-        main.removeCallbacks(wakeSteps)
-        wakeStep()
-    }
-
-    private fun wakingNow() = waking > 0 && SystemClock.uptimeMillis() - waking < 7_000
-
-    private fun wakeStep() {
-        val since = SystemClock.uptimeMillis() - waking
-        if (running !== this || since > 7_000) return
-        if (inFront) { Report.note("Home", "KueTV in front " + since / 100 / 10.0 + " s after the TV came on"); return }
-        showCover()
-        openKueTv(this)
-        val next = listOf(1_000L, 3_000L, 6_000L).firstOrNull { it > since } ?: run {
-            main.postDelayed({ if (!inFront) Report.note("Home", "KueTV still not in front 7 s after the TV came on; in front: $lastFront") }, 1_000)
-            return
-        }
-        main.postAtTime(wakeSteps, waking + next)
+        if (SystemClock.elapsedRealtime() < 5 * 60_000L) wakeUp(this, "the TV started up")
+        // A TCL TV switches the watcher off and on again as it comes on (its TalkBack manager does it, seen on Kevin's
+        // TV, 18 December 2026), so the screen came on while it was off: KueTV is opened now that it is back.
+        else if (SystemClock.uptimeMillis() - screenOnAt < 20_000L) wakeUp(this, "the TV came on (watcher back " + (SystemClock.uptimeMillis() - screenOnAt) / 1000 + " s later)")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -191,7 +150,7 @@ class HomeGuard : AccessibilityService() {
 
     private fun stop() { main.removeCallbacks(retry) }
 
-    private fun showCover() {
+    fun showCover() {
         val v = cover ?: return
         v.visibility = View.VISIBLE
         main.removeCallbacks(uncover)
@@ -213,8 +172,6 @@ class HomeGuard : AccessibilityService() {
         Report.note("Home", "Home button watcher closed")
         stop()
         main.removeCallbacks(uncover)
-        main.removeCallbacks(wakeSteps)
-        runCatching { unregisterReceiver(screenOn) }
         cover?.let { v -> runCatching { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } }
         cover = null
         if (running === this) running = null
@@ -222,6 +179,61 @@ class HomeGuard : AccessibilityService() {
     }
 
     companion object {
+        /** When the screen last came on (uptime), heard by KueTV itself whether or not the watcher was running. */
+        @Volatile var screenOnAt = -60_000L
+        private val wakeMain = Handler(Looper.getMainLooper())
+        @Volatile private var waking = 0L
+
+        fun wakingNow() = waking > 0 && SystemClock.uptimeMillis() - waking < 7_000
+
+        /** Whether KueTV is to open when the TV comes on: KueTV is the TV's home screen, or "Opens with the TV" is on. */
+        fun opensWithTv(context: Context): Boolean = TvHome.isOn(context) || Launcher.isHome(context)
+
+        /**
+         * The TV coming on (Kevin, 18 December 2026: "The app is not starting with the TV on"). Heard by KueTV's own
+         * process, which the TV keeps while the watcher is switched off and on. A Google TV coming on goes back to what
+         * was on before, so KueTV is opened: at once, then again at 1, 3 and 6 seconds while it isn't in front.
+         */
+        fun listenForScreen(app: Context) {
+            val r = object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.action != Intent.ACTION_SCREEN_ON) return
+                    screenOnAt = SystemClock.uptimeMillis()
+                    val watcher = running != null
+                    val overApps = runCatching { android.provider.Settings.canDrawOverlays(context) }.getOrDefault(false)
+                    Report.note("Home", "the TV came on; watcher " + (if (watcher) "running" else "not running yet") + "; may open over apps: " + overApps)
+                    // Without the watcher, Android lets KueTV open itself only with leave to show over other apps.
+                    if (watcher || overApps) wakeUp(context.applicationContext, "the TV came on")
+                }
+            }
+            runCatching {
+                val filter = android.content.IntentFilter(Intent.ACTION_SCREEN_ON)
+                if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, filter, Context.RECEIVER_EXPORTED) else app.registerReceiver(r, filter)
+            }.onFailure { Report.note("Home", "couldn't listen for the TV coming on: " + it.message) }
+        }
+
+        fun wakeUp(context: Context, why: String) {
+            if (!opensWithTv(context)) { Report.note("Home", "$why; KueTV isn't set to open with the TV"); return }
+            if (wakingNow()) return
+            Report.note("Home", "$why; KueTV " + (if (inFront) "already in front" else "opening"))
+            waking = SystemClock.uptimeMillis()
+            step(context.applicationContext)
+        }
+
+        private fun step(context: Context) {
+            val since = SystemClock.uptimeMillis() - waking
+            if (since > 7_000) return
+            if (inFront) { Report.note("Home", "KueTV in front " + since / 100 / 10.0 + " s after the TV came on"); return }
+            running?.showCover()
+            openKueTv(context)
+            val next = listOf(1_000L, 3_000L, 6_000L).firstOrNull { it > since }
+            if (next == null) {
+                wakeMain.postDelayed({ if (!inFront) Report.note("Home", "KueTV still not in front 7 s after the TV came on") }, 1_000)
+                return
+            }
+            wakeMain.postAtTime({ step(context) }, waking + next)
+        }
+
         const val AMAZON_HOME = "com.amazon.tv.launcher"
         private const val AMAZON_HOME_SCREEN = "com.amazon.tv.launcher.ui.HomeActivity_vNext"
         const val APPSTORE = "com.amazon.venezia"

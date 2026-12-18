@@ -50,6 +50,9 @@ object TvStart {
             "appops set art.kquinn.kuetv GET_USAGE_STATS allow",
             "settings put secure enabled_accessibility_services " + (others + WATCHER).joinToString(":"),
             "settings put secure accessibility_enabled 1",
+            // Leave to open over other apps: KueTV can bring itself up when the TV comes on, even while the TV has the
+            // watcher switched off (a TCL switches it off and on as it wakes, 18 December 2026).
+            "appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow",
         )
     }
 
@@ -201,6 +204,9 @@ object TvHome {
                     alias(context, true)
                     val others = othersIn(d.shell(homes).output)
                     run("settings put global $KEPT " + others.joinToString(",").ifEmpty { "none" })
+                    // Leave to open over other apps: how Android lets KueTV bring itself up when the TV comes on, even
+                    // in the moments the TV has KueTV's watcher switched off (a TCL does that as it wakes).
+                    run("appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow")
                     run("cmd package set-home-activity --user 0 $ALIAS")
                     for (p in others) run("pm disable-user --user 0 $p")
                 } else putBack()

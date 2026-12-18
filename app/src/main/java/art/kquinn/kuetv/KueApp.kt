@@ -35,6 +35,8 @@ class KueApp : ICSOpenVPNApplication() {
             if (main) LastExit.note(this)
             // On the TV: answer the phone (Play on the TV, sleep) from the moment KueTV runs.
             if (main && isTv(this)) TvRemote.start(this)
+            // On the TV: KueTV opens when the TV comes on, heard here so it is heard even while the watcher is off.
+            if (main && isTv(this)) HomeGuard.listenForScreen(this)
         }
         KueDns.load(this)
     }

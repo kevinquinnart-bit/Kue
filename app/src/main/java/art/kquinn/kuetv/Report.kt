@@ -42,6 +42,8 @@ object Report {
     fun note(area: String, text: String) {
         val line = stamp.format(Date()) + "  " + area + ": " + clean(text)
         lines.addLast(line)
+        // Also in the TV's own log, so it can be read from a computer while KueTV is running.
+        android.util.Log.i("KueReport", line)
         while (lines.size > MOST) lines.removeFirst()
         runCatching { file?.appendText(line + "\n") }
     }

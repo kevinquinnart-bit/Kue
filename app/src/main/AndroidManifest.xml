@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Leave to open over other apps, given from the TV's debugging when KueTV is made the TV's home screen: so KueTV
+         can bring itself up when the TV comes on. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Putting a newer KueTV on. The device asks first, and asks once to allow KueTV to do it at all. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
