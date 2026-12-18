@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+// v0.2 (18 December 2026): the switch for steps from the watch and the phone together.
 // v0.1 (13 December 2026): the first KueHealth.
 
 /** Settings: the same eight groups in the same order as every Kue app. */
@@ -30,6 +31,7 @@ object SettingsPage {
         KueSettings.Place("account", "Account", null, "No account needed"),
         KueSettings.Place("app", "KueHealth", "Goals", "Steps a day"),
         KueSettings.Place("app", "KueHealth", "Goals", "Sleep a night"),
+        KueSettings.Place("app", "KueHealth", "Steps", "Watch and phone together"),
         KueSettings.Place("app", "KueHealth", "Health Connect", "Open Health Connect"),
         KueSettings.Place("look", "Look and feel", null, "Text size"),
         KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
@@ -52,7 +54,7 @@ object SettingsPage {
         val look = K.look
         var open by rememberSaveable { mutableStateOf("app") }
         val toggle = { id: String -> open = if (open == id) "" else id }
-        var sections by rememberSaveable { mutableStateOf("") }
+        var sections by rememberSaveable { mutableStateOf("\napp|Steps") }
         val sectionOpen = { id: String -> id in sections.split("\n") }
         // One section open at a time, as in every Kue app.
         val flip = { id: String -> sections = if (sectionOpen(id)) "" else "\n" + id }
@@ -86,6 +88,13 @@ object SettingsPage {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (n in listOf(390L, 420L, 450L, 480L, 510L)) KueSettings.SubChip(Sums.hours(n), Health.sleepGoal == n, look) { Health.chooseSleepGoal(n) }
                         }
+                    }
+                    KueSettings.Section("Steps", sectionOpen("app|Steps"), look, { flip("app|Steps") }) {
+                        KueSettings.Toggle("Watch and phone together", "Each fills in for the other when it isn't on you. The same steps are never counted twice.", Health.together, look) {
+                            Health.chooseTogether(it)
+                            scope.launch { Health.refresh(context) }
+                        }
+                        if (Health.phone == "no") KueSettings.Note("This phone can't count steps just now. Google Play services may need updating.", look)
                     }
                     KueSettings.Section("Health Connect", sectionOpen("app|Health Connect"), look, { flip("app|Health Connect") }) {
                         KueSettings.Note("Health Connect is Android's own store for health readings. Your watch's app shares into it; KueHealth only reads.", look)

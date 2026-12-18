@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.2 (18 December 2026): steps settled between the watch and the phone (Steps.kt); one app's sleep a night, never two added.
 // v0.1 (13 December 2026): the first KueHealth.
 
 import android.content.Context
@@ -25,8 +26,8 @@ import java.time.Period
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** One day's steps and distance. */
-data class Day(val date: LocalDate, val steps: Long, val metres: Double)
+/** One day's steps and distance; [parts]: what each source counted; [phoneAdded]: steps only the phone caught. */
+data class Day(val date: LocalDate, val steps: Long, val metres: Double, val parts: Map<String, Long> = emptyMap(), val phoneAdded: Long = 0)
 
 /** A stretch of a sleep session: [type] is Health Connect's stage number. */
 data class Stage(val type: Int, val start: Instant, val end: Instant)
@@ -74,7 +75,9 @@ object Sums {
     /** Sessions grouped into nights by the day they end; sessions ending after 6 pm count towards the next morning. */
     fun nights(sessions: List<Session>, zone: ZoneId): List<Night> =
         sessions.groupBy { s -> s.end.atZone(zone).let { if (it.toLocalTime() >= LocalTime.of(18, 0)) it.toLocalDate().plusDays(1) else it.toLocalDate() } }
-            .map { (date, list) ->
+            .map { (date, all) ->
+                // Two apps sharing the same night are two accounts of one sleep: the fuller one, never both added.
+                val list = all.groupBy { it.source }.values.maxWith(compareBy<List<Session>>({ l -> l.any { it.stages.isNotEmpty() } }, { l -> l.sumOf { Duration.between(it.start, it.end).toMinutes() } }))
                 var deep = 0L; var light = 0L; var rem = 0L; var awake = 0L; var whole = 0L
                 for (s in list) {
                     whole += Duration.between(s.start, s.end).toMinutes()
@@ -147,10 +150,26 @@ object Health {
     fun loadGoals() {
         stepGoal = prefs().getLong("steps", 8000)
         sleepGoal = prefs().getLong("sleep", 450)
+        together = prefs().getBoolean("together", true)
     }
 
     fun chooseStepGoal(n: Long) { stepGoal = n; prefs().edit().putLong("steps", n).apply() }
     fun chooseSleepGoal(n: Long) { sleepGoal = n; prefs().edit().putLong("sleep", n).apply() }
+
+    /** Steps worked out from the watch and the phone together (Settings), on to start. */
+    var together by mutableStateOf(true)
+        private set
+    /** The phone's own counting: "on", "ask" (not allowed yet), "no" (this phone can't), "" (not checked, or switched off). */
+    var phone by mutableStateOf("")
+
+    fun chooseTogether(on: Boolean) {
+        together = on
+        prefs().edit().putBoolean("together", on).apply()
+        if (!on) { phone = ""; PhoneSteps.stop(app) }
+    }
+
+    /** True the first time only: the phone's question is put once by itself, and after that only when pressed. */
+    fun firstAsk(): Boolean = !prefs().getBoolean("askedPhone", false).also { prefs().edit().putBoolean("askedPhone", true).apply() }
 
     fun available(context: Context): Int = HealthConnectClient.getSdkStatus(context)
 
@@ -164,10 +183,50 @@ object Health {
         val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
         if (granted.none { it in wanted }) { state = "ask"; return }
         state = "ok"
-        runCatching { reading = read(client) }.onFailure { Report.note("Health Connect read failed: " + it.message); told = "Couldn't read Health Connect just now." }
+        runCatching { reading = read(context, client) }.onFailure { Report.note("Health Connect read failed: " + it.message); told = "Couldn't read Health Connect just now." }
     }
 
-    private suspend fun read(client: HealthConnectClient): Reading {
+    /** Every record of one kind since [range] began, however many pages it takes. */
+    private suspend inline fun <reified T : androidx.health.connect.client.records.Record> everything(client: HealthConnectClient, range: TimeRangeFilter): List<T> {
+        val all = ArrayList<T>()
+        var page: String? = null
+        do {
+            val got = client.readRecords(ReadRecordsRequest(T::class, range, pageSize = 5000, pageToken = page))
+            all += got.records
+            page = got.pageToken
+        } while (!page.isNullOrEmpty())
+        return all
+    }
+
+    /** The week's days settled between every app that shares steps and the phone itself. Null when the steps can't be read. */
+    private suspend fun settled(context: Context, client: HealthConnectClient, week: List<LocalDate>, plain: Map<LocalDate, Day>, zone: ZoneId, now: Instant): List<Day>? {
+        val from = week.first().atStartOfDay(zone).toInstant()
+        val range = TimeRangeFilter.between(from, week.last().plusDays(1).atStartOfDay(zone).toInstant())
+        val shared = runCatching { everything<StepsRecord>(client, range) }.onFailure { Report.note("steps one by one: " + it.message) }.getOrNull() ?: return null
+        val pieces = shared.map { r -> r.metadata.dataOrigin.packageName.let { Piece(if (Consensus.isPhone(it)) Consensus.PHONE else it, r.startTime, r.endTime, r.count) } }.toMutableList()
+        val own = PhoneSteps.read(context, from, now)
+        own?.let { pieces += it }
+        phone = when {
+            own != null || pieces.any { it.source == Consensus.PHONE } -> "on"
+            !PhoneSteps.allowed(context) -> "ask"
+            else -> "no"
+        }
+        val days = week.map { it to Consensus.settle(pieces, it, zone) }
+
+        // The distance goes by whichever app shared the most of it, its own steps beside it.
+        val far = runCatching { everything<DistanceRecord>(client, range) }.getOrDefault(emptyList())
+        val by = far.groupBy { it.metadata.dataOrigin.packageName }.maxByOrNull { (_, l) -> l.sumOf { it.distance.inMeters } }
+        val name = by?.key?.let { if (Consensus.isPhone(it)) Consensus.PHONE else it }
+        val metres = by?.value.orEmpty().groupBy { it.startTime.atZone(zone).toLocalDate() }.mapValues { (_, l) -> l.sumOf { it.distance.inMeters } }
+        val walked = days.filter { (d, s) -> (metres[d] ?: 0.0) > 0 && (s.parts[name] ?: 0) > 0 }
+        val stride = walked.sumOf { (_, s) -> s.parts[name] ?: 0 }.takeIf { it > 0 }?.let { n -> walked.sumOf { (d, _) -> metres[d] ?: 0.0 } / n }
+        return days.map { (d, s) ->
+            val m = if (name == null) plain[d]?.metres ?: 0.0 else Consensus.metres(s.total, s.parts[name] ?: 0, metres[d] ?: 0.0, stride)
+            Day(d, s.total, m, s.parts, s.phoneAdded)
+        }
+    }
+
+    private suspend fun read(context: Context, client: HealthConnectClient): Reading {
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val weekStart = today.minusDays(6)
@@ -182,12 +241,15 @@ object Health {
                 ),
             )
         }.onFailure { Report.note("steps: " + it.message) }.getOrDefault(emptyList())
-        val stepsFrom = HashSet<String>()
+        var stepsFrom: Set<String> = emptySet()
         val byDay = grouped.associate { g ->
             stepsFrom += g.result.dataOrigins.map { it.packageName }
             g.startTime.toLocalDate() to Day(g.startTime.toLocalDate(), g.result[StepsRecord.COUNT_TOTAL] ?: 0L, g.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0)
         }
-        val days = (0L..6L).map { weekStart.plusDays(it) }.map { byDay[it] ?: Day(it, 0, 0.0) }
+        val week = (0L..6L).map { weekStart.plusDays(it) }
+        val both = if (together) settled(context, client, week, byDay, zone, now) else null
+        if (both != null) stepsFrom = both.flatMap { it.parts.keys }.toSet()
+        val days = both ?: week.map { byDay[it] ?: Day(it, 0, 0.0) }
 
         val sessions = runCatching {
             client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, TimeRangeFilter.between(weekStart.minusDays(1).atStartOfDay(zone).toInstant(), now))).records
@@ -213,7 +275,7 @@ object Health {
     }
 
     /** An app's name from its package ("com.veryfit2hr.second" to "VeryFit"). */
-    fun appName(context: Context, pkg: String): String = runCatching {
+    fun appName(context: Context, pkg: String): String = if (pkg == Consensus.PHONE || Consensus.isPhone(pkg)) "This phone" else runCatching {
         val pm = context.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)
