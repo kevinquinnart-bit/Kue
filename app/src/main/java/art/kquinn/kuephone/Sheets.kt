@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v22, 17 December 2026: Undo sort leaves out apps since taken off; v21, 16 December 2026: an app's menu says which folder it is in; v20, 16 December 2026: the list of folders can be sorted; v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v23, 18 December 2026: Rename on websites and shortcuts as on apps; v22, 17 December 2026: Undo sort leaves out apps since taken off; v21, 16 December 2026: an app's menu says which folder it is in; v20, 16 December 2026: the list of folders can be sorted; v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -327,8 +327,9 @@ object Sheets {
                 if (appId in layout.cardItems) tiles += Tile(KueSettings.Icons.BACK, "Out of the card") { Store.update { it.outOfCard(appId) }; Nav.sheet = null }
                 else tiles += Tile(KueSettings.Icons.KUE, "Into the card") { Store.update { it.intoCard(appId) }; Nav.sheet = null; Ui.say(Apps.labelOf(s.key) + " is in the Kue card") }
             }
+            // Websites and shortcuts too (Kevin, 18 December 2026, 02:53, on his MySite shortcut: "Rename app").
+            tiles += Tile(KueSettings.Icons.EDIT, "Rename") { Nav.sheet = Sheet.Rename(key = s.key) }
             if (entry != null) {
-                tiles += Tile(KueSettings.Icons.EDIT, "Rename") { Nav.sheet = Sheet.Rename(key = s.key) }
                 val shutter = layout.shutters[s.key]
                 tiles += Tile(PhoneIcons.WIDGET, if (shutter == null) "Pop-up widget" else "Change pop-up") { Nav.sheet = Sheet.ShutterPicker(s.key) }
                 if (shutter != null) tiles += Tile(PhoneIcons.CLEAR, "No pop-up") {
@@ -758,14 +759,15 @@ object Sheets {
     private fun Rename(s: Sheet.Rename) {
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
-        val start = s.folderId?.let { Store.layout.folder(it)?.name } ?: s.key?.let { Apps.byKey[it]?.label } ?: ""
+        val start = s.folderId?.let { Store.layout.folder(it)?.name } ?: s.key?.let { Apps.labelOf(it) } ?: ""
         var text by remember(s) { mutableStateOf(start) }
         val asks = remember { FocusRequester() }
         LaunchedEffect(s) { runCatching { asks.requestFocus() } }
         val save = {
             if (s.folderId != null) Store.update { it.renameFolder(s.folderId, text) }
             if (s.key != null) {
-                Phone.rename(s.key, text)
+                // Its own name typed back in is no new name.
+                Phone.rename(s.key, text.takeIf { it.trim() != Pins.label(s.key) })
                 scope.launch { Apps.load(context) }
             }
             Nav.sheet = null

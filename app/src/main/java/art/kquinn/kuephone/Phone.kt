@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** KuePhone's own settings (v28, 16 December 2026: the order of the card's rows, the apps already dealt with; v27, 16 December 2026: the order of the folder list; v26, 13 December 2026: saved weather places; v25, 12 December 2026: the four readings in the card's health square; v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
+/** KuePhone's own settings (v29, 18 December 2026: a new name shows at once, on websites and shortcuts too; v28, 16 December 2026: the order of the card's rows, the apps already dealt with; v27, 16 December 2026: the order of the folder list; v26, 13 December 2026: saved weather places; v25, 12 December 2026: the four readings in the card's health square; v24, 12 December 2026: home page choice, pinch in opens the page overview; v23: player strip off once; v22: whole-app sorting switches, on to start; v21: card 7-day drop-down; v20: search bar above the dock and no room at the sides, once; v19: search bar back at the top to start; most used first in the card; search bar at the foot; inactive calendars left out), kept on the phone and in Android's own backup ("phone.xml"). */
 object Phone {
     private var prefs: SharedPreferences? = null
 
@@ -302,7 +302,9 @@ object Phone {
     var gestureApps by mutableStateOf<Map<String, String>>(emptyMap())
         private set
 
-    private var renames: Map<String, String> = emptyMap()
+    /** The names the person has given apps, websites and shortcuts, by key. */
+    var renames by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
     private var openedKeys: Set<String> = emptySet()
     private var uses: Map<String, Int> = emptyMap()
 

@@ -88,7 +88,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v64, 16 December 2026, 23:19: one dragged to a row's first or last place is put there and shown; v63, 16 December 2026, 22:45: the rows sort themselves, the most used first to start, and each holds any
+ * The Kue card (v65, 18 December 2026: A to Z follows a new name; v64, 16 December 2026, 23:19: one dragged to a row's first or last place is put there and shown; v63, 16 December 2026, 22:45: the rows sort themselves, the most used first to start, and each holds any
  * number; a new app has its own icon first in the last row until it is opened; v62, 16 December 2026, 02:43, to Kevin's two pictures: each health reading in its own pill; Search, Camera
  * and Settings in one bar with lines between; v61, 16 December 2026: the weather on its own at the top; the time, date, health and diary together in one
  * panel under it; a Most used folder first in the apps; v60, 14 December 2026, 01:01: health numbers turn amber or red outside normal ranges, steps yellow at
@@ -890,7 +890,7 @@ object KueCard {
             val extra = if (mostUsed) 1 else 0
             // Any number in each row, sorted as chosen in Settings (Kevin, 16 December 2026, 22:45). Worked out again when
             // home is come back to, not while an app is being opened, so nothing jumps under the finger.
-            val rows = remember(placed, Phone.cardOrder, Phone.cardFoldersAbove, most, extra, layout.cardSplit, Nav.resumes, Apps.all, Phone.hidden) {
+            val rows = remember(placed, Phone.cardOrder, Phone.cardFoldersAbove, most, extra, layout.cardSplit, Nav.resumes, Apps.all, Phone.hidden, Phone.renames) {
                 CardRows.arrange(placed, Phone.cardOrder, Phone.cardFoldersAbove, most, extra, layout.cardSplit, rowFacts())
             }
             androidx.compose.runtime.SideEffect { shownRows = rows.map { r -> r.map { it.id } } }

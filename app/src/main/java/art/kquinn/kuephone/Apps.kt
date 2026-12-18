@@ -47,7 +47,7 @@ data class AppEntry(
 )
 
 /**
- * Every app on the phone that has an icon to open (v6, 17 December 2026: an app taken off while the list is read can't come back in it; v5, 11 December 2026: what each app can do, for sorting; v4 10 December 2026), read through Android's own launcher service
+ * Every app on the phone that has an icon to open (v7, 18 December 2026: a website's or shortcut's own name from the person; v6, 17 December 2026: an app taken off while the list is read can't come back in it; v5, 11 December 2026: what each app can do, for sorting; v4 10 December 2026), read through Android's own launcher service
  * (LauncherApps), the work profile included. Kept fresh as apps are put on, taken off or updated.
  */
 object Apps {
@@ -222,8 +222,8 @@ object Apps {
         return bmp
     }
 
-    /** The name shown for [key]: the app's (or the person's rename), or a web shortcut's. */
-    fun labelOf(key: String): String = byKey[key]?.label ?: Pins.label(key) ?: ""
+    /** The name shown for [key]: the app's, website's or shortcut's, or the one the person gave it. */
+    fun labelOf(key: String): String = byKey[key]?.label ?: Phone.renamed(key) ?: Pins.label(key) ?: ""
 
     /**
      * Opens the app (or web shortcut) [key]. A locked app asks for a fingerprint or the screen lock first. [view] and

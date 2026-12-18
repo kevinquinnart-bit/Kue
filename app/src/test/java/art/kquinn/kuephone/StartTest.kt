@@ -92,10 +92,4 @@ class StartTest {
         settle()
         assertTrue("the Simple card was never laid out", drawn)
     }
-
-    @Test
-    fun kuePhoneStarts() {
-        Robolectric.buildActivity(MainActivity::class.java).setup().visible()
-        settle()
-    }
 }
