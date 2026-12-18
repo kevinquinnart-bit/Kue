@@ -48,6 +48,22 @@ class HomeGuard : AccessibilityService() {
     }
     private val toldOther = HashSet<String>()
 
+    /** The last app the TV put in front, for the report when the TV comes on. */
+    private var lastFront = ""
+
+    /**
+     * The TV coming on. Nothing reacted to that before (Kevin, 18 December 2026: "The app is not starting with the TV
+     * on"): only the Home button and the TV's own home screen coming to the front did, and a Google TV coming on from
+     * standby goes back to whatever was on before, without any of those. Now the screen coming on opens KueTV.
+     */
+    private val screenOn = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_ON) wake("the TV came on")
+        }
+    }
+    private var waking = 0L
+    private val wakeSteps = Runnable { wakeStep() }
+
     override fun onServiceConnected() {
         running = this
         val view = View(this).apply { setBackgroundColor(android.graphics.Color.BLACK); visibility = View.GONE }
@@ -61,6 +77,40 @@ class HomeGuard : AccessibilityService() {
             .onFailure { Report.note("Home", "cover: " + it.message) }
         Report.note("Home", "Home button watcher on" + if (tvHomes.isEmpty()) "" else "; the TV's own home screen: " + tvHomes.entries.joinToString(", ") { it.key + " / " + it.value.substringAfterLast('.') })
         TvRemote.start(this)
+        runCatching {
+            val filter = android.content.IntentFilter(Intent.ACTION_SCREEN_ON)
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(screenOn, filter, Context.RECEIVER_EXPORTED) else registerReceiver(screenOn, filter)
+        }.onFailure { Report.note("Home", "couldn't listen for the TV coming on: " + it.message) }
+        // The TV starting from cold (a restart, or a TV that switches fully off): the watcher starts with it.
+        if (SystemClock.elapsedRealtime() < 5 * 60_000L) wake("the TV started up")
+    }
+
+    /**
+     * Opens KueTV after the TV comes on: at once, then again at 1, 3 and 6 seconds while it isn't in front, since the TV
+     * puts its own screen (its home, or the app that was on) up over it in those first seconds. Only while KueTV is
+     * set to open with the TV. Each try goes in the report, with what the TV had in front.
+     */
+    private fun wake(why: String) {
+        if (!Launcher.isHome(this)) { Report.note("Home", "$why; KueTV isn't set to open with the TV"); return }
+        Report.note("Home", "$why; in front: " + lastFront.ifBlank { "nothing yet" } + (if (inFront) " (KueTV already)" else "") + "; opening KueTV")
+        waking = SystemClock.uptimeMillis()
+        main.removeCallbacks(wakeSteps)
+        wakeStep()
+    }
+
+    private fun wakingNow() = waking > 0 && SystemClock.uptimeMillis() - waking < 7_000
+
+    private fun wakeStep() {
+        val since = SystemClock.uptimeMillis() - waking
+        if (running !== this || since > 7_000) return
+        if (inFront) { Report.note("Home", "KueTV in front " + since / 100 / 10.0 + " s after the TV came on"); return }
+        showCover()
+        openKueTv(this)
+        val next = listOf(1_000L, 3_000L, 6_000L).firstOrNull { it > since } ?: run {
+            main.postDelayed({ if (!inFront) Report.note("Home", "KueTV still not in front 7 s after the TV came on; in front: $lastFront") }, 1_000)
+            return
+        }
+        main.postAtTime(wakeSteps, waking + next)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -68,6 +118,7 @@ class HomeGuard : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         val cls = event.className?.toString().orEmpty()
         android.util.Log.i("KueHome", "front: $pkg / $cls (KueTV in front: $inFront)")
+        if (pkg != "com.android.systemui" && pkg != "android") lastFront = pkg + (if (cls.isNotEmpty()) " / " + cls.substringAfterLast('.') else "")
         when {
             pkg == AMAZON_HOME -> {
                 onAmazonHome = cls == AMAZON_HOME_SCREEN
@@ -84,7 +135,7 @@ class HomeGuard : AccessibilityService() {
             tvHomes[pkg] != null -> {
                 onAmazonHome = cls == tvHomes[pkg]
                 if (!onAmazonHome && cls.isNotEmpty() && toldOther.add("$pkg/$cls")) Report.note("Home", "the TV's home app showed another screen: " + cls.substringAfterLast('.') + "; left alone")
-                if (!onAmazonHome || !Launcher.isHome(this)) { stop(); if (!onAmazonHome) cancelAlarm(this); return }
+                if (!onAmazonHome || !Launcher.isHome(this)) { stop(); if (!onAmazonHome && !wakingNow()) cancelAlarm(this); return }
                 if (SystemClock.uptimeMillis() < pausedUntil) { stop(); return }
                 firstAsk = SystemClock.uptimeMillis()
                 retryHome()
@@ -95,8 +146,9 @@ class HomeGuard : AccessibilityService() {
             pkg == APPSTORE -> { onAmazonHome = false; stop(); cancelAlarm(this); pause() }
             // KueTV's own windows: only KueTV itself being in front counts as arrived.
             pkg == packageName -> if (inFront) { onAmazonHome = false; pausedUntil = 0; stop() }
-            // Any other app in front: the user went there, so nothing may pull them back.
-            else -> { onAmazonHome = false; pausedUntil = 0; stop(); cancelAlarm(this) }
+            // Any other app in front: the user went there, so nothing may pull them back. Except in the first seconds after
+            // the TV comes on: that is the TV putting back what was on before, and KueTV's start mustn't be dropped.
+            else -> { onAmazonHome = false; pausedUntil = 0; stop(); if (!wakingNow()) cancelAlarm(this) }
         }
     }
 
@@ -154,6 +206,8 @@ class HomeGuard : AccessibilityService() {
         // The TV keeps answering the phone while KueTV is running (TvRemote is also started when KueTV opens).
         stop()
         main.removeCallbacks(uncover)
+        main.removeCallbacks(wakeSteps)
+        runCatching { unregisterReceiver(screenOn) }
         cover?.let { v -> runCatching { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } }
         cover = null
         if (running === this) running = null
