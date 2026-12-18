@@ -298,7 +298,9 @@ class HomeGuard : AccessibilityService() {
             Thread.sleep(6_000)
             if (running == null) {
                 Report.note("Home", "Home button watcher still not running 6 s after starting it again")
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                // Only a Fire TV, where the watcher is what brings Home to KueTV. Where KueTV is the TV's own home screen,
+                // Home comes to KueTV without it, and this message was wrong (Kevin, 18 December 2026, on his Google TV).
+                if (isFire(context) && !TvHome.isOn(context)) android.os.Handler(android.os.Looper.getMainLooper()).post {
                     kueToast(context, "Home is going to Fire TV until the TV restarts. To restart: hold Select and Play together for 5 seconds.")
                 }
             }
