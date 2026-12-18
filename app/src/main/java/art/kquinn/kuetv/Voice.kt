@@ -45,7 +45,10 @@ object VoiceSearch {
     /** "search for Match of the Day", "find Gladiator", "play BBC One": the words to look for. */
     fun cleaned(said: String): String =
         said.trim().replace(Regex("^(please\\s+)?(search( for)?|find|look( for| up)?|play|watch|put on|show( me)?)\\s+", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("\\s+(please|on kue ?tv)$", RegexOption.IGNORE_CASE), "").trim()
+            .replace(Regex("\\s+(please|on kue ?tv)$", RegexOption.IGNORE_CASE), "")
+            // "a programme called A Place in the Sun" (Kevin's TV, 18 December 2026): just the name.
+            .replace(Regex("^(an? |the )?(tv |television )?(programme|program|film|movie|series|show|channel)\\s+(called|named)\\s+", RegexOption.IGNORE_CASE), "")
+            .trim()
 }
 
 /**

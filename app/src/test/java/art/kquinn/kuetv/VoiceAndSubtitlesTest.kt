@@ -9,6 +9,8 @@ class VoiceAndSubtitlesTest {
         assertEquals("Match of the Day", VoiceSearch.cleaned("search for Match of the Day"))
         assertEquals("Gladiator", VoiceSearch.cleaned("find Gladiator please"))
         assertEquals("BBC One", VoiceSearch.cleaned("play BBC One"))
+        assertEquals("a place in the sun", VoiceSearch.cleaned("a program called a place in the sun"))
+        assertEquals("Gladiator", VoiceSearch.cleaned("find a film called Gladiator"))
         assertEquals("The Traitors", VoiceSearch.cleaned("The Traitors"))
     }
 
