@@ -84,5 +84,12 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
         </provider>
+        <!-- This app's panels for KuePhone's home screen; only the Kue apps are answered (KuePanelProvider). -->
+        <provider
+            android:name=".KuePanelProvider"
+            android:authorities="${applicationId}.panel"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
     </application>
 </manifest>
