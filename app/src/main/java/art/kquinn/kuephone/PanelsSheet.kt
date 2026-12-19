@@ -26,16 +26,51 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 /**
- * The Kue card's panels, chosen and arranged (v1, 19 December 2026, Kevin: "all be added in settings or not and configured
+ * The Kue card's panels, chosen and arranged (v2, 19 December 2026: a held panel's own menu; v1, 19 December 2026, Kevin: "all be added in settings or not and configured
  * and sized"): each one's switch, its place (up and down), and, opened, its width, height, size, whether it shares the box
  * above, and its own settings. Changes show on the card straight away. Opened from Settings › Kue card or the card's
  * hold menu.
  */
 object PanelsSheet {
+    /**
+     * One panel held on the card (Kevin, 19 December 2026: "easier for the individual panels have their own hold
+     * controls"): move it, size it, its width, its box, its settings, take it off, or the whole card's menu. Changes show
+     * straight away and the menu stays open for more; the last three close it.
+     */
     @Composable
-    fun Show() {
+    fun Menu(key: String) {
+        val l = Store.layout
+        val p = l.look(key)
+        val i = l.panels.indexOf(key)
+        val at = Panels.SIZES.indexOf(p.size).let { if (it < 0) 1 else it }
+        val tiles = buildList {
+            if (i > 0) add(Sheets.Tile(PhoneIcons.UP, "Move up") { Store.update { it.movePanel(key, -1) } })
+            if (i in 0 until l.panels.lastIndex) add(Sheets.Tile(PhoneIcons.DOWN, "Move down") { Store.update { it.movePanel(key, 1) } })
+            if (at > 0) add(Sheets.Tile("M5 12h14", "Smaller") { Store.update { it.withLook(key) { x -> x.copy(size = Panels.SIZES[at - 1]) } } })
+            if (at < Panels.SIZES.lastIndex) add(Sheets.Tile(KueSettings.Icons.PLUS, "Bigger") { Store.update { it.withLook(key) { x -> x.copy(size = Panels.SIZES[at + 1]) } } })
+            if (key != Panels.TOOLS) {
+                add(Sheets.Tile(PhoneIcons.HALF, if (p.half) "Full width" else "Half width") { Store.update { it.withLook(key) { x -> x.copy(half = !x.half) } } })
+                add(Sheets.Tile(PhoneIcons.TALLER, if (p.grow) "Fit to content" else "Fill spare room") { Store.update { it.withLook(key) { x -> x.copy(grow = !x.grow) } } })
+                if (i > 0) add(Sheets.Tile(PhoneIcons.APART, if (p.joined) "Own box" else "Join box above") { Store.update { it.withLook(key) { x -> x.copy(joined = !x.joined) } } })
+            }
+            add(Sheets.Tile(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = Sheet.CardPanels(key) })
+            add(Sheets.Tile(KueSettings.Icons.BIN, "Take off") {
+                Store.update { it.withPanel(key, false) }
+                Nav.sheet = null
+                Ui.say(Panels.name(key) + " is off. Settings › Kue card › Panels puts it back")
+            })
+            add(Sheets.Tile(PhoneIcons.WIDGET, "Whole card") { Nav.sheet = Sheet.WidgetMenu(KueCard.ID) })
+        }
+        Sheets.Frame(Panels.name(key)) {
+            Words(describe(p), 13, K.Soft)
+            Sheets.Tiles(tiles)
+        }
+    }
+
+    @Composable
+    fun Show(start: String? = null) {
         val look = K.look
-        var open by remember { mutableStateOf<String?>(null) }
+        var open by remember(start) { mutableStateOf(start) }
         Sheets.Frame("Card panels") {
             KueSettings.Note("Switch panels on and off, move them up and down, and tap one to size it. Changes show on the card straight away.", look)
             val l = Store.layout

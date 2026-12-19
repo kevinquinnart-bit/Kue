@@ -76,7 +76,9 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v43, 19 December 2026: Search in the card goes with its own panel; v42, 18 December 2026: a folder in the card's rows is outlined when it would take the app; v41, 18 December 2026: no landing mark in the card's rows while they make room; v40, 16 December 2026, 23:19: an icon being dragged stays alive when its row slides away under it; the dock's
+ * The home screen (v44, 19 December 2026: holding a panel opens that panel's menu; the first page keeps no row for the
+ * search bar while the card runs it, Search panel on or off, so the card can't be pushed to page 2; the page the card leaves
+ * when it goes back to page 1 goes if it is empty; v43, 19 December 2026: Search in the card goes with its own panel; v42, 18 December 2026: a folder in the card's rows is outlined when it would take the app; v41, 18 December 2026: no landing mark in the card's rows while they make room; v40, 16 December 2026, 23:19: an icon being dragged stays alive when its row slides away under it; the dock's
  * second row opens only for a drag going down to it, so nothing jumps up under the finger; pages don't
  * turn while the finger is over the card's rows; v39, 13 December 2026, 18:56: badges no longer cut off: a little less far out, and the dock no longer
  * trims what sticks up over its edge; v38, 13 December 2026, 17:08: the dock slimmer, its page dots and house smaller and closer; v37, 13 December 2026, 16:04: the count badge sits off the icon's corner, not over the icon; v36, 12 December 2026, 23:24: while dragging, the place under the finger lights up in Kue blue; v35, 12 December 2026, 23:10: the count badge a true circle sitting out on the icon's top-right corner; v34, 12 December 2026: the dock's edge matches the Kue card's panels; v33, 12 December 2026: an app held over another shows a yellow folder outline before it is let go; v32, 12 December 2026: the search bar has a thin Kue-blue edge; v31, 12 December 2026: the page overview (pinch in) and a chosen home page; v30, 12 December 2026: the search bar in the card carries the camera; v29, 12 December 2026: the search bar goes inside the Kue card when the card is on page 1; v28, 12 December 2026: columns fit card-size icons too; player strip swipes away and its arrows
@@ -154,7 +156,7 @@ object Home {
                 val rowH = gridH / rows
                 val cellW = (maxWidth - side * 2) / columns
                 // With the Kue card on page 1 the search bar is inside the card, at its foot, so no row of its own.
-                val inCard = searchInCard
+                val inCard = cardOnFirst
                 val foot = Phone.homeSearchBar && Phone.searchAtBottom && !inCard
                 val grid = GridSize(rows, columns, (if (Phone.homeSearchBar && !foot && !inCard) 1 else 0) + (if (banner) 1 else 0), rowH.value, if (foot) 1 else 0)
                 LaunchedEffect(grid) {
@@ -412,7 +414,14 @@ object Home {
     }
 
     /** Whether the search bar sits inside the Kue card (the card with its apps, on page 1). */
-    val searchInCard: Boolean get() = Phone.homeSearchBar && Phone.cardApps && Panels.TOOLS in Store.layout.panels && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page == 0 }
+    /**
+     * The card runs the first page with its apps, so the first page keeps no row for the search bar. Not hung on the Search
+     * panel: switching that off made a row, the full-page card no longer fitted and went to page 2 (19 December 2026).
+     */
+    val cardOnFirst: Boolean get() = Phone.homeSearchBar && Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page == 0 }
+
+    /** Search shows in the card: the card runs the first page and its Search panel is on. */
+    val searchInCard: Boolean get() = cardOnFirst && Panels.TOOLS in Store.layout.panels
 
     /** The search bar (page 1, or inside the Kue card): opens search in All apps. */
     @Composable
@@ -501,7 +510,7 @@ object Home {
                 }
                 // At the foot of the page, just above the page dots (Kevin, 11 December 2026: his arrow from the top down
                 // to the dots), or at the top.
-                if (Phone.homeSearchBar && !searchInCard) {
+                if (Phone.homeSearchBar && !cardOnFirst) {
                     val row = if (g.bottomRows > 0) g.rows - 1 else top
                     Box(Modifier.offset(y = rowH * row).fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) { SearchBar((rowH - 12.dp).coerceIn(36.dp, 48.dp)) }
                 }
@@ -945,7 +954,9 @@ object Home {
                         // Once: back to the first page with that page's apps in it (see Layout.cardHome).
                         KueCard.homePending = false
                         KueCard.fillPending = false
-                        Store.update { it.cardHome(g) }
+                        // The page it leaves goes, if nothing else is on it.
+                        val from = slot.page
+                        Store.update { l -> l.cardHome(g).let { m -> if (from > 0 && m.pageIsEmpty(from)) m.removePageAt(from, g) else m } }
                         return@LaunchedEffect
                     }
                     if (KueCard.fillPending) { KueCard.fillPending = false; Store.update { it.fillCard(slot.page) } }
@@ -963,7 +974,8 @@ object Home {
                     holdModifier = Modifier.holdAndDrag(
                         key = "card" + slot.widgetId,
                         onTap = {},
-                        onHold = { Nav.sheet = Sheet.WidgetMenu(slot.widgetId) },
+                        // Held on a panel: that panel's own menu (Kevin, 19 December 2026); elsewhere, the card's.
+                        onHold = { Nav.sheet = KueCard.pressedPanel?.let { Sheet.PanelMenu(it) } ?: Sheet.WidgetMenu(slot.widgetId) },
                         onDragStart = if (Phone.layoutLocked) null else { at -> Drags.startWidget(slot.widgetId, at) },
                         onDrag = { Drags.moveWidget(it) },
                         onDrop = { Drags.dropWidget() },

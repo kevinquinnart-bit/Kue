@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v25, 19 December 2026: the card's Panels, from its hold menu too; v24, 19 December 2026: a health reading's week; v23, 18 December 2026: Rename on websites and shortcuts as on apps; v22, 17 December 2026: Undo sort leaves out apps since taken off; v21, 16 December 2026: an app's menu says which folder it is in; v20, 16 December 2026: the list of folders can be sorted; v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v26, 19 December 2026: a held panel's own menu; v25, 19 December 2026: the card's Panels, from its hold menu too; v24, 19 December 2026: a health reading's week; v23, 18 December 2026: Rename on websites and shortcuts as on apps; v22, 17 December 2026: Undo sort leaves out apps since taken off; v21, 16 December 2026: an app's menu says which folder it is in; v20, 16 December 2026: the list of folders can be sorted; v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -110,7 +110,8 @@ object Sheets {
                     is Sheet.FolderMenu -> FolderMenu(s.id)
                     Sheet.MostUsed -> MostUsed()
                     is Sheet.HealthWeek -> HealthSheet.Show(s.key)
-                    Sheet.CardPanels -> PanelsSheet.Show()
+                    is Sheet.CardPanels -> PanelsSheet.Show(s.open)
+                    is Sheet.PanelMenu -> PanelsSheet.Menu(s.key)
                     is Sheet.FolderStyle -> More.FolderStyle(s.id)
                     is Sheet.FolderPick -> More.FolderPick(s.id)
                     is Sheet.WidgetMenu -> WidgetMenu(s.widgetId)
@@ -522,7 +523,7 @@ object Sheets {
                 Tile(PhoneIcons.UP, "Move up") { Store.update { it.moveWidget(widgetId, -1) } },
                 Tile(PhoneIcons.DOWN, "Move down") { Store.update { it.moveWidget(widgetId, 1) } },
             )
-            if (card) tiles += Tile(PhoneIcons.WIDGET, "Panels") { Nav.sheet = Sheet.CardPanels }
+            if (card) tiles += Tile(PhoneIcons.WIDGET, "Panels") { Nav.sheet = Sheet.CardPanels() }
             if (card) tiles += Tile(KueSettings.Icons.CALENDAR, "Calendars") { Nav.sheet = Sheet.CardCalendars }
             if (fixed) tiles.removeAll { it.word in setOf("Resize", "Fit to content", "Taller", "Shorter", "Half width", "Full width", "Move up", "Move down") }
             if (slot != null && slot.page > 0) tiles += Tile(KueSettings.Icons.BACK, "Page before") {

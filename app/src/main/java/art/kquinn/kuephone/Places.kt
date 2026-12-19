@@ -335,6 +335,9 @@ fun Layout.cardHome(g: GridSize): Layout {
     return placed.trimPages()
 }
 
+/** Nothing on home page [p]: no app or folder (empty places don't count) and no widget. */
+fun Layout.pageIsEmpty(p: Int): Boolean = spots.none { (id, s) -> s.page == p && !id.startsWith("gap:") } && widgets.none { it.page == p }
+
 /** Empty pages at the end go (none of their places used, no widget on them). */
 fun Layout.trimPages(): Layout {
     val used = maxOf(spots.values.maxOfOrNull { it.page } ?: 0, widgets.filter { it.page >= 0 }.maxOfOrNull { it.page } ?: 0) + 1

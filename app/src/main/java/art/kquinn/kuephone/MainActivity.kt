@@ -44,7 +44,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** KuePhone's one screen, the home screen (v23, 17 December 2026: an uninstalled app never leaves its place behind; v22, 16 December 2026: a new app gets its own icon and goes in its folder, every app in a folder; v21, 12 December 2026: picking quick-dial contacts; v20, 12 December 2026: a fresh crash shown on screen first; v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
+/** KuePhone's one screen, the home screen (v24, 19 December 2026: the card back to page 1 once, from where its Search panel sent it; v23, 17 December 2026: an uninstalled app never leaves its place behind; v22, 16 December 2026: a new app gets its own icon and goes in its folder, every app in a folder; v21, 12 December 2026: picking quick-dial contacts; v20, 12 December 2026: a fresh crash shown on screen first; v19, 12 December 2026: Health Connect asked for every reading in the health square; v18, 12 December 2026: Health Connect asked for steps; v17: new apps go straight into their folder (switch, on to start); v16: apps left in Misc looked up on the Play Store; v15: new apps asked where they go once KuePhone is back in front; v14: the Kue card put back once; one phone folder, Misc sorted, new apps asked where they go), and everything that needs Android's own pages. */
 class MainActivity : ComponentActivity() {
     /** A widget waiting on Android's yes (bind) or its own set-up page (configure): its number, or -1. */
     private var pendingWidget = -1
@@ -201,6 +201,18 @@ class MainActivity : ComponentActivity() {
                 if (Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }) KueCard.homePending = true
                 Phone.chooseCardAppRows(4)
                 p.edit().putBoolean("cardBack1", true).apply()
+            }
+        }
+        // Once (Kevin, 19 December 2026: "Search bar now on home"): switching the card's Search panel off made the first page
+        // keep a row for the search bar, so the full-page card went to page 2 and left page 1 empty. Back to page 1.
+        getSharedPreferences("kuecard", MODE_PRIVATE).let { p ->
+            if (!p.getBoolean("cardBack3", false)) {
+                val card = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID }
+                if (Phone.cardApps && card != null && card.page > 0 && Store.layout.pageIsEmpty(0)) {
+                    KueCard.homePending = true
+                    Report.note("Kue card back from page " + (card.page + 1) + " to page 1")
+                }
+                p.edit().putBoolean("cardBack3", true).apply()
             }
         }
         // Once (Kevin, 11 December 2026: "The home page is still gone. Fix", after the card was taken off by mistake): the

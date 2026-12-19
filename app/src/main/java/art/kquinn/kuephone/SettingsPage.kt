@@ -204,7 +204,7 @@ object SettingsPage {
                         Sheets.LinkRow(
                             "Panels: " + Store.layout.panels.joinToString(", ") { Panels.name(it) }.ifEmpty { "none" },
                             picture = { KueSettings.Icon(PhoneIcons.WIDGET, 22.dp, K.KueBlue) },
-                        ) { Nav.sheet = Sheet.CardPanels }
+                        ) { Nav.sheet = Sheet.CardPanels() }
                         // Where today's steps came from, so the watch's sharing can be checked here (13 December 2026).
                         if (KueCard.SHOW_STEPS && KueCard.on("health")) {
                             val fromState = androidx.compose.runtime.produceState<List<String>?>(null, Nav.resumes) { value = Health.sources(context) }

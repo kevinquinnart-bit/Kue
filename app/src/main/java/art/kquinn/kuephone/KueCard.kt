@@ -87,7 +87,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v69, 19 December 2026: each panel its own piece, in the order, box, width, height and size chosen in
+ * The Kue card (v70, 19 December 2026: hold a panel for its own menu; panels that don't fit scroll, never cut, and the
+ * growing one takes only the spare room; v69, 19 December 2026: each panel its own piece, in the order, box, width, height and size chosen in
  * Settings › Kue card › Panels, the card as it was to start; v68, 19 December 2026: each health reading opens the data behind it, in KueHealth when it is on the phone;
  * v67, 18 December 2026, 15:51: an app held on the middle of a folder in the rows goes in it; v66, 18 December
  * 2026, 15:23: while one is dragged along the rows, the others move along to make room;
@@ -136,6 +137,14 @@ object KueCard {
     /** Tall enough for everything it shows. */
     /** The height it starts at; it then fits itself to what it shows. */
     const val FULL_DP = 300
+
+    /** The panel the finger last went down on in the card (null: between panels), so a hold opens that panel's menu. */
+    var pressedPanel: String? = null
+
+    /** Marks the panel under the finger as it goes down, without taking the touch (see [pressedPanel]). */
+    private fun Modifier.panelPress(key: String): Modifier = pointerInput(key) {
+        awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); pressedPanel = key }
+    }
 
     /** Set once (MainActivity): the apps on the card's page go into its rows when it is next drawn. */
     var fillPending by mutableStateOf(false)
@@ -711,29 +720,33 @@ object KueCard {
 
     /**
      * The card's panels as chosen ([Panels.boxes]): each box rounded with a Kue-blue edge, a level line between the lines
-     * in it and an upright line between two panels side by side. A box with a growing panel takes the spare height when the
-     * card runs its page. Search, Camera and Settings is a bar, not a box.
+     * in it and an upright line between two panels side by side. The first box with a growing panel takes the spare height
+     * when the card runs its page ([growMin]), never less than it needs. Search, Camera and Settings is a bar, not a box.
      */
     @Composable
     private fun androidx.compose.foundation.layout.ColumnScope.PanelBoxes(
-        fill: Boolean, now: Date, minute: Int, steps: Int?, health: Map<String, String?>, healthOk: Boolean, coming: List<Feed.Found>, context: Context,
+        fill: Boolean, growMin: androidx.compose.ui.unit.Dp?, onGrowH: (Int) -> Unit, now: Date, minute: Int, steps: Int?, health: Map<String, String?>, healthOk: Boolean, coming: List<Feed.Found>, context: Context,
     ) {
         val layout = Store.layout
         // The width inside a box: the screen less the card's sides and the box's own.
         val inner = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f
-        for (box in Panels.boxes(layout.panels) { layout.look(it) }) {
+        val all = Panels.boxes(layout.panels) { layout.look(it) }
+        val grower = all.indexOfFirst { it.grow }
+        for ((n, box) in all.withIndex()) {
             if (box.keys == listOf(Panels.TOOLS)) {
-                if (fill && Home.searchInCard) Sized(layout.look(Panels.TOOLS).size) { Tools(context) }
+                if (fill && Home.searchInCard) Box(Modifier.panelPress(Panels.TOOLS)) { Sized(layout.look(Panels.TOOLS).size) { Tools(context) } }
                 continue
             }
-            Panel(if (fill && Phone.cardApps && box.grow) Modifier.weight(1f).heightIn(min = 96.dp) else Modifier) {
+            Panel(
+                if (n == grower && growMin != null) Modifier.heightIn(min = maxOf(96.dp, growMin)).onSizeChanged { onGrowH(it.height) } else Modifier,
+            ) {
                 Column(Modifier.fillMaxWidth()) {
                     box.lines.forEachIndexed { i, line ->
                         if (i > 0) { Spacer(Modifier.height(7.dp)); Across(); Spacer(Modifier.height(7.dp)) }
                         val one = line.keys.singleOrNull()
                         if (one != null) {
                             val s = layout.look(one).size
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxWidth().panelPress(one), contentAlignment = Alignment.Center) {
                                 Sized(s) { Body(one, inner / s, false, now, minute, steps, health, healthOk, coming, context) }
                             }
                         } else Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
@@ -746,7 +759,7 @@ object KueCard {
                                 val otherW = if (other == Panels.HEALTH) healthWidth(layout.look(other).size) else (inner - 13f) / 2f
                                 val room = (inner - 13f - otherW) / s
                                 Box(
-                                    if (k == Panels.HEALTH) Modifier.width(healthWidth(s).dp) else Modifier.weight(1f),
+                                    (if (k == Panels.HEALTH) Modifier.width(healthWidth(s).dp) else Modifier.weight(1f)).panelPress(k),
                                     contentAlignment = Alignment.Center,
                                 ) { Sized(s) { Body(k, room, true, now, minute, steps, health, healthOk, coming, context) } }
                             }
@@ -904,6 +917,9 @@ object KueCard {
         // Only as many events as the card has room for, with "+N more" always in view (Kevin, 12 December 2026, 14:51:
         // 2 of 7 showed and the rest sat out of sight): while the top part would have to scroll, one fewer is shown.
         val topScroll = rememberScrollState()
+        // The panels' whole height and the growing box's, in pixels, so that box can be given just the spare room.
+        var panelsH by remember { mutableIntStateOf(0) }
+        var growH by remember { mutableIntStateOf(0) }
         var trim by remember(coming.size, agendaOpen, Nav.resumes) { mutableIntStateOf(0) }
         val shown = if (agendaOpen) coming.size else (fits - trim).coerceAtLeast(1)
         LaunchedEffect(topScroll.maxValue, shown) {
@@ -932,9 +948,19 @@ object KueCard {
                 // 2026, 17:28: "the Agenda is content; the app icons are navigation").
                 // The panels take all the height down to the apps, which sit at the card's foot above the dock (Kevin, 13
                 // December 2026, 17:08: "top area could be a bit taller"); the time panel takes what is spare.
-                Box(if (fill && Phone.cardApps) Modifier.weight(1f) else Modifier) {
+                androidx.compose.foundation.layout.BoxWithConstraints(if (fill && Phone.cardApps) Modifier.weight(1f) else Modifier) {
+                // Running its page, the panels scroll when they don't all fit, so none is ever cut (Kevin, 19 December 2026:
+                // "with quick dial on the time goes"); the growing box takes only the room the others leave.
+                val runs = fill && Phone.cardApps
+                val view = constraints.maxHeight
+                val growMin = if (runs && view != androidx.compose.ui.unit.Constraints.Infinity) with(density) { (view - (panelsH - growH)).coerceAtLeast(0).toDp() } else null
                 Column(
-                    holdModifier.fillMaxWidth().then(if (fill && Phone.cardApps) Modifier.fillMaxHeight() else Modifier)
+                    Modifier.pointerInput(Unit) {
+                        // A new touch: no panel under it until one says so.
+                        awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); pressedPanel = null }
+                    }.then(holdModifier).fillMaxWidth()
+                        // Measured inside the scroll: the panels' whole height, not the part in view.
+                        .then(if (runs) Modifier.verticalScroll(topScroll).onSizeChanged { panelsH = it.height } else Modifier)
                         // About 16dp of room between the last panel and the shelf.
                         .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -951,7 +977,7 @@ object KueCard {
                     // (Kevin, 16 December 2026: "put weather top"); the time and health side by side over the diary in one
                     // box (his mock-up, 12 December 2026, 17:11); Search, Camera and Settings in one bar (his picture,
                     // 16 December 2026).
-                    PanelBoxes(fill, now, minute, steps, health, healthOk, coming, context)
+                    PanelBoxes(fill, growMin, { growH = it }, now, minute, steps, health, healthOk, coming, context)
                     val extras = buildList {
                         // No "Playing" line (Kevin, 13 December 2026, 18:39: taken off; the music shows in the phone's own notifications).
                         if (Phone.cardCountdown) Phone.countdowns.firstOrNull()?.let { c -> countdown(c)?.let { add(it) } }
@@ -960,7 +986,7 @@ object KueCard {
                 }
                 // A fade at the foot of the panels, standing still over them, while there is more of them to scroll to: clear
                 // at the top to the page's own colour at the bottom.
-                if (fill && Phone.cardApps && agendaOpen && topScroll.value < topScroll.maxValue) Box(
+                if (fill && Phone.cardApps && topScroll.value < topScroll.maxValue) Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp)
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, K.Page))),
                 )

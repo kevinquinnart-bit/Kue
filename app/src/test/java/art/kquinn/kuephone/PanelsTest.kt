@@ -74,4 +74,13 @@ class PanelsTest {
         val c = Panels.boxes(listOf(Panels.TIME, Panels.DIARY, Panels.HEALTH)) { k -> if (k == Panels.DIARY) PanelLook(joined = true) else PanelLook(half = true, joined = true) }
         assertEquals(listOf(listOf(Panels.TIME), listOf(Panels.DIARY), listOf(Panels.HEALTH)), c.single().lines.map { it.keys })
     }
+
+    /** A page with only empty places on it counts as empty; a widget or an app doesn't. */
+    @Test
+    fun emptyPage() {
+        val l = Layout(spots = mapOf("gap:1" to Spot(1, 0, 0), "app:a" to Spot(0, 0, 0)), widgets = listOf(WidgetSlot(KueCard.ID, 300, 100, 2)), pageCount = 3)
+        assertFalse(l.pageIsEmpty(0))
+        assertTrue(l.pageIsEmpty(1))
+        assertFalse(l.pageIsEmpty(2))
+    }
 }
