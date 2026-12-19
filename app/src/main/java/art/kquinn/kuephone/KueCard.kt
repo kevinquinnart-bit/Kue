@@ -93,7 +93,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v72, 19 December 2026: any panel on a page on its own ([Standalone]); v71, 19 December 2026: hold a panel to size it by hand: handles for width and height, pinch for size, drag
+ * The Kue card (v73, 19 December 2026: a reset on the panel being sized; a tap outside it finishes; v72, 19 December 2026: any panel on a page on its own ([Standalone]); v71, 19 December 2026: hold a panel to size it by hand: handles for width and height, pinch for size, drag
  * to move, ✕ to take off; widths in quarters of a line; v70, 19 December 2026: hold a panel for its own menu; panels that don't fit scroll, never cut, and the
  * growing one takes only the spare room; v69, 19 December 2026: each panel its own piece, in the order, box, width, height and size chosen in
  * Settings › Kue card › Panels, the card as it was to start; v68, 19 December 2026: each health reading opens the data behind it, in KueHealth when it is on the phone;
@@ -744,8 +744,10 @@ object KueCard {
     /** How far the panel being sized has been dragged up or down, in pixels. */
     private var liveMove by mutableFloatStateOf(0f)
 
-    /** The panel being sized, its size on screen in pixels. */
+    /** The panel being sized, its size on screen in pixels, and where it is on the screen. */
     private var editPx = androidx.compose.ui.unit.IntSize.Zero
+    var editBounds: androidx.compose.ui.geometry.Rect? = null
+        private set
 
     /** How panel [k] is drawn now: as saved, or as a handle or pinch has it while it moves. */
     private fun lookNow(l: Layout, k: String): PanelLook {
@@ -872,6 +874,8 @@ object KueCard {
             Store.update { it.withPanel(k, false) }
             Ui.say(Panels.name(k) + " is off. Settings › Kue card › Panels puts it back")
         }
+        // Back as it started: width, height, size and box.
+        EditButton(Alignment.BottomStart, PhoneIcons.UNDO, "Reset " + Panels.name(k)) { Store.update { it.copy(panelLooks = it.panelLooks - k) } }
         Handle(k, Alignment.CenterEnd, across = true, down = false, label = "Width")
         Handle(k, Alignment.BottomCenter, across = false, down = true, label = "Height")
         Handle(k, Alignment.BottomEnd, across = true, down = true, label = "Width and height")
@@ -892,7 +896,7 @@ object KueCard {
         val here = editing == k
         Box(
             modifier.panelPress(k)
-                .then(if (here) Modifier.zIndex(1f).graphicsLayer { translationY = liveMove }.onSizeChanged { editPx = it }.editGestures(k) else Modifier),
+                .then(if (here) Modifier.zIndex(1f).graphicsLayer { translationY = liveMove }.onSizeChanged { editPx = it }.onGloballyPositioned { editBounds = it.boundsInRoot() }.editGestures(k) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.then(if (here) Modifier.padding(top = 4.dp) else Modifier), contentAlignment = Alignment.Center) {

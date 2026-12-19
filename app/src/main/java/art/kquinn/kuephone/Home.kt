@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v46, 19 December 2026: Kue panels on a page on their own, held for their size handles; v45, 19 December 2026: holding a panel sizes it by hand on the card; v44, 19 December 2026: holding a panel opens that panel's menu; the first page keeps no row for the
+ * The home screen (v47, 19 December 2026: sizing has a reset, a tick for Done, and ends with a tap outside; v46, 19 December 2026: Kue panels on a page on their own, held for their size handles; v45, 19 December 2026: holding a panel sizes it by hand on the card; v44, 19 December 2026: holding a panel opens that panel's menu; the first page keeps no row for the
  * search bar while the card runs it, Search panel on or off, so the card can't be pushed to page 2; the page the card leaves
  * when it goes back to page 1 goes if it is empty; v43, 19 December 2026: Search in the card goes with its own panel; v42, 18 December 2026: a folder in the card's rows is outlined when it would take the app; v41, 18 December 2026: no landing mark in the card's rows while they make room; v40, 16 December 2026, 23:19: an icon being dragged stays alive when its row slides away under it; the dock's
  * second row opens only for a drag going down to it, so nothing jumps up under the finger; pages don't
@@ -1005,6 +1005,7 @@ object Home {
                         onDrop = { Drags.dropWidget() },
                     ),
                     onContentHeight = { h ->
+                        panelNatural[slot.widgetId] = h
                         // Just put on: as tall as what it shows.
                         if (slot.widgetId in Widgets.fitPending && !resizing) {
                             Widgets.fitPending -= slot.widgetId
@@ -1068,15 +1069,40 @@ object Home {
                             }
                         },
                 )
-                Row(Modifier.align(Alignment.TopEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.align(Alignment.TopEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.clip(RoundedCornerShape(12.dp)).background(K.Page.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
                         Words(livePct.roundToInt().toString() + "% · " + liveH.roundToInt() + " high", 12)
                     }
-                    if (isPanelWidget(slot.widgetId)) Button("Take off") { Nav.resizing = null; Store.update { it.removePanelWidget(slot.widgetId) } }
-                    Button("Done", main = true) { save(); Nav.resizing = null }
+                    // Back to full width and as tall as what it shows (Kevin, 19 December 2026: "Need a reset").
+                    RoundButton(PhoneIcons.UNDO, "Reset size") {
+                        val gap = if (onGrid) GAP_UNDER.value.toInt() else 0
+                        val h = when {
+                            slot.widgetId == KueCard.ID -> KueCard.FULL_DP
+                            isPanelWidget(slot.widgetId) -> panelNatural[slot.widgetId]?.let { it + 16 + gap }
+                            else -> Widgets.contentHeightDp(slot.widgetId)?.let { it + gap }
+                        } ?: slot.heightDp
+                        liveH = h.toFloat(); livePct = 100f
+                        Store.update { it.sizeWidget(slot.widgetId, h, 100) }
+                    }
+                    if (isPanelWidget(slot.widgetId)) RoundButton(KueSettings.Icons.CROSS, "Take off") { Nav.resizing = null; Store.update { it.removePanelWidget(slot.widgetId) } }
+                    // Done is a tick (Kevin: "change done for a tick"); a tap outside the box does the same.
+                    RoundButton(KueSettings.Icons.TICK, "Done") { save(); Nav.resizing = null }
                 }
             }
         }
+    }
+
+    /** How tall each Kue panel on its own is by what it shows, in dp, for a reset. */
+    private val panelNatural = HashMap<Int, Int>()
+
+    /** A round Kue-yellow button over a widget being sized. */
+    @Composable
+    private fun RoundButton(path: String, label: String, onTap: () -> Unit) {
+        Box(
+            Modifier.size(38.dp).clip(CircleShape).background(K.Accent).border(2.dp, K.Dark, CircleShape)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = label) { onTap() },
+            contentAlignment = Alignment.Center,
+        ) { KueSettings.Icon(path, 20.dp, K.Dark, 2.4f) }
     }
 
     /**

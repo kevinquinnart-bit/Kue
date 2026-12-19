@@ -120,7 +120,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v31, 19 December 2026: the home menu's Tidy, Pages and Add; v30, 19 December 2026: no menu for a held panel, it is sized on the card; v28, 19 December 2026: the card's panels sheet; v27, 19 December 2026: a sheet for one health reading's week; v26, 14 December 2026: the card's Settings picks phone or KuePhone settings; v25, 13 December 2026: folder pictures show on the Light theme; v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v32, 19 December 2026: a tap outside what is being sized finishes it; v31, 19 December 2026: the home menu's Tidy, Pages and Add; v30, 19 December 2026: no menu for a held panel, it is sized on the card; v28, 19 December 2026: the card's panels sheet; v27, 19 December 2026: a sheet for one health reading's week; v26, 14 December 2026: the card's Settings picks phone or KuePhone settings; v25, 13 December 2026: folder pictures show on the Light theme; v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)
@@ -736,7 +736,26 @@ object Ui {
         androidx.compose.runtime.CompositionLocalProvider(
             LocalDensity provides androidx.compose.ui.unit.Density(dens.density, dens.fontScale * KueSettings.textScale),
         ) {
-            Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    // A widget, panel or card panel being sized: a touch outside it finishes the sizing, and does
+                    // nothing else (Kevin, 19 December 2026: "enable done as tap outside of box").
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        if (Nav.sheet != null) return@awaitEachGesture
+                        val box = Nav.resizing?.let { Drags.widgetCells[it]?.second } ?: KueCard.editing?.let { KueCard.editBounds }
+                        if (box == null || box.contains(down.position)) return@awaitEachGesture
+                        down.consume()
+                        while (true) {
+                            val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            ev.changes.forEach { it.consume() }
+                            if (ev.changes.none { it.pressed }) break
+                        }
+                        Nav.resizing = null
+                        KueCard.editing = null
+                    }
+                },
+            ) {
                 // Behind the home screen: the wallpaper as it is, a little darker, or the Kue dark blue.
                 when (Phone.background) {
                     1 -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
