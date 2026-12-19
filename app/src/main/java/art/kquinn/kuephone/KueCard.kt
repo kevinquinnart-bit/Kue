@@ -82,6 +82,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -93,7 +95,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v74, 19 December 2026: Search, Camera and Settings each a panel of their own; v73, 19 December 2026: a reset on the panel being sized; a tap outside it finishes; v72, 19 December 2026: any panel on a page on its own ([Standalone]); v71, 19 December 2026: hold a panel to size it by hand: handles for width and height, pinch for size, drag
+ * The Kue card (v75, 19 December 2026: Now playing, and panels from the other Kue apps; v74, 19 December 2026: Search, Camera and Settings each a panel of their own; v73, 19 December 2026: a reset on the panel being sized; a tap outside it finishes; v72, 19 December 2026: any panel on a page on its own ([Standalone]); v71, 19 December 2026: hold a panel to size it by hand: handles for width and height, pinch for size, drag
  * to move, ✕ to take off; widths in quarters of a line; v70, 19 December 2026: hold a panel for its own menu; panels that don't fit scroll, never cut, and the
  * growing one takes only the spare room; v69, 19 December 2026: each panel its own piece, in the order, box, width, height and size chosen in
  * Settings › Kue card › Panels, the card as it was to start; v68, 19 December 2026: each health reading opens the data behind it, in KueHealth when it is on the phone;
@@ -977,6 +979,114 @@ object KueCard {
             Panels.SEARCH -> Single(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Drawer.webFirst = true; Nav.drawer = true }
             Panels.CAMERA -> Single(CAMERA, "Camera") { openCamera(context) }
             Panels.SETTINGS -> Single(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = Sheet.SettingsPick }
+            Panels.PLAYING -> NowPlaying(context)
+            else -> if (AppPanels.isApp(key)) AppPanel(key, context)
+        }
+    }
+
+    /**
+     * Now playing (19 December 2026, for KueSounds): what plays in KueSounds or any other player, its picture, and back,
+     * play or pause, and on. From Android's media sessions, as the strip above the dock is; a tap on the words opens the
+     * player. With nothing playing, a tap opens KueSounds.
+     */
+    @Composable
+    private fun NowPlaying(context: Context) {
+        LaunchedEffect(Unit) { Media.start(context) }
+        if (Media.controller == null || Media.title.isEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).cardTap("Open KueSounds") {
+                    context.packageManager.getLaunchIntentForPackage("art.kquinn.kuesounds")?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KueSettings.Icon(KueSettings.Icons.MUSIC, 22.dp, K.Accent, 2f)
+                Spacer(Modifier.width(10.dp))
+                Words("Nothing playing", 15, K.Soft)
+            }
+            return
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val art = Media.art
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(K.Raised), contentAlignment = Alignment.Center) {
+                if (art != null) androidx.compose.foundation.Image(art.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                else KueSettings.Icon(KueSettings.Icons.MUSIC, 22.dp, K.Soft, 2f)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp).cardTap("Open the player") { Media.openApp(context) }) {
+                Text(Media.title, color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (Media.artist.isNotEmpty()) Text(Media.artist, color = K.Soft, fontSize = 13.sp, fontFamily = K.Poppins, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            if (Media.canBack) IconButton(KueSettings.Icons.BACK, if (Media.skips) "Back a track" else "Back 10 seconds") { Media.previous() }
+            IconButton(if (Media.playing) PhoneIcons.PAUSE else KueSettings.Icons.PLAY, if (Media.playing) "Pause" else "Play") { Media.playPause() }
+            if (Media.canOn) IconButton(KueSettings.Icons.CHEVRON, if (Media.skips) "Next track" else "On 10 seconds") { Media.next() }
+        }
+    }
+
+    /**
+     * A panel from another Kue app ([AppPanels]): its logo and name, then what it sends: a heading, big numbers, lines
+     * with a detail at the end, and buttons side by side. A row with an action opens the app there or has it done.
+     */
+    @Composable
+    private fun AppPanel(key: String, context: Context) {
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        var tick by remember { mutableIntStateOf(0) }
+        LaunchedEffect(key) { while (true) { delay(60_000L); tick++ } }
+        val rows by produceState<List<AppPanels.Row>?>(null, key, Nav.resumes, AppPanels.changes, tick) {
+            value = withContext(Dispatchers.IO) { AppPanels.read(context, key) }
+        }
+        val app = KueSettings.apps.firstOrNull { it.pkg == AppPanels.pkgOf(key) }
+        fun tap(action: String) {
+            if (action.isEmpty() || action.startsWith("open:")) { AppPanels.act(context, key, action); return }
+            scope.launch {
+                val said = withContext(Dispatchers.IO) { AppPanels.act(context, key, action) }
+                said?.let { Ui.say(it) }
+                AppPanels.changes++
+            }
+        }
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().cardTap("Open " + (app?.name ?: "the app")) { tap("") }, verticalAlignment = Alignment.CenterVertically) {
+                if (app != null) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.logo), contentDescription = null, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(AppPanels.name(key).substringAfter(": "), color = K.Ink, fontSize = 16.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(6.dp))
+            val list = rows
+            when {
+                list == null -> Words(if (app != null && context.packageManager.getLaunchIntentForPackage(app.pkg) != null) "Update " + app.name + " for this panel" else "Not on this phone", 13, K.Soft)
+                list.isEmpty() -> Words("Nothing to show yet", 13, K.Soft)
+                else -> {
+                    var i = 0
+                    while (i < list.size) {
+                        val r = list[i]
+                        if (r.kind == "button") {
+                            // Buttons next to each other share a line.
+                            val run = list.drop(i).takeWhile { it.kind == "button" }
+                            Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(40.dp).pill().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                run.forEachIndexed { j, b ->
+                                    if (j > 0) Upright(Modifier.padding(vertical = 6.dp))
+                                    Box(Modifier.weight(1f).fillMaxHeight().cardTap(b.text) { tap(b.action) }, contentAlignment = Alignment.Center) {
+                                        Text(b.text, color = K.Accent, fontSize = 14.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            i += run.size
+                            continue
+                        }
+                        val tapMod = if (r.action.isNotEmpty()) Modifier.cardTap(r.text) { tap(r.action) } else Modifier
+                        when (r.kind) {
+                            "title" -> Text(r.text, color = K.Ink, fontSize = 17.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = tapMod)
+                            "number" -> Row(tapMod, verticalAlignment = Alignment.Bottom) {
+                                Text(r.text, color = K.Ink, fontSize = 28.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
+                                if (r.detail.isNotEmpty()) { Spacer(Modifier.width(6.dp)); Text(r.detail, color = K.Soft, fontSize = 13.sp, fontFamily = K.Poppins, maxLines = 1, modifier = Modifier.padding(bottom = 5.dp)) }
+                            }
+                            else -> Row(Modifier.fillMaxWidth().then(tapMod).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(r.text, color = K.Ink, fontSize = 14.sp, fontFamily = K.Poppins, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                if (r.detail.isNotEmpty()) { Spacer(Modifier.width(8.dp)); Text(r.detail, color = K.KueBlue, fontSize = 13.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false) }
+                            }
+                        }
+                        i++
+                    }
+                }
+            }
         }
     }
 

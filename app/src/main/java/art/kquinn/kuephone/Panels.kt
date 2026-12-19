@@ -3,7 +3,8 @@ package art.kquinn.kuephone
 import org.json.JSONObject
 
 /**
- * The Kue card's panels, each its own piece (v4, 19 December 2026: Search, Camera and Settings each a panel of their own too,
+ * The Kue card's panels, each its own piece (v5, 19 December 2026: Now playing, and panels from the other Kue apps
+ * ([AppPanels]); v4, 19 December 2026: Search, Camera and Settings each a panel of their own too,
  * beside the bar with all three; v3, 19 December 2026: any panel can also go on any page on its own, as often as
  * wanted, like a widget ([addPanelWidget]); v2, 19 December 2026: widths in quarters of a line, a height of their own, and
  * any size between [MIN_SIZE] and [MAX_SIZE], for sizing by hand on the card; v1, 19 December 2026, Kevin: "make all these panels splittable so that they
@@ -25,9 +26,13 @@ object Panels {
     const val SEARCH = "search"
     const val CAMERA = "camera"
     const val SETTINGS = "settings"
+    const val PLAYING = "playing"
 
-    /** Every panel, in the order they start in. */
-    val ALL = listOf(WEATHER, TIME, HEALTH, DIARY, TOOLS, DIAL, SEARCH, CAMERA, SETTINGS)
+    /** Every panel KuePhone draws itself, in the order they start in. The other Kue apps' panels come after ([AppPanels]). */
+    val ALL = listOf(WEATHER, TIME, HEALTH, DIARY, TOOLS, DIAL, SEARCH, CAMERA, SETTINGS, PLAYING)
+
+    /** A panel KuePhone knows how to draw: its own, or one from another Kue app. */
+    fun known(key: String): Boolean = key in ALL || AppPanels.isApp(key)
 
     /** The ones on to start. */
     val START = listOf(WEATHER, TIME, HEALTH, DIARY, TOOLS)
@@ -43,7 +48,8 @@ object Panels {
         SEARCH -> "Search"
         CAMERA -> "Camera"
         SETTINGS -> "Settings"
-        else -> key
+        PLAYING -> "Now playing"
+        else -> if (AppPanels.isApp(key)) AppPanels.name(key) else key
     }
 
     /** What each one shows, for Settings. */
@@ -57,7 +63,8 @@ object Panels {
         SEARCH -> "Search apps, contacts and the web."
         CAMERA -> "Opens the camera."
         SETTINGS -> "The phone's settings or KuePhone's."
-        else -> ""
+        PLAYING -> "What's playing in KueSounds or any other player, with play, pause and skip."
+        else -> if (AppPanels.isApp(key)) "From the app itself; a tap opens it there." else ""
     }
 
     /** The sizes offered in Settings, and their names; a pinch on the card gives anything from [MIN_SIZE] to [MAX_SIZE]. */

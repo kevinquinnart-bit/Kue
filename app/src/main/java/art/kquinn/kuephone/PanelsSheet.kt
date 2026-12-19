@@ -26,7 +26,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 /**
- * The Kue card's panels, chosen and arranged (v4, 19 December 2026: Add puts any panel on the page showing, on its own;
+ * The Kue card's panels, chosen and arranged (v5, 19 December 2026: panels from the other Kue apps, on the card or on
+ * their own; v4, 19 December 2026: Add puts any panel on the page showing, on its own;
  * v3, 19 December 2026: no menu on the card, a held panel is sized there by
  * hand ([KueCard.editing]); widths in quarters, its own height; v1, 19 December 2026, Kevin: "all be added in settings or not and configured
  * and sized"): each one's switch, its place (up and down), and, opened, its width, height, size, whether it shares the box
@@ -51,6 +52,23 @@ object PanelsSheet {
                 if (k == Panels.HEALTH) Host.askSteps()
                 Ui.say(Panels.name(k) + " added. Hold it to size or move it.")
             }
+            // The other Kue apps' panels (19 December 2026: "Also for the other apps").
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val offers by androidx.compose.runtime.produceState<List<AppPanels.Offer>?>(null) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AppPanels.offers(context) }
+            }
+            val got = offers
+            if (got == null) Working("Asking your Kue apps")
+            else if (got.isNotEmpty()) {
+                Words("From your Kue apps", 13, K.Soft)
+                for (o in got) Sheets.LinkRow(o.app + ": " + o.name, picture = { AppLogo(o.pkg) }) {
+                    val page = if (Nav.onFeed) Layout.FEED_PAGE else Nav.page
+                    Store.update { it.addPanelWidget(o.key, page) }
+                    Store.layout.panelWidgets.keys.minOrNull()?.let { Widgets.fitPending += it }
+                    Nav.sheet = null
+                    Ui.say(o.app + ": " + o.name + " added. Hold it to size or move it.")
+                }
+            }
             Sheets.LinkRow("A widget from an app", picture = { KueSettings.Icon(PhoneIcons.WIDGET, 22.dp, K.KueBlue) }) { Nav.sheet = Sheet.WidgetPicker }
             Sheets.LinkRow("A website", picture = { KueSettings.Icon(KueSettings.Icons.WEB, 22.dp, K.KueBlue) }) { Nav.sheet = Sheet.AddWeb() }
         }
@@ -63,8 +81,12 @@ object PanelsSheet {
         Sheets.Frame("Card panels") {
             KueSettings.Note("Switch panels on and off, move them up and down, and tap one for more. On the card, hold a panel to size it by hand: drag its handles, pinch it, or drag it up or down.", look)
             val l = Store.layout
-            // The ones showing, in their order, then the rest.
-            for (k in l.panels + Panels.ALL.filter { it !in l.panels }) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val offers by androidx.compose.runtime.produceState(emptyList<AppPanels.Offer>()) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AppPanels.offers(context) }
+            }
+            // The ones showing, in their order, then the rest: KuePhone's own, then the other Kue apps'.
+            for (k in l.panels + Panels.ALL.filter { it !in l.panels } + offers.map { it.key }.filter { it !in l.panels }) {
                 val on = k in l.panels
                 val i = l.panels.indexOf(k)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -91,6 +113,14 @@ object PanelsSheet {
                 Ui.say("Panels back as they started")
             }
         }
+    }
+
+    /** A Kue app's own logo, small. */
+    @Composable
+    private fun AppLogo(pkg: String) {
+        val app = KueSettings.apps.firstOrNull { it.pkg == pkg }
+        if (app != null) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.logo), contentDescription = null, modifier = Modifier.size(24.dp))
+        else KueSettings.Icon(KueSettings.Icons.KUE, 22.dp, K.Accent)
     }
 
     /** The Kue switch, as in Settings, on its own. */

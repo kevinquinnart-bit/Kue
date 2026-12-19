@@ -177,11 +177,11 @@ data class Layout(
                     // Saved before the panels were split (no "pv"): turned into today's panels. Saved before they had
                     // switches at all: as the card's old health and agenda switches were.
                     panels = (o.optJSONArray("panels")?.let { a -> (0 until a.length()).map { a.getString(it) } }).let { saved ->
-                        if (saved != null && o.optInt("pv", 1) >= 2) saved.filter { it in Panels.ALL }.distinct()
+                        if (saved != null && o.optInt("pv", 1) >= 2) saved.filter { Panels.known(it) }.distinct()
                         else Panels.upgrade(saved ?: listOf("time", "health", "diary").filter { it != "health" || Phone.cardSteps })
                     },
-                    panelWidgets = o.optJSONObject("pw")?.let { pw -> pw.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to pw.getString(k) } }.filter { it.second in Panels.ALL }.toMap() } ?: emptyMap(),
-                    panelLooks = o.optJSONObject("looks")?.let { lo -> lo.keys().asSequence().filter { it in Panels.ALL }.associateWith { k -> PanelLook.fromJson(lo.optJSONObject(k), k) } } ?: emptyMap(),
+                    panelWidgets = o.optJSONObject("pw")?.let { pw -> pw.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to pw.getString(k) } }.filter { Panels.known(it.second) }.toMap() } ?: emptyMap(),
+                    panelLooks = o.optJSONObject("looks")?.let { lo -> lo.keys().asSequence().filter { Panels.known(it) }.associateWith { k -> PanelLook.fromJson(lo.optJSONObject(k), k) } } ?: emptyMap(),
                     dial = o.optJSONArray("dial")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 )
             }.getOrNull()
@@ -758,6 +758,7 @@ fun Layout.withPanel(name: String, on: Boolean): Layout {
     if (!on) return copy(panels = panels - name)
     if (name in panels) return this
     val at = Panels.ALL.indexOf(name)
-    val before = panels.indexOfFirst { Panels.ALL.indexOf(it) > at }
+    // Another Kue app's panel goes at the end.
+    val before = if (at < 0) -1 else panels.indexOfFirst { Panels.ALL.indexOf(it) > at || AppPanels.isApp(it) }
     return copy(panels = if (before < 0) panels + name else panels.take(before) + name + panels.drop(before))
 }
