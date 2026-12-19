@@ -90,4 +90,18 @@ class PanelsTest {
         assertTrue(l.pageIsEmpty(1))
         assertFalse(l.pageIsEmpty(2))
     }
+
+    /** Panels on their own: any number, each its own number below Android's and the card's, kept and taken off. */
+    @Test
+    fun panelsOnTheirOwn() {
+        val l = Layout().addPanelWidget(Panels.TIME, 0).addPanelWidget(Panels.TIME, 2).addPanelWidget(Panels.WEATHER, 3)
+        assertEquals(listOf(-1001, -1002, -1003), l.widgets.map { it.widgetId })
+        assertEquals(listOf(0, 2, 3), l.widgets.map { it.page })
+        assertTrue(l.widgets.all { isPanelWidget(it.widgetId) } && !isPanelWidget(KueCard.ID))
+        val back = Layout.fromJson(l.toJson())!!
+        assertEquals(l.panelWidgets, back.panelWidgets)
+        val off = back.removePanelWidget(-1002)
+        assertEquals(setOf(-1001, -1003), off.panelWidgets.keys)
+        assertEquals(-1004, off.addPanelWidget(Panels.DIAL, 1).widgets.last().widgetId)
+    }
 }

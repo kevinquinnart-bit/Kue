@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,7 +93,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v71, 19 December 2026: hold a panel to size it by hand: handles for width and height, pinch for size, drag
+ * The Kue card (v72, 19 December 2026: any panel on a page on its own ([Standalone]); v71, 19 December 2026: hold a panel to size it by hand: handles for width and height, pinch for size, drag
  * to move, ✕ to take off; widths in quarters of a line; v70, 19 December 2026: hold a panel for its own menu; panels that don't fit scroll, never cut, and the
  * growing one takes only the spare room; v69, 19 December 2026: each panel its own piece, in the order, box, width, height and size chosen in
  * Settings › Kue card › Panels, the card as it was to start; v68, 19 December 2026: each health reading opens the data behind it, in KueHealth when it is on the phone;
@@ -982,6 +983,58 @@ object KueCard {
             // The phone's own settings from the home page (Kevin, 13 December 2026, 06:04).
             Upright(Modifier.padding(vertical = 6.dp))
             LineAction(KueSettings.Icons.GEAR, "Settings", Modifier.weight(1.1f)) { Nav.sheet = Sheet.SettingsPick }
+        }
+    }
+
+    /** A widget's name in lists: the Kue card, a Kue panel on its own, or the app's widget's own name. */
+    fun widgetName(id: Int, context: Context): String = when {
+        id == ID -> "Kue card"
+        isPanelWidget(id) -> "Kue panel: " + (Store.layout.panelWidgets[id]?.let { Panels.name(it) } ?: "gone")
+        else -> Widgets.info(id)?.loadLabel(context.packageManager)?.toString() ?: "A widget whose app has gone"
+    }
+
+    /**
+     * A Kue panel on a page on its own (19 December 2026), drawn as on the card, filling the place it is given and keeping
+     * its own information up to date. [hold] holds and drags it; [onContentHeight] says how tall what it shows is.
+     */
+    @Composable
+    fun Standalone(key: String, widthDp: Int, hold: Modifier, onContentHeight: (Int) -> Unit) {
+        val context = LocalContext.current
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        var minute by remember { mutableIntStateOf(0) }
+        LaunchedEffect(key) {
+            if (key == Panels.WEATHER) { restore(context); withContext(Dispatchers.IO) { refresh(context) } }
+            while (true) {
+                delay(60_000L - System.currentTimeMillis() % 60_000L)
+                minute++
+                if (key == Panels.WEATHER && minute % 15 == 0) withContext(Dispatchers.IO) { refresh(context) }
+            }
+        }
+        val now = remember(minute, Nav.resumes) { Date() }
+        var steps by remember { mutableStateOf(savedToday(context)) }
+        var health by remember { mutableStateOf(emptyMap<String, String?>()) }
+        var healthOk by remember { mutableStateOf(true) }
+        LaunchedEffect(key, minute / 5, Nav.resumes, Phone.cardHealth) {
+            if (key != Panels.HEALTH) return@LaunchedEffect
+            val hc = Steps.today(context)
+            stepsFromHealth = hc != null
+            (hc ?: withContext(Dispatchers.IO) { stepsToday(context) })?.let { steps = it }
+            health = Health.read(context)
+            healthOk = Health.allowed(context)
+        }
+        val events by produceState(emptyList<Feed.Found>(), key, Nav.resumes, minute / 15, Feed.calendarChanges) {
+            if (key == Panels.DIARY) value = withContext(Dispatchers.IO) { Feed.nextEvents(context, 20, days = 7) }.filter { !it.over }
+        }
+        // Measured at its own height, not squeezed into the place it has, so it can be fitted to it.
+        val report = Modifier.wrapContentHeight(unbounded = true).onSizeChanged { onContentHeight(with(density) { it.height.toDp().value.roundToInt() }) }
+        if (key == Panels.TOOLS) {
+            Box(hold.fillMaxSize(), contentAlignment = Alignment.Center) { Box(report) { Tools(context) } }
+            return
+        }
+        Panel(hold.fillMaxSize()) {
+            Box(report.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Body(key, widthDp - 24f, false, now, minute, steps, health, healthOk, events, context)
+            }
         }
     }
 

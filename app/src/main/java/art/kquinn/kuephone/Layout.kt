@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v16, 19 December 2026: the Kue card's panels each in their own place and order, with their
+ * What is on the home screen (v17, 19 December 2026: Kue panels on a page on their own, like widgets; v16, 19 December 2026: the Kue card's panels each in their own place and order, with their
  * own width, height, size and box (see [Panels]); v15, 16 December 2026: an app can have its own icon and be in a folder too, a folder can hold one app, each card row holds any number; v14, 11 December 2026: a row kept at the foot of page 1 for the search bar; an app goes into a one-app folder), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
@@ -107,6 +107,8 @@ data class Layout(
     val panels: List<String> = PANELS_START,
     /** How each panel is drawn when it isn't as it starts out ([Panels.standard]). */
     val panelLooks: Map<String, PanelLook> = emptyMap(),
+    /** Kue panels put on a page on their own, like widgets: their widget number (below -1000) and which panel. */
+    val panelWidgets: Map<Int, String> = emptyMap(),
     /** Quick dial: the contacts (their ids) on the card's quick-dial panel, up to six. */
     val dial: List<Long> = emptyList(),
 ) {
@@ -178,6 +180,7 @@ data class Layout(
                         if (saved != null && o.optInt("pv", 1) >= 2) saved.filter { it in Panels.ALL }.distinct()
                         else Panels.upgrade(saved ?: listOf("time", "health", "diary").filter { it != "health" || Phone.cardSteps })
                     },
+                    panelWidgets = o.optJSONObject("pw")?.let { pw -> pw.keys().asSequence().mapNotNull { k -> k.toIntOrNull()?.let { it to pw.getString(k) } }.filter { it.second in Panels.ALL }.toMap() } ?: emptyMap(),
                     panelLooks = o.optJSONObject("looks")?.let { lo -> lo.keys().asSequence().filter { it in Panels.ALL }.associateWith { k -> PanelLook.fromJson(lo.optJSONObject(k), k) } } ?: emptyMap(),
                     dial = o.optJSONArray("dial")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 )
@@ -204,6 +207,7 @@ data class Layout(
         .put("panels", JSONArray(panels))
         .put("pv", 2)
         .put("looks", JSONObject().also { o -> panelLooks.forEach { (k, v) -> o.put(k, v.toJson()) } })
+        .put("pw", JSONObject().also { o -> panelWidgets.forEach { (k, v) -> o.put(k.toString(), v) } })
         .put("dial", JSONArray(dial))
         .put("home", JSONArray(home.map { itemJson(it) }))
         .put("dock", JSONArray(dock.map { itemJson(it) }))

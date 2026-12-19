@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v45, 19 December 2026: holding a panel sizes it by hand on the card; v44, 19 December 2026: holding a panel opens that panel's menu; the first page keeps no row for the
+ * The home screen (v46, 19 December 2026: Kue panels on a page on their own, held for their size handles; v45, 19 December 2026: holding a panel sizes it by hand on the card; v44, 19 December 2026: holding a panel opens that panel's menu; the first page keeps no row for the
  * search bar while the card runs it, Search panel on or off, so the card can't be pushed to page 2; the page the card leaves
  * when it goes back to page 1 goes if it is empty; v43, 19 December 2026: Search in the card goes with its own panel; v42, 18 December 2026: a folder in the card's rows is outlined when it would take the app; v41, 18 December 2026: no landing mark in the card's rows while they make room; v40, 16 December 2026, 23:19: an icon being dragged stays alive when its row slides away under it; the dock's
  * second row opens only for a drag going down to it, so nothing jumps up under the finger; pages don't
@@ -927,7 +927,7 @@ object Home {
         } else Modifier.fillMaxWidth((shownPct / 100f).coerceIn(0.25f, 1f)).height(shownH.dp)
         // A widget just put on fits itself to what it draws, once it has drawn (Kevin: "always default to fit to content").
         LaunchedEffect(slot.widgetId, slot.widgetId in Widgets.fitPending) {
-            if (slot.widgetId !in Widgets.fitPending || slot.widgetId == KueCard.ID) return@LaunchedEffect
+            if (slot.widgetId !in Widgets.fitPending || slot.widgetId < 0) return@LaunchedEffect
             delay(1800)
             Widgets.fitPending -= slot.widgetId
             val h = Widgets.contentHeightDp(slot.widgetId) ?: return@LaunchedEffect
@@ -990,6 +990,28 @@ object Home {
                         onDrop = { Drags.dropWidget() },
                     ),
                 )
+            } else if (isPanelWidget(slot.widgetId)) {
+                // A Kue panel on its own (19 December 2026): held and let go, its size handles; held and moved, dragged.
+                val kind = Store.layout.panelWidgets[slot.widgetId]
+                if (kind == null) Box(Modifier.fillMaxSize().pointerInput(slot.widgetId) { detectTapGestures(onLongPress = { Store.update { it.removePanelWidget(slot.widgetId) } }) })
+                else KueCard.Standalone(
+                    kind, widthDp,
+                    Modifier.holdAndDrag(
+                        key = "panel" + slot.widgetId,
+                        onTap = {},
+                        onHold = { Nav.resizing = slot.widgetId },
+                        onDragStart = if (Phone.layoutLocked) null else { at -> Drags.startWidget(slot.widgetId, at) },
+                        onDrag = { Drags.moveWidget(it) },
+                        onDrop = { Drags.dropWidget() },
+                    ),
+                    onContentHeight = { h ->
+                        // Just put on: as tall as what it shows.
+                        if (slot.widgetId in Widgets.fitPending && !resizing) {
+                            Widgets.fitPending -= slot.widgetId
+                            Store.update { it.sizeWidget(slot.widgetId, h + 16 + if (onGrid) GAP_UNDER.value.toInt() else 0, slot.widthPct) }
+                        }
+                    },
+                )
             } else if (info == null) {
                 Column(
                     Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(K.Panel.copy(alpha = 0.9f)).border(1.dp, K.Edge, RoundedCornerShape(18.dp))
@@ -1008,7 +1030,7 @@ object Home {
             if (Drags.now != null && !resizing) {
                 Box(Modifier.fillMaxSize().border(1.dp, K.Accent.copy(alpha = 0.6f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.TopStart) {
                     Words(
-                        if (slot.widgetId == KueCard.ID) "Kue card" else info?.loadLabel(LocalContext.current.packageManager)?.toString() ?: "Widget",
+                        KueCard.widgetName(slot.widgetId, LocalContext.current),
                         11, K.Accent, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
@@ -1050,6 +1072,7 @@ object Home {
                     Box(Modifier.clip(RoundedCornerShape(12.dp)).background(K.Page.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
                         Words(livePct.roundToInt().toString() + "% · " + liveH.roundToInt() + " high", 12)
                     }
+                    if (isPanelWidget(slot.widgetId)) Button("Take off") { Nav.resizing = null; Store.update { it.removePanelWidget(slot.widgetId) } }
                     Button("Done", main = true) { save(); Nav.resizing = null }
                 }
             }

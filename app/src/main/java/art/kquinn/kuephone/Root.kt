@@ -72,6 +72,10 @@ sealed class Sheet {
     data class FolderPick(val id: String) : Sheet()
     data class WidgetMenu(val widgetId: Int) : Sheet()
     data object HomeMenu : Sheet()
+    /** A part of the home screen menu, a tap in: "tidy" (sorting) or "pages". */
+    data class HomeGroup(val which: String) : Sheet()
+    /** Adding to the page showing: a Kue panel on its own, an app's widget or a website. */
+    data object AddPanel : Sheet()
     data object WidgetPicker : Sheet()
     /** Choosing an app's pop-up widget (shown when its icon is swiped up). */
     data class ShutterPicker(val key: String) : Sheet()
@@ -116,7 +120,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v30, 19 December 2026: no menu for a held panel, it is sized on the card; v28, 19 December 2026: the card's panels sheet; v27, 19 December 2026: a sheet for one health reading's week; v26, 14 December 2026: the card's Settings picks phone or KuePhone settings; v25, 13 December 2026: folder pictures show on the Light theme; v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v31, 19 December 2026: the home menu's Tidy, Pages and Add; v30, 19 December 2026: no menu for a held panel, it is sized on the card; v28, 19 December 2026: the card's panels sheet; v27, 19 December 2026: a sheet for one health reading's week; v26, 14 December 2026: the card's Settings picks phone or KuePhone settings; v25, 13 December 2026: folder pictures show on the Light theme; v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)

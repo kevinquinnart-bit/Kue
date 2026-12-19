@@ -3,7 +3,8 @@ package art.kquinn.kuephone
 import org.json.JSONObject
 
 /**
- * The Kue card's panels, each its own piece (v2, 19 December 2026: widths in quarters of a line, a height of their own, and
+ * The Kue card's panels, each its own piece (v3, 19 December 2026: any panel can also go on any page on its own, as often as
+ * wanted, like a widget ([addPanelWidget]); v2, 19 December 2026: widths in quarters of a line, a height of their own, and
  * any size between [MIN_SIZE] and [MAX_SIZE], for sizing by hand on the card; v1, 19 December 2026, Kevin: "make all these panels splittable so that they
  * can all be added in settings or not and configured and sized ... the current panels and size of panels to be the
  * default"). Kept apart from Android so it can be tested on a computer.
@@ -168,3 +169,29 @@ fun Layout.movePanel(key: String, by: Int): Layout {
 
 /** The panels and their looks as they start out. */
 fun Layout.standardPanels(): Layout = copy(panels = Panels.START, panelLooks = emptyMap())
+
+/** The first number given to a Kue panel on a page; each new one is one lower, so they never meet Android's own. */
+const val PANEL_WIDGET_START = -1001
+
+/** Whether widget [id] is a Kue panel on its own. */
+fun isPanelWidget(id: Int): Boolean = id <= PANEL_WIDGET_START
+
+/** How tall a panel on its own starts, before it fits itself to what it shows. */
+fun Panels.startHeight(key: String): Int = when (key) {
+    Panels.WEATHER -> 150
+    Panels.TIME -> 110
+    Panels.HEALTH -> 130
+    Panels.DIARY -> 100
+    Panels.DIAL -> 230
+    else -> 60
+}
+
+/** Puts panel [key] on page [page] on its own, full width, where there is room. */
+fun Layout.addPanelWidget(key: String, page: Int): Layout {
+    val used = (panelWidgets.keys + widgets.map { it.widgetId }).filter { isPanelWidget(it) }
+    val id = (used.minOrNull() ?: (PANEL_WIDGET_START + 1)) - 1
+    return addWidget(WidgetSlot(id, Panels.startHeight(key), 100, page)).copy(panelWidgets = panelWidgets + (id to key))
+}
+
+/** Takes a widget off, and the panel it was when it is one. */
+fun Layout.removePanelWidget(id: Int): Layout = removeWidget(id).copy(panelWidgets = panelWidgets - id)

@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every pop-up in KuePhone: a sheet that rises from the bottom, the Kue header on top (handle, the name in the
- * middle, one cross), pulled down to close (v27, 19 December 2026: no held panel menu; v25, 19 December 2026: the card's Panels, from its hold menu too; v24, 19 December 2026: a health reading's week; v23, 18 December 2026: Rename on websites and shortcuts as on apps; v22, 17 December 2026: Undo sort leaves out apps since taken off; v21, 16 December 2026: an app's menu says which folder it is in; v20, 16 December 2026: the list of folders can be sorted; v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
+ * middle, one cross), pulled down to close (v28, 19 December 2026: the home screen menu down to eight, Tidy and Pages a tap in, Add for Kue panels on their own; v27, 19 December 2026: no held panel menu; v25, 19 December 2026: the card's Panels, from its hold menu too; v24, 19 December 2026: a health reading's week; v23, 18 December 2026: Rename on websites and shortcuts as on apps; v22, 17 December 2026: Undo sort leaves out apps since taken off; v21, 16 December 2026: an app's menu says which folder it is in; v20, 16 December 2026: the list of folders can be sorted; v19, 14 December 2026: the card's Settings picks phone or KuePhone settings; v18, 13 December 2026: room above an open folder's first row for the badges; v17, 13 December 2026: an open folder four across with room between, not six cramped; v16, 12 December 2026: no boxes round choices, the hold menu's yellow folder button gone (sorting is whole-app now); v15; v14). Choices are icons with a short word under each, four to a row.
  */
 object Sheets {
     /** One choice in a sheet: its drawn icon, its short word, and what it does. */
@@ -115,6 +115,8 @@ object Sheets {
                     is Sheet.FolderPick -> More.FolderPick(s.id)
                     is Sheet.WidgetMenu -> WidgetMenu(s.widgetId)
                     Sheet.HomeMenu -> HomeMenu()
+                    is Sheet.HomeGroup -> HomeGroup(s.which)
+                    Sheet.AddPanel -> PanelsSheet.Add()
                     Sheet.WidgetPicker -> WidgetPicker(null)
                     is Sheet.ShutterPicker -> WidgetPicker(s.key)
                     is Sheet.Shutter -> More.Shutter(s.key, s.widgetId)
@@ -557,24 +559,37 @@ object Sheets {
     @Composable
     private fun HomeMenu() {
         val context = LocalContext.current
+        // Eight, two rows (Kevin, 19 December 2026: "Condense this"): the rest are a tap further in, or in Settings
+        // (Profiles, Gestures), or a swipe away (All apps).
         Frame("Home screen") {
+            Tiles(
+                listOf(
+                    Tile(KueSettings.Icons.PLUS, "Add") { Nav.sheet = Sheet.AddPanel },
+                    Tile(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },
+                    Tile(PhoneIcons.WALLPAPER, "Wallpaper") {
+                        Nav.sheet = null
+                        runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    },
+                    Tile(PhoneIcons.PALETTE, "Icons") { Nav.sheet = Sheet.IconPacks },
+                    Tile(PhoneIcons.SORT_FOLDERS, "Tidy") { Nav.sheet = Sheet.HomeGroup("tidy") },
+                    Tile(KueSettings.Icons.DOCUMENT, "Pages") { Nav.sheet = Sheet.HomeGroup("pages") },
+                    Tile(if (Phone.layoutLocked) PhoneIcons.UNLOCK else KueSettings.Icons.LOCK, if (Phone.layoutLocked) "Unlock" else "Lock layout") {
+                        Phone.chooseLayoutLocked(!Phone.layoutLocked)
+                        Nav.sheet = null
+                        Ui.say(if (Phone.layoutLocked) "Home screen locked: nothing moves until you unlock it" else "Home screen unlocked")
+                    },
+                    Tile(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = null; Nav.settings = true },
+                ),
+            )
+        }
+    }
+
+    /** The home screen menu's Tidy (sorting) and Pages, a tap in from it. */
+    @Composable
+    private fun HomeGroup(which: String) {
+        if (which == "tidy") Frame("Tidy") {
             val tiles = arrayListOf(
-                Tile(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },
-                Tile(PhoneIcons.WALLPAPER, "Wallpaper") {
-                    Nav.sheet = null
-                    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                },
                 Tile(PhoneIcons.SORT_FOLDERS, "Sort apps") { Nav.sheet = Sheet.SortAsk },
-                Tile(KueSettings.Icons.WEB, "Website") { Nav.sheet = Sheet.AddWeb() },
-                Tile(PhoneIcons.HOME_ADD, if (Phone.profiles.size > 1) Phone.activeProfile else "Profiles") { Nav.sheet = Sheet.ProfilePick },
-                Tile(KueSettings.Icons.PLUS, "Add page") {
-                    val n = Store.layout.pageCount
-                    Store.update { it.newPage() }
-                    Nav.goToPage = n
-                    Nav.sheet = null
-                    Ui.say("New page added. Drag apps, folders or widgets on to it.")
-                },
-                Tile(PhoneIcons.PALETTE, "Icons") { Nav.sheet = Sheet.IconPacks },
                 // Empty places left where apps were moved from stay put, and fill whole rows if enough pile up; this
                 // closes them all up in one go (Kevin, 10 December 2026: "can't fit it and icons on page 1").
                 Tile(KueSettings.Icons.SORT, "Close gaps") {
@@ -586,36 +601,40 @@ object Sheets {
                         Phone.keepBeforeSort(Store.layout.toJson())
                         Store.update { it.packUp(g).copy(dock = it.dock.filter { d -> d !is Gap }) }
                         Report.note("closed up the gaps")
-                        Ui.say("Gaps closed up. Undo sort in this menu puts them back.")
+                        Ui.say("Gaps closed up. Tidy › Undo sort puts them back.")
                     }
                 },
-                Tile(if (Phone.layoutLocked) PhoneIcons.UNLOCK else KueSettings.Icons.LOCK, if (Phone.layoutLocked) "Unlock layout" else "Lock layout") {
-                    Phone.chooseLayoutLocked(!Phone.layoutLocked)
+            )
+            if (Phone.beforeSort() != null) tiles += Tile(PhoneIcons.UNDO, "Undo sort") {
+                Layout.fromJson(Phone.beforeSort())?.let { old -> Store.update { now -> old.copy(widgets = now.widgets, shutters = now.shutters, panelWidgets = now.panelWidgets) } }
+                Phone.keepBeforeSort(null)
+                Host.clearGone()
+                Nav.sheet = null
+                Ui.say("Home screen put back as it was before the sort")
+            }
+            Tiles(tiles)
+        } else Frame("Pages") {
+            val tiles = arrayListOf(
+                Tile(KueSettings.Icons.PLUS, "Add page") {
+                    val n = Store.layout.pageCount
+                    Store.update { it.newPage() }
+                    Nav.goToPage = n
                     Nav.sheet = null
-                    Ui.say(if (Phone.layoutLocked) "Home screen locked: nothing moves until you unlock it" else "Home screen unlocked")
+                    Ui.say("New page added. Drag apps, folders, widgets or panels on to it.")
                 },
-                Tile(PhoneIcons.GESTURE, "Gestures") { Nav.sheet = null; Nav.settings = true },
-                Tile(PhoneIcons.APPS, "All apps") { Nav.sheet = null; Nav.drawer = true },
-                Tile(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = null; Nav.settings = true },
             )
             // The page showing can be taken away; what was on it moves to the page before.
-            if (Store.layout.pageCount > 1 && !Phone.layoutLocked) tiles.add(4, Tile(PhoneIcons.CLEAR, "Remove page") {
+            if (Store.layout.pageCount > 1 && !Phone.layoutLocked) tiles += Tile(PhoneIcons.CLEAR, "Remove page") {
                 val page = Nav.page
                 val g = Store.grid
                 if (g != null) Store.update { it.removePageAt(page, g) }
                 Nav.goToPage = (page - 1).coerceAtLeast(0)
                 Nav.sheet = null
                 Ui.say("Page removed. Anything on it moved to the page before.")
-            })
-            if (Phone.beforeSort() != null) tiles.add(3, Tile(PhoneIcons.UNDO, "Undo sort") {
-                Layout.fromJson(Phone.beforeSort())?.let { old -> Store.update { now -> old.copy(widgets = now.widgets, shutters = now.shutters) } }
-                Phone.keepBeforeSort(null)
-                Host.clearGone()
-                Nav.sheet = null
-                Ui.say("Home screen put back as it was before the sort")
-            })
+            }
             Tiles(tiles)
         }
+    }
     }
 
     /** Every widget on the phone, by app: tap an app to see its widgets, tap a widget to put it on. */
@@ -637,7 +656,7 @@ object Sheets {
                 if (placed.isNotEmpty()) {
                     Words("On your screens", 13, K.Soft)
                     for (w in placed) {
-                        val wname = if (w.widgetId == KueCard.ID) "Kue card" else Widgets.info(w.widgetId)?.loadLabel(context.packageManager)?.toString() ?: "A widget whose app has gone"
+                        val wname = KueCard.widgetName(w.widgetId, context)
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 56.dp)
                                 .clickable(role = Role.Button, onClickLabel = "Show") {
@@ -653,8 +672,8 @@ object Sheets {
                             }
                             IconButton(KueSettings.Icons.BIN, "Take $wname off") {
                                 Widgets.delete(w.widgetId)
-                                Store.update { it.removeWidget(w.widgetId) }
-                                Report.note("widget taken off from the list: " + (if (w.widgetId == KueCard.ID) "Kue card" else "#" + w.widgetId) + " " + KueCard.where(w.page) + " " + w.heightDp + " dp")
+                                Store.update { it.removePanelWidget(w.widgetId) }
+                                Report.note("widget taken off from the list: " + (if (w.widgetId < 0) wname else "#" + w.widgetId) + " " + KueCard.where(w.page) + " " + w.heightDp + " dp")
                                 Ui.say(wname + " taken off")
                             }
                         }

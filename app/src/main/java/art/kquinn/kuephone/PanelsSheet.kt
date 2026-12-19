@@ -26,13 +26,36 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 /**
- * The Kue card's panels, chosen and arranged (v3, 19 December 2026: no menu on the card, a held panel is sized there by
+ * The Kue card's panels, chosen and arranged (v4, 19 December 2026: Add puts any panel on the page showing, on its own;
+ * v3, 19 December 2026: no menu on the card, a held panel is sized there by
  * hand ([KueCard.editing]); widths in quarters, its own height; v1, 19 December 2026, Kevin: "all be added in settings or not and configured
  * and sized"): each one's switch, its place (up and down), and, opened, its width, height, size, whether it shares the box
  * above, and its own settings. Changes show on the card straight away. Opened from Settings › Kue card or the card's
  * hold menu.
  */
 object PanelsSheet {
+    /**
+     * Adding to the page showing (Kevin, 19 December 2026: "a push on empty space to give the option to install a panel
+     * from the list so may have time on page 1 3 and 4"): any Kue panel on its own, as often as wanted, then an app's
+     * widget or a website.
+     */
+    @Composable
+    fun Add() {
+        Sheets.Frame("Add to this page") {
+            Words("A Kue panel on its own, as many as you like on any page. Hold one to size or move it.", 13, K.Soft)
+            for (k in Panels.ALL) Sheets.LinkRow(Panels.name(k), picture = { KueSettings.Icon(KueSettings.Icons.KUE, 22.dp, K.Accent) }) {
+                val page = if (Nav.onFeed) Layout.FEED_PAGE else Nav.page
+                Store.update { it.addPanelWidget(k, page) }
+                Store.layout.panelWidgets.keys.minOrNull()?.let { Widgets.fitPending += it }
+                Nav.sheet = null
+                if (k == Panels.HEALTH) Host.askSteps()
+                Ui.say(Panels.name(k) + " added. Hold it to size or move it.")
+            }
+            Sheets.LinkRow("A widget from an app", picture = { KueSettings.Icon(PhoneIcons.WIDGET, 22.dp, K.KueBlue) }) { Nav.sheet = Sheet.WidgetPicker }
+            Sheets.LinkRow("A website", picture = { KueSettings.Icon(KueSettings.Icons.WEB, 22.dp, K.KueBlue) }) { Nav.sheet = Sheet.AddWeb() }
+        }
+    }
+
     @Composable
     fun Show(start: String? = null) {
         val look = K.look
