@@ -1,8 +1,10 @@
 package art.kquinn.kuehealth
 
+// v0.3 (19 December 2026): KuePhone's card opens the reading tapped there, on its own page.
 // v0.2 (18 December 2026): what Kevin has added, and its reminders.
 // v0.1 (13 December 2026): the first KueHealth.
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,9 +21,24 @@ class MainActivity : ComponentActivity() {
         Health.loadGoals()
         Mine.init(this)
         Nudges.schedule(applicationContext)
+        if (savedInstanceState == null) asked(intent)
         // Words on screen can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue apps until
         // completion then they can be disabled").
         setContent { androidx.compose.foundation.text.selection.SelectionContainer { Ui.App() } }
+    }
+
+    /** KueHealth already open, and KuePhone's card asks for a reading. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        asked(intent)
+    }
+
+    /** The reading KuePhone's card was tapped on ("steps", "distance", "sleep", "heart", "calories", "oxygen"). */
+    private fun asked(intent: Intent?) {
+        val key = intent?.getStringExtra(Ui.SHOW) ?: return
+        intent.removeExtra(Ui.SHOW)
+        Ui.asked = key
     }
 
     override fun onResume() {

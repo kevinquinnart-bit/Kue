@@ -1,5 +1,6 @@
 package art.kquinn.kuehealth
 
+// v0.6 (19 December 2026): opens on the page for a reading tapped in KuePhone's card.
 // v0.5 (18 December 2026): women's health and units.
 // v0.4 (18 December 2026): pages for readings, body age, plans and the record; Back goes back one page.
 // v0.3 (18 December 2026): the day page, and pages that glide up over the front page and back down.
@@ -239,12 +240,33 @@ sealed class Screen {
 }
 
 object Ui {
+    /** The word KuePhone's card sends with the reading tapped there. */
+    const val SHOW = "art.kquinn.kue.SHOW_HEALTH"
+
+    /** A reading KuePhone's card asked for, until its page is open. */
+    var asked by mutableStateOf<String?>(null)
+
     @Composable
     fun App() {
         // The pages open, the front page first; Back takes the last one off.
         var pages by remember { mutableStateOf(listOf<Screen>(Screen.Today)) }
         val go = { s: Screen -> pages = pages + s }
         val back = { if (pages.size > 1) pages = pages.dropLast(1) }
+        // From KuePhone's card: that reading's page over the front page. A day page waits for the day's readings.
+        LaunchedEffect(asked, Health.reading) {
+            val key = asked ?: return@LaunchedEffect
+            val day = Health.reading?.days?.lastOrNull()?.date
+            val s: Screen = when (key) {
+                "steps", "distance" -> Screen.Day(day ?: return@LaunchedEffect, Part.STEPS)
+                "sleep" -> Screen.Day(day ?: return@LaunchedEffect, Part.SLEEP)
+                "heart" -> Screen.Day(day ?: return@LaunchedEffect, Part.HEART)
+                "calories" -> Screen.One(Measure.CALORIES)
+                "oxygen" -> Screen.One(Measure.OXYGEN)
+                else -> Screen.Today
+            }
+            pages = if (s == Screen.Today) listOf(Screen.Today) else listOf(Screen.Today, s)
+            asked = null
+        }
         LaunchedEffect(Health.told) { if (Health.told.isNotEmpty()) { delay(3500); Health.told = "" } }
         BackHandler(enabled = pages.size > 1) { back() }
 
