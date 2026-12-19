@@ -87,7 +87,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v67, 18 December 2026, 15:51: an app held on the middle of a folder in the rows goes in it; v66, 18 December
+ * The Kue card (v68, 19 December 2026: each health reading opens the data behind it, in KueHealth when it is on the phone;
+ * v67, 18 December 2026, 15:51: an app held on the middle of a folder in the rows goes in it; v66, 18 December
  * 2026, 15:23: while one is dragged along the rows, the others move along to make room;
  * v65, 18 December 2026: A to Z follows a new name; v64, 16 December 2026, 23:19: one dragged to a row's first or last place is put there and shown; v63, 16 December 2026, 22:45: the rows sort themselves, the most used first to start, and each holds any
  * number; a new app has its own icon first in the last row until it is opened; v62, 16 December 2026, 02:43, to Kevin's two pictures: each health reading in its own pill; Search, Camera
@@ -441,7 +442,7 @@ object KueCard {
 
     /**
      * The day's steps in the card's top right: the ring, the count, and where it comes from. Tap: allow Health Connect if
-     * it isn't allowed yet, otherwise open Health Connect, where the steps are kept.
+     * it isn't allowed yet, otherwise the steps behind it (KueHealth's steps page, or the week here: [Health.show]).
      */
     @Composable
     private fun StepsCorner(steps: Int?, context: Context) {
@@ -449,7 +450,11 @@ object KueCard {
         // the time, and the count is one line, the height of the date.
         Column(
             Modifier.width(SIDE).clip(RoundedCornerShape(12.dp)).cardTap("Steps") {
-                if (Steps.available(context) && !stepsFromHealth) Host.askSteps() else Steps.open(context)
+                when {
+                    Steps.available(context) && !stepsFromHealth -> Host.askSteps()
+                    stepsFromHealth -> Health.show(context, "steps")
+                    else -> Steps.open(context)
+                }
             },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -477,27 +482,24 @@ object KueCard {
     /**
      * The health square (Kevin, 12 December 2026, 16:47, with his watch's list): the four picked readings two by two,
      * each in its own pill (Kevin's picture, 16 December 2026): a drawn icon on a round of its colour, the number, and its
-     * unit under it. Tap: allow what isn't allowed
-     * yet, otherwise open Health Connect.
+     * unit under it. Each pill is its own tap (19 December 2026): allow what isn't allowed yet, otherwise the data behind
+     * that reading ([Health.show]).
      */
     @Composable
     private fun HealthSquare(steps: Int?, values: Map<String, String?>, ok: Boolean, context: Context) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).cardTap("Health") {
-                if (!ok && Steps.available(context)) Host.askSteps() else Steps.open(context)
-            },
-        ) {
+        val tap = { k: Health.Kind -> if (!ok && Steps.available(context)) Host.askSteps() else Health.show(context, k.key) }
+        Column(Modifier.fillMaxWidth()) {
             for ((r, row) in Health.chosen.take(4).chunked(2).withIndex()) {
                 if (r > 0) Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (k in row) {
                         val value = if (k.key == "steps") steps?.let { if (it > 9_999) String.format(Locale.UK, "%.1fk", it / 1000.0) else "%,d".format(Locale.UK, it) } else values[k.key]
-                        HealthCell(k, value, Modifier.weight(1f), healthInk(k.key, value, steps))
+                        HealthCell(k, value, Modifier.weight(1f).clip(RoundedCornerShape(50)).cardTap(k.name) { tap(k) }, healthInk(k.key, value, steps))
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            if (!ok && Steps.available(context)) Text("Tap to allow", color = K.Soft, fontSize = 10.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
+            if (!ok && Steps.available(context)) Text("Tap to allow", color = K.Soft, fontSize = 10.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false, modifier = Modifier.cardTap("Allow health readings") { Host.askSteps() })
         }
     }
 

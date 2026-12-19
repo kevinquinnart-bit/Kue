@@ -10,17 +10,23 @@ import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.aggregate.AggregateMetric
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Period
 import java.time.ZoneId
 import java.util.Locale
 
 /**
- * The health square in the Kue card (v2, 13 December 2026: the trainer for steps; which apps today's steps came from;
+ * The health square in the Kue card (v3, 19 December 2026, Kevin: "The health icons should tap to the data behind them ...
+ * integrate KueHealth there though as well": each reading opens its own page in KueHealth when it is on this phone, or
+ * KuePhone's own week for that reading when it isn't; v2, 13 December 2026: the trainer for steps; which apps today's steps came from;
  * v1, 12 December 2026, 16:47: "where a watch is being used it should pull that data
  * as well ... a group of 4 of the main icons in a square as default (user can pick)"). Everything is read from Health
  * Connect, where Android keeps what the phone and any watch's app write, so a watch shows here once its own app is set to
@@ -107,4 +113,87 @@ object Health {
         }
         return out
     }
+
+    // ---- The data behind each reading (v3) ---------------------------------------------------------------------------
+
+    /** KueHealth's package, and the word it reads to open a reading's own page. */
+    const val KUEHEALTH = "art.kquinn.kuehealth"
+    const val SHOW = "art.kquinn.kue.SHOW_HEALTH"
+
+    /** Whether KueHealth is on this phone. */
+    fun kueHealthOn(context: Context): Boolean =
+        runCatching { context.packageManager.getLaunchIntentForPackage(KUEHEALTH) != null }.getOrDefault(false)
+
+    /** A reading tapped: its page in KueHealth when KueHealth is on this phone, otherwise KuePhone's own week for it. */
+    fun show(context: Context, key: String) {
+        val open = runCatching { context.packageManager.getLaunchIntentForPackage(KUEHEALTH) }.getOrNull()
+        if (open != null && runCatching {
+                context.startActivity(open.putExtra(SHOW, key).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { Report.note("open KueHealth: " + it.message) }.isSuccess) return
+        Nav.sheet = Sheet.HealthWeek(key)
+    }
+
+    /** One day of a reading: its value (steps, miles, kcal, average bpm, minutes asleep, average %), null when none. */
+    class Day(val date: LocalDate, val value: Double?)
+
+    /** A value as shown on the card: "8,412", "3.10", "7h 05", "68", "97%". */
+    fun words(key: String, v: Double): String = when (key) {
+        "steps" -> "%,d".format(Locale.UK, Math.round(v))
+        "distance" -> String.format(Locale.UK, "%.2f", v)
+        "sleep" -> Math.round(v).let { (it / 60).toString() + "h " + (it % 60).toString().padStart(2, '0') }
+        "oxygen" -> Math.round(v).toString() + "%"
+        else -> Math.round(v).toString()
+    }
+
+    /**
+     * The last seven days of one reading, oldest first, today last. Null when Health Connect isn't there or the reading
+     * isn't allowed. [stepsToday]: the card's own settled count, so today's steps match the card exactly.
+     */
+    suspend fun week(context: Context, key: String, stepsToday: Int? = null): List<Day>? {
+        val k = kind(key) ?: return null
+        if (!Steps.available(context)) return null
+        val client = runCatching { HealthConnectClient.getOrCreate(context) }.getOrNull() ?: return null
+        if (k.permission !in runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())) return null
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val first = today.minusDays(6)
+        val now = Instant.now()
+        val got: Map<LocalDate, Double> = runCatching {
+            when (key) {
+                "steps" -> byDay(client, StepsRecord.COUNT_TOTAL, first, zone) { it.toDouble() }
+                "distance" -> byDay(client, DistanceRecord.DISTANCE_TOTAL, first, zone) { it.inMeters / 1609.344 }
+                "calories" -> byDay(client, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, first, zone) { it.inKilocalories }
+                "heart" -> byDay(client, HeartRateRecord.BPM_AVG, first, zone) { it.toDouble() }
+                // Each night as the card counts it: from 6pm the day before.
+                "sleep" -> (0L..6L).associate { i ->
+                    val d = first.plusDays(i)
+                    val from = d.atStartOfDay(zone).toInstant().minus(Duration.ofHours(6))
+                    val to = minOf(d.atStartOfDay(zone).toInstant().plus(Duration.ofHours(18)), now)
+                    d to (client.aggregate(AggregateRequest(setOf(SleepSessionRecord.SLEEP_DURATION_TOTAL), TimeRangeFilter.between(from, to)))[SleepSessionRecord.SLEEP_DURATION_TOTAL]
+                        ?.takeIf { !it.isZero }?.toMinutes()?.toDouble() ?: -1.0)
+                }.filterValues { it >= 0 }
+                // No total for oxygen: each day's readings averaged.
+                "oxygen" -> {
+                    val all = ArrayList<OxygenSaturationRecord>()
+                    var page: String? = null
+                    do {
+                        val r = client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, TimeRangeFilter.between(first.atStartOfDay(zone).toInstant(), now), pageSize = 1000, pageToken = page))
+                        all += r.records
+                        page = r.pageToken
+                    } while (!page.isNullOrEmpty())
+                    all.groupBy { it.time.atZone(zone).toLocalDate() }.mapValues { (_, l) -> l.map { it.percentage.value }.average() }
+                }
+                else -> emptyMap()
+            }
+        }.onFailure { Report.note("health week $key: " + it.message) }.getOrDefault(emptyMap())
+        return (0L..6L).map { i ->
+            val d = first.plusDays(i)
+            Day(d, if (key == "steps" && d == today && stepsToday != null) stepsToday.toDouble() else got[d]?.takeIf { it > 0 })
+        }
+    }
+
+    /** One total for each day from [from] to now. */
+    private suspend fun <T : Any> byDay(client: HealthConnectClient, metric: AggregateMetric<T>, from: LocalDate, zone: ZoneId, of: (T) -> Double): Map<LocalDate, Double> =
+        client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(metric), TimeRangeFilter.between(from.atStartOfDay(), LocalDateTime.now(zone)), Period.ofDays(1)))
+            .mapNotNull { g -> g.result[metric]?.let { g.startTime.toLocalDate() to of(it) } }.toMap()
 }
