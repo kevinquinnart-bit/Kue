@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 
 /**
  * Panels from the other Kue apps (v1, 19 December 2026, Kevin: "the other Kue apps should be able to brought onto phone as
@@ -87,5 +90,5 @@ object AppPanels {
     }
 
     /** Read again after anything is done, so every copy of a panel shows the change. */
-    var changes by androidx.compose.runtime.mutableIntStateOf(0)
+    var changes by mutableIntStateOf(0)
 }
