@@ -168,6 +168,7 @@ class MainActivity : ComponentActivity() {
         // How long the TV has been on tells a TV that restarted when switched on from one that only woke up.
         Report.note("App", "opened, version " + BuildConfig.VERSION_NAME + "; the TV has been on for " + android.os.SystemClock.elapsedRealtime() / 60_000 + " min")
         searchFrom(intent)
+        KuePanels.opened(intent)
         // A TV left without its own home screen by an earlier try is put right first thing.
         Thread { runCatching { TvHome.repairIfBroken(applicationContext) } }.start()
         Stalls.start()
@@ -302,6 +303,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.hasCategory(android.content.Intent.CATEGORY_HOME)) HomePresses.count++
         searchFrom(intent)
+        KuePanels.opened(intent)
     }
 
     /** Words to search for handed to KueTV (Android's search request): Search opens on them. */
@@ -2254,6 +2256,12 @@ private fun MainScreen(
             else -> Playable(w.name, w.url, poster = w.poster)
         }
         onPlay(listOf(item), 0, false, "carry:" + w.url)
+    }
+    // A film or episode tapped on KueTV's panel on KuePhone's home screen (19 December 2026).
+    LaunchedEffect(KuePanels.carry) {
+        val url = KuePanels.carry ?: return@LaunchedEffect
+        KuePanels.carry = null
+        Positions.watching(context, Int.MAX_VALUE).firstOrNull { it.url == url }?.let { carryOn(it) }
     }
     val openFromHome: (Section) -> Unit = { s ->
         state.cameFrom = s
