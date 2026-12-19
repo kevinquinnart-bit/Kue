@@ -635,7 +635,6 @@ object Sheets {
             Tiles(tiles)
         }
     }
-    }
 
     /** Every widget on the phone, by app: tap an app to see its widgets, tap a widget to put it on. */
     @Composable
