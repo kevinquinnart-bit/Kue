@@ -55,6 +55,10 @@ class PanelsTest {
         // Back on: before the first that starts after it.
         assertEquals(Panels.START, l.withPanel(Panels.WEATHER, true).panels)
         assertEquals(Panels.START + Panels.DIAL, Layout().withPanel(Panels.DIAL, true).panels)
+        // Search, Camera and Settings on their own: off to start, after the bar when switched on, kept when saved.
+        val three = Layout().withPanel(Panels.CAMERA, true).withPanel(Panels.SEARCH, true)
+        assertEquals(Panels.START + listOf(Panels.SEARCH, Panels.CAMERA), three.panels)
+        assertEquals(three.panels, Layout.fromJson(three.toJson())!!.panels)
         val m = Layout().movePanel(Panels.DIARY, -1)
         assertEquals(listOf(Panels.WEATHER, Panels.TIME, Panels.DIARY, Panels.HEALTH, Panels.TOOLS), m.panels)
         assertEquals(m, m.movePanel(Panels.WEATHER, -1).movePanel(Panels.WEATHER, 1).movePanel(Panels.WEATHER, -1))

@@ -3,7 +3,8 @@ package art.kquinn.kuephone
 import org.json.JSONObject
 
 /**
- * The Kue card's panels, each its own piece (v3, 19 December 2026: any panel can also go on any page on its own, as often as
+ * The Kue card's panels, each its own piece (v4, 19 December 2026: Search, Camera and Settings each a panel of their own too,
+ * beside the bar with all three; v3, 19 December 2026: any panel can also go on any page on its own, as often as
  * wanted, like a widget ([addPanelWidget]); v2, 19 December 2026: widths in quarters of a line, a height of their own, and
  * any size between [MIN_SIZE] and [MAX_SIZE], for sizing by hand on the card; v1, 19 December 2026, Kevin: "make all these panels splittable so that they
  * can all be added in settings or not and configured and sized ... the current panels and size of panels to be the
@@ -21,9 +22,12 @@ object Panels {
     const val DIARY = "diary"
     const val TOOLS = "tools"
     const val DIAL = "dial"
+    const val SEARCH = "search"
+    const val CAMERA = "camera"
+    const val SETTINGS = "settings"
 
     /** Every panel, in the order they start in. */
-    val ALL = listOf(WEATHER, TIME, HEALTH, DIARY, TOOLS, DIAL)
+    val ALL = listOf(WEATHER, TIME, HEALTH, DIARY, TOOLS, DIAL, SEARCH, CAMERA, SETTINGS)
 
     /** The ones on to start. */
     val START = listOf(WEATHER, TIME, HEALTH, DIARY, TOOLS)
@@ -36,6 +40,9 @@ object Panels {
         DIARY -> "Diary"
         TOOLS -> "Search, Camera and Settings"
         DIAL -> "Quick dial"
+        SEARCH -> "Search"
+        CAMERA -> "Camera"
+        SETTINGS -> "Settings"
         else -> key
     }
 
@@ -47,6 +54,9 @@ object Panels {
         DIARY -> "Today's and the next appointments."
         TOOLS -> "One bar with Search, Camera and Settings. Shown when the card runs its page with apps in it."
         DIAL -> "Up to six people to ring with one tap."
+        SEARCH -> "Search apps, contacts and the web."
+        CAMERA -> "Opens the camera."
+        SETTINGS -> "The phone's settings or KuePhone's."
         else -> ""
     }
 

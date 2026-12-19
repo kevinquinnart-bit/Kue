@@ -93,7 +93,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v73, 19 December 2026: a reset on the panel being sized; a tap outside it finishes; v72, 19 December 2026: any panel on a page on its own ([Standalone]); v71, 19 December 2026: hold a panel to size it by hand: handles for width and height, pinch for size, drag
+ * The Kue card (v74, 19 December 2026: Search, Camera and Settings each a panel of their own; v73, 19 December 2026: a reset on the panel being sized; a tap outside it finishes; v72, 19 December 2026: any panel on a page on its own ([Standalone]); v71, 19 December 2026: hold a panel to size it by hand: handles for width and height, pinch for size, drag
  * to move, ✕ to take off; widths in quarters of a line; v70, 19 December 2026: hold a panel for its own menu; panels that don't fit scroll, never cut, and the
  * growing one takes only the spare room; v69, 19 December 2026: each panel its own piece, in the order, box, width, height and size chosen in
  * Settings › Kue card › Panels, the card as it was to start; v68, 19 December 2026: each health reading opens the data behind it, in KueHealth when it is on the phone;
@@ -973,7 +973,17 @@ object KueCard {
             Panels.HEALTH -> if (Health.chosen.isEmpty()) StepsCorner(steps, context) else HealthSquare(steps, health, healthOk, context)
             Panels.DIARY -> DiaryLines(coming, context)
             Panels.DIAL -> QuickDial(context)
+            // Each of the bar's three on its own (Kevin, 19 December 2026).
+            Panels.SEARCH -> Single(KueSettings.Icons.SEARCH, "Search") { Drawer.searchFirst = true; Drawer.webFirst = true; Nav.drawer = true }
+            Panels.CAMERA -> Single(CAMERA, "Camera") { openCamera(context) }
+            Panels.SETTINGS -> Single(KueSettings.Icons.GEAR, "Settings") { Nav.sheet = Sheet.SettingsPick }
         }
+    }
+
+    /** One of Search, Camera and Settings on its own: its yellow icon and name, the whole of it a button. */
+    @Composable
+    private fun Single(path: String, label: String, onTap: () -> Unit) {
+        Box(Modifier.fillMaxWidth().height(42.dp)) { LineAction(path, label, Modifier.fillMaxWidth(), onTap) }
     }
 
     /** Search and the camera on their own line, named and in Kue yellow, so they are seen (Kevin, 13 December 2026, 00:15:
