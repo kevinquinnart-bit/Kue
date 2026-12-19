@@ -1,5 +1,6 @@
 package art.kquinn.kuebooks
 
+// v0.2 (19 December 2026): opens the book tapped on KueBooks' panel on KuePhone's home screen.
 // v0.1 (13 December 2026): the first KueBooks.
 
 import android.content.Intent
@@ -18,6 +19,7 @@ class MainActivity : ComponentActivity() {
         Google.init(this)
         Shelf.init(this)
         handOver(intent)
+        KuePanels.opened(intent)
         // Words on screen can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue apps until
         // completion then they can be disabled").
         setContent { androidx.compose.foundation.text.selection.SelectionContainer { Ui.App() } }
@@ -26,6 +28,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handOver(intent)
+        KuePanels.opened(intent)
     }
 
     /** "Open with KueBooks" from another app (Files, Gmail, a browser download): added to the shelf and opened. */
