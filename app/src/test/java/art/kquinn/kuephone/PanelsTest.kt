@@ -1,0 +1,77 @@
+package art.kquinn.kuephone
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.json.JSONObject
+
+/** The Kue card's panels as their own pieces (19 December 2026). */
+class PanelsTest {
+    /** Out of the box: the weather alone; time and health side by side over the diary in one growing box; the bar. */
+    @Test
+    fun standardIsTheCardAsItWas() {
+        val l = Layout()
+        val b = Panels.boxes(l.panels) { l.look(it) }
+        assertEquals(3, b.size)
+        assertEquals(listOf(Panels.WEATHER), b[0].keys)
+        assertFalse(b[0].grow)
+        assertEquals(listOf(Panels.Line(listOf(Panels.TIME, Panels.HEALTH)), Panels.Line(listOf(Panels.DIARY))), b[1].lines)
+        assertTrue(b[1].grow)
+        assertEquals(listOf(Panels.TOOLS), b[2].keys)
+    }
+
+    /** Saved before the split, "diary" meant the weather, the diary and the bar together. */
+    @Test
+    fun oldSavesUpgrade() {
+        assertEquals(Panels.START, Panels.upgrade(listOf("time", "health", "diary")))
+        assertEquals(listOf(Panels.TIME, Panels.DIAL), Panels.upgrade(listOf("time", "dial")))
+        assertEquals(listOf(Panels.WEATHER, Panels.DIARY, Panels.TOOLS), Panels.upgrade(listOf("agenda")))
+        // An old save read back: upgraded once.
+        val old = JSONObject(Layout().toJson()).apply { remove("pv"); remove("looks"); put("panels", org.json.JSONArray(listOf("time", "diary"))) }.toString()
+        assertEquals(listOf(Panels.WEATHER, Panels.TIME, Panels.DIARY, Panels.TOOLS), Layout.fromJson(old)!!.panels)
+    }
+
+    /** A new save keeps exactly what was chosen, weather off included, and every look. */
+    @Test
+    fun choicesSavedAndReadBack() {
+        val l = Layout(panels = listOf(Panels.DIARY, Panels.TIME))
+            .withLook(Panels.TIME) { it.copy(half = false, size = 1.3f, grow = false) }
+            .withLook(Panels.DIARY) { it.copy(joined = false) }
+        val back = Layout.fromJson(l.toJson())!!
+        assertEquals(l.panels, back.panels)
+        assertEquals(l.panelLooks, back.panelLooks)
+        assertEquals(PanelLook(half = false, grow = false, size = 1.3f, joined = true), back.look(Panels.TIME).copy(joined = true))
+    }
+
+    @Test
+    fun switchingAndMoving() {
+        val l = Layout().withPanel(Panels.WEATHER, false)
+        assertEquals(listOf(Panels.TIME, Panels.HEALTH, Panels.DIARY, Panels.TOOLS), l.panels)
+        // Back on: before the first that starts after it.
+        assertEquals(Panels.START, l.withPanel(Panels.WEATHER, true).panels)
+        assertEquals(Panels.START + Panels.DIAL, Layout().withPanel(Panels.DIAL, true).panels)
+        val m = Layout().movePanel(Panels.DIARY, -1)
+        assertEquals(listOf(Panels.WEATHER, Panels.TIME, Panels.DIARY, Panels.HEALTH, Panels.TOOLS), m.panels)
+        assertEquals(m, m.movePanel(Panels.WEATHER, -1).movePanel(Panels.WEATHER, 1).movePanel(Panels.WEATHER, -1))
+        assertEquals(Layout(), m.withLook(Panels.TIME) { it.copy(size = 0.85f) }.standardPanels())
+    }
+
+    /** Two halves share a line; a half beside a full one doesn't; the bar never joins or is joined. */
+    @Test
+    fun boxesAndLines() {
+        val looks = mapOf(
+            Panels.WEATHER to PanelLook(half = true),
+            Panels.DIAL to PanelLook(half = true, joined = true),
+            Panels.TOOLS to PanelLook(joined = true),
+            Panels.DIARY to PanelLook(joined = true),
+        )
+        val b = Panels.boxes(listOf(Panels.WEATHER, Panels.DIAL, Panels.TOOLS, Panels.DIARY)) { looks[it] ?: PanelLook() }
+        assertEquals(3, b.size)
+        assertEquals(listOf(Panels.Line(listOf(Panels.WEATHER, Panels.DIAL))), b[0].lines)
+        assertEquals(listOf(Panels.TOOLS), b[1].keys)
+        assertEquals(listOf(Panels.DIARY), b[2].keys)
+        val c = Panels.boxes(listOf(Panels.TIME, Panels.DIARY, Panels.HEALTH)) { k -> if (k == Panels.DIARY) PanelLook(joined = true) else PanelLook(half = true, joined = true) }
+        assertEquals(listOf(listOf(Panels.TIME), listOf(Panels.DIARY), listOf(Panels.HEALTH)), c.single().lines.map { it.keys })
+    }
+}

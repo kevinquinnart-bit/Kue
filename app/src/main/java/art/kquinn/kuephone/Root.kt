@@ -65,6 +65,8 @@ sealed class Sheet {
     data object MostUsed : Sheet()
     /** One health reading's last seven days ([key] as in [Health.ALL]), when KueHealth isn't on this phone. */
     data class HealthWeek(val key: String) : Sheet()
+    /** The Kue card's panels: which show, their order, width, height, size and box. */
+    data object CardPanels : Sheet()
     /** A folder's look: name, colour, icon, cover, and which apps are in it. */
     data class FolderStyle(val id: String) : Sheet()
     data class FolderPick(val id: String) : Sheet()
@@ -114,7 +116,7 @@ sealed class Sheet {
     data class FileApp(val key: String, val queue: List<String> = emptyList()) : Sheet()
 }
 
-/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v27, 19 December 2026: a sheet for one health reading's week; v26, 14 December 2026: the card's Settings picks phone or KuePhone settings; v25, 13 December 2026: folder pictures show on the Light theme; v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
+/** Where the person is: the home screen, All apps over it, Settings, a sheet. (Root.kt v28, 19 December 2026: the card's panels sheet; v27, 19 December 2026: a sheet for one health reading's week; v26, 14 December 2026: the card's Settings picks phone or KuePhone settings; v25, 13 December 2026: folder pictures show on the Light theme; v24, 13 December 2026, 00:35: one big and five small in a folder picture; v23, 12 December 2026, 23:38: clear gaps between the small icons in folder pictures; v22, 12 December 2026: two in the Kue card swap places when one is let go on the other; v21: the page overview; v20, 11 December 2026: new apps waiting to be filed outlast the Home press) */
 object Nav {
     /** The dock's second row showing (after a swipe up on the dock). */
     var dockOpen by mutableStateOf(false)

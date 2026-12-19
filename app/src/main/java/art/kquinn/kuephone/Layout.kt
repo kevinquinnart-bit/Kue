@@ -4,7 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is on the home screen (v15, 16 December 2026: an app can have its own icon and be in a folder too, a folder can hold one app, each card row holds any number; v14, 11 December 2026: a row kept at the foot of page 1 for the search bar; an app goes into a one-app folder), kept apart from Android so it can be tested on a computer:
+ * What is on the home screen (v16, 19 December 2026: the Kue card's panels each in their own place and order, with their
+ * own width, height, size and box (see [Panels]); v15, 16 December 2026: an app can have its own icon and be in a folder too, a folder can hold one app, each card row holds any number; v14, 11 December 2026: a row kept at the foot of page 1 for the search bar; an app goes into a one-app folder), kept apart from Android so it can be tested on a computer:
  * the widgets at the top, the grid of apps and folders under them, and the dock along the bottom.
  *
  * Every change gives back a new [Layout]; nothing is changed in place. An app is known by its key
@@ -101,9 +102,11 @@ data class Layout(
     /** How many of [cardItems] are in the card's first row when the rows stand as they were put; the rest are in the
      * second. -1: shared evenly. */
     val cardSplit: Int = -1,
-    /** The Kue card's panels that show (time, health, weather, agenda, dial), each its own switch, the first four on to
-     * start (Kevin, 12 December 2026, 23:21); kept with the home screen, so each profile has its own. */
+    /** The Kue card's panels that show, in the order they show ([Panels.ALL]); kept with the home screen, so each
+     * profile has its own. */
     val panels: List<String> = PANELS_START,
+    /** How each panel is drawn when it isn't as it starts out ([Panels.standard]). */
+    val panelLooks: Map<String, PanelLook> = emptyMap(),
     /** Quick dial: the contacts (their ids) on the card's quick-dial panel, up to six. */
     val dial: List<Long> = emptyList(),
 ) {
@@ -122,7 +125,7 @@ data class Layout(
         /** The tallest a widget is made when it is put in the dock. */
         const val DOCK_WIDGET_DP = 160
         const val WIDGET_STEP_DP = 40
-        val PANELS_START = listOf("time", "health", "diary")
+        val PANELS_START = Panels.START
 
         /** Reads a layout saved by [toJson]. Null when there is nothing readable. */
         fun fromJson(text: String?): Layout? {
@@ -169,11 +172,13 @@ data class Layout(
                     gridded = o.optBoolean("grid", false),
                     cardItems = o.optJSONArray("card")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
                     cardSplit = o.optInt("split", -1),
-                    // Saved before the panels had switches: as the card's old health and agenda switches were.
-                    // The weather and agenda panels became the one diary panel (13 December 2026).
-                    panels = (o.optJSONArray("panels")?.let { a -> (0 until a.length()).map { a.getString(it) } }
-                        ?: PANELS_START.filter { it != "health" || Phone.cardSteps })
-                        .map { if (it == "weather" || it == "agenda") "diary" else it }.distinct(),
+                    // Saved before the panels were split (no "pv"): turned into today's panels. Saved before they had
+                    // switches at all: as the card's old health and agenda switches were.
+                    panels = (o.optJSONArray("panels")?.let { a -> (0 until a.length()).map { a.getString(it) } }).let { saved ->
+                        if (saved != null && o.optInt("pv", 1) >= 2) saved.filter { it in Panels.ALL }.distinct()
+                        else Panels.upgrade(saved ?: listOf("time", "health", "diary").filter { it != "health" || Phone.cardSteps })
+                    },
+                    panelLooks = o.optJSONObject("looks")?.let { lo -> lo.keys().asSequence().filter { it in Panels.ALL }.associateWith { k -> PanelLook.fromJson(lo.optJSONObject(k), k) } } ?: emptyMap(),
                     dial = o.optJSONArray("dial")?.let { a -> (0 until a.length()).map { a.getLong(it) } } ?: emptyList(),
                 )
             }.getOrNull()
@@ -197,6 +202,8 @@ data class Layout(
         .put("card", JSONArray(cardItems))
         .put("split", cardSplit)
         .put("panels", JSONArray(panels))
+        .put("pv", 2)
+        .put("looks", JSONObject().also { o -> panelLooks.forEach { (k, v) -> o.put(k, v.toJson()) } })
         .put("dial", JSONArray(dial))
         .put("home", JSONArray(home.map { itemJson(it) }))
         .put("dock", JSONArray(dock.map { itemJson(it) }))
@@ -742,6 +749,11 @@ fun FolderItem.leaving(key: String): FolderItem = if (smart.isEmpty() || key in 
 /** A new empty place's own id. */
 fun newGap(): String = "gap:" + java.util.UUID.randomUUID().toString().take(12)
 
-/** Shows or hides one of the Kue card's panels. */
-fun Layout.withPanel(name: String, on: Boolean): Layout =
-    copy(panels = if (on) (panels + name).distinct().sortedBy { listOf("time", "health", "diary", "dial").indexOf(it) } else panels - name)
+/** Shows or hides one of the Kue card's panels. Shown again, it goes back before the first one that starts out after it. */
+fun Layout.withPanel(name: String, on: Boolean): Layout {
+    if (!on) return copy(panels = panels - name)
+    if (name in panels) return this
+    val at = Panels.ALL.indexOf(name)
+    val before = panels.indexOfFirst { Panels.ALL.indexOf(it) > at }
+    return copy(panels = if (before < 0) panels + name else panels.take(before) + name + panels.drop(before))
+}

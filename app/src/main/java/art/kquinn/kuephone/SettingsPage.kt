@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Settings: the same eight groups in the same order as every Kue app (v35, 18 December 2026: how dragging in the card's rows works; v33, 16 December 2026: the order of the card's rows, every app in a folder; v32, 14 December 2026: the Kue card's note says what it shows now; v31, 13 December 2026: where today's steps came from; v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
+/** Settings: the same eight groups in the same order as every Kue app (v36, 19 December 2026: the card's panels chosen, ordered and sized on their own page; v35, 18 December 2026: how dragging in the card's rows works; v33, 16 December 2026: the order of the card's rows, every app in a folder; v32, 14 December 2026: the Kue card's note says what it shows now; v31, 13 December 2026: where today's steps came from; v30, 13 December 2026: the card's "What's playing" switch gone with its line; v29, 12 December 2026: the card's panels each a switch; v28, 12 December 2026: the health square's four readings; v27, 12 December 2026: Themes, Phone settings, backups with sizes and Edit, Tips; v26, 12 December 2026: card apps-in-a-row and app-size switches gone (five across at the dock's size); v25: steps and camera switches hidden while they are out of the card; v24: "Hour by hour" gone, the card shows the 5 day outlook; v23: whole-app sorting switches; v22: hour by hour now four hours; v21: card status line only with the phone's bar off; v20: most used first in the card). */
 object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places = listOf(
@@ -170,7 +170,7 @@ object SettingsPage {
                         KueSettings.Note("Hold a folder to rename it, change its colour or its look.", look)
                     }
                     KueSettings.Section("Kue card", sectionOpen("app|Kue card"), look, { flip("app|Kue card") }, note = Phone.weatherPlace.substringBefore('|').ifEmpty { "Phone's location" }) {
-                        KueSettings.Note("KuePhone's own card: the time and health, the diary with the weather, and your apps. Switch its panels on and off here. Add it: hold an empty spot, Widgets, Kue card.", look)
+                        KueSettings.Note("KuePhone's own card: the weather, time, health, diary and your apps. Choose, order and size its panels under Panels. Add it: hold an empty spot, Widgets, Kue card.", look)
                         Sheets.LinkRow(
                             "Weather for: " + Phone.weatherPlace.substringBefore('|').ifEmpty { "where the phone is" },
                             picture = { KueSettings.Icon(KueSettings.Icons.WEB, 22.dp, K.KueBlue) },
@@ -199,9 +199,12 @@ object SettingsPage {
                         Feed.CalendarChoices(look)
                         KueSettings.Toggle("Status line", "The phone's status at the top of the card, shown when the phone's own status bar is off. Off: the battery as a ring beside the time.", Phone.cardStatus, look) { Phone.chooseCard("status", it) }
                         if (KueCard.SHOW_CAMERA) KueSettings.Toggle("Camera button", "Opens the camera from the card.", Phone.cardCamera, look) { Phone.chooseCard("camera", it) }
-                        // The card's panels, each its own switch, kept with this home screen (so each profile has its own).
-                        KueSettings.Toggle("Time", "The time, date and next alarm, above the diary.", KueCard.on("time"), look) { on -> Store.update { it.withPanel("time", on) } }
-                        if (KueCard.SHOW_STEPS) KueSettings.Toggle("Health square", "Four readings beside the time, from Health Connect: the phone's own and, once its app shares with Health Connect, your watch's.", KueCard.on("health"), look) { on -> Store.update { it.withPanel("health", on) } }
+                        // The card's panels (19 December 2026): which show, their order, width, height, size and box, kept with this
+                        // home screen (so each profile has its own).
+                        Sheets.LinkRow(
+                            "Panels: " + Store.layout.panels.joinToString(", ") { Panels.name(it) }.ifEmpty { "none" },
+                            picture = { KueSettings.Icon(PhoneIcons.WIDGET, 22.dp, K.KueBlue) },
+                        ) { Nav.sheet = Sheet.CardPanels }
                         // Where today's steps came from, so the watch's sharing can be checked here (13 December 2026).
                         if (KueCard.SHOW_STEPS && KueCard.on("health")) {
                             val fromState = androidx.compose.runtime.produceState<List<String>?>(null, Nav.resumes) { value = Health.sources(context) }
@@ -215,11 +218,6 @@ object SettingsPage {
                                 13, K.Soft,
                             )
                         }
-                        if (KueCard.SHOW_STEPS && KueCard.on("health")) for (k in Health.ALL) {
-                            KueSettings.Toggle("  " + k.name, "", k.key in Phone.cardHealth, look) { on -> Phone.chooseHealth(k.key, on); if (on) Host.askSteps() }
-                        }
-                        KueSettings.Toggle("Weather and diary", "The five-day weather at the top; today's and the next appointments under the date. Search, the camera and Settings sit under them.", KueCard.on("diary"), look) { on -> Store.update { it.withPanel("diary", on) } }
-                        KueSettings.Toggle("Quick dial panel", "Up to six people to ring with one tap. Your starred contacts until you add some; hold one to take it off.", KueCard.on("dial"), look) { on -> Store.update { it.withPanel("dial", on) } }
                         KueSettings.Toggle("Next alarm", "", Phone.cardAlarm, look) { Phone.chooseCard("alarm", it) }
                         KueSettings.Toggle("First countdown", "From the feed's countdowns.", Phone.cardCountdown, look) { Phone.chooseCard("countdown", it) }
                         KueSettings.Toggle("Battery", "", Phone.cardBattery, look) { Phone.chooseCard("battery", it) }

@@ -87,7 +87,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v68, 19 December 2026: each health reading opens the data behind it, in KueHealth when it is on the phone;
+ * The Kue card (v69, 19 December 2026: each panel its own piece, in the order, box, width, height and size chosen in
+ * Settings › Kue card › Panels, the card as it was to start; v68, 19 December 2026: each health reading opens the data behind it, in KueHealth when it is on the phone;
  * v67, 18 December 2026, 15:51: an app held on the middle of a folder in the rows goes in it; v66, 18 December
  * 2026, 15:23: while one is dragged along the rows, the others move along to make room;
  * v65, 18 December 2026: A to Z follows a new name; v64, 16 December 2026, 23:19: one dragged to a row's first or last place is put there and shown; v63, 16 December 2026, 22:45: the rows sort themselves, the most used first to start, and each holds any
@@ -645,6 +646,149 @@ object KueCard {
         }
     }
 
+
+    /**
+     * The time and date, the next alarm and (with the status line off) the battery. [room]: its width in dp, so the time
+     * sizes itself to it; [beside]: another panel shares its line, so it stays a little smaller.
+     */
+    @Composable
+    private fun Clock(modifier: Modifier, now: Date, minute: Int, room: Float, beside: Boolean, context: Context) {
+        Box(
+            modifier.clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
+                runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            val alarm = nextAlarmShort(context)
+            val battery = !Phone.cardStatus && Phone.cardBattery
+            // With no alarm set the clock sign needs only its own width, so the time gets the rest. Five
+            // characters such as "20:08" are 2.85 times the letter size across.
+            val alarmW = if (alarm != null) ALARM_W else 24.dp
+            val timeSp = ((room - 2f - alarmW.value - 4f - (if (battery) 40f else 0f)) / 2.85f).coerceIn(30f, if (beside) 50f else 76f)
+            val dateSp = (room / 10f).coerceIn(12f, if (beside) 18f else 24f)
+            // The alarm (and battery) are laid out first and the time takes what is left; if the time
+            // still doesn't fit, it steps down in size until it does (Kevin, 12 December 2026, 23:01:
+            // "make the alarm time visible", the third time of asking: before, the time took its room
+            // first and the alarm got what was left).
+            var timeFit by remember(room) { mutableFloatStateOf(1f) }
+            var dateFit by remember(room) { mutableFloatStateOf(1f) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        SimpleDateFormat("HH:mm", Locale.UK).format(now), color = K.Ink, fontSize = (timeSp * timeFit).sp, fontFamily = K.Poppins,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false, lineHeight = (timeSp * timeFit * 1.08f).sp,
+                        modifier = Modifier.weight(1f, fill = false),
+                        onTextLayout = { if (it.didOverflowWidth && timeFit > 0.6f) timeFit -= 0.05f },
+                    )
+                    if (battery) { Spacer(Modifier.width(6.dp)); BatteryRing(minute) }
+                    // The alarm clock Kevin asked for at 15:15 (not in the mock-up): its day and time
+                    // under it on separate lines, so it stays narrow.
+                    Spacer(Modifier.width(4.dp))
+                    Column(Modifier.width(alarmW), horizontalAlignment = Alignment.CenterHorizontally) {
+                        KueSettings.Icon(ALARM, 22.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
+                        if (alarm != null) for (part in alarm.split(' ')) {
+                            Text(part, color = K.Accent, fontSize = 11.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 12.sp)
+                        }
+                    }
+                }
+                Text(
+                    SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), color = K.KueBlue, fontSize = (dateSp * dateFit).sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
+                    onTextLayout = { if (it.didOverflowWidth && dateFit > 0.6f) dateFit -= 0.05f },
+                )
+            }
+        }
+    }
+
+    /** A panel drawn at its chosen size: everything in it, words and pictures, larger or smaller together. */
+    @Composable
+    private fun Sized(size: Float, content: @Composable () -> Unit) {
+        if (size == 1f) { content(); return }
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * size, d.fontScale),
+        ) { content() }
+    }
+
+    /**
+     * The card's panels as chosen ([Panels.boxes]): each box rounded with a Kue-blue edge, a level line between the lines
+     * in it and an upright line between two panels side by side. A box with a growing panel takes the spare height when the
+     * card runs its page. Search, Camera and Settings is a bar, not a box.
+     */
+    @Composable
+    private fun androidx.compose.foundation.layout.ColumnScope.PanelBoxes(
+        fill: Boolean, now: Date, minute: Int, steps: Int?, health: Map<String, String?>, healthOk: Boolean, coming: List<Feed.Found>, context: Context,
+    ) {
+        val layout = Store.layout
+        // The width inside a box: the screen less the card's sides and the box's own.
+        val inner = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f
+        for (box in Panels.boxes(layout.panels) { layout.look(it) }) {
+            if (box.keys == listOf(Panels.TOOLS)) {
+                if (fill && Home.searchInCard) Sized(layout.look(Panels.TOOLS).size) { Tools(context) }
+                continue
+            }
+            Panel(if (fill && Phone.cardApps && box.grow) Modifier.weight(1f).heightIn(min = 96.dp) else Modifier) {
+                Column(Modifier.fillMaxWidth()) {
+                    box.lines.forEachIndexed { i, line ->
+                        if (i > 0) { Spacer(Modifier.height(7.dp)); Across(); Spacer(Modifier.height(7.dp)) }
+                        val one = line.keys.singleOrNull()
+                        if (one != null) {
+                            val s = layout.look(one).size
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Sized(s) { Body(one, inner / s, false, now, minute, steps, health, healthOk, coming, context) }
+                            }
+                        } else Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                            line.keys.forEachIndexed { j, k ->
+                                if (j > 0) Upright(Modifier.padding(horizontal = 6.dp))
+                                val s = layout.look(k).size
+                                val other = line.keys[1 - j]
+                                // Health keeps its set width beside another panel, as beside the time it always has; two
+                                // others share the line evenly.
+                                val otherW = if (other == Panels.HEALTH) healthWidth(layout.look(other).size) else (inner - 13f) / 2f
+                                val room = (inner - 13f - otherW) / s
+                                Box(
+                                    if (k == Panels.HEALTH) Modifier.width(healthWidth(s).dp) else Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center,
+                                ) { Sized(s) { Body(k, room, true, now, minute, steps, health, healthOk, coming, context) } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The health panel's width beside another at size [s]: the square, or the steps alone when no readings are picked. */
+    private fun healthWidth(s: Float): Float = (if (Health.chosen.isEmpty()) SIDE.value else HEALTH_W.value) * s
+
+    /** What panel [key] shows. [room]: the width it has, in its own sized dp; [beside]: it shares its line. */
+    @Composable
+    private fun Body(
+        key: String, room: Float, beside: Boolean, now: Date, minute: Int, steps: Int?, health: Map<String, String?>, healthOk: Boolean,
+        coming: List<Feed.Found>, context: Context,
+    ) {
+        when (key) {
+            Panels.WEATHER -> WeatherAcross(context)
+            Panels.TIME -> Clock(Modifier.fillMaxWidth(), now, minute, room, beside, context)
+            Panels.HEALTH -> if (Health.chosen.isEmpty()) StepsCorner(steps, context) else HealthSquare(steps, health, healthOk, context)
+            Panels.DIARY -> DiaryLines(coming, context)
+            Panels.DIAL -> QuickDial(context)
+        }
+    }
+
+    /** Search and the camera on their own line, named and in Kue yellow, so they are seen (Kevin, 13 December 2026, 00:15:
+     * "you'd totally miss the camera link"), in one bar with a line between each (his picture, 16 December 2026). */
+    @Composable
+    private fun Tools(context: Context) {
+        Row(Modifier.fillMaxWidth().height(42.dp).pill().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            LineAction(KueSettings.Icons.SEARCH, "Search", Modifier.weight(1f)) { Drawer.searchFirst = true; Drawer.webFirst = true; Nav.drawer = true }
+            Upright(Modifier.padding(vertical = 6.dp))
+            LineAction(CAMERA, "Camera", Modifier.weight(1.05f)) { openCamera(context) }
+            // The phone's own settings from the home page (Kevin, 13 December 2026, 06:04).
+            Upright(Modifier.padding(vertical = 6.dp))
+            LineAction(KueSettings.Icons.GEAR, "Settings", Modifier.weight(1.1f)) { Nav.sheet = Sheet.SettingsPick }
+        }
+    }
+
     /** A telephone handset, in lines. */
     private const val PHONE = "M5 4h3.5l1.8 4.5-2.3 1.4a11 11 0 0 0 6.1 6.1l1.4-2.3L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"
 
@@ -802,88 +946,12 @@ object KueCard {
                     // Only when the phone's own status bar is off (Kevin, 11 December 2026: "these shouldn't show when top bar
                     // on phone is" showing): with the bar showing they were there twice.
                     if (Phone.cardStatus && !Phone.statusBar) StatusLine(minute)
-                    // The weather first, on its own; then the time, date, health and diary in one panel (Kevin, 16 December
-                    // 2026, both panels ringed: "needs to be organised, diary/date etc, put weather top").
-                    if (on("diary")) Panel { WeatherAcross(context) }
-                    // Kevin's mock-up, 12 December 2026, 17:11: three panels. Time and date with the health square; the 5 days;
-                    // the agenda with refresh, search and the camera along its foot. The weather's source is on its details page.
-                    if (on("time") || on("health") || on("diary")) Panel(if (fill && Phone.cardApps) Modifier.weight(1f).heightIn(min = 96.dp) else Modifier) {
-                      Column(Modifier.fillMaxWidth()) {
-                        if (on("time") || on("health")) Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                            // The time and date take the room the health square leaves and size themselves to it, so
-                            // neither is ever cut (Kevin, 12 December 2026, 17:23: "cut off, needs space").
-                            if (on("time")) Box(
-                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).cardTap("Clock") {
-                                    runCatching { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                // The room left: the screen less the card's sides, the panel's sides, the line and the health square.
-                                val room = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f - 13f - (if (on("health")) HEALTH_W.value else 0f)
-                                val alarm = nextAlarmShort(context)
-                                val battery = !Phone.cardStatus && Phone.cardBattery
-                                // With no alarm set the clock sign needs only its own width, so the time gets the rest. Five
-                                // characters such as "20:08" are 2.85 times the letter size across.
-                                val alarmW = if (alarm != null) ALARM_W else 24.dp
-                                val timeSp = ((room - 2f - alarmW.value - 4f - (if (battery) 40f else 0f)) / 2.85f).coerceIn(30f, if (on("health")) 50f else 76f)
-                                val dateSp = (room / 10f).coerceIn(12f, if (on("health")) 18f else 24f)
-                                // The alarm (and battery) are laid out first and the time takes what is left; if the time
-                                // still doesn't fit, it steps down in size until it does (Kevin, 12 December 2026, 23:01:
-                                // "make the alarm time visible", the third time of asking: before, the time took its room
-                                // first and the alarm got what was left).
-                                var timeFit by remember(room) { mutableFloatStateOf(1f) }
-                                var dateFit by remember(room) { mutableFloatStateOf(1f) }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            SimpleDateFormat("HH:mm", Locale.UK).format(now), color = K.Ink, fontSize = (timeSp * timeFit).sp, fontFamily = K.Poppins,
-                                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false, lineHeight = (timeSp * timeFit * 1.08f).sp,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                            onTextLayout = { if (it.didOverflowWidth && timeFit > 0.6f) timeFit -= 0.05f },
-                                        )
-                                        if (battery) { Spacer(Modifier.width(6.dp)); BatteryRing(minute) }
-                                        // The alarm clock Kevin asked for at 15:15 (not in the mock-up): its day and time
-                                        // under it on separate lines, so it stays narrow.
-                                        Spacer(Modifier.width(4.dp))
-                                        Column(Modifier.width(alarmW), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            KueSettings.Icon(ALARM, 22.dp, if (alarm != null) K.Accent else K.Ink, 1.8f)
-                                            if (alarm != null) for (part in alarm.split(' ')) {
-                                                Text(part, color = K.Accent, fontSize = 11.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false, lineHeight = 12.sp)
-                                            }
-                                        }
-                                    }
-                                    Text(
-                                        SimpleDateFormat("EEE d MMMM", Locale.UK).format(now), color = K.KueBlue, fontSize = (dateSp * dateFit).sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false,
-                                        onTextLayout = { if (it.didOverflowWidth && dateFit > 0.6f) dateFit -= 0.05f },
-                                    )
-                                }
-                            }
-                            if (on("health")) {
-                                if (on("time")) Upright(Modifier.padding(horizontal = 6.dp))
-                                if (Health.chosen.isEmpty()) StepsCorner(steps, context)
-                                else Box(if (on("time")) Modifier.width(HEALTH_W) else Modifier.weight(1f)) { HealthSquare(steps, health, healthOk, context) }
-                            }
-                        }
-                        if (on("diary")) {
-                            if (on("time") || on("health")) { Spacer(Modifier.height(7.dp)); Across(); Spacer(Modifier.height(7.dp)) }
-                            DiaryLines(coming, context)
-                        }
-                      }
-                    }
-                    if (on("diary")) {
-                        // Search and the camera on their own line, named and in Kue yellow, so they are seen (Kevin, 13
-                        // December 2026, 00:15: "you'd totally miss the camera link").
-                        // In one bar with a line between each (Kevin's picture, 16 December 2026).
-                        if (fill && Home.searchInCard) Row(Modifier.fillMaxWidth().height(42.dp).pill().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LineAction(KueSettings.Icons.SEARCH, "Search", Modifier.weight(1f)) { Drawer.searchFirst = true; Drawer.webFirst = true; Nav.drawer = true }
-                            Upright(Modifier.padding(vertical = 6.dp))
-                            LineAction(CAMERA, "Camera", Modifier.weight(1.05f)) { openCamera(context) }
-                            // The phone's own settings from the home page (Kevin, 13 December 2026, 06:04).
-                            Upright(Modifier.padding(vertical = 6.dp))
-                            LineAction(KueSettings.Icons.GEAR, "Settings", Modifier.weight(1.1f)) { Nav.sheet = Sheet.SettingsPick }
-                        }
-                    }
-                    if (on("dial")) Panel { QuickDial(context) }
+                    // The panels, each its own piece (19 December 2026): in the order, boxes, widths and sizes chosen in
+                    // Settings › Kue card › Panels. Out of the box, the card as it was: the weather on its own at the top
+                    // (Kevin, 16 December 2026: "put weather top"); the time and health side by side over the diary in one
+                    // box (his mock-up, 12 December 2026, 17:11); Search, Camera and Settings in one bar (his picture,
+                    // 16 December 2026).
+                    PanelBoxes(fill, now, minute, steps, health, healthOk, coming, context)
                     val extras = buildList {
                         // No "Playing" line (Kevin, 13 December 2026, 18:39: taken off; the music shows in the phone's own notifications).
                         if (Phone.cardCountdown) Phone.countdowns.firstOrNull()?.let { c -> countdown(c)?.let { add(it) } }
