@@ -1,5 +1,6 @@
 package art.kquinn.kuetools
 
+// v0.2 (19 December 2026): opens at the tool tapped on KueTools' panel on KuePhone's home screen.
 // v0.1 (13 December 2026): the first KueTools.
 
 import android.os.Bundle
@@ -15,9 +16,15 @@ class MainActivity : ComponentActivity() {
         Report.init(this)
         KueSettings.init(this)
         Tools.init(this)
+        KuePanels.opened(intent)
         // Words on screen can be held to select and copy (Kevin, 6 December 2026: "enable text grab in all kue apps until
         // completion then they can be disabled").
         setContent { androidx.compose.foundation.text.selection.SelectionContainer { Ui.App() } }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        KuePanels.opened(intent)
     }
 
     override fun onResume() {

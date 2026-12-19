@@ -205,6 +205,8 @@ object Ui {
         var screen by remember { mutableStateOf<Screen>(Screen.Hub) }
         LaunchedEffect(Tools.told) { if (Tools.told.isNotEmpty()) { delay(3500); Tools.told = "" } }
         BackHandler(enabled = screen != Screen.Hub) { screen = Screen.Hub }
+        // A tool tapped on KueTools' panel on KuePhone's home screen (19 December 2026).
+        LaunchedEffect(KuePanels.asked) { KuePanels.asked?.let { screen = Screen.Tool(it); KuePanels.asked = null } }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = androidx.compose.ui.platform.LocalDensity.current
