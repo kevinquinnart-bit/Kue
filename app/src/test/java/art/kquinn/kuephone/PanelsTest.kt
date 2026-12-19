@@ -36,12 +36,16 @@ class PanelsTest {
     @Test
     fun choicesSavedAndReadBack() {
         val l = Layout(panels = listOf(Panels.DIARY, Panels.TIME))
-            .withLook(Panels.TIME) { it.copy(half = false, size = 1.3f, grow = false) }
+            .withLook(Panels.TIME) { it.copy(width = 3, size = 1.35f, grow = false, height = 120) }
             .withLook(Panels.DIARY) { it.copy(joined = false) }
         val back = Layout.fromJson(l.toJson())!!
         assertEquals(l.panels, back.panels)
         assertEquals(l.panelLooks, back.panelLooks)
-        assertEquals(PanelLook(half = false, grow = false, size = 1.3f, joined = true), back.look(Panels.TIME).copy(joined = true))
+        assertEquals(PanelLook(width = 3, grow = false, size = 1.35f, joined = true, height = 120), back.look(Panels.TIME).copy(joined = true))
+        // Saved before quarters, "h" meant half width.
+        assertEquals(2, PanelLook.fromJson(JSONObject().put("h", true), Panels.WEATHER).width)
+        assertEquals(4, PanelLook.fromJson(JSONObject().put("h", false), Panels.TIME).width)
+        assertEquals(Panels.MAX_SIZE, PanelLook.fromJson(JSONObject().put("s", 9.0), Panels.TIME).size)
     }
 
     @Test
@@ -61,8 +65,8 @@ class PanelsTest {
     @Test
     fun boxesAndLines() {
         val looks = mapOf(
-            Panels.WEATHER to PanelLook(half = true),
-            Panels.DIAL to PanelLook(half = true, joined = true),
+            Panels.WEATHER to PanelLook(width = 2),
+            Panels.DIAL to PanelLook(width = 2, joined = true),
             Panels.TOOLS to PanelLook(joined = true),
             Panels.DIARY to PanelLook(joined = true),
         )
@@ -71,8 +75,11 @@ class PanelsTest {
         assertEquals(listOf(Panels.Line(listOf(Panels.WEATHER, Panels.DIAL))), b[0].lines)
         assertEquals(listOf(Panels.TOOLS), b[1].keys)
         assertEquals(listOf(Panels.DIARY), b[2].keys)
-        val c = Panels.boxes(listOf(Panels.TIME, Panels.DIARY, Panels.HEALTH)) { k -> if (k == Panels.DIARY) PanelLook(joined = true) else PanelLook(half = true, joined = true) }
+        val c = Panels.boxes(listOf(Panels.TIME, Panels.DIARY, Panels.HEALTH)) { k -> if (k == Panels.DIARY) PanelLook(joined = true) else PanelLook(width = 2, joined = true) }
         assertEquals(listOf(listOf(Panels.TIME), listOf(Panels.DIARY), listOf(Panels.HEALTH)), c.single().lines.map { it.keys })
+        // Quarters: 1 + 3 share a line, the next 1 starts another.
+        val q = Panels.boxes(listOf(Panels.TIME, Panels.HEALTH, Panels.DIAL)) { k -> PanelLook(width = if (k == Panels.HEALTH) 3 else 1, joined = true) }
+        assertEquals(listOf(listOf(Panels.TIME, Panels.HEALTH), listOf(Panels.DIAL)), q.single().lines.map { it.keys })
     }
 
     /** A page with only empty places on it counts as empty; a widget or an app doesn't. */

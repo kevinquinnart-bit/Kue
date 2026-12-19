@@ -3,7 +3,8 @@ package art.kquinn.kuephone
 import org.json.JSONObject
 
 /**
- * The Kue card's panels, each its own piece (v1, 19 December 2026, Kevin: "make all these panels splittable so that they
+ * The Kue card's panels, each its own piece (v2, 19 December 2026: widths in quarters of a line, a height of their own, and
+ * any size between [MIN_SIZE] and [MAX_SIZE], for sizing by hand on the card; v1, 19 December 2026, Kevin: "make all these panels splittable so that they
  * can all be added in settings or not and configured and sized ... the current panels and size of panels to be the
  * default"). Kept apart from Android so it can be tested on a computer.
  *
@@ -48,14 +49,28 @@ object Panels {
         else -> ""
     }
 
-    /** The sizes a panel can be drawn at, and their names. */
+    /** The sizes offered in Settings, and their names; a pinch on the card gives anything from [MIN_SIZE] to [MAX_SIZE]. */
     val SIZES = listOf(0.85f, 1f, 1.15f, 1.3f)
     val SIZE_NAMES = listOf("Smaller", "Normal", "Bigger", "Biggest")
+    const val MIN_SIZE = 0.7f
+    const val MAX_SIZE = 1.6f
+
+    /** A size kept within bounds, to the nearest 5%. */
+    fun sized(s: Float): Float = Math.round(s.coerceIn(MIN_SIZE, MAX_SIZE) * 20f) / 20f
+
+    /** The nearest of [SIZES], for Settings. */
+    fun nearest(s: Float): Int = SIZES.indices.minByOrNull { kotlin.math.abs(SIZES[it] - s) } ?: 1
+
+    /** A width's name in Settings and on the card. */
+    val WIDTH_NAMES = listOf("Quarter", "Half", "Three quarters", "Full")
+
+    /** The lowest a panel's own height can be set, in dp. */
+    const val MIN_HEIGHT = 48
 
     /** How a panel starts out, so the card looks as it always has. */
     fun standard(key: String): PanelLook = when (key) {
-        TIME -> PanelLook(half = true, grow = true)
-        HEALTH -> PanelLook(half = true, joined = true)
+        TIME -> PanelLook(width = 2, grow = true)
+        HEALTH -> PanelLook(width = 2, joined = true)
         DIARY -> PanelLook(joined = true)
         else -> PanelLook()
     }
@@ -75,7 +90,7 @@ object Panels {
         }
     }
 
-    /** One line inside a box: one full-width panel, or up to two half-width ones side by side. */
+    /** One line inside a box: panels side by side whose widths come to a whole line or less. */
     data class Line(val keys: List<String>)
 
     /** One rounded box on the card and the lines in it. [grow]: it takes the spare height when the card runs its page. */
@@ -85,7 +100,8 @@ object Panels {
 
     /**
      * The panels [on], in order, put into boxes and lines. A panel joins the box before it when it says so (Search,
-     * Camera and Settings is always a bar of its own); two half-width panels next to each other in a box share a line.
+     * Camera and Settings is always a bar of its own); panels next to each other in a box share a line while their widths
+     * (quarters) come to four or less.
      */
     fun boxes(on: List<String>, look: (String) -> PanelLook): List<Box> {
         val groups = ArrayList<MutableList<String>>()
@@ -95,32 +111,40 @@ object Panels {
         }
         return groups.map { g ->
             val lines = ArrayList<Line>()
-            var i = 0
-            while (i < g.size) {
-                val a = g[i]
-                val b = g.getOrNull(i + 1)
-                if (look(a).half && b != null && look(b).half) { lines += Line(listOf(a, b)); i += 2 } else { lines += Line(listOf(a)); i++ }
+            var line = ArrayList<String>()
+            var used = 0
+            for (k in g) {
+                val w = look(k).width
+                if (line.isNotEmpty() && used + w > 4) { lines += Line(line); line = ArrayList(); used = 0 }
+                line += k
+                used += w
             }
+            if (line.isNotEmpty()) lines += Line(line)
             Box(lines, g.any { look(it).grow })
         }
     }
 }
 
 /**
- * How one panel is drawn: half the width (beside another half) or the full width; taking the spare height when the card
- * runs its page; its size ([Panels.SIZES], 1 = normal); and whether it shares a box with the panel before it.
+ * How one panel is drawn: its [width] in quarters of a line (the panels in a line share it in that proportion, so one on
+ * its own fills it); taking the spare height when the card runs its page; its [size] (1 = normal; everything in it
+ * scales); whether it shares a box with the panel before it; and its own [height] in dp (0: as tall as it needs; never
+ * less than it needs, so nothing is cut).
  */
-data class PanelLook(val half: Boolean = false, val grow: Boolean = false, val size: Float = 1f, val joined: Boolean = false) {
-    fun toJson(): JSONObject = JSONObject().put("h", half).put("g", grow).put("s", size.toDouble()).put("j", joined)
+data class PanelLook(val width: Int = 4, val grow: Boolean = false, val size: Float = 1f, val joined: Boolean = false, val height: Int = 0) {
+    fun toJson(): JSONObject = JSONObject().put("w", width).put("g", grow).put("s", size.toDouble()).put("j", joined).put("ht", height)
 
     companion object {
         fun fromJson(o: JSONObject?, key: String): PanelLook {
             val d = Panels.standard(key)
             if (o == null) return d
             return PanelLook(
-                o.optBoolean("h", d.half), o.optBoolean("g", d.grow),
-                o.optDouble("s", d.size.toDouble()).toFloat().let { s -> Panels.SIZES.minByOrNull { kotlin.math.abs(it - s) } ?: 1f },
+                // Saved before quarters: "h" was half width.
+                if (o.has("w")) o.optInt("w", d.width).coerceIn(1, 4) else if (o.has("h")) (if (o.optBoolean("h")) 2 else 4) else d.width,
+                o.optBoolean("g", d.grow),
+                Panels.sized(o.optDouble("s", d.size.toDouble()).toFloat()),
                 o.optBoolean("j", d.joined),
+                o.optInt("ht", 0).let { if (it <= 0) 0 else it.coerceAtLeast(Panels.MIN_HEIGHT) },
             )
         }
     }

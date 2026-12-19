@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The home screen (v44, 19 December 2026: holding a panel opens that panel's menu; the first page keeps no row for the
+ * The home screen (v45, 19 December 2026: holding a panel sizes it by hand on the card; v44, 19 December 2026: holding a panel opens that panel's menu; the first page keeps no row for the
  * search bar while the card runs it, Search panel on or off, so the card can't be pushed to page 2; the page the card leaves
  * when it goes back to page 1 goes if it is empty; v43, 19 December 2026: Search in the card goes with its own panel; v42, 18 December 2026: a folder in the card's rows is outlined when it would take the app; v41, 18 December 2026: no landing mark in the card's rows while they make room; v40, 16 December 2026, 23:19: an icon being dragged stays alive when its row slides away under it; the dock's
  * second row opens only for a drag going down to it, so nothing jumps up under the finger; pages don't
@@ -974,9 +974,18 @@ object Home {
                     holdModifier = Modifier.holdAndDrag(
                         key = "card" + slot.widgetId,
                         onTap = {},
-                        // Held on a panel: that panel's own menu (Kevin, 19 December 2026); elsewhere, the card's.
-                        onHold = { Nav.sheet = KueCard.pressedPanel?.let { Sheet.PanelMenu(it) } ?: Sheet.WidgetMenu(slot.widgetId) },
-                        onDragStart = if (Phone.layoutLocked) null else { at -> Drags.startWidget(slot.widgetId, at) },
+                        // Held on a panel: that panel is sized by hand on the card (Kevin, 19 December 2026: "resized etc from
+                        // press and hold ... can't really see a need for the pop up menu"); elsewhere, the card's menu. While
+                        // a panel is being sized the card doesn't move.
+                        onHold = {
+                            val p = KueCard.pressedPanel
+                            when {
+                                p != null -> KueCard.editing = p
+                                KueCard.editing != null -> KueCard.editing = null
+                                else -> Nav.sheet = Sheet.WidgetMenu(slot.widgetId)
+                            }
+                        },
+                        onDragStart = if (Phone.layoutLocked || KueCard.editing != null) null else { at -> Drags.startWidget(slot.widgetId, at) },
                         onDrag = { Drags.moveWidget(it) },
                         onDrop = { Drags.dropWidget() },
                     ),

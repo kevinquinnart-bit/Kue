@@ -67,6 +67,11 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
@@ -87,7 +92,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * The Kue card (v70, 19 December 2026: hold a panel for its own menu; panels that don't fit scroll, never cut, and the
+ * The Kue card (v71, 19 December 2026: hold a panel to size it by hand: handles for width and height, pinch for size, drag
+ * to move, ✕ to take off; widths in quarters of a line; v70, 19 December 2026: hold a panel for its own menu; panels that don't fit scroll, never cut, and the
  * growing one takes only the spare room; v69, 19 December 2026: each panel its own piece, in the order, box, width, height and size chosen in
  * Settings › Kue card › Panels, the card as it was to start; v68, 19 December 2026: each health reading opens the data behind it, in KueHealth when it is on the phone;
  * v67, 18 December 2026, 15:51: an app held on the middle of a folder in the rows goes in it; v66, 18 December
@@ -718,23 +724,205 @@ object KueCard {
         ) { content() }
     }
 
+    // ---- Sizing a panel by hand ---------------------------------------------------------------------------------------
+
+    /**
+     * The panel being sized by hand on the card, or null (Kevin, 19 December 2026: "the individual boxes should be able to
+     * be resized etc from press and hold, pinch in corners etc"). Held, a panel gets a yellow outline: its right edge,
+     * bottom edge and corner drag its width (in quarters of the line) and height; a pinch sizes everything in it; dragged
+     * up or down it moves past the others; its ✕ takes it off, its cog opens its settings, its tick (or Back, or a tap
+     * elsewhere on the card) finishes.
+     */
+    var editing by mutableStateOf<String?>(null)
+
+    /** While a handle or pinch is moving: the width, height and size shown, kept when the finger lifts. */
+    private var liveWidth by mutableStateOf<Int?>(null)
+    private var liveHeight by mutableStateOf<Int?>(null)
+    private var liveSize by mutableStateOf<Float?>(null)
+
+    /** How far the panel being sized has been dragged up or down, in pixels. */
+    private var liveMove by mutableFloatStateOf(0f)
+
+    /** The panel being sized, its size on screen in pixels. */
+    private var editPx = androidx.compose.ui.unit.IntSize.Zero
+
+    /** How panel [k] is drawn now: as saved, or as a handle or pinch has it while it moves. */
+    private fun lookNow(l: Layout, k: String): PanelLook {
+        var p = l.look(k)
+        if (k == editing) {
+            liveWidth?.let { p = p.copy(width = it) }
+            liveHeight?.let { p = p.copy(height = it) }
+            liveSize?.let { p = p.copy(size = it) }
+        }
+        return p
+    }
+
+    /** Where the handles and buttons sit, so a drag that starts there is theirs and not the panel's. */
+    private val HANDLE = 30.dp
+    private val TOP_BAND = 34.dp
+
+    /**
+     * The panel being sized: one finger drags it up or down past the others; two pinch it bigger or smaller. Taken
+     * before what the panel shows, so nothing in it opens while it is being sized.
+     */
+    private fun Modifier.editGestures(k: String): Modifier = pointerInput(k) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            val w = size.width
+            val h = size.height
+            // The handles at the right and bottom and the buttons along the top are theirs.
+            if (down.position.x > w - HANDLE.toPx() || down.position.y > h - HANDLE.toPx() || down.position.y < TOP_BAND.toPx()) return@awaitEachGesture
+            down.consume()
+            val base = Store.layout.look(k).size
+            var zoom = 1f
+            var dy = 0f
+            var pinched = false
+            while (true) {
+                val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (ev.changes.count { it.pressed } >= 2) {
+                    pinched = true
+                    zoom *= ev.calculateZoom()
+                    liveSize = Panels.sized(base * zoom)
+                } else if (!pinched) {
+                    dy += ev.calculatePan().y
+                    liveMove = dy
+                }
+                ev.changes.forEach { it.consume() }
+                if (ev.changes.none { it.pressed }) break
+            }
+            // Each step past about half its height moves it one place.
+            val step = maxOf(64.dp.toPx(), h * 0.55f)
+            val moves = if (pinched) 0 else Math.round(dy / step)
+            val sizeNow = liveSize
+            liveMove = 0f
+            if (sizeNow != null || moves != 0) Store.update { l ->
+                var m = l
+                if (sizeNow != null) m = m.withLook(k) { it.copy(size = sizeNow) }
+                repeat(kotlin.math.abs(moves)) { m = m.movePanel(k, if (moves > 0) 1 else -1) }
+                m
+            }
+            liveSize = null
+        }
+    }
+
+    /**
+     * A handle on the panel being sized: [across] drags its width in quarters of the line, [down] its height. Saved when
+     * the finger lifts.
+     */
+    @Composable
+    private fun androidx.compose.foundation.layout.BoxScope.Handle(k: String, align: Alignment, across: Boolean, down: Boolean, label: String) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val quarter = with(density) { ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 40) / 4f).dp.toPx() }
+        Box(
+            Modifier.align(align).size(HANDLE).semantics { contentDescription = label }.pointerInput(k, across, down) {
+                var dx = 0f
+                var dyy = 0f
+                var w0 = 4
+                var h0 = 0f
+                detectDragGestures(
+                    onDragStart = {
+                        dx = 0f; dyy = 0f
+                        val l = Store.layout.look(k)
+                        w0 = l.width
+                        h0 = maxOf(l.height.toFloat(), editPx.height / density.density)
+                    },
+                    onDragEnd = {
+                        val w = liveWidth
+                        val ht = liveHeight
+                        if (w != null || ht != null) Store.update { l -> l.withLook(k) { it.copy(width = w ?: it.width, height = ht ?: it.height) } }
+                        liveWidth = null; liveHeight = null
+                    },
+                    onDragCancel = { liveWidth = null; liveHeight = null },
+                ) { change, amount ->
+                    change.consume()
+                    dx += amount.x; dyy += amount.y
+                    if (across) liveWidth = (w0 + Math.round(dx / quarter)).coerceIn(1, 4)
+                    if (down) liveHeight = Math.round(h0 + dyy / density.density).coerceAtLeast(Panels.MIN_HEIGHT)
+                }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(14.dp).clip(androidx.compose.foundation.shape.CircleShape).background(K.Accent).border(2.dp, K.Panel, androidx.compose.foundation.shape.CircleShape))
+        }
+    }
+
+    /** A small round button along the top of the panel being sized. */
+    @Composable
+    private fun androidx.compose.foundation.layout.BoxScope.EditButton(align: Alignment, path: String, label: String, onTap: () -> Unit) {
+        Box(
+            Modifier.align(align).size(TOP_BAND).cardTap(label) { onTap() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(K.Accent), contentAlignment = Alignment.Center) {
+                KueSettings.Icon(path, 16.dp, K.Dark, 2.4f)
+            }
+        }
+    }
+
+    /** The outline, handles and buttons over the panel being sized, and what it is now set to. */
+    @Composable
+    private fun androidx.compose.foundation.layout.BoxScope.EditMarks(k: String) {
+        val p = lookNow(Store.layout, k)
+        Box(Modifier.matchParentSize().border(2.dp, K.Accent, RoundedCornerShape(10.dp)))
+        EditButton(Alignment.TopStart, KueSettings.Icons.GEAR, Panels.name(k) + " settings") { editing = null; Nav.sheet = Sheet.CardPanels(k) }
+        EditButton(Alignment.TopCenter, KueSettings.Icons.TICK, "Done") { editing = null }
+        EditButton(Alignment.TopEnd, KueSettings.Icons.CROSS, "Take " + Panels.name(k) + " off") {
+            editing = null
+            Store.update { it.withPanel(k, false) }
+            Ui.say(Panels.name(k) + " is off. Settings › Kue card › Panels puts it back")
+        }
+        Handle(k, Alignment.CenterEnd, across = true, down = false, label = "Width")
+        Handle(k, Alignment.BottomCenter, across = false, down = true, label = "Height")
+        Handle(k, Alignment.BottomEnd, across = true, down = true, label = "Width and height")
+        // What it is set to, while a handle or pinch moves.
+        if (liveWidth != null || liveHeight != null || liveSize != null) Text(
+            Panels.WIDTH_NAMES[p.width - 1] + (if (p.height > 0) " · " + p.height + " high" else "") + " · " + Math.round(p.size * 100) + "%",
+            color = K.Dark, fontSize = 12.sp, fontFamily = K.Poppins, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false,
+            modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(8.dp)).background(K.Accent).padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+
+    /**
+     * One panel in its line: marked for a hold, drawn at its size, and, while it is being sized, outlined with its handles
+     * and following the finger up or down.
+     */
+    @Composable
+    private fun Cell(k: String, modifier: Modifier, content: @Composable () -> Unit) {
+        val here = editing == k
+        Box(
+            modifier.panelPress(k)
+                .then(if (here) Modifier.zIndex(1f).graphicsLayer { translationY = liveMove }.onSizeChanged { editPx = it }.editGestures(k) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.then(if (here) Modifier.padding(top = 4.dp) else Modifier), contentAlignment = Alignment.Center) {
+                Sized(lookNow(Store.layout, k).size) { content() }
+            }
+            if (here) EditMarks(k)
+        }
+    }
+
     /**
      * The card's panels as chosen ([Panels.boxes]): each box rounded with a Kue-blue edge, a level line between the lines
-     * in it and an upright line between two panels side by side. The first box with a growing panel takes the spare height
-     * when the card runs its page ([growMin]), never less than it needs. Search, Camera and Settings is a bar, not a box.
+     * in it and an upright line between panels side by side, which share their line by their widths. A line is at least as
+     * tall as the tallest height set in it. The first box with a growing panel takes the spare height when the card runs
+     * its page ([growMin]), never less than it needs. Search, Camera and Settings is a bar, not a box.
      */
     @Composable
     private fun androidx.compose.foundation.layout.ColumnScope.PanelBoxes(
         fill: Boolean, growMin: androidx.compose.ui.unit.Dp?, onGrowH: (Int) -> Unit, now: Date, minute: Int, steps: Int?, health: Map<String, String?>, healthOk: Boolean, coming: List<Feed.Found>, context: Context,
     ) {
         val layout = Store.layout
+        // Finished whenever KuePhone is come back to, or with Back.
+        LaunchedEffect(Nav.resumes) { editing = null }
+        androidx.activity.compose.BackHandler(enabled = editing != null) { editing = null }
         // The width inside a box: the screen less the card's sides and the box's own.
         val inner = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16f - 24f
+        // Laid out as saved, so a line doesn't change under a moving handle; widths, heights and sizes show as they move.
         val all = Panels.boxes(layout.panels) { layout.look(it) }
         val grower = all.indexOfFirst { it.grow }
         for ((n, box) in all.withIndex()) {
             if (box.keys == listOf(Panels.TOOLS)) {
-                if (fill && Home.searchInCard) Box(Modifier.panelPress(Panels.TOOLS)) { Sized(layout.look(Panels.TOOLS).size) { Tools(context) } }
+                if (fill && Home.searchInCard) Cell(Panels.TOOLS, Modifier.fillMaxWidth()) { Tools(context) }
                 continue
             }
             Panel(
@@ -743,25 +931,23 @@ object KueCard {
                 Column(Modifier.fillMaxWidth()) {
                     box.lines.forEachIndexed { i, line ->
                         if (i > 0) { Spacer(Modifier.height(7.dp)); Across(); Spacer(Modifier.height(7.dp)) }
+                        val looks = line.keys.map { lookNow(layout, it) }
+                        val tall = looks.maxOf { it.height }
+                        val lineMod = Modifier.fillMaxWidth().then(if (tall > 0) Modifier.heightIn(min = tall.dp) else Modifier)
                         val one = line.keys.singleOrNull()
                         if (one != null) {
-                            val s = layout.look(one).size
-                            Box(Modifier.fillMaxWidth().panelPress(one), contentAlignment = Alignment.Center) {
-                                Sized(s) { Body(one, inner / s, false, now, minute, steps, health, healthOk, coming, context) }
-                            }
-                        } else Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                            val s = looks[0].size
+                            Cell(one, lineMod) { Body(one, inner / s, false, now, minute, steps, health, healthOk, coming, context) }
+                        } else Row(lineMod.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                            val total = looks.sumOf { it.width }.toFloat()
+                            val free = inner - 13f * (line.keys.size - 1)
                             line.keys.forEachIndexed { j, k ->
                                 if (j > 0) Upright(Modifier.padding(horizontal = 6.dp))
-                                val s = layout.look(k).size
-                                val other = line.keys[1 - j]
-                                // Health keeps its set width beside another panel, as beside the time it always has; two
-                                // others share the line evenly.
-                                val otherW = if (other == Panels.HEALTH) healthWidth(layout.look(other).size) else (inner - 13f) / 2f
-                                val room = (inner - 13f - otherW) / s
-                                Box(
-                                    (if (k == Panels.HEALTH) Modifier.width(healthWidth(s).dp) else Modifier.weight(1f)).panelPress(k),
-                                    contentAlignment = Alignment.Center,
-                                ) { Sized(s) { Body(k, room, true, now, minute, steps, health, healthOk, coming, context) } }
+                                val s = looks[j].size
+                                val room = free * looks[j].width / total / s
+                                Cell(k, Modifier.weight(looks[j].width.toFloat()).fillMaxHeight()) {
+                                    Body(k, room, true, now, minute, steps, health, healthOk, coming, context)
+                                }
                             }
                         }
                     }
@@ -769,9 +955,6 @@ object KueCard {
             }
         }
     }
-
-    /** The health panel's width beside another at size [s]: the square, or the steps alone when no readings are picked. */
-    private fun healthWidth(s: Float): Float = (if (Health.chosen.isEmpty()) SIDE.value else HEALTH_W.value) * s
 
     /** What panel [key] shows. [room]: the width it has, in its own sized dp; [beside]: it shares its line. */
     @Composable
@@ -956,8 +1139,19 @@ object KueCard {
                 val growMin = if (runs && view != androidx.compose.ui.unit.Constraints.Infinity) with(density) { (view - (panelsH - growH)).coerceAtLeast(0).toDp() } else null
                 Column(
                     Modifier.pointerInput(Unit) {
-                        // A new touch: no panel under it until one says so.
-                        awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); pressedPanel = null }
+                        awaitEachGesture {
+                            // A new touch: no panel under it until one says so.
+                            awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            pressedPanel = null
+                            val sizing = editing ?: return@awaitEachGesture
+                            // While a panel is being sized, a touch anywhere else on the card only finishes the sizing.
+                            while (true) {
+                                val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                if (pressedPanel == sizing) break
+                                ev.changes.forEach { it.consume() }
+                                if (ev.changes.none { it.pressed }) { editing = null; break }
+                            }
+                        }
                     }.then(holdModifier).fillMaxWidth()
                         // Measured inside the scroll: the panels' whole height, not the part in view.
                         .then(if (runs) Modifier.verticalScroll(topScroll).onSizeChanged { panelsH = it.height } else Modifier)
