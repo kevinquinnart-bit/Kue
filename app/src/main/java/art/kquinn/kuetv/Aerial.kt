@@ -264,7 +264,7 @@ object AerialLists {
      * country setting. Where it is comes first (Kevin, 29 November 2026: the list must fit each TV): a TV set to
      * the UK but plugged into an aerial in Ireland gets Ireland's list.
      */
-    private fun country(context: Context): String {
+    internal fun country(context: Context): String {
         val p = prefs(context)
         val now = Weather.country?.uppercase()?.takeIf { it.isNotBlank() }
         if (now != null) {

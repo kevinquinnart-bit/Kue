@@ -4690,8 +4690,7 @@ private fun Pane.EpisodePage(
         item(key = "actions") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
                 items(places, key = { "place:" + it.first }) { (label, open) ->
-                    val where = label.substringBefore(" · not on")
-                    KindChip(if (where == "The catalogues") "Play from the catalogues" else if (where.startsWith("Your provider")) where.replace(" · ", ": ") else "Watch on $where", false, open)
+                    KindChip(if (label == "The catalogues") "Play from the catalogues" else if (label.startsWith("Your provider")) label.replace(" · ", ": ") else "Watch on $label", false, open)
                 }
                 item(key = "cast") { KindChip("Cast", false) { castAsked = true } }
                 // Only with more than one season: it orders the seasons, so with one it changed nothing to see.
@@ -5126,7 +5125,8 @@ private fun Pane.SearchPane(
                 streaming.orEmpty().forEach { o ->
                     val h = hit(if (o.show) showHits else filmHits, o.title, o.year, InfoCard(o.title, o.poster, About(year = o.year)))
                     val service = StreamingSearch.serviceBase(o.service)
-                    if (h.places.none { it.first.startsWith(service) }) h.places += (service + if (o.pkg != null) "" else " · not on this TV, OK finds it") to { StreamingSearch.open(context, o) }
+                    // Each app says whether it is on this device (Kevin, 20 December 2026: "Should say installed or not installed").
+                    if (h.places.none { it.first.startsWith(service) }) h.places += (service + if (o.pkg != null) " (installed)" else " (not installed)") to { StreamingSearch.open(context, o) }
                 }
                 // Where Go puts the remote: the first row shown.
                 val firstBlock = when {
@@ -5336,34 +5336,35 @@ private fun Pane.TvAppsPane() {
         value = withContext(Dispatchers.IO) { TvAppsOnDevice.find(context.applicationContext) }
     }
     Column(fill()) {
-        Heading("TV apps · these play in their own apps")
+        val here = remember(Weather.country) { TvAppList.countryOf(AerialLists.country(context)) }
+        Heading("TV apps · these play in their own apps" + (here?.let { " · in your country ($it) first" } ?: ""))
         val apps = found
         if (apps == null) {
             Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentInk) }
             return@Column
         }
-        // The players on this TV first, then the UK's, Ireland's and this TV's own country's, then every other country's.
-        val tvCountry = remember { TvAppList.countryOf(runCatching { context.resources.configuration.locales[0].country }.getOrDefault("")) }
-        val order = remember(apps) {
-            TvAppList.all.indices.sortedBy { i ->
-                val c = TvAppList.all[i].country
-                when {
-                    apps.getOrNull(i) != null -> 0
-                    c == TvAppList.UK || c == TvAppList.IRELAND || c == TvAppList.STREAMING || c == tvCountry -> 1
+        // In the order of where this device is (Kevin, 20 December 2026: "The app order should be down to your location"):
+        // its country's players, then the streaming services, then every other country's; in each, those installed first.
+        // Where it is: its rough location (as for the weather), else where it was last found, else its country setting.
+        val order = remember(apps, here) {
+            TvAppList.all.indices.sortedWith(compareBy({ i ->
+                when (val c = TvAppList.all[i].country) {
+                    here -> 0
+                    TvAppList.STREAMING -> 1
                     else -> 2 + TvAppList.countries.indexOf(c)
                 }
-            }
+            }, { i -> if (apps.getOrNull(i) != null) 0 else 1 }))
         }
         LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
             items(order, key = { TvAppList.all[it].title }) { i ->
                 val app = TvAppList.all[i]
-                val here = apps.getOrNull(i)
+                val installed = apps.getOrNull(i)
                 TvAppRow(
                     title = app.title,
-                    line = if (here != null) "Installed. OK opens it." else "Not installed (" + app.country + "). OK finds it in the app store.",
-                    icon = here?.icon,
+                    line = (if (installed != null) "Installed · OK opens it" else "Not installed · OK finds it in the app store") + if (app.country == here) "" else " · " + app.country,
+                    icon = installed?.icon,
                     onClick = {
-                        val opened = if (here != null) TvAppsOnDevice.open(context, here.packageName) else { HomeGuard.pause(); TvAppsOnDevice.openStore(context, app) }
+                        val opened = if (installed != null) TvAppsOnDevice.open(context, installed.packageName) else { HomeGuard.pause(); TvAppsOnDevice.openStore(context, app) }
                         if (!opened) kueToast(context, "Couldn't open the app or the app store.")
                     },
                 )
@@ -9500,8 +9501,7 @@ private fun FilmPage(
         item(key = "actions") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
                 items(places, key = { "place:" + it.first }) { (label, open) ->
-                    val where = label.substringBefore(" · not on")
-                    KindChip(if (where == "The catalogues") "Play from the catalogues" else if (where.startsWith("Your provider")) where.replace(" · ", ": ") else "Watch on $where", false, open)
+                    KindChip(if (label == "The catalogues") "Play from the catalogues" else if (label.startsWith("Your provider")) label.replace(" · ", ": ") else "Watch on $label", false, open)
                 }
                 item(key = "cast") { KindChip("Cast and director", false, onPeople) }
                 if (film.url.isNotBlank() && !film.id.startsWith(Catalogue.PREFIX)) {
