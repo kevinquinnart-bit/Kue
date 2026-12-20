@@ -51,3 +51,20 @@ class FilmFactsTest {
         assertEquals("2000", FilmFacts.day("2000-00-00T00:00:00Z")?.second)
     }
 }
+
+/** Review scores, one from each site (Kevin, 20 December 2026: "Add the ratings etc to that page too"). */
+class FilmReviewsTest {
+    @Test fun oneScoreFromEachSite() {
+        val rows = listOf(
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"type"},"v":{"value":"http://www.wikidata.org/entity/Q11424"}}""",
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"rate"},"v":{"value":"Rotten Tomatoes|||85%"}}""",
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"rate"},"v":{"value":"Rotten Tomatoes|||7.2/10"}}""",
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"rate"},"v":{"value":"Metacritic|||70/100"}}""",
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"cert"},"v":{"value":"12A"}}""",
+        )
+        val facts = FilmFacts.pick("{\"results\":{\"bindings\":[" + rows.joinToString(",") + "]}}", 0)
+        assertEquals("Reviews", facts[0].label)
+        assertEquals("Rotten Tomatoes 85% · Metacritic 70/100", facts[0].value)
+        assertEquals("Certificate", facts[1].label)
+    }
+}

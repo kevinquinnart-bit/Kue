@@ -1831,6 +1831,8 @@ private class BrowseState(saved: Map<String, String> = emptyMap()) {
     var searchSort by mutableStateOf(SORT_BEST)
     /** Cam copies (filmed in a cinema) shown in Search: left out unless asked for (Kevin, 20 December 2026). */
     var searchCam by mutableStateOf(false)
+    /** The other places a film opened from Search can be watched (a streaming app, the catalogues), by the film's id. */
+    var filmPlaces: Pair<String, List<Pair<String, () -> Unit>>>? = null
 
     /** Someone in films, open on their own sheet (from Search, a film's cast, or favourite people). */
     var personSheet by mutableStateOf<Credits.Person?>(null)
@@ -2697,7 +2699,8 @@ private fun MainScreen(
                         alike = alike,
                         onPlay = playIt,
                         onFavourite = { favourites.toggle(Favourites.key(openFilm, login)) },
-                        onMore = { menuFilm = openFilm },
+                        onPeople = { peopleOf = openFilm },
+                        places = state.filmPlaces?.takeIf { it.first == openFilm.id }?.second.orEmpty(),
                         onOpen = { other -> state.openFilmCat = null; state.openFilm = other },
                         modifier = fill(),
                     ) }
@@ -5196,7 +5199,21 @@ private fun Pane.SearchPane(
                         ).filter { it.isNotBlank() }.joinToString("\n")
                         FocusRow(
                             (if (h.favourite) "★ " else "") + h.title + if (h.year.isBlank()) "" else " (" + h.year + ")",
-                            { if (h.places.size == 1) h.places[0].second() else menu = h.title to (h.places.toList() + listOfNotNull(h.details?.let { "Details, cast and director" to it })) },
+                            {
+                                val details = h.details
+                                if (heading == "Movies" && details != null) {
+                                    // The film's own page first, with everything about it; Play there looks for the streams
+                                    // (Kevin, 20 December 2026: "The film splash screen should come up before the search for
+                                    // stream"). The other places it can be watched go on the page.
+                                    details()
+                                    val id = state.openFilm?.id
+                                    if (id != null) {
+                                        val playsHere = if (id.startsWith(Catalogue.PREFIX)) "The catalogues" else "Your provider"
+                                        state.filmPlaces = id to h.places.filter { it.first != playsHere }
+                                    }
+                                } else if (h.places.size == 1) h.places[0].second()
+                                else menu = h.title to (h.places.toList() + listOfNotNull(details?.let { "Details, cast and director" to it }))
+                            },
                             (if (resumeHere != null && resumeHere == state.resumeKey) Modifier.focusRequester(resume) else Modifier)
                                 .then(if (i == 0 && firstBlock == heading) Modifier.focusRequester(firstResult) else Modifier),
                             onFocus = { state.searchInfo = InfoCard(h.title, h.info.poster, h.info.about, h.info.catalogue, if (heading == "Movies") "movie" else "series", h.places.map { it.first }) },
@@ -9404,12 +9421,16 @@ private fun FilmPage(
     alike: List<Film>,
     onPlay: () -> Unit,
     onFavourite: () -> Unit,
-    onMore: () -> Unit,
+    /** Opens who is in it and who directed it. */
+    onPeople: () -> Unit,
+    /** Other places it can be watched, when opened from Search: a streaming app, the catalogues. */
+    places: List<Pair<String, () -> Unit>>,
     onOpen: (Film) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
     BackHandler { closeFilmPage(state) }
+    val watched = remember(Watched.changes, film.url) { film.url.isNotBlank() && Watched.isWatched(context, film.url) }
     val told by produceState(about, film.id) {
         if (value != null || account == null || film.id.startsWith(Catalogue.PREFIX)) return@produceState
         value = withContext(Dispatchers.IO) { runCatching { Provider.filmAbout(account, film.id) }.getOrDefault(About()) }.also { state.filmAbout[film.id] = it }
@@ -9443,14 +9464,38 @@ private fun FilmPage(
             val trailer = told?.trailer
             if (!trailer.isNullOrBlank()) HeroButton(KueSettings.Icons.VIDEO, "Trailer", { if (!openTrailer(context, trailer)) kueToast(context, "Nothing on this device can play YouTube trailers.") })
             HeroButton(KueSettings.Icons.STAR, null, onFavourite, filled = favourite)
-            HeroButton(KueSettings.Icons.MORE, null, onMore, filled = true)
         },
     ) {
+        // Everything that was under "more", on the page itself (Kevin, 20 December 2026: "no need for a more button").
+        item(key = "actions") {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
+                items(places, key = { "place:" + it.first }) { (label, open) ->
+                    val where = label.substringBefore(" · not on")
+                    KindChip(if (where == "The catalogues") "Play from the catalogues" else if (where.startsWith("Your provider")) where.replace(" · ", ": ") else "Watch on $where", false, open)
+                }
+                item(key = "cast") { KindChip("Cast and director", false, onPeople) }
+                if (film.url.isNotBlank() && !film.id.startsWith(Catalogue.PREFIX)) {
+                    item(key = "watched") { KindChip(if (watched) "Mark as not watched" else "✓ Mark as watched", false) { Watched.set(context, film.url, !watched) } }
+                    item(key = "download") {
+                        KindChip("⬇ Download", false) {
+                            kueToast(context, Downloads.start(context, film.name, film.url) ?: ("Downloading " + film.name + ". It will be in Recordings, and carries on with the app closed."))
+                        }
+                    }
+                    item(key = "elsewhere") {
+                        KindChip("Another player", false) {
+                            if (!openElsewhere(context, film.url, film.name)) kueToast(context, "There is no other video player on this device. VLC or MX Player can be installed from the app store.")
+                        }
+                    }
+                }
+            }
+        }
         if (alike.isNotEmpty()) item(key = "alike") {
             AlikeRow(alike.map { Triple(it.name, it.poster, it.rating) }) { i -> onOpen(alike[i]) }
         }
-        // Wikipedia's facts for the film, under it (Kevin, 20 December 2026).
-        if (facts.isNotEmpty()) item(key = "facts") { FactsBox(facts) }
+        // Wikipedia's facts for the film, under it (Kevin, 20 December 2026), with its rating out of 10 first.
+        val score = if (film.rating > 0f) film.rating else ratingOf(told?.rating.orEmpty())
+        val shownFacts = (if (score > 0f) listOf(FilmFacts.Fact("Rating", String.format(java.util.Locale.UK, "%.1f", score).removeSuffix(".0") + " / 10")) else emptyList()) + facts
+        if (facts.isNotEmpty()) item(key = "facts") { FactsBox(shownFacts) }
     }
 }
 

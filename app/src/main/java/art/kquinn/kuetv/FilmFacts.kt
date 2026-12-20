@@ -22,6 +22,7 @@ object FilmFacts {
 
     /** In the order Wikipedia's box has them: each kind of fact, what it is called, and how many names at most. */
     private val order = listOf(
+        Triple("rate", "Reviews", 4), Triple("cert", "Certificate", 2),
         Triple("dir", "Directed by", 4), Triple("wri", "Written by", 6), Triple("pro", "Produced by", 8),
         Triple("cast", "Starring", 10), Triple("mus", "Music by", 3), Triple("cam", "Cinematography", 3),
         Triple("edi", "Edited by", 3), Triple("com", "Production companies", 6), Triple("dis", "Distributed by", 4),
@@ -65,7 +66,7 @@ object FilmFacts {
           $which
           {
             VALUES (?p ?k) { (wdt:P57 "dir") (wdt:P58 "wri") (wdt:P162 "pro") (wdt:P86 "mus") (wdt:P344 "cam") (wdt:P1040 "edi")
-                             (wdt:P272 "com") (wdt:P750 "dis") (wdt:P495 "cou") (wdt:P364 "lan") }
+                             (wdt:P272 "com") (wdt:P750 "dis") (wdt:P495 "cou") (wdt:P364 "lan") (wdt:P2629 "cert") (wdt:P1657 "cert") }
             ?film ?p ?x . ?x rdfs:label ?v . FILTER(LANG(?v) = "en")
           } UNION {
             ?film p:P161 ?st . ?st ps:P161 ?x . ?x rdfs:label ?v . FILTER(LANG(?v) = "en")
@@ -78,6 +79,9 @@ object FilmFacts {
             ?film p:P2130/psv:P2130 ?q . ?q wikibase:quantityAmount ?a ; wikibase:quantityUnit ?unit . BIND(STR(?a) AS ?v) BIND("bud" AS ?k)
           } UNION {
             ?film p:P2142/psv:P2142 ?q . ?q wikibase:quantityAmount ?a ; wikibase:quantityUnit ?unit . BIND(STR(?a) AS ?v) BIND("box" AS ?k)
+          } UNION {
+            ?film p:P444 ?rs . ?rs ps:P444 ?score ; pq:P447 ?by . ?by rdfs:label ?byL . FILTER(LANG(?byL) = "en")
+            BIND(CONCAT(?byL, "|||", STR(?score)) AS ?v) BIND("rate" AS ?k)
           } UNION {
             ?film wdt:P31 ?t . BIND(STR(?t) AS ?v) BIND("type" AS ?k)
           }
@@ -114,6 +118,9 @@ object FilmFacts {
                 "rel" -> values.mapNotNull { day(it.v) }.minByOrNull { it.first }?.second
                 "len" -> values.mapNotNull { it.v.toDoubleOrNull() }.maxOrNull()?.let { minutes(it) }
                 "bud", "box" -> values.mapNotNull { v -> v.v.toDoubleOrNull()?.let { it to v.unit } }.maxByOrNull { it.first }?.let { (a, unit) -> money(a, unit) }
+                // One score from each site, as Wikipedia gives them: "Rotten Tomatoes 85%", "Metacritic 70/100".
+                "rate" -> values.map { it.v.split("|||") }.filter { it.size == 2 && it[1].isNotBlank() }
+                    .distinctBy { it[0] }.take(most).joinToString(" · ") { it[0] + " " + it[1] }
                 "cast" -> values.withIndex().sortedWith(compareBy<IndexedValue<Value>> { it.value.ord ?: Int.MAX_VALUE }.thenBy { it.index })
                     .map { it.value.v }.distinct().take(most).joinToString(", ")
                 else -> values.map { it.v }.distinct().take(most).joinToString(", ")
