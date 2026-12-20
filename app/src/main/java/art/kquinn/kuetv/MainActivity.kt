@@ -1917,7 +1917,9 @@ private fun TopBar(section: Section, focus: FocusRequester, bar: BarReach, onPic
             val pictures = listOf(Section.SEARCH, Section.SETTINGS)
             (Section.entries.filter { it !in pictures } + pictures).forEach { s ->
                 if (s == Section.SEARCH) Spacer(Modifier.width(4.dp))
-                BarItem(s, s == section, s in pictures, if (s == section) Modifier.focusRequester(focus) else Modifier, bar) { onPick(s) }
+                // Search with its name beside its picture, so it is easy to find (Kevin, 20 December 2026: "only via the
+                // small icon on top bar"); Settings stays a picture.
+                BarItem(s, s == section, s == Section.SETTINGS, if (s == section) Modifier.focusRequester(focus) else Modifier, bar) { onPick(s) }
             }
         }
         // The time and the weather, at the right of the bar.
@@ -3958,7 +3960,9 @@ private fun Pane.ChannelGuide(
             library.liveCategories.filter { it.id in used }
         }
     }
-    Categories(categories, pick.category, pick.categoryList) {
+    // The guide's own Search, above its categories as in Live TV (Kevin, 20 December 2026: a search in each section).
+    val search = (if (catchUp) "Search catch-up" else "Search the guide") to { state.query = ""; state.searchKind = "Live TV"; state.section = Section.SEARCH }
+    Categories(categories, pick.category, pick.categoryList, search = search) {
         if (it != pick.category) {
             pick.category = it
             scope.launch { pick.channelList.scrollToItem(0) }
@@ -4687,10 +4691,20 @@ private fun Pane.EpisodePage(
 /**
  * KueTV's own keyboard for Search on a TV: the letters and numbers in a block, then Space, Delete and Clear. Each key
  * types the moment OK is pressed on it; what has been typed shows above, in the box.
+ *
+ * A cursor in the box (Kevin, 20 December 2026: "insert the cursor so that instead of clearing the whole thing I could
+ * just put the James in before the surname"): Start, ◀ and ▶ move it, letters go in where it is, and Delete takes the
+ * letter before it. Words put in from elsewhere (voice, a recent search) leave it at the end.
  */
 @Composable
 private fun TvKeyboard(text: String, onText: (String) -> Unit, modifier: Modifier, firstKey: FocusRequester? = null) {
     val rows = remember { listOf("abcdef", "ghijkl", "mnopqr", "stuvwx", "yz1234", "567890") }
+    // Where the cursor is, for the words this keyboard last put in; other words have it at their end.
+    var mine by remember { mutableStateOf(text) }
+    var cursor by remember { mutableIntStateOf(text.length) }
+    val at = if (text == mine) cursor.coerceIn(0, text.length) else text.length
+    val put: (String, Int) -> Unit = { t, c -> mine = t; cursor = c; onText(t) }
+    val move: (Int) -> Unit = { c -> mine = text; cursor = c.coerceIn(0, text.length) }
     val keyCap: @Composable RowScope.(String, Float, () -> Unit) -> Unit = { label, weight, act ->
         var focused by remember { mutableStateOf(false) }
         Box(
@@ -4711,16 +4725,39 @@ private fun TvKeyboard(text: String, onText: (String) -> Unit, modifier: Modifie
             contentAlignment = Alignment.CenterStart,
         ) {
             if (text.isEmpty()) Text("Search channels, movies, series and people", color = Soft, fontSize = 16.sp, maxLines = 2)
-            else Text(text, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else {
+                // The cursor as a yellow bar; with the words too long for the box, the part around it shows.
+                val before = text.substring(0, at)
+                val after = text.substring(at)
+                val shownBefore = if (before.length > 14 && after.length < 4) "…" + before.takeLast(14) else before
+                androidx.compose.material3.Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append(shownBefore)
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Accent))
+                        append("|")
+                        pop()
+                        append(after)
+                    },
+                    color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             for (r in rows) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                for (c in r) keyCap(c.uppercase(), 1f) { onText(text + c) }
+                for (c in r) keyCap(c.uppercase(), 1f) { put(text.substring(0, at) + c + text.substring(at), at + 1) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                keyCap("Space", 2f) { if (text.isNotEmpty() && !text.endsWith(" ")) onText("$text ") }
-                keyCap("Delete", 2f) { onText(text.dropLast(1)) }
-                keyCap("Clear", 2f) { onText("") }
+                // No space at the start, and never two together.
+                keyCap("Space", 2f) {
+                    if (at > 0 && text[at - 1] != ' ' && (at == text.length || text[at] != ' ')) put(text.substring(0, at) + " " + text.substring(at), at + 1)
+                }
+                keyCap("Delete", 2f) { if (at > 0) put(text.removeRange(at - 1, at), at - 1) }
+                keyCap("Clear", 2f) { put("", 0) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                keyCap("Start", 2f) { move(0) }
+                keyCap("◀", 2f) { move(at - 1) }
+                keyCap("▶", 2f) { move(at + 1) }
             }
         }
     }
@@ -9438,6 +9475,8 @@ private fun PersonSheet(person: Credits.Person, films: List<Film>, state: Browse
         value = got.getOrNull() ?: (emptyList<Credits.Film>() to emptyList())
     }
     var failed by remember(person.id) { mutableStateOf(false) }
+    // The kind of film picked, so their serious films can be had apart from their comedies (Kevin, 20 December 2026).
+    var kind by remember(person.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(lists) {
         withFrameNanos { }
         withFrameNanos { }
@@ -9465,7 +9504,13 @@ private fun PersonSheet(person: Credits.Person, films: List<Film>, state: Browse
         when {
             l == null -> item(key = "wait") { Note("Finding " + person.name + "'s movies…") }
             failed -> item(key = "none") { Note("No movies listed for " + person.name + ", or Wikidata couldn't be reached. Try again in a minute.") }
-            else -> for ((heading, list) in listOf("Films" to l.first, "Directed" to l.second)) {
+            else -> {
+                val kinds = Credits.kindsIn((l.first + l.second).distinctBy { it.imdb }.map { it.genres })
+                if (kinds.isNotEmpty()) item(key = "kinds") { KindChips(kinds, kind) { kind = it } }
+                val acted = l.first.filter { Credits.fitsKind(it.genres, kind) }
+                val made = l.second.filter { Credits.fitsKind(it.genres, kind) }
+                if (acted.isEmpty() && made.isEmpty()) item(key = "nokind") { Note("None of " + person.name + "'s movies are listed as " + kind.orEmpty().lowercase() + ".") }
+                for ((heading, list) in listOf("Films" to acted, "Directed" to made)) {
                 if (list.isEmpty()) continue
                 item(key = "h:$heading") { Box(Modifier.padding(top = 8.dp)) { Heading(heading + " · " + list.size) } }
                 itemsIndexed(list, key = { _, c -> heading + ":" + c.imdb }) { i, c ->
@@ -9479,13 +9524,29 @@ private fun PersonSheet(person: Credits.Person, films: List<Film>, state: Browse
                             if (ours != null) openFromSheet(state, ours, null)
                             else openFromSheet(state, null, meta ?: CatItem(c.imdb, "movie", c.title, "", About(year = c.year?.toString().orEmpty())))
                         },
-                        if (heading == "Films" && i == 0 || heading == "Directed" && i == 0 && l.first.isEmpty()) Modifier.focusRequester(first) else Modifier,
+                        if (heading == "Films" && i == 0 || heading == "Directed" && i == 0 && acted.isEmpty()) Modifier.focusRequester(first) else Modifier,
                         leading = { SearchPoster(meta?.poster?.takeIf { it.isNotBlank() } ?: ours?.poster.orEmpty(), c.title, "movie") },
-                        below = listOf(if (ours != null) "In your movies" else "", plot).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "From the add-ons" },
+                        below = listOf(c.genres.take(3).joinToString(", "), if (ours != null) "In your movies" else "", plot).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "From the add-ons" },
                     )
+                }
                 }
             }
         }
+    }
+}
+
+/**
+ * The kinds of a person's films or series to pick from, in a row: All, then each kind with how many it has. OK on one
+ * shows only those; OK on All shows them all again.
+ */
+@Composable
+private fun KindChips(kinds: List<Pair<String, Int>>, picked: String?, onPick: (String?) -> Unit) {
+    androidx.compose.foundation.lazy.LazyRow(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "all") { KindChip("All", picked == null) { onPick(null) } }
+        items(kinds, key = { it.first }) { (k, n) -> KindChip("$k · $n", picked == k) { onPick(if (picked == k) null else k) } }
     }
 }
 
@@ -9555,6 +9616,8 @@ private fun SeriesPersonSheet(who: Credits.Role, show: Show, shows: List<Show>, 
             .filter { Credits.plain(it.name) != Credits.plain(show.name) }
     }
     val mine = remember(shows) { shows.groupBy { Credits.plain(it.name) } }
+    // The kind of series picked (Kevin, 20 December 2026: see a person's work by kind).
+    var kind by remember(who.personId) { mutableStateOf<String?>(null) }
     LaunchedEffect(list) { withFrameNanos { }; withFrameNanos { }; runCatching { first.requestFocus() } }
     Sheet(onClose, header = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -9571,8 +9634,12 @@ private fun SeriesPersonSheet(who: Credits.Role, show: Show, shows: List<Show>, 
             l == null -> item(key = "wait") { Note("Finding " + who.person + "'s other series…") }
             l.isEmpty() -> item(key = "none") { Note("No other series of " + who.person + "'s are listed.") }
             else -> {
-                item(key = "h") { Box(Modifier.padding(top = 8.dp)) { Heading("Series · " + l.size) } }
-                itemsIndexed(l, key = { _, s -> s.name + s.year }) { i, s ->
+                val kinds = Credits.kindsIn(l.map { it.genres })
+                if (kinds.isNotEmpty()) item(key = "kinds") { KindChips(kinds, kind) { kind = it } }
+                val shown = l.filter { Credits.fitsKind(it.genres, kind) }
+                if (shown.isEmpty()) item(key = "nokind") { Note("None of " + who.person + "'s other series are listed as " + kind.orEmpty().lowercase() + ".") }
+                else item(key = "h") { Box(Modifier.padding(top = 8.dp)) { Heading("Series · " + shown.size) } }
+                itemsIndexed(shown, key = { _, s -> s.name + s.year }) { i, s ->
                     val ours = mine[Credits.plain(s.name)]?.firstOrNull()
                     FocusRow(
                         s.name + (s.year?.let { " ($it)" } ?: ""),
@@ -9585,11 +9652,14 @@ private fun SeriesPersonSheet(who: Credits.Role, show: Show, shows: List<Show>, 
                         },
                         if (i == 0) Modifier.focusRequester(first) else Modifier,
                         leading = { SearchPoster(s.poster.replace("http://", "https://"), s.name, "series") },
-                        below = when {
-                            ours != null -> "In your series"
-                            s.imdb.startsWith("tt") -> "From the add-ons"
-                            else -> "Not in the lists KueTV can play from"
-                        },
+                        below = listOf(
+                            s.genres.take(3).joinToString(", "),
+                            when {
+                                ours != null -> "In your series"
+                                s.imdb.startsWith("tt") -> "From the add-ons"
+                                else -> "Not in the lists KueTV can play from"
+                            },
+                        ).filter { it.isNotBlank() }.joinToString(" · "),
                     )
                 }
             }
