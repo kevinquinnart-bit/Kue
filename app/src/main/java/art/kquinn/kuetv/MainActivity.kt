@@ -3150,6 +3150,15 @@ private fun MainScreen(
                                     else -> FocusRow("Sign in to Google Drive", onDriveSignIn, first(), look = Look.OTHER, below = "Your backup and recordings are kept there")
                                 }
                                 if (drive.signedIn) {
+                                    fold("Recordings in Drive") {
+                                        val keep = remember(Recordings.changes) { Recordings.keep(context) }
+                                        FocusRow(
+                                            "Keep recordings for: " + Recordings.keeps[keep],
+                                            { Recordings.keep(context, (keep + 1) % Recordings.keeps.size); Recordings.wake(context) },
+                                            look = Look.OTHER, below = "OK to change",
+                                        )
+                                        Note("Older ones are deleted for good. KueTV also keeps your Google storage under 80% full, which Gmail and Photos share, by deleting the oldest recordings first.")
+                                    }
                                     fold("Backup") {
                                         val last = remember(Backup.changes) { Backup.lastMs(context) }
                                         val how = remember(Backup.changes) { Backup.how(context) }
@@ -5258,11 +5267,12 @@ private fun Pane.RecordingsPane(
             !drive.signedIn -> Note("Google Drive isn't signed in, so recordings stay here. Sign in under Settings.")
         }
         Recordings.problem?.let { Note(it) }
+        Recordings.tidied?.let { Note(it) }
         inDrive?.exceptionOrNull()?.let { Note(it.message ?: "Couldn't list the recordings in Google Drive.") }
         if (here.isEmpty() && saved.isEmpty() && toCome.isEmpty() && inDrive != null) {
             Note(if (phone) "No recordings yet. While watching a live channel, tap the picture, then Record." else "No recordings yet. While watching a live channel, press ≡ on the remote to record it.")
         }
-        if (deleting) Note((if (phone) "Tap a recording to delete it." else "OK on a recording deletes it.") + " Ones in Google Drive go to its bin, where Google keeps them for 30 days.")
+        if (deleting) Note((if (phone) "Tap a recording to delete it." else "OK on a recording deletes it.") + " Ones in Google Drive are deleted for good, so the space is freed straight away.")
         LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
             if (here.isNotEmpty() || saved.isNotEmpty() || toCome.isNotEmpty() || links.isNotEmpty()) item(key = "deleting") {
                 FocusRow(if (deleting) "Finish deleting" else "Delete recordings", { deleting = !deleting }, look = Look.OTHER)
@@ -5293,7 +5303,7 @@ private fun Pane.RecordingsPane(
                             doneHere.forEach { it.delete() }
                             Recordings.changed()
                             if (saved.isNotEmpty()) scope.launch {
-                                val failed = withContext(Dispatchers.IO) { saved.count { r -> runCatching { drive.bin(r.id) }.isFailure } }
+                                val failed = withContext(Dispatchers.IO) { saved.count { r -> runCatching { drive.remove(r.id) }.isFailure } }
                                 tell(if (failed == 0) "All deleted." else many(failed, "recording", "recordings") + " in Google Drive couldn't be deleted. Try again in a minute.")
                                 Recordings.changed()
                             } else tell("All deleted.")
@@ -5348,7 +5358,7 @@ private fun Pane.RecordingsPane(
                     description = "",
                     onClick = {
                         if (deleting) scope.launch {
-                            val gone = withContext(Dispatchers.IO) { runCatching { drive.bin(recording.id) } }
+                            val gone = withContext(Dispatchers.IO) { runCatching { drive.remove(recording.id) } }
                             if (gone.isFailure) tell((gone.exceptionOrNull() as? DriveProblem)?.message ?: "Couldn't delete that recording.")
                             Recordings.changed()
                         } else scope.launch {

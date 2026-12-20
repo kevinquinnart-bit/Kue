@@ -37,6 +37,7 @@ class DriveTest {
     private var dropAfterPieces = Int.MAX_VALUE
     private var pieces = 0
     private val binned = ArrayList<String>()
+    private val removed = ArrayList<String>()
 
     private fun HttpExchange.answer(code: Int, body: String, headers: Map<String, String> = emptyMap()) {
         headers.forEach { (k, v) -> responseHeaders.add(k, v) }
@@ -67,7 +68,10 @@ class DriveTest {
                 else -> ex.answer(200, """{"access_token":"access-0","refresh_token":"refresh-1","expires_in":3599}""")
             }
         }
-        server.createContext("/drive/v3/about") { ex -> ex.answer(200, """{"user":{"emailAddress":"films@example.com"}}""") }
+        server.createContext("/drive/v3/about") { ex ->
+            if (ex.requestURI.rawQuery.orEmpty().contains("storageQuota")) ex.answer(200, """{"storageQuota":{"limit":"16106127360","usage":"14420000000"}}""")
+            else ex.answer(200, """{"user":{"emailAddress":"films@example.com"}}""")
+        }
         server.createContext("/drive/v3/files") { ex ->
             val signed = ex.requestHeaders.getFirst("Authorization").orEmpty().startsWith("Bearer access-")
             val q = java.net.URLDecoder.decode(ex.requestURI.rawQuery.orEmpty(), "UTF-8")
@@ -77,9 +81,14 @@ class DriveTest {
                     val wanted = String(ex.requestBody.readBytes()).contains("\"trashed\":true")
                     if (wanted && ex.requestURI.path == "/drive/v3/files/f1") { binned += "f1"; ex.answer(200, "{}") } else ex.answer(404, "{}")
                 }
+                ex.requestMethod == "DELETE" -> {
+                    val id = ex.requestURI.path.removePrefix("/drive/v3/files/")
+                    if (id == "locked") ex.answer(403, "{}") else { removed += id; ex.answer(204, "") }
+                }
                 ex.requestMethod == "POST" -> { folderMade = true; ex.answer(200, """{"id":"folder-1"}""") }
                 q.contains("mimeType = 'application/vnd.google-apps.folder'") -> ex.answer(200, if (folderMade) """{"files":[{"id":"folder-1"}]}""" else """{"files":[]}""")
-                q.contains("'folder-1' in parents") -> ex.answer(200, """{"files":[{"id":"f2","name":"BBC One 2026-11-16 21.00.00.ts","size":"2147483648"},{"id":"f1","name":"Old.ts"},{"name":"no id"}]}""")
+                q.contains("'folder-1' in parents and trashed = true") -> ex.answer(200, """{"files":[{"id":"t1","name":"Binned.ts","size":"100"},{"id":"b0","name":"KueTV backup.json"}]}""")
+                q.contains("'folder-1' in parents") -> ex.answer(200, """{"files":[{"id":"f2","name":"BBC One 2026-11-16 21.00.00.ts","size":"2147483648","createdTime":"2026-11-16T21:00:00.000Z"},{"id":"f1","name":"Old.ts"},{"name":"no id"}]}""")
                 else -> ex.answer(404, "{}")
             }
         }
@@ -220,5 +229,61 @@ class DriveTest {
         assertTrue(drive.upload(file, piece = 256))
         assertArrayEquals(file.readBytes(), received.toByteArray())
         assertEquals(1, sessions)
+    }
+
+    @Test fun tellsHowFullTheAccountIsAndWhatIsInTheBin() {
+        val drive = signIn()
+        val space = drive.space()!!
+        assertEquals(14420000000L, space.used)
+        assertEquals(16106127360L, space.limit)
+        assertEquals("the backup is never counted as a recording", listOf("t1"), drive.binned().map { it.id })
+        assertEquals(java.time.Instant.parse("2026-11-16T21:00:00Z").toEpochMilli(), drive.list()[0].createdMs)
+    }
+
+    @Test fun removingDeletesForGood() {
+        val drive = signIn()
+        drive.remove("f1")
+        assertEquals(listOf("f1"), removed)
+        assertTrue("nothing went to the bin", binned.isEmpty())
+        try { drive.remove("locked"); fail("should say it couldn't") } catch (e: DriveProblem) { assertEquals("Google Drive wouldn't delete that recording (403).", e.message) }
+    }
+
+    // ------------------------------------------------------------------------------------------ tidying up
+
+    private val gb = 1L shl 30
+    private val day = 86_400_000L
+    private val now = 100 * day
+    private val young = Drive.Saved("a", "A.ts", 1 * gb, now - 10 * day)
+    private val month = Drive.Saved("b", "B.ts", 2 * gb, now - 40 * day)
+    private val older = Drive.Saved("c", "C.ts", 3 * gb, now - 60 * day)
+    private val all = listOf(young, month, older)
+
+    @Test fun recordingsPastTheChosenAgeGoOldestFirst() {
+        val plan = Drive.plan(all, now, 30, null, 0)
+        assertEquals(listOf("c", "b"), plan.remove.map { it.id })
+        assertTrue(plan.room)
+        assertTrue("no age limit", Drive.plan(all, now, 0, null, 0).remove.isEmpty())
+    }
+
+    @Test fun theOldestGoUntilTheAccountIsUnder80PercentFull() {
+        // 13 of 15 GB is past the 12 GB line; the oldest, 3 GB, takes it to 10.
+        val plan = Drive.plan(all, now, 0, Drive.Space(13 * gb, 15 * gb), 0)
+        assertEquals(listOf("c"), plan.remove.map { it.id })
+        assertTrue(plan.room)
+        assertTrue("under the line: nothing goes", Drive.plan(all, now, 0, Drive.Space(11 * gb, 15 * gb), 0).remove.isEmpty())
+    }
+
+    @Test fun roomIsMadeForTheRecordingAboutToGoUp() {
+        // 10 GB used plus 3 GB coming is past 12 GB; the oldest goes.
+        val plan = Drive.plan(all, now, 0, Drive.Space(10 * gb, 15 * gb), 3 * gb)
+        assertEquals(listOf("c"), plan.remove.map { it.id })
+        assertTrue(plan.room)
+    }
+
+    @Test fun recordingsAreKeptWhenOtherThingsFillTheAccount() {
+        // Gmail and Photos alone are past the line: deleting the one recording wouldn't help, so it stays.
+        val plan = Drive.plan(listOf(young), now, 0, Drive.Space(14 * gb, 15 * gb), 0)
+        assertTrue(plan.remove.isEmpty())
+        assertFalse(plan.room)
     }
 }

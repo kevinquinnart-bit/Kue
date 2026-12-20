@@ -16,6 +16,10 @@ import java.util.Locale
  * A finished recording waits here until Google Drive is signed in. It is then copied to Drive and,
  * once it is safely there, removed from here. Copying only runs while nothing is playing, so it never
  * competes with the picture for the internet connection, and it carries on from where it stopped.
+ *
+ * Drive is tidied by itself (Kevin, 20 December 2026, after Google said the account was 89% full):
+ * recordings older than the chosen time are deleted for good, ones already in Drive's bin are emptied
+ * out, and the oldest go first whenever the Google account would pass 80% full.
  */
 object Recordings {
     /** Goes up whenever the recordings here or in Drive may have changed, so the screen looks again. */
@@ -29,6 +33,23 @@ object Recordings {
     /** Why copying to Drive last stopped; null when it didn't fail. */
     var problem by mutableStateOf<String?>(null)
         private set
+
+    /** What the last tidy-up of Drive did, to show on the Recordings screen; null when it did nothing yet. */
+    var tidied by mutableStateOf<String?>(null)
+        private set
+
+    /** How long recordings are kept in Drive. The last choice means no age limit: only the 80% rule. */
+    val keeps = listOf("7 days", "14 days", "30 days", "90 days", "until room is needed")
+    private val keepDays = listOf(7, 14, 30, 90, 0)
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("recordings", Context.MODE_PRIVATE)
+
+    /** Which of [keeps] is chosen; 30 days unless changed. */
+    fun keep(context: Context): Int = prefs(context).getInt("keep", 2).coerceIn(0, keeps.size - 1)
+    fun keep(context: Context, value: Int) {
+        prefs(context).edit().putInt("keep", value).apply()
+        changes++
+    }
 
     /** True while the player is open. Copying waits. */
     @Volatile var playing = false
@@ -68,6 +89,30 @@ object Recordings {
 
     fun changed() { changes++ }
 
+    private fun gb(bytes: Long): String = String.format(Locale.UK, "%.1f GB", bytes / 1_073_741_824.0)
+
+    /**
+     * Tidies Drive so [need] more bytes fit: empties KueTV's recordings out of Drive's bin, then deletes
+     * the ones [Drive.plan] picks. Returns false when there still isn't room.
+     */
+    private fun tidy(app: Context, drive: Drive, need: Long): Boolean {
+        // How full it is before anything is deleted, so Google catching up late can't count anything twice.
+        val space = drive.space()
+        val binned = drive.binned()
+        var freed = 0L
+        for (r in binned) { drive.remove(r.id); freed += r.size }
+        val plan = Drive.plan(drive.list(), System.currentTimeMillis(), keepDays[keep(app)], space?.let { Drive.Space(it.used - freed, it.limit) }, need)
+        for (r in plan.remove) { drive.remove(r.id); freed += r.size }
+        val gone = binned.size + plan.remove.size
+        if (gone > 0) {
+            val said = "Google Drive tidied: " + gone + (if (gone == 1) " old recording" else " old recordings") + " deleted, " + gb(freed) + " freed."
+            Report.note("Drive", said)
+            tidied = said
+            changes++
+        }
+        return plan.room
+    }
+
     /** Starts copying whatever is waiting, unless it is already being copied or Drive isn't signed in. */
     @Synchronized
     fun wake(context: Context) {
@@ -79,6 +124,8 @@ object Recordings {
             var held = false
             try {
                 problem = null
+                // Not while something plays: it may be a recording from Drive.
+                if (!playing) tidy(app, drive, 0)
                 while (true) {
                     val waiting = here(app).filter { it != recordingNow && it !in timedNow }
                     // A file with nothing in it is no recording.
@@ -88,6 +135,9 @@ object Recordings {
                     // There is something to copy: ask Android to keep the app going if its screens are closed.
                     if (!held) { held = true; CopyService.hold(app) }
                     if (playing) { Thread.sleep(5_000); continue }
+                    if (!tidy(app, drive, next.length())) {
+                        throw DriveProblem("Your Google storage is too full for more recordings, even with the old ones deleted. Recordings stay here until there is room.")
+                    }
                     val total = next.length().coerceAtLeast(1)
                     val done = drive.upload(next, paused = { playing }) { sent -> copying = next.name to (sent * 100 / total).toInt() }
                     copying = null

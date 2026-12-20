@@ -49,8 +49,14 @@ class Drive(
     /** The code to type on a phone, and where to type it. */
     class Code(val userCode: String, val url: String, val deviceCode: String, val intervalSec: Int, val expiresAtMs: Long)
 
-    /** A recording that is in Google Drive. */
-    class Saved(val id: String, val name: String, val size: Long)
+    /** A recording that is in Google Drive. [createdMs] is when it was put there; 0 when Google didn't say. */
+    class Saved(val id: String, val name: String, val size: Long, val createdMs: Long = 0)
+
+    /** How much of the Google account's storage is used, and how much it has, in bytes. Shared with Gmail and Photos. */
+    class Space(val used: Long, val limit: Long)
+
+    /** What tidying up Drive will delete, oldest first, and whether there is then [room] for what is about to go up. */
+    class Plan(val remove: List<Saved>, val room: Boolean)
 
     private class Answer(val code: Int, val json: JsonObject, val range: String?, val location: String?)
 
@@ -173,21 +179,53 @@ class Drive(
     /** The recordings in Google Drive, newest first. */
     fun list(): List<Saved> {
         val query = java.net.URLEncoder.encode("'" + folderId() + "' in parents and trashed = false", "UTF-8")
-        val a = send(authed("$api/drive/v3/files?q=$query&orderBy=createdTime%20desc&pageSize=200&fields=files(id,name,size)").build())
+        val a = send(authed("$api/drive/v3/files?q=$query&orderBy=createdTime%20desc&pageSize=200&fields=files(id,name,size,createdTime)").build())
         if (a.code == 404) {
             // The folder was removed in Drive. Nothing is in it; the next recording makes it again.
             keep.put("folder", null)
             return emptyList()
         }
         if (a.code != 200) throw DriveProblem("Google Drive wouldn't list the recordings (" + a.code + ").")
-        val files = a.json.get("files") as? JsonArray ?: return emptyList()
+        return rows(a.json)
+    }
+
+    /** Recordings already deleted into Drive's bin. They still use up the Google storage until they are gone for good. */
+    fun binned(): List<Saved> {
+        val query = java.net.URLEncoder.encode("'" + folderId() + "' in parents and trashed = true", "UTF-8")
+        val a = send(authed("$api/drive/v3/files?q=$query&pageSize=200&fields=files(id,name,size,createdTime)").build())
+        if (a.code == 404) {
+            keep.put("folder", null)
+            return emptyList()
+        }
+        if (a.code != 200) throw DriveProblem("Google Drive wouldn't list its bin (" + a.code + ").")
+        return rows(a.json)
+    }
+
+    private fun rows(json: JsonObject): List<Saved> {
+        val files = json.get("files") as? JsonArray ?: return emptyList()
         return files.mapNotNull { row ->
             val o = runCatching { row.asJsonObject }.getOrNull() ?: return@mapNotNull null
             val id = o.text("id").ifEmpty { return@mapNotNull null }
             // The backup is kept in the same folder; it isn't a recording.
             if (o.text("name").endsWith(".json")) return@mapNotNull null
-            Saved(id, o.text("name"), o.text("size").toLongOrNull() ?: 0)
+            val created = runCatching { java.time.Instant.parse(o.text("createdTime")).toEpochMilli() }.getOrDefault(0L)
+            Saved(id, o.text("name"), o.text("size").toLongOrNull() ?: 0, created)
         }
+    }
+
+    /** How full the Google account is; null when it has no limit. */
+    fun space(): Space? {
+        val a = send(authed("$api/drive/v3/about?fields=storageQuota(limit,usage)").build())
+        if (a.code != 200) throw DriveProblem("Google Drive wouldn't say how full it is (" + a.code + ").")
+        val quota = a.json.get("storageQuota") as? JsonObject ?: return null
+        val limit = quota.text("limit").toLongOrNull() ?: return null
+        return Space(quota.text("usage").toLongOrNull() ?: 0, limit)
+    }
+
+    /** Deletes a recording for good, bin skipped, so its space is freed straight away. One already gone is fine. */
+    fun remove(id: String) {
+        val a = send(authed("$api/drive/v3/files/$id").delete().build())
+        if (a.code != 204 && a.code != 200 && a.code != 404) throw DriveProblem("Google Drive wouldn't delete that recording (" + a.code + ").")
     }
 
     /** Puts a recording in Drive's bin, where Google keeps it for 30 days before removing it. */
@@ -325,6 +363,34 @@ class Drive(
 
     companion object {
         const val FOLDER = "KueTV recordings"
+
+        /** Recordings never take the Google account past this much full, so Gmail and Photos keep working. */
+        const val CEILING = 0.8
+
+        private const val DAY = 86_400_000L
+
+        /**
+         * What to delete from Drive. First every recording older than [keepDays] (0: no age limit). Then, if
+         * the account would still be past [ceiling] full once [need] more bytes go up, the oldest recordings
+         * until it isn't. If deleting every recording still wouldn't make room, because other things fill
+         * the account, none are deleted for space and there is no room.
+         */
+        fun plan(saved: List<Saved>, nowMs: Long, keepDays: Int, space: Space?, need: Long, ceiling: Double = CEILING): Plan {
+            val oldestFirst = saved.sortedBy { if (it.createdMs > 0) it.createdMs else Long.MAX_VALUE }
+            val tooOld = if (keepDays <= 0) emptyList() else oldestFirst.filter { it.createdMs > 0 && nowMs - it.createdMs > keepDays * DAY }
+            if (space == null) return Plan(tooOld, true)
+            val cap = (space.limit * ceiling).toLong()
+            var used = space.used - tooOld.sumOf { it.size }
+            val rest = oldestFirst - tooOld.toSet()
+            if (used - rest.sumOf { it.size } + need > cap) return Plan(tooOld, false)
+            val forSpace = ArrayList<Saved>()
+            for (r in rest) {
+                if (used + need <= cap) break
+                forSpace += r
+                used -= r.size
+            }
+            return Plan(tooOld + forSpace, true)
+        }
         private const val FOLDER_TYPE = "application/vnd.google-apps.folder"
 
         /** Google wants pieces in multiples of 256 KB. */
