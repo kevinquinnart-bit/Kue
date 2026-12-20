@@ -385,6 +385,8 @@ private fun App() {
     var editing by remember { mutableStateOf(false) }
     // What the provider last sent. The lists the screens use, [library], are these with any free channels added.
     var loaded by remember { mutableStateOf<Library?>(null) }
+    /** When the provider's lists in use were fetched from the provider (0 until they are in). */
+    var libraryAt by remember { mutableLongStateOf(0L) }
     val noProvider = remember(Choices.changes) { Choices.noProvider(context) }
     val freeLinks = remember(FreeStore.changes) { FreeStore.all(context) }
     val addOns = remember(AddOnStore.changes) { AddOnStore.all(context) }
@@ -750,6 +752,30 @@ private fun App() {
         }
         Report.note("Free channels", free.size.toString() + " channels in all, from " + freeLinks.size + " lists and the add-ons")
     }
+    // The provider's lists fetched afresh while KueTV stays open, not only when it opens: the TV keeps KueTV open for
+    // days (it is the home screen), so its lists fell behind the phone's (Kevin, 20 December 2026: the phone found "CAM
+    // Focker In-Law" from the provider, the TV didn't). Looked at each time KueTV comes back to the front and every hour;
+    // fetched when older than the usual few hours. If the provider can't be reached, the lists in use stay.
+    LaunchedEffect(account, Resumes.count) {
+        while (true) {
+            val inUse = loaded
+            val age = System.currentTimeMillis() - libraryAt
+            if (account.isSet && inUse != null && libraryAt > 0 && age >= LibraryCache.FRESH_MS) {
+                try {
+                    val fresh = withContext(Dispatchers.IO) { Provider.load(account).also { LibraryCache.write(LibraryCache.file(context), account, it) } }
+                    val changed = withContext(Dispatchers.Default) { !LibraryCache.same(fresh, inUse) }
+                    Report.note("Provider", "lists " + age / 60_000 + " minutes old, fetched afresh while open: " + if (changed) "changed, now " + fresh.films.size + " films, " + fresh.shows.size + " series" else "no changes")
+                    libraryAt = System.currentTimeMillis()
+                    if (changed && loaded === inUse) loaded = fresh
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Report.note("Provider", "fetching afresh while open failed, keeping the lists in use: " + e.message)
+                }
+            }
+            delay(60 * 60 * 1000L)
+        }
+    }
     LaunchedEffect(account, reload, noProvider) {
         if (!account.isSet) {
             // No provider: the app runs on free channel lists and add-ons alone.
@@ -771,6 +797,7 @@ private fun App() {
         if (kept == null) LoadStep.set("Asking your provider for the lists")
         if (kept != null) {
             loaded = kept.library
+            libraryAt = kept.at
             val age = System.currentTimeMillis() - kept.at
             Report.note("Provider", "opened on the lists kept here, fetched " + age / 60_000 + " minutes ago: " + kept.library.channels.size + " channels, " + kept.library.films.size + " films, " + kept.library.shows.size + " series")
             if (age in 0 until LibraryCache.FRESH_MS) return@LaunchedEffect
@@ -779,6 +806,7 @@ private fun App() {
                 val fresh = withContext(Dispatchers.IO) { Provider.load(account).also { LibraryCache.write(file, account, it) } }
                 val changed = withContext(Dispatchers.Default) { !LibraryCache.same(fresh, kept.library) }
                 Report.note("Provider", "fetched afresh in the background: " + if (changed) "changed, now " + fresh.channels.size + " channels, " + fresh.films.size + " films, " + fresh.shows.size + " series" else "no changes")
+                libraryAt = System.currentTimeMillis()
                 if (changed) loaded = fresh
             } catch (e: CancellationException) {
                 throw e
@@ -789,6 +817,7 @@ private fun App() {
         }
         try {
             loaded = withContext(Dispatchers.IO) { Provider.load(account).also { fresh -> runCatching { LibraryCache.write(file, account, fresh) } } }
+            libraryAt = System.currentTimeMillis()
         } catch (e: CancellationException) {
             throw e
         } catch (e: ProviderProblem) {
