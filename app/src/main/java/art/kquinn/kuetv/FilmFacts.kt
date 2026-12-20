@@ -20,6 +20,19 @@ object FilmFacts {
     /** One line of the facts: what it is ("Directed by") and the answer. */
     class Fact(val label: String, val value: String)
 
+    /** A series' facts, in the order Wikipedia's box for a series has them (Kevin, 20 December 2026: series as films). */
+    private val seriesOrder = listOf(
+        Triple("rate", "Reviews", 4), Triple("cert", "Certificate", 2), Triple("cre", "Created by", 4),
+        Triple("dir", "Directed by", 4), Triple("wri", "Written by", 6), Triple("cast", "Starring", 10),
+        Triple("mus", "Music by", 3), Triple("net", "Network", 3), Triple("cou", "Country", 4), Triple("lan", "Language", 4),
+        Triple("sea", "Seasons", 1), Triple("eps", "Episodes", 1), Triple("len", "Running time", 1),
+        Triple("from", "First shown", 1), Triple("to", "Last shown", 1), Triple("com", "Production companies", 6),
+    )
+
+    /** What Wikidata calls a film, and a series (a TV series, mini-series, animated series, TV programme, web series). */
+    private val filmTypes = setOf("Q11424", "Q24869", "Q506240", "Q202866")
+    private val seriesTypes = setOf("Q5398426", "Q1259759", "Q581714", "Q15416", "Q526877", "Q21191270", "Q63952888")
+
     /** In the order Wikipedia's box has them: each kind of fact, what it is called, and how many names at most. */
     private val order = listOf(
         Triple("rate", "Reviews", 4), Triple("cert", "Certificate", 2),
@@ -36,12 +49,12 @@ object FilmFacts {
      * The facts of the film with IMDb number [imdb] or, without one, of the film called [title] from [year] (0 when not
      * known). Empty when Wikidata doesn't know it. Blocks; call off the main thread.
      */
-    fun of(imdb: String?, title: String, year: Int): List<Fact> {
+    fun of(imdb: String?, title: String, year: Int, series: Boolean = false): List<Fact> {
         val name = cleanTitle(title)
-        val keep = imdb?.takeIf { it.startsWith("tt") } ?: (name.lowercase() + "|" + year)
+        val keep = (if (series) "s:" else "f:") + (imdb?.takeIf { it.startsWith("tt") } ?: (name.lowercase() + "|" + year))
         kept[keep]?.let { return it }
         val facts = if (imdb != null && imdb.startsWith("tt")) {
-            pick(sparql(query("?film wdt:P345 \"" + imdb.filter { it.isLetterOrDigit() } + "\" .")), 0)
+            pick(sparql(query("?film wdt:P345 \"" + imdb.filter { it.isLetterOrDigit() } + "\" .")), 0, series)
         } else {
             if (name.length < 2) return emptyList()
             val search = wiki(
@@ -51,7 +64,7 @@ object FilmFacts {
             val ids = JsonParser.parseString(search).asJsonObject.getAsJsonArray("search")
                 ?.mapNotNull { runCatching { it.asJsonObject.get("id").asString }.getOrNull()?.takeIf { id -> Regex("Q\\d+").matches(id) } }.orEmpty()
             if (ids.isEmpty()) return emptyList()
-            pick(sparql(query("VALUES ?film { " + ids.joinToString(" ") { "wd:$it" } + " }")), year)
+            pick(sparql(query("VALUES ?film { " + ids.joinToString(" ") { "wd:$it" } + " }")), year, series)
         }
         if (facts.isNotEmpty()) kept[keep] = facts
         return facts
@@ -66,7 +79,8 @@ object FilmFacts {
           $which
           {
             VALUES (?p ?k) { (wdt:P57 "dir") (wdt:P58 "wri") (wdt:P162 "pro") (wdt:P86 "mus") (wdt:P344 "cam") (wdt:P1040 "edi")
-                             (wdt:P272 "com") (wdt:P750 "dis") (wdt:P495 "cou") (wdt:P364 "lan") (wdt:P2629 "cert") (wdt:P1657 "cert") }
+                             (wdt:P272 "com") (wdt:P750 "dis") (wdt:P495 "cou") (wdt:P364 "lan") (wdt:P2629 "cert") (wdt:P1657 "cert")
+                             (wdt:P170 "cre") (wdt:P449 "net") }
             ?film ?p ?x . ?x rdfs:label ?v . FILTER(LANG(?v) = "en")
           } UNION {
             ?film p:P161 ?st . ?st ps:P161 ?x . ?x rdfs:label ?v . FILTER(LANG(?v) = "en")
@@ -75,6 +89,9 @@ object FilmFacts {
             ?film wdt:P2047 ?n . BIND(STR(?n) AS ?v) BIND("len" AS ?k)
           } UNION {
             ?film wdt:P577 ?d . BIND(STR(?d) AS ?v) BIND("rel" AS ?k)
+          } UNION {
+            VALUES (?pn ?k) { (wdt:P2437 "sea") (wdt:P1113 "eps") (wdt:P580 "from") (wdt:P582 "to") }
+            ?film ?pn ?n . BIND(STR(?n) AS ?v)
           } UNION {
             ?film p:P2130/psv:P2130 ?q . ?q wikibase:quantityAmount ?a ; wikibase:quantityUnit ?unit . BIND(STR(?a) AS ?v) BIND("bud" AS ?k)
           } UNION {
@@ -92,7 +109,7 @@ object FilmFacts {
      * Wikidata's answer read into facts, for the film in it that fits: a film (not a book or a song of that name), from
      * [year] or the year either side when it is known, else the first film. Plain Kotlin, so it can be checked.
      */
-    internal fun pick(answer: String, year: Int): List<Fact> {
+    internal fun pick(answer: String, year: Int, series: Boolean = false): List<Fact> {
         val rows = JsonParser.parseString(answer).asJsonObject.getAsJsonObject("results").getAsJsonArray("bindings")
         // Each film's values, kind by kind, in the order they came, with any cast order and money unit.
         class Value(val v: String, val ord: Int?, val unit: String)
@@ -105,17 +122,20 @@ object FilmFacts {
             val v = value("v") ?: continue
             films.getOrPut(film) { LinkedHashMap() }.getOrPut(k) { ArrayList() } += Value(v, value("ord")?.toIntOrNull(), value("unit")?.substringAfterLast('/').orEmpty())
         }
-        val isFilm: (Map<String, List<Value>>) -> Boolean = { m -> m["type"].orEmpty().any { it.v.endsWith("/Q11424") || it.v == "Q11424" } }
-        val yearOf: (Map<String, List<Value>>) -> Int? = { m -> m["rel"].orEmpty().mapNotNull { it.v.take(4).toIntOrNull() }.minOrNull() }
+        val types = if (series) seriesTypes else filmTypes
+        val isFilm: (Map<String, List<Value>>) -> Boolean = { m -> m["type"].orEmpty().any { it.v.substringAfterLast('/') in types } }
+        val yearOf: (Map<String, List<Value>>) -> Int? = { m -> (m["rel"].orEmpty() + m["from"].orEmpty()).mapNotNull { it.v.take(4).toIntOrNull() }.minOrNull() }
         val candidates = films.values.filter(isFilm)
         val chosen = (if (year > 0) candidates.firstOrNull { m -> yearOf(m)?.let { kotlin.math.abs(it - year) <= 1 } == true } else null)
             ?: candidates.firstOrNull()
             ?: return emptyList()
-        return order.mapNotNull { (k, label, most) ->
+        return (if (series) seriesOrder else order).mapNotNull { (k, label, most) ->
             val values = chosen[k].orEmpty()
             if (values.isEmpty()) return@mapNotNull null
             val text = when (k) {
-                "rel" -> values.mapNotNull { day(it.v) }.minByOrNull { it.first }?.second
+                "rel", "from" -> values.mapNotNull { day(it.v) }.minByOrNull { it.first }?.second
+                "to" -> values.mapNotNull { day(it.v) }.maxByOrNull { it.first }?.second
+                "sea", "eps" -> values.mapNotNull { it.v.toDoubleOrNull() }.maxOrNull()?.let { Math.round(it).toString() }
                 "len" -> values.mapNotNull { it.v.toDoubleOrNull() }.maxOrNull()?.let { minutes(it) }
                 "bud", "box" -> values.mapNotNull { v -> v.v.toDoubleOrNull()?.let { it to v.unit } }.maxByOrNull { it.first }?.let { (a, unit) -> money(a, unit) }
                 // One score from each site, as Wikipedia gives them: "Rotten Tomatoes 85%", "Metacritic 70/100".

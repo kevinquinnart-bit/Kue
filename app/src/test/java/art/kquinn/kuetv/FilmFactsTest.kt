@@ -68,3 +68,27 @@ class FilmReviewsTest {
         assertEquals("Certificate", facts[1].label)
     }
 }
+
+/** A series' facts, as Wikipedia's box for a series has them (Kevin, 20 December 2026: series the same as films). */
+class SeriesFactsTest {
+    private fun row(k: String, v: String) = """{"film":{"value":"http://www.wikidata.org/entity/Q2"},"k":{"value":"$k"},"v":{"value":"$v"}}"""
+
+    @Test fun seriesFactsInTheirOrder() {
+        val rows = listOf(
+            row("type", "http://www.wikidata.org/entity/Q5398426"),
+            row("cre", "Vince Gilligan"),
+            row("net", "AMC"),
+            row("sea", "5"),
+            row("eps", "62"),
+            row("from", "2008-01-20T00:00:00Z"),
+            row("to", "2013-09-29T00:00:00Z"),
+        )
+        val answer = "{\"results\":{\"bindings\":[" + rows.joinToString(",") + "]}}"
+        val facts = FilmFacts.pick(answer, 2008, series = true)
+        assertEquals(listOf("Created by", "Network", "Seasons", "Episodes", "First shown", "Last shown"), facts.map { it.label })
+        assertEquals("62", facts[3].value)
+        assertEquals("29 September 2013", facts[5].value)
+        // Asked as a film, a series isn't taken.
+        assertEquals(emptyList<FilmFacts.Fact>(), FilmFacts.pick(answer, 2008))
+    }
+}

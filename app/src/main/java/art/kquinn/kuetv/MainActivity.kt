@@ -1833,6 +1833,8 @@ private class BrowseState(saved: Map<String, String> = emptyMap()) {
     var searchCam by mutableStateOf(false)
     /** The other places a film opened from Search can be watched (a streaming app, the catalogues), by the film's id. */
     var filmPlaces: Pair<String, List<Pair<String, () -> Unit>>>? = null
+    /** The same for a series opened from Search, by the series' id. */
+    var showPlaces: Pair<String, List<Pair<String, () -> Unit>>>? = null
 
     /** Someone in films, open on their own sheet (from Search, a film's cast, or favourite people). */
     var personSheet by mutableStateOf<Credits.Person?>(null)
@@ -3831,6 +3833,13 @@ private fun closeFilmPage(state: BrowseState) {
     if (state.backToSearch) { state.backToSearch = false; state.keepSearch = true; state.section = Section.SEARCH }
 }
 
+/** Closes a series' page: back to Search when it was opened from there, as a film's page does. */
+private fun closeShowPage(state: BrowseState) {
+    state.showJustClosed = true
+    state.openShow = null
+    if (state.backToSearch) { state.backToSearch = false; state.keepSearch = true; state.section = Section.SEARCH }
+}
+
 /**
  * A picture from Wikimedia (a person's photo), asked for with KueTV's own name: Wikimedia turns away picture requests
  * that don't say who is asking (Kevin, 18 December 2026: Tom Hanks's photo didn't show).
@@ -4527,7 +4536,7 @@ private fun Pane.EpisodePage(
     /** For the star on the series' page. */
     favourites: Favourites? = null,
 ) {
-    BackHandler { state.showJustClosed = true; state.openShow = null }
+    BackHandler { closeShowPage(state) }
     // Cast: who is in it (from TVmaze), then the other series one of them was in.
     val castContext = LocalContext.current
     var castAsked by remember(show.id) { mutableStateOf(false) }
@@ -4647,20 +4656,18 @@ private fun Pane.EpisodePage(
     // Play: the first episode not watched yet, in the series' own order; the first of all when every one is.
     val next = remember(episodes, watchedNow) { episodes.indexOfFirst { !Watched.isWatched(context, it.url) }.takeIf { it >= 0 } ?: 0 }
     val isFavourite = favourites?.let { Favourites.key(show) in it.keys } == true
-    var more by remember(show.id) { mutableStateOf(false) }
-    if (more) {
-        val toFetch = episodes.filter { it.url.isNotBlank() && !Watched.isWatched(context, it.url) }.take(5)
-        OptionsBox(show.name, listOfNotNull(
-            // Only with more than one season: it orders the seasons, so with one it changed nothing to see.
-            if (seasons.size < 2) null else ("Order: " + (if (newest) "newest first" else "oldest first") + " · OK to change") to { EpisodeOrder.set(context, show.id, !newest) },
-            "Cast, and their other series" to { castAsked = true },
-            toFetch.takeIf { it.isNotEmpty() }?.let { list ->
-                ("Download the next " + (if (list.size == 1) "episode" else list.size.toString() + " episodes")) to {
-                    val problems = list.mapNotNull { e -> Downloads.start(context, show.name + " · S" + e.season + " E" + e.number, e.url) }
-                    kueToast(context, if (problems.size == list.size) problems.first() else "Downloading " + (list.size - problems.size) + " episodes, one after another. They will be in Recordings.")
-                }
-            },
-        )) { more = false }
+    // Everything that was under "more", on the page itself, as on a film's page (Kevin, 20 December 2026: "Series should
+    // obviously work in the same way as films ... They should be consistent").
+    val toFetch = episodes.filter { it.url.isNotBlank() && !Watched.isWatched(context, it.url) }.take(5)
+    val places = state.showPlaces?.takeIf { it.first == show.id }?.second.orEmpty()
+    // Wikipedia's facts for the series, with its rating out of 10 first.
+    val facts by produceState(emptyList<FilmFacts.Fact>(), show.id) {
+        val imdb = if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null
+        val year = Regex("\\d{4}").find(show.about.year)?.value?.toIntOrNull() ?: yearInName(show.name)
+        val began = System.currentTimeMillis()
+        val got = withContext(Dispatchers.IO) { runCatching { FilmFacts.of(imdb, show.name, year, series = true) } }
+        Report.note("Series facts", show.name + ": " + (got.exceptionOrNull()?.let { "failed: " + it.message } ?: (got.getOrNull()?.size.toString() + " facts in " + (System.currentTimeMillis() - began) + " ms")))
+        value = got.getOrDefault(emptyList())
     }
     val alike = remember(show.id, shows) { shows.filter { it.categoryId == show.categoryId && it.id != show.id }.sortedByDescending { ratingOf(it.about.rating) }.take(24) }
     TitlePage(
@@ -4673,7 +4680,7 @@ private fun Pane.EpisodePage(
         modifier = fill(),
         first = first,
         buttons = { focusFirst ->
-            HeroButton(KueSettings.Icons.BACK, null, { state.showJustClosed = true; state.openShow = null }, if (episodes.isEmpty()) focusFirst else Modifier)
+            HeroButton(KueSettings.Icons.BACK, null, { closeShowPage(state) }, if (episodes.isEmpty()) focusFirst else Modifier)
             if (episodes.isNotEmpty()) {
                 val e = episodes[next]
                 HeroButton(KueSettings.Icons.PLAY, "Play S" + e.season + " E" + e.number, { onPlay(playables, next, false, "episode:" + e.id) }, focusFirst, main = true)
@@ -4681,9 +4688,25 @@ private fun Pane.EpisodePage(
             val trailer = show.about.trailer
             if (!trailer.isNullOrBlank()) HeroButton(KueSettings.Icons.VIDEO, "Trailer", { if (!openTrailer(context, trailer)) kueToast(context, "Nothing on this device can play YouTube trailers.") })
             if (favourites != null) HeroButton(KueSettings.Icons.STAR, null, { favourites.toggle(Favourites.key(show)) }, filled = isFavourite)
-            HeroButton(KueSettings.Icons.MORE, null, { more = true }, filled = true)
         },
     ) {
+        item(key = "actions") {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
+                items(places, key = { "place:" + it.first }) { (label, open) ->
+                    val where = label.substringBefore(" · not on")
+                    KindChip(if (where == "The catalogues") "Play from the catalogues" else if (where.startsWith("Your provider")) where.replace(" · ", ": ") else "Watch on $where", false, open)
+                }
+                item(key = "cast") { KindChip("Cast", false) { castAsked = true } }
+                // Only with more than one season: it orders the seasons, so with one it changed nothing to see.
+                if (seasons.size >= 2) item(key = "order") { KindChip("Seasons " + (if (newest) "newest first" else "oldest first"), false) { EpisodeOrder.set(context, show.id, !newest) } }
+                if (toFetch.isNotEmpty()) item(key = "download") {
+                    KindChip("⬇ Download the next " + (if (toFetch.size == 1) "episode" else toFetch.size.toString()), false) {
+                        val problems = toFetch.mapNotNull { e -> Downloads.start(context, show.name + " · S" + e.season + " E" + e.number, e.url) }
+                        kueToast(context, if (problems.size == toFetch.size) problems.first() else "Downloading " + (toFetch.size - problems.size) + " episodes, one after another. They will be in Recordings.")
+                    }
+                }
+            }
+        }
         when {
             result == null -> item(key = "loading") { Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentInk) } }
             result.getOrNull() == null -> item(key = "problem") { Note(result.exceptionOrNull()?.message ?: "Couldn't load the episodes for this series.") }
@@ -4715,6 +4738,9 @@ private fun Pane.EpisodePage(
         if (alike.isNotEmpty()) item(key = "alike") {
             AlikeRow(alike.map { Triple(it.name, it.poster, ratingOf(it.about.rating)) }, lookup = "series") { i -> state.openShow = alike[i] }
         }
+        val score = ratingOf(show.about.rating)
+        val shownFacts = (if (score > 0f) listOf(FilmFacts.Fact("Rating", String.format(java.util.Locale.UK, "%.1f", score).removeSuffix(".0") + " / 10")) else emptyList()) + facts
+        if (facts.isNotEmpty()) item(key = "facts") { FactsBox(shownFacts, "About the series") }
     }
 }
 
@@ -5211,6 +5237,13 @@ private fun Pane.SearchPane(
                                         val playsHere = if (id.startsWith(Catalogue.PREFIX)) "The catalogues" else "Your provider"
                                         state.filmPlaces = id to h.places.filter { it.first != playsHere }
                                     }
+                                } else if (heading == "Series" && h.places.any { it.first == "Your provider" || it.first == "The catalogues" }) {
+                                    // A series likewise: its own page first, your provider's copy before the catalogues', the
+                                    // other places on the page.
+                                    val here = h.places.firstOrNull { it.first == "Your provider" } ?: h.places.first { it.first == "The catalogues" }
+                                    here.second()
+                                    state.backToSearch = true
+                                    state.openShow?.id?.let { id -> state.showPlaces = id to h.places.filter { it !== here } }
                                 } else if (h.places.size == 1) h.places[0].second()
                                 else menu = h.title to (h.places.toList() + listOfNotNull(details?.let { "Details, cast and director" to it }))
                             },
@@ -9504,7 +9537,7 @@ private fun FilmPage(
  * so the TV scrolls down to it.
  */
 @Composable
-private fun FactsBox(facts: List<FilmFacts.Fact>) {
+private fun FactsBox(facts: List<FilmFacts.Fact>, title: String = "About the film") {
     val phone = LocalPhone.current
     var focused by remember { mutableStateOf(false) }
     Column(
@@ -9517,7 +9550,7 @@ private fun FactsBox(facts: List<FilmFacts.Fact>) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Text("About the film", color = Ink, fontSize = if (phone) 19.sp else 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+        Text(title, color = Ink, fontSize = if (phone) 19.sp else 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
         facts.forEach { f ->
             Row {
                 Text(f.label, color = Soft, fontSize = 15.sp, modifier = Modifier.width(if (phone) 118.dp else 190.dp))
