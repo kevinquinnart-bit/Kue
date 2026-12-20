@@ -9424,6 +9424,14 @@ private fun FilmPage(
         runCatching { first.requestFocus() }
     }
     val imdb = if (film.id.startsWith(Catalogue.PREFIX)) film.id.removePrefix(Catalogue.PREFIX) else null
+    // Wikipedia's facts for it: by its IMDb number when known, else by its name and year.
+    val facts by produceState(emptyList<FilmFacts.Fact>(), film.id) {
+        val year = film.year.takeIf { it > 0 } ?: yearInName(film.name)
+        val began = System.currentTimeMillis()
+        val got = withContext(Dispatchers.IO) { runCatching { FilmFacts.of(imdb, film.name, year) } }
+        Report.note("Film facts", film.name + ": " + (got.exceptionOrNull()?.let { "failed: " + it.message } ?: (got.getOrNull()?.size.toString() + " facts in " + (System.currentTimeMillis() - began) + " ms")))
+        value = got.getOrDefault(emptyList())
+    }
     TitlePage(
         name = film.name, about = told, type = "movie", imdb = imdb, poster = poster,
         catalogue = imdb?.let { "movie" to it },
@@ -9441,6 +9449,37 @@ private fun FilmPage(
         if (alike.isNotEmpty()) item(key = "alike") {
             AlikeRow(alike.map { Triple(it.name, it.poster, it.rating) }) { i -> onOpen(alike[i]) }
         }
+        // Wikipedia's facts for the film, under it (Kevin, 20 December 2026).
+        if (facts.isNotEmpty()) item(key = "facts") { FactsBox(facts) }
+    }
+}
+
+/**
+ * A film's facts, as in Wikipedia's box: what each is down the left, the answer beside it. The remote can stop on it,
+ * so the TV scrolls down to it.
+ */
+@Composable
+private fun FactsBox(facts: List<FilmFacts.Fact>) {
+    val phone = LocalPhone.current
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth(if (phone) 1f else 0.8f).padding(top = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .border(if (focused) 3.dp else 0.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(14.dp))
+            .background(Panel.copy(alpha = 0.85f))
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text("About the film", color = Ink, fontSize = if (phone) 19.sp else 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+        facts.forEach { f ->
+            Row {
+                Text(f.label, color = Soft, fontSize = 15.sp, modifier = Modifier.width(if (phone) 118.dp else 190.dp))
+                Text(f.value, color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            }
+        }
+        Text("From Wikidata, as on Wikipedia", color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

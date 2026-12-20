@@ -1,0 +1,53 @@
+package art.kquinn.kuetv
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** A film's facts read from Wikidata's answer, as Wikipedia's box has them (Kevin, 20 December 2026). */
+class FilmFactsTest {
+    private fun row(film: String, k: String, v: String, ord: String? = null, unit: String? = null): String =
+        "{\"film\":{\"value\":\"http://www.wikidata.org/entity/$film\"},\"k\":{\"value\":\"$k\"},\"v\":{\"value\":\"$v\"}" +
+            (ord?.let { ",\"ord\":{\"value\":\"$it\"}" } ?: "") + (unit?.let { ",\"unit\":{\"value\":\"http://www.wikidata.org/entity/$it\"}" } ?: "") + "}"
+
+    private val answer = "{\"results\":{\"bindings\":[" + listOf(
+        row("Q9", "type", "http://www.wikidata.org/entity/Q7725634"),
+        row("Q9", "dir", "Someone Else"),
+        row("Q1", "type", "http://www.wikidata.org/entity/Q11424"),
+        row("Q1", "dir", "John Hamburg"),
+        row("Q1", "cast", "Ariana Grande", "9"),
+        row("Q1", "cast", "Robert De Niro", "1"),
+        row("Q1", "cast", "Ben Stiller", "2"),
+        row("Q1", "rel", "2026-11-25T00:00:00Z"),
+        row("Q1", "rel", "2026-11-11T00:00:00Z"),
+        row("Q1", "len", "105"),
+        row("Q1", "bud", "90000000", unit = "Q4917"),
+        row("Q1", "box", "50000000", unit = "Q4917"),
+        row("Q1", "box", "116800000", unit = "Q4917"),
+        row("Q1", "cou", "United States of America"),
+    ).joinToString(",") + "]}}"
+
+    @Test fun theFilmAndItsFactsInWikipediasOrder() {
+        val facts = FilmFacts.pick(answer, 2026)
+        assertEquals(listOf("Directed by", "Starring", "Released", "Running time", "Country", "Budget", "Box office"), facts.map { it.label })
+        assertEquals("John Hamburg", facts[0].value)
+        assertEquals("Robert De Niro, Ben Stiller, Ariana Grande", facts[1].value)
+        assertEquals("11 November 2026", facts[2].value)
+        assertEquals("1 h 45 min", facts[3].value)
+        assertEquals("$90 million", facts[5].value)
+        assertEquals("$116.8 million", facts[6].value)
+    }
+
+    @Test fun theWrongYearIsNotTaken() {
+        // Only one film in the answer, from 2026: asked for 1990, the first film is still given.
+        assertTrue(FilmFacts.pick(answer, 1990).isNotEmpty())
+        assertEquals(emptyList<FilmFacts.Fact>(), FilmFacts.pick("{\"results\":{\"bindings\":[" + row("Q9", "type", "Q5") + "]}}", 0))
+    }
+
+    @Test fun moneyAndNames() {
+        assertEquals("£1.2 billion", FilmFacts.money(1.2e9, "Q25224"))
+        assertEquals("€850,000", FilmFacts.money(850000.0, "Q4916"))
+        assertEquals("Focker In-Law", FilmFacts.cleanTitle("EN - Focker In-Law (2026) 4K"))
+        assertEquals("2000", FilmFacts.day("2000-00-00T00:00:00Z")?.second)
+    }
+}

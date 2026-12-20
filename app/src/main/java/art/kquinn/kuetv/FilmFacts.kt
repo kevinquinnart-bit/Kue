@@ -1,0 +1,168 @@
+package art.kquinn.kuetv
+
+// v1 (20 December 2026, Kevin: "Wikipedia has all this data for the film. This could be included").
+
+import com.google.gson.JsonParser
+import okhttp3.Request
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+/**
+ * A film's facts, as Wikipedia's box beside the article has them: who directed, wrote, produced and starred, the music,
+ * camera and editing, the companies, when it came out, how long it runs, the country and language, the budget and the
+ * box office. From Wikidata, the free knowledge base Wikipedia's boxes are filled from: one question, no account.
+ */
+object FilmFacts {
+    private val http by lazy { Provider.http.newBuilder().callTimeout(25, TimeUnit.SECONDS).build() }
+    private const val ENDPOINT = "https://query.wikidata.org/sparql"
+    private const val AGENT = "KueTV/1.0 (https://github.com/kevinquinnart-bit/Kue)"
+
+    /** One line of the facts: what it is ("Directed by") and the answer. */
+    class Fact(val label: String, val value: String)
+
+    /** In the order Wikipedia's box has them: each kind of fact, what it is called, and how many names at most. */
+    private val order = listOf(
+        Triple("dir", "Directed by", 4), Triple("wri", "Written by", 6), Triple("pro", "Produced by", 8),
+        Triple("cast", "Starring", 10), Triple("mus", "Music by", 3), Triple("cam", "Cinematography", 3),
+        Triple("edi", "Edited by", 3), Triple("com", "Production companies", 6), Triple("dis", "Distributed by", 4),
+        Triple("rel", "Released", 1), Triple("len", "Running time", 1), Triple("cou", "Country", 4),
+        Triple("lan", "Language", 4), Triple("bud", "Budget", 1), Triple("box", "Box office", 1),
+    )
+
+    private val kept = java.util.concurrent.ConcurrentHashMap<String, List<Fact>>()
+
+    /**
+     * The facts of the film with IMDb number [imdb] or, without one, of the film called [title] from [year] (0 when not
+     * known). Empty when Wikidata doesn't know it. Blocks; call off the main thread.
+     */
+    fun of(imdb: String?, title: String, year: Int): List<Fact> {
+        val name = cleanTitle(title)
+        val keep = imdb?.takeIf { it.startsWith("tt") } ?: (name.lowercase() + "|" + year)
+        kept[keep]?.let { return it }
+        val facts = if (imdb != null && imdb.startsWith("tt")) {
+            pick(sparql(query("?film wdt:P345 \"" + imdb.filter { it.isLetterOrDigit() } + "\" .")), 0)
+        } else {
+            if (name.length < 2) return emptyList()
+            val search = wiki(
+                "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&uselang=en&type=item&limit=8&search=" +
+                    URLEncoder.encode(name, "UTF-8"),
+            )
+            val ids = JsonParser.parseString(search).asJsonObject.getAsJsonArray("search")
+                ?.mapNotNull { runCatching { it.asJsonObject.get("id").asString }.getOrNull()?.takeIf { id -> Regex("Q\\d+").matches(id) } }.orEmpty()
+            if (ids.isEmpty()) return emptyList()
+            pick(sparql(query("VALUES ?film { " + ids.joinToString(" ") { "wd:$it" } + " }")), year)
+        }
+        if (facts.isNotEmpty()) kept[keep] = facts
+        return facts
+    }
+
+    /** A provider's name for a film made plain for looking up: "EN - Focker In-Law (2026) 4K" is "Focker In-Law". */
+    internal fun cleanTitle(name: String): String =
+        StreamingSearch.bareTitle(name.replace(Regex("\\b(4K|UHD|FHD|HD|SD|HDR|HEVC|HDCAM|CAM|CAMRip)\\b"), " ").replace(Regex("\\s+"), " ").trim())
+
+    private fun query(which: String): String = """
+        SELECT ?film ?k ?v ?ord ?unit WHERE {
+          $which
+          {
+            VALUES (?p ?k) { (wdt:P57 "dir") (wdt:P58 "wri") (wdt:P162 "pro") (wdt:P86 "mus") (wdt:P344 "cam") (wdt:P1040 "edi")
+                             (wdt:P272 "com") (wdt:P750 "dis") (wdt:P495 "cou") (wdt:P364 "lan") }
+            ?film ?p ?x . ?x rdfs:label ?v . FILTER(LANG(?v) = "en")
+          } UNION {
+            ?film p:P161 ?st . ?st ps:P161 ?x . ?x rdfs:label ?v . FILTER(LANG(?v) = "en")
+            OPTIONAL { ?st pq:P1545 ?ord } BIND("cast" AS ?k)
+          } UNION {
+            ?film wdt:P2047 ?n . BIND(STR(?n) AS ?v) BIND("len" AS ?k)
+          } UNION {
+            ?film wdt:P577 ?d . BIND(STR(?d) AS ?v) BIND("rel" AS ?k)
+          } UNION {
+            ?film p:P2130/psv:P2130 ?q . ?q wikibase:quantityAmount ?a ; wikibase:quantityUnit ?unit . BIND(STR(?a) AS ?v) BIND("bud" AS ?k)
+          } UNION {
+            ?film p:P2142/psv:P2142 ?q . ?q wikibase:quantityAmount ?a ; wikibase:quantityUnit ?unit . BIND(STR(?a) AS ?v) BIND("box" AS ?k)
+          } UNION {
+            ?film wdt:P31 ?t . BIND(STR(?t) AS ?v) BIND("type" AS ?k)
+          }
+        } LIMIT 3000
+    """.trimIndent()
+
+    /**
+     * Wikidata's answer read into facts, for the film in it that fits: a film (not a book or a song of that name), from
+     * [year] or the year either side when it is known, else the first film. Plain Kotlin, so it can be checked.
+     */
+    internal fun pick(answer: String, year: Int): List<Fact> {
+        val rows = JsonParser.parseString(answer).asJsonObject.getAsJsonObject("results").getAsJsonArray("bindings")
+        // Each film's values, kind by kind, in the order they came, with any cast order and money unit.
+        class Value(val v: String, val ord: Int?, val unit: String)
+        val films = LinkedHashMap<String, LinkedHashMap<String, MutableList<Value>>>()
+        for (row in rows) {
+            val o = row.asJsonObject
+            val value: (String) -> String? = { k -> o.getAsJsonObject(k)?.get("value")?.asString }
+            val film = value("film")?.substringAfterLast('/') ?: continue
+            val k = value("k") ?: continue
+            val v = value("v") ?: continue
+            films.getOrPut(film) { LinkedHashMap() }.getOrPut(k) { ArrayList() } += Value(v, value("ord")?.toIntOrNull(), value("unit")?.substringAfterLast('/').orEmpty())
+        }
+        val isFilm: (Map<String, List<Value>>) -> Boolean = { m -> m["type"].orEmpty().any { it.v.endsWith("/Q11424") || it.v == "Q11424" } }
+        val yearOf: (Map<String, List<Value>>) -> Int? = { m -> m["rel"].orEmpty().mapNotNull { it.v.take(4).toIntOrNull() }.minOrNull() }
+        val candidates = films.values.filter(isFilm)
+        val chosen = (if (year > 0) candidates.firstOrNull { m -> yearOf(m)?.let { kotlin.math.abs(it - year) <= 1 } == true } else null)
+            ?: candidates.firstOrNull()
+            ?: return emptyList()
+        return order.mapNotNull { (k, label, most) ->
+            val values = chosen[k].orEmpty()
+            if (values.isEmpty()) return@mapNotNull null
+            val text = when (k) {
+                "rel" -> values.mapNotNull { day(it.v) }.minByOrNull { it.first }?.second
+                "len" -> values.mapNotNull { it.v.toDoubleOrNull() }.maxOrNull()?.let { minutes(it) }
+                "bud", "box" -> values.mapNotNull { v -> v.v.toDoubleOrNull()?.let { it to v.unit } }.maxByOrNull { it.first }?.let { (a, unit) -> money(a, unit) }
+                "cast" -> values.withIndex().sortedWith(compareBy<IndexedValue<Value>> { it.value.ord ?: Int.MAX_VALUE }.thenBy { it.index })
+                    .map { it.value.v }.distinct().take(most).joinToString(", ")
+                else -> values.map { it.v }.distinct().take(most).joinToString(", ")
+            }
+            text?.takeIf { it.isNotBlank() }?.let { Fact(label, it) }
+        }
+    }
+
+    /** "2026-11-11T00:00:00Z" as (its sort key, "11 November 2026"); a date known only to the year is just the year. */
+    internal fun day(text: String): Pair<String, String>? {
+        val m = Regex("^\\+?(\\d{4})-(\\d{2})-(\\d{2})").find(text) ?: return null
+        val (y, mo, d) = m.destructured
+        val months = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+        val month = mo.toInt()
+        val shown = when {
+            month == 0 -> y
+            d == "00" -> months[month - 1] + " " + y
+            else -> d.toInt().toString() + " " + months[month - 1] + " " + y
+        }
+        return "$y$mo$d" to shown
+    }
+
+    /** 105 minutes as "1 h 45 min". */
+    internal fun minutes(n: Double): String {
+        val m = Math.round(n).toInt()
+        return if (m >= 60) (m / 60).toString() + " h " + (m % 60) + " min" else "$m min"
+    }
+
+    /** An amount in its currency, as Wikipedia writes it: "$90 million", "£1.2 billion", "€850,000". */
+    internal fun money(amount: Double, unit: String): String {
+        val sign = when (unit) { "Q4917" -> "$"; "Q25224" -> "£"; "Q4916" -> "€"; "Q1104069" -> "CA$"; "Q259502" -> "A$"; "Q8146" -> "¥"; else -> "" }
+        val words = when {
+            amount >= 1e9 -> trim(amount / 1e9) + " billion"
+            amount >= 1e6 -> trim(amount / 1e6) + " million"
+            else -> String.format(java.util.Locale.UK, "%,.0f", amount)
+        }
+        return if (sign.isEmpty()) words else sign + words
+    }
+
+    private fun trim(n: Double): String = String.format(java.util.Locale.UK, "%.1f", n).removeSuffix(".0")
+
+    private fun sparql(query: String): String =
+        http.newCall(
+            Request.Builder().url(ENDPOINT + "?format=json&query=" + URLEncoder.encode(query, "UTF-8")).header("User-Agent", AGENT)
+                .header("Accept", "application/sparql-results+json").build(),
+        ).execute().use { r -> if (!r.isSuccessful) throw java.io.IOException("Wikidata answered " + r.code) else r.body.string() }
+
+    private fun wiki(url: String): String =
+        http.newCall(Request.Builder().url(url).header("User-Agent", AGENT).build()).execute().use { r ->
+            if (!r.isSuccessful) throw java.io.IOException("Wikidata answered " + r.code) else r.body.string()
+        }
+}
