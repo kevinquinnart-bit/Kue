@@ -1798,6 +1798,8 @@ private class BrowseState(saved: Map<String, String> = emptyMap()) {
 
     /** What Search looks for: everything, or only movies, series or live TV (each section's own Search sets it). */
     var searchKind by mutableStateOf(SEARCH_ALL)
+    /** How Search's movies and series are put in order: best match, newest, oldest or A to Z (Kevin, 20 December 2026). */
+    var searchSort by mutableStateOf(SORT_BEST)
 
     /** Someone in films, open on their own sheet (from Search, a film's cast, or favourite people). */
     var personSheet by mutableStateOf<Credits.Person?>(null)
@@ -4946,8 +4948,11 @@ private fun Pane.SearchPane(
         // strip (Kevin, 18 December 2026: "it flickers but doesn't expand out").
         Column(Modifier.weight(1f).fillMaxHeight().onFocusChanged { if (it.hasFocus && !phonePane && !reopen) typing = false }) {
         // What to look for: everything, or only movies, series or live TV (each section's own Search starts on its kind).
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             for (k in SEARCH_KINDS) KindChip(k, k == kind) { state.searchKind = k }
+            // The order of the movies and series found (Kevin, 20 December 2026: "results should be sortable IE new to old").
+            Text("Sort", color = Soft, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp))
+            for (o in SEARCH_SORTS) KindChip(o, o == state.searchSort) { state.searchSort = o }
         }
         if (phonePane) OutlinedTextField(
             value = state.query,
@@ -5032,7 +5037,8 @@ private fun Pane.SearchPane(
                         val asked = if (h.year.isNotBlank() && !Regex("\\(\\d{4}\\)").containsMatchIn(film.name)) film.name + " (" + h.year + ")" else film.name
                         onPlay(listOf(Playable(film.name, film.url, find = finder("movie", asked, null, null), poster = film.poster)), 0, false, key)
                     }
-                    h.places += "Your provider" to play
+                    // A second copy from your provider (another quality or language) is named, not "Your provider" again.
+                    h.places += (if (h.places.any { it.first.startsWith("Your provider") }) "Your provider · " + film.name else "Your provider") to play
                     h.details = h.details ?: { state.resumeKey = key; state.openFilmCat = null; state.openFilm = film; state.backToSearch = true; state.section = Section.FILMS }
                     h.favourite = h.favourite || favKey in favs
                     h.resumeKey = h.resumeKey ?: key
@@ -5042,7 +5048,7 @@ private fun Pane.SearchPane(
                     val favKey = Favourites.key(show)
                     val open = { state.resumeKey = "show:" + show.id; onOpenShow(show) }
                     val h = hit(showHits, show.name, show.about.year, InfoCard(show.name, show.poster, show.about))
-                    h.places += "Your provider" to open
+                    h.places += (if (h.places.any { it.first.startsWith("Your provider") }) "Your provider · " + show.name else "Your provider") to open
                     h.favourite = h.favourite || favKey in favs
                     h.hold = listOf("Episodes" to open, (if (favKey in favs) "★ Remove from favourites" else "★ Add to favourites") to { favourites.toggle(favKey) })
                 }
@@ -5139,12 +5145,13 @@ private fun Pane.SearchPane(
                     )
                 }
                 if (!peopleFirst && wantFilms && people.isNotEmpty()) peopleRows()
-                for ((heading, hits) in listOf("Movies" to (if (wantFilms) filmHits.entries.toList() else emptyList()), "Series" to (if (wantShows) showHits.entries.toList() else emptyList()))) {
+                val sorted: (LinkedHashMap<String, SearchHit>) -> List<Map.Entry<String, SearchHit>> = { m -> sortHits(m.entries.toList(), state.searchSort, { it.value.title }, { it.value.year }) }
+                for ((heading, hits) in listOf("Movies" to (if (wantFilms) sorted(filmHits) else emptyList()), "Series" to (if (wantShows) sorted(showHits) else emptyList()))) {
                     if (hits.isNotEmpty()) item(key = "h:" + heading) { Box(Modifier.padding(top = 14.dp)) { Heading(heading) } }
                     itemsIndexed(hits, key = { _, e -> heading + ":" + e.key }) { i, e ->
                         val h = e.value
                         val resumeHere = h.resumeKey
-                        val places = h.places.joinToString(" · ") { it.first.substringBefore(" · ") } + if (h.places.size > 1) " · OK to choose" else ""
+                        val places = h.places.map { it.first.substringBefore(" · ") }.distinct().joinToString(" · ") + if (h.places.size > 1) " · OK to choose" else ""
                         // Each result with its poster, and on a phone what it is too (Kevin, 17 December 2026: "bring up
                         // posters and info for search results"). The TV shows the rest beside the list.
                         val about = h.info.about
@@ -7465,6 +7472,22 @@ internal class InfoCard(
 )
 
 internal const val SEARCH_ALL = "All"
+internal const val SORT_BEST = "Best match"
+internal val SEARCH_SORTS = listOf(SORT_BEST, "Newest", "Oldest", "A–Z")
+
+/**
+ * Search's movies or series in the order picked: as found (best match), by year newest or oldest first (those without a
+ * year last), or by title A to Z with a leading "The" or "A" not counted. Plain Kotlin, so it can be checked.
+ */
+internal fun <T> sortHits(list: List<T>, sort: String, title: (T) -> String, year: (T) -> String): List<T> {
+    val yearOf: (T) -> Int? = { Regex("\\d{4}").find(year(it))?.value?.toIntOrNull() }
+    return when (sort) {
+        "Newest" -> list.sortedWith(compareBy<T> { yearOf(it) == null }.thenByDescending { yearOf(it) ?: 0 })
+        "Oldest" -> list.sortedWith(compareBy<T> { yearOf(it) == null }.thenBy { yearOf(it) ?: 0 })
+        "A–Z" -> list.sortedBy { title(it).lowercase().removePrefix("the ").removePrefix("a ").trim() }
+        else -> list
+    }
+}
 internal val SEARCH_KINDS = listOf(SEARCH_ALL, "Movies", "Series", "Live TV")
 
 /**

@@ -103,3 +103,25 @@ class FilmKindsLaterTest {
         assertEquals("Q217010", Credits.parseFilms(answer).first[0].item)
     }
 }
+
+/** Search's results put in order (Kevin, 20 December 2026: "results should be sortable IE new to old"). */
+class SearchSortTest {
+    private val hits = listOf("Meet the Parents" to "2000", "Focker In-Law" to "2026", "Untitled" to "", "Little Fockers" to "2010", "The Pacifier" to "2005")
+    private fun order(sort: String) = sortHits(hits, sort, { it.first }, { it.second }).map { it.first }
+
+    @Test fun newestFirstNoYearLast() {
+        assertEquals(listOf("Focker In-Law", "Little Fockers", "The Pacifier", "Meet the Parents", "Untitled"), order("Newest"))
+    }
+
+    @Test fun oldestFirstNoYearLast() {
+        assertEquals(listOf("Meet the Parents", "The Pacifier", "Little Fockers", "Focker In-Law", "Untitled"), order("Oldest"))
+    }
+
+    @Test fun aToZWithoutThe() {
+        assertEquals(listOf("Focker In-Law", "Little Fockers", "Meet the Parents", "The Pacifier", "Untitled"), order("A–Z"))
+    }
+
+    @Test fun bestMatchAsFound() {
+        assertEquals(hits.map { it.first }, order(SORT_BEST))
+    }
+}
