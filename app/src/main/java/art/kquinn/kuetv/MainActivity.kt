@@ -4660,18 +4660,15 @@ private fun Pane.EpisodePage(
     // obviously work in the same way as films ... They should be consistent").
     val toFetch = episodes.filter { it.url.isNotBlank() && !Watched.isWatched(context, it.url) }.take(5)
     val places = state.showPlaces?.takeIf { it.first == show.id }?.second.orEmpty()
-    // Wikipedia's facts for the series, with its rating out of 10 first.
-    val facts by produceState(emptyList<FilmFacts.Fact>(), show.id) {
-        val imdb = if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null
-        val year = Regex("\\d{4}").find(show.about.year)?.value?.toIntOrNull() ?: yearInName(show.name)
-        val began = System.currentTimeMillis()
-        val got = withContext(Dispatchers.IO) { runCatching { FilmFacts.of(imdb, show.name, year, series = true) } }
-        Report.note("Series facts", show.name + ": " + (got.exceptionOrNull()?.let { "failed: " + it.message } ?: (got.getOrNull()?.size.toString() + " facts in " + (System.currentTimeMillis() - began) + " ms")))
-        value = got.getOrDefault(emptyList())
-    }
+    // Wikipedia's facts for the series, with its ratings first.
+    val facts = rememberFacts(
+        show.id, if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null, show.name,
+        Regex("\\d{4}").find(show.about.year)?.value?.toIntOrNull() ?: yearInName(show.name), series = true, own = ratingOf(show.about.rating),
+    )
     val alike = remember(show.id, shows) { shows.filter { it.categoryId == show.categoryId && it.id != show.id }.sortedByDescending { ratingOf(it.about.rating) }.take(24) }
     TitlePage(
         name = show.name,
+        badge = certificateIn(facts),
         about = show.about,
         type = "series",
         imdb = if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null,
@@ -4738,9 +4735,7 @@ private fun Pane.EpisodePage(
         if (alike.isNotEmpty()) item(key = "alike") {
             AlikeRow(alike.map { Triple(it.name, it.poster, ratingOf(it.about.rating)) }, lookup = "series") { i -> state.openShow = alike[i] }
         }
-        val score = ratingOf(show.about.rating)
-        val shownFacts = (if (score > 0f) listOf(FilmFacts.Fact("Rating", String.format(java.util.Locale.UK, "%.1f", score).removeSuffix(".0") + " / 10")) else emptyList()) + facts
-        if (facts.isNotEmpty()) item(key = "facts") { FactsBox(shownFacts, "About the series") }
+        factsItems(facts, "About the series") { state.personSheet = it }
     }
 }
 
@@ -9348,6 +9343,8 @@ private fun TitlePage(
     modifier: Modifier,
     first: FocusRequester,
     rating: Float = ratingOf(about?.rating.orEmpty()),
+    /** Its certificate ("12A", "PG-13"), in the top right; empty for none. */
+    badge: String = "",
     buttons: @Composable RowScope.(Modifier) -> Unit,
     rows: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
@@ -9396,6 +9393,12 @@ private fun TitlePage(
             }
             rows()
         }
+        // The certificate, top right over the picture (Kevin, 20 December 2026).
+        if (badge.isNotBlank()) Text(
+            badge, color = Color.Black, fontSize = if (phone) 15.sp else 18.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            modifier = Modifier.align(Alignment.TopEnd).padding(if (phone) 10.dp else 18.dp)
+                .background(Accent, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 
@@ -9478,16 +9481,10 @@ private fun FilmPage(
         runCatching { first.requestFocus() }
     }
     val imdb = if (film.id.startsWith(Catalogue.PREFIX)) film.id.removePrefix(Catalogue.PREFIX) else null
-    // Wikipedia's facts for it: by its IMDb number when known, else by its name and year.
-    val facts by produceState(emptyList<FilmFacts.Fact>(), film.id) {
-        val year = film.year.takeIf { it > 0 } ?: yearInName(film.name)
-        val began = System.currentTimeMillis()
-        val got = withContext(Dispatchers.IO) { runCatching { FilmFacts.of(imdb, film.name, year) } }
-        Report.note("Film facts", film.name + ": " + (got.exceptionOrNull()?.let { "failed: " + it.message } ?: (got.getOrNull()?.size.toString() + " facts in " + (System.currentTimeMillis() - began) + " ms")))
-        value = got.getOrDefault(emptyList())
-    }
+    // Wikipedia's facts for it: by its IMDb number when known, else by its name and year; its ratings first.
+    val facts = rememberFacts(film.id, imdb, film.name, film.year.takeIf { it > 0 } ?: yearInName(film.name), series = false, own = film.rating)
     TitlePage(
-        name = film.name, about = told, type = "movie", imdb = imdb, poster = poster,
+        name = film.name, about = told, type = "movie", imdb = imdb, poster = poster, badge = certificateIn(facts),
         catalogue = imdb?.let { "movie" to it },
         modifier = modifier, first = first,
         rating = if (film.rating > 0f) film.rating else ratingOf(told?.rating.orEmpty()),
@@ -9525,39 +9522,109 @@ private fun FilmPage(
         if (alike.isNotEmpty()) item(key = "alike") {
             AlikeRow(alike.map { Triple(it.name, it.poster, it.rating) }) { i -> onOpen(alike[i]) }
         }
-        // Wikipedia's facts for the film, under it (Kevin, 20 December 2026), with its rating out of 10 first.
-        val score = if (film.rating > 0f) film.rating else ratingOf(told?.rating.orEmpty())
-        val shownFacts = (if (score > 0f) listOf(FilmFacts.Fact("Rating", String.format(java.util.Locale.UK, "%.1f", score).removeSuffix(".0") + " / 10")) else emptyList()) + facts
-        if (facts.isNotEmpty()) item(key = "facts") { FactsBox(shownFacts) }
+        // Wikipedia's facts for the film, under it (Kevin, 20 December 2026), its ratings first.
+        factsItems(facts, "About the film") { state.personSheet = it }
     }
 }
 
 /**
- * A film's facts, as in Wikipedia's box: what each is down the left, the answer beside it. The remote can stop on it,
- * so the TV scrolls down to it.
+ * A film's or series' facts for its page, looked up once: Wikipedia's (from Wikidata), with the ratings first: IMDb's
+ * (from the film index), else your provider's, then the review sites' (Kevin, 20 December 2026: "I can't see the
+ * ratings"). Your provider's rating shows at once, before the rest is found.
  */
 @Composable
-private fun FactsBox(facts: List<FilmFacts.Fact>, title: String = "About the film") {
+private fun rememberFacts(key: String, imdb: String?, name: String, year: Int, series: Boolean, own: Float): List<FilmFacts.Fact> {
+    val ownLine = if (own > 0f) "Your provider " + tenth(own) + " / 10" else ""
+    val facts by produceState(if (ownLine.isEmpty()) emptyList() else listOf(FilmFacts.Fact("Ratings", ownLine)), key) {
+        val began = System.currentTimeMillis()
+        val got = withContext(Dispatchers.IO) { runCatching { FilmFacts.of(imdb, name, year, series) } }
+        Report.note(if (series) "Series facts" else "Film facts", name + ": " + (got.exceptionOrNull()?.let { "failed: " + it.message } ?: (got.getOrNull()?.facts?.size.toString() + " facts in " + (System.currentTimeMillis() - began) + " ms")))
+        val found = got.getOrNull() ?: FilmFacts.Found(emptyList())
+        val number = imdb?.takeIf { it.startsWith("tt") } ?: found.imdb.takeIf { it.startsWith("tt") }
+        val imdbRating = number?.let { n -> withContext(Dispatchers.IO) { runCatching { AddOns.meta(if (series) "series" else "movie", n) }.getOrNull() }?.about?.rating?.let { ratingOf(it) } } ?: 0f
+        val sites = found.facts.firstOrNull { it.label == "Ratings" }?.value.orEmpty()
+        val line = listOf(if (imdbRating > 0f) "IMDb " + tenth(imdbRating) + " / 10" else ownLine, sites).filter { it.isNotBlank() }.joinToString(" · ")
+        value = (if (line.isEmpty()) emptyList() else listOf(FilmFacts.Fact("Ratings", line))) + found.facts.filter { it.label != "Ratings" }
+    }
+    return facts
+}
+
+private fun tenth(n: Float): String = String.format(java.util.Locale.UK, "%.1f", n).removeSuffix(".0")
+
+/** The certificate among the facts ("12A"), for the corner of the page; empty when there is none. */
+private fun certificateIn(facts: List<FilmFacts.Fact>): String =
+    facts.firstOrNull { it.label == "Certificate" }?.value?.substringBefore(",")?.trim()?.removePrefix("BBFC ")?.removePrefix("MPA ").orEmpty()
+
+/**
+ * A film's or series' facts on its page (Kevin, 20 December 2026: "too small and looks too narrow"): across the page in
+ * two columns on a TV, larger; then each kind of people (directed by, starring…) as a row of photos, OK on one opening
+ * their films.
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.factsItems(facts: List<FilmFacts.Fact>, title: String, onPerson: (Credits.Person) -> Unit) {
+    if (facts.isEmpty()) return
+    val words = facts.filter { it.people.isEmpty() }
+    item(key = "facts") { FactsWords(title, words) }
+    facts.filter { it.people.isNotEmpty() }.forEach { f ->
+        item(key = "people:" + f.label) { PeopleRow(f.label, f.people, onPerson) }
+    }
+}
+
+/** The facts that are words (ratings, dates, money…), label over answer; two columns on a TV. The remote can stop on it. */
+@Composable
+private fun FactsWords(title: String, facts: List<FilmFacts.Fact>) {
     val phone = LocalPhone.current
     var focused by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth(if (phone) 1f else 0.8f).padding(top = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .border(if (focused) 3.dp else 0.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(14.dp))
-            .background(Panel.copy(alpha = 0.85f))
+        Modifier.fillMaxWidth().padding(top = 6.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .border(if (focused) 3.dp else 0.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(16.dp))
+            .background(Panel.copy(alpha = 0.88f))
             .onFocusChanged { focused = it.isFocused }
             .focusable()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(horizontal = if (phone) 16.dp else 24.dp, vertical = if (phone) 14.dp else 18.dp),
+        verticalArrangement = Arrangement.spacedBy(if (phone) 10.dp else 14.dp),
     ) {
-        Text(title, color = Ink, fontSize = if (phone) 19.sp else 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
-        facts.forEach { f ->
-            Row {
-                Text(f.label, color = Soft, fontSize = 15.sp, modifier = Modifier.width(if (phone) 118.dp else 190.dp))
-                Text(f.value, color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text(title, color = Ink, fontSize = if (phone) 21.sp else 26.sp, fontWeight = FontWeight.Bold)
+        val cell: @Composable (FilmFacts.Fact, Modifier) -> Unit = { f, m ->
+            Column(m) {
+                Text(f.label, color = AccentInk, fontSize = if (phone) 14.sp else 16.sp, fontWeight = FontWeight.Bold)
+                Text(f.value, color = Ink, fontSize = if (phone) 17.sp else 20.sp)
             }
         }
-        Text("From Wikidata, as on Wikipedia", color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        if (phone) facts.forEach { cell(it, Modifier.fillMaxWidth()) }
+        else facts.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                cell(pair[0], Modifier.weight(1f))
+                if (pair.size > 1) cell(pair[1], Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+            }
+        }
+        Text("From Wikidata, as on Wikipedia", color = Soft, fontSize = 12.sp)
+    }
+}
+
+/** One kind of people in a film or series ("Starring"): their photos and names in a row; OK on one opens their films. */
+@Composable
+private fun PeopleRow(label: String, people: List<Credits.Person>, onPerson: (Credits.Person) -> Unit) {
+    val phone = LocalPhone.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = Ink, fontSize = if (phone) 19.sp else 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 12.dp), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
+            items(people, key = { it.id }) { p ->
+                var focused by remember { mutableStateOf(false) }
+                Column(
+                    Modifier.width(if (phone) 92.dp else 120.dp).clip(RoundedCornerShape(10.dp))
+                        .border(if (focused) 3.dp else 0.dp, if (focused) Accent else Color.Transparent, RoundedCornerShape(10.dp))
+                        .onFocusChanged { focused = it.isFocused }
+                        .clickable(onClickLabel = "Their films") { onPerson(p) }
+                        .padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PersonPhoto(p.photo, if (phone) 84.dp else 108.dp, if (phone) 112.dp else 144.dp)
+                    Text(p.name, color = if (focused) AccentInk else Ink, fontSize = if (phone) 14.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        }
     }
 }
 

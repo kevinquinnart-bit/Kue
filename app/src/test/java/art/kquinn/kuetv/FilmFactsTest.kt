@@ -28,7 +28,7 @@ class FilmFactsTest {
     ).joinToString(",") + "]}}"
 
     @Test fun theFilmAndItsFactsInWikipediasOrder() {
-        val facts = FilmFacts.pick(answer, 2026)
+        val facts = FilmFacts.pick(answer, 2026).facts
         assertEquals(listOf("Directed by", "Starring", "Released", "Running time", "Country", "Budget", "Box office"), facts.map { it.label })
         assertEquals("John Hamburg", facts[0].value)
         assertEquals("Robert De Niro, Ben Stiller, Ariana Grande", facts[1].value)
@@ -40,8 +40,8 @@ class FilmFactsTest {
 
     @Test fun theWrongYearIsNotTaken() {
         // Only one film in the answer, from 2026: asked for 1990, the first film is still given.
-        assertTrue(FilmFacts.pick(answer, 1990).isNotEmpty())
-        assertEquals(emptyList<FilmFacts.Fact>(), FilmFacts.pick("{\"results\":{\"bindings\":[" + row("Q9", "type", "Q5") + "]}}", 0))
+        assertTrue(FilmFacts.pick(answer, 1990).facts.isNotEmpty())
+        assertEquals(emptyList<FilmFacts.Fact>(), FilmFacts.pick("{\"results\":{\"bindings\":[" + row("Q9", "type", "Q5") + "]}}", 0).facts)
     }
 
     @Test fun moneyAndNames() {
@@ -62,8 +62,8 @@ class FilmReviewsTest {
             """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"rate"},"v":{"value":"Metacritic|||70/100"}}""",
             """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"cert"},"v":{"value":"12A"}}""",
         )
-        val facts = FilmFacts.pick("{\"results\":{\"bindings\":[" + rows.joinToString(",") + "]}}", 0)
-        assertEquals("Reviews", facts[0].label)
+        val facts = FilmFacts.pick("{\"results\":{\"bindings\":[" + rows.joinToString(",") + "]}}", 0).facts
+        assertEquals("Ratings", facts[0].label)
         assertEquals("Rotten Tomatoes 85% · Metacritic 70/100", facts[0].value)
         assertEquals("Certificate", facts[1].label)
     }
@@ -84,11 +84,32 @@ class SeriesFactsTest {
             row("to", "2013-09-29T00:00:00Z"),
         )
         val answer = "{\"results\":{\"bindings\":[" + rows.joinToString(",") + "]}}"
-        val facts = FilmFacts.pick(answer, 2008, series = true)
+        val facts = FilmFacts.pick(answer, 2008, series = true).facts
         assertEquals(listOf("Created by", "Network", "Seasons", "Episodes", "First shown", "Last shown"), facts.map { it.label })
         assertEquals("62", facts[3].value)
         assertEquals("29 September 2013", facts[5].value)
         // Asked as a film, a series isn't taken.
-        assertEquals(emptyList<FilmFacts.Fact>(), FilmFacts.pick(answer, 2008))
+        assertEquals(emptyList<FilmFacts.Fact>(), FilmFacts.pick(answer, 2008).facts)
+    }
+}
+
+/** Names in the facts open the person, with their photo; the IMDb number comes back for its rating (Kevin, 20 December 2026). */
+class FactsPeopleTest {
+    @Test fun peopleWithPhotosAndTheImdbNumber() {
+        val rows = listOf(
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"type"},"v":{"value":"http://www.wikidata.org/entity/Q11424"}}""",
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"dir"},"v":{"value":"John Hamburg"},"x":{"value":"http://www.wikidata.org/entity/Q1340023"},"pic":{"value":"http://commons.wikimedia.org/wiki/Special:FilePath/John%20Hamburg.jpg"}}""",
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"cast"},"v":{"value":"Ben Stiller"},"x":{"value":"http://www.wikidata.org/entity/Q147077"},"ord":{"value":"2"}}""",
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"cast"},"v":{"value":"Robert De Niro"},"x":{"value":"http://www.wikidata.org/entity/Q36949"},"ord":{"value":"1"}}""",
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"imdb"},"v":{"value":"tt1234567"}}""",
+            """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"cou"},"v":{"value":"United States of America"},"x":{"value":"http://www.wikidata.org/entity/Q30"}}""",
+        )
+        val found = FilmFacts.pick("{\"results\":{\"bindings\":[" + rows.joinToString(",") + "]}}", 0)
+        assertEquals("tt1234567", found.imdb)
+        val dir = found.facts.first { it.label == "Directed by" }
+        assertEquals("Q1340023", dir.people[0].id)
+        assertTrue(dir.people[0].photo.endsWith("330px-John_Hamburg.jpg"))
+        assertEquals(listOf("Robert De Niro", "Ben Stiller"), found.facts.first { it.label == "Starring" }.people.map { it.name })
+        assertTrue(found.facts.first { it.label == "Country" }.people.isEmpty())
     }
 }

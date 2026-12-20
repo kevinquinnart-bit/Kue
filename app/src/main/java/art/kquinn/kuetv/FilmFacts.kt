@@ -17,12 +17,18 @@ object FilmFacts {
     private const val ENDPOINT = "https://query.wikidata.org/sparql"
     private const val AGENT = "KueTV/1.0 (https://github.com/kevinquinnart-bit/Kue)"
 
-    /** One line of the facts: what it is ("Directed by") and the answer. */
-    class Fact(val label: String, val value: String)
+    /** One line of the facts: what it is ("Directed by") and the answer; for people, each with their photo, to open. */
+    class Fact(val label: String, val value: String, val people: List<Credits.Person> = emptyList())
+
+    /** The facts of the film or series found, and its IMDb number (for its IMDb rating), empty when not known. */
+    class Found(val facts: List<Fact>, val imdb: String = "")
+
+    /** The facts that are people: shown with their photos, each opening their films. */
+    private val personKinds = setOf("dir", "wri", "pro", "cast", "mus", "cam", "edi", "cre")
 
     /** A series' facts, in the order Wikipedia's box for a series has them (Kevin, 20 December 2026: series as films). */
     private val seriesOrder = listOf(
-        Triple("rate", "Reviews", 4), Triple("cert", "Certificate", 2), Triple("cre", "Created by", 4),
+        Triple("rate", "Ratings", 4), Triple("cert", "Certificate", 2), Triple("cre", "Created by", 4),
         Triple("dir", "Directed by", 4), Triple("wri", "Written by", 6), Triple("cast", "Starring", 10),
         Triple("mus", "Music by", 3), Triple("net", "Network", 3), Triple("cou", "Country", 4), Triple("lan", "Language", 4),
         Triple("sea", "Seasons", 1), Triple("eps", "Episodes", 1), Triple("len", "Running time", 1),
@@ -35,7 +41,7 @@ object FilmFacts {
 
     /** In the order Wikipedia's box has them: each kind of fact, what it is called, and how many names at most. */
     private val order = listOf(
-        Triple("rate", "Reviews", 4), Triple("cert", "Certificate", 2),
+        Triple("rate", "Ratings", 4), Triple("cert", "Certificate", 2),
         Triple("dir", "Directed by", 4), Triple("wri", "Written by", 6), Triple("pro", "Produced by", 8),
         Triple("cast", "Starring", 10), Triple("mus", "Music by", 3), Triple("cam", "Cinematography", 3),
         Triple("edi", "Edited by", 3), Triple("com", "Production companies", 6), Triple("dis", "Distributed by", 4),
@@ -43,30 +49,30 @@ object FilmFacts {
         Triple("lan", "Language", 4), Triple("bud", "Budget", 1), Triple("box", "Box office", 1),
     )
 
-    private val kept = java.util.concurrent.ConcurrentHashMap<String, List<Fact>>()
+    private val kept = java.util.concurrent.ConcurrentHashMap<String, Found>()
 
     /**
      * The facts of the film with IMDb number [imdb] or, without one, of the film called [title] from [year] (0 when not
      * known). Empty when Wikidata doesn't know it. Blocks; call off the main thread.
      */
-    fun of(imdb: String?, title: String, year: Int, series: Boolean = false): List<Fact> {
+    fun of(imdb: String?, title: String, year: Int, series: Boolean = false): Found {
         val name = cleanTitle(title)
         val keep = (if (series) "s:" else "f:") + (imdb?.takeIf { it.startsWith("tt") } ?: (name.lowercase() + "|" + year))
         kept[keep]?.let { return it }
         val facts = if (imdb != null && imdb.startsWith("tt")) {
             pick(sparql(query("?film wdt:P345 \"" + imdb.filter { it.isLetterOrDigit() } + "\" .")), 0, series)
         } else {
-            if (name.length < 2) return emptyList()
+            if (name.length < 2) return Found(emptyList())
             val search = wiki(
                 "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&uselang=en&type=item&limit=8&search=" +
                     URLEncoder.encode(name, "UTF-8"),
             )
             val ids = JsonParser.parseString(search).asJsonObject.getAsJsonArray("search")
                 ?.mapNotNull { runCatching { it.asJsonObject.get("id").asString }.getOrNull()?.takeIf { id -> Regex("Q\\d+").matches(id) } }.orEmpty()
-            if (ids.isEmpty()) return emptyList()
+            if (ids.isEmpty()) return Found(emptyList())
             pick(sparql(query("VALUES ?film { " + ids.joinToString(" ") { "wd:$it" } + " }")), year, series)
         }
-        if (facts.isNotEmpty()) kept[keep] = facts
+        if (facts.facts.isNotEmpty()) kept[keep] = facts
         return facts
     }
 
@@ -75,16 +81,17 @@ object FilmFacts {
         StreamingSearch.bareTitle(name.replace(Regex("\\b(4K|UHD|FHD|HD|SD|HDR|HEVC|HDCAM|CAM|CAMRip)\\b"), " ").replace(Regex("\\s+"), " ").trim())
 
     private fun query(which: String): String = """
-        SELECT ?film ?k ?v ?ord ?unit WHERE {
+        SELECT ?film ?k ?v ?ord ?unit ?x ?pic WHERE {
           $which
           {
             VALUES (?p ?k) { (wdt:P57 "dir") (wdt:P58 "wri") (wdt:P162 "pro") (wdt:P86 "mus") (wdt:P344 "cam") (wdt:P1040 "edi")
                              (wdt:P272 "com") (wdt:P750 "dis") (wdt:P495 "cou") (wdt:P364 "lan") (wdt:P2629 "cert") (wdt:P1657 "cert")
                              (wdt:P170 "cre") (wdt:P449 "net") }
             ?film ?p ?x . ?x rdfs:label ?v . FILTER(LANG(?v) = "en")
+            OPTIONAL { ?x wdt:P18 ?pic . FILTER(?k IN ("dir", "wri", "pro", "mus", "cam", "edi", "cre")) }
           } UNION {
             ?film p:P161 ?st . ?st ps:P161 ?x . ?x rdfs:label ?v . FILTER(LANG(?v) = "en")
-            OPTIONAL { ?st pq:P1545 ?ord } BIND("cast" AS ?k)
+            OPTIONAL { ?st pq:P1545 ?ord } OPTIONAL { ?x wdt:P18 ?pic } BIND("cast" AS ?k)
           } UNION {
             ?film wdt:P2047 ?n . BIND(STR(?n) AS ?v) BIND("len" AS ?k)
           } UNION {
@@ -100,6 +107,8 @@ object FilmFacts {
             ?film p:P444 ?rs . ?rs ps:P444 ?score ; pq:P447 ?by . ?by rdfs:label ?byL . FILTER(LANG(?byL) = "en")
             BIND(CONCAT(?byL, "|||", STR(?score)) AS ?v) BIND("rate" AS ?k)
           } UNION {
+            ?film wdt:P345 ?i . BIND(STR(?i) AS ?v) BIND("imdb" AS ?k)
+          } UNION {
             ?film wdt:P31 ?t . BIND(STR(?t) AS ?v) BIND("type" AS ?k)
           }
         } LIMIT 3000
@@ -109,10 +118,10 @@ object FilmFacts {
      * Wikidata's answer read into facts, for the film in it that fits: a film (not a book or a song of that name), from
      * [year] or the year either side when it is known, else the first film. Plain Kotlin, so it can be checked.
      */
-    internal fun pick(answer: String, year: Int, series: Boolean = false): List<Fact> {
+    internal fun pick(answer: String, year: Int, series: Boolean = false): Found {
         val rows = JsonParser.parseString(answer).asJsonObject.getAsJsonObject("results").getAsJsonArray("bindings")
         // Each film's values, kind by kind, in the order they came, with any cast order and money unit.
-        class Value(val v: String, val ord: Int?, val unit: String)
+        class Value(val v: String, val ord: Int?, val unit: String, val id: String, val pic: String)
         val films = LinkedHashMap<String, LinkedHashMap<String, MutableList<Value>>>()
         for (row in rows) {
             val o = row.asJsonObject
@@ -120,7 +129,9 @@ object FilmFacts {
             val film = value("film")?.substringAfterLast('/') ?: continue
             val k = value("k") ?: continue
             val v = value("v") ?: continue
-            films.getOrPut(film) { LinkedHashMap() }.getOrPut(k) { ArrayList() } += Value(v, value("ord")?.toIntOrNull(), value("unit")?.substringAfterLast('/').orEmpty())
+            val pic = value("pic")?.substringAfterLast('/')?.let { runCatching { java.net.URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }.getOrNull() }.orEmpty()
+            films.getOrPut(film) { LinkedHashMap() }.getOrPut(k) { ArrayList() } +=
+                Value(v, value("ord")?.toIntOrNull(), value("unit")?.substringAfterLast('/').orEmpty(), value("x")?.substringAfterLast('/').orEmpty(), pic)
         }
         val types = if (series) seriesTypes else filmTypes
         val isFilm: (Map<String, List<Value>>) -> Boolean = { m -> m["type"].orEmpty().any { it.v.substringAfterLast('/') in types } }
@@ -128,8 +139,8 @@ object FilmFacts {
         val candidates = films.values.filter(isFilm)
         val chosen = (if (year > 0) candidates.firstOrNull { m -> yearOf(m)?.let { kotlin.math.abs(it - year) <= 1 } == true } else null)
             ?: candidates.firstOrNull()
-            ?: return emptyList()
-        return (if (series) seriesOrder else order).mapNotNull { (k, label, most) ->
+            ?: return Found(emptyList())
+        val facts = (if (series) seriesOrder else order).mapNotNull { (k, label, most) ->
             val values = chosen[k].orEmpty()
             if (values.isEmpty()) return@mapNotNull null
             val text = when (k) {
@@ -145,8 +156,17 @@ object FilmFacts {
                     .map { it.value.v }.distinct().take(most).joinToString(", ")
                 else -> values.map { it.v }.distinct().take(most).joinToString(", ")
             }
-            text?.takeIf { it.isNotBlank() }?.let { Fact(label, it) }
+            // People: each once, in the order shown, with their photo when Wikidata has one.
+            val people = if (k !in personKinds) emptyList() else {
+                val inOrder = if (k == "cast") values.withIndex().sortedWith(compareBy<IndexedValue<Value>> { it.value.ord ?: Int.MAX_VALUE }.thenBy { it.index }).map { it.value } else values
+                inOrder.filter { Regex("Q\\d+").matches(it.id) }.groupBy { it.id }.values.take(most).map { same ->
+                    val photo = same.firstOrNull { it.pic.isNotBlank() }?.pic.orEmpty()
+                    Credits.Person(same[0].id, same[0].v, "", if (photo.isBlank()) "" else Credits.photoUrl(photo))
+                }
+            }
+            text?.takeIf { it.isNotBlank() }?.let { Fact(label, it, people) }
         }
+        return Found(facts, chosen["imdb"].orEmpty().firstOrNull { it.v.startsWith("tt") }?.v.orEmpty())
     }
 
     /** "2026-11-11T00:00:00Z" as (its sort key, "11 November 2026"); a date known only to the year is just the year. */
