@@ -125,3 +125,22 @@ class SearchSortTest {
         assertEquals(hits.map { it.first }, order(SORT_BEST))
     }
 }
+
+/** Cam copies known by their names (Kevin, 20 December 2026), and the place said when asking to carry on. */
+class CamAndPlaceTest {
+    @Test fun camCopies() {
+        assertTrue(isCam("CAM Focker In-Law"))
+        assertTrue(isCam("Focker In-Law (2026) HDCAM"))
+        assertTrue(isCam("[CAMRip] Focker In-Law"))
+        assertTrue(isCam("EN - CAM - Film"))
+        assertFalse(isCam("Cam (2018)"))
+        assertFalse(isCam("Camera Buff"))
+        assertFalse(isCam("SCAMMER"))
+        assertFalse(isCam("Focker In-Law (2026)"))
+    }
+
+    @Test fun placeSaid() {
+        assertEquals("42 min", placeText(42 * 60_000L))
+        assertEquals("1 h 05 min", placeText(65 * 60_000L))
+    }
+}

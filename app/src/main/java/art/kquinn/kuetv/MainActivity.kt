@@ -1829,6 +1829,8 @@ private class BrowseState(saved: Map<String, String> = emptyMap()) {
     var searchKind by mutableStateOf(SEARCH_ALL)
     /** How Search's movies and series are put in order: best match, newest, oldest or A to Z (Kevin, 20 December 2026). */
     var searchSort by mutableStateOf(SORT_BEST)
+    /** Cam copies (filmed in a cinema) shown in Search: left out unless asked for (Kevin, 20 December 2026). */
+    var searchCam by mutableStateOf(false)
 
     /** Someone in films, open on their own sheet (from Search, a film's cast, or favourite people). */
     var personSheet by mutableStateOf<Credits.Person?>(null)
@@ -4885,8 +4887,12 @@ private fun Pane.SearchPane(
             runCatching { searchGuides(library, asked, System.currentTimeMillis()).distinctBy { (g, p) -> g.id + ":" + p.startMs } }.getOrDefault(emptyList())
         }
     }
-    val filmsFound = remember(found) { found.films.distinctBy { it.id } }
-    val showsFound = remember(found) { found.shows.distinctBy { it.id } }
+    // Cam copies left out unless asked for (Kevin, 20 December 2026: "cam streams should be default excluded from searches").
+    val filmsAll = remember(found) { found.films.distinctBy { it.id } }
+    val showsAll = remember(found) { found.shows.distinctBy { it.id } }
+    val filmsFound = remember(filmsAll, state.searchCam) { if (state.searchCam) filmsAll else filmsAll.filterNot { isCam(it.name) } }
+    val showsFound = remember(showsAll, state.searchCam) { if (state.searchCam) showsAll else showsAll.filterNot { isCam(it.name) } }
+    val camsLeftOut = (filmsAll.size - filmsFound.size) + (showsAll.size - showsFound.size)
     val context = LocalContext.current
     // People go above everything when the words are someone's name, unless a channel, film or series is called exactly
     // that (Kevin, 20 December 2026: "Best guesses should be at top").
@@ -5202,6 +5208,16 @@ private fun Pane.SearchPane(
                                 }
                             },
                             below = if (info.isEmpty()) places else info + "\n" + places,
+                        )
+                    }
+                }
+                if ((wantFilms || wantShows) && (camsLeftOut > 0 || state.searchCam)) item(key = "cam") {
+                    Box(Modifier.padding(top = 14.dp)) {
+                        FocusRow(
+                            if (state.searchCam) "Leave out cam copies" else if (camsLeftOut == 1) "1 cam copy left out" else "$camsLeftOut cam copies left out",
+                            { state.searchCam = !state.searchCam },
+                            look = Look.OTHER,
+                            below = if (state.searchCam) "Cam copies are filmed in a cinema" else "Filmed in a cinema. OK to show them",
                         )
                     }
                 }
@@ -7502,6 +7518,9 @@ internal class InfoCard(
 
 internal const val SEARCH_ALL = "All"
 internal const val SORT_BEST = "Best match"
+
+/** A copy filmed in a cinema, by its name: "CAM Focker In-Law", "Film (2026) HDCAM", "[CAMRip] Film". Capitals only, so "Cam" the film isn't one. */
+internal fun isCam(name: String): Boolean = Regex("(^|[^A-Za-z])(HD)?CAM(RIP|Rip)?([^A-Za-z]|$)").containsMatchIn(name)
 internal val SEARCH_SORTS = listOf(SORT_BEST, "Newest", "Oldest", "A–Z")
 
 /**

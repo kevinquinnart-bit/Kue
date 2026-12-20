@@ -351,6 +351,10 @@ fun PlayerScreen(
     // 18 December 2026: "Can it hold a continue watching or restart").
     var offerStart by remember { mutableStateOf(false) }
     LaunchedEffect(offerStart) { if (offerStart) { delay(12_000); offerStart = false } }
+    // A film or episode left part way through: asked first, with the picture held at the place (Kevin, 20 December
+    // 2026: "ask you whether you want to resume or start from scratch or switch stream"). The place in minutes, or null.
+    var resumeAsk by remember { mutableStateOf<Long?>(null) }
+    var resumeRow by remember { mutableIntStateOf(0) }
     var upNextIn by remember { mutableIntStateOf(0) }
     // The Options panel: the sound, the picture's shape and the sound sync. Which row the remote is on.
     var options by remember { mutableStateOf(false) }
@@ -601,8 +605,9 @@ fun PlayerScreen(
                         val place = Positions.of(context, item.key)
                         if (place > 0 && player.duration > 0 && place < player.duration && carriedOn.add(index)) {
                             player.seekTo(place)
-                            say("Carrying on from " + place / 60_000 + " minutes in.")
-                            offerStart = true
+                            player.pause()
+                            resumeRow = 0
+                            resumeAsk = place
                         } else if (place > 0 && index in carriedOn) {
                             // Another stream of the same film, after the first gave up: back to the same place.
                             player.seekTo(place)
@@ -1469,11 +1474,29 @@ fun PlayerScreen(
     }
     val pickPlay: () -> Int = { buttons.indexOfFirst { it.icon == Icon.PLAY || it.icon == Icon.PAUSE }.coerceAtLeast(0) }
 
+    // The choices when a film or episode was left part way: carry on, from the beginning, or another stream.
+    val resumeChoices: List<Pair<String, () -> Unit>> = resumeAsk?.let { place ->
+        val all = streamsAt(index)
+        listOfNotNull(
+            "Carry on from " + placeText(place) to { resumeAsk = null; player.play() },
+            "Start from the beginning" to { resumeAsk = null; player.seekTo(0); player.play() },
+            if (all.size > 1) ("Choose another stream" to {
+                resumeAsk = null
+                player.play()
+                if (all.any { it.info != null }) { streamsPick = stream; streamsOpen = true; controls = false } else change((stream + 1) % all.size, null)
+            }) else null,
+        )
+    }.orEmpty()
+
     // Back hides the buttons first; with them gone, Back closes the player.
     BackHandler {
         // The next episode counting down, or the Options panel: Back puts that away and stays here.
         // With the box up (the buttons or not), Back only puts it away. With it gone, Back closes the player.
-        if (upNext >= 0) {
+        if (resumeAsk != null) {
+            // Back on the question: carry on from the place.
+            resumeAsk = null
+            player.play()
+        } else if (upNext >= 0) {
             upNext = -1
         } else if (channelList) {
             channelList = false
@@ -1552,6 +1575,18 @@ fun PlayerScreen(
                     .focusable()
                     .onPreviewKeyEvent { e ->
                         val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+                        // Carry on, start again or another stream: ▲ ▼ along them, OK picks.
+                        if (resumeAsk != null && resumeChoices.isNotEmpty()) {
+                            val dpad = ok || e.key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+                            if (!dpad) return@onPreviewKeyEvent false
+                            if (e.type == KeyEventType.KeyDown) when (e.key) {
+                                Key.DirectionUp -> resumeRow = (resumeRow - 1).coerceAtLeast(0)
+                                Key.DirectionDown -> resumeRow = (resumeRow + 1).coerceAtMost(resumeChoices.size - 1)
+                                Key.DirectionLeft, Key.DirectionRight -> {}
+                                else -> resumeChoices.getOrNull(resumeRow)?.second?.invoke()
+                            }
+                            return@onPreviewKeyEvent true
+                        }
                         // The next episode counting down: OK starts it now.
                         if (upNext >= 0 && ok) {
                             if (e.type == KeyEventType.KeyDown) go(upNext)
@@ -2039,6 +2074,28 @@ fun PlayerScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+            // Left part way through: carry on, from the beginning, or another stream.
+            if (resumeAsk != null && resumeChoices.isNotEmpty()) {
+                Column(
+                    Modifier.align(Alignment.Center).padding(16.dp)
+                        .then(if (phone) Modifier.fillMaxWidth() else Modifier.width(520.dp))
+                        .background(Color(0xF00E1626), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(items.getOrNull(index)?.name.orEmpty(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text("You were part way through this.", color = Color(0xFFB9C2D3), fontSize = 16.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    resumeChoices.forEachIndexed { i, (label, act) ->
+                        val lit = !phone && i == resumeRow
+                        Text(
+                            label, color = if (lit) Color.Black else Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(if (lit) Color(0xFFFFD23F) else Color(0x22FFFFFF))
+                                .clickable(onClick = act).padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
                     }
                 }
             }
@@ -2614,4 +2671,10 @@ internal fun AutoScrollText(text: String, color: Color, fontSize: androidx.compo
             scroll.scrollTo(0)
         }
     }
+}
+
+/** A place in a film, as said in "Carry on from …": "42 min", "1 h 05 min". */
+internal fun placeText(ms: Long): String {
+    val m = ms / 60_000
+    return if (m >= 60) (m / 60).toString() + " h " + (m % 60).toString().padStart(2, '0') + " min" else "$m min"
 }
