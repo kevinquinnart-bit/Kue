@@ -4694,10 +4694,11 @@ private fun Pane.EpisodePage(
  *
  * A cursor in the box (Kevin, 20 December 2026: "insert the cursor so that instead of clearing the whole thing I could
  * just put the James in before the surname"): Start, ◀ and ▶ move it, letters go in where it is, and Delete takes the
- * letter before it. Words put in from elsewhere (voice, a recent search) leave it at the end.
+ * letter before it. Words put in from elsewhere (voice, a recent search) leave it at the end. Go searches at once and
+ * takes the remote to the first result.
  */
 @Composable
-private fun TvKeyboard(text: String, onText: (String) -> Unit, modifier: Modifier, firstKey: FocusRequester? = null) {
+private fun TvKeyboard(text: String, onText: (String) -> Unit, modifier: Modifier, firstKey: FocusRequester? = null, onGo: (() -> Unit)? = null) {
     val rows = remember { listOf("abcdef", "ghijkl", "mnopqr", "stuvwx", "yz1234", "567890") }
     // Where the cursor is, for the words this keyboard last put in; other words have it at their end.
     var mine by remember { mutableStateOf(text) }
@@ -4756,8 +4757,10 @@ private fun TvKeyboard(text: String, onText: (String) -> Unit, modifier: Modifie
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 keyCap("Start", 2f) { move(0) }
-                keyCap("◀", 2f) { move(at - 1) }
-                keyCap("▶", 2f) { move(at + 1) }
+                keyCap("◀", 1.5f) { move(at - 1) }
+                keyCap("▶", 1.5f) { move(at + 1) }
+                // Go: search now and go to the results (Kevin, 20 December 2026: "needs a go button when input finish").
+                if (onGo != null) keyCap("Go", 2f) { onGo() }
             }
         }
     }
@@ -4854,6 +4857,43 @@ private fun Pane.SearchPane(
     val filmsFound = remember(found) { found.films.distinctBy { it.id } }
     val showsFound = remember(found) { found.shows.distinctBy { it.id } }
     val context = LocalContext.current
+    // People go above everything when the words are someone's name, unless a channel, film or series is called exactly
+    // that (Kevin, 20 December 2026: "Best guesses should be at top").
+    val peopleFirst = remember(people, asked, found, more) {
+        val wanted = Credits.plain(asked)
+        val titled = channelsFound.any { Credits.plain(it.name) == wanted } || filmsFound.any { Credits.plain(it.name) == wanted } ||
+            showsFound.any { Credits.plain(it.name) == wanted } || moreFilms.any { Credits.plain(it.name) == wanted } || moreShows.any { Credits.plain(it.name) == wanted }
+        wantFilms && people.isNotEmpty() && Credits.namesAll(people[0].name, asked) && !titled
+    }
+    // The best guess's films are found while the results are looked at, so their sheet opens with them at once.
+    LaunchedEffect(people.firstOrNull()?.id) {
+        val id = people.firstOrNull()?.id ?: return@LaunchedEffect
+        delay(400)
+        withContext(Dispatchers.IO) { runCatching { Credits.filmsOf(id) } }
+    }
+    val firstResult = remember { FocusRequester() }
+    val goScope = rememberCoroutineScope()
+    // Go: look now, without waiting for the typing to pause, and take the remote to the first result once there is one.
+    val go: () -> Unit = {
+        val q = state.query.trim()
+        if (q.length >= 2) {
+            settled = state.query
+            SearchHistory.add(context, state.query)
+            goScope.launch {
+                runCatching { state.searchList.scrollToItem(0) }
+                // The results may still be on their way: tried for a few seconds.
+                var landed = false
+                for (n in 0 until 40) {
+                    withFrameNanos { }
+                    if (runCatching { firstResult.requestFocus() }.isSuccess) { landed = true; break }
+                    delay(100)
+                }
+                if (!landed) kueToast(context, "Nothing found yet for \"" + q + "\".")
+            }
+        }
+    }
+    // A new search starts at the top of its results; while typing, results arriving keep it there.
+    LaunchedEffect(asked) { runCatching { state.searchList.scrollToItem(0) } }
     // Kept in Search's history once the typing has stopped for a couple of seconds.
     LaunchedEffect(settled) {
         if (settled.trim().length < 2) return@LaunchedEffect
@@ -4865,12 +4905,14 @@ private fun Pane.SearchPane(
     // TV: KueTV's own keyboard beside the results, so a letter goes in the moment OK is pressed. The TV's keyboard was
     // slow to come up and took the OK that opened it as an "a" (Kevin, 26 November 2026). The phone keeps its own.
     val phonePane = LocalPhone.current
+    val phoneFocus = androidx.compose.ui.platform.LocalFocusManager.current
     // The mic, where this device listens for apps (a phone, a Google TV); Fire TV keeps its mic for Alexa.
     val listen = rememberVoice { state.query = it }
     // TV: the keyboard folds away to a narrow strip once the remote goes into the results, so they and their details
     // have the screen (Kevin, 17 December 2026: "The search page is dominated by the keyboard"). Left from the results
     // lands on the strip, which opens the keyboard again on its first key.
     var typing by remember { mutableStateOf(true) }
+    LaunchedEffect(people, found, more, streaming) { if (typing || phonePane) runCatching { state.searchList.scrollToItem(0) } }
     val firstKey = remember { FocusRequester() }
     var reopen by remember { mutableStateOf(false) }
     LaunchedEffect(typing, reopen) {
@@ -4883,7 +4925,7 @@ private fun Pane.SearchPane(
     }
     Row(fill()) {
         if (!phonePane) {
-            if (typing) TvKeyboard(state.query, { state.query = it }, Modifier.width(236.dp).fillMaxHeight().padding(end = 14.dp), firstKey)
+            if (typing) TvKeyboard(state.query, { state.query = it }, Modifier.width(236.dp).fillMaxHeight().padding(end = 14.dp), firstKey, onGo = go)
             else {
                 var onStrip by remember { mutableStateOf(false) }
                 Column(
@@ -4914,6 +4956,9 @@ private fun Pane.SearchPane(
             trailingIcon = if (listen != null) { { androidx.compose.material3.IconButton(onClick = listen) { KueIcon(Glyph.MIC, Ink, Modifier.size(26.dp)) } } } else null,
             singleLine = true,
             textStyle = MaterialTheme.typography.titleLarge,
+            // The phone keyboard's own Search key: looks now and puts the keyboard away.
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { phoneFocus.clearFocus(); go() }),
             modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
         )
         when {
@@ -4956,55 +5001,6 @@ private fun Pane.SearchPane(
             !personFound && kind == "Movies" && filmsFound.isEmpty() && more != null && moreFilms.isEmpty() && streaming != null && streaming.orEmpty().none { !it.show } -> Note("No movies match \"" + state.query.trim() + "\". Try All.")
             kind == "Series" && showsFound.isEmpty() && more != null && moreShows.isEmpty() && streaming != null && streaming.orEmpty().none { it.show } -> Note("No series match \"" + state.query.trim() + "\". Try All.")
             else -> LazyColumn(Modifier.fillMaxSize(), state = state.searchList) {
-                if (wantLive && channelsFound.isNotEmpty()) item(key = "h:live") { Heading("Channels") }
-                itemsIndexed(if (wantLive) channelsFound else emptyList(), key = { _, c -> "live:" + c.id }) { _, channel ->
-                    val key = "live:" + channel.id
-                    FocusRow(
-                        (if (channel.versions.any { Favourites.key(it.channel, login) in favs }) "★ " else "") + channel.name,
-                        { onPlay(listOf(livePlayable(channel, library.account, library.serverAheadSec)), 0, true, key) },
-                        if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
-                        onFocus = { state.searchInfo = null },
-                        onHold = { menuChannel = channel },
-                        leading = { Logo(channel.logo) },
-                    )
-                }
-                if (wantLive && onTv.isNotEmpty()) item(key = "h:tv") { Box(Modifier.padding(top = 14.dp)) { Heading("On TV") } }
-                itemsIndexed(if (wantLive) onTv else emptyList(), key = { _, (g, p) -> "tv:" + g.id + ":" + p.startMs }) { _, (group, programme) ->
-                    val now = System.currentTimeMillis()
-                    val key = "tv:" + group.id + ":" + programme.startMs
-                    val first = group.versions[group.start].channel
-                    val onNow = programme.startMs <= now && programme.stopMs > now
-                    val whenText = when {
-                        onNow -> "On now"
-                        dayName(now, ((midnightOf(programme.startMs, 0) - midnightOf(now, 0)) / DAY_MS).toInt()).let { it == "Today" || it == "Tomorrow" || it == "Yesterday" } ->
-                            dayName(now, ((midnightOf(programme.startMs, 0) - midnightOf(now, 0)) / DAY_MS).toInt()) + " " + clockFmt.format(java.util.Date(programme.startMs))
-                        else -> dayFmt.format(java.util.Date(programme.startMs)) + " " + clockFmt.format(java.util.Date(programme.startMs))
-                    }
-                    FocusRow(
-                        programme.title,
-                        {
-                            val account = library.account
-                            val kept = group.versions.firstOrNull { it.channel.catchupDays > 0 }?.channel
-                            when {
-                                onNow -> onPlay(listOf(livePlayable(group, account, library.serverAheadSec)), 0, true, key)
-                                programme.startMs > now -> {
-                                    val plan = Timed.make(group.name, programme.title.ifBlank { "Programme" }, first.url, programme.startMs, programme.stopMs)
-                                    val remind = Reminder.make(first.id, group.name, programme.title.ifBlank { "Programme" }, programme.startMs, programme.stopMs)
-                                    stepLater(
-                                        context, plan, remind, Reminders.all(context).any { it.id == remind.id }, TimedStore.all(context).any { it.id == plan.id },
-                                        clockFmt.format(java.util.Date(programme.startMs)), first.id,
-                                    )
-                                }
-                                account != null && kept != null && programme.startMs >= now - kept.catchupDays * DAY_MS ->
-                                    onPlay(listOf(catchupPlayable(group.name, account, kept.id, programme, library.serverAheadSec)), 0, false, key)
-                                else -> kueToast(context, "Your provider keeps no catch-up for this.")
-                            }
-                        },
-                        if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
-                        leading = { Logo(group.logo) },
-                        below = group.name + " · " + whenText + if (onNow) "" else if (programme.startMs > now) " · OK for a reminder, or to record" else " · OK for catch-up",
-                    )
-                }
                 // One row for each title, wherever it is: your provider, the catalogues and the streaming apps together,
                 // its places under it, and OK choosing among them when there is more than one (Kevin, 16 December 2026:
                 // "A grouping of results could be better displayed. The same show but from different places").
@@ -5067,22 +5063,85 @@ private fun Pane.SearchPane(
                     val service = StreamingSearch.serviceBase(o.service)
                     if (h.places.none { it.first.startsWith(service) }) h.places += (service + if (o.pkg != null) "" else " · not on this TV, OK finds it") to { StreamingSearch.open(context, o) }
                 }
+                // Where Go puts the remote: the first row shown.
+                val firstBlock = when {
+                    peopleFirst -> "people"
+                    wantLive && channelsFound.isNotEmpty() -> "live"
+                    wantLive && onTv.isNotEmpty() -> "tv"
+                    wantFilms && people.isNotEmpty() -> "people"
+                    wantFilms && filmHits.isNotEmpty() -> "Movies"
+                    wantShows && showHits.isNotEmpty() -> "Series"
+                    else -> ""
+                }
                 // Someone in films, when the words name them: their photo, what they are, and their films to pick from
-                // (Kevin, 18 December 2026: "I like to sometimes search films by actor").
-                if (wantFilms && people.isNotEmpty()) {
-                    item(key = "h:people") { Box(Modifier.padding(top = 14.dp)) { Heading("People") } }
-                    items(people, key = { "person:" + it.id }) { p ->
+                // (Kevin, 18 December 2026: "I like to sometimes search films by actor"). At the top when the words are
+                // someone's name (Kevin, 20 December 2026: James Cameron was half way down).
+                val peopleRows: () -> Unit = {
+                    item(key = "h:people") { Box(Modifier.padding(top = if (peopleFirst) 0.dp else 14.dp)) { Heading("People") } }
+                    itemsIndexed(people, key = { _, p -> "person:" + p.id }) { i, p ->
                         FocusRow(
                             p.name,
                             { state.personSheet = p },
+                            if (i == 0 && firstBlock == "people") Modifier.focusRequester(firstResult) else Modifier,
                             leading = { PersonPhoto(p.photo) },
                             below = listOf(p.about.replaceFirstChar { it.uppercase() }, "OK for their films").filter { it.isNotBlank() }.joinToString(" · "),
                         )
                     }
                 }
+                if (peopleFirst && wantFilms) peopleRows()
+                if (wantLive && channelsFound.isNotEmpty()) item(key = "h:live") { Heading("Channels") }
+                itemsIndexed(if (wantLive) channelsFound else emptyList(), key = { _, c -> "live:" + c.id }) { i, channel ->
+                    val key = "live:" + channel.id
+                    FocusRow(
+                        (if (channel.versions.any { Favourites.key(it.channel, login) in favs }) "★ " else "") + channel.name,
+                        { onPlay(listOf(livePlayable(channel, library.account, library.serverAheadSec)), 0, true, key) },
+                        (if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier).then(if (i == 0 && firstBlock == "live") Modifier.focusRequester(firstResult) else Modifier),
+                        onFocus = { state.searchInfo = null },
+                        onHold = { menuChannel = channel },
+                        leading = { Logo(channel.logo) },
+                    )
+                }
+                if (wantLive && onTv.isNotEmpty()) item(key = "h:tv") { Box(Modifier.padding(top = 14.dp)) { Heading("On TV") } }
+                itemsIndexed(if (wantLive) onTv else emptyList(), key = { _, (g, p) -> "tv:" + g.id + ":" + p.startMs }) { i, (group, programme) ->
+                    val now = System.currentTimeMillis()
+                    val key = "tv:" + group.id + ":" + programme.startMs
+                    val first = group.versions[group.start].channel
+                    val onNow = programme.startMs <= now && programme.stopMs > now
+                    val whenText = when {
+                        onNow -> "On now"
+                        dayName(now, ((midnightOf(programme.startMs, 0) - midnightOf(now, 0)) / DAY_MS).toInt()).let { it == "Today" || it == "Tomorrow" || it == "Yesterday" } ->
+                            dayName(now, ((midnightOf(programme.startMs, 0) - midnightOf(now, 0)) / DAY_MS).toInt()) + " " + clockFmt.format(java.util.Date(programme.startMs))
+                        else -> dayFmt.format(java.util.Date(programme.startMs)) + " " + clockFmt.format(java.util.Date(programme.startMs))
+                    }
+                    FocusRow(
+                        programme.title,
+                        {
+                            val account = library.account
+                            val kept = group.versions.firstOrNull { it.channel.catchupDays > 0 }?.channel
+                            when {
+                                onNow -> onPlay(listOf(livePlayable(group, account, library.serverAheadSec)), 0, true, key)
+                                programme.startMs > now -> {
+                                    val plan = Timed.make(group.name, programme.title.ifBlank { "Programme" }, first.url, programme.startMs, programme.stopMs)
+                                    val remind = Reminder.make(first.id, group.name, programme.title.ifBlank { "Programme" }, programme.startMs, programme.stopMs)
+                                    stepLater(
+                                        context, plan, remind, Reminders.all(context).any { it.id == remind.id }, TimedStore.all(context).any { it.id == plan.id },
+                                        clockFmt.format(java.util.Date(programme.startMs)), first.id,
+                                    )
+                                }
+                                account != null && kept != null && programme.startMs >= now - kept.catchupDays * DAY_MS ->
+                                    onPlay(listOf(catchupPlayable(group.name, account, kept.id, programme, library.serverAheadSec)), 0, false, key)
+                                else -> kueToast(context, "Your provider keeps no catch-up for this.")
+                            }
+                        },
+                        (if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier).then(if (i == 0 && firstBlock == "tv") Modifier.focusRequester(firstResult) else Modifier),
+                        leading = { Logo(group.logo) },
+                        below = group.name + " · " + whenText + if (onNow) "" else if (programme.startMs > now) " · OK for a reminder, or to record" else " · OK for catch-up",
+                    )
+                }
+                if (!peopleFirst && wantFilms && people.isNotEmpty()) peopleRows()
                 for ((heading, hits) in listOf("Movies" to (if (wantFilms) filmHits.entries.toList() else emptyList()), "Series" to (if (wantShows) showHits.entries.toList() else emptyList()))) {
                     if (hits.isNotEmpty()) item(key = "h:" + heading) { Box(Modifier.padding(top = 14.dp)) { Heading(heading) } }
-                    itemsIndexed(hits, key = { _, e -> heading + ":" + e.key }) { _, e ->
+                    itemsIndexed(hits, key = { _, e -> heading + ":" + e.key }) { i, e ->
                         val h = e.value
                         val resumeHere = h.resumeKey
                         val places = h.places.joinToString(" · ") { it.first.substringBefore(" · ") } + if (h.places.size > 1) " · OK to choose" else ""
@@ -5096,7 +5155,8 @@ private fun Pane.SearchPane(
                         FocusRow(
                             (if (h.favourite) "★ " else "") + h.title + if (h.year.isBlank()) "" else " (" + h.year + ")",
                             { if (h.places.size == 1) h.places[0].second() else menu = h.title to (h.places.toList() + listOfNotNull(h.details?.let { "Details, cast and director" to it })) },
-                            if (resumeHere != null && resumeHere == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
+                            (if (resumeHere != null && resumeHere == state.resumeKey) Modifier.focusRequester(resume) else Modifier)
+                                .then(if (i == 0 && firstBlock == heading) Modifier.focusRequester(firstResult) else Modifier),
                             onFocus = { state.searchInfo = InfoCard(h.title, h.info.poster, h.info.about, h.info.catalogue, if (heading == "Movies") "movie" else "series", h.places.map { it.first }) },
                             onHold = h.hold?.let { list -> { menu = h.title to list } },
                             leading = {
@@ -9472,16 +9532,27 @@ private fun PersonSheet(person: Credits.Person, films: List<Film>, state: Browse
         val began = System.currentTimeMillis()
         val got = withContext(Dispatchers.IO) { runCatching { Credits.filmsOf(person.id) } }
         Report.note("People", person.name + ": films from Wikidata in " + (System.currentTimeMillis() - began) + " ms" + (got.exceptionOrNull()?.let { " (failed: " + it.message + ")" } ?: ""))
-        value = got.getOrNull() ?: (emptyList<Credits.Film>() to emptyList())
+        val films = got.getOrNull() ?: (emptyList<Credits.Film>() to emptyList())
+        value = films
+        // Their kinds after, so the films show first; the kind buttons come once they are known.
+        if (films.first.isEmpty() && films.second.isEmpty()) return@produceState
+        val kinds = withContext(Dispatchers.IO) { runCatching { Credits.withGenres(person.id, films) } }
+        Report.note("People", person.name + ": kinds " + (kinds.exceptionOrNull()?.let { "failed: " + it.message } ?: "in " + (System.currentTimeMillis() - began) + " ms"))
+        kinds.getOrNull()?.let { value = it }
     }
     var failed by remember(person.id) { mutableStateOf(false) }
     // The kind of film picked, so their serious films can be had apart from their comedies (Kevin, 20 December 2026).
     var kind by remember(person.id) { mutableStateOf<String?>(null) }
+    // The remote is put on the first film once, when they arrive; their kinds coming after don't move it.
+    var placed by remember(person.id) { mutableStateOf(false) }
     LaunchedEffect(lists) {
         withFrameNanos { }
         withFrameNanos { }
         val l = lists
-        runCatching { if (l != null && (l.first.isNotEmpty() || l.second.isNotEmpty())) first.requestFocus() else star.requestFocus() }
+        if (l != null && !placed) {
+            placed = true
+            runCatching { if (l.first.isNotEmpty() || l.second.isNotEmpty()) first.requestFocus() else star.requestFocus() }
+        }
         failed = l != null && l.first.isEmpty() && l.second.isEmpty()
     }
     Sheet(onClose, header = {
@@ -9525,7 +9596,9 @@ private fun PersonSheet(person: Credits.Person, films: List<Film>, state: Browse
                             else openFromSheet(state, null, meta ?: CatItem(c.imdb, "movie", c.title, "", About(year = c.year?.toString().orEmpty())))
                         },
                         if (heading == "Films" && i == 0 || heading == "Directed" && i == 0 && acted.isEmpty()) Modifier.focusRequester(first) else Modifier,
-                        leading = { SearchPoster(meta?.poster?.takeIf { it.isNotBlank() } ?: ours?.poster.orEmpty(), c.title, "movie") },
+                        // Its poster straight away by its IMDb number, the same picture store the add-ons use (Kevin, 20
+                        // December 2026: none of James Cameron's films had a picture).
+                        leading = { SearchPoster(meta?.poster?.takeIf { it.isNotBlank() } ?: ours?.poster?.takeIf { it.isNotBlank() } ?: imdbPoster(c.imdb), c.title, "movie") },
                         below = listOf(c.genres.take(3).joinToString(", "), if (ours != null) "In your movies" else "", plot).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "From the add-ons" },
                     )
                 }
@@ -9651,7 +9724,7 @@ private fun SeriesPersonSheet(who: Credits.Role, show: Show, shows: List<Show>, 
                             }
                         },
                         if (i == 0) Modifier.focusRequester(first) else Modifier,
-                        leading = { SearchPoster(s.poster.replace("http://", "https://"), s.name, "series") },
+                        leading = { SearchPoster(s.poster.replace("http://", "https://").ifBlank { if (s.imdb.startsWith("tt")) imdbPoster(s.imdb) else "" }, s.name, "series") },
                         below = listOf(
                             s.genres.take(3).joinToString(", "),
                             when {
@@ -9667,6 +9740,9 @@ private fun SeriesPersonSheet(who: Credits.Role, show: Show, shows: List<Show>, 
     }
 }
 
+
+/** A film's or series' poster by its IMDb number, from the picture store the add-ons use. */
+internal fun imdbPoster(imdb: String): String = "https://images.metahub.space/poster/small/$imdb/img"
 
 /** Two years, as the lists write them ("2000", "1996–", "2002-2024"), within two of each other. False when either is missing. */
 internal fun closeYears(a: String, b: String): Boolean {

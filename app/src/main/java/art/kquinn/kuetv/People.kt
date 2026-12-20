@@ -67,7 +67,7 @@ object Credits {
         }.distinctBy { it.name }.sortedByDescending { it.year ?: 0 }
 
     /** A film someone was in or made: its title, IMDb number, year, and its kinds (Drama, Comedy…), plain words. */
-    class Film(val title: String, val imdb: String, val year: Int?, val genres: List<String> = emptyList())
+    class Film(val title: String, val imdb: String, val year: Int?, val genres: List<String> = emptyList(), val item: String = "")
 
     /**
      * A film's or series' kinds as plain words, so a person's films can be picked by kind (Kevin, 20 December 2026:
@@ -153,7 +153,7 @@ object Credits {
     }
 
     /** Someone in films, as Wikidata knows them: its number for them, their name, what they are, and a photo when there is one. */
-    class Person(val id: String, val name: String, val about: String, val photo: String)
+    class Person(val id: String, val name: String, val about: String, val photo: String, val fame: Int = 0)
 
     private val screenWork = Regex("actor|actress|director|film ?maker|comedian|screenwriter|performer|presenter|entertainer", RegexOption.IGNORE_CASE)
 
@@ -195,20 +195,62 @@ object Credits {
         val asked = text.trim()
         if (asked.length < 3) return emptyList()
         val q = URLEncoder.encode(asked, "UTF-8")
-        val byStart = runCatching {
-            pickPeople(wiki("https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&uselang=en&type=item&limit=20&search=$q"), asked)
-        }.getOrDefault(emptyList())
-        val byWords = runCatching {
-            val filter = URLEncoder.encode(" haswbstatement:" + screenJobs.joinToString("|") { "P106=$it" }, "UTF-8")
-            searchIds(wiki("https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srnamespace=0&srlimit=15&srsearch=$q$filter"))
-        }.getOrDefault(emptyList())
-        val ids = takeInTurn(byStart.map { it.id }, byWords).take(most * 2)
+        // Both searches at once: one after the other was slow (Kevin, 20 December 2026).
+        val startJob = java.util.concurrent.CompletableFuture.supplyAsync {
+            runCatching { pickPeople(wiki("https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&uselang=en&type=item&limit=20&search=$q"), asked) }.getOrDefault(emptyList())
+        }
+        val wordsJob = java.util.concurrent.CompletableFuture.supplyAsync {
+            runCatching {
+                val filter = URLEncoder.encode(" haswbstatement:" + screenJobs.joinToString("|") { "P106=$it" }, "UTF-8")
+                searchIds(wiki("https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srnamespace=0&srlimit=15&srsearch=$q$filter"))
+            }.getOrDefault(emptyList())
+        }
+        val byStart = startJob.get(30, TimeUnit.SECONDS)
+        val ids = takeInTurn(byStart.map { it.id }, wordsJob.get(30, TimeUnit.SECONDS)).take(most * 2)
         if (ids.isEmpty()) return emptyList()
+        // One small question for all of them: name, what they are, photo, and how many Wikipedias have a page on them
+        // (how well known they are, so the best guess goes first). The whole Wikidata entries were large and slow.
         val read = runCatching {
-            readPeople(wiki("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels|descriptions|claims&languages=en&ids=" + ids.joinToString("|")), ids, asked)
+            val query = """
+                SELECT ?item ?label ?about ?pic ?links WHERE {
+                  VALUES ?item { ${ids.joinToString(" ") { "wd:$it" }} }
+                  ?item rdfs:label ?label . FILTER(LANG(?label) = "en")
+                  OPTIONAL { ?item schema:description ?about . FILTER(LANG(?about) = "en") }
+                  OPTIONAL { ?item wdt:P18 ?pic }
+                  OPTIONAL { ?item wikibase:sitelinks ?links }
+                }
+            """.trimIndent()
+            readPeople(sparql(query), ids, asked)
         }.getOrNull()
         // The look-up failed: those from the name search, as they came, without photos.
-        return (read ?: byStart).take(most)
+        return rankPeople(read ?: byStart, asked).take(most)
+    }
+
+    private fun sparql(query: String): String =
+        http.newCall(
+            Request.Builder().url(ENDPOINT + "?format=json&query=" + URLEncoder.encode(query, "UTF-8")).header("User-Agent", AGENT)
+                .header("Accept", "application/sparql-results+json").build(),
+        ).execute().use { r -> if (!r.isSuccessful) throw java.io.IOException("Wikidata answered " + r.code) else r.body.string() }
+
+    /**
+     * Best guesses first: their whole name typed, then every typed word a whole word of their name ("cameron" is all of
+     * Cameron in James Cameron, only the start of Cameroni), then the best known. Otherwise as found.
+     */
+    internal fun rankPeople(people: List<Person>, asked: String): List<Person> {
+        val words = nameWords(asked)
+        return people.withIndex().sortedWith(
+            compareByDescending<IndexedValue<Person>> { (_, p) ->
+                val theirs = nameWords(p.name)
+                (if (theirs == words) 2 else 0) + (if (words.all { it in theirs }) 1 else 0)
+            }.thenByDescending { it.value.fame }.thenBy { it.index },
+        ).map { it.value }
+    }
+
+    /** Whether every typed word is a whole word of [name]: the words name this person, not just start their name. */
+    fun namesAll(name: String, asked: String): Boolean {
+        val words = nameWords(asked)
+        val theirs = nameWords(name)
+        return words.isNotEmpty() && words.all { it in theirs }
     }
 
     /** Wikidata's work for people in film and TV: actor, film actor, TV actor, film director, screenwriter, film producer, comedian. */
@@ -231,23 +273,26 @@ object Credits {
     }
 
     /**
-     * People from Wikidata's look-up of [ids], in that order: only those in film or TV work, and whose name each typed
+     * People from Wikidata's answer about [ids], in that order: only those in film or TV work, and whose name each typed
      * word starts a word of (the word search also matches other names they go by, and what they are).
      */
     internal fun readPeople(answer: String, ids: List<String>, asked: String): List<Person> {
         val words = nameWords(asked)
-        val entities = JsonParser.parseString(answer).asJsonObject.getAsJsonObject("entities") ?: return emptyList()
-        return ids.mapNotNull { id ->
-            val e = runCatching { entities.getAsJsonObject(id) }.getOrNull() ?: return@mapNotNull null
-            val label = runCatching { e.getAsJsonObject("labels").getAsJsonObject("en").get("value").asString }.getOrNull() ?: return@mapNotNull null
-            val about = runCatching { e.getAsJsonObject("descriptions").getAsJsonObject("en").get("value").asString }.getOrDefault("")
+        val rows = JsonParser.parseString(answer).asJsonObject.getAsJsonObject("results").getAsJsonArray("bindings")
+        val byId = LinkedHashMap<String, Person>()
+        for (row in rows) {
+            val o = row.asJsonObject
+            val value: (String) -> String? = { k -> o.getAsJsonObject(k)?.get("value")?.asString }
+            val id = value("item")?.substringAfterLast('/') ?: continue
+            val label = value("label") ?: continue
+            val about = value("about").orEmpty()
             val theirs = nameWords(label)
-            if (!screenWork.containsMatchIn(about) || !words.all { w -> theirs.any { it.startsWith(w) } }) return@mapNotNull null
-            val file = runCatching {
-                e.getAsJsonObject("claims").getAsJsonArray("P18")?.get(0)?.asJsonObject?.getAsJsonObject("mainsnak")?.getAsJsonObject("datavalue")?.get("value")?.asString
-            }.getOrNull()
-            Person(id, label, about, if (file.isNullOrBlank()) "" else photoUrl(file))
+            if (id in byId || !screenWork.containsMatchIn(about) || !words.all { w -> theirs.any { it.startsWith(w) } }) continue
+            // Wikidata gives the photo as Commons' address for it; its file name is the end of that address.
+            val file = value("pic")?.substringAfterLast('/')?.let { runCatching { java.net.URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }.getOrNull() }
+            byId[id] = Person(id, label, about, if (file.isNullOrBlank()) "" else photoUrl(file), value("links")?.toIntOrNull() ?: 0)
         }
+        return ids.mapNotNull { byId[it] }
     }
 
     /** From Wikidata's name search: the people in films whose name each typed word starts a word of, in its order. */
@@ -277,25 +322,52 @@ object Credits {
 
     /**
      * The films the person with Wikidata number [id] was in, and the ones they directed, newest first, at most 80 of
-     * each. One question to Wikidata for both (there were two, one after the other). Blocks; call off the main thread.
+     * each. One question to Wikidata for both (there were two, one after the other). Their kinds come after, from
+     * [withGenres]: asked in the same question, the answer for someone with many films (Ben Stiller) took too long and
+     * none showed (Kevin, 20 December 2026). Blocks; call off the main thread.
      */
     fun filmsOf(id: String): Pair<List<Film>, List<Film>> {
         if (!Regex("Q\\d+").matches(id)) return emptyList<Film>() to emptyList()
+        // Kept once found, so a person looked for ahead (the best guess in Search) opens at once.
+        filmsKept[id]?.let { return it }
         val query = """
-            SELECT ?role ?imdb ?title (MIN(?date) AS ?first) (GROUP_CONCAT(DISTINCT ?gl; separator="|") AS ?genres) WHERE {
+            SELECT ?role ?film ?imdb ?title (MIN(?date) AS ?first) WHERE {
               VALUES (?prop ?role) { (wdt:P161 "acted") (wdt:P57 "directed") }
               ?film ?prop wd:$id ; wdt:P31 wd:Q11424 ; wdt:P345 ?imdb .
               ?film rdfs:label ?title . FILTER(LANG(?title) = "en")
               OPTIONAL { ?film wdt:P577 ?date }
-              OPTIONAL { ?film wdt:P136 ?g . ?g rdfs:label ?gl . FILTER(LANG(?gl) = "en") }
-            } GROUP BY ?role ?imdb ?title ORDER BY DESC(?first) LIMIT 160
+            } GROUP BY ?role ?film ?imdb ?title ORDER BY DESC(?first) LIMIT 160
         """.trimIndent()
-        val text = http.newCall(
-            Request.Builder().url(ENDPOINT + "?format=json&query=" + URLEncoder.encode(query, "UTF-8")).header("User-Agent", AGENT)
-                .header("Accept", "application/sparql-results+json").build(),
-        ).execute().use { r -> if (!r.isSuccessful) throw java.io.IOException("Wikidata answered " + r.code) else r.body.string() }
-        return parseFilms(text)
+        return parseFilms(sparql(query)).also { if (it.first.isNotEmpty() || it.second.isNotEmpty()) filmsKept[id] = it }
     }
+
+    /**
+     * The same films with their kinds (Drama, Comedy…), in one small question about just those films. Kept with the
+     * person's films. Blocks; call off the main thread.
+     */
+    fun withGenres(id: String, lists: Pair<List<Film>, List<Film>>): Pair<List<Film>, List<Film>> {
+        val items = (lists.first + lists.second).map { it.item }.filter { Regex("Q\\d+").matches(it) }.distinct()
+        if (items.isEmpty() || (lists.first + lists.second).all { it.genres.isNotEmpty() }) return lists
+        val query = """
+            SELECT ?film (GROUP_CONCAT(DISTINCT ?gl; separator="|") AS ?genres) WHERE {
+              VALUES ?film { ${items.joinToString(" ") { "wd:$it" }} }
+              ?film wdt:P136 ?g . ?g rdfs:label ?gl . FILTER(LANG(?gl) = "en")
+            } GROUP BY ?film
+        """.trimIndent()
+        val kinds = parseGenres(sparql(query))
+        val add: (Film) -> Film = { f -> kinds[f.item]?.let { Film(f.title, f.imdb, f.year, it, f.item) } ?: f }
+        return (lists.first.map(add) to lists.second.map(add)).also { filmsKept[id] = it }
+    }
+
+    /** Wikidata's answer to [withGenres], read: each film's kinds, plain, by its Wikidata number. */
+    internal fun parseGenres(text: String): Map<String, List<String>> =
+        JsonParser.parseString(text).asJsonObject.getAsJsonObject("results").getAsJsonArray("bindings").mapNotNull { row ->
+            val o = row.asJsonObject
+            val film = o.getAsJsonObject("film")?.get("value")?.asString?.substringAfterLast('/') ?: return@mapNotNull null
+            film to genreBuckets(o.getAsJsonObject("genres")?.get("value")?.asString.orEmpty().split('|'))
+        }.toMap()
+
+    private val filmsKept = java.util.concurrent.ConcurrentHashMap<String, Pair<List<Film>, List<Film>>>()
 
     /** Wikidata's answer to [filmsOf], read: (acted, directed). */
     internal fun parseFilms(text: String): Pair<List<Film>, List<Film>> {
@@ -307,7 +379,7 @@ object Credits {
             val value: (String) -> String? = { k -> o.getAsJsonObject(k)?.get("value")?.asString }
             val imdb = value("imdb")?.takeIf { it.startsWith("tt") } ?: continue
             val genres = genreBuckets(value("genres").orEmpty().split('|'))
-            val film = Film(value("title").orEmpty(), imdb, value("first")?.take(4)?.toIntOrNull(), genres)
+            val film = Film(value("title").orEmpty(), imdb, value("first")?.take(4)?.toIntOrNull(), genres, value("film")?.substringAfterLast('/').orEmpty())
             if (value("role") == "directed") directed += film else acted += film
         }
         return acted.distinctBy { it.imdb }.take(80) to directed.distinctBy { it.imdb }.take(80)

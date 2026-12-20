@@ -54,14 +54,52 @@ class PeopleKindsTest {
     }
 
     @Test fun surnameAloneFindsTheDirector() {
-        val answer = """{"entities":{
-          "Q102642":{"labels":{"en":{"value":"Cameron Diaz"}},"descriptions":{"en":{"value":"American actress"}},"claims":{}},
-          "Q42574":{"labels":{"en":{"value":"James Cameron"}},"descriptions":{"en":{"value":"Canadian filmmaker (born 1954)"}},
-            "claims":{"P18":[{"mainsnak":{"datavalue":{"value":"James Cameron.jpg"}}}]}},
-          "Q192":{"labels":{"en":{"value":"David Cameron"}},"descriptions":{"en":{"value":"Prime Minister of the United Kingdom"}},"claims":{}}
-        }}"""
+        val answer = """{"results":{"bindings":[
+          {"item":{"value":"http://www.wikidata.org/entity/Q102642"},"label":{"value":"Cameron Diaz"},"about":{"value":"American actress"},"links":{"value":"80"}},
+          {"item":{"value":"http://www.wikidata.org/entity/Q42574"},"label":{"value":"James Cameron"},"about":{"value":"Canadian filmmaker (born 1954)"},
+            "pic":{"value":"http://commons.wikimedia.org/wiki/Special:FilePath/James%20Cameron.jpg"},"links":{"value":"120"}},
+          {"item":{"value":"http://www.wikidata.org/entity/Q42574"},"label":{"value":"James Cameron"},"about":{"value":"Canadian filmmaker (born 1954)"},
+            "pic":{"value":"http://commons.wikimedia.org/wiki/Special:FilePath/Other.jpg"}},
+          {"item":{"value":"http://www.wikidata.org/entity/Q192"},"label":{"value":"David Cameron"},"about":{"value":"Prime Minister of the United Kingdom"}}
+        ]}}"""
         val found = Credits.readPeople(answer, listOf("Q102642", "Q42574", "Q192"), "cameron")
         assertEquals(listOf("Cameron Diaz", "James Cameron"), found.map { it.name })
         assertTrue(found[1].photo.endsWith("330px-James_Cameron.jpg"))
+        assertEquals(120, found[1].fame)
+        // The better known first, both having Cameron as a whole word of their name.
+        assertEquals(listOf("James Cameron", "Cameron Diaz"), Credits.rankPeople(found, "cameron").map { it.name })
+    }
+
+    @Test fun wholeNameBeatsFame() {
+        val people = listOf(
+            Credits.Person("Q1", "Tom Hanks", "American actor", "", 200),
+            Credits.Person("Q2", "Tom Hankins", "British actor", "", 5),
+            Credits.Person("Q3", "Colin Hanks", "American actor", "", 50),
+        )
+        assertEquals(listOf("Tom Hanks", "Colin Hanks", "Tom Hankins"), Credits.rankPeople(people, "tom hanks").map { it.name })
+        // Hankins is the closer whole-word fit for "tom hankins", however well known Tom Hanks is.
+        assertEquals("Tom Hankins", Credits.rankPeople(people, "tom hankins").first().name)
+        assertTrue(Credits.namesAll("James Cameron", "cameron"))
+        assertFalse(Credits.namesAll("James Cameron", "camer"))
+    }
+}
+
+/** A person's films first, then their kinds from a second answer (Kevin, 20 December 2026: Ben Stiller showed no films). */
+class FilmKindsLaterTest {
+    @Test fun kindsReadByFilm() {
+        val answer = """{"results":{"bindings":[
+          {"film":{"value":"http://www.wikidata.org/entity/Q1"},"genres":{"value":"comedy film|romantic comedy"}},
+          {"film":{"value":"http://www.wikidata.org/entity/Q2"},"genres":{"value":"drama film"}}
+        ]}}"""
+        val kinds = Credits.parseGenres(answer)
+        assertEquals(listOf("Comedy", "Romance"), kinds["Q1"])
+        assertEquals(listOf("Drama"), kinds["Q2"])
+    }
+
+    @Test fun filmsKeepTheirWikidataNumber() {
+        val answer = """{"results":{"bindings":[
+          {"role":{"value":"acted"},"film":{"value":"http://www.wikidata.org/entity/Q217010"},"imdb":{"value":"tt0212338"},"title":{"value":"Meet the Parents"}}
+        ]}}"""
+        assertEquals("Q217010", Credits.parseFilms(answer).first[0].item)
     }
 }
