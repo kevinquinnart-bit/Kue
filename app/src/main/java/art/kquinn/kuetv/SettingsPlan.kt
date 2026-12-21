@@ -72,7 +72,7 @@ internal object SettingsPlan {
         }
         "Backup and sync" -> when (section) {
             "Recordings in Drive" -> RECORDING
-            "Keep in step" -> PHONE_TV
+            "Sync with other device", "Keep in step" -> PHONE_TV
             else -> BACKUP
         }
         "Watching" -> if (section == "The remote's spare buttons") THIS_TV else WATCHING

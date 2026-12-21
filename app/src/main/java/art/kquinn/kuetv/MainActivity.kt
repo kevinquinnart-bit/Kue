@@ -552,6 +552,8 @@ private fun App() {
     }
     // Keeping in step with a paired device: while KueTV is on screen, this device answers the other when it
     // asks, and every minute asks the other what it has, taking each part that was changed more recently there.
+    LaunchedEffect(Unit) { Sync.onByDefault(context) }
+    val scope0 = rememberCoroutineScope()
     val pairKey = remember(Sync.changes) { Sync.key(context) }
     // Everything that makes KueTV the user's own, in parts: what the two devices keep in step, and what a backup holds.
     val kinds = listOf("live", "film", "show")
@@ -623,9 +625,14 @@ private fun App() {
         }
     LaunchedEffect(Screen.visible, pairKey) {
         if (!Screen.visible || pairKey.isEmpty()) return@LaunchedEffect
-        val server = SyncServer(pairKey)
+        val server = SyncServer(pairKey) { theirs ->
+            Sync.agree(context, theirs).also { agreed ->
+                // Kept after the answer has gone, so the door isn't closed under it.
+                if (agreed.isNotEmpty() && agreed != pairKey) scope0.launch { delay(1_000); Sync.setKey(context, agreed) }
+            }
+        }
         val answering = server.start()
-        Report.note("Keeping in step", if (answering) "on: answering the other device" else "on, but this device couldn't open its door to be asked; it can still ask")
+        Report.note("Sync", if (answering) "on: answering the other device" else "on, but this device couldn't open its door to be asked; it can still ask")
         try {
             var round = 0
             while (true) {
@@ -644,10 +651,10 @@ private fun App() {
                             Sync.adopted(context, name, withContext(Dispatchers.Default) { bodies()[name].orEmpty() }, part.at)
                         }
                         if (wanted.isNotEmpty()) {
-                            Report.note("Keeping in step", "took from the other device: " + wanted.keys.sorted().joinToString(", "))
+                            Report.note("Sync", "took from the other device: " + wanted.keys.sorted().joinToString(", "))
                             Sync.tookNote(wanted.keys)
                             // Says what came across, so keep in step can be seen working (Kevin, 23 November 2026).
-                            kueToast(context, "Kept in step: " + Sync.words(wanted.keys) + " updated from the other device.")
+                            kueToast(context, "Synced: " + Sync.words(wanted.keys))
                             mine = withContext(Dispatchers.Default) { Sync.current(context, bodies()) }
                             Sync.published = withContext(Dispatchers.Default) { Sync.pack(mine) }
                         }
@@ -1067,7 +1074,7 @@ private fun App() {
                     // Only the key: nothing on this device is replaced (Kevin, 21 December 2026).
                     if (taken.pair.isNotEmpty()) {
                         Sync.setKey(context, taken.pair)
-                        kueToast(context, "Keep in step is on. Nothing was replaced on either device.")
+                        kueToast(context, "Sync is on.")
                     } else kueToast(context, "Update KueTV on the other device, then try again.")
                 },
             )
@@ -1089,7 +1096,7 @@ private fun App() {
                     kueToast(
                         context,
                         "Copied from the other device: " + setUpWords(taken) + ". They replaced what was here." +
-                            if (taken.pair.isNotEmpty()) " Keep in step is on now." else "",
+                            if (taken.pair.isNotEmpty()) " Sync is on." else "",
                     )
                 },
             )
@@ -2918,7 +2925,7 @@ private fun MainScreen(
                     SettingsPlan.PROVIDER to "Your provider's details" + (if (savedProviders.size > 1) ", switching between " + savedProviders.size else "") + ", reloading the lists",
                     SettingsPlan.RECORDING to "Record on " + RecordOn.shortWords(recordOnNow, RecordOn.kind(context)),
                     SettingsPlan.MOVIES to "Add-ons (" + addOns.size + "), accounts",
-                    SettingsPlan.PHONE_TV to "Keep in step: " + (if (paired) "on" else "off") + if (phone) " · the TV from this phone" else " · copying the set-up",
+                    SettingsPlan.PHONE_TV to "Sync " + if (paired) "on" else "off",
                     SettingsPlan.THIS_TV to "Opening with the TV, aerial TV, the TV's settings, storage, the remote's spare buttons",
                     SettingsPlan.LOOK to UiLang.name(UiLang.code) + " · " + Looks.schemes[Looks.scheme].name + " · " + Looks.themes[Looks.theme] + " · " + Looks.accents[Looks.accent] + if (Looks.glass > 0) " · Glass look" else "",
                     SettingsPlan.YOURS to "History, profiles, reminders (" + reminderCount + ") · using " + profile.name + if (profile.kids) " (kids)" else "",
@@ -3333,28 +3340,26 @@ private fun MainScreen(
                             // Devices sync: three choices, each saying what it does (Kevin, 23 November 2026).
                             val here = if (phone) "phone" else "TV"
                             val other = if (phone) "TV" else "phone"
-                            fold("Keep in step") {
+                            fold("Sync with other device") {
                                 val met = Sync.lastMetMs
-                                // One switch (Kevin, 21 December 2026): on pairs, off asks first, as one stray OK turned it off.
+                                // One switch, no code (Kevin, 21 December 2026). Off asks first: one stray OK turned it off.
                                 var sureStop by remember { mutableStateOf(false) }
                                 FocusRow(
-                                    "Keep in step", {
+                                    "Sync with other device", {
                                         if (paired) sureStop = !sureStop
-                                        else if (Sync.resume(context)) kueToast(context, "Keep in step is on.") else onPairOnly()
+                                        else { Sync.turnOn(context); kueToast(context, "Sync is on.") }
                                     }, first(), look = Look.OTHER, switch = paired,
-                                    below = if (!paired) null else if (met == 0L) "Not met yet" else "Last met " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(met)),
+                                    below = if (!paired) null else if (met == 0L) "Looking for the $other…" else "Last synced " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(met)),
                                 )
                                 if (paired && sureStop) {
                                     FocusRow("Yes, turn off", {
                                         sureStop = false
-                                        Sync.setKey(context, "")
-                                        kueToast(context, "Keep in step is off.")
+                                        Sync.turnOff(context)
+                                        kueToast(context, "Sync is off.")
                                     }, look = Look.OTHER)
                                     FocusRow("No, keep it on", { sureStop = false }, look = Look.OTHER)
                                 }
                                 if (paired && Sync.lastTook.isNotEmpty()) Note(Sync.lastTook)
-                                FocusRow("Send set-up to the $other", onSendSetUp, look = Look.OTHER, below = "Replaces the $other's")
-                                FocusRow("Take set-up from the $other", onTakeSetUp, look = Look.OTHER, below = "Replaces this $here's")
                                                     }
                             }
                         "Movies and series" -> {
@@ -6327,8 +6332,7 @@ private fun SendSetUpScreen(account: Account, favourites: Favourites, onDone: ()
             {
                 val up = SetUp(account, favourites.keys, AddOnStore.all(app), Choices.smallTv(app), listOf("live", "film", "show").associateWith { Choices.hidden(app, it) }, FreeStore.all(app), Sync.keyOrMake(app))
                 val other = if (phone) "TV" else "phone"
-                val note = "Sent. The $other now has this device's " + setUpWords(up) + ", in place of its own. Keep in step is on: from now on a change on either " +
-                    "goes across to the other within about a minute, while KueTV is open on both on the same Wi-Fi."
+                val note = "Sent. Sync is on."
                 main.post { sentNote = note }
                 up.pack()
             },
@@ -6393,11 +6397,11 @@ private fun TakeSetUpScreen(onDone: () -> Unit, onTaken: (SetUp) -> Unit, pairOn
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = if (phone) 12.dp else 220.dp), verticalArrangement = Arrangement.Center) {
-        Text(if (pairOnly) "Turn on keep in step" else "Copy set-up from another device", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, bottom = 18.dp))
+        Text(if (pairOnly) "Sync with other device" else "Copy set-up from another device", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, bottom = 18.dp))
         Note("On the other device: Settings › Phone and TV › Send set-up. Type its code here.")
         Note(
-            if (pairOnly) "Nothing on either device is replaced: this only pairs the two, and from then on they keep in step by themselves."
-            else "This replaces the provider details, favourites, add-ons and free lists on this device, and turns on keep in step.",
+            if (pairOnly) "Nothing is replaced."
+            else "Replaces this device's set-up.",
         )
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
@@ -8778,7 +8782,7 @@ private fun AccountScreen(account: AddOnAccount, onDone: () -> Unit) {
                 "This account holds the list of add-ons.\n" +
                     "Adding or removing one in KueTV does the same on the account.\n" +
                     "Changes made elsewhere come into KueTV each time KueTV opens.\n" +
-                    if (account === Nuvio) "Your TV and phone share the list when they keep in step. Each signs in to Nuvio for itself." else "Your TV and phone share the list and this sign-in when they keep in step.",
+                    if (account === Nuvio) "TV and phone share the list when synced." else "TV and phone share this when synced.",
             )
             Note("Which work: Settings › Movies and series.")
             }

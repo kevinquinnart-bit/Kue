@@ -16,9 +16,10 @@ import kotlin.concurrent.thread
 /**
  * Keeping the TV and the phone in step by themselves.
  *
- * Devices are paired once, by copying the set-up from one to the other with the four-figure code: that
- * copy hands over a long secret key. From then on, whenever KueTV is open on both on the same Wi-Fi,
- * each asks the other every minute what it has, and takes whatever is newer.
+ * Sync with other device (v2, Kevin, 21 December 2026: "No code"): on by itself. Two KueTVs on the same
+ * Wi-Fi with Sync on find each other and agree a secret key between them, the lower of their two, with no
+ * code. From then on, whenever KueTV is open on both, each asks the other every minute what it has, and
+ * takes whatever is newer.
  *
  * What is kept in step is split into parts (provider details, favourites, add-ons, and so on). Each part
  * carries the time it was last changed, and for each part the newer one wins. So a favourite added on
@@ -88,6 +89,36 @@ object Sync {
         return true
     }
 
+    /** Whether Sync with other device is on here. */
+    fun isOn(context: Context): Boolean = key(context).isNotEmpty()
+
+    /** Sync on: with the key it had, or a new one. Found and agreed with the other device by itself. */
+    fun turnOn(context: Context) {
+        prefs(context).edit().putBoolean("offByUser", false).apply()
+        if (!resume(context)) keyOrMake(context)
+    }
+
+    /** Sync off, by the user: stays off, not turned on again by itself. */
+    fun turnOff(context: Context) {
+        prefs(context).edit().putBoolean("offByUser", true).apply()
+        setKey(context, "")
+    }
+
+    /** On by itself the first time, unless the user turned it off. */
+    fun onByDefault(context: Context) {
+        if (!isOn(context) && !prefs(context).getBoolean("offByUser", false)) turnOn(context)
+    }
+
+    /**
+     * Another device asking to sync, with its key: both keep the lower of the two, so any number of devices
+     * end up on one key. Answers with the key agreed; empty when Sync is off here.
+     */
+    fun agree(context: Context, theirs: String): String {
+        val mine = key(context)
+        if (mine.isEmpty() || theirs.length != 32 || !theirs.all { it in '0'..'9' || it in 'a'..'f' }) return ""
+        return minOf(mine, theirs)
+    }
+
     /** This device's key, made now if it has none: called when it sends its set-up to another. */
     fun keyOrMake(context: Context): String {
         key(context).takeIf { it.isNotEmpty() }?.let { return it }
@@ -149,10 +180,29 @@ object Sync {
         val mine = PhoneSetup.localAddress() ?: return emptyList()
         val p = prefs(context)
         val known = p.getString("peers", "").orEmpty().split('\n').filter { it.isNotBlank() && it != mine }
-        val ask: (String) -> Map<String, Part>? = { host -> SetUpTaker.ask(host, PORT, "/sync?key=$key", 2_000)?.takeIf { it.first == 200 }?.let { unpack(it.second) } }
+        val ask: (String) -> Map<String, Part>? = { host ->
+            val r = SetUpTaker.ask(host, PORT, "/sync?key=$key", 2_000)
+            when {
+                r?.first == 200 -> unpack(r.second)
+                // A KueTV with Sync on but another key: the two agree one, with no code (21 December 2026).
+                r?.first == 403 -> {
+                    val agreed = SetUpTaker.ask(host, PORT, "/pair?key=$key", 2_000)?.takeIf { it.first == 200 }?.second?.trim().orEmpty()
+                    when {
+                        agreed.isEmpty() -> null
+                        agreed == key -> SetUpTaker.ask(host, PORT, "/sync?key=$key", 2_000)?.takeIf { it.first == 200 }?.let { unpack(it.second) }
+                        // Their key is the one kept: taken here, and the next round syncs with it.
+                        agree(context, agreed) == agreed -> { setKey(context, agreed); null }
+                        else -> null
+                    }
+                }
+                else -> null
+            }
+        }
         var got = known.mapNotNull(ask)
         val now = System.currentTimeMillis()
-        if (got.isEmpty() && now - p.getLong("looked", 0) > 5 * 60_000) {
+        // Looked for every minute until the other device is first met, then every five minutes when it isn't there.
+        val every = if (lastMetMs == 0L) 60_000 else 5 * 60_000
+        if (got.isEmpty() && now - p.getLong("looked", 0) > every) {
             val found = SetUpTaker.find(mine, PORT, HELLO).filter { it != mine }
             p.edit().putLong("looked", now).putString("peers", found.joinToString("\n")).apply()
             got = found.mapNotNull(ask)
@@ -163,7 +213,7 @@ object Sync {
 }
 
 /** Answers paired devices that ask what this one has. Runs only while KueTV is on screen. */
-class SyncServer(private val key: String) {
+class SyncServer(private val key: String, private val onAgree: (String) -> String = { "" }) {
     @Volatile private var socket: ServerSocket? = null
 
     fun start(): Boolean {
@@ -191,6 +241,11 @@ class SyncServer(private val key: String) {
             path == "/hello" -> send(client, 200, Sync.HELLO)
             // Only a device holding the same key is answered.
             path == "/sync?key=$key" && Sync.published.isNotEmpty() -> send(client, 200, Sync.published)
+            // Another KueTV with Sync on, asking to agree a key (no code, 21 December 2026).
+            path.startsWith("/pair?key=") -> {
+                val agreed = onAgree(path.removePrefix("/pair?key="))
+                send(client, if (agreed.isEmpty()) 403 else 200, agreed.ifEmpty { "no" })
+            }
             else -> send(client, 403, "no")
         }
     }
