@@ -1841,6 +1841,8 @@ private class BrowseState(saved: Map<String, String> = emptyMap()) {
 
     /** A film's cast and director, open on their sheet: the film's name and who is in it. */
     var castSheet by mutableStateOf<Pair<String, AddOns.People>?>(null)
+    /** A film's cast and director from its facts, with their photos and parts: its name and them. */
+    var factsCast by mutableStateOf<Pair<String, List<Pair<Credits.Person, String>>>?>(null)
 
     /** A film page opened from a person's sheet: closing it goes back to the sheet, over what was open before. */
     var sheetFilm by mutableStateOf(false)
@@ -2319,10 +2321,13 @@ private fun MainScreen(
     // opened from a person's sheet is on screen; closing that film brings the sheet back.
     val sheetPerson = state.personSheet
     val sheetCast = state.castSheet
-    if (!state.sheetFilm) {
-        if (sheetPerson != null) PersonSheet(sheetPerson, library.films, state) { state.personSheet = null }
-        else if (sheetCast != null) CastSheet(sheetCast.first, sheetCast.second, onPerson = { state.personSheet = it }) { state.castSheet = null }
-    }
+    // A cast asked for on a film's page shows even over a film opened from a person's sheet (Kevin, 21 December 2026:
+    // "cast and director not showing in films now"); choosing someone there opens their sheet.
+    val sheetFactsCast = state.factsCast
+    val fromCast: (Credits.Person) -> Unit = { state.castSheet = null; state.factsCast = null; state.sheetFilm = false; state.personSheet = it }
+    if (sheetFactsCast != null) FactsCastSheet(sheetFactsCast.first, sheetFactsCast.second, fromCast) { state.factsCast = null }
+    else if (sheetCast != null) CastSheet(sheetCast.first, sheetCast.second, onPerson = fromCast) { state.castSheet = null }
+    else if (!state.sheetFilm && sheetPerson != null) PersonSheet(sheetPerson, library.films, state) { state.personSheet = null }
     val body: @Composable Pane.() -> Unit = {
         when (section) {
             Section.HOME -> HomeScreen(
@@ -9539,7 +9544,12 @@ private fun FilmPage(
             if (!trailer.isNullOrBlank()) HeroButton(KueSettings.Icons.VIDEO, "Trailer", { if (!openTrailer(context, trailer)) kueToast(context, "Nothing on this device can play YouTube trailers.") })
             HeroButton(KueSettings.Icons.STAR, null, onFavourite, filled = favourite)
             // Cast and director beside the star, on the page's first row (Kevin, 21 December 2026).
-            HeroButton(KueSettings.Icons.ACCOUNT, "Cast", onPeople)
+            HeroButton(KueSettings.Icons.ACCOUNT, "Cast", {
+                // From the film's facts when they are in, with photos, at once; else the movie index is asked.
+                val crew = facts.filter { it.people.isNotEmpty() && it.label in listOf("Directed by", "Starring", "Written by") }
+                    .flatMap { f -> f.people.map { it to f.label } }
+                if (crew.isNotEmpty()) state.factsCast = film.name to crew else onPeople()
+            })
         },
     ) {
         // Everything that was under "more", on the page itself (Kevin, 20 December 2026: "no need for a more button").
@@ -9816,6 +9826,26 @@ private fun CastSheet(title: String, people: AddOns.People, onPerson: (Credits.P
                 if (i == 0) Modifier.focusRequester(first) else Modifier,
                 leading = { PersonPhoto(p?.photo.orEmpty()) },
                 below = role + (p?.about?.takeIf { it.isNotBlank() }?.let { " · " + it.replaceFirstChar { c -> c.uppercase() } } ?: ""),
+            )
+        }
+    }
+}
+
+/** A film's director, writers and cast from its facts, each with their photo and part; OK opens their films. */
+@Composable
+private fun FactsCastSheet(title: String, people: List<Pair<Credits.Person, String>>, onPerson: (Credits.Person) -> Unit, onClose: () -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; withFrameNanos { }; runCatching { first.requestFocus() } }
+    Sheet(onClose, header = {
+        Text("Cast and director", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = Soft, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }) {
+        itemsIndexed(people, key = { _, (p, part) -> part + ":" + p.id }) { i, (p, part) ->
+            FocusRow(
+                p.name, { onPerson(p) },
+                if (i == 0) Modifier.focusRequester(first) else Modifier,
+                leading = { PersonPhoto(p.photo) },
+                below = part.removeSuffix(" by").let { if (it == "Starring") "Actor" else if (it == "Directed") "Director" else "Writer" } + " · OK for their films",
             )
         }
     }
