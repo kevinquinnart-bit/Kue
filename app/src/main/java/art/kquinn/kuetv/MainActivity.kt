@@ -3196,11 +3196,34 @@ private fun MainScreen(
                                     below = "What you set to record here, and series set to record. With the phone and TV paired, they pass it on to each other when both have KueTV open on the same Wi-Fi · OK to change",
                                 )
                                 // The cloud recorder's link, pasted once (on the phone); kept in step with the TV.
+                                // Kept as soon as a whole link is pasted or typed, so it never hangs on the keyboard's tick.
                                 var cloudLink by remember(CloudRecorder.changes) { mutableStateOf(CloudRecorder.link(context)) }
-                                Field("Cloud recorder link", cloudLink, onDone = {
-                                    if (CloudRecorder.setLink(context, cloudLink)) kueToast(context, if (cloudLink.isBlank()) "Cloud recorder taken off." else "Cloud recorder set. Choose Record on: the cloud recorder to use it.")
+                                val keepCloud: () -> Unit = {
+                                    if (CloudRecorder.setLink(context, cloudLink)) kueToast(context, if (cloudLink.isBlank()) "Cloud recorder taken off." else "Cloud recorder set.")
                                     else kueToast(context, "That isn't a cloud recorder link. It looks like http://1.2.3.4:8090/?key=…")
-                                }) { cloudLink = it }
+                                }
+                                Field("Cloud recorder link", cloudLink, onDone = keepCloud) { typed ->
+                                    cloudLink = typed
+                                    val got = CloudRecorder.parse(typed.trim())
+                                    if (got != null && (got.first != CloudRecorder.address(context) || got.second != CloudRecorder.key(context))) {
+                                        CloudRecorder.set(context, got.first, got.second)
+                                        kueToast(context, "Cloud recorder set.")
+                                    }
+                                }
+                                if (CloudRecorder.isSet(context)) {
+                                    var asked by remember { mutableIntStateOf(0) }
+                                    val answer by produceState<String?>(null, CloudRecorder.changes, asked) {
+                                        value = null
+                                        value = withContext(Dispatchers.IO) {
+                                            runCatching { CloudRecorder.status(context) }.fold(
+                                                { "Cloud recorder answered · %.0f GB free · %d set to record".format(it.freeGb, it.plans) },
+                                                { "Cloud recorder didn't answer · it can take 10 minutes after it is made · OK to ask again" },
+                                            )
+                                        }
+                                    }
+                                    FocusRow(answer ?: "Asking the cloud recorder…", { asked++ }, look = Look.OTHER,
+                                        below = if (recordOn != RecordOn.CLOUD) "Record on is not set to the cloud recorder yet" else null)
+                                }
                             }
                             fold("Free TV guides") {
                                 val guidesNow = FreeGuides.changes
