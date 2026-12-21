@@ -57,7 +57,7 @@ object Sync {
     }
 
     fun tookNote(parts: Set<String>) {
-        lastTook = "Last taken from the other device at " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date()) + ": " + words(parts)
+        lastTook = "Got: " + words(parts)
     }
 
     /** When this device last got an answer from another one. */

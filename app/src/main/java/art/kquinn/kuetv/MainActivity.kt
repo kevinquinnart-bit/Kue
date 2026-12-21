@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -1482,13 +1483,35 @@ private fun FocusRow(
     }
 }
 
-/** Two to four choices side by side, the chosen one filled, as in KueSounds (Kevin, 21 December 2026). */
+/** Two to four choices side by side, all the same width, the chosen one filled, as in KueSounds (Kevin, 21 December 2026). */
 @Composable
 private fun ChoiceRow(label: String, options: List<String>, chosen: Int, onPick: (Int) -> Unit) {
+    val phone = LocalPhone.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(UiLang.tr(label), color = Ink, fontSize = Sizes.ROW)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            options.forEachIndexed { i, o -> GuideChip(o, i == chosen) { onPick(i) } }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEachIndexed { i, o ->
+                var focused by remember { mutableStateOf(false) }
+                val on = i == chosen
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(14.dp))
+                        .focusRing(focused, RoundedCornerShape(14.dp))
+                        .then(if (!focused && !on) Modifier.border(1.dp, Looks.faint2, RoundedCornerShape(14.dp)) else Modifier)
+                        .background(if (focused) Accent else if (on) Looks.faint2 else Color.Transparent)
+                        .onFocusChanged { focused = it.isFocused }
+                        .clickable { onPick(i) }
+                        .padding(horizontal = 6.dp, vertical = if (phone) 10.dp else 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        UiLang.tr(o), color = if (focused) Color.Black else if (on) AccentInk else Soft, fontSize = if (phone) 14.sp else 16.sp,
+                        fontWeight = if (focused || on) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2,
+                    )
+                }
+            }
         }
     }
 }
@@ -3681,7 +3704,7 @@ private fun MainScreen(
                     }
                     }
                     }
-                    FocusRow("‹ Back to Settings", close, look = Look.OTHER)
+                    FocusRow("Back to Settings", close, look = Look.OTHER)
                     }
                 }
             }
