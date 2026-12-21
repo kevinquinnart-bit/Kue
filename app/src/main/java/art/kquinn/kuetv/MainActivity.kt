@@ -1059,6 +1059,17 @@ private fun App() {
                 )
             }
             setUpShare == 1 -> SendSetUpScreen(account, favourites, onDone = { setUpShare = 0 })
+            setUpShare == 3 -> TakeSetUpScreen(
+                onDone = { setUpShare = 0 },
+                pairOnly = true,
+                onTaken = { taken ->
+                    // Only the key: nothing on this device is replaced (Kevin, 21 December 2026).
+                    if (taken.pair.isNotEmpty()) {
+                        Sync.setKey(context, taken.pair)
+                        kueToast(context, "Keep in step is on. Nothing was replaced on either device.")
+                    } else kueToast(context, "The other device didn't send a pairing key. Update KueTV on it and try again.")
+                },
+            )
             setUpShare == 2 -> TakeSetUpScreen(
                 onDone = { setUpShare = 0 },
                 onTaken = { taken ->
@@ -1161,6 +1172,7 @@ private fun App() {
                 onAddOns = { addOnsOpen = true },
                 onSendSetUp = { setUpShare = 1 },
                 onTakeSetUp = { setUpShare = 2 },
+                onPairOnly = { setUpShare = 3 },
                 onReport = { reportOpen = true },
                 onCategories = { categoriesOpen = true },
                 onAbout = { aboutOpen = true },
@@ -2173,6 +2185,7 @@ private fun MainScreen(
     onAddOns: () -> Unit,
     onSendSetUp: () -> Unit,
     onTakeSetUp: () -> Unit,
+    onPairOnly: () -> Unit = {},
     onReport: () -> Unit,
     onCategories: () -> Unit,
     onAbout: () -> Unit,
@@ -3348,21 +3361,29 @@ private fun MainScreen(
                                 )
                                 val met = Sync.lastMetMs
                                 if (paired) {
+                                    // Stopping asks first: one stray OK on the TV turned it off (Kevin, 21 December 2026).
+                                    var sureStop by remember { mutableStateOf(false) }
                                     FocusRow(
-                                        "Keep in step: on · press to stop",
-                                        {
-                                            Sync.setKey(context, "")
-                                            kueToast(context, "Keep in step is off on this $here. Nothing was changed on either device. To turn it on again, send or take the set-up above.")
-                                        },
-                                        look = Look.OTHER,
-                                        below = if (met == 0L) "Not met the $other since opening" else "Last met the $other at " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(met)),
+                                        "Keep in step: on", { sureStop = !sureStop }, look = Look.OTHER, chosen = true,
+                                        below = if (met == 0L) "Not met the $other since opening · OK to stop" else "Last met the $other at " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(met)) + " · OK to stop",
                                     )
+                                    if (sureStop) {
+                                        FocusRow("Yes, stop keeping in step", {
+                                            sureStop = false
+                                            Sync.setKey(context, "")
+                                            kueToast(context, "Keep in step is off on this $here. Nothing was changed on either device. Press it again to turn it back on.")
+                                        }, look = Look.OTHER)
+                                        FocusRow("No, keep it on", { sureStop = false }, look = Look.OTHER)
+                                    }
                                     // What was last taken from the other device, so it can be seen working.
                                     Note(Sync.lastTook.ifEmpty { "Nothing taken from the $other since opening: the two already match, or haven't met yet." })
                                 } else {
                                     FocusRow(
-                                        "Keep in step: off", { kueToast(context, "To turn on keep in step, send or take the set-up above. That pairs the two devices.") }, look = Look.OTHER,
-                                        below = "Turns on when the set-up is sent or taken above",
+                                        "Keep in step: off", {
+                                            // Back on with the key it had; with none, pair with the other device by its code, replacing nothing.
+                                            if (Sync.resume(context)) kueToast(context, "Keep in step is on again.") else onPairOnly()
+                                        }, look = Look.OTHER,
+                                        below = "OK to turn on · nothing is replaced on either device",
                                     )
                                 }
                                 Note(
@@ -6396,7 +6417,7 @@ private fun SendSetUpScreen(account: Account, favourites: Favourites, onDone: ()
 
 /** Copying another device's set-up to here: type the code its screen shows, and this device finds it on the Wi-Fi. */
 @Composable
-private fun TakeSetUpScreen(onDone: () -> Unit, onTaken: (SetUp) -> Unit) {
+private fun TakeSetUpScreen(onDone: () -> Unit, onTaken: (SetUp) -> Unit, pairOnly: Boolean = false) {
     val phone = LocalPhone.current
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
@@ -6429,9 +6450,12 @@ private fun TakeSetUpScreen(onDone: () -> Unit, onTaken: (SetUp) -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = if (phone) 12.dp else 220.dp), verticalArrangement = Arrangement.Center) {
-        Text("Copy set-up from another device", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, bottom = 18.dp))
-        Note("On the device that is already set up, open KueTV › Settings › Backup and sync › Devices sync and choose to send its set-up. It shows a code. Type it here.")
-        Note("This replaces the provider details, favourites, add-ons and free lists on this device, and turns on keep in step.")
+        Text(if (pairOnly) "Turn on keep in step" else "Copy set-up from another device", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, bottom = 18.dp))
+        Note("On the other device, open KueTV › Settings › Phone and TV › Keep in step and choose to send its set-up. It shows a code. Type it here.")
+        Note(
+            if (pairOnly) "Nothing on either device is replaced: this only pairs the two, and from then on they keep in step by themselves."
+            else "This replaces the provider details, favourites, add-ons and free lists on this device, and turns on keep in step.",
+        )
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = code,
@@ -6444,7 +6468,7 @@ private fun TakeSetUpScreen(onDone: () -> Unit, onTaken: (SetUp) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
-        FocusRow(if (busy) "Looking…" else "Copy", copy, look = Look.MAIN)
+        FocusRow(if (busy) "Looking…" else if (pairOnly) "Pair" else "Copy", copy, look = Look.MAIN)
         // What happened, in the message box: white words, never yellow on yellow.
         said?.let { Box(Modifier.padding(top = 10.dp)) { StatusBox(Status(it, Status.INFO)) } }
         Spacer(Modifier.height(8.dp))

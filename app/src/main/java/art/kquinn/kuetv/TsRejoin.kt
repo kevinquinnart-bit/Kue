@@ -105,7 +105,9 @@ class TsRejoin(
             if (s + 14 <= at + PACKET && p[s].toInt() == 0 && p[s + 1].toInt() == 0 && p[s + 2].toInt() == 1) {
                 stream = p[s + 3].toInt() and 0xFF
                 val hasPts = stream in 0xBD..0xEF && (p[s + 7].toInt() and 0x80) != 0
-                if (hasPts) pts = readPts(p, s + 9)
+                // Decoding time when given (B-frames make the presentation time go back and forth), else presentation.
+                val hasDts = hasPts && (p[s + 7].toInt() and 0x40) != 0 && s + 19 <= at + PACKET
+                if (hasPts) pts = readPts(p, if (hasDts) s + 14 else s + 9)
             }
         }
         if (leaving) {

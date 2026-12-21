@@ -5,7 +5,7 @@
 import hmac, json, os, shutil, subprocess, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = 1
+VERSION = 2
 CONF = os.environ.get("KUETV_CONF", "/etc/kuetv-recorder.conf")
 conf = json.load(open(CONF))
 KEY = conf["key"]
@@ -59,6 +59,105 @@ def tidy():
         save("recordings.json", recs)
 
 
+class TsRejoin:
+    """Joins a live MPEG-TS channel back onto a recording without repeating any of it (v2, 21 December 2026).
+
+    After a drop, providers start the new connection with the last few seconds they already sent, and ffmpeg's own
+    reconnect does the same. Passes the stream on in whole 188-byte packets, noting the newest PTS of each stream;
+    after rejoin(), each stream is left out until a frame newer than the last kept, the picture first. A new timeline
+    (far behind) or anything not MPEG-TS passes straight on. The same as TsRejoin.kt in the app.
+    """
+    WRAP = 1 << 33
+    NEW_TIMELINE = 60 * 90000
+
+    def __init__(self, most_left_out=48 << 20):
+        self.most = most_left_out
+        self.carry = b""
+        self.newest = {}
+        self.held = set()
+        self.lead = -1
+        self.lead_picture = False
+        self.leaving = False
+        self.not_ts = False
+        self.unmatched = 0
+        self.left_out = 0
+
+    def rejoin(self):
+        self.carry = b""
+        self.left_out = 0
+        if self.not_ts or self.lead < 0:
+            return
+        self.leaving = True
+        self.held = set(self.newest)
+
+    @classmethod
+    def signed(cls, d):
+        m = d % cls.WRAP
+        return m - cls.WRAP if m >= cls.WRAP // 2 else m
+
+    def keep(self, p):
+        pid = ((p[1] & 0x1F) << 8) | p[2]
+        start = p[1] & 0x40
+        control = (p[3] >> 4) & 3
+        pts, stream = -1, -1
+        if start and control & 1:
+            s = 4 + (1 + p[4] if control & 2 else 0)
+            if s + 14 <= 188 and p[s] == 0 and p[s + 1] == 0 and p[s + 2] == 1:
+                stream = p[s + 3]
+                if 0xBD <= stream <= 0xEF and p[s + 7] & 0x80:
+                    # Decoding time when given (B-frames make the presentation time go back and forth), else presentation.
+                    k = s + 14 if p[s + 7] & 0x40 and s + 19 <= 188 else s + 9
+                    b = p[k:k + 5]
+                    pts = ((b[0] >> 1) & 7) << 30 | b[1] << 22 | (b[2] >> 1) << 15 | b[3] << 7 | b[4] >> 1
+        if self.leaving:
+            if pts >= 0 and pid in self.held:
+                ahead = self.signed(pts - self.newest[pid])
+                if ahead < -self.NEW_TIMELINE:
+                    self.held.clear()
+                    self.leaving = False
+                elif ahead > 0 and (pid == self.lead or self.lead not in self.held):
+                    self.held.discard(pid)
+            keep = not self.leaving or (self.lead not in self.held and pid not in self.held)
+            if self.leaving and self.lead not in self.held and not self.held:
+                self.leaving = False
+            if not keep:
+                self.left_out += 188
+                if self.left_out > self.most:
+                    self.held.clear()
+                    self.leaving = False
+                return False
+        if pts >= 0:
+            self.newest[pid] = pts
+            picture = 0xE0 <= stream <= 0xEF
+            if self.lead < 0 or (picture and not self.lead_picture):
+                self.lead, self.lead_picture = pid, picture
+        return True
+
+    def feed(self, data):
+        """What of [data] goes into the recording."""
+        if self.not_ts:
+            return data
+        data = self.carry + data
+        out = bytearray()
+        at, n = 0, len(data)
+        while at + 188 <= n:
+            if data[at] != 0x47:
+                at += 1
+                self.unmatched += 1
+                if self.unmatched > 65536 and not self.newest:
+                    self.not_ts = True
+                    out += data[at:]
+                    self.carry = b""
+                    return bytes(out)
+                continue
+            p = data[at:at + 188]
+            if self.keep(p):
+                out += p
+            at += 188
+        self.carry = data[at:]
+        return bytes(out)
+
+
 def record(plan):
     """Records one plan to its stop time, from the first of its addresses that plays; on a break, carries on."""
     pid = str(plan["id"])
@@ -70,22 +169,30 @@ def record(plan):
     tidy()
     log("recording", plan["title"], "on", plan.get("channel"), "with", len(urls), "addresses")
     i, fails = 0, 0
+    joining = TsRejoin()
+    runs = 0
     with open(out, "ab") as f:
         while time.time() < stop - 5:
             url = urls[i % len(urls)]
             left = int(stop - time.time())
             before = f.tell()
+            # Each ffmpeg starts on a fresh connection: the provider may send its last few seconds again.
+            if runs:
+                joining.rejoin()
+            runs += 1
+            # The channel's own times kept (-copyts), so what is sent again can be known and left out.
             cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-user_agent", ua,
-                   "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "10",
-                   "-i", url, "-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-t", str(left), "-f", "mpegts", "pipe:1"]
+                   "-i", url, "-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-copyts", "-t", str(left), "-f", "mpegts", "pipe:1"]
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             running[pid]["source"] = i % len(urls)
             while True:
                 chunk = p.stdout.read(1 << 18)
                 if not chunk:
                     break
-                f.write(chunk)
+                f.write(joining.feed(chunk))
             p.wait()
+            if joining.left_out:
+                log("joined again on", plan.get("channel"), "and left out", joining.left_out, "bytes sent twice")
             got = f.tell() - before
             if time.time() >= stop - 5:
                 break
@@ -280,7 +387,35 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(404, {"error": "no"})
 
 
+SOURCE = "https://raw.githubusercontent.com/kevinquinnart-bit/Kue/main/cloud-recorder/recorder.py"
+
+
+def updater():
+    """Every hour, while nothing is recording: if a newer recorder is on GitHub, stop, and the service starts it."""
+    import urllib.request
+    me = os.path.abspath(__file__)
+    while True:
+        time.sleep(3600)
+        try:
+            with lock:
+                busy = bool(running)
+            if busy:
+                continue
+            new = urllib.request.urlopen(SOURCE, timeout=30).read()
+            if b"VERSION = " not in new or new == open(me, "rb").read():
+                continue
+            compile(new, me, "exec")
+            with open(me + ".new", "wb") as f:
+                f.write(new)
+            os.replace(me + ".new", me)
+            log("newer recorder found; starting it")
+            os._exit(0)
+        except Exception as e:
+            log("update check failed:", e)
+
+
 if __name__ == "__main__":
     log("KueTV cloud recorder", VERSION, "on port", PORT, "free", round(free_gb(), 1), "GB")
     threading.Thread(target=scheduler, daemon=True).start()
+    threading.Thread(target=updater, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

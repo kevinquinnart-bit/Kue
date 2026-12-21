@@ -72,8 +72,20 @@ object Sync {
     fun key(context: Context): String = prefs(context).getString("key", "").orEmpty()
 
     fun setKey(context: Context, key: String) {
-        prefs(context).edit().putString("key", key).apply()
+        val edit = prefs(context).edit().putString("key", key)
+        // Stopping keeps the key aside, so keep in step can be turned back on with a press.
+        val was = key(context)
+        if (key.isEmpty() && was.isNotEmpty()) edit.putString("lastKey", was)
+        edit.apply()
         changes++
+    }
+
+    /** Turns keep in step back on with the key it had before it was stopped. False when there was none. */
+    fun resume(context: Context): Boolean {
+        val last = prefs(context).getString("lastKey", "").orEmpty()
+        if (last.isEmpty()) return false
+        setKey(context, last)
+        return true
     }
 
     /** This device's key, made now if it has none: called when it sends its set-up to another. */
