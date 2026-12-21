@@ -1248,6 +1248,31 @@ private fun ReminderPopUp(reminder: Reminder, onWatch: () -> Unit, onClose: () -
 }
 
 /**
+ * The choices for a programme to come: a reminder, recording it, or recording every showing on its channel, each saying
+ * whether it is set and taking it off if it is (Kevin, 21 December 2026).
+ */
+private fun laterChoices(context: android.content.Context, plan: Timed, remind: Reminder, at: String, channelId: String): List<Pair<String, () -> Unit>> {
+    val say: (String) -> Unit = { kueToast(context, it) }
+    val reminded = Reminders.all(context).any { it.id == remind.id }
+    val recording = TimedStore.all(context).any { it.id == plan.id }
+    val linked = SeriesLinks.has(context, plan.channel, plan.title)
+    return listOf(
+        (if (reminded) "✓ Reminder at $at · take it off" else "Remind me at $at") to {
+            if (reminded) { Reminders.remove(context, remind); say("Reminder taken off: " + plan.title) }
+            else { Reminders.add(context, remind); say("Reminder set: " + plan.title + ", " + at) }
+        },
+        (if (recording) "✓ Set to record · take it off" else "Record this showing") to {
+            if (recording) { TimedStore.remove(context, plan); say("Recording taken off: " + plan.title) }
+            else { TimedStore.add(context, plan); say("Set to record: " + plan.title + ", " + at) }
+        },
+        (if (linked) "✓ Records every showing · take it off" else "Record every showing on " + plan.channel) to {
+            if (linked) { SeriesLinks.remove(context, plan.channel, plan.title); say("No longer recording every showing of " + plan.title) }
+            else { SeriesLinks.add(context, SeriesLinks.Link(channelId, plan.channel, plan.url, plan.title)); say("Set to record every showing of " + plan.title + " on " + plan.channel) }
+        },
+    )
+}
+
+/**
  * OK on a programme that hasn't started steps it along: a reminder, then set to record, then set to record every
  * time it is on that channel, then neither. Says on screen what it is now set to.
  */
@@ -4850,6 +4875,11 @@ private fun Pane.SearchPane(
     // Hold OK on a result: what can be done with it (favourites among them).
     var menuChannel by remember { mutableStateOf<ChannelGroup?>(null) }
     var menu by remember { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
+    // What has been set for programmes to come, so their rows show it (Kevin, 21 December 2026: "Give colour to show set").
+    val setContext = LocalContext.current
+    val reminded = remember(Reminders.changes) { Reminders.all(setContext).map { it.id }.toSet() }
+    val recorded = remember(TimedStore.changes) { TimedStore.all(setContext).map { it.id }.toSet() }
+    val linksNow = SeriesLinks.changes
     val searchContext = LocalContext.current
     val mine = remember(MyCategories.changes) { MyCategories.all(searchContext) }
     menuChannel?.let { ch -> ChannelMenu(ch, login, favourites, mine, onClose = { menuChannel = null }) }
@@ -5191,6 +5221,15 @@ private fun Pane.SearchPane(
                     val key = "tv:" + group.id + ":" + programme.startMs
                     val first = group.versions[group.start].channel
                     val onNow = programme.startMs <= now && programme.stopMs > now
+                    val plan = Timed.make(group.name, programme.title.ifBlank { "Programme" }, first.url, programme.startMs, programme.stopMs)
+                    val remind = Reminder.make(first.id, group.name, programme.title.ifBlank { "Programme" }, programme.startMs, programme.stopMs)
+                    val setTo = when {
+                        programme.startMs <= now -> ""
+                        linksNow >= 0 && SeriesLinks.has(context, plan.channel, plan.title) -> "● Records every showing"
+                        plan.id in recorded -> "● Set to record"
+                        remind.id in reminded -> "● Reminder set"
+                        else -> ""
+                    }
                     val whenText = when {
                         onNow -> "On now"
                         dayName(now, ((midnightOf(programme.startMs, 0) - midnightOf(now, 0)) / DAY_MS).toInt()).let { it == "Today" || it == "Tomorrow" || it == "Yesterday" } ->
@@ -5204,22 +5243,20 @@ private fun Pane.SearchPane(
                             val kept = group.versions.firstOrNull { it.channel.catchupDays > 0 }?.channel
                             when {
                                 onNow -> onPlay(listOf(livePlayable(group, account, library.serverAheadSec)), 0, true, key)
-                                programme.startMs > now -> {
-                                    val plan = Timed.make(group.name, programme.title.ifBlank { "Programme" }, first.url, programme.startMs, programme.stopMs)
-                                    val remind = Reminder.make(first.id, group.name, programme.title.ifBlank { "Programme" }, programme.startMs, programme.stopMs)
-                                    stepLater(
-                                        context, plan, remind, Reminders.all(context).any { it.id == remind.id }, TimedStore.all(context).any { it.id == plan.id },
-                                        clockFmt.format(java.util.Date(programme.startMs)), first.id,
-                                    )
-                                }
+                                // Programmes to come: OK (or holding it) shows the choices, each saying whether it is set
+                                // (Kevin, 21 December 2026: no more stepping through them by pressing OK again).
+                                programme.startMs > now -> menu = programme.title to laterChoices(context, plan, remind, clockFmt.format(java.util.Date(programme.startMs)), first.id)
                                 account != null && kept != null && programme.startMs >= now - kept.catchupDays * DAY_MS ->
                                     onPlay(listOf(catchupPlayable(group.name, account, kept.id, programme, library.serverAheadSec)), 0, false, key)
                                 else -> kueToast(context, "Your provider keeps no catch-up for this.")
                             }
                         },
                         (if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier).then(if (i == 0 && firstBlock == "tv") Modifier.focusRequester(firstResult) else Modifier),
+                        chosen = setTo.isNotEmpty(),
+                        onHold = if (programme.startMs > now) ({ menu = programme.title to laterChoices(context, plan, remind, clockFmt.format(java.util.Date(programme.startMs)), first.id) }) else null,
                         leading = { Logo(group.logo) },
-                        below = group.name + " · " + whenText + if (onNow) "" else if (programme.startMs > now) " · OK for a reminder, or to record" else " · OK for catch-up",
+                        below = (if (setTo.isNotEmpty()) "$setTo · " else "") + group.name + " · " + whenText +
+                            if (onNow) "" else if (programme.startMs > now) (if (setTo.isEmpty()) " · OK to set a reminder or record" else " · OK to change") else " · OK for catch-up",
                     )
                 }
                 if (!peopleFirst && wantFilms && people.isNotEmpty()) peopleRows()
