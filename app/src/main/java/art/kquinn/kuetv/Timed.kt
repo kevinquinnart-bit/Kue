@@ -188,7 +188,14 @@ class TimedReceiver : BroadcastReceiver() {
             val done = goAsync()
             Thread { runCatching { TvHome.repairIfBroken(context) }; done.finish() }.start()
         }
-        if (intent.action == START) TimedService.start(context.applicationContext, intent.getIntExtra("id", 0))
+        if (intent.action == START) {
+            // Only what is meant for this device is recorded here: an alarm set before the plans named their device
+            // could otherwise start one meant for the TV on the phone.
+            val id = intent.getIntExtra("id", 0)
+            val plan = TimedStore.all(context).firstOrNull { it.id == id }
+            if (plan == null || RecordOn.forHere(context, plan.where)) TimedService.start(context.applicationContext, id)
+            else Report.note("Recordings", "not recording " + plan.title + " here: it is meant " + RecordOn.words(plan.where))
+        }
         else {
             TimedStore.arm(context)
             Reminders.arm(context)
