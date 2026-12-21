@@ -57,21 +57,25 @@ object Ratings {
      * side, else the same name), and its scores in a fixed order. Plain Kotlin, so it can be checked.
      */
     internal fun pick(text: String, name: String, year: Int, imdb: String?): List<Score> {
-        val edges = JSONObject(text).optJSONObject("data")?.optJSONObject("popularTitles")?.optJSONArray("edges") ?: return emptyList()
-        val nodes = (0 until edges.length()).mapNotNull { edges.optJSONObject(it)?.optJSONObject("node")?.optJSONObject("content") }
+        val root = runCatching { com.google.gson.JsonParser.parseString(text).asJsonObject }.getOrNull() ?: return emptyList()
+        val obj: (com.google.gson.JsonObject?, String) -> com.google.gson.JsonObject? = { o, k -> o?.get(k)?.takeIf { it.isJsonObject }?.asJsonObject }
+        val str: (com.google.gson.JsonObject?, String) -> String = { o, k -> o?.get(k)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty() }
+        val num: (com.google.gson.JsonObject?, String) -> Double? = { o, k -> o?.get(k)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble?.takeIf { it > 0 } }
+        val edges = obj(obj(root, "data"), "popularTitles")?.get("edges")?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()
+        val nodes = edges.mapNotNull { e -> obj(obj(e.takeIf { it.isJsonObject }?.asJsonObject, "node"), "content") }
         val key = StreamingSearch.titleKey(name)
-        val sameName = nodes.filter { StreamingSearch.titleKey(it.optString("title")) == key }
-        val chosen = imdb?.takeIf { it.startsWith("tt") }?.let { n -> nodes.firstOrNull { it.optJSONObject("externalIds")?.optString("imdbId") == n } }
-            ?: (if (year > 0) sameName.firstOrNull { kotlin.math.abs(it.optInt("originalReleaseYear", 0) - year) <= 1 } else null)
+        val sameName = nodes.filter { StreamingSearch.titleKey(str(it, "title")) == key }
+        val chosen = imdb?.takeIf { it.startsWith("tt") }?.let { n -> nodes.firstOrNull { str(obj(it, "externalIds"), "imdbId") == n } }
+            ?: (if (year > 0) sameName.firstOrNull { kotlin.math.abs((num(it, "originalReleaseYear") ?: 0.0).toInt() - year) <= 1 } else null)
             ?: sameName.firstOrNull()
             ?: return emptyList()
-        val s = chosen.optJSONObject("scoring") ?: return emptyList()
-        val number: (String) -> Double? = { k -> if (s.isNull(k)) null else s.optDouble(k).takeIf { !it.isNaN() && it > 0 } }
+        val s = obj(chosen, "scoring") ?: return emptyList()
+        val fresh = s.get("certifiedFresh")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean == true
         return listOfNotNull(
-            number("tomatoMeter")?.let { Score("Rotten Tomatoes", Math.round(it).toString() + "%" + if (s.optBoolean("certifiedFresh")) " Certified Fresh" else "") },
-            number("imdbScore")?.let { Score("IMDb", tenth(it) + "/10") },
-            number("tmdbScore")?.let { Score("TMDB", tenth(it) + "/10") },
-            number("jwRating")?.let { Score("JustWatch", Math.round(if (it <= 1.0) it * 100 else it).toString() + "%") },
+            num(s, "tomatoMeter")?.let { Score("Rotten Tomatoes", Math.round(it).toString() + "%" + if (fresh) " Certified Fresh" else "") },
+            num(s, "imdbScore")?.let { Score("IMDb", tenth(it) + "/10") },
+            num(s, "tmdbScore")?.let { Score("TMDB", tenth(it) + "/10") },
+            num(s, "jwRating")?.let { Score("JustWatch", Math.round(if (it <= 1.0) it * 100 else it).toString() + "%") },
         )
     }
 
