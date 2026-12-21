@@ -235,7 +235,7 @@ object Updates {
         ready = null
         tidy(context)
         Report.note("Updates", "not enough storage for build $handedOver: not offered again until asked; downloaded copy deleted, free now " + Storage.mb(Storage.free(context)))
-        kueToast(context, "Not enough storage on the TV for the update. Free some space in Settings › This TV, then use Settings › About › Check for updates.")
+        kueToast(context, "Not enough room for the update. Clear space in Settings › This TV.")
     }
 
     /**
@@ -347,7 +347,7 @@ object Updates {
             }
             if (file == null) {
                 Report.note("Updates", "nothing downloaded to put on")
-                kueToast(app, "The update needs downloading again. Use Settings › About › Check for updates.")
+                kueToast(app, "Update failed. Try Check for updates.")
                 return@Thread
             }
             val session = runCatching { installSession(app, file) }

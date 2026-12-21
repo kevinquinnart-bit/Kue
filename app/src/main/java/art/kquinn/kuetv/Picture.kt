@@ -105,6 +105,6 @@ object PictureProfile {
         active = false
         auto(context, false)
         Report.note("Picture", "turned off: this device couldn't do it (" + error.javaClass.simpleName + ")")
-        kueToast(context, "Picture to suit is off: this device couldn't do it. Open the channel again.")
+        kueToast(context, "Picture to suit isn't possible here.")
     }
 }

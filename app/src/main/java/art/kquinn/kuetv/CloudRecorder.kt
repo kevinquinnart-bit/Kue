@@ -49,6 +49,8 @@ object CloudRecorder {
 
     fun set(context: Context, address: String, key: String) {
         prefs(context).edit().putString("address", address).putString("key", key).apply()
+        RecordOn.load(context)
+        Choices.touch()
         changes++
     }
 

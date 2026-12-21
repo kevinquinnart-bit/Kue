@@ -301,7 +301,7 @@ class HomeGuard : AccessibilityService() {
                 // Only a Fire TV, where the watcher is what brings Home to KueTV. Where KueTV is the TV's own home screen,
                 // Home comes to KueTV without it, and this message was wrong (Kevin, 18 December 2026, on his Google TV).
                 if (isFire(context) && !TvHome.isOn(context)) android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    kueToast(context, "Home is going to Fire TV until the TV restarts. To restart: hold Select and Play together for 5 seconds.")
+                    kueToast(context, "Home goes to Fire TV until a restart. Restart: hold Select and Play for 5 seconds.")
                 }
             }
         }

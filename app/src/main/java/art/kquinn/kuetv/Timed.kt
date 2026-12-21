@@ -148,22 +148,29 @@ object RecordOn {
     const val HERE = "here"
     /** The cloud recorder (Kevin, 21 December 2026): neither device records; [CloudRecorder] does. */
     const val CLOUD = "cloud"
-    val choices = listOf(TV, HERE, BOTH, CLOUD)
+    /** The four chips in Settings › Recording (Kevin, 21 December 2026): TV, Phone, Both, Cloud. */
+    val choices = listOf(TV, PHONE, BOTH, CLOUD)
 
     /** Where a plan made now on this device records; set when the app opens and when changed. */
     @Volatile var newWhere: String = TV
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("choices", Context.MODE_PRIVATE)
     fun kind(context: Context): String = if (isTv(context)) TV else PHONE
-    fun choice(context: Context): String = prefs(context).getString("recordOn", TV) ?: TV
-    fun load(context: Context) { newWhere = resolve(choice(context), kind(context)) }
+    /** The cloud recorder when one is set, else the TV (Kevin, 21 December 2026: the cloud as the default). */
+    fun choice(context: Context): String = prefs(context).getString("recordOn", null) ?: if (CloudRecorder.isSet(context)) CLOUD else TV
+    fun load(context: Context) {
+        // Once, as soon as a cloud recorder is set: this device records there from now on.
+        val p = prefs(context)
+        if (!p.getBoolean("cloudDefault", false) && CloudRecorder.isSet(context)) p.edit().putString("recordOn", CLOUD).putBoolean("cloudDefault", true).apply()
+        newWhere = resolve(choice(context), kind(context))
+    }
     fun set(context: Context, value: String) {
         prefs(context).edit().putString("recordOn", value).apply()
         load(context)
         Choices.touch()
     }
 
-    internal fun resolve(choice: String, kind: String): String = when (choice) { HERE -> kind; BOTH -> BOTH; CLOUD -> CLOUD; else -> TV }
+    internal fun resolve(choice: String, kind: String): String = when (choice) { HERE -> kind; PHONE -> PHONE; BOTH -> BOTH; CLOUD -> CLOUD; else -> TV }
 
     /**
      * Whether this device records a plan meant for [where]. One set before devices were named (none given) goes where
@@ -176,8 +183,12 @@ object RecordOn {
     fun words(where: String): String = when (where) { PHONE -> "on the phone"; BOTH -> "on the TV and the phone"; TV -> "on the TV"; CLOUD -> "in the cloud"; else -> "here" }
 
     /** The setting, in words, on this device. */
+    /** A chip's word. */
+    fun shortWords(choice: String, kind: String): String = when (resolve(choice, kind)) { PHONE -> "Phone"; BOTH -> "Both"; CLOUD -> "Cloud"; else -> "TV" }
+
     fun choiceWords(choice: String, kind: String): String = when (choice) {
         HERE -> if (kind == TV) "this TV" else "this phone"
+        PHONE -> "the phone"
         BOTH -> "the TV and the phone"
         CLOUD -> "the cloud recorder"
         else -> "the TV"

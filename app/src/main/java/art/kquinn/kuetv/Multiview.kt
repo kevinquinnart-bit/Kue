@@ -173,7 +173,7 @@ fun MultiviewScreen(items: List<Playable>, first: Int, onClose: () -> Unit, onWa
                     .background(Color(0xF00E1626), RoundedCornerShape(14.dp)).padding(10.dp),
             ) {
                 Text("Channel for this square", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(6.dp))
-                Text("Each square is a connection to your provider. Some allow only one or two at once.", color = Color(0xFFB9C2D3), fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp))
+                Text("Each square uses a provider connection.", color = Color(0xFFB9C2D3), fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp))
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState) {
                     this.items(rows.size) { r ->
                         val what = rows[r]

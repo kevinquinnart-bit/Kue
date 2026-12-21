@@ -87,7 +87,7 @@ fun VlcScreen(items: List<Playable>, startIndex: Int, live: Boolean, onClose: ()
     }
     if (vlc == null) {
         Box(Modifier.fillMaxSize().background(Color.Black).clickable { onClose() }, contentAlignment = Alignment.Center) {
-            Text("VLC couldn't start on this device. Press Back, and set Player to Standard in Settings › Watching.", color = Color.White, fontSize = 20.sp, modifier = Modifier.padding(32.dp))
+            Text("VLC won't start here. Set Player to Standard in Settings › Watching.", color = Color.White, fontSize = 20.sp, modifier = Modifier.padding(32.dp))
         }
         return
     }

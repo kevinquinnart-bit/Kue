@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -234,7 +235,7 @@ class MainActivity : ComponentActivity() {
             val p = getSharedPreferences("tv-start", MODE_PRIVATE)
             if (!p.getBoolean("told", false)) {
                 p.edit().putBoolean("told", true).apply()
-                kueToast(this, "KueTV can open by itself when the TV comes on: Settings › Opens with the TV.")
+                kueToast(this, "KueTV can open with the TV: Settings › This TV.")
             }
         }
     }
@@ -1067,7 +1068,7 @@ private fun App() {
                     if (taken.pair.isNotEmpty()) {
                         Sync.setKey(context, taken.pair)
                         kueToast(context, "Keep in step is on. Nothing was replaced on either device.")
-                    } else kueToast(context, "The other device didn't send a pairing key. Update KueTV on it and try again.")
+                    } else kueToast(context, "Update KueTV on the other device, then try again.")
                 },
             )
             setUpShare == 2 -> TakeSetUpScreen(
@@ -1158,7 +1159,7 @@ private fun App() {
                     // Both an add-on's stream and the provider's own copy: the user picks. Only one of them: it plays.
                     if (!live && item != null && item.url.isEmpty() && item.find == null) {
                         // From a catalogue, with no copy at the provider and no add-on that gives streams.
-                        kueToast(context, "Nothing to play this from yet. Add an add-on that gives streams, in Settings › Movies and series.")
+                        kueToast(context, "No add-on gives streams yet. Settings › Movies and series.")
                     } else if (!live && item?.find != null && item.url.isNotEmpty()) choice = Playing(items, index, false)
                     // From the provider while recordings fill every screen it allows: warned first (Kevin, 24 November 2026).
                     else if (live && item != null && (item.streams.isEmpty() || item.streams.any { s -> !s.label.startsWith("Free ") }) && screensAllowed.let { n -> n != null && TimedService.now(context).size >= n }) {
@@ -1389,6 +1390,10 @@ private fun FocusRow(
     bold: Boolean = false,
     /** The row's own background in place of the usual one, while the remote isn't on it: a section's raised box. */
     fill: Color? = null,
+    /** On or off, drawn as a switch at the end, as in KueSounds (Kevin, 21 December 2026). */
+    switch: Boolean? = null,
+    /** The setting's current value, at the end of the row in the accent colour: "Record on … Cloud". */
+    value: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     // A tick, cross, star or box written at the start of the words is drawn, never a symbol from the phone's font (Kevin, 24 Nov 2026).
@@ -1433,7 +1438,7 @@ private fun FocusRow(
                 contentAlignment = Alignment.Center,
             ) { KueSettings.Icon(lines, if (phoneRow) 24.dp else 26.dp, iconInk, 1.8f) }
         } else if (lines != null) KueSettings.Icon(lines, (textSize.value * 1.25f).dp, iconInk, 2f, filled = drawn == null && markFilled)
-        Column(if (arrow != null) Modifier.weight(1f) else Modifier) {
+        Column(if (arrow != null || switch != null || value != null) Modifier.weight(1f) else Modifier) {
             Text(
                 words,
                 color = if (focused || button == Look.MAIN) Color.Black else if (playing) Accent else Ink,
@@ -1454,12 +1459,45 @@ private fun FocusRow(
                 )
             }
         }
+        if (value != null) Text(
+            value, color = if (focused || button == Look.MAIN) Color.Black else Accent, fontSize = textSize, fontWeight = FontWeight.Bold, maxLines = 1,
+        )
+        if (switch != null) OnOff(switch, focused)
         if (arrow != null) {
             val turn by androidx.compose.animation.core.animateFloatAsState(if (arrow) 90f else 0f, androidx.compose.animation.core.tween(220), label = "arrow")
             Box(Modifier.graphicsLayer { rotationZ = turn }) {
                 KueSettings.Icon(KueSettings.Icons.CHEVRON, if (phoneRow) 18.dp else 20.dp, if (focused || button == Look.MAIN) Color.Black else Soft, 2.2f)
             }
         }
+    }
+}
+
+/** Two to four choices side by side, the chosen one filled, as in KueSounds (Kevin, 21 December 2026). */
+@Composable
+private fun ChoiceRow(label: String, options: List<String>, chosen: Int, onPick: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(UiLang.tr(label), color = Ink, fontSize = Sizes.ROW)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            options.forEachIndexed { i, o -> GuideChip(o, i == chosen) { onPick(i) } }
+        }
+    }
+}
+
+/** A switch, as KueSounds draws one: a pill, its knob to the right and filled when on. */
+@Composable
+private fun OnOff(on: Boolean, focused: Boolean) {
+    val phone = LocalPhone.current
+    val w = if (phone) 46.dp else 52.dp
+    val h = if (phone) 26.dp else 30.dp
+    val at by androidx.compose.animation.core.animateDpAsState(if (on) w - h else 0.dp, androidx.compose.animation.core.tween(160), label = "switch")
+    val track = when {
+        focused -> if (on) Color.Black else Color.Black.copy(alpha = 0.25f)
+        on -> Accent
+        else -> Looks.faint2
+    }
+    val knob = if (focused && on) Accent else if (on) Color.Black else Ink
+    Box(Modifier.size(w, h).clip(RoundedCornerShape(50)).background(track)) {
+        Box(Modifier.offset(x = at).padding(3.dp).size(h - 6.dp).clip(RoundedCornerShape(50)).background(knob))
     }
 }
 
@@ -1625,7 +1663,7 @@ private fun SetupScreen(current: Account, canCancel: Boolean, onCancel: () -> Un
         if (address != null) {
             Text("Easiest: on your phone, open", color = Soft, fontSize = Sizes.BODY)
             Text(address, color = AccentInk, fontSize = Sizes.CODE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp))
-            Text("and type your provider details there. Your phone must be on the same Wi-Fi as this TV.", color = Soft, fontSize = Sizes.BODY)
+            Text("and type your provider details. Same Wi-Fi as this TV.", color = Soft, fontSize = Sizes.BODY)
         } else {
             Text(if (phone) "Type your provider details in the boxes below." else "Type your provider details in the boxes on the right.", color = Soft, fontSize = Sizes.BODY)
         }
@@ -1847,7 +1885,7 @@ private fun TitleMenu(
                 }, look = Look.OTHER, textSize = 17.sp, padV = 8.dp)
                 FocusRow("Play in another player", {
                     onClose()
-                    if (!openElsewhere(context, playUrl, name)) kueToast(context, "There is no other video player on this device. VLC or MX Player can be installed from the app store.")
+                    if (!openElsewhere(context, playUrl, name)) kueToast(context, "No other video player here. Get VLC from the app store.")
                 }, look = Look.OTHER, textSize = 17.sp, padV = 8.dp)
             }
             val t = found
@@ -2613,7 +2651,7 @@ private fun MainScreen(
                         // On one of a topic's sections: a plain button to hide it (as well as holding on the section).
                         if (liveCategory in sectionIds && hiding == null) {
                             val name = library.liveCategories.firstOrNull { it.id == liveCategory }?.name ?: ""
-                            FocusRow("Hide the section \"$name\"", { askHide = liveCategory }, look = Look.OTHER, below = "Takes all its channels out of Live TV. Settings › Categories brings it back")
+                            FocusRow("Hide the section \"$name\"", { askHide = liveCategory }, look = Look.OTHER, below = "Settings › Categories brings it back")
                         }
                         // Just hidden: one press brings it back.
                         justHidden?.let { (id, name) ->
@@ -2878,7 +2916,7 @@ private fun MainScreen(
                     SettingsPlan.WATCHING to "Subtitles " + (if (subtitlesNow) "on" else "off") + ", pause and rewind, sound and picture, text size",
                     SettingsPlan.CHANNELS to "Favourites, categories and names, free channels ($freeCount), the TV guide",
                     SettingsPlan.PROVIDER to "Your provider's details" + (if (savedProviders.size > 1) ", switching between " + savedProviders.size else "") + ", reloading the lists",
-                    SettingsPlan.RECORDING to "Recording on " + RecordOn.choiceWords(recordOnNow, RecordOn.kind(context)) + " · cloud recorder " + (if (CloudRecorder.isSet(context)) "set" else "not set"),
+                    SettingsPlan.RECORDING to "Record on " + RecordOn.shortWords(recordOnNow, RecordOn.kind(context)),
                     SettingsPlan.MOVIES to "Add-ons (" + addOns.size + "), accounts",
                     SettingsPlan.PHONE_TV to "Keep in step: " + (if (paired) "on" else "off") + if (phone) " · the TV from this phone" else " · copying the set-up",
                     SettingsPlan.THIS_TV to "Opening with the TV, aerial TV, the TV's settings, storage, the remote's spare buttons",
@@ -2901,11 +2939,11 @@ private fun MainScreen(
                         var settingsQuery by remember { mutableStateOf<String?>(null) }
                         val typedQuery = settingsQuery
                         if (typedQuery == null) {
-                            FocusRow("Search all settings", { settingsQuery = "" }, look = Look.OTHER, drawn = KueSettings.Icons.SEARCH, below = "Type a word: subtitles, guide, backup…")
+                            FocusRow("Search all settings", { settingsQuery = "" }, look = Look.OTHER, drawn = KueSettings.Icons.SEARCH)
                         } else {
                             Field("Search all settings", typedQuery) { settingsQuery = it }
                             val hits = remember(typedQuery) { SettingsIndex.find(typedQuery) }
-                            if (typedQuery.isNotBlank() && hits.isEmpty()) Note("No setting has that word in it.")
+                            if (typedQuery.isNotBlank() && hits.isEmpty()) Note("Nothing found.")
                             for (e in hits) {
                                 FocusRow(e.label, {
                                     settingsQuery = null
@@ -2956,20 +2994,18 @@ private fun MainScreen(
                                                 kueToast(context, said)
                                             }
                                         }
-                                    }, look = Look.OTHER, below = "The TV with KueTV on this Wi-Fi goes to standby")
+                                    }, look = Look.OTHER)
                                     // Voice search for the TV (Kevin, 16 December 2026): said here, searched there.
                                     val searchTv = rememberVoice { words ->
                                         scope.launch { kueToast(context, withContext(Dispatchers.IO) { TvRemote.searchFromPhone(context, words) }) }
                                     }
-                                    if (searchTv != null) FocusRow("Search the TV by voice", searchTv, look = Look.OTHER,
-                                        below = "Say a channel, film or series: the TV opens Search with it")
+                                    if (searchTv != null) FocusRow("Search the TV by voice", searchTv, look = Look.OTHER)
                                     // The TV opening KueTV when it comes on (Kevin, 13 December 2026), switched on from here. The steps are
                                     // shown in place, so whoever does it knows what to do (Kevin: "Needs to say to do that").
                                     var guide by remember { mutableStateOf(false) }
                                     var starting by remember { mutableStateOf("") }
                                     var outcome by remember { mutableStateOf("") }
-                                    FocusRow("Make the TV open KueTV", { guide = !guide }, look = Look.OTHER,
-                                        below = "When the TV comes on, and on its Home button. Once for each TV")
+                                    FocusRow("Make the TV open KueTV", { guide = !guide }, look = Look.OTHER)
                                     if (guide) {
                                         for (line in TvStart.stepsOnPhone) Note(line)
                                         FocusRow(starting.ifEmpty { "Start" }, {
@@ -2990,8 +3026,7 @@ private fun MainScreen(
                                     var guide by remember { mutableStateOf(false) }
                                     // Looked at again while the steps are open: it turns on as soon as the phone has done it.
                                     if (guide && !homeOn) LaunchedEffect(Unit) { while (!homeOn) { kotlinx.coroutines.delay(2_000); homeOn = Launcher.isHome(context) } }
-                                    FocusRow(if (homeOn) "Opens with the TV: on" else "Opens with the TV: off", { if (!homeOn) guide = !guide }, look = Look.OTHER,
-                                        below = if (homeOn) "KueTV opens when the TV comes on and on the Home button" else "Press OK for the steps")
+                                    FocusRow("Opens with the TV", { if (!homeOn) guide = !guide }, look = Look.OTHER, switch = homeOn)
                                     if (guide && !homeOn) {
                                         for (line in TvStart.stepsOnTv(isFire(context))) Note(line)
                                         FocusRow("Open Developer options", {
@@ -3013,7 +3048,6 @@ private fun MainScreen(
                                             }
                                         }, look = Look.MAIN)
                                         if (switched.isNotEmpty()) Note(switched)
-                                        Note("Or from your phone: KueTV › Settings › Phone and TV › Make the TV open KueTV › Start.")
                                     }
                                     // KueTV as the TV's own home screen: the TV opens it whenever it starts, with nothing of KueTV's
                                     // needing to run first (Kevin, 18 December 2026). Any Android TV or Google TV; not Fire TV.
@@ -3022,23 +3056,19 @@ private fun MainScreen(
                         }
                         SettingsPlan.REMINDERS -> fold("Programme reminders") {
                             val reminders = remember(Reminders.changes) { Reminders.all(context) }
-                            if (reminders.isEmpty()) Note("None set. In the TV guide, OK on a later programme sets a reminder.")
+                            if (reminders.isEmpty()) Note("None set.")
                             val clock = java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.UK)
                             for (r in reminders) {
                                 FocusRow(
-                                    r.title, {}, look = Look.OTHER, below = r.channel + " · " + clock.format(java.util.Date(r.startMs)) + (if (phone) " · press and hold to take it off" else " · hold OK to take it off"),
+                                    r.title, {}, look = Look.OTHER, below = r.channel + " · " + clock.format(java.util.Date(r.startMs)),
                                     onHold = { Reminders.remove(context, r) },
                                 )
                             }
                         }
                         SettingsPlan.ABOUT -> {
                             fold("Privacy") {
-                                Note(
-                                    "KueTV talks only to what you see in it: your TV provider, the add-ons, free channel lists and guides you choose, " +
-                                        "movie and TV listings, the weather for your rough area, the VPN when it is on, Google Drive for your backup and " +
-                                        "recordings, and GitHub for updates. There is no KueTV server.",
-                                )
-                                FocusRow("Permissions", { KueSettings.openPermissions(context) }, look = Look.OTHER, below = "KueTV's page in the " + (if (phone) "phone's" else "TV's") + " own settings")
+                                Note("No KueTV server. It only talks to what you set up.")
+                                FocusRow("Permissions", { KueSettings.openPermissions(context) }, look = Look.OTHER)
                             }
                             fold("Your Kue apps") {
                             for (app in KueSettings.apps.filter { it.pkg != context.packageName }) {
@@ -3050,7 +3080,7 @@ private fun MainScreen(
                                         }.isSuccess
                                         if (!opened) kueToast(context, "Get " + app.name + " from " + app.download)
                                     },
-                                    look = Look.OTHER, drawn = KueSettings.Icons.APP, boxed = true, bold = true, arrow = false, fill = Looks.faint2, below = if (launch != null) "On this " + (if (phone) "phone" else "TV") + " · OK to open" else "Not on this " + (if (phone) "phone" else "TV") + " · OK to get it",
+                                    look = Look.OTHER, drawn = KueSettings.Icons.APP, boxed = true, bold = true, arrow = false, fill = Looks.faint2, below = if (launch != null) "Installed" else "Not installed",
                                 )
                             }
                             }
@@ -3075,7 +3105,7 @@ private fun MainScreen(
                                         val using = a == inUse
                                         FocusRow(
                                             (if (using) "● " else "") + Providers.label(a), { if (!using) extras.switchProvider(a) },
-                                            look = Look.OTHER, below = if (using) "In use" else "OK to switch to this one · hold OK to take it off the list",
+                                            look = Look.OTHER, below = if (using) "In use" else null,
                                             onHold = if (using) null else ({ Providers.remove(context, a) }),
                                         )
                                     }
@@ -3085,30 +3115,28 @@ private fun MainScreen(
                                         if (a == inUse) continue
                                         val on = remember(Combined.changes) { Combined.isOn(context, a) }
                                         FocusRow(
-                                            Providers.label(a) + ": " + if (on) "on" else "off", { Combined.setOn(context, a, !on) },
-                                            look = Look.OTHER, below = "Its channels, movies and series shown with these ones · OK to change",
+                                            Providers.label(a), { Combined.setOn(context, a, !on) },
+                                            look = Look.OTHER, switch = on,
                                         )
                                     }
                                 }
                             }
                             fold("This provider") {
                             FocusRow("Change provider details", onEdit, look = Look.OTHER)
-                            FocusRow("Add another provider", extras.addProvider, look = Look.OTHER, below = "The one in use is kept, to switch back to")
-                            FocusRow("Reload channels and movies", onReload, look = Look.OTHER, below = "Fetches everything afresh from your provider")
+                            FocusRow("Add another provider", extras.addProvider, look = Look.OTHER)
+                            FocusRow("Reload channels and movies", onReload, look = Look.OTHER)
                             if (inUse?.isLogin == true) {
                                 var askAgain by remember { mutableIntStateOf(0) }
                                 val plan by produceState<Provider.Subscription?>(null, inUse, askAgain) {
                                     value = withContext(Dispatchers.IO) { runCatching { Provider.subscription(inUse) }.getOrNull() }
                                 }
                                 FocusRow(
-                                    "Subscription: " + (plan?.words(System.currentTimeMillis()) ?: "asking your provider…"), { askAgain++ }, look = Look.OTHER,
-                                    below = "What your provider says about this account · OK to ask again",
+                                    "Subscription", { askAgain++ }, look = Look.OTHER, value = (plan?.words(System.currentTimeMillis()) ?: "asking your provider…"),
                                 )
                             }
                             val dns = remember(Choices.changes) { KueDns.chosen }
                             FocusRow(
-                                "DNS server: " + KueDns.names[dns], { KueDns.set(context, (dns + 1) % KueDns.names.size) }, look = Look.OTHER,
-                                below = "If your internet blocks your provider, try another · OK to change",
+                                "DNS server", { KueDns.set(context, (dns + 1) % KueDns.names.size) }, look = Look.OTHER, value = KueDns.names[dns],
                             )
                             }
                             fold("Channel names and categories") {
@@ -3119,7 +3147,7 @@ private fun MainScreen(
                             if (tidyTyped == null) {
                                 FocusRow(
                                     "Tidy channel names", { tidyWords = "" }, look = Look.OTHER,
-                                    below = "Take the same words off every name at once, such as \"UK |\"" + if (renamesNow.isEmpty()) "" else " · " + renamesNow.size + " renamed now",
+                                    below = if (renamesNow.isEmpty()) null else renamesNow.size.toString() + " renamed",
                                 )
                             } else {
                                 val cut = tidyTyped.trim()
@@ -3153,28 +3181,22 @@ private fun MainScreen(
                             FocusRow("Categories: show, hide and order" + if (hiddenCount == 0) "" else " ($hiddenCount hidden)", onCategories, look = Look.OTHER)
                             }
                             fold("Free channels") {
-                                FocusRow("Free channel lists ($freeCount)", onFree, look = Look.OTHER, below = "Free channels, tried when your provider's won't play")
+                                FocusRow("Free channel lists ($freeCount)", onFree, look = Look.OTHER)
                             }
                             fold("TV guide") {
                                 val offset = remember(Choices.changes) { GuideOffset.minutes(context) }
                                 FocusRow(
-                                    "Guide times: " + GuideOffset.words(offset), {
+                                    "Guide times", {
                                         val i = GuideOffset.choices.indexOf(offset)
                                         GuideOffset.set(context, GuideOffset.choices[(i + 1) % GuideOffset.choices.size])
-                                    }, look = Look.OTHER, below = "For a guide that is out by an hour or more · OK to change",
+                                    }, look = Look.OTHER, value = GuideOffset.words(offset),
                                 )
                             }
                             fold("Recording") {
                                 // Which device records (Kevin, 21 December 2026): the TV unless chosen otherwise.
                                 val recordOn = remember(Choices.changes) { RecordOn.choice(context) }
                                 val kind = remember { RecordOn.kind(context) }
-                                FocusRow(
-                                    "Record on: " + RecordOn.choiceWords(recordOn, kind), {
-                                        val i = RecordOn.choices.indexOf(recordOn).coerceAtLeast(0)
-                                        RecordOn.set(context, RecordOn.choices[(i + 1) % RecordOn.choices.size])
-                                    }, look = Look.OTHER,
-                                    below = "What you set to record here, and series set to record. With the phone and TV paired, they pass it on to each other when both have KueTV open on the same Wi-Fi · OK to change",
-                                )
+                                ChoiceRow("Record on", RecordOn.choices.map { RecordOn.shortWords(it, kind) }, RecordOn.choices.indexOf(RecordOn.resolve(recordOn, kind))) { RecordOn.set(context, RecordOn.choices[it]) }
                                 // The cloud recorder's link, pasted once (on the phone); kept in step with the TV.
                                 // Kept as soon as a whole link is pasted or typed, so it never hangs on the keyboard's tick.
                                 var cloudLink by remember(CloudRecorder.changes) { mutableStateOf(CloudRecorder.link(context)) }
@@ -3196,13 +3218,13 @@ private fun MainScreen(
                                         value = null
                                         value = withContext(Dispatchers.IO) {
                                             runCatching { CloudRecorder.status(context) }.fold(
-                                                { "Cloud recorder answered · %.0f GB free · %d set to record".format(it.freeGb, it.plans) },
-                                                { "Cloud recorder didn't answer · it can take 10 minutes after it is made · OK to ask again" },
+                                                { "Cloud: working · %.0f GB free · %d to record".format(it.freeGb, it.plans) },
+                                                { "Cloud: not answering · OK to try again" },
                                             )
                                         }
                                     }
                                     FocusRow(answer ?: "Asking the cloud recorder…", { asked++ }, look = Look.OTHER,
-                                        below = if (recordOn != RecordOn.CLOUD) "Record on is not set to the cloud recorder yet" else null)
+                                        below = if (recordOn != RecordOn.CLOUD) "Record on isn't set to Cloud" else null)
                                 }
                             }
                             fold("Free TV guides") {
@@ -3211,15 +3233,15 @@ private fun MainScreen(
                                     val on = guidesNow >= 0 && FreeGuides.isOn(context, g.id)
                                     val added = g.id.startsWith("own-")
                                     FocusRow(
-                                        g.name + ": " + if (on) "on" else "off", { FreeGuides.setOn(context, g.id, !on) }, look = Look.OTHER,
+                                        g.name, { FreeGuides.setOn(context, g.id, !on) }, look = Look.OTHER, switch = on,
                                         onHold = if (added) ({ FreeGuides.removeOwn(context, g.id); kueToast(context, g.name + " taken out.") }) else null,
-                                        below = if (added) g.url + if (phone) " · press and hold to take it out" else " · hold OK to take it out" else null,
+                                        below = if (added) g.url else null,
                                     )
                                 }
                                 var guideAddress by remember { mutableStateOf<String?>(null) }
                                 val typedAddress = guideAddress
                                 if (typedAddress == null) {
-                                    FocusRow("Add a guide by its web address", { guideAddress = "" }, look = Look.OTHER, below = "Any XMLTV guide, plain or .gz")
+                                    FocusRow("Add a guide by its web address", { guideAddress = "" }, look = Look.OTHER)
                                 } else {
                                     Field("The guide's web address", typedAddress, onDone = null) { guideAddress = it }
                                     FocusRow("Add this guide", {
@@ -3231,36 +3253,32 @@ private fun MainScreen(
                                     }, look = Look.MAIN)
                                     FocusRow("Cancel", { guideAddress = null }, look = Look.OTHER)
                                 }
-                                Note(
-                                    "Used for channels your provider has no guide for, and for free channels. " +
-                                        if (FreeGuides.lastFetchedMs(context) == 0L) "Not read yet." else FreeGuides.matched.toString() + " of your channels have one.",
-                                )
+                                Note(if (FreeGuides.lastFetchedMs(context) == 0L) "Not read yet." else FreeGuides.matched.toString() + " channels matched.")
                             }
                             fold("Favourites") {
                                 val favChannels = library.groups.filter { g -> g.versions.any { Favourites.key(it.channel, login) in favs } }
                                     .sortedBy { g -> favourites.rank(g.versions.map { Favourites.key(it.channel, login) }) }
                                 val favFilms = library.films.filter { Favourites.key(it, login) in favs }
                                 val favShows = library.shows.filter { Favourites.key(it) in favs }
-                                if (favChannels.isEmpty() && favFilms.isEmpty() && favShows.isEmpty()) Note("Nothing starred yet. Hold OK on a channel, movie or series to star it.")
+                                if (favChannels.isEmpty() && favFilms.isEmpty() && favShows.isEmpty()) Note("Nothing starred yet.")
                                 var given = false
                                 val firstOne: () -> Modifier = { if (given) Modifier else { given = true; first() } }
                                 val livePlayables = remember(favChannels) { favChannels.map { livePlayable(it, library.account, library.serverAheadSec) } }
                                 if (favChannels.isNotEmpty()) Fold("Your channels|Favourite channels", "Favourite channels", below = favChannels.size.toString()) {
                                     favChannels.forEachIndexed { i, g ->
-                                        FocusRow(g.name, { onPlay(livePlayables, i, true, "fav:" + g.id) }, firstOne(), look = Look.OTHER, leading = { Logo(g.logo) },
-                                            below = "Hold OK to take off", onHold = { favourites.toggleAll(g.versions.map { Favourites.key(it.channel, login) }) })
+                                        FocusRow(g.name, { onPlay(livePlayables, i, true, "fav:" + g.id) }, firstOne(), look = Look.OTHER, leading = { Logo(g.logo) }, onHold = { favourites.toggleAll(g.versions.map { Favourites.key(it.channel, login) }) })
                                     }
                                 }
                                 if (favFilms.isNotEmpty()) Fold("Your channels|Favourite movies", "Favourite movies", below = favFilms.size.toString()) {
                                     for (f in favFilms) {
                                         FocusRow(f.name, { onPlay(listOf(Playable(f.name, f.url, find = finder("movie", f.name, null, null), poster = f.poster)), 0, false, "fav:" + f.id) }, firstOne(),
-                                            look = Look.OTHER, below = "Hold OK to take off", onHold = { favourites.toggle(Favourites.key(f, login)) })
+                                            look = Look.OTHER, onHold = { favourites.toggle(Favourites.key(f, login)) })
                                     }
                                 }
                                 if (favShows.isNotEmpty()) Fold("Your channels|Favourite series", "Favourite series", below = favShows.size.toString()) {
                                     for (sh in favShows) {
                                         FocusRow(sh.name, { state.openShow = sh; section = Section.SERIES }, firstOne(),
-                                            look = Look.OTHER, below = "Hold OK to take off", onHold = { favourites.toggle(Favourites.key(sh)) })
+                                            look = Look.OTHER, onHold = { favourites.toggle(Favourites.key(sh)) })
                                     }
                                 }
                             }
@@ -3273,18 +3291,17 @@ private fun MainScreen(
                                         "Sign out of Google Drive", { drive.signOut(); Recordings.changed() }, first(), look = Look.OTHER,
                                         below = drive.email.ifBlank { null },
                                     )
-                                    else -> FocusRow("Sign in to Google Drive", onDriveSignIn, first(), look = Look.OTHER, below = "Your backup and recordings are kept there")
+                                    else -> FocusRow("Sign in to Google Drive", onDriveSignIn, first(), look = Look.OTHER)
                                 }
                             }
                                 if (drive.signedIn) {
                                     fold("Recordings in Drive") {
                                         val keep = remember(Recordings.changes) { Recordings.keep(context) }
                                         FocusRow(
-                                            "Keep recordings for: " + Recordings.keeps[keep],
+                                            "Keep recordings for",
                                             { Recordings.keep(context, (keep + 1) % Recordings.keeps.size); Recordings.wake(context) },
-                                            look = Look.OTHER, below = "OK to change",
+                                            look = Look.OTHER, value = Recordings.keeps[keep],
                                         )
-                                        Note("Older ones are deleted for good. KueTV also keeps your Google storage under 80% full, which Gmail and Photos share, by deleting the oldest recordings first.")
                                     }
                                     fold("Backup") {
                                         val last = remember(Backup.changes) { Backup.lastMs(context) }
@@ -3303,12 +3320,12 @@ private fun MainScreen(
                                             "Back up now", extras.backUp, look = Look.OTHER,
                                             below = if (last == 0L) "Not backed up yet" else "Last backed up " + java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.UK).format(java.util.Date(last)),
                                         )
-                                        FocusRow("Back up by itself: " + Backup.hows[how], { Backup.how(context, (how + 1) % Backup.hows.size) }, look = Look.OTHER, below = "OK to change")
+                                        FocusRow("Back up by itself", { Backup.how(context, (how + 1) % Backup.hows.size) }, look = Look.OTHER, value = Backup.hows[how])
                                         var sure by remember { mutableStateOf(false) }
                                         if (!sure) {
-                                            FocusRow("Restore from Google Drive", { sure = true }, look = Look.OTHER, below = "Puts back favourites, add-ons, provider details and choices from the backup")
+                                            FocusRow("Restore from Google Drive", { sure = true }, look = Look.OTHER)
                                         } else {
-                                            FocusRow("Yes, restore: what is here is replaced", { sure = false; extras.restore() }, look = Look.OTHER)
+                                            FocusRow("Yes, restore (replaces what's here)", { sure = false; extras.restore() }, look = Look.OTHER)
                                             FocusRow("No, keep what is here", { sure = false }, look = Look.OTHER)
                                         }
                                     }
@@ -3317,49 +3334,27 @@ private fun MainScreen(
                             val here = if (phone) "phone" else "TV"
                             val other = if (phone) "TV" else "phone"
                             fold("Keep in step") {
-                                Note("Copy this $here's set-up to the $other, copy the $other's to here, or keep the two in step from now on.")
-                                FocusRow(
-                                    (if (phone) "Phone to TV" else "TV to phone") + ": send this $here's set-up", onSendSetUp, first(), look = Look.OTHER,
-                                    below = "The $other's provider details, favourites, add-ons and free lists are replaced by this $here's. Turns on keep in step",
-                                )
-                                FocusRow(
-                                    (if (phone) "TV to phone" else "Phone to TV") + ": take the $other's set-up", onTakeSetUp, look = Look.OTHER,
-                                    below = "This $here's provider details, favourites, add-ons and free lists are replaced by the $other's. Turns on keep in step",
-                                )
                                 val met = Sync.lastMetMs
-                                if (paired) {
-                                    // Stopping asks first: one stray OK on the TV turned it off (Kevin, 21 December 2026).
-                                    var sureStop by remember { mutableStateOf(false) }
-                                    FocusRow(
-                                        "Keep in step: on", { sureStop = !sureStop }, look = Look.OTHER, chosen = true,
-                                        below = if (met == 0L) "Not met the $other since opening · OK to stop" else "Last met the $other at " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(met)) + " · OK to stop",
-                                    )
-                                    if (sureStop) {
-                                        FocusRow("Yes, stop keeping in step", {
-                                            sureStop = false
-                                            Sync.setKey(context, "")
-                                            kueToast(context, "Keep in step is off on this $here. Nothing was changed on either device. Press it again to turn it back on.")
-                                        }, look = Look.OTHER)
-                                        FocusRow("No, keep it on", { sureStop = false }, look = Look.OTHER)
-                                    }
-                                    // What was last taken from the other device, so it can be seen working.
-                                    Note(Sync.lastTook.ifEmpty { "Nothing taken from the $other since opening: the two already match, or haven't met yet." })
-                                } else {
-                                    FocusRow(
-                                        "Keep in step: off", {
-                                            // Back on with the key it had; with none, pair with the other device by its code, replacing nothing.
-                                            if (Sync.resume(context)) kueToast(context, "Keep in step is on again.") else onPairOnly()
-                                        }, look = Look.OTHER,
-                                        below = "OK to turn on · nothing is replaced on either device",
-                                    )
-                                }
-                                Note(
-                                    "How keep in step works: it goes both ways, by itself. About once a minute, while KueTV is open on both on the same Wi-Fi, " +
-                                        "each device checks the other. For each item, the one changed most recently wins and is copied across: add a favourite on the phone " +
-                                        "and an add-on on the TV, and both end up with both. Items: provider details, favourites and their order, add-ons, free channel lists, " +
-                                        "hidden categories and their order, subtitles, the Stremio sign-in, the VPN details, Carry on watching, watched marks, " +
-                                        "Recently watched, your own categories, channel names you changed, and reminders. Text size and the small TV stay each device's own.",
+                                // One switch (Kevin, 21 December 2026): on pairs, off asks first, as one stray OK turned it off.
+                                var sureStop by remember { mutableStateOf(false) }
+                                FocusRow(
+                                    "Keep in step", {
+                                        if (paired) sureStop = !sureStop
+                                        else if (Sync.resume(context)) kueToast(context, "Keep in step is on.") else onPairOnly()
+                                    }, first(), look = Look.OTHER, switch = paired,
+                                    below = if (!paired) null else if (met == 0L) "Not met yet" else "Last met " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(met)),
                                 )
+                                if (paired && sureStop) {
+                                    FocusRow("Yes, turn off", {
+                                        sureStop = false
+                                        Sync.setKey(context, "")
+                                        kueToast(context, "Keep in step is off.")
+                                    }, look = Look.OTHER)
+                                    FocusRow("No, keep it on", { sureStop = false }, look = Look.OTHER)
+                                }
+                                if (paired && Sync.lastTook.isNotEmpty()) Note(Sync.lastTook)
+                                FocusRow("Send set-up to the $other", onSendSetUp, look = Look.OTHER, below = "Replaces the $other's")
+                                FocusRow("Take set-up from the $other", onTakeSetUp, look = Look.OTHER, below = "Replaces this $here's")
                                                     }
                             }
                         "Movies and series" -> {
@@ -3372,7 +3367,7 @@ private fun MainScreen(
                                     val signedAs = remember(a.changes) { if (a.key(context).isEmpty()) "" else a.email(context) }
                                     FocusRow(
                                         if (signedAs.isEmpty()) "Add your " + a.label + " account" else "✓ $signedAs", { onAccount(a) }, look = Look.OTHER,
-                                        below = if (signedAs.isEmpty()) "Sign in once and your add-ons come in" else a.label + " · your add-ons come from here",
+                                        below = if (signedAs.isEmpty()) null else a.label,
                                     )
                                 }
                             }
@@ -3384,17 +3379,17 @@ private fun MainScreen(
                         "Watching" -> {
                             fold("Subtitles") {
                                 val subtitlesOn = remember(Choices.changes) { Choices.subtitles(context) }
-                                FocusRow("Subtitles: " + if (subtitlesOn) "on" else "off", { Choices.subtitles(context, !subtitlesOn) }, first(), look = Look.OTHER)
-                                FocusRow("Subtitle language: " + subtitleLang.name, { Choices.subtitleLang(context, Langs.after(subtitleLang).code) }, look = Look.OTHER)
+                                FocusRow("Subtitles", { Choices.subtitles(context, !subtitlesOn) }, first(), look = Look.OTHER, switch = subtitlesOn)
+                                FocusRow("Subtitle language", { Choices.subtitleLang(context, Langs.after(subtitleLang).code) }, look = Look.OTHER, value = subtitleLang.name)
                                 val look = Choices.changes
                                 val sSize = if (look >= 0) SubtitleLook.size(context) else 0
                                 val sColour = SubtitleLook.colour(context)
                                 val sBack = SubtitleLook.background(context)
                                 val sHeight = SubtitleLook.height(context)
-                                FocusRow("Subtitle size: " + SubtitleLook.sizes[sSize], { SubtitleLook.set(context, "size", (sSize + 1) % SubtitleLook.sizes.size) }, look = Look.OTHER)
-                                FocusRow("Subtitle colour: " + SubtitleLook.colours[sColour], { SubtitleLook.set(context, "colour", (sColour + 1) % SubtitleLook.colours.size) }, look = Look.OTHER)
-                                FocusRow("Subtitle background: " + SubtitleLook.backgrounds[sBack], { SubtitleLook.set(context, "background", (sBack + 1) % SubtitleLook.backgrounds.size) }, look = Look.OTHER)
-                                FocusRow("Subtitle position: " + SubtitleLook.heights[sHeight], { SubtitleLook.set(context, "height", (sHeight + 1) % SubtitleLook.heights.size) }, look = Look.OTHER)
+                                FocusRow("Subtitle size", { SubtitleLook.set(context, "size", (sSize + 1) % SubtitleLook.sizes.size) }, look = Look.OTHER, value = SubtitleLook.sizes[sSize])
+                                FocusRow("Subtitle colour", { SubtitleLook.set(context, "colour", (sColour + 1) % SubtitleLook.colours.size) }, look = Look.OTHER, value = SubtitleLook.colours[sColour])
+                                FocusRow("Subtitle background", { SubtitleLook.set(context, "background", (sBack + 1) % SubtitleLook.backgrounds.size) }, look = Look.OTHER, value = SubtitleLook.backgrounds[sBack])
+                                FocusRow("Subtitle position", { SubtitleLook.set(context, "height", (sHeight + 1) % SubtitleLook.heights.size) }, look = Look.OTHER, value = SubtitleLook.heights[sHeight])
                             }
                             fold("Live TV") {
                                 // When KueTV opens: Home, the channel watched last, or one of the favourite channels.
@@ -3402,108 +3397,93 @@ private fun MainScreen(
                                 val favChannels = remember(library, favs) { library.groups.filter { g -> g.versions.any { Favourites.key(it.channel, true) in favs } } }
                                 val openChoices = listOf("", "last") + favChannels.map { it.id }
                                 FocusRow(
-                                    "When KueTV opens: " + when (openOn) { "" -> "Home"; "last" -> "the channel watched last"; else -> library.groups.firstOrNull { it.id == openOn }?.name ?: "Home" },
+                                    "When KueTV opens",
                                     { OpenOn.set(context, openChoices[(openChoices.indexOf(openOn) + 1) % openChoices.size]) },
-                                    look = Look.OTHER, below = "OK to change: Home, the channel watched last, or one of your favourite channels",
+                                    look = Look.OTHER, value = when (openOn) { "" -> "Home"; "last" -> "Last channel"; else -> library.groups.firstOrNull { it.id == openOn }?.name ?: "Home" },
                                 )
                                 val shiftOn = remember(Choices.changes) { Choices.timeShift(context) }
-                                FocusRow("Pause and rewind live TV: " + if (shiftOn) "on" else "off", { Choices.timeShift(context, !shiftOn) }, look = Look.OTHER)
+                                FocusRow("Pause and rewind live TV", { Choices.timeShift(context, !shiftOn) }, look = Look.OTHER, switch = shiftOn)
                                 val autoNext = remember(Choices.changes) { Choices.autoNext(context) }
-                                FocusRow("Play the next episode by itself: " + if (autoNext) "on" else "off", { Choices.autoNext(context, !autoNext) }, look = Look.OTHER, below = "After a 10 second countdown. Off: OK starts it")
+                                FocusRow("Play the next episode by itself", { Choices.autoNext(context, !autoNext) }, look = Look.OTHER, switch = autoNext)
                                 val appFirst = remember(Choices.changes) { Choices.catchUpAppFirst(context) }
-                                FocusRow(
-                                    "Catch-up plays: " + if (appFirst) "in the channel's own app first" else "from your provider first", { Choices.catchUpAppFirst(context, !appFirst) },
-                                    look = Look.OTHER, below = "OK to switch. When one hasn't got the programme, the other is tried",
-                                )
+                                ChoiceRow("Catch-up from", listOf("Provider", "Channel's app"), if (appFirst) 1 else 0) { Choices.catchUpAppFirst(context, it == 1) }
                                 if (!phone) {
                                     val smallTv = remember(Choices.changes) { Choices.smallTv(context) }
-                                    FocusRow("Small TV while browsing: " + if (smallTv) "on" else "off", { Choices.smallTv(context, !smallTv) }, look = Look.OTHER)
+                                    FocusRow("Small TV while browsing", { Choices.smallTv(context, !smallTv) }, look = Look.OTHER, switch = smallTv)
                                     val sounds = remember(Choices.changes) { UiSounds.on(context) }
-                                    FocusRow("Sounds as you move around: " + if (sounds) "on" else "off", { UiSounds.on(context, !sounds) }, look = Look.OTHER, below = "Quiet ticks for moving, OK and Back. Never over a programme")
+                                    FocusRow("Sounds as you move around", { UiSounds.on(context, !sounds) }, look = Look.OTHER, switch = sounds)
                                 }
                             }
                             fold("The remote's spare buttons") {
                                 val spareNow = Choices.changes
                                 for (k in SpareKeys.keys) {
-                                    FocusRow(k.name + ": " + (if (spareNow >= 0) SpareKeys.action(context, k.code) else ""), { SpareKeys.next(context, k.code) }, look = Look.OTHER, below = "OK to change · only on remotes that have it")
+                                    FocusRow(k.name, { SpareKeys.next(context, k.code) }, look = Look.OTHER, value = if (spareNow >= 0) SpareKeys.action(context, k.code) else "")
                                 }
                             }
                             fold("Sound and picture") {
                                 val engineNow = Choices.changes
                                 val stereo = engineNow >= 0 && Sound.stereoOnly(context)
-                                FocusRow(
-                                    "Surround sound: " + if (stereo) "off, stereo only" else "on, when your TV or speakers can", { Sound.stereoOnly(context, !stereo) }, look = Look.OTHER,
-                                    below = "Dolby and DTS sent on to your TV or sound bar, or made into stereo here",
-                                )
+                                FocusRow("Surround sound", { Sound.stereoOnly(context, !stereo) }, look = Look.OTHER, switch = !stereo)
                                 val night = engineNow >= 0 && Sound.night(context)
-                                FocusRow("Night mode: " + if (night) "on" else "off", { Sound.night(context, !night) }, look = Look.OTHER, below = "Loud bangs quieter, speech louder · from the next thing you play")
+                                FocusRow("Night mode", { Sound.night(context, !night) }, look = Look.OTHER, switch = night)
                                 val suit = engineNow >= 0 && SoundProfile.auto(context)
                                 FocusRow(
-                                    "Sound to suit what's on: " + if (suit) "on" else "off", { SoundProfile.auto(context, !suit) }, look = Look.OTHER,
-                                    below = "Sport, Film, Documentary or Music, picked from the channel's list · change it in Options while watching",
+                                    "Sound to suit what's on", { SoundProfile.auto(context, !suit) }, look = Look.OTHER, switch = suit,
                                 )
                                 // The picture to match (Kevin, 16 December 2026), on KueTV's own picture.
                                 val lookOn = engineNow >= 0 && PictureProfile.auto(context)
                                 FocusRow(
-                                    "Picture to suit what's on: " + if (lookOn) "on" else "off", { PictureProfile.auto(context, !lookOn) }, look = Look.OTHER,
-                                    below = "Colour and contrast for Sport, Film, Documentary or Music · from the next thing you play",
+                                    "Picture to suit what's on", { PictureProfile.auto(context, !lookOn) }, look = Look.OTHER, switch = lookOn,
                                 )
                                 val boostNow = if (engineNow >= 0) VolumeBoost.get(context) else 0
                                 FocusRow(
-                                    "Volume boost: " + VolumeBoost.names[boostNow], { VolumeBoost.set(context, (boostNow + 1) % VolumeBoost.names.size) }, look = Look.OTHER,
-                                    below = "Louder than full, for quiet channels · also in Options while watching",
+                                    "Volume boost", { VolumeBoost.set(context, (boostNow + 1) % VolumeBoost.names.size) }, look = Look.OTHER, value = VolumeBoost.names[boostNow],
                                 )
                                 val quality = if (engineNow >= 0) PictureQuality.get(context) else 0
                                 FocusRow(
-                                    "Picture quality: " + PictureQuality.names[quality], { PictureQuality.set(context, (quality + 1) % PictureQuality.names.size) }, look = Look.OTHER,
-                                    below = "Less detail uses less internet, for a slow connection · OK to change",
+                                    "Picture quality", { PictureQuality.set(context, (quality + 1) % PictureQuality.names.size) }, look = Look.OTHER, value = PictureQuality.names[quality],
                                 )
                                 val engine = if (engineNow >= 0) PlayerEngine.get(context) else 0
                                 FocusRow(
-                                    "Player: " + PlayerEngine.names[engine], { PlayerEngine.set(context, (engine + 1) % PlayerEngine.names.size) }, look = Look.OTHER,
-                                    below = "VLC plays some streams the standard one can't, but without pause and rewind, recording or add-ons",
+                                    "Player", { PlayerEngine.set(context, (engine + 1) % PlayerEngine.names.size) }, look = Look.OTHER, value = PlayerEngine.names[engine],
+                                    below = "VLC can't pause or record",
                                 )
                                 val smooth = engineNow >= 0 && Smoothing.always(context)
                                 FocusRow(
-                                    "VLC smooths combed lines: " + if (smooth) "always" else "when the channel says so", { Smoothing.always(context, !smooth) }, look = Look.OTHER,
-                                    below = "For broadcast channels whose movement shows fine lines · VLC only",
+                                    "VLC: always smooth fine lines", { Smoothing.always(context, !smooth) }, look = Look.OTHER, switch = smooth,
                                 )
                                 if (!phone) {
                                     val matchRate = engineNow >= 0 && FrameRate.on(context)
                                     FocusRow(
-                                        "Match the TV to the movie: " + if (matchRate) "on" else "off", { FrameRate.on(context, !matchRate) }, look = Look.OTHER,
-                                        below = "Smoother movement. The screen may go dark for a second as each one starts",
+                                        "Match the TV to the movie", { FrameRate.on(context, !matchRate) }, look = Look.OTHER, switch = matchRate,
                                     )
                                 }
                             }
                             fold("Screen") {
                                 val textSize = remember(Choices.changes) { Choices.textSize(context) }
-                                FocusRow("Text size: " + Choices.textSizeNames[textSize], { Choices.textSize(context, (textSize + 1) % 3) }, look = Look.OTHER)
+                                FocusRow("Text size", { Choices.textSize(context, (textSize + 1) % 3) }, look = Look.OTHER, value = Choices.textSizeNames[textSize])
                                 FocusRow("Reset text size, subtitles and small TV", { Choices.resetDisplay(context) }, look = Look.OTHER)
                                 val pipOn = remember(Choices.changes) { Pip.on(context) }
                                 // On a TV, leaving KueTV closes it, so there is no small picture to choose.
                                 if (phone) FocusRow(
-                                    "Small picture when you leave KueTV: " + if (pipOn) "on" else "off", { Pip.on(context, !pipOn) }, look = Look.OTHER,
-                                    below = "What is playing carries on in a corner when you press Home, where the device allows it",
+                                    "Small picture when you leave KueTV", { Pip.on(context, !pipOn) }, look = Look.OTHER, switch = pipOn,
                                 )
                             }
                         }
                         "Look and feel" -> {
                             fold("Language") {
                             FocusRow(
-                                "Language: " + UiLang.name(UiLang.code), { UiLang.set(context, UiLang.next()) }, look = Look.OTHER,
-                                below = "KueTV's own words. OK for the next language",
+                                "Language", { UiLang.set(context, UiLang.next()) }, look = Look.OTHER, value = UiLang.name(UiLang.code),
                             )
                             }
                             fold("Colours") {
                             FocusRow(
-                                "Colour scheme: " + Looks.schemes[Looks.scheme].name, { Looks.nextScheme(context) }, look = Look.OTHER,
-                                below = Looks.schemes.joinToString(" · ") { it.name } + " · OK for the next",
+                                "Colour scheme", { Looks.nextScheme(context) }, look = Look.OTHER, value = Looks.schemes[Looks.scheme].name,
                             )
-                            FocusRow("Colours: " + Looks.themes[Looks.theme], { Looks.set(context, "theme", (Looks.theme + 1) % Looks.themes.size) }, look = Look.OTHER, below = "Dark or light · OK to change")
-                            FocusRow("Highlight colour: " + Looks.accents[Looks.accent], { Looks.set(context, "accent", (Looks.accent + 1) % Looks.accents.size) }, look = Look.OTHER, below = "What the remote is on, and the main buttons")
-                            FocusRow("Outline round what the remote is on: " + Looks.outlines[Looks.outline], { Looks.set(context, "outline", (Looks.outline + 1) % Looks.outlines.size) }, look = Look.OTHER, below = "Easier to spot from across the room")
-                            FocusRow("Glass look: " + Looks.glasses[Looks.glass], { Looks.set(context, "glass", (Looks.glass + 1) % Looks.glasses.size) }, look = Look.OTHER, below = "See-through panels on a soft glow of the highlight colour")
+                            FocusRow("Colours", { Looks.set(context, "theme", (Looks.theme + 1) % Looks.themes.size) }, look = Look.OTHER, value = Looks.themes[Looks.theme])
+                            FocusRow("Highlight colour", { Looks.set(context, "accent", (Looks.accent + 1) % Looks.accents.size) }, look = Look.OTHER, value = Looks.accents[Looks.accent])
+                            FocusRow("Outline round what the remote is on", { Looks.set(context, "outline", (Looks.outline + 1) % Looks.outlines.size) }, look = Look.OTHER, value = Looks.outlines[Looks.outline])
+                            FocusRow("Glass look", { Looks.set(context, "glass", (Looks.glass + 1) % Looks.glasses.size) }, look = Look.OTHER, value = Looks.glasses[Looks.glass])
                             FocusRow("Back to the usual look", { Looks.reset(context) }, look = Look.OTHER)
                             }
                         }
@@ -3513,34 +3493,31 @@ private fun MainScreen(
                             if (aerialName != null) {
                                 fold("Aerial TV") {
                                     FocusRow("Watch aerial TV", { if (!Aerial.open(context)) kueToast(context, "The TV's aerial channels wouldn't open.") },
-                                        first(), look = Look.OTHER, below = "The digital channels from the aerial plugged into the TV. They work with no internet")
+                                        first(), look = Look.OTHER)
                                     // Each TV numbers its aerial channels its own way: the set-up takes them from the viewer (Kevin, 10 December 2026).
                                     val setUp = remember(Aerial.changes) { AerialLists.setUpCount(context) }
-                                    FocusRow("Aerial set-up" + if (setUp > 0) " ($setUp set)" else "", { AerialLists.setupOpen = true }, look = Look.OTHER,
-                                        below = "Check each channel opens the right one on this TV, and put any wrong number right")
+                                    FocusRow("Aerial set-up" + if (setUp > 0) " ($setUp set)" else "", { AerialLists.setupOpen = true }, look = Look.OTHER)
                                     val offer = remember(Aerial.changes) { Aerial.offerWhenOffline(context) }
-                                    FocusRow("Offer aerial TV when the internet goes: " + if (offer) "on" else "off", { Aerial.offerWhenOffline(context, !offer) },
-                                        look = Look.OTHER, below = "OK to change")
+                                    FocusRow("Offer aerial TV when the internet goes", { Aerial.offerWhenOffline(context, !offer) },
+                                        look = Look.OTHER, switch = offer)
                                     // Which channel numbers the aerial uses here: picked by KueTV from the TV's country, or chosen.
                                     val aerialTick = Aerial.changes
                                     val plan = remember(aerialTick) { AerialLists.current }
                                     val choice = remember(aerialTick) { AerialLists.chosen(context) }
-                                    FocusRow("Aerial channel list: " + (plan?.label ?: "none for this TV") + if (choice.isEmpty()) " (" + AerialLists.why(context) + ")" else " (chosen by you)",
+                                    FocusRow("Aerial channel list",
                                         {
                                             // OK goes round: picked by KueTV, then each list in turn.
                                             val ids = listOf("") + AerialLists.plans.map { it.id }
                                             AerialLists.choose(context, ids[(ids.indexOf(choice) + 1) % ids.size])
                                         },
                                         look = Look.OTHER,
-                                        below = "OK to change. Lets On aerial in the player find each channel. Kept up to date online" +
-                                            (AerialLists.updated.takeIf { it.isNotBlank() }?.let { " (list of $it)" } ?: ""))
+                                        value = plan?.label ?: "None")
                                     val own = remember(aerialTick) { AerialLists.own }
                                     FocusRow("Your own aerial numbers" + (own?.let { " (" + it.channels.map { c -> c.number }.distinct().size + ")" } ?: ""),
-                                        { AerialLists.ownOpen = true }, look = Look.OTHER,
-                                        below = "For a country with no list, or to put a number right. Sent from your phone")
+                                        { AerialLists.ownOpen = true }, look = Look.OTHER)
                                     var showAerial by remember { mutableStateOf(false) }
                                     if (plan != null) FocusRow((if (showAerial) "Hide" else "Check") + " the aerial channels (" + plan.channels.map { it.number }.distinct().size + ")",
-                                        { showAerial = !showAerial }, look = Look.OTHER, below = "Each opens on the aerial, to check it's the right channel")
+                                        { showAerial = !showAerial }, look = Look.OTHER)
                                     if (showAerial && plan != null) {
                                         plan.channels.distinctBy { it.number }.sortedBy { it.number }.forEach { c ->
                                             FocusRow(c.number.toString() + "  " + c.name, {
@@ -3554,21 +3531,21 @@ private fun MainScreen(
                             // can't be opened one by one: Fire TV refuses that to other apps (tried on Kevin's TV, 23 November 2026).
                             fold("Quick settings") {
                                 FocusRow("Picture, sound and sleep timer", { if (!Launcher.openTvTool(context, "quick settings")) kueToast(context, "The TV's quick settings wouldn't open.") },
-                                    if (aerialName == null) first() else Modifier, look = Look.OTHER, below = "The TV's own quick panel, as when Home is held")
+                                    if (aerialName == null) first() else Modifier, look = Look.OTHER)
                                 FocusRow("Put the TV to sleep", { if (!HomeGuard.sleepTv()) kueToast(context, "The TV didn't go to sleep: the Home button watcher isn't running.") },
-                                    look = Look.OTHER, below = "Also from your phone: KueTV's Settings there, or the TV's address with :" + TvRemote.PORT + " in its browser")
+                                    look = Look.OTHER)
                                 // Fire TV's quick panel's own entries, one by one where Fire TV lets another app open them.
                                 FocusRow("Display mirroring", {
                                     val app = DeviceApps.list(context).firstOrNull { it.name.contains("mirror", ignoreCase = true) }
                                     Report.note("TV tools", "display mirroring: " + (app?.let { it.name + " (" + it.packageName + ")" } ?: "not found among the TV's apps"))
                                     if (app == null || !Launcher.openLeavingHome(context, app.packageName)) kueToast(context, "The TV's display mirroring wouldn't open.")
-                                }, look = Look.OTHER, below = "Show your phone's screen on the TV")
+                                }, look = Look.OTHER)
                                 var showInputs by remember { mutableStateOf(false) }
                                 val inputs = remember { TvInputsHere.list(context) }
                                 if (inputs.isNotEmpty()) FocusRow((if (showInputs) "Hide" else "Show") + " the TV's inputs (" + inputs.size + ")", { showInputs = !showInputs },
                                     look = Look.OTHER, below = inputs.joinToString(", ") { it.second })
                                 if (showInputs) inputs.forEach { (id, label) ->
-                                    FocusRow(label, { if (!TvInputsHere.open(context, id)) kueToast(context, "$label wouldn't open.") }, look = Look.OTHER, below = "Switch the TV to this input")
+                                    FocusRow(label, { if (!TvInputsHere.open(context, id)) kueToast(context, "$label wouldn't open.") }, look = Look.OTHER)
                                 }
                                 // The TV's own guide only where this device has one to open (Fire TV's livetv:// link), so
                                 // other TVs and phones don't show a row that does nothing.
@@ -3578,12 +3555,12 @@ private fun MainScreen(
                                     val ok = runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("livetv://showEpg")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
                                     Report.note("TV tools", "programme guide: " + if (ok) "opened" else "refused")
                                     if (!ok) kueToast(context, "The TV's programme guide wouldn't open.")
-                                }, look = Look.OTHER, below = "The TV's own guide")
+                                }, look = Look.OTHER)
                                 if (tvGuide && aerialName != null) FocusRow("The TV's programme guide", {
                                     HomeGuard.pause()
                                     val ok = runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("livetv://showEpg")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
                                     if (!ok) kueToast(context, "The TV's programme guide wouldn't open.")
-                                }, look = Look.OTHER, below = (if (Aerial.onLabel() == "On Freely") "Freely's guide" else "The TV's own guide") + ", aerial channels included")
+                                }, look = Look.OTHER, )
                             }
                             fold("The TV's settings") {
                                 // The TV's own settings: each opens straight onto that screen, and Back comes back here.
@@ -3596,13 +3573,13 @@ private fun MainScreen(
                                 val tools = remember(Resumes.count) { Launcher.tvTools(context) }
                                 tools.forEach { t ->
                                     FocusRow(t.name, { if (!Launcher.openLeavingHome(context, t.packageName)) kueToast(context, t.name + " wouldn't open.") },
-                                        look = Look.OTHER, below = if (t.name.lowercase().contains("quick")) "Also: hold the Home button" else null)
+                                        look = Look.OTHER)
                                 }
                                 FocusRow("All settings", { Launcher.openTvSettings(context) }, if (tvParts.isEmpty() && aerialName == null) first() else Modifier,
-                                    look = Look.OTHER, below = "Everything else, in the device's own settings menu. Home or Back when done comes back to KueTV",
+                                    look = Look.OTHER,
                                     drawn = KueSettings.Icons.GEAR)
                                 FocusRow("Get more apps", { if (!Launcher.openAppstore(context)) kueToast(context, "The app store wouldn't open.") },
-                                    look = Look.OTHER, below = "The app store. New apps land in the right row on Home by themselves", drawn = KueSettings.Icons.PLUS)
+                                    look = Look.OTHER, drawn = KueSettings.Icons.PLUS)
                                 // What KueTV keeps on the TV, and clearing what can go: a TV short of storage stutters in every app.
                             }
                             fold("Storage") {
@@ -3612,15 +3589,14 @@ private fun MainScreen(
                                 }
                                 store?.let { (free, parts) ->
                                     val kue = parts.sumOf { it.bytes }
-                                    Note("Free on this TV: " + Storage.mb(free) + (if (free < 1_024L * 1024 * 1024) " · low: pause and rewind is off until there is more room" else "") +
-                                        "\nKueTV is keeping " + Storage.mb(kue) + ": " + parts.filter { it.bytes >= 1024 * 1024 }.joinToString(", ") { it.name.lowercase() + " " + Storage.mb(it.bytes) })
+                                    Note("Free: " + Storage.mb(free) + " · KueTV uses " + Storage.mb(kue) + if (free < 1_024L * 1024 * 1024) " · low" else "")
                                     FocusRow("Clear space", {
                                         scope.launch {
                                             withContext(Dispatchers.IO) { Storage.clear(context) }
                                             storeChanges++
                                             kueToast(context, "Cleared. Pictures come back as they are needed.")
                                         }
-                                    }, look = Look.OTHER, below = "Pause and rewind copies, downloaded updates, saved pictures and other short-term files. Recordings and your settings stay")
+                                    }, look = Look.OTHER, below = "Recordings and settings stay")
                                 } ?: Note("Working out what KueTV keeps…")
                                 // The TV's apps, biggest first: each opens the TV's own page for it, to clear its cache or uninstall it.
                             }
@@ -3631,11 +3607,10 @@ private fun MainScreen(
                                 val appList = apps
                                 if (appList == null) Note("Measuring the apps on this TV…")
                                 else {
-                                    if (appList.isNotEmpty() && !appList.first().withData) Note("Sizes are each app's own files; its saved data and cache are shown on its page.")
                                     appList.forEach { a ->
                                         FocusRow(a.name + " · " + Storage.mb(a.bytes), {
                                             if (!Storage.openAppPage(context, a.packageName)) kueToast(context, "That app's page wouldn't open.")
-                                        }, look = Look.OTHER, below = if (a.amazon) "Amazon's own: its cache can be cleared, it may not uninstall" else "OK: clear its cache, or uninstall it")
+                                        }, look = Look.OTHER, below = if (a.amazon) "Amazon app" else null)
                                     }
                                 }
                                 // The free channels' own player apps, by country: add a country's missing ones in one go, or
@@ -3670,7 +3645,7 @@ private fun MainScreen(
                                             (if (missing.isEmpty()) "✓ " else "") + (if (country == TvAppList.STREAMING) country else "$country channel players") + " · " + (apps.size - missing.size) + " of " + apps.size + " on this TV",
                                             { if (missing.isEmpty()) kueToast(context, "All the $country players are on this TV.") else PlayerApps.addAll(context, missing) },
                                             look = Look.OTHER,
-                                            below = if (missing.isEmpty()) "All on this TV" else "OK adds the rest from the app store, one after another",
+                                            below = if (missing.isEmpty()) null else "OK to add the rest",
                                         )
                                         apps.forEach { (i, app) ->
                                             val found = here.getOrNull(i)
@@ -3681,7 +3656,7 @@ private fun MainScreen(
                                                     if (!ok) kueToast(context, if (found != null) "The TV wouldn't remove it." else "The app store wouldn't open.")
                                                 },
                                                 look = Look.OTHER,
-                                                below = if (found != null) "On this TV · OK to remove it" else "Not on this TV · OK to add it",
+                                                below = null,
                                             )
                                         }
                                     }
@@ -3692,7 +3667,7 @@ private fun MainScreen(
                         }
                         "Help and about" -> {
                             fold("Checks") {
-                                FocusRow("Health check" + if (notWorking == 0) "" else " · $notWorking not working", onHealth, look = Look.OTHER, below = "Tries every source the app uses")
+                                FocusRow("Health check" + if (notWorking == 0) "" else " · $notWorking not working", onHealth, look = Look.OTHER)
                                 FocusRow("Report for Claude", onReport, look = Look.OTHER)
                             }
                             fold("Version and updates") {
@@ -4071,7 +4046,7 @@ private fun Pane.ChannelGuide(
 ) {
     val account = library.account
     if (account == null) {
-        Column(fill()) { Note("The guide and catch-up need a login: server address, username and password. A playlist link on its own doesn't give them.") }
+        Column(fill()) { Note("The guide and catch-up need a provider login, not just a playlist link.") }
         return
     }
     // One row for each channel, as in Live TV. Catch-up has every channel too (Kevin, 24 November 2026): past programmes
@@ -4531,7 +4506,7 @@ private fun Pane.SeriesPane(
     }
     if ((account == null || library.shows.isEmpty()) && catalogues.isEmpty()) {
         Column(fill()) {
-            Note(if (account == null) "Series need a login: server address, username and password. A playlist link on its own doesn't list them." else "Your provider listed no series.")
+            Note(if (account == null) "Series need a provider login, not just a playlist link." else "Your provider listed no series.")
         }
         return
     }
@@ -5135,9 +5110,9 @@ private fun Pane.SearchPane(
         when {
             state.query.trim().length < 2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // Search finds people too, by name (Kevin, 18 December 2026: "Search needs to show you can search by name too").
-                if (phonePane) Note("Type a channel, film or series, or an actor's or director's name: their films come up with their photo. Or tap the mic.") else {
+                if (phonePane) Note("A channel, film, series or person.") else {
                     if (listen != null) FocusRow("Search by voice", listen, look = Look.OTHER, below = "Say a channel, film or series")
-                    Note("Type a channel, film or series, or an actor's or director's name: their films come up with their photo" + if (listen == null) ". Or say it into KueTV on your phone: Settings › Search the TV by voice." else ".")
+                    Note("A channel, film, series or person.")
                 }
                 // Favourite people: OK opens their sheet (Kevin, 18 December 2026: "add as favourite").
                 val people = remember(FavouritePeople.changes) { FavouritePeople.all(context) }
@@ -5626,16 +5601,16 @@ private fun Pane.RecordingsPane(
     Column(fill()) {
         Heading("Recordings")
         when {
-            !drive.isSetUp -> Note("Google Drive isn't set up in this copy of the app. Recordings stay here.")
-            !drive.signedIn -> Note("Google Drive isn't signed in, so recordings stay here. Sign in under Settings.")
+            !drive.isSetUp -> Note("Google Drive isn't set up. Recordings stay here.")
+            !drive.signedIn -> Note("Not signed in to Google Drive. Recordings stay here.")
         }
         Recordings.problem?.let { Note(it) }
         Recordings.tidied?.let { Note(it) }
         inDrive?.exceptionOrNull()?.let { Note(it.message ?: "Couldn't list the recordings in Google Drive.") }
         if (here.isEmpty() && saved.isEmpty() && toCome.isEmpty() && inDrive != null) {
-            Note(if (phone) "No recordings yet. While watching a live channel, tap the picture, then Record." else "No recordings yet. While watching a live channel, press ≡ on the remote to record it.")
+            Note("No recordings yet.")
         }
-        if (deleting) Note((if (phone) "Tap a recording to delete it." else "OK on a recording deletes it.") + " Ones in Google Drive are deleted for good, so the space is freed straight away.")
+        if (deleting) Note(if (phone) "Tap one to delete it." else "OK on one deletes it.")
         LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
             // Videos on this device and on the network, at the top where they are seen, each opened when chosen (Kevin,
             // 21 December 2026: at the bottom, under every planned recording, they couldn't be found).
@@ -5650,7 +5625,7 @@ private fun Pane.RecordingsPane(
                 if (showDevice) {
                 if (!allowed) item(key = "device:ask") {
                     FocusRow("See the videos on this device", { ask.launch(DeviceVideos.permission) }, look = Look.OTHER,
-                        below = "Films and episodes downloaded by other apps, or copied on. KueTV asks first.")
+                        below = "Videos from other apps")
                 } else if (onDevice.isEmpty()) item(key = "device:none") { Note("No videos on this device.") }
                 else itemsIndexed(onDevice, key = { _, v -> "device:" + v.id }) { i, v ->
                     val playHere = { onPlay(onDevice.map { Playable(DeviceVideos.title(it.name), it.uri) }, i, false, "device:" + v.id) }
@@ -5680,11 +5655,11 @@ private fun Pane.RecordingsPane(
                 if (showNet) item(key = "net:look") {
                     FocusRow(
                         if (looking) "Looking for media servers…" else if (found == null) "Look for media servers" else "Look again", lookForServers, look = Look.OTHER,
-                        below = "A NAS or computer sharing its videos (its media server or DLNA switched on)",
+                        below = "A NAS or computer on the Wi-Fi",
                     )
                 }
                 if (showNet && found != null && found.isEmpty() && !looking) item(key = "net:none") {
-                    Note("No media server found. On the NAS, switch on its media server (Synology: Media Server; others: DLNA or UPnP), on the same Wi-Fi.")
+                    Note("No media server found. Turn on DLNA on the NAS.")
                 }
                 items(if (showNet) found.orEmpty() else emptyList(), key = { "net:" + it.control }) { sv ->
                     FocusRow(sv.name, {
@@ -5974,7 +5949,6 @@ private fun ScreenClashScreen(name: String, recs: List<Timed>, screens: Int, onS
         FocusRow("Stop the recording and watch $name", { onStop(recs) }, Modifier.focusRequester(first), look = Look.MAIN, below = "What it has recorded so far is kept in Recordings")
         FocusRow("Watch anyway", onWatch, look = Look.OTHER, below = "The recording carries on; both may stop and start")
         FocusRow("Cancel", onCancel, look = Look.OTHER)
-        Note("What is set to record is in Recordings. In the TV Guide, OK on a later programme sets a reminder; OK again records it; a third time records every showing; a fourth sets nothing.")
     }
 }
 
@@ -6000,7 +5974,7 @@ private fun CopyChoiceScreen(name: String, onAddOn: () -> Unit, onProvider: () -
         FocusRow("Add-on stream", onAddOn, if (last == 0) Modifier.focusRequester(first) else Modifier, look = if (last == 0) Look.MAIN else Look.OTHER)
         FocusRow("Your provider's copy", onProvider, if (last == 1) Modifier.focusRequester(first) else Modifier, look = if (last == 1) Look.MAIN else Look.OTHER)
         FocusRow("Cancel", onCancel, look = Look.OTHER)
-        Note("The add-on stream tries the best one with subtitles first. If none of its streams play, it moves to your provider's copy by itself.")
+        Note("Best stream with subtitles first, then your provider's.")
     }
 }
 
@@ -6039,7 +6013,7 @@ private fun AddOnsScreen(onDone: () -> Unit) {
             if (Health.running) "Checking each add-on…" else "Check them all again", checkAll, Modifier.focusRequester(first), look = Look.OTHER,
             below = "Tick: working · !: answers, with a gap · Cross: not working",
         )
-        if (addOns.isEmpty()) Note("No add-ons yet. Add an account, or add one by its link, from Settings › Movies and series › Accounts.")
+        if (addOns.isEmpty()) Note("No add-ons yet.")
         addOns.forEach { addOn ->
             val check = Health.results.firstOrNull { it.name == Health.addOnName(addOn) }
             FocusRow(
@@ -6162,7 +6136,7 @@ private fun AddOnChannelTest(addOn: AddOn, say: (Status) -> Unit) {
         AddOnChannels.setOut(context, bad, true)
         say(Status((got.size - bad.size).toString() + " kept, " + bad.size + " left out of Live TV.", Status.OK))
     }, look = Look.OTHER, below = "Leaves out the " + bad.size + " that don't play")
-    Note("Or pick: OK on a channel leaves it out of Live TV, or lets it back in.")
+    Note("OK on a channel hides or shows it.")
     got.sortedWith(compareBy<AddOnChannels.Result> { when (it.works) { true -> 0; null -> 1; false -> 2 } }.thenBy { it.name.lowercase() }).forEach { r ->
         val isOut = r.key in out
         FocusRow(
@@ -6371,10 +6345,10 @@ private fun SendSetUpScreen(account: Account, favourites: Favourites, onDone: ()
     Column(Modifier.fillMaxSize().padding(horizontal = if (phone) 12.dp else 220.dp), verticalArrangement = Arrangement.Center) {
         Text("Send this set-up", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, bottom = 18.dp))
         when {
-            ready == false -> Note("This device isn't on a home network, so it can't send its set-up. Join the Wi-Fi and try again.")
+            ready == false -> Note("Not on Wi-Fi. Join it and try again.")
             taken -> Note(sentNote)
             else -> {
-                Note("On the other device, on the same Wi-Fi, open KueTV › Settings › Phone and TV › Keep in step and choose to take the set-up. Then type this code there:")
+                Note("On the other device: Settings › Phone and TV › Take set-up. Type this code:")
                 Text(code, color = AccentInk, fontSize = Sizes.CODE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 10.dp))
                 Note("Keep this screen open until it says Sent.")
             }
@@ -6420,7 +6394,7 @@ private fun TakeSetUpScreen(onDone: () -> Unit, onTaken: (SetUp) -> Unit, pairOn
     }
     Column(Modifier.fillMaxSize().padding(horizontal = if (phone) 12.dp else 220.dp), verticalArrangement = Arrangement.Center) {
         Text(if (pairOnly) "Turn on keep in step" else "Copy set-up from another device", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, bottom = 18.dp))
-        Note("On the other device, open KueTV › Settings › Phone and TV › Keep in step and choose to send its set-up. It shows a code. Type it here.")
+        Note("On the other device: Settings › Phone and TV › Send set-up. Type its code here.")
         Note(
             if (pairOnly) "Nothing on either device is replaced: this only pairs the two, and from then on they keep in step by themselves."
             else "This replaces the provider details, favourites, add-ons and free lists on this device, and turns on keep in step.",
@@ -6890,7 +6864,7 @@ private fun ReportScreen(onDone: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = if (phone) 12.dp else 120.dp, vertical = if (phone) 12.dp else 30.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Report for Claude", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
-        Note("What the app did and what went wrong, most recent last. It holds no addresses, usernames or passwords.")
+        Note("Newest last. No passwords or addresses.")
         if (phone) {
             FocusRow(if (copied) "Copied. Paste it into your chat with Claude." else "Copy the report", {
                 runCatching {
@@ -6904,9 +6878,9 @@ private fun ReportScreen(onDone: () -> Unit) {
             Text(address.orEmpty(), color = AccentInk, fontSize = Sizes.CODE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
             Note("and tap Copy there. This address works whenever KueTV is on.")
         } else if (pageFailed) {
-            Note("The page for your phone couldn't open this time. Press Done and open this screen again.")
+            Note("Couldn't open. Press Done and try again.")
         } else {
-            Note("This TV isn't on a home network, so the report can only be read here.")
+            Note("Not on Wi-Fi: read it here.")
         }
         FocusRow("Done", onDone, Modifier.focusRequester(first), look = Look.OTHER)
         // The last of it, to read here.
@@ -7059,7 +7033,7 @@ private fun CategoriesScreen(library: Library, onDone: () -> Unit) {
                         val on = Choices.groupedLive(context)
                         FocusRow(
                             "Group by topic: " + if (on) "On" else "Off", { Choices.groupedLive(context, !on) }, look = Look.OTHER,
-                            below = if (on) "Sport, News, Entertainment and so on, free channels in with the rest" else "Your provider's own categories, and each free list's",
+                            below = null,
                         )
                     }
                 }
@@ -7265,7 +7239,7 @@ private fun HomeScreen(
         { Column(verticalArrangement = blockSpacing) {
         Heading("Favourite channels")
         if (channels.isEmpty()) {
-            Note(if (phone) "Press and hold a channel in Live TV to make it a favourite. Favourites show here." else "Hold OK on a channel in Live TV to make it a favourite. Favourites show here.")
+            Note(if (phone) "Hold a channel in Live TV to star it." else "Hold OK on a channel in Live TV to star it.")
         } else {
             // Opens on the channel that was playing, so coming back from the player lands on it.
             val list = remember { LazyListState(channels.indexOfFirst { "home:" + it.id == state.resumeKey }.coerceAtLeast(0)) }
@@ -8452,7 +8426,7 @@ private fun CatalogueGrid(catalogue: Catalogue, state: BrowseState, resume: Focu
         if (!phone) StripWithTv { AboutStrip(on?.name, on?.about) }
         val catRowTop = rowToTop(grid)
         when {
-            problem -> Note("This catalogue didn't answer. Check the internet, or see Settings › Health check.")
+            problem -> Note("This catalogue didn't answer.")
             items.isEmpty() && busy -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentInk) }
             items.isEmpty() -> Note("This catalogue is empty.")
             else -> RowsToTop { LazyVerticalGrid(
@@ -8534,7 +8508,7 @@ private fun FreeListsScreen(channelCount: Int, onDone: () -> Unit, onWatch: () -
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("Free channel lists", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
-        Note("A backup for your provider. If a channel from your provider won't play, a free channel of the same name is tried next.")
+        Note("Tried when your provider's channel won't play.")
         // What has been added can be watched straight away.
         if (lists.isNotEmpty()) {
             FocusRow(
@@ -8617,12 +8591,11 @@ private fun AerialOwnScreen(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("Your own aerial numbers", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
-        Note("For a country KueTV has no aerial list for, or to put a number right. Each channel's number on your TV and its name. " +
-            "Then On aerial in the player finds it, and a channel with no sound or picture moves to the aerial by itself.")
+        Note("Each channel's number on your TV and its name.")
         phoneAddress?.let { address ->
             Note("Easiest: on your phone, on the same Wi-Fi, open")
             Text(address, color = AccentInk, fontSize = Sizes.CODE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
-            Note("and type the channels there, one a line, like: 101 BBC One. Or paste a link to a file of them.")
+            Note("and type them, one a line: 101 BBC One")
         }
         Field("Or a link to a file of them", link, onDone = { keep("", link) }) { link = it }
         val first = remember { FocusRequester() }
@@ -8631,7 +8604,7 @@ private fun AerialOwnScreen(onDone: () -> Unit) {
             if (!phone) runCatching { first.requestFocus() }
         }
         FocusRow(if (busy) "Reading…" else "Add from the link", { keep("", link) }, Modifier.focusRequester(first), look = Look.MAIN,
-            below = "Lines of number and name, KueTV's own channel file, or a channel list (.m3u) with channel numbers. Read again every day")
+            below = "A text or .m3u file")
         said?.let { StatusBox(Status(it, if (it.startsWith("Added")) Status.OK else Status.INFO)) }
         if (own != null) {
             Fold("Aerial own|In use", "In use (" + own.channels.map { it.number }.distinct().size + ")") {
@@ -8681,10 +8654,9 @@ private fun AerialSetupScreen(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("Aerial set-up", color = Ink, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
-        Note("Every TV numbers its aerial channels its own way. Press OK on a channel, then Watch it. " +
-            "If the TV shows the wrong channel, come back and type the right number. It is kept on this TV only.")
+        Note("OK on a channel, then Watch it. Wrong one? Type the right number.")
         if (plan == null) {
-            Note("KueTV has no aerial list for this country. Add your own numbers instead, in Settings › This TV.")
+            Note("No aerial list for this country. Add your own in Settings › This TV.")
         }
         FocusRow("Done", onDone, Modifier.focusRequester(first), look = Look.MAIN,
             below = "Using the " + (plan?.label ?: "no") + " numbers, with yours first")
@@ -8808,7 +8780,7 @@ private fun AccountScreen(account: AddOnAccount, onDone: () -> Unit) {
                     "Changes made elsewhere come into KueTV each time KueTV opens.\n" +
                     if (account === Nuvio) "Your TV and phone share the list when they keep in step. Each signs in to Nuvio for itself." else "Your TV and phone share the list and this sign-in when they keep in step.",
             )
-            Note("Which add-ons work: Settings › Movies and series › My add-ons.")
+            Note("Which work: Settings › Movies and series.")
             }
             FocusRow("‹ Back", onDone, look = Look.OTHER)
         }
@@ -9345,7 +9317,7 @@ private fun AerialChannels(
     Column(m) {
         Heading((if (rows.size == 1) "1 aerial channel" else "${rows.size} aerial channels") + " · free, no internet needed" + (plan?.let { " · " + it.label } ?: ""))
         if (rows.isEmpty()) {
-            Note("There is no aerial channel list for this TV yet. Settings › This TV › Aerial TV picks one, or takes your own numbers.")
+            Note("No aerial list yet. Settings › This TV › Aerial TV.")
         }
         LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
             item(key = "guide") {
@@ -9420,7 +9392,7 @@ private fun ChannelMenu(
                     if (wanted.isEmpty()) emptyList() else FreeGuides.guideNames.filter { FreeGuides.key(it).contains(wanted) }.take(12)
                 }
                 Field("Search the guides' channels", typed, modifier = Modifier.focusRequester(first)) { typed = it }
-                if (FreeGuides.guideNames.isEmpty()) Note("No free guide has been read yet. Turn one on in Settings › Channels and guide › Free TV guides.")
+                if (FreeGuides.guideNames.isEmpty()) Note("No free guide yet. Settings › Channels and guide.")
                 else if (wanted.isNotEmpty() && found.isEmpty()) Note("No guide channel has that in its name.")
                 for (name in found) {
                     FocusRow(name, {
@@ -9825,7 +9797,7 @@ private fun FilmPage(
                     }
                     item(key = "elsewhere") {
                         KindChip("Another player", false) {
-                            if (!openElsewhere(context, film.url, film.name)) kueToast(context, "There is no other video player on this device. VLC or MX Player can be installed from the app store.")
+                            if (!openElsewhere(context, film.url, film.name)) kueToast(context, "No other video player here. Get VLC from the app store.")
                         }
                     }
                 }
@@ -10304,8 +10276,7 @@ private fun TvHomeRows(context: android.content.Context, tv: String?) {
         busy.ifEmpty { if (on) "Give back the TV's own home screen" else "Make KueTV the TV's home screen" },
         { go(!on) },
         look = Look.OTHER,
-        below = if (on) "KueTV is the TV's home screen. OK puts the TV's own back. Do that before ever removing KueTV."
-        else "The TV opens KueTV whenever it comes on, and on Home. Needs USB debugging on, as Switch on does. The TV's own home screen can be put back here.",
+        below = if (on) "Turn off before removing KueTV" else "Needs USB debugging on",
     )
     if (outcome.isNotEmpty()) Note(outcome)
 }
