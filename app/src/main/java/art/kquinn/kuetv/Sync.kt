@@ -89,6 +89,19 @@ object Sync {
         return true
     }
 
+    const val BOTH = "both"
+    /** This device's changes go to the other; nothing comes back. */
+    const val SEND = "send"
+    /** This device takes the other's changes; its own stay here. */
+    const val TAKE = "take"
+
+    /** Which way this device syncs (Kevin, 21 December 2026: "sync this device to that device"). */
+    fun direction(context: Context): String = prefs(context).getString("direction", BOTH) ?: BOTH
+    fun direction(context: Context, way: String) {
+        prefs(context).edit().putString("direction", way).apply()
+        changes++
+    }
+
     /** Whether Sync with other device is on here. */
     fun isOn(context: Context): Boolean = key(context).isNotEmpty()
 

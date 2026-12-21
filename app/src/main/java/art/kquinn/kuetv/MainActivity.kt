@@ -639,12 +639,15 @@ private fun App() {
                 // Gathered and packed away from the screen: on it, this held the remote up for up to 6 seconds every
                 // 15 (Kevin's report, 23 November 2026: Sync.pack).
                 var mine = withContext(Dispatchers.Default) { Sync.current(context, bodies()) }
-                Sync.published = withContext(Dispatchers.Default) { Sync.pack(mine) }
+                val way = Sync.direction(context)
+                // Taking only: nothing of this device's is offered to the other.
+                Sync.published = withContext(Dispatchers.Default) { Sync.pack(if (way == Sync.TAKE) emptyMap() else mine) }
                 // The other device is asked straight away, then every minute.
                 if (round % 4 == 0) {
                     val others = withContext(Dispatchers.IO) { runCatching { Sync.pull(context, pairKey) }.getOrDefault(emptyList()) }
                     for (theirs in others) {
-                        val wanted = Sync.newer(mine, theirs)
+                        // Sending only: nothing is taken from the other.
+                        val wanted = if (way == Sync.SEND) emptyMap() else Sync.newer(mine, theirs)
                         for ((name, part) in wanted) {
                             runCatching { take(name, part.body) }
                             // Noted as it now stands here, with the time it was changed there, so it isn't sent back as a change of this device's.
@@ -656,7 +659,7 @@ private fun App() {
                             // Says what came across, so keep in step can be seen working (Kevin, 23 November 2026).
                             kueToast(context, "Synced: " + Sync.words(wanted.keys))
                             mine = withContext(Dispatchers.Default) { Sync.current(context, bodies()) }
-                            Sync.published = withContext(Dispatchers.Default) { Sync.pack(mine) }
+                            Sync.published = withContext(Dispatchers.Default) { Sync.pack(if (way == Sync.TAKE) emptyMap() else mine) }
                         }
                     }
                 }
@@ -2925,7 +2928,7 @@ private fun MainScreen(
                     SettingsPlan.PROVIDER to "Your provider's details" + (if (savedProviders.size > 1) ", switching between " + savedProviders.size else "") + ", reloading the lists",
                     SettingsPlan.RECORDING to "Record on " + RecordOn.shortWords(recordOnNow, RecordOn.kind(context)),
                     SettingsPlan.MOVIES to "Add-ons (" + addOns.size + "), accounts",
-                    SettingsPlan.PHONE_TV to "Sync " + if (paired) "on" else "off",
+                    SettingsPlan.PHONE_TV to "Sync " + if (!paired) "off" else when (Sync.direction(context)) { Sync.SEND -> "to the " + (if (phone) "TV" else "phone"); Sync.TAKE -> "from the " + (if (phone) "TV" else "phone"); else -> "both ways" },
                     SettingsPlan.THIS_TV to "Opening with the TV, aerial TV, the TV's settings, storage, the remote's spare buttons",
                     SettingsPlan.LOOK to UiLang.name(UiLang.code) + " · " + Looks.schemes[Looks.scheme].name + " · " + Looks.themes[Looks.theme] + " · " + Looks.accents[Looks.accent] + if (Looks.glass > 0) " · Glass look" else "",
                     SettingsPlan.YOURS to "History, profiles, reminders (" + reminderCount + ") · using " + profile.name + if (profile.kids) " (kids)" else "",
@@ -3342,23 +3345,19 @@ private fun MainScreen(
                             val other = if (phone) "TV" else "phone"
                             fold("Sync with other device") {
                                 val met = Sync.lastMetMs
-                                // One switch, no code (Kevin, 21 December 2026). Off asks first: one stray OK turned it off.
-                                var sureStop by remember { mutableStateOf(false) }
-                                FocusRow(
-                                    "Sync with other device", {
-                                        if (paired) sureStop = !sureStop
-                                        else { Sync.turnOn(context); kueToast(context, "Sync is on.") }
-                                    }, first(), look = Look.OTHER, switch = paired,
-                                    below = if (!paired) null else if (met == 0L) "Looking for the $other…" else "Last synced " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(met)),
-                                )
-                                if (paired && sureStop) {
-                                    FocusRow("Yes, turn off", {
-                                        sureStop = false
-                                        Sync.turnOff(context)
-                                        kueToast(context, "Sync is off.")
-                                    }, look = Look.OTHER)
-                                    FocusRow("No, keep it on", { sureStop = false }, look = Look.OTHER)
+                                // Which way, or off (Kevin, 21 December 2026: "sync this device to that device"). No code.
+                                val way = remember(Sync.changes) { if (!paired) "off" else Sync.direction(context) }
+                                val Here = here.replaceFirstChar { it.uppercase() }
+                                val There = other.replaceFirstChar { it.uppercase() }
+                                val ways = listOf(Sync.BOTH, Sync.SEND, Sync.TAKE, "off")
+                                ChoiceRow("Sync", listOf("Both ways", "$Here to $There", "$There to $Here", "Off"), ways.indexOf(way)) { i ->
+                                    if (ways[i] == "off") { Sync.turnOff(context); kueToast(context, "Sync is off.") }
+                                    else {
+                                        if (!paired) Sync.turnOn(context)
+                                        Sync.direction(context, ways[i])
+                                    }
                                 }
+                                if (paired) Note(if (met == 0L) "Looking for the $other…" else "Last synced " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(met)))
                                 if (paired && Sync.lastTook.isNotEmpty()) Note(Sync.lastTook)
                                                     }
                             }
