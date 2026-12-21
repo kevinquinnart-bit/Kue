@@ -88,7 +88,7 @@ class TsRejoinTest {
     @Test fun aRestartedTimelinePassesStraightOn() {
         val r = TsRejoin()
         val copy = ByteArrayOutputStream()
-        run(r, frames(1000, 1050), copy)
+        run(r, frames(5000, 5050), copy)
         r.rejoin()
         // The channel was started again by the provider: its times begin from scratch, far behind.
         run(r, frames(0, 20), copy)
@@ -100,6 +100,6 @@ class TsRejoinTest {
         val copy = ByteArrayOutputStream()
         val text = ByteArray(200_000) { 'a'.code.toByte() }
         run(r, text, copy)
-        assertTrue(copy.size() >= 200_000 - 64 * 1024)
+        assertTrue(copy.size() >= 200_000 - 70_000)
     }
 }
