@@ -547,10 +547,10 @@ private fun App() {
                 "mycategories" to MyCategories.export(context),
                 "renames" to Renames.export(context),
                 // What is set to record, and which device records it, kept in step (Kevin, 21 December 2026). An old plan
-                // with no device named goes as this device's.
-                "recordPlans" to TimedStore.all(context).filter { !it.whole }.map { if (it.where.isEmpty()) it.copy(where = RecordOn.kind(context)) else it }
+                // with no device named goes where the setting says (the TV unless changed).
+                "recordPlans" to TimedStore.all(context).filter { !it.whole }.map { if (it.where.isEmpty()) it.copy(where = RecordOn.newWhere) else it }
                     .sortedBy { it.id }.joinToString("\n") { it.toJson() },
-                "recordSeries" to SeriesLinks.all(context).map { if (it.where.isEmpty()) it.copy(where = RecordOn.kind(context)) else it }
+                "recordSeries" to SeriesLinks.all(context).map { if (it.where.isEmpty()) it.copy(where = RecordOn.newWhere) else it }
                     .let { list -> SeriesLinks.lines(list) },
             )
         }

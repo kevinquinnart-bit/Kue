@@ -160,8 +160,11 @@ object RecordOn {
 
     internal fun resolve(choice: String, kind: String): String = when (choice) { HERE -> kind; BOTH -> BOTH; else -> TV }
 
-    /** Whether this device records a plan meant for [where]: an old one with none is the device it was set on. */
-    fun forHere(context: Context, where: String): Boolean = meantFor(where, kind(context))
+    /**
+     * Whether this device records a plan meant for [where]. One set before devices were named (none given) goes where
+     * the setting says, the TV unless changed, as a new one would.
+     */
+    fun forHere(context: Context, where: String): Boolean = meantFor(where.ifEmpty { resolve(choice(context), kind(context)) }, kind(context))
     internal fun meantFor(where: String, kind: String): Boolean = where.isEmpty() || where == BOTH || where == kind
 
     /** Where a plan records, in words: "on the TV", "on the phone", "on the TV and the phone". */
