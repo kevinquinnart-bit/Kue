@@ -4661,14 +4661,16 @@ private fun Pane.EpisodePage(
     val toFetch = episodes.filter { it.url.isNotBlank() && !Watched.isWatched(context, it.url) }.take(5)
     val places = state.showPlaces?.takeIf { it.first == show.id }?.second.orEmpty()
     // Wikipedia's facts for the series, with its ratings first.
-    val facts = rememberFacts(
+    val page = rememberFacts(
         show.id, if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null, show.name,
-        Regex("\\d{4}").find(show.about.year)?.value?.toIntOrNull() ?: yearInName(show.name), series = true, own = ratingOf(show.about.rating),
+        Regex("\\d{4}").find(show.about.year)?.value?.toIntOrNull() ?: yearInName(show.name), series = true, shown = ratingOf(show.about.rating),
     )
+    val facts = page.facts
     val alike = remember(show.id, shows) { shows.filter { it.categoryId == show.categoryId && it.id != show.id }.sortedByDescending { ratingOf(it.about.rating) }.take(24) }
     TitlePage(
         name = show.name,
         badge = certificateIn(facts),
+        scores = page.scores,
         about = show.about,
         type = "series",
         imdb = if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null,
@@ -9353,6 +9355,8 @@ private fun TitlePage(
     rating: Float = ratingOf(about?.rating.orEmpty()),
     /** Its certificate ("12A", "PG-13"), in the top right; empty for none. */
     badge: String = "",
+    /** Other sites' scores (Rotten Tomatoes, TMDB…), under its line. */
+    scores: List<Ratings.Score> = emptyList(),
     buttons: @Composable RowScope.(Modifier) -> Unit,
     rows: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
@@ -9391,6 +9395,17 @@ private fun TitlePage(
                     val line = shown?.line.orEmpty()
                     if (line.isNotBlank()) Text(line, color = AccentInk, fontSize = if (phone) 15.sp else 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (rating > 0f && !phone) Stars(rating)
+                    if (scores.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        scores.forEach { sc ->
+                            Row(
+                                Modifier.background(Panel.copy(alpha = 0.85f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(sc.site + " ", color = Soft, fontSize = if (phone) 13.sp else 15.sp, maxLines = 1)
+                                Text(sc.score, color = Ink, fontSize = if (phone) 14.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                    }
                     val plot = shown?.plot.orEmpty()
                     if (plot.isNotBlank()) Box(Modifier.padding(top = 2.dp)) { AutoScrollText(plot, Ink, if (phone) 15.sp else 17.sp, if (phone) 3 else 4, msPerDot = 45) }
                     if (!phone) Spacer(Modifier.height(8.dp))
@@ -9490,9 +9505,11 @@ private fun FilmPage(
     }
     val imdb = if (film.id.startsWith(Catalogue.PREFIX)) film.id.removePrefix(Catalogue.PREFIX) else null
     // Wikipedia's facts for it: by its IMDb number when known, else by its name and year; its ratings first.
-    val facts = rememberFacts(film.id, imdb, film.name, film.year.takeIf { it > 0 } ?: yearInName(film.name), series = false, own = film.rating)
+    val heroRating = if (film.rating > 0f) film.rating else ratingOf(told?.rating.orEmpty())
+    val page = rememberFacts(film.id, imdb, film.name, film.year.takeIf { it > 0 } ?: yearInName(film.name), series = false, shown = heroRating)
+    val facts = page.facts
     TitlePage(
-        name = film.name, about = told, type = "movie", imdb = imdb, poster = poster, badge = certificateIn(facts),
+        name = film.name, about = told, type = "movie", imdb = imdb, poster = poster, badge = certificateIn(facts), scores = page.scores,
         catalogue = imdb?.let { "movie" to it },
         modifier = modifier, first = first,
         rating = if (film.rating > 0f) film.rating else ratingOf(told?.rating.orEmpty()),
@@ -9534,29 +9551,35 @@ private fun FilmPage(
     }
 }
 
+/** A film's or series' facts and its scores from the rating sites, for its page. */
+private class PageFacts(val facts: List<FilmFacts.Fact> = emptyList(), val scores: List<Ratings.Score> = emptyList())
+
 /**
- * A film's or series' facts for its page, looked up once: Wikipedia's (from Wikidata), with the ratings first: IMDb's
- * (from the film index), else your provider's, then the review sites' (Kevin, 20 December 2026: "I can't see the
- * ratings"). Your provider's rating shows at once, before the rest is found.
+ * A film's or series' facts for its page, looked up once: Wikipedia's (from Wikidata), and the rating sites' scores
+ * (Rotten Tomatoes, TMDB, JustWatch from JustWatch; Metacritic and others from Wikidata), shown at the top beside its
+ * own rating (Kevin, 21 December 2026: "The rating doesn't need to be written again at the bottom but I'd like a couple
+ * of other ratings shown"). IMDb's only when the page shows no rating of its own ([shown]).
  */
 @Composable
-private fun rememberFacts(key: String, imdb: String?, name: String, year: Int, series: Boolean, own: Float): List<FilmFacts.Fact> {
-    val ownLine = if (own > 0f) "Your provider " + tenth(own) + " / 10" else ""
-    val facts by produceState(if (ownLine.isEmpty()) emptyList() else listOf(FilmFacts.Fact("Ratings", ownLine)), key) {
+private fun rememberFacts(key: String, imdb: String?, name: String, year: Int, series: Boolean, shown: Float): PageFacts {
+    val page by produceState(PageFacts(), key) {
         val began = System.currentTimeMillis()
         val got = withContext(Dispatchers.IO) { runCatching { FilmFacts.of(imdb, name, year, series) } }
         Report.note(if (series) "Series facts" else "Film facts", name + ": " + (got.exceptionOrNull()?.let { "failed: " + it.message } ?: (got.getOrNull()?.facts?.size.toString() + " facts in " + (System.currentTimeMillis() - began) + " ms")))
         val found = got.getOrNull() ?: FilmFacts.Found(emptyList())
+        // Wikidata's review sites ("Metacritic 70/100"), read back from its line.
+        val fromWiki = found.facts.firstOrNull { it.label == "Ratings" }?.value.orEmpty().split(" · ").filter { it.contains(' ') }
+            .map { Ratings.Score(it.substringBeforeLast(' '), it.substringAfterLast(' ')) }
+        value = PageFacts(found.facts.filter { it.label != "Ratings" }, fromWiki)
         val number = imdb?.takeIf { it.startsWith("tt") } ?: found.imdb.takeIf { it.startsWith("tt") }
-        val imdbRating = number?.let { n -> withContext(Dispatchers.IO) { runCatching { AddOns.meta(if (series) "series" else "movie", n) }.getOrNull() }?.about?.rating?.let { ratingOf(it) } } ?: 0f
-        val sites = found.facts.firstOrNull { it.label == "Ratings" }?.value.orEmpty()
-        val line = listOf(if (imdbRating > 0f) "IMDb " + tenth(imdbRating) + " / 10" else ownLine, sites).filter { it.isNotBlank() }.joinToString(" · ")
-        value = (if (line.isEmpty()) emptyList() else listOf(FilmFacts.Fact("Ratings", line))) + found.facts.filter { it.label != "Ratings" }
+        val sites = withContext(Dispatchers.IO) { runCatching { Ratings.of(name, year, series, number) } }
+        Report.note("Ratings", name + ": " + (sites.exceptionOrNull()?.let { "failed: " + it.message } ?: sites.getOrNull()?.joinToString { it.site }))
+        val all = (sites.getOrDefault(emptyList()) + fromWiki).distinctBy { it.site }.filter { shown <= 0f || it.site != "IMDb" }
+        value = PageFacts(found.facts.filter { it.label != "Ratings" }, all.take(5))
     }
-    return facts
+    return page
 }
 
-private fun tenth(n: Float): String = String.format(java.util.Locale.UK, "%.1f", n).removeSuffix(".0")
 
 /** The certificate among the facts ("12A"), for the corner of the page; empty when there is none. */
 private fun certificateIn(facts: List<FilmFacts.Fact>): String =
