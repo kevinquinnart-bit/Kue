@@ -55,7 +55,8 @@ fun digitOf(keyCode: Int): Int = when (keyCode) {
  * showings still to come are set to record.
  */
 object SeriesLinks {
-    data class Link(val channelId: String, val channelName: String, val url: String, val title: String)
+    /** [where]: which device records its showings, as for [Timed.where]. */
+    data class Link(val channelId: String, val channelName: String, val url: String, val title: String, val where: String = RecordOn.newWhere)
 
     var changes by mutableIntStateOf(0)
         private set
@@ -63,11 +64,22 @@ object SeriesLinks {
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("series_links", Context.MODE_PRIVATE)
 
     fun all(context: Context): List<Link> = prefs(context).getString("all", "").orEmpty().split('\n').mapNotNull { line ->
-        line.split('\u0001').takeIf { it.size == 4 }?.let { Link(it[0], it[1], it[2], it[3]) }
+        line.split('\u0001').takeIf { it.size == 4 || it.size == 5 }?.let { Link(it[0], it[1], it[2], it[3], it.getOrElse(4) { "" }) }
     }
 
+    /** The links set on the other device, kept in step. */
+    fun replaceAll(context: Context, theirs: List<Link>) = save(context, theirs)
+
+    /** For keeping in step: one link to a line. */
+    fun export(context: Context): String = all(context).sortedBy { it.channelName + it.title }.joinToString("\n") { line(it) }
+    fun import(context: Context, body: String) = replaceAll(context, body.split('\n').mapNotNull { l ->
+        l.split('\u0001').takeIf { it.size == 4 || it.size == 5 }?.let { Link(it[0], it[1], it[2], it[3], it.getOrElse(4) { "" }) }
+    })
+    fun lines(list: List<Link>): String = list.sortedBy { it.channelName + it.title }.joinToString("\n") { line(it) }
+    private fun line(it: Link) = listOf(it.channelId, it.channelName, it.url, it.title, it.where).joinToString("\u0001")
+
     private fun save(context: Context, list: List<Link>) {
-        prefs(context).edit().putString("all", list.joinToString("\n") { listOf(it.channelId, it.channelName, it.url, it.title).joinToString("\u0001") }).apply()
+        prefs(context).edit().putString("all", list.joinToString("\n") { line(it) }).apply()
         changes++
     }
 
@@ -81,7 +93,7 @@ object SeriesLinks {
 
     /** The showings of [link] in [listing] still to come, as recordings to set. */
     fun showings(link: Link, listing: List<Programme>, now: Long): List<Timed> =
-        listing.filter { same(it.title, link.title) && it.startMs > now }.map { Timed.make(link.channelName, link.title, link.url, it.startMs, it.stopMs) }
+        listing.filter { same(it.title, link.title) && it.startMs > now }.map { Timed.make(link.channelName, link.title, link.url, it.startMs, it.stopMs, link.where) }
 }
 
 /** The provider's guide times moved by this much, for a guide that is out by an hour or more. Kept on this device. */

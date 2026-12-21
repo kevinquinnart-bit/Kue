@@ -46,6 +46,7 @@ object Sync {
         "free" to "free channel lists", "hidden" to "hidden categories", "subtitles" to "subtitles", "places" to "Carry on watching",
         "reminders" to "reminders", "stremio" to "Stremio sign-in", "categoryOrder" to "category order", "vpn" to "VPN details",
         "watched" to "watched marks", "recent" to "Recently watched", "mycategories" to "your own categories", "renames" to "channel names you changed",
+        "recordPlans" to "recordings set", "recordSeries" to "series set to record",
     )
 
     /** The parts in plain words: "add-ons, favourites and reminders". */

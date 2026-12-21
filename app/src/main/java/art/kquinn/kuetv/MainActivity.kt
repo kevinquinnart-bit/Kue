@@ -498,7 +498,7 @@ private fun App() {
     }
     // Programmes set to record or to remind: make sure each still has its alarm.
     LaunchedEffect(Unit) { runCatching { TimedStore.arm(context); Reminders.arm(context) } }
-    remember { GuideOffset.load(context); true }
+    remember { GuideOffset.load(context); RecordOn.load(context); true }
     // While KueTV is on screen: every few seconds, is a reminded programme starting?
     LaunchedEffect(Screen.visible) {
         while (Screen.visible) {
@@ -546,6 +546,12 @@ private fun App() {
                 "recent" to Recent.export(context),
                 "mycategories" to MyCategories.export(context),
                 "renames" to Renames.export(context),
+                // What is set to record, and which device records it, kept in step (Kevin, 21 December 2026). An old plan
+                // with no device named goes as this device's.
+                "recordPlans" to TimedStore.all(context).filter { !it.whole }.map { if (it.where.isEmpty()) it.copy(where = RecordOn.kind(context)) else it }
+                    .sortedBy { it.id }.joinToString("\n") { it.toJson() },
+                "recordSeries" to SeriesLinks.all(context).map { if (it.where.isEmpty()) it.copy(where = RecordOn.kind(context)) else it }
+                    .let { list -> SeriesLinks.lines(list) },
             )
         }
         val take: (String, String) -> Unit = { name, body ->
@@ -581,6 +587,8 @@ private fun App() {
                 "recent" -> Recent.import(context, body)
                 "mycategories" -> MyCategories.import(context, body)
                 "renames" -> Renames.import(context, body)
+                "recordPlans" -> TimedStore.replaceAll(context, lines.mapNotNull { Timed.fromJson(it) })
+                "recordSeries" -> SeriesLinks.import(context, body)
             }
         }
     LaunchedEffect(Screen.visible, pairKey) {
@@ -1261,11 +1269,11 @@ private fun laterChoices(context: android.content.Context, plan: Timed, remind: 
             if (reminded) { Reminders.remove(context, remind); say("Reminder taken off: " + plan.title) }
             else { Reminders.add(context, remind); say("Reminder set: " + plan.title + ", " + at) }
         },
-        (if (recording) "✓ Set to record · take it off" else "Record this showing") to {
+        (if (recording) "✓ Set to record · take it off" else "Record this showing " + RecordOn.words(RecordOn.newWhere)) to {
             if (recording) { TimedStore.remove(context, plan); say("Recording taken off: " + plan.title) }
-            else { TimedStore.add(context, plan); say("Set to record: " + plan.title + ", " + at) }
+            else { TimedStore.add(context, plan); say("Set to record " + RecordOn.words(plan.where) + ": " + plan.title + ", " + at) }
         },
-        (if (linked) "✓ Records every showing · take it off" else "Record every showing on " + plan.channel) to {
+        (if (linked) "✓ Records every showing · take it off" else "Record every showing on " + plan.channel + " " + RecordOn.words(RecordOn.newWhere)) to {
             if (linked) { SeriesLinks.remove(context, plan.channel, plan.title); say("No longer recording every showing of " + plan.title) }
             else { SeriesLinks.add(context, SeriesLinks.Link(channelId, plan.channel, plan.url, plan.title)); say("Set to record every showing of " + plan.title + " on " + plan.channel) }
         },
@@ -3147,6 +3155,16 @@ private fun MainScreen(
                                         val i = GuideOffset.choices.indexOf(offset)
                                         GuideOffset.set(context, GuideOffset.choices[(i + 1) % GuideOffset.choices.size])
                                     }, look = Look.OTHER, below = "For a guide that is out by an hour or more · OK to change",
+                                )
+                                // Which device records (Kevin, 21 December 2026): the TV unless chosen otherwise.
+                                val recordOn = remember(Choices.changes) { RecordOn.choice(context) }
+                                val kind = remember { RecordOn.kind(context) }
+                                FocusRow(
+                                    "Record on: " + RecordOn.choiceWords(recordOn, kind), {
+                                        val i = RecordOn.choices.indexOf(recordOn).coerceAtLeast(0)
+                                        RecordOn.set(context, RecordOn.choices[(i + 1) % RecordOn.choices.size])
+                                    }, look = Look.OTHER,
+                                    below = "What you set to record here, and series set to record. With the phone and TV paired, they pass it on to each other when both have KueTV open on the same Wi-Fi · OK to change",
                                 )
                             }
                             fold("Free TV guides") {

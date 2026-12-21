@@ -25,11 +25,16 @@ import java.util.concurrent.TimeUnit
  * One programme set to be recorded when it comes on: the channel, its address, and when. [whole]: a past
  * programme saved from the provider's catch-up, copied from start to end as fast as the provider sends it.
  */
-data class Timed(val id: Int, val channel: String, val title: String, val url: String, val startMs: Long, val stopMs: Long, val whole: Boolean = false) {
+data class Timed(
+    val id: Int, val channel: String, val title: String, val url: String, val startMs: Long, val stopMs: Long, val whole: Boolean = false,
+    /** Which device records it: [RecordOn.TV], [RecordOn.PHONE] or [RecordOn.BOTH]; empty for the one it was set on. */
+    val where: String = "",
+) {
     fun toJson(): String = JsonObject().apply {
         addProperty("id", id); addProperty("channel", channel); addProperty("title", title)
         addProperty("url", url); addProperty("start", startMs); addProperty("stop", stopMs)
         if (whole) addProperty("whole", true)
+        if (where.isNotEmpty()) addProperty("where", where)
     }.toString()
 
     companion object {
@@ -37,7 +42,7 @@ data class Timed(val id: Int, val channel: String, val title: String, val url: S
             val o = JsonParser.parseString(text).asJsonObject
             Timed(
                 o.get("id").asInt, o.get("channel").asString, o.get("title").asString, o.get("url").asString, o.get("start").asLong, o.get("stop").asLong,
-                o.get("whole")?.asBoolean ?: false,
+                o.get("whole")?.asBoolean ?: false, o.get("where")?.asString.orEmpty(),
             )
         }.getOrNull()
 
@@ -49,8 +54,8 @@ data class Timed(val id: Int, val channel: String, val title: String, val url: S
             Timed(((url.hashCode() * 31L + airedMs / 1000).toInt()) and 0x7fffffff, channel, title, url, now, now + lengthMs + 30 * 60_000L, whole = true)
 
         /** The same programme on the same channel always gets the same number, so setting it twice is setting it once. */
-        fun make(channel: String, title: String, url: String, startMs: Long, stopMs: Long): Timed =
-            Timed(((url.hashCode() * 31L + startMs / 1000).toInt()) and 0x7fffffff, channel, title, url, startMs, stopMs)
+        fun make(channel: String, title: String, url: String, startMs: Long, stopMs: Long, where: String = RecordOn.newWhere): Timed =
+            Timed(((url.hashCode() * 31L + startMs / 1000).toInt()) and 0x7fffffff, channel, title, url, startMs, stopMs, where = where)
 
         /** What is still worth keeping at [now]: anything that hasn't finished. */
         fun stillToCome(all: List<Timed>, now: Long): List<Timed> = all.filter { it.stopMs > now }.sortedBy { it.startMs }
@@ -74,7 +79,21 @@ object TimedStore {
 
     fun add(context: Context, timed: Timed) {
         save(context, all(context).filter { it.id != timed.id } + timed)
-        arm(context, timed)
+        if (RecordOn.forHere(context, timed.where)) arm(context, timed)
+    }
+
+    /**
+     * The plans set on the other device, kept in step (Kevin, 21 December 2026: "I've set record series on my phone but
+     * will that also happen on the TV"). This device's catch-up saves stay its own. Alarms are set for the ones this
+     * device records, and taken off the rest.
+     */
+    fun replaceAll(context: Context, theirs: List<Timed>) {
+        val mine = all(context)
+        val kept = mine.filter { it.whole } + theirs.filter { !it.whole && mine.none { m -> m.whole && m.id == it.id } }
+        save(context, kept)
+        val alarms = context.applicationContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        for (t in mine) if (kept.none { it.id == t.id } || !RecordOn.forHere(context, t.where)) runCatching { alarms.cancel(alarm(context, t.id)) }
+        for (t in kept) if (RecordOn.forHere(context, t.where) && t.id !in TimedService.running) arm(context, t)
     }
 
     fun remove(context: Context, timed: Timed) {
@@ -109,7 +128,50 @@ object TimedStore {
 
     /** Sets every alarm again. Android forgets them when the device restarts or the app is updated. */
     fun arm(context: Context) {
-        for (timed in all(context)) if (timed.id !in TimedService.running) arm(context, timed)
+        for (timed in all(context)) if (timed.id !in TimedService.running && RecordOn.forHere(context, timed.where)) arm(context, timed)
+    }
+}
+
+/**
+ * Which device records what is set to record (Kevin, 21 December 2026: "a setting with the default just for TV with
+ * option for current device / phone too"). The plans are kept in step between the paired TV and phone; each records
+ * only the ones meant for it. The choice is this device's own.
+ */
+object RecordOn {
+    const val TV = "tv"
+    const val PHONE = "phone"
+    const val BOTH = "both"
+    /** The choice "this device": the TV on a TV, the phone on a phone. */
+    const val HERE = "here"
+    val choices = listOf(TV, HERE, BOTH)
+
+    /** Where a plan made now on this device records; set when the app opens and when changed. */
+    @Volatile var newWhere: String = TV
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("choices", Context.MODE_PRIVATE)
+    fun kind(context: Context): String = if (isTv(context)) TV else PHONE
+    fun choice(context: Context): String = prefs(context).getString("recordOn", TV) ?: TV
+    fun load(context: Context) { newWhere = resolve(choice(context), kind(context)) }
+    fun set(context: Context, value: String) {
+        prefs(context).edit().putString("recordOn", value).apply()
+        load(context)
+        Choices.touch()
+    }
+
+    internal fun resolve(choice: String, kind: String): String = when (choice) { HERE -> kind; BOTH -> BOTH; else -> TV }
+
+    /** Whether this device records a plan meant for [where]: an old one with none is the device it was set on. */
+    fun forHere(context: Context, where: String): Boolean = meantFor(where, kind(context))
+    internal fun meantFor(where: String, kind: String): Boolean = where.isEmpty() || where == BOTH || where == kind
+
+    /** Where a plan records, in words: "on the TV", "on the phone", "on the TV and the phone". */
+    fun words(where: String): String = when (where) { PHONE -> "on the phone"; BOTH -> "on the TV and the phone"; TV -> "on the TV"; else -> "here" }
+
+    /** The setting, in words, on this device. */
+    fun choiceWords(choice: String, kind: String): String = when (choice) {
+        HERE -> if (kind == TV) "this TV" else "this phone"
+        BOTH -> "the TV and the phone"
+        else -> "the TV"
     }
 }
 
