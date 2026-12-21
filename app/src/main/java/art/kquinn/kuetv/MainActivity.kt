@@ -4660,6 +4660,13 @@ private fun Pane.EpisodePage(
     // obviously work in the same way as films ... They should be consistent").
     val toFetch = episodes.filter { it.url.isNotBlank() && !Watched.isWatched(context, it.url) }.take(5)
     val places = state.showPlaces?.takeIf { it.first == show.id }?.second.orEmpty()
+    // Play asks how when there is more than one way, as on a film's page: the next episode here, or the other places.
+    var seriesChoosing by remember(show.id) { mutableStateOf(false) }
+    if (seriesChoosing) OptionsBox(
+        show.name,
+        listOfNotNull(episodes.getOrNull(next)?.let { e -> ("Play S" + e.season + " E" + e.number + " here") to { onPlay(playables, next, false, "episode:" + e.id) } }) +
+            places.map { placeChoice(it.first) to it.second },
+    ) { seriesChoosing = false }
     // Wikipedia's facts for the series, with its ratings first.
     val page = rememberFacts(
         show.id, if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null, show.name,
@@ -4682,19 +4689,17 @@ private fun Pane.EpisodePage(
             HeroButton(KueSettings.Icons.BACK, null, { closeShowPage(state) }, if (episodes.isEmpty()) focusFirst else Modifier)
             if (episodes.isNotEmpty()) {
                 val e = episodes[next]
-                HeroButton(KueSettings.Icons.PLAY, "Play S" + e.season + " E" + e.number, { onPlay(playables, next, false, "episode:" + e.id) }, focusFirst, main = true)
-            }
+                val playNext = { onPlay(playables, next, false, "episode:" + e.id) }
+                HeroButton(KueSettings.Icons.PLAY, "Play S" + e.season + " E" + e.number, { if (places.isEmpty()) playNext() else seriesChoosing = true }, focusFirst, main = true)
+            } else if (places.isNotEmpty()) HeroButton(KueSettings.Icons.PLAY, "Play", { seriesChoosing = true }, focusFirst, main = true)
             val trailer = show.about.trailer
             if (!trailer.isNullOrBlank()) HeroButton(KueSettings.Icons.VIDEO, "Trailer", { if (!openTrailer(context, trailer)) kueToast(context, "Nothing on this device can play YouTube trailers.") })
             if (favourites != null) HeroButton(KueSettings.Icons.STAR, null, { favourites.toggle(Favourites.key(show)) }, filled = isFavourite)
+            HeroButton(KueSettings.Icons.ACCOUNT, "Cast", { castAsked = true })
         },
     ) {
         item(key = "actions") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
-                items(places, key = { "place:" + it.first }) { (label, open) ->
-                    KindChip(if (label == "The catalogues") "Play from the catalogues" else if (label.startsWith("Your provider")) label.replace(" · ", ": ") else "Watch on $label", false, open)
-                }
-                item(key = "cast") { KindChip("Cast", false) { castAsked = true } }
                 // Only with more than one season: it orders the seasons, so with one it changed nothing to see.
                 if (seasons.size >= 2) item(key = "order") { KindChip("Seasons " + (if (newest) "newest first" else "oldest first"), false) { EpisodeOrder.set(context, show.id, !newest) } }
                 if (toFetch.isNotEmpty()) item(key = "download") {
@@ -9372,6 +9377,10 @@ private fun TitlePage(
         if (value.isBlank()) value = withContext(Dispatchers.IO) { Backdrops.of(type, name, imdb) }
     }
     var heroFocused by remember { mutableStateOf(true) }
+    // With the remote on the first row of buttons, the page sits at its top, so the name is never cut off above
+    // (Kevin, 21 December 2026: "The name of the film or series is being cut off at the top").
+    val pageList = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(heroFocused) { if (heroFocused) runCatching { pageList.animateScrollToItem(0) } }
     val shade by androidx.compose.animation.core.animateFloatAsState(if (heroFocused) 1f else 0.35f, label = "hero")
     Box(modifier.clip(RoundedCornerShape(16.dp)).background(Page)) {
         // The poster first, then the wide picture over it: a wide picture that isn't found leaves the poster showing.
@@ -9381,6 +9390,7 @@ private fun TitlePage(
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Page.copy(alpha = 0.95f))))
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = pageList,
             contentPadding = PaddingValues(start = if (phone) 14.dp else 32.dp, end = if (phone) 14.dp else 20.dp, top = if (phone) 12.dp else 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 14.dp),
         ) {
@@ -9391,7 +9401,9 @@ private fun TitlePage(
                 ) {
                     // Phone: smaller, and the stars left out (the line has the rating), so the buttons and "More like
                     // this" fit on the screen without scrolling (Kevin, 18 December 2026: "condense to remove need for scroll").
-                    Text(name, color = Ink, fontSize = if (phone) 22.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // Clear of the certificate in the corner on a phone, where the name runs the width of the screen.
+                    Text(name, color = Ink, fontSize = if (phone) 22.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(end = if (phone && badge.isNotBlank()) 64.dp else 0.dp))
                     val line = shown?.line.orEmpty()
                     if (line.isNotBlank()) Text(line, color = AccentInk, fontSize = if (phone) 15.sp else 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (rating > 0f && !phone) Stars(rating)
@@ -9490,6 +9502,13 @@ private fun FilmPage(
     val context = LocalContext.current
     BackHandler { closeFilmPage(state) }
     val watched = remember(Watched.changes, film.url) { film.url.isNotBlank() && Watched.isWatched(context, film.url) }
+    // Play asks how, when there is more than one way (Kevin, 21 December 2026: Play and a second row of play choices was
+    // the same thing twice): here first, then the other places.
+    var choosing by remember(film.id) { mutableStateOf(false) }
+    if (choosing) OptionsBox(
+        film.name,
+        listOf((if (film.id.startsWith(Catalogue.PREFIX)) "Play from the catalogues" else "Play from your provider") to onPlay) + places.map { placeChoice(it.first) to it.second },
+    ) { choosing = false }
     val told by produceState(about, film.id) {
         if (value != null || account == null || film.id.startsWith(Catalogue.PREFIX)) return@produceState
         value = withContext(Dispatchers.IO) { runCatching { Provider.filmAbout(account, film.id) }.getOrDefault(About()) }.also { state.filmAbout[film.id] = it }
@@ -9515,19 +9534,17 @@ private fun FilmPage(
         rating = if (film.rating > 0f) film.rating else ratingOf(told?.rating.orEmpty()),
         buttons = { focusFirst ->
             HeroButton(KueSettings.Icons.BACK, null, { closeFilmPage(state) })
-            HeroButton(KueSettings.Icons.PLAY, "Play", onPlay, focusFirst, main = true)
+            HeroButton(KueSettings.Icons.PLAY, "Play", { if (places.isEmpty()) onPlay() else choosing = true }, focusFirst, main = true)
             val trailer = told?.trailer
             if (!trailer.isNullOrBlank()) HeroButton(KueSettings.Icons.VIDEO, "Trailer", { if (!openTrailer(context, trailer)) kueToast(context, "Nothing on this device can play YouTube trailers.") })
             HeroButton(KueSettings.Icons.STAR, null, onFavourite, filled = favourite)
+            // Cast and director beside the star, on the page's first row (Kevin, 21 December 2026).
+            HeroButton(KueSettings.Icons.ACCOUNT, "Cast", onPeople)
         },
     ) {
         // Everything that was under "more", on the page itself (Kevin, 20 December 2026: "no need for a more button").
         item(key = "actions") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
-                items(places, key = { "place:" + it.first }) { (label, open) ->
-                    KindChip(if (label == "The catalogues") "Play from the catalogues" else if (label.startsWith("Your provider")) label.replace(" · ", ": ") else "Watch on $label", false, open)
-                }
-                item(key = "cast") { KindChip("Cast and director", false, onPeople) }
                 if (film.url.isNotBlank() && !film.id.startsWith(Catalogue.PREFIX)) {
                     item(key = "watched") { KindChip(if (watched) "Mark as not watched" else "✓ Mark as watched", false) { Watched.set(context, film.url, !watched) } }
                     item(key = "download") {
@@ -9580,6 +9597,10 @@ private fun rememberFacts(key: String, imdb: String?, name: String, year: Int, s
     return page
 }
 
+
+/** What a place to watch is called in the Play choices: "Watch on Netflix (installed)", "Play from the catalogues". */
+private fun placeChoice(label: String): String =
+    if (label == "The catalogues") "Play from the catalogues" else if (label.startsWith("Your provider")) label.replace(" · ", ": ") else "Watch on $label"
 
 /** The certificate among the facts ("12A"), for the corner of the page; empty when there is none. */
 private fun certificateIn(facts: List<FilmFacts.Fact>): String =
