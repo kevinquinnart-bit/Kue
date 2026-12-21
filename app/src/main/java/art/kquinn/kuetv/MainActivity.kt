@@ -5128,6 +5128,13 @@ private fun Pane.SearchPane(
                     // Each app says whether it is on this device (Kevin, 20 December 2026: "Should say installed or not installed").
                     if (h.places.none { it.first.startsWith(service) }) h.places += (service + if (o.pkg != null) " (installed)" else " (not installed)") to { StreamingSearch.open(context, o) }
                 }
+                // A series the catalogues also list as a film, with no year or picture of its own as one, is the series:
+                // its film row goes, so it shows once (Kevin, 21 December 2026, MobLand: "These should be linked").
+                val seriesTitles = showHits.entries.associate { (k, h) -> k.substringBeforeLast('|') to h.year }
+                filmHits.entries.removeAll { (k, h) ->
+                    val seriesYear = seriesTitles[k.substringBeforeLast('|')] ?: return@removeAll false
+                    h.places.all { it.first == "The catalogues" } && (h.year.isBlank() || seriesYear.isBlank() || closeYears(h.year, seriesYear))
+                }
                 // Where Go puts the remote: the first row shown.
                 val firstBlock = when {
                     peopleFirst -> "people"
