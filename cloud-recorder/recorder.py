@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+# KueTV cloud recorder, v1 (21 December 2026, Kevin: record on a free Oracle server in London, keep the recordings
+# there and play them from it). Records what KueTV sends it at the set times, free version of a channel first, and
+# serves the recordings to KueTV with seeking. Python 3 and ffmpeg only.
+import hmac, json, os, shutil, subprocess, sys, threading, time, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+VERSION = 1
+CONF = os.environ.get("KUETV_CONF", "/etc/kuetv-recorder.conf")
+conf = json.load(open(CONF))
+KEY = conf["key"]
+PORT = int(conf.get("port", 8090))
+DIR = conf.get("dir", "/var/lib/kuetv")
+KEEP_FREE_GB = float(conf.get("keep_free_gb", 8))
+BEFORE, AFTER = 30, int(conf.get("after", 120))  # seconds started early and kept on after
+os.makedirs(os.path.join(DIR, "rec"), exist_ok=True)
+lock = threading.RLock()
+running = {}  # plan id -> info
+
+
+def path(name):
+    return os.path.join(DIR, name)
+
+
+def load(name, empty):
+    try:
+        return json.load(open(path(name)))
+    except Exception:
+        return empty
+
+
+def save(name, value):
+    tmp = path(name + ".tmp")
+    json.dump(value, open(tmp, "w"))
+    os.replace(tmp, path(name))
+
+
+def log(*words):
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), *words, flush=True)
+
+
+def free_gb():
+    return shutil.disk_usage(DIR).free / 1e9
+
+
+def tidy():
+    """Keeps room: deletes the oldest watched recordings first, then the oldest."""
+    with lock:
+        recs = load("recordings.json", [])
+        while recs and free_gb() < KEEP_FREE_GB:
+            watched = [r for r in recs if r.get("watched")]
+            gone = min(watched or recs, key=lambda r: r["start"])
+            recs.remove(gone)
+            try:
+                os.remove(path("rec/" + gone["file"]))
+            except OSError:
+                pass
+            log("tidied away", gone["title"])
+        save("recordings.json", recs)
+
+
+def record(plan):
+    """Records one plan to its stop time, from the first of its addresses that plays; on a break, carries on."""
+    pid = str(plan["id"])
+    name = pid + "-" + str(int(plan["start"] / 1000)) + ".ts"
+    out = path("rec/" + name)
+    stop = plan["stop"] / 1000 + AFTER
+    urls = [u for u in plan.get("urls", []) if u] or [plan.get("url", "")]
+    ua = plan.get("ua") or "KueTV"
+    tidy()
+    log("recording", plan["title"], "on", plan.get("channel"), "with", len(urls), "addresses")
+    i, fails = 0, 0
+    with open(out, "ab") as f:
+        while time.time() < stop - 5:
+            url = urls[i % len(urls)]
+            left = int(stop - time.time())
+            before = f.tell()
+            cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-user_agent", ua,
+                   "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "10",
+                   "-i", url, "-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-t", str(left), "-f", "mpegts", "pipe:1"]
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            running[pid]["source"] = i % len(urls)
+            while True:
+                chunk = p.stdout.read(1 << 18)
+                if not chunk:
+                    break
+                f.write(chunk)
+            p.wait()
+            got = f.tell() - before
+            if time.time() >= stop - 5:
+                break
+            # Nothing came: the next address; something came then stopped: the same again after a pause.
+            if got < 64_000:
+                i += 1
+                fails += 1
+                if fails >= len(urls) * 3:
+                    time.sleep(30)
+                    fails = 0
+            time.sleep(3)
+        size = f.tell()
+    with lock:
+        running.pop(pid, None)
+        if size < 500_000:
+            try:
+                os.remove(out)
+            except OSError:
+                pass
+            log("nothing recorded for", plan["title"])
+            failed = load("failed.json", [])
+            failed.append({"id": plan["id"], "title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "at": int(time.time() * 1000)})
+            save("failed.json", failed[-50:])
+            return
+        recs = load("recordings.json", [])
+        recs = [r for r in recs if r["file"] != name]
+        recs.append({"id": name[:-3], "file": name, "title": plan["title"], "channel": plan.get("channel", ""),
+                     "start": plan["start"], "stop": plan["stop"], "bytes": size, "watched": False})
+        save("recordings.json", recs)
+    log("recorded", plan["title"], round(size / 1e9, 2), "GB")
+
+
+def scheduler():
+    while True:
+        try:
+            now = time.time() * 1000
+            with lock:
+                done = set(load("done.json", []))
+                for plan in load("plans.json", {"plans": []})["plans"]:
+                    pid = str(plan["id"])
+                    if pid in running or pid in done:
+                        continue
+                    if plan["start"] - BEFORE * 1000 <= now < plan["stop"]:
+                        running[pid] = {"title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "until": plan["stop"], "source": 0}
+                        done.add(pid)
+                        save("done.json", sorted(done)[-2000:])
+                        threading.Thread(target=record, args=(plan,), daemon=True).start()
+        except Exception as e:
+            log("scheduler:", e)
+        time.sleep(10)
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def allowed(self):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        given = self.headers.get("X-Key") or (q.get("key") or [""])[0]
+        return hmac.compare_digest(given.encode(), KEY.encode())
+
+    def reply(self, code, value=None, text=None):
+        body = (text if text is not None else json.dumps(value)).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json" if text is None else "text/plain")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def route(self):
+        return urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
+
+    def do_HEAD(self):
+        self.do_GET(head=True)
+
+    def do_GET(self, head=False):
+        r = self.route()
+        if r == "/hello":
+            return self.reply(200, text="KueTV cloud recorder")
+        if not self.allowed():
+            return self.reply(403, {"error": "key"})
+        if r == "/api/status":
+            with lock:
+                plans = load("plans.json", {"at": 0, "plans": []})
+                return self.reply(200, {"version": VERSION, "free_gb": round(free_gb(), 1), "plans": len(plans["plans"]), "at": plans.get("at", 0),
+                                        "recording": [dict(v, id=k) for k, v in running.items()], "failed": load("failed.json", [])[-10:]})
+        if r == "/api/recordings":
+            with lock:
+                return self.reply(200, sorted(load("recordings.json", []), key=lambda x: -x["start"]))
+        if r.startswith("/v/"):
+            return self.video(r[3:].removesuffix(".ts"), head)
+        self.reply(404, {"error": "no"})
+
+    def video(self, rid, head):
+        with lock:
+            rec = next((x for x in load("recordings.json", []) if x["id"] == rid), None)
+        live = next((k for k in running if rid.startswith(k + "-")), None)
+        f = path("rec/" + rid + ".ts")
+        if (rec is None and live is None) or not os.path.exists(f):
+            return self.reply(404, {"error": "no"})
+        size = os.path.getsize(f)
+        rng = self.headers.get("Range", "")
+        first, last = 0, size - 1
+        partial = False
+        if rng.startswith("bytes="):
+            a, _, b = rng[6:].partition("-")
+            if a:
+                first = int(a)
+                last = min(int(b), size - 1) if b else size - 1
+            elif b:
+                first = max(size - int(b), 0)
+            partial = True
+            if first > last:
+                self.send_response(416)
+                self.send_header("Content-Range", "bytes */%d" % size)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+        self.send_response(206 if partial else 200)
+        self.send_header("Content-Type", "video/mp2t")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(last - first + 1))
+        if partial:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (first, last, size))
+        self.end_headers()
+        if head:
+            return
+        with open(f, "rb") as src:
+            src.seek(first)
+            left = last - first + 1
+            while left > 0:
+                chunk = src.read(min(1 << 20, left))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
+
+    def body(self):
+        n = int(self.headers.get("Content-Length", "0") or 0)
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_PUT(self):
+        if not self.allowed():
+            return self.reply(403, {"error": "key"})
+        if self.route() != "/api/plans":
+            return self.reply(404, {"error": "no"})
+        sent = self.body()
+        with lock:
+            kept = load("plans.json", {"at": 0, "plans": []})
+            # An older list than the one kept (from a device that hasn't caught up) is turned away.
+            if sent.get("at", 0) < kept.get("at", 0):
+                return self.reply(409, {"at": kept.get("at", 0)})
+            now = time.time() * 1000
+            plans = [p for p in sent.get("plans", []) if p.get("stop", 0) > now]
+            save("plans.json", {"at": sent.get("at", 0), "plans": plans})
+        log("plans:", len(plans))
+        self.reply(200, {"plans": len(plans)})
+
+    def do_POST(self):
+        if not self.allowed():
+            return self.reply(403, {"error": "key"})
+        r = self.route()
+        if r.startswith("/api/recordings/") and r.endswith("/watched"):
+            rid = r.split("/")[3]
+            with lock:
+                recs = load("recordings.json", [])
+                for x in recs:
+                    if x["id"] == rid:
+                        x["watched"] = True
+                save("recordings.json", recs)
+            return self.reply(200, {"ok": True})
+        self.reply(404, {"error": "no"})
+
+    def do_DELETE(self):
+        if not self.allowed():
+            return self.reply(403, {"error": "key"})
+        r = self.route()
+        if r.startswith("/api/recordings/"):
+            rid = r.split("/")[3]
+            with lock:
+                recs = load("recordings.json", [])
+                gone = [x for x in recs if x["id"] == rid]
+                save("recordings.json", [x for x in recs if x["id"] != rid])
+            for x in gone:
+                try:
+                    os.remove(path("rec/" + x["file"]))
+                except OSError:
+                    pass
+            return self.reply(200, {"deleted": len(gone)})
+        self.reply(404, {"error": "no"})
+
+
+if __name__ == "__main__":
+    log("KueTV cloud recorder", VERSION, "on port", PORT, "free", round(free_gb(), 1), "GB")
+    threading.Thread(target=scheduler, daemon=True).start()
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

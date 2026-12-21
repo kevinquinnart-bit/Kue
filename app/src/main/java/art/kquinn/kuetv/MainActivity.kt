@@ -419,6 +419,26 @@ private fun App() {
         if (SpareKeys.asked != null) { playing = null; multi = null }
     }
     LaunchedEffect(HomePresses.count) { if (HomePresses.count > 0) multi = null }
+    // What is set to record in the cloud goes to the cloud recorder whenever it changes, and every half hour: each with
+    // its channel's free versions first, so the provider's one connection stays free for watching (Kevin, 21 December 2026).
+    LaunchedEffect(TimedStore.changes, CloudRecorder.changes, library) {
+        if (!CloudRecorder.isSet(context)) return@LaunchedEffect
+        delay(2_000)
+        while (true) {
+            val plans = TimedStore.all(context).filter { it.where == RecordOn.CLOUD && !it.whole }
+            val groups = library?.groups.orEmpty()
+            val addresses: (Timed) -> List<String> = { plan ->
+                val group = groups.firstOrNull { g -> g.versions.any { it.channel.url == plan.url } }
+                if (group == null) listOf(plan.url)
+                else (group.versions.filter { it.free } + group.versions.filter { !it.free && !it.other } + group.versions.filter { it.other })
+                    .map { it.channel.url }.filter { it.isNotBlank() }.distinct().ifEmpty { listOf(plan.url) }
+            }
+            val sent = withContext(Dispatchers.IO) { runCatching { CloudRecorder.sendPlans(context, TimedStore.changedAt(context), plans, addresses) } }
+            Report.note("Cloud recorder", sent.exceptionOrNull()?.let { "couldn't send the plans: " + it.message }
+                ?: sent.getOrNull()?.let { "has " + it + " to record" } ?: "has a newer list from the other device")
+            delay(30 * 60_000L)
+        }
+    }
     // A video the phone sent to play here.
     LaunchedEffect(TvRemote.videoAsked) {
         val v = TvRemote.videoAsked ?: return@LaunchedEffect
@@ -557,6 +577,7 @@ private fun App() {
                 // with no device named goes where the setting says (the TV unless changed).
                 "recordPlans" to TimedStore.all(context).filter { !it.whole }.map { if (it.where.isEmpty()) it.copy(where = RecordOn.newWhere) else it }
                     .sortedBy { it.id }.joinToString("\n") { it.toJson() },
+                "cloud" to CloudRecorder.address(context) + "\u0002" + CloudRecorder.key(context),
                 "recordSeries" to SeriesLinks.all(context).map { if (it.where.isEmpty()) it.copy(where = RecordOn.newWhere) else it }
                     .let { list -> SeriesLinks.lines(list) },
             )
@@ -596,6 +617,7 @@ private fun App() {
                 "renames" -> Renames.import(context, body)
                 "recordPlans" -> TimedStore.replaceAll(context, lines.mapNotNull { Timed.fromJson(it) })
                 "recordSeries" -> SeriesLinks.import(context, body)
+                "cloud" -> body.split('\u0002').takeIf { it.size == 2 }?.let { CloudRecorder.set(context, it[0], it[1]) }
             }
         }
     LaunchedEffect(Screen.visible, pairKey) {
@@ -3173,6 +3195,12 @@ private fun MainScreen(
                                     }, look = Look.OTHER,
                                     below = "What you set to record here, and series set to record. With the phone and TV paired, they pass it on to each other when both have KueTV open on the same Wi-Fi · OK to change",
                                 )
+                                // The cloud recorder's link, pasted once (on the phone); kept in step with the TV.
+                                var cloudLink by remember(CloudRecorder.changes) { mutableStateOf(CloudRecorder.link(context)) }
+                                Field("Cloud recorder link", cloudLink, onDone = {
+                                    if (CloudRecorder.setLink(context, cloudLink)) kueToast(context, if (cloudLink.isBlank()) "Cloud recorder taken off." else "Cloud recorder set. Choose Record on: the cloud recorder to use it.")
+                                    else kueToast(context, "That isn't a cloud recorder link. It looks like http://1.2.3.4:8090/?key=…")
+                                }) { cloudLink = it }
                             }
                             fold("Free TV guides") {
                                 val guidesNow = FreeGuides.changes
@@ -5539,6 +5567,14 @@ private fun Pane.RecordingsPane(
     // time the row is chosen.
     var allowed by remember { mutableStateOf(DeviceVideos.allowed(context)) }
     var showDevice by remember { mutableStateOf(false) }
+    // The cloud recorder's recordings and what it is recording now, asked for each time Recordings is shown.
+    var cloudAsk by remember { mutableIntStateOf(0) }
+    val cloud by produceState<Result<Pair<List<CloudRecorder.Recording>, CloudRecorder.Status>>?>(null, CloudRecorder.changes, Resumes.count, changes, cloudAsk) {
+        value = if (!CloudRecorder.isSet(context)) null
+        else withContext(Dispatchers.IO) { runCatching { CloudRecorder.recordings(context) to CloudRecorder.status(context) } }
+    }
+    var cloudMenu by remember { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
+    cloudMenu?.let { (t, o) -> OptionsBox(t, o) { cloudMenu = null } }
     var showNet by remember { mutableStateOf(false) }
     var videoMenu by remember { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
     videoMenu?.let { (t, o) -> OptionsBox(t, o) { videoMenu = null } }
@@ -5645,6 +5681,45 @@ private fun Pane.RecordingsPane(
                     }, below = "OK to see its folders")
                 }
             }
+            // Recorded in the cloud: played straight from the cloud recorder, here or away.
+            val c = cloud
+            if (!deleting && c != null) {
+                item(key = "cloud:h") { Box(Modifier.padding(top = 14.dp)) { Heading("In the cloud") } }
+                val got = c.getOrNull()
+                if (got == null) item(key = "cloud:fail") {
+                    FocusRow("The cloud recorder didn't answer", { cloudAsk++ }, look = Look.OTHER, below = (c.exceptionOrNull()?.message ?: "") + " · OK to ask again")
+                } else {
+                    val (recs, status) = got
+                    items(status.recording, key = { "cloud:now:" + it.id }) { n ->
+                        FocusRow(n.title, { onPlay(listOf(Playable(n.title, CloudRecorder.videoUrl(context, n.id))), 0, false, "cloud:" + n.id) },
+                            chosen = true, below = "● Recording in the cloud now · until " + endText.format(java.util.Date(n.untilMs)) + " · " + n.channel + " · OK to watch so far")
+                    }
+                    if (recs.isEmpty() && status.recording.isEmpty()) item(key = "cloud:none") {
+                        Note("Nothing recorded in the cloud yet. " + status.plans + " set to record · " + status.freeGb + " GB free")
+                    }
+                    itemsIndexed(recs, key = { _, r -> "cloud:" + r.id }) { i, r ->
+                        val play = {
+                            scope.launch { withContext(Dispatchers.IO) { CloudRecorder.watched(context, r.id) } }
+                            onPlay(recs.map { Playable(it.title, CloudRecorder.videoUrl(context, it.id)) }, i, false, "cloud:" + r.id)
+                        }
+                        val remove = {
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { CloudRecorder.delete(context, r.id) }
+                                tell(if (ok) "Deleted from the cloud: " + r.title else "The cloud recorder didn't delete it. Try again.")
+                                cloudAsk++
+                            }
+                            Unit
+                        }
+                        FocusRow(
+                            (if (r.watched) "" else "● ") + r.title, play,
+                            onHold = { cloudMenu = r.title to listOf("Play" to play, "Delete from the cloud" to remove) },
+                            below = "In the cloud · " + whenText.format(java.util.Date(r.startMs)) + " · " + r.channel +
+                                (if (r.bytes > 0) String.format(java.util.Locale.UK, " · %.1f GB", r.bytes / 1e9) else "") + (if (phone) " · press and hold to delete" else " · hold OK to delete"),
+                        )
+                    }
+                    if (status.failed.isNotEmpty()) item(key = "cloud:failed") { Note("Couldn't record: " + status.failed.takeLast(3).joinToString(", ")) }
+                }
+            }
             if (here.isNotEmpty() || saved.isNotEmpty() || toCome.isNotEmpty() || links.isNotEmpty()) item(key = "deleting") {
                 FocusRow(if (deleting) "Finish deleting" else "Delete recordings", { deleting = !deleting }, look = Look.OTHER)
             }
@@ -5686,7 +5761,7 @@ private fun Pane.RecordingsPane(
             itemsIndexed(toCome, key = { _, t -> "timed:" + t.id }) { _, plan ->
                 val going = if (plan.whole) plan.id == TimedService.wholeNow else plan.id in TimedService.running
                 ProgrammeRow(
-                    whenText = if (plan.whole) (if (going) "Downloading now" else "Waiting to download") + (if (plan.title.isBlank()) "" else " · " + plan.channel) else (if (going) "Recording now · until " + endText.format(java.util.Date(plan.stopMs)) else "Will record · " + whenText.format(java.util.Date(plan.startMs)) + " to " + endText.format(java.util.Date(plan.stopMs))) + " · " + plan.channel,
+                    whenText = if (plan.whole) (if (going) "Downloading now" else "Waiting to download") + (if (plan.title.isBlank()) "" else " · " + plan.channel) else (if (going) "Recording now · until " + endText.format(java.util.Date(plan.stopMs)) else "Will record" + (if (RecordOn.forHere(context, plan.where)) "" else " " + RecordOn.words(plan.where)) + " · " + whenText.format(java.util.Date(plan.startMs)) + " to " + endText.format(java.util.Date(plan.stopMs))) + " · " + plan.channel,
                     title = plan.title.ifBlank { plan.channel },
                     description = "",
                     onClick = {

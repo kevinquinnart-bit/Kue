@@ -51,3 +51,27 @@ class NetworkVideosTest {
         assertFalse(TvRemote.onThisWifi("file:///sdcard/v.mkv"))
     }
 }
+
+/** The cloud recorder: its link, and what it answers (Kevin, 21 December 2026). */
+class CloudRecorderTest {
+    @Test fun linkRead() {
+        assertEquals("http://152.67.1.2:8090" to "abcdef0123456789abcd", CloudRecorder.parse("Your recorder: http://152.67.1.2:8090/?key=abcdef0123456789abcd"))
+        assertNull(CloudRecorder.parse("http://152.67.1.2:8090/?key=short"))
+        assertNull(CloudRecorder.parse("no link here"))
+    }
+
+    @Test fun answersRead() {
+        val recs = CloudRecorder.readRecordings("""[{"id":"42-1797865078","file":"42-1797865078.ts","title":"A Place in the Sun","channel":"4 Seven","start":1797865078721,"stop":1797868678721,"bytes":2400000000,"watched":false}]""")
+        assertEquals("A Place in the Sun", recs[0].title)
+        val st = CloudRecorder.readStatus("""{"version":1,"free_gb":140.2,"plans":3,"at":5,"recording":[{"title":"A Place in the Sun","channel":"4 Seven","start":1797865078721,"until":1797868678721,"source":0,"id":"42"}],"failed":[{"title":"Countdown"}]}""")
+        assertEquals("42-1797865078", st.recording[0].id)
+        assertEquals(listOf("Countdown"), st.failed)
+        assertEquals(3, st.plans)
+    }
+
+    @Test fun cloudPlansRecordOnNoDevice() {
+        assertFalse(RecordOn.meantFor(RecordOn.CLOUD, "tv"))
+        assertFalse(RecordOn.meantFor(RecordOn.CLOUD, "phone"))
+        assertEquals("cloud", RecordOn.resolve(RecordOn.CLOUD, "tv"))
+    }
+}

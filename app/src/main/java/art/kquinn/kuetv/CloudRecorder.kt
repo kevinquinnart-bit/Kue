@@ -1,0 +1,135 @@
+package art.kquinn.kuetv
+
+// v1 (21 December 2026, Kevin: record on a free Oracle server in London, keep the recordings there and play them
+// from it). The server side is cloud-recorder/recorder.py in this repository.
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
+
+/**
+ * KueTV's recorder in the cloud: a small server of Kevin's that records what is set to record "in the cloud", so
+ * neither the TV nor the phone has to be on, keeps the recordings and plays them to KueTV anywhere. Reached by its
+ * address and a secret key, given once as one link ("http://1.2.3.4:8090/?key=…") and kept in step between devices.
+ */
+object CloudRecorder {
+    private val http by lazy { Provider.http.newBuilder().callTimeout(20, TimeUnit.SECONDS).build() }
+
+    var changes by mutableIntStateOf(0)
+        private set
+
+    class Recording(val id: String, val title: String, val channel: String, val startMs: Long, val stopMs: Long, val bytes: Long, val watched: Boolean)
+    class Now(val id: String, val title: String, val channel: String, val untilMs: Long)
+    class Status(val freeGb: Double, val plans: Int, val recording: List<Now>, val failed: List<String>)
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("cloud", Context.MODE_PRIVATE)
+    fun address(context: Context): String = prefs(context).getString("address", "").orEmpty()
+    fun key(context: Context): String = prefs(context).getString("key", "").orEmpty()
+    fun isSet(context: Context): Boolean = address(context).isNotEmpty() && key(context).isNotEmpty()
+
+    /** The link as given, for the settings: empty when not set. */
+    fun link(context: Context): String = if (isSet(context)) address(context) + "/?key=" + key(context) else ""
+
+    /** Keeps the recorder's link; empty takes it away. False when it isn't a recorder link. */
+    fun setLink(context: Context, text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty()) { set(context, "", ""); return true }
+        val parsed = parse(t) ?: return false
+        set(context, parsed.first, parsed.second)
+        return true
+    }
+
+    fun set(context: Context, address: String, key: String) {
+        prefs(context).edit().putString("address", address).putString("key", key).apply()
+        changes++
+    }
+
+    /** "http://1.2.3.4:8090/?key=abc" (words around it are fine) as (address, key); null when it isn't one. */
+    internal fun parse(text: String): Pair<String, String>? {
+        val link = Regex("https?://\\S+").find(text)?.value ?: return null
+        val uri = runCatching { java.net.URI(link) }.getOrNull() ?: return null
+        val host = uri.host ?: return null
+        val key = uri.rawQuery.orEmpty().split('&').firstOrNull { it.startsWith("key=") }?.removePrefix("key=")?.takeIf { it.length >= 16 } ?: return null
+        val port = if (uri.port > 0) ":" + uri.port else ""
+        return (uri.scheme + "://" + host + port) to key
+    }
+
+    /** Where a recording plays from. */
+    fun videoUrl(context: Context, id: String): String = address(context) + "/v/" + id + ".ts?key=" + key(context)
+
+    private fun request(context: Context, path: String) = Request.Builder().url(address(context) + path).header("X-Key", key(context))
+
+    private fun call(r: Request): Pair<Int, String> = http.newCall(r).execute().use { it.code to it.body.string() }
+
+    /**
+     * Sends the plans set to record in the cloud: each with its addresses, the free version of the channel first so
+     * the provider's one connection is left for watching. [at]: when the list was last changed on this device; the
+     * recorder turns away a list older than the one it has. Returns how many it keeps, or null when it turned it away.
+     * Off the screen's thread.
+     */
+    fun sendPlans(context: Context, at: Long, plans: List<Timed>, addresses: (Timed) -> List<String>): Int? {
+        val list = JsonArray()
+        plans.forEach { p ->
+            list.add(JsonObject().apply {
+                addProperty("id", p.id); addProperty("title", p.title); addProperty("channel", p.channel)
+                addProperty("start", p.startMs); addProperty("stop", p.stopMs); addProperty("ua", Provider.USER_AGENT)
+                add("urls", JsonArray().also { a -> addresses(p).forEach { a.add(it) } })
+            })
+        }
+        val body = JsonObject().apply { addProperty("at", at); add("plans", list) }.toString()
+        val (code, text) = call(request(context, "/api/plans").put(body.toRequestBody("application/json".toMediaType())).build())
+        return when (code) {
+            200 -> runCatching { JsonParser.parseString(text).asJsonObject.get("plans").asInt }.getOrDefault(plans.size)
+            409 -> null
+            else -> throw java.io.IOException("the recorder answered $code")
+        }
+    }
+
+    fun recordings(context: Context): List<Recording> {
+        val (code, text) = call(request(context, "/api/recordings").build())
+        if (code != 200) throw java.io.IOException("the recorder answered $code")
+        return readRecordings(text)
+    }
+
+    internal fun readRecordings(text: String): List<Recording> = JsonParser.parseString(text).asJsonArray.mapNotNull { e ->
+        runCatching {
+            val o = e.asJsonObject
+            Recording(o.get("id").asString, o.get("title").asString, o.get("channel")?.asString.orEmpty(), o.get("start").asLong,
+                o.get("stop").asLong, o.get("bytes")?.asLong ?: 0, o.get("watched")?.asBoolean ?: false)
+        }.getOrNull()
+    }
+
+    fun status(context: Context): Status {
+        val (code, text) = call(request(context, "/api/status").build())
+        if (code != 200) throw java.io.IOException("the recorder answered $code")
+        return readStatus(text)
+    }
+
+    internal fun readStatus(text: String): Status {
+        val o = JsonParser.parseString(text).asJsonObject
+        val now = o.getAsJsonArray("recording")?.mapNotNull { e ->
+            runCatching {
+                val r = e.asJsonObject
+                val start = r.get("start")?.asLong ?: 0
+                Now(r.get("id").asString + "-" + start / 1000, r.get("title").asString, r.get("channel")?.asString.orEmpty(), r.get("until").asLong)
+            }.getOrNull()
+        }.orEmpty()
+        val failed = o.getAsJsonArray("failed")?.mapNotNull { runCatching { it.asJsonObject.get("title").asString }.getOrNull() }.orEmpty()
+        return Status(o.get("free_gb")?.asDouble ?: 0.0, o.get("plans")?.asInt ?: 0, now, failed)
+    }
+
+    fun watched(context: Context, id: String) {
+        runCatching { call(request(context, "/api/recordings/$id/watched").post(ByteArray(0).toRequestBody()).build()) }
+    }
+
+    fun delete(context: Context, id: String): Boolean =
+        runCatching { call(request(context, "/api/recordings/$id").delete().build()).first == 200 }.getOrDefault(false)
+}

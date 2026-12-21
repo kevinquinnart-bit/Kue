@@ -73,9 +73,12 @@ object TimedStore {
         Timed.stillToCome(prefs(context).getString("list", "").orEmpty().split('\n').filter { it.isNotBlank() }.mapNotNull { Timed.fromJson(it) }, System.currentTimeMillis())
 
     private fun save(context: Context, list: List<Timed>) {
-        prefs(context).edit().putString("list", list.joinToString("\n") { it.toJson() }).apply()
+        prefs(context).edit().putString("list", list.joinToString("\n") { it.toJson() }).putLong("at", System.currentTimeMillis()).apply()
         changes++
     }
+
+    /** When the list was last changed on this device, for the cloud recorder. */
+    fun changedAt(context: Context): Long = prefs(context).getLong("at", 0)
 
     fun add(context: Context, timed: Timed) {
         save(context, all(context).filter { it.id != timed.id } + timed)
@@ -143,7 +146,9 @@ object RecordOn {
     const val BOTH = "both"
     /** The choice "this device": the TV on a TV, the phone on a phone. */
     const val HERE = "here"
-    val choices = listOf(TV, HERE, BOTH)
+    /** The cloud recorder (Kevin, 21 December 2026): neither device records; [CloudRecorder] does. */
+    const val CLOUD = "cloud"
+    val choices = listOf(TV, HERE, BOTH, CLOUD)
 
     /** Where a plan made now on this device records; set when the app opens and when changed. */
     @Volatile var newWhere: String = TV
@@ -158,7 +163,7 @@ object RecordOn {
         Choices.touch()
     }
 
-    internal fun resolve(choice: String, kind: String): String = when (choice) { HERE -> kind; BOTH -> BOTH; else -> TV }
+    internal fun resolve(choice: String, kind: String): String = when (choice) { HERE -> kind; BOTH -> BOTH; CLOUD -> CLOUD; else -> TV }
 
     /**
      * Whether this device records a plan meant for [where]. One set before devices were named (none given) goes where
@@ -168,12 +173,13 @@ object RecordOn {
     internal fun meantFor(where: String, kind: String): Boolean = where.isEmpty() || where == BOTH || where == kind
 
     /** Where a plan records, in words: "on the TV", "on the phone", "on the TV and the phone". */
-    fun words(where: String): String = when (where) { PHONE -> "on the phone"; BOTH -> "on the TV and the phone"; TV -> "on the TV"; else -> "here" }
+    fun words(where: String): String = when (where) { PHONE -> "on the phone"; BOTH -> "on the TV and the phone"; TV -> "on the TV"; CLOUD -> "in the cloud"; else -> "here" }
 
     /** The setting, in words, on this device. */
     fun choiceWords(choice: String, kind: String): String = when (choice) {
         HERE -> if (kind == TV) "this TV" else "this phone"
         BOTH -> "the TV and the phone"
+        CLOUD -> "the cloud recorder"
         else -> "the TV"
     }
 }
