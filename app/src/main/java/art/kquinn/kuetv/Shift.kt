@@ -62,6 +62,12 @@ class ShiftBuffer(
     @Volatile var onJoined: (() -> Unit)? = null
     @Volatile var onBytes: ((ByteArray, Int, Int) -> Unit)? = null
 
+    /** Told what happened to the connection, for the report. */
+    @Volatile var onNote: ((String) -> Unit)? = null
+
+    // Leaves out what the provider sends again after a drop, so nothing plays twice.
+    private val rejoin = TsRejoin()
+
     private val lock = Object()
 
     // Where the copy had got to, and when: [offset, time] pairs, one every half second or so.
@@ -82,20 +88,29 @@ class ShiftBuffer(
 
     private fun run() {
         val buffer = ByteArray(64 * 1024)
+        var joins = 0
         while (!closed) {
             try {
                 open().use { input ->
                     failingSince = 0
+                    if (joins++ > 0) rejoin.rejoin()
                     onJoined?.invoke()
+                    var told = joins == 1
                     while (!closed) {
                         val count = input.read(buffer)
                         if (count < 0) break
-                        if (count > 0) take(buffer, count)
+                        if (count > 0) rejoin.feed(buffer, count) { b, o, l -> take(b, o, l) }
+                        if (!told && rejoin.leftOutBytes > 0 && head > 0) {
+                            told = true
+                            onNote?.invoke("joined again; left out what the provider sent again so it doesn't play twice")
+                        }
                     }
                 }
+                if (!closed) onNote?.invoke("the provider ended the connection; joining again")
             } catch (e: IOException) {
                 if (failingSince == 0L) failingSince = clock()
                 lastProblem = e.message.orEmpty()
+                if (!closed) onNote?.invoke("the connection dropped (" + lastProblem.ifEmpty { e.javaClass.simpleName } + "); joining again")
             }
             // The stream ended or dropped: join again after a moment.
             if (!closed) runCatching { Thread.sleep(1_500) }
@@ -103,8 +118,11 @@ class ShiftBuffer(
     }
 
     /** Adds what has arrived to the copy. Public for the tests; the fetching thread is the only other caller. */
-    fun take(bytes: ByteArray, length: Int) {
-        var from = 0
+    fun take(bytes: ByteArray, length: Int) = take(bytes, 0, length)
+
+    fun take(bytes: ByteArray, start: Int, count: Int) {
+        val length = start + count
+        var from = start
         while (from < length) {
             val index = head / pieceBytes
             val room = (pieceBytes - head % pieceBytes).toInt()
@@ -121,7 +139,7 @@ class ShiftBuffer(
             }
             from += count
         }
-        onBytes?.invoke(bytes, 0, length)
+        onBytes?.invoke(bytes, start, count)
         mark()
         trim()
     }
@@ -268,6 +286,7 @@ class ShiftBuffer(
                 folder = folder(context),
                 capBytes = cap,
             )
+            buffer.onNote = { Report.note("Pause and rewind", it) }
             sessions[buffer.id] = buffer
             buffer.start()
             return buffer
