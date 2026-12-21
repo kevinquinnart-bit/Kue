@@ -2185,7 +2185,6 @@ private fun MainScreen(
     onAddOns: () -> Unit,
     onSendSetUp: () -> Unit,
     onTakeSetUp: () -> Unit,
-    onPairOnly: () -> Unit = {},
     onReport: () -> Unit,
     onCategories: () -> Unit,
     onAbout: () -> Unit,
@@ -2194,6 +2193,7 @@ private fun MainScreen(
     onAccount: (AddOnAccount) -> Unit,
     onAddLink: () -> Unit,
     extras: SettingsExtras = SettingsExtras(),
+    onPairOnly: () -> Unit = {},
 ) {
     val context = LocalContext.current
     // The category in each section, kept for the next time the app opens.
