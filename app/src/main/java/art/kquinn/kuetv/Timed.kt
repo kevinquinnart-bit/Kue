@@ -148,8 +148,8 @@ object RecordOn {
     const val HERE = "here"
     /** The cloud recorder (Kevin, 21 December 2026): neither device records; [CloudRecorder] does. */
     const val CLOUD = "cloud"
-    /** The four chips in Settings › Recording (Kevin, 21 December 2026): TV, Phone, Both, Cloud. */
-    val choices = listOf(TV, PHONE, BOTH, CLOUD)
+    /** The four chips in Settings › Recording (Kevin, 21 December 2026): Cloud first, then TV, Phone, Both. */
+    val choices = listOf(CLOUD, TV, PHONE, BOTH)
 
     /** Where a plan made now on this device records; set when the app opens and when changed. */
     @Volatile var newWhere: String = TV
