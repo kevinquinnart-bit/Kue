@@ -87,7 +87,7 @@ class DiaryTest {
     @Test fun repeatKeepsTheClockTimeOverTheClockChange() {
         val first = ms(2026, 3, 22, 9, 0, london)
         val e = Event("d", "Walk", first, first + 1_800_000L, freq = Freq.WEEKLY)
-        val next = Events.between(listOf(e), first + 1, ms(2026, 4, 1, 0, 0, london), london).first().start
+        val next = Events.between(listOf(e), first + 1_800_001L, ms(2026, 4, 1, 0, 0, london), london).first().start
         assertEquals(ms(2026, 3, 29, 9, 0, london), next)
     }
 
