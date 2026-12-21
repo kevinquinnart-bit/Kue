@@ -66,6 +66,12 @@ object TvRemote {
                 Report.note("TV remote", "asked to search by " + (client.inetAddress?.hostAddress ?: "?"))
                 send(client, "text/plain", search(words))
             }
+            // A video lent by the phone (or found on the network) to play in KueTV's own player (Kevin, 21 December 2026).
+            path.startsWith("/video?") -> {
+                val q = path.substringAfter('?').split('&').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to runCatching { java.net.URLDecoder.decode(it[1], "UTF-8") }.getOrDefault("") } }.toMap()
+                Report.note("TV remote", "asked to play a video by " + (client.inetAddress?.hostAddress ?: "?"))
+                send(client, "text/plain", video(q["u"].orEmpty(), q["n"].orEmpty()))
+            }
             path.startsWith("/sleep") -> {
                 Report.note("TV remote", "asked to sleep by " + (client.inetAddress?.hostAddress ?: "?"))
                 val ok = HomeGuard.sleepTv()
@@ -119,6 +125,27 @@ object TvRemote {
     }
 
     /** Words said on the phone: KueTV comes to the front on Search with them (Kevin, 16 December 2026: voice search). */
+    /** A video for KueTV's player to play, asked for by the phone; taken by the app's screen. */
+    var videoAsked by androidx.compose.runtime.mutableStateOf<Playable?>(null)
+
+    /** Plays [url], a video on this Wi-Fi only (the phone's or a network box's), in KueTV's player. */
+    private fun video(url: String, name: String): String {
+        val context = app ?: return "The TV isn't ready. Open KueTV on the TV once, then try again."
+        if (!onThisWifi(url)) return "That video isn't on this Wi-Fi."
+        android.os.Handler(android.os.Looper.getMainLooper()).post { videoAsked = Playable(name.ifBlank { "Video from the phone" }, url) }
+        runCatching { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+        return "Playing on the TV: " + name.ifBlank { "the video" }
+    }
+
+    /** Whether [url] is a plain web address on a home network (192.168.…, 10.…, 172.16–31.…). */
+    internal fun onThisWifi(url: String): Boolean {
+        val host = runCatching { java.net.URI(url).host }.getOrNull() ?: return false
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return false
+        val p = host.split('.').mapNotNull { it.toIntOrNull() }
+        if (p.size != 4) return false
+        return p[0] == 10 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && p[1] in 16..31)
+    }
+
     private fun search(words: String): String {
         val context = app ?: return "The TV isn't ready. Open KueTV on the TV once, then try again."
         val w = words.trim().take(80)
@@ -130,6 +157,15 @@ object TvRemote {
         Report.note("TV remote", "search for \"" + w + "\"" + if (inFront) " (KueTV in front)" else if (shown) " (KueTV brought to the front)" else " (KueTV couldn't come to the front)")
         return if (inFront || HomeGuard.running != null || android.os.Build.VERSION.SDK_INT < 29) "Searching the TV for \"" + w + "\"."
         else "Sent. If the TV doesn't change, open KueTV on the TV."
+    }
+
+    /** From the phone: a video on this Wi-Fi (a NAS's) for the TV to play in KueTV. The answer is what to tell the viewer. */
+    fun videoFromPhone(context: Context, url: String, name: String): String {
+        val mine = PhoneSetup.localAddress() ?: return "Your phone isn't on Wi-Fi."
+        val tv = findTv(context, mine) ?: return "No TV with KueTV found on this Wi-Fi. Is the TV on, and the phone on the same Wi-Fi?"
+        val answer = SetUpTaker.ask(tv, PORT, "/video?u=" + java.net.URLEncoder.encode(url, "UTF-8") + "&n=" + java.net.URLEncoder.encode(name, "UTF-8"), 3_000)
+            ?: return "The TV didn't answer. Try again."
+        return if (answer.second.startsWith("<!doctype")) "Update KueTV on the TV first." else answer.second.trim()
     }
 
     /** From the phone: words to search for on the TV. The answer is what to tell the viewer. Off the screen's thread. */

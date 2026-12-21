@@ -35,6 +35,8 @@
          Videos only; asked for when that row is first chosen. The older permission, for Android 12 and before, replaces
          the VPN engine's broader one. -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- Finding the media servers on the Wi-Fi (a NAS's), which answer a call to the whole network. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" tools:node="replace" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -175,6 +177,7 @@
         <!-- The torrent engine, in a process of its own: when Android stops it, KueTV carries on with the next stream. -->
         <service android:name=".TorrentService" android:exported="false" android:process=":torrent" />
         <service android:name=".CopyService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".ShareService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".TimedService" android:exported="false" android:foregroundServiceType="dataSync" />
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <!-- Android's installer answering about an update KueTV handed it. -->

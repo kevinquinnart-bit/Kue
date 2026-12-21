@@ -419,6 +419,13 @@ private fun App() {
         if (SpareKeys.asked != null) { playing = null; multi = null }
     }
     LaunchedEffect(HomePresses.count) { if (HomePresses.count > 0) multi = null }
+    // A video the phone sent to play here.
+    LaunchedEffect(TvRemote.videoAsked) {
+        val v = TvRemote.videoAsked ?: return@LaunchedEffect
+        TvRemote.videoAsked = null
+        multi = null
+        playing = Playing(listOf(v), 0, false)
+    }
     // What the browsing screen was showing, kept while the player covers it, so closing the player
     // comes back to the same list, at the same place, on the row or poster that was playing.
     val browse = remember(account, reload) { BrowseState(saved = Place.read(context)) }
@@ -5531,6 +5538,32 @@ private fun Pane.RecordingsPane(
     // Videos other apps put on this device, playable here (Kevin, 21 December 2026). KueTV asks to see them the first
     // time the row is chosen.
     var allowed by remember { mutableStateOf(DeviceVideos.allowed(context)) }
+    var videoMenu by remember { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
+    videoMenu?.let { (t, o) -> OptionsBox(t, o) { videoMenu = null } }
+    // Media servers on the Wi-Fi (a NAS's): found when asked, browsed on a sheet that remembers where it was.
+    var servers by remember { mutableStateOf<List<Dlna.Server>?>(null) }
+    var looking by remember { mutableStateOf(false) }
+    var netServer by remember { mutableStateOf<Dlna.Server?>(null) }
+    var netOpen by remember { mutableStateOf(false) }
+    val netStack = remember { mutableStateListOf<Pair<String, String>>() }
+    val lookForServers: () -> Unit = {
+        if (!looking) {
+            looking = true
+            scope.launch {
+                servers = withContext(Dispatchers.IO) { runCatching { Dlna.find(context) }.getOrDefault(emptyList()) }
+                looking = false
+            }
+        }
+    }
+    val server = netServer
+    if (netOpen && server != null) NetworkSheet(
+        server, netStack,
+        onPlay = { videos, i ->
+            netOpen = false
+            onPlay(videos.map { Playable(it.title, it.url) }, i, false, "net:" + videos[i].id)
+        },
+        onToTv = { v -> scope.launch { tell(withContext(Dispatchers.IO) { TvRemote.videoFromPhone(context, v.url, v.title) }) } },
+    ) { netOpen = false }
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
         allowed = ok
         if (!ok) tell("KueTV wasn't allowed to see the videos. It can be allowed in the TV's settings, under Apps › KueTV › Permissions.")
@@ -5658,14 +5691,43 @@ private fun Pane.RecordingsPane(
             // Videos on this device, from other apps: after the recordings, newest first.
             if (!deleting) {
                 item(key = "device:h") { Box(Modifier.padding(top = 14.dp)) { Heading("Videos on this device") } }
+                if (PhoneShare.sharing.isNotEmpty()) item(key = "device:lending") {
+                    FocusRow("Stop lending to the TV", { PhoneShare.stop(context) }, look = Look.OTHER, below = "The TV is playing " + PhoneShare.sharing + " from this phone")
+                }
+                // A NAS or other media server on the Wi-Fi.
+                item(key = "net:h") { Box(Modifier.padding(top = 14.dp)) { Heading("On your network") } }
+                val found = servers
+                item(key = "net:look") {
+                    FocusRow(
+                        if (looking) "Looking for media servers…" else if (found == null) "Look for media servers" else "Look again", lookForServers, look = Look.OTHER,
+                        below = "A NAS or computer sharing its videos (its media server or DLNA switched on)",
+                    )
+                }
+                if (found != null && found.isEmpty() && !looking) item(key = "net:none") {
+                    Note("No media server found. On the NAS, switch on its media server (Synology: Media Server; others: DLNA or UPnP), on the same Wi-Fi.")
+                }
+                items(found.orEmpty(), key = { "net:" + it.control }) { sv ->
+                    FocusRow(sv.name, {
+                        if (netServer?.control != sv.control) { netStack.clear(); netStack.add("0" to sv.name) }
+                        netServer = sv
+                        netOpen = true
+                    }, below = "OK to see its folders")
+                }
                 if (!allowed) item(key = "device:ask") {
                     FocusRow("See the videos on this device", { ask.launch(DeviceVideos.permission) }, look = Look.OTHER,
                         below = "Films and episodes downloaded by other apps, or copied on. KueTV asks first.")
                 } else if (onDevice.isEmpty()) item(key = "device:none") { Note("No videos on this device.") }
                 else itemsIndexed(onDevice, key = { _, v -> "device:" + v.id }) { i, v ->
+                    val playHere = { onPlay(onDevice.map { Playable(DeviceVideos.title(it.name), it.uri) }, i, false, "device:" + v.id) }
                     FocusRow(
                         DeviceVideos.title(v.name),
-                        { onPlay(onDevice.map { Playable(DeviceVideos.title(it.name), it.uri) }, i, false, "device:" + v.id) },
+                        // On a phone: here, or on the TV (the phone lends the file over the Wi-Fi).
+                        {
+                            if (!phone) playHere() else videoMenu = DeviceVideos.title(v.name) to listOf(
+                                "Play on this phone" to playHere,
+                                "Play on the TV" to { scope.launch { tell(withContext(Dispatchers.IO) { PhoneShare.playOnTv(context, v.uri, DeviceVideos.title(v.name)) }) } },
+                            )
+                        },
                         below = listOf(
                             if (v.minutes > 0) "${v.minutes} min" else "",
                             if (v.bytes > 0) String.format(java.util.Locale.UK, "%.1f GB", v.bytes / 1e9) else "",
@@ -9911,6 +9973,61 @@ private fun CastSheet(title: String, people: AddOns.People, onPerson: (Credits.P
                 leading = { PersonPhoto(p?.photo.orEmpty()) },
                 below = role + (p?.about?.takeIf { it.isNotBlank() }?.let { " · " + it.replaceFirstChar { c -> c.uppercase() } } ?: ""),
             )
+        }
+    }
+}
+
+/**
+ * A media server's folders, one at a time: OK on a folder opens it, Back goes up one, and from the top closes. OK on a
+ * video plays it here; on a phone it can go to the TV instead, played there straight from the server.
+ */
+@Composable
+private fun NetworkSheet(
+    server: Dlna.Server,
+    stack: androidx.compose.runtime.snapshots.SnapshotStateList<Pair<String, String>>,
+    onPlay: (List<Dlna.Entry>, Int) -> Unit,
+    onToTv: (Dlna.Entry) -> Unit,
+    onClose: () -> Unit,
+) {
+    val phone = LocalPhone.current
+    if (stack.isEmpty()) stack.add("0" to server.name)
+    val here = stack.last()
+    val got by produceState<Result<List<Dlna.Entry>>?>(null, server.control, here.first) {
+        value = null
+        value = withContext(Dispatchers.IO) { runCatching { Dlna.browse(server, here.first) } }
+    }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(got) { if (got != null) { withFrameNanos { }; withFrameNanos { }; runCatching { first.requestFocus() } } }
+    var choose by remember { mutableStateOf<Dlna.Entry?>(null) }
+    val entries = got?.getOrNull().orEmpty()
+    val videos = entries.filter { !it.folder }
+    choose?.let { v ->
+        OptionsBox(v.title, listOf("Play on this phone" to { onPlay(videos, videos.indexOf(v).coerceAtLeast(0)) }, "Play on the TV" to { onToTv(v) })) { choose = null }
+    }
+    Sheet({ if (stack.size > 1) stack.removeAt(stack.size - 1) else onClose() }, header = {
+        Text(here.second, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (stack.size > 1) server.name + " · Back goes up a folder" else server.name, color = Soft, fontSize = 15.sp, maxLines = 1)
+    }) {
+        val now = got
+        when {
+            now == null -> item(key = "wait") { Note("Asking " + server.name + "…") }
+            now.isFailure -> item(key = "fail") { Note(server.name + " didn't answer: " + (now.exceptionOrNull()?.message ?: "try again")) }
+            entries.isEmpty() -> item(key = "empty") { Note("Nothing here to play.") }
+            else -> itemsIndexed(entries, key = { _, e -> (if (e.folder) "f:" else "v:") + e.id }) { i, e ->
+                FocusRow(
+                    (if (e.folder) "▸ " else "") + e.title,
+                    {
+                        if (e.folder) stack.add(e.id to e.title)
+                        else if (phone) choose = e
+                        else onPlay(videos, videos.indexOf(e))
+                    },
+                    if (i == 0) Modifier.focusRequester(first) else Modifier,
+                    below = if (e.folder) "Folder" else listOf(
+                        if (e.minutes > 0) "${e.minutes} min" else "",
+                        if (e.bytes > 0) String.format(java.util.Locale.UK, "%.1f GB", e.bytes / 1e9) else "",
+                    ).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Video" },
+                )
+            }
         }
     }
 }
