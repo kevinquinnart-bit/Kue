@@ -5538,6 +5538,8 @@ private fun Pane.RecordingsPane(
     // Videos other apps put on this device, playable here (Kevin, 21 December 2026). KueTV asks to see them the first
     // time the row is chosen.
     var allowed by remember { mutableStateOf(DeviceVideos.allowed(context)) }
+    var showDevice by remember { mutableStateOf(false) }
+    var showNet by remember { mutableStateOf(false) }
     var videoMenu by remember { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
     videoMenu?.let { (t, o) -> OptionsBox(t, o) { videoMenu = null } }
     // Media servers on the Wi-Fi (a NAS's): found when asked, browsed on a sheet that remembers where it was.
@@ -5586,6 +5588,63 @@ private fun Pane.RecordingsPane(
         }
         if (deleting) Note((if (phone) "Tap a recording to delete it." else "OK on a recording deletes it.") + " Ones in Google Drive are deleted for good, so the space is freed straight away.")
         LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
+            // Videos on this device and on the network, at the top where they are seen, each opened when chosen (Kevin,
+            // 21 December 2026: at the bottom, under every planned recording, they couldn't be found).
+            if (!deleting) {
+                item(key = "device:h") {
+                    FocusRow((if (showDevice) "▾ " else "▸ ") + "Videos on this device", { showDevice = !showDevice }, look = Look.OTHER,
+                        below = if (showDevice) "OK to fold away" else "Films and episodes other apps downloaded, or copied on")
+                }
+                if (PhoneShare.sharing.isNotEmpty()) item(key = "device:lending") {
+                    FocusRow("Stop lending to the TV", { PhoneShare.stop(context) }, look = Look.OTHER, below = "The TV is playing " + PhoneShare.sharing + " from this phone")
+                }
+                if (showDevice) {
+                if (!allowed) item(key = "device:ask") {
+                    FocusRow("See the videos on this device", { ask.launch(DeviceVideos.permission) }, look = Look.OTHER,
+                        below = "Films and episodes downloaded by other apps, or copied on. KueTV asks first.")
+                } else if (onDevice.isEmpty()) item(key = "device:none") { Note("No videos on this device.") }
+                else itemsIndexed(onDevice, key = { _, v -> "device:" + v.id }) { i, v ->
+                    val playHere = { onPlay(onDevice.map { Playable(DeviceVideos.title(it.name), it.uri) }, i, false, "device:" + v.id) }
+                    FocusRow(
+                        DeviceVideos.title(v.name),
+                        // On a phone: here, or on the TV (the phone lends the file over the Wi-Fi).
+                        {
+                            if (!phone) playHere() else videoMenu = DeviceVideos.title(v.name) to listOf(
+                                "Play on this phone" to playHere,
+                                "Play on the TV" to { scope.launch { tell(withContext(Dispatchers.IO) { PhoneShare.playOnTv(context, v.uri, DeviceVideos.title(v.name)) }) } },
+                            )
+                        },
+                        below = listOf(
+                            if (v.minutes > 0) "${v.minutes} min" else "",
+                            if (v.bytes > 0) String.format(java.util.Locale.UK, "%.1f GB", v.bytes / 1e9) else "",
+                            v.folder,
+                        ).filter { it.isNotBlank() }.joinToString(" · "),
+                    )
+                }
+                }
+                // A NAS or other media server on the Wi-Fi.
+                item(key = "net:h") {
+                    FocusRow((if (showNet) "▾ " else "▸ ") + "On your network (NAS)", { showNet = !showNet; if (!showNet) Unit else if (servers == null) lookForServers() }, look = Look.OTHER,
+                        below = if (showNet) "OK to fold away" else "Videos on a NAS or computer on the Wi-Fi")
+                }
+                val found = servers
+                if (showNet) item(key = "net:look") {
+                    FocusRow(
+                        if (looking) "Looking for media servers…" else if (found == null) "Look for media servers" else "Look again", lookForServers, look = Look.OTHER,
+                        below = "A NAS or computer sharing its videos (its media server or DLNA switched on)",
+                    )
+                }
+                if (showNet && found != null && found.isEmpty() && !looking) item(key = "net:none") {
+                    Note("No media server found. On the NAS, switch on its media server (Synology: Media Server; others: DLNA or UPnP), on the same Wi-Fi.")
+                }
+                items(if (showNet) found.orEmpty() else emptyList(), key = { "net:" + it.control }) { sv ->
+                    FocusRow(sv.name, {
+                        if (netServer?.control != sv.control) { netStack.clear(); netStack.add("0" to sv.name) }
+                        netServer = sv
+                        netOpen = true
+                    }, below = "OK to see its folders")
+                }
+            }
             if (here.isNotEmpty() || saved.isNotEmpty() || toCome.isNotEmpty() || links.isNotEmpty()) item(key = "deleting") {
                 FocusRow(if (deleting) "Finish deleting" else "Delete recordings", { deleting = !deleting }, look = Look.OTHER)
             }
@@ -5687,54 +5746,6 @@ private fun Pane.RecordingsPane(
                     },
                     modifier = if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
                 )
-            }
-            // Videos on this device, from other apps: after the recordings, newest first.
-            if (!deleting) {
-                item(key = "device:h") { Box(Modifier.padding(top = 14.dp)) { Heading("Videos on this device") } }
-                if (PhoneShare.sharing.isNotEmpty()) item(key = "device:lending") {
-                    FocusRow("Stop lending to the TV", { PhoneShare.stop(context) }, look = Look.OTHER, below = "The TV is playing " + PhoneShare.sharing + " from this phone")
-                }
-                // A NAS or other media server on the Wi-Fi.
-                item(key = "net:h") { Box(Modifier.padding(top = 14.dp)) { Heading("On your network") } }
-                val found = servers
-                item(key = "net:look") {
-                    FocusRow(
-                        if (looking) "Looking for media servers…" else if (found == null) "Look for media servers" else "Look again", lookForServers, look = Look.OTHER,
-                        below = "A NAS or computer sharing its videos (its media server or DLNA switched on)",
-                    )
-                }
-                if (found != null && found.isEmpty() && !looking) item(key = "net:none") {
-                    Note("No media server found. On the NAS, switch on its media server (Synology: Media Server; others: DLNA or UPnP), on the same Wi-Fi.")
-                }
-                items(found.orEmpty(), key = { "net:" + it.control }) { sv ->
-                    FocusRow(sv.name, {
-                        if (netServer?.control != sv.control) { netStack.clear(); netStack.add("0" to sv.name) }
-                        netServer = sv
-                        netOpen = true
-                    }, below = "OK to see its folders")
-                }
-                if (!allowed) item(key = "device:ask") {
-                    FocusRow("See the videos on this device", { ask.launch(DeviceVideos.permission) }, look = Look.OTHER,
-                        below = "Films and episodes downloaded by other apps, or copied on. KueTV asks first.")
-                } else if (onDevice.isEmpty()) item(key = "device:none") { Note("No videos on this device.") }
-                else itemsIndexed(onDevice, key = { _, v -> "device:" + v.id }) { i, v ->
-                    val playHere = { onPlay(onDevice.map { Playable(DeviceVideos.title(it.name), it.uri) }, i, false, "device:" + v.id) }
-                    FocusRow(
-                        DeviceVideos.title(v.name),
-                        // On a phone: here, or on the TV (the phone lends the file over the Wi-Fi).
-                        {
-                            if (!phone) playHere() else videoMenu = DeviceVideos.title(v.name) to listOf(
-                                "Play on this phone" to playHere,
-                                "Play on the TV" to { scope.launch { tell(withContext(Dispatchers.IO) { PhoneShare.playOnTv(context, v.uri, DeviceVideos.title(v.name)) }) } },
-                            )
-                        },
-                        below = listOf(
-                            if (v.minutes > 0) "${v.minutes} min" else "",
-                            if (v.bytes > 0) String.format(java.util.Locale.UK, "%.1f GB", v.bytes / 1e9) else "",
-                            v.folder,
-                        ).filter { it.isNotBlank() }.joinToString(" · "),
-                    )
-                }
             }
         }
     }
