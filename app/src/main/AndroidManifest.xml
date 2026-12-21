@@ -31,7 +31,11 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:node="remove" />
     <!-- Only to measure each app's data and cache in Settings › This TV, when the TV has been told to allow it. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <!-- Recordings › Videos on this device: playing films and episodes downloaded by other apps (Kevin, 21 December 2026).
+         Videos only; asked for when that row is first chosen. The older permission, for Android 12 and before, replaces
+         the VPN engine's broader one. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" tools:node="replace" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

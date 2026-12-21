@@ -401,7 +401,12 @@ object AddOns {
                 if (web(row)) row.text("url")
                 else magnet(row.text("infoHash"), row.list("sources").map { runCatching { it.asString }.getOrDefault("") }, row.text("fileIdx").toIntOrNull(), season, episode)
             }
-            val playable = rows.filter { web(it) || it.text("infoHash").isNotBlank() }
+            // A stream whose file name is plainly another film's is left out (Kevin, 21 December 2026: asked for "Ireland's
+            // Great Hunger", an add-on gave "The.Hunger.Games.Sunrise.on.the.Reaping.2026…").
+            val streamText: (JsonObject) -> String = { r -> r.text("title") + "\n" + r.text("description") + "\n" + r.inner("behaviorHints")?.text("filename").orEmpty() }
+            val found = rows.filter { web(it) || it.text("infoHash").isNotBlank() }
+            val playable = found.filter { !otherTitle(streamText(it), name) }
+            if (playable.size < found.size) Report.note("Add-ons", "left out " + (found.size - playable.size) + " streams named as another title than \"" + name + "\"")
             // What each add-on gave, in the Report, so one whose streams never show can be seen (Kevin, 17 December 2026).
             Report.note("Add-ons", "asked for " + asked + ": " + givers.indices.joinToString(", ") { i ->
                 val got = each[i]?.mapNotNull { runCatching { it.asJsonObject }.getOrNull() }
@@ -509,6 +514,37 @@ object AddOns {
     }
 
     /** Everything an add-on says about a stream, in capitals. Used to judge it, never shown. */
+    private val noise = setOf("the", "a", "an", "of", "and", "on", "in", "to", "at", "for", "with")
+    private val edition = setOf("extended", "directors", "director", "cut", "uncut", "remastered", "imax", "edition", "theatrical",
+        "unrated", "proper", "repack", "complete", "collection", "special", "anniversary", "version", "final", "redux", "us", "uk")
+    private fun titleWords(text: String): List<String> =
+        text.lowercase().replace("'", "").replace("’", "").replace("&", " and ").split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+
+    /**
+     * Whether a stream's text names a different title than [name]: a line of it reading as a release name ("Title.Words.
+     * 2026.1080p…", "Show.Name.S01E02…") whose title words leave out a word of [name], or add two or more of their own.
+     * A stream with no such line is kept: its name can't be told. Plain Kotlin, so it can be checked.
+     */
+    internal fun otherTitle(text: String, name: String): Boolean {
+        val asked = titleWords(name).filter { it !in noise && !Regex("(19|20)\\d\\d").matches(it) }
+        if (asked.isEmpty()) return false
+        val mark = Regex("^((19|20)\\d\\d|\\d{3,4}p|s\\d{1,2}e\\d{1,3}|s\\d{1,2}|2160p|4k|uhd)$")
+        val verdicts = text.lines().mapNotNull { line ->
+            val t = titleWords(line)
+            val at = t.indexOfFirst { mark.matches(it) }
+            if (at <= 0) return@mapNotNull null
+            val theirs = t.subList(0, at).filter { it !in noise }
+            if (theirs.isEmpty()) return@mapNotNull null
+            // Written together or apart ("MobLand", "Mob.Land") is the same name.
+            if (theirs.joinToString("") == asked.joinToString("")) return@mapNotNull false
+            val same: (String, String) -> Boolean = { a, b -> a == b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a))) }
+            val missing = asked.any { a -> theirs.none { same(a, it) } }
+            val extra = theirs.count { w -> w !in edition && asked.none { same(it, w) } }
+            missing || extra >= 2
+        }
+        return verdicts.isNotEmpty() && verdicts.all { it }
+    }
+
     private fun words(row: JsonObject): String =
         (row.text("name") + " " + row.text("title") + " " + row.text("description") + " " + row.inner("behaviorHints")?.text("filename").orEmpty()).uppercase()
 

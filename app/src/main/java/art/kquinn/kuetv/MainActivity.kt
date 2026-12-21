@@ -5473,6 +5473,16 @@ private fun Pane.RecordingsPane(
     fun many(n: Int, one: String, more: String) = n.toString() + " " + if (n == 1) one else more
     val whenText = remember { java.text.SimpleDateFormat("EEE d MMM HH:mm", java.util.Locale.getDefault()) }
     val endText = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) }
+    // Videos other apps put on this device, playable here (Kevin, 21 December 2026). KueTV asks to see them the first
+    // time the row is chosen.
+    var allowed by remember { mutableStateOf(DeviceVideos.allowed(context)) }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        allowed = ok
+        if (!ok) tell("KueTV wasn't allowed to see the videos. It can be allowed in the TV's settings, under Apps › KueTV › Permissions.")
+    }
+    val onDevice by produceState(emptyList<DeviceVideos.Video>(), allowed, Resumes.count, changes) {
+        value = if (!allowed) emptyList() else withContext(Dispatchers.IO) { runCatching { DeviceVideos.list(context) }.getOrDefault(emptyList()) }
+    }
 
     Column(fill()) {
         Heading("Recordings")
@@ -5589,6 +5599,25 @@ private fun Pane.RecordingsPane(
                     },
                     modifier = if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
                 )
+            }
+            // Videos on this device, from other apps: after the recordings, newest first.
+            if (!deleting) {
+                item(key = "device:h") { Box(Modifier.padding(top = 14.dp)) { Heading("Videos on this device") } }
+                if (!allowed) item(key = "device:ask") {
+                    FocusRow("See the videos on this device", { ask.launch(DeviceVideos.permission) }, look = Look.OTHER,
+                        below = "Films and episodes downloaded by other apps, or copied on. KueTV asks first.")
+                } else if (onDevice.isEmpty()) item(key = "device:none") { Note("No videos on this device.") }
+                else itemsIndexed(onDevice, key = { _, v -> "device:" + v.id }) { i, v ->
+                    FocusRow(
+                        DeviceVideos.title(v.name),
+                        { onPlay(onDevice.map { Playable(DeviceVideos.title(it.name), it.uri) }, i, false, "device:" + v.id) },
+                        below = listOf(
+                            if (v.minutes > 0) "${v.minutes} min" else "",
+                            if (v.bytes > 0) String.format(java.util.Locale.UK, "%.1f GB", v.bytes / 1e9) else "",
+                            v.folder,
+                        ).filter { it.isNotBlank() }.joinToString(" · "),
+                    )
+                }
             }
         }
     }
