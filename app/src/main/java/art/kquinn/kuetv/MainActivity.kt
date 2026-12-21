@@ -1158,7 +1158,7 @@ private fun App() {
                     // Both an add-on's stream and the provider's own copy: the user picks. Only one of them: it plays.
                     if (!live && item != null && item.url.isEmpty() && item.find == null) {
                         // From a catalogue, with no copy at the provider and no add-on that gives streams.
-                        kueToast(context, "Nothing to play this from yet. Add an add-on that gives streams, in Settings › Add-ons.")
+                        kueToast(context, "Nothing to play this from yet. Add an add-on that gives streams, in Settings › Movies and series.")
                     } else if (!live && item?.find != null && item.url.isNotEmpty()) choice = Playing(items, index, false)
                     // From the provider while recordings fill every screen it allows: warned first (Kevin, 24 November 2026).
                     else if (live && item != null && (item.streams.isEmpty() || item.streams.any { s -> !s.label.startsWith("Free ") }) && screensAllowed.let { n -> n != null && TimedService.now(context).size >= n }) {
@@ -2451,7 +2451,7 @@ private fun MainScreen(
                 askHide?.let { id ->
                     val name = library.liveCategories.firstOrNull { it.id == id }?.name ?: id
                     AskBox(
-                        "Hide the section \"$name\"?", "All its channels go from Live TV. Settings › Your provider › Categories brings it back.",
+                        "Hide the section \"$name\"?", "All its channels go from Live TV. Settings › Channels and guide › Categories brings it back.",
                         yes = "Hide it", no = "Keep it",
                         onYes = { askHide = null; hideSection(id) }, onNo = { askHide = null },
                     )
@@ -2870,17 +2870,23 @@ private fun MainScreen(
                 val paired = remember(Sync.changes) { Sync.key(context).isNotEmpty() }
                 val savedProviders = remember(Providers.changes) { Providers.all(context) }
                 val profile = remember(Profiles.changes) { Profiles.current(context) }
-                // Settings in nine parts, the most used first (Kevin, 23 November 2026: it had grown to twelve, out of order).
-                val parts = listOf(
-                    "Watching" to "Subtitles, pause and rewind, sound and picture, text size",
-                    "Your channels" to "Provider details" + (if (savedProviders.size > 1) " (" + savedProviders.size + " saved)" else "") + ", favourites, categories, free channel lists ($freeCount), TV guide",
-                    "Movies and series" to "Add-ons (" + addOns.size + "), accounts",
-                    *(if (phone) emptyArray() else arrayOf("This TV" to "Aerial TV, quick settings, the TV's own settings, storage, apps")),
-                    "Look and feel" to UiLang.name(UiLang.code) + " · " + Looks.schemes[Looks.scheme].name + " · " + Looks.themes[Looks.theme] + " · " + Looks.accents[Looks.accent] + if (Looks.glass > 0) " · Glass look" else "",
-                    "Your things" to "History, profiles · using " + profile.name + if (profile.kids) " (kids)" else "",
-                    "Backup and sync" to "Google Drive: " + (when { !drive.isSetUp -> "not set up"; drive.signedIn -> "signed in"; else -> "not signed in" }) + " · Devices sync, keep in step: " + if (paired) "on" else "off",
-                    "VPN" to remember(Vpn.changes, Vpn.level) { vpnLine(context) },
-                    "Help and about" to "Health check" + (if (notWorking == 0) "" else ": $notWorking not working") + ", report, updates · version " + BuildConfig.VERSION_NAME,
+                // What each page holds, and how it is set now (Kevin, 21 December 2026: one list of subjects, as in KueSounds).
+                val recordOnNow = remember(Choices.changes) { RecordOn.choice(context) }
+                val subtitlesNow = remember(Choices.changes) { Choices.subtitles(context) }
+                val reminderCount = remember(Reminders.changes) { Reminders.all(context).size }
+                val summaries = mapOf(
+                    SettingsPlan.WATCHING to "Subtitles " + (if (subtitlesNow) "on" else "off") + ", pause and rewind, sound and picture, text size",
+                    SettingsPlan.CHANNELS to "Favourites, categories and names, free channels ($freeCount), the TV guide",
+                    SettingsPlan.PROVIDER to "Your provider's details" + (if (savedProviders.size > 1) ", switching between " + savedProviders.size else "") + ", reloading the lists",
+                    SettingsPlan.RECORDING to "Recording on " + RecordOn.choiceWords(recordOnNow, RecordOn.kind(context)) + " · cloud recorder " + (if (CloudRecorder.isSet(context)) "set" else "not set"),
+                    SettingsPlan.MOVIES to "Add-ons (" + addOns.size + "), accounts",
+                    SettingsPlan.PHONE_TV to "Keep in step: " + (if (paired) "on" else "off") + if (phone) " · the TV from this phone" else " · copying the set-up",
+                    SettingsPlan.THIS_TV to "Opening with the TV, aerial TV, the TV's settings, storage, the remote's spare buttons",
+                    SettingsPlan.LOOK to UiLang.name(UiLang.code) + " · " + Looks.schemes[Looks.scheme].name + " · " + Looks.themes[Looks.theme] + " · " + Looks.accents[Looks.accent] + if (Looks.glass > 0) " · Glass look" else "",
+                    SettingsPlan.YOURS to "History, profiles, reminders (" + reminderCount + ") · using " + profile.name + if (profile.kids) " (kids)" else "",
+                    SettingsPlan.BACKUP to "Google Drive: " + when { !drive.isSetUp -> "not set up"; drive.signedIn -> "signed in"; else -> "not signed in" },
+                    SettingsPlan.VPN to remember(Vpn.changes, Vpn.level) { vpnLine(context) },
+                    SettingsPlan.HELP to "Health check" + (if (notWorking == 0) "" else ": $notWorking not working") + ", report, updates, privacy · version " + BuildConfig.VERSION_NAME,
                 )
                 Column(
                     // The rows can run past the bottom of a TV screen, so the list scrolls as the remote moves down it.
@@ -2890,81 +2896,6 @@ private fun MainScreen(
                 ) {
                     if (page == null) {
                         Heading("Settings")
-                        // On the phone: the TV to standby, over the Wi-Fi (Kevin, 23 November 2026).
-                        if (phone) {
-                            var asleep by remember { mutableStateOf(false) }
-                            FocusRow(if (asleep) "Finding the TV…" else "Put the TV to sleep", {
-                                if (!asleep) {
-                                    asleep = true
-                                    scope.launch {
-                                        val said = withContext(Dispatchers.IO) { TvRemote.sleepFromPhone(context) }
-                                        asleep = false
-                                        kueToast(context, said)
-                                    }
-                                }
-                            }, look = Look.OTHER, below = "The TV with KueTV on this Wi-Fi goes to standby")
-                            // Voice search for the TV (Kevin, 16 December 2026): said here, searched there.
-                            val searchTv = rememberVoice { words ->
-                                scope.launch { kueToast(context, withContext(Dispatchers.IO) { TvRemote.searchFromPhone(context, words) }) }
-                            }
-                            if (searchTv != null) FocusRow("Search the TV by voice", searchTv, look = Look.OTHER,
-                                below = "Say a channel, film or series: the TV opens Search with it")
-                            // The TV opening KueTV when it comes on (Kevin, 13 December 2026), switched on from here. The steps are
-                            // shown in place, so whoever does it knows what to do (Kevin: "Needs to say to do that").
-                            var guide by remember { mutableStateOf(false) }
-                            var starting by remember { mutableStateOf("") }
-                            var outcome by remember { mutableStateOf("") }
-                            FocusRow("Make the TV open KueTV", { guide = !guide }, look = Look.OTHER,
-                                below = "When the TV comes on, and on its Home button. Once for each TV")
-                            if (guide) {
-                                for (line in TvStart.stepsOnPhone) Note(line)
-                                FocusRow(starting.ifEmpty { "Start" }, {
-                                    if (starting.isEmpty()) {
-                                        starting = "Finding the TV…"
-                                        outcome = ""
-                                        scope.launch {
-                                            outcome = withContext(Dispatchers.IO) { TvStart.fromPhone(context) { step -> scope.launch { starting = step } } }
-                                            starting = ""
-                                        }
-                                    }
-                                }, look = Look.MAIN)
-                                if (outcome.isNotEmpty()) Note(outcome)
-                            }
-                        } else {
-                            // On the TV: whether it opens KueTV when it comes on, and the steps to switch it on, in place.
-                            var homeOn by remember { mutableStateOf(Launcher.isHome(context)) }
-                            var guide by remember { mutableStateOf(false) }
-                            // Looked at again while the steps are open: it turns on as soon as the phone has done it.
-                            if (guide && !homeOn) LaunchedEffect(Unit) { while (!homeOn) { kotlinx.coroutines.delay(2_000); homeOn = Launcher.isHome(context) } }
-                            FocusRow(if (homeOn) "Opens with the TV: on" else "Opens with the TV: off", { if (!homeOn) guide = !guide }, look = Look.OTHER,
-                                below = if (homeOn) "KueTV opens when the TV comes on and on the Home button" else "Press OK for the steps")
-                            if (guide && !homeOn) {
-                                for (line in TvStart.stepsOnTv(isFire(context))) Note(line)
-                                FocusRow("Open Developer options", {
-                                    if (!Launcher.openTvSettings(context, developer = true)) kueToast(context, TvStart.revealDeveloper(isFire(context)))
-                                }, look = Look.OTHER)
-                                // Switched on from the TV itself (Kevin, 17 December 2026: it sent him to the phone).
-                                var switching by remember { mutableStateOf("") }
-                                var switched by remember { mutableStateOf("") }
-                                val tvScope = rememberCoroutineScope()
-                                FocusRow(switching.ifEmpty { "Switch on" }, {
-                                    if (switching.isEmpty()) {
-                                        switching = "Asking the TV…"
-                                        switched = ""
-                                        tvScope.launch {
-                                            switched = withContext(Dispatchers.IO) { TvStart.onTv(context) { step -> tvScope.launch { switching = step } } }
-                                            switching = ""
-                                            homeOn = Launcher.isHome(context)
-                                        }
-                                    }
-                                }, look = Look.MAIN)
-                                if (switched.isNotEmpty()) Note(switched)
-                                Note("Or from your phone: KueTV › Settings › Make the TV open KueTV › Start.")
-                            }
-                            // KueTV as the TV's own home screen: the TV opens it whenever it starts, with nothing of KueTV's
-                            // needing to run first (Kevin, 18 December 2026). Any Android TV or Google TV; not Fire TV.
-                            if (!isFire(context)) TvHomeRows(context, "127.0.0.1")
-                        }
                         // Search all settings (Kevin, 25 November 2026): type a word, and every setting it is in is listed with
                         // where it lives; OK goes straight there, with its section open.
                         var settingsQuery by remember { mutableStateOf<String?>(null) }
@@ -2978,93 +2909,138 @@ private fun MainScreen(
                             for (e in hits) {
                                 FocusRow(e.label, {
                                     settingsQuery = null
-                                    when {
-                                        e.page == "VPN" -> Vpn.screenOpen = true
-                                        e.page.isEmpty() -> {
-                                            state.settingsGroup = e.fold.orEmpty()
-                                            if (e.label.startsWith("What leaves")) ("|What leaves this " + if (phone) "phone" else "TV").let { if (!Folds.isOpen(it)) Folds.flip(it) }
-                                        }
-                                        else -> {
-                                            if (e.fold != null) (e.page + "|" + e.fold).let { if (it !in state.settingsFolds) state.settingsFolds.add(it) }
-                                            leftFrom[0] = null
-                                            state.settingsPage = e.page
-                                        }
-                                    }
+                                    if (e.page == SettingsPlan.VPN) Vpn.screenOpen = true
+                                    else { leftFrom[0] = null; state.settingsPage = e.page }
                                 }, look = Look.OTHER, below = "Settings › " + e.trail.ifBlank { e.label })
                             }
                             FocusRow("Close the search", { settingsQuery = null }, look = Look.OTHER)
                         }
-                        // THE EIGHT KUE GROUPS (Kevin, 24 November 2026): the same order and drawn icons in every Kue app
-                        // (KueSettings). KueTV's own parts sit in the KueTV group, which is open every time Settings opens,
-                        // so the most used are still first. A group holding one part opens that part straight away.
-                        val summaryOf = parts.toMap()
-                        val part: @Composable (String, Modifier) -> Unit = { name, extra ->
-                            summaryOf[name]?.let { summary ->
-                                FocusRow(
-                                    // The VPN has a page of its own, opened straight away.
-                                    name, { if (name == "VPN") Vpn.screenOpen = true else { leftFrom[0] = null; state.settingsPage = name } },
-                                    (if (name == leftFrom[0]) Modifier.focusRequester(backTo) else Modifier).then(extra),
-                                    look = Look.OTHER, below = summary, bold = true, arrow = false, fill = Looks.faint2,
-                                )
-                            }
-                        }
-                        val inGroup = Modifier
-                        // Each group a card, as in KueSounds and KueVault (Kevin, 25 November 2026): its icon in a box, its name
-                        // in bold over how it is set, an arrow at the end. Open, its rows sit inside the same card.
-                        val groupRow: @Composable (String, String, String, String?, (@Composable () -> Unit)?) -> Unit = { title, lines, summary, opens, inside ->
-                            val isOpen = state.settingsGroup == title
+                        // The subjects, one card each, the most used first; OK opens its page (Kevin, 21 December 2026).
+                        for (p in SettingsPlan.pages) {
+                            if ((p.tvOnly && phone) || (p.phoneOnly && !phone)) continue
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)) {
                                 FocusRow(
-                                    title, {
-                                        if (opens != null) { leftFrom[0] = null; state.settingsPage = opens }
-                                        else state.settingsGroup = if (isOpen) "" else title
-                                    },
-                                    if (opens != null && opens == leftFrom[0]) Modifier.focusRequester(backTo) else Modifier,
-                                    look = Look.OTHER, below = summary, drawn = lines, boxed = true, bold = true,
-                                    arrow = if (opens != null) false else isOpen,
+                                    p.name, { if (p.name == SettingsPlan.VPN) Vpn.screenOpen = true else { leftFrom[0] = null; state.settingsPage = p.name } },
+                                    if (p.name == leftFrom[0]) Modifier.focusRequester(backTo) else Modifier,
+                                    look = Look.OTHER, below = summaries[p.name], drawn = p.icon, boxed = true, bold = true, arrow = false,
                                 )
-                                if (isOpen && inside != null) Column(
-                                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 6.dp),
-                                ) { inside() }
                             }
                         }
-                        // 1. Account
-                        groupRow("Account", KueSettings.Icons.ACCOUNT, summaryOf["Your things"].orEmpty(), "Your things", null)
-                        // 2. KueTV
-                        groupRow("KueTV", KueSettings.Icons.APP, "Watching, your channels, movies and series" + (if (phone) "" else ", this TV") + ", VPN", null) {
-                            for (name in listOf("Watching", "Your channels", "Movies and series", "This TV", "VPN")) part(name, inGroup)
+                    } else {
+                    Heading("Settings › $page")
+                    // The remote lands on the page's first row.
+                    val first: () -> Modifier = { Modifier }
+                    val sub: @Composable (String) -> Unit = { Box(Modifier.padding(top = 14.dp)) { Heading(it) } }
+                    // Each part's sections fold away (Kevin, 25 November 2026: too much scrolling): OK on a section's name
+                    // opens it in place, OK again closes it. A section opened from Search all settings is open already.
+                    // Each section a panel, always open, on the page the plan puts it (Kevin, 21 December 2026: as in KueSounds).
+                    val from = remember { arrayOf("") }
+                    val fold: @Composable (String, @Composable () -> Unit) -> Unit = { title, content ->
+                        if (SettingsPlan.place(from[0], title) == page) SettingsPanel(title, content)
+                    }
+                    // The remote lands on the page's first row, whichever section it is in.
+                    Column(Modifier.fillMaxWidth().focusRequester(pageFirst).focusGroup(), verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 10.dp)) {
+                    for (old in SettingsPlan.sources(page, phone)) androidx.compose.runtime.key(old) {
+                    from[0] = old
+                    when (old) {
+                        SettingsPlan.START -> fold(if (phone) "The TV from this phone" else "Opening with the TV") {
+                                // On the phone: the TV to standby, over the Wi-Fi (Kevin, 23 November 2026).
+                                if (phone) {
+                                    var asleep by remember { mutableStateOf(false) }
+                                    FocusRow(if (asleep) "Finding the TV…" else "Put the TV to sleep", {
+                                        if (!asleep) {
+                                            asleep = true
+                                            scope.launch {
+                                                val said = withContext(Dispatchers.IO) { TvRemote.sleepFromPhone(context) }
+                                                asleep = false
+                                                kueToast(context, said)
+                                            }
+                                        }
+                                    }, look = Look.OTHER, below = "The TV with KueTV on this Wi-Fi goes to standby")
+                                    // Voice search for the TV (Kevin, 16 December 2026): said here, searched there.
+                                    val searchTv = rememberVoice { words ->
+                                        scope.launch { kueToast(context, withContext(Dispatchers.IO) { TvRemote.searchFromPhone(context, words) }) }
+                                    }
+                                    if (searchTv != null) FocusRow("Search the TV by voice", searchTv, look = Look.OTHER,
+                                        below = "Say a channel, film or series: the TV opens Search with it")
+                                    // The TV opening KueTV when it comes on (Kevin, 13 December 2026), switched on from here. The steps are
+                                    // shown in place, so whoever does it knows what to do (Kevin: "Needs to say to do that").
+                                    var guide by remember { mutableStateOf(false) }
+                                    var starting by remember { mutableStateOf("") }
+                                    var outcome by remember { mutableStateOf("") }
+                                    FocusRow("Make the TV open KueTV", { guide = !guide }, look = Look.OTHER,
+                                        below = "When the TV comes on, and on its Home button. Once for each TV")
+                                    if (guide) {
+                                        for (line in TvStart.stepsOnPhone) Note(line)
+                                        FocusRow(starting.ifEmpty { "Start" }, {
+                                            if (starting.isEmpty()) {
+                                                starting = "Finding the TV…"
+                                                outcome = ""
+                                                scope.launch {
+                                                    outcome = withContext(Dispatchers.IO) { TvStart.fromPhone(context) { step -> scope.launch { starting = step } } }
+                                                    starting = ""
+                                                }
+                                            }
+                                        }, look = Look.MAIN)
+                                        if (outcome.isNotEmpty()) Note(outcome)
+                                    }
+                                } else {
+                                    // On the TV: whether it opens KueTV when it comes on, and the steps to switch it on, in place.
+                                    var homeOn by remember { mutableStateOf(Launcher.isHome(context)) }
+                                    var guide by remember { mutableStateOf(false) }
+                                    // Looked at again while the steps are open: it turns on as soon as the phone has done it.
+                                    if (guide && !homeOn) LaunchedEffect(Unit) { while (!homeOn) { kotlinx.coroutines.delay(2_000); homeOn = Launcher.isHome(context) } }
+                                    FocusRow(if (homeOn) "Opens with the TV: on" else "Opens with the TV: off", { if (!homeOn) guide = !guide }, look = Look.OTHER,
+                                        below = if (homeOn) "KueTV opens when the TV comes on and on the Home button" else "Press OK for the steps")
+                                    if (guide && !homeOn) {
+                                        for (line in TvStart.stepsOnTv(isFire(context))) Note(line)
+                                        FocusRow("Open Developer options", {
+                                            if (!Launcher.openTvSettings(context, developer = true)) kueToast(context, TvStart.revealDeveloper(isFire(context)))
+                                        }, look = Look.OTHER)
+                                        // Switched on from the TV itself (Kevin, 17 December 2026: it sent him to the phone).
+                                        var switching by remember { mutableStateOf("") }
+                                        var switched by remember { mutableStateOf("") }
+                                        val tvScope = rememberCoroutineScope()
+                                        FocusRow(switching.ifEmpty { "Switch on" }, {
+                                            if (switching.isEmpty()) {
+                                                switching = "Asking the TV…"
+                                                switched = ""
+                                                tvScope.launch {
+                                                    switched = withContext(Dispatchers.IO) { TvStart.onTv(context) { step -> tvScope.launch { switching = step } } }
+                                                    switching = ""
+                                                    homeOn = Launcher.isHome(context)
+                                                }
+                                            }
+                                        }, look = Look.MAIN)
+                                        if (switched.isNotEmpty()) Note(switched)
+                                        Note("Or from your phone: KueTV › Settings › Phone and TV › Make the TV open KueTV › Start.")
+                                    }
+                                    // KueTV as the TV's own home screen: the TV opens it whenever it starts, with nothing of KueTV's
+                                    // needing to run first (Kevin, 18 December 2026). Any Android TV or Google TV; not Fire TV.
+                                    if (!isFire(context)) TvHomeRows(context, "127.0.0.1")
+                                }
                         }
-                        // 3. Look and feel
-                        groupRow("Look and feel", KueSettings.Icons.LOOK, summaryOf["Look and feel"].orEmpty(), "Look and feel", null)
-                        // 4. Notifications: the programme reminders set in the TV guide
-                        val reminders = remember(Reminders.changes) { Reminders.all(context) }
-                        groupRow("Notifications", KueSettings.Icons.NOTICES, if (reminders.isEmpty()) "No programme reminders set" else "Programme reminders: " + reminders.size, null) {
+                        SettingsPlan.REMINDERS -> fold("Programme reminders") {
+                            val reminders = remember(Reminders.changes) { Reminders.all(context) }
                             if (reminders.isEmpty()) Note("None set. In the TV guide, OK on a later programme sets a reminder.")
                             val clock = java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.UK)
                             for (r in reminders) {
                                 FocusRow(
-                                    r.title, {}, look = Look.OTHER, fill = Looks.faint2, below = r.channel + " · " + clock.format(java.util.Date(r.startMs)) + (if (phone) " · press and hold to take it off" else " · hold OK to take it off"),
+                                    r.title, {}, look = Look.OTHER, below = r.channel + " · " + clock.format(java.util.Date(r.startMs)) + (if (phone) " · press and hold to take it off" else " · hold OK to take it off"),
                                     onHold = { Reminders.remove(context, r) },
                                 )
                             }
                         }
-                        // 5. Backup and sync
-                        groupRow("Backup and sync", KueSettings.Icons.BACKUP, summaryOf["Backup and sync"].orEmpty(), "Backup and sync", null)
-                        // 6. Privacy and storage
-                        groupRow("Privacy and storage", KueSettings.Icons.PRIVACY, "What leaves this " + (if (phone) "phone" else "TV") + ", permissions", null) {
-                            Fold("|What leaves this " + (if (phone) "phone" else "TV"), "What leaves this " + (if (phone) "phone" else "TV")) {
-                            Note(
-                                "KueTV talks only to what you see in it: your TV provider, the add-ons, free channel lists and guides you choose, " +
-                                    "movie and TV listings, the weather for your rough area, the VPN when it is on, Google Drive for your backup and " +
-                                    "recordings, and GitHub for updates. There is no KueTV server.",
-                            )
+                        SettingsPlan.ABOUT -> {
+                            fold("Privacy") {
+                                Note(
+                                    "KueTV talks only to what you see in it: your TV provider, the add-ons, free channel lists and guides you choose, " +
+                                        "movie and TV listings, the weather for your rough area, the VPN when it is on, Google Drive for your backup and " +
+                                        "recordings, and GitHub for updates. There is no KueTV server.",
+                                )
+                                FocusRow("Permissions", { KueSettings.openPermissions(context) }, look = Look.OTHER, below = "KueTV's page in the " + (if (phone) "phone's" else "TV's") + " own settings")
                             }
-                            FocusRow("Permissions", { KueSettings.openPermissions(context) }, look = Look.OTHER, bold = true, arrow = false, fill = Looks.faint2, below = "KueTV's page in the " + (if (phone) "phone's" else "TV's") + " own settings")
-                            if (!phone) FocusRow("Storage", { leftFrom[0] = null; state.settingsPage = "This TV" }, look = Look.OTHER, bold = true, arrow = false, fill = Looks.faint2, below = "In This TV, with the TV's space and apps")
-                        }
-                        // 7. Your Kue apps
-                        groupRow("Your Kue apps", KueSettings.Icons.KUE, "KueSounds, KueVault", null) {
+                            fold("Your Kue apps") {
                             for (app in KueSettings.apps.filter { it.pkg != context.packageName }) {
                                 val launch = context.packageManager.getLeanbackLaunchIntentForPackage(app.pkg) ?: context.packageManager.getLaunchIntentForPackage(app.pkg)
                                 FocusRow(
@@ -3077,19 +3053,8 @@ private fun MainScreen(
                                     look = Look.OTHER, drawn = KueSettings.Icons.APP, boxed = true, bold = true, arrow = false, fill = Looks.faint2, below = if (launch != null) "On this " + (if (phone) "phone" else "TV") + " · OK to open" else "Not on this " + (if (phone) "phone" else "TV") + " · OK to get it",
                                 )
                             }
+                            }
                         }
-                        // 8. Help and about
-                        groupRow("Help and about", KueSettings.Icons.HELP, summaryOf["Help and about"].orEmpty(), "Help and about", null)
-                    } else {
-                    Heading("Settings › $page")
-                    // The remote lands on the page's first row.
-                    var given = false
-                    val first: () -> Modifier = { if (given) Modifier else { given = true; Modifier.focusRequester(pageFirst) } }
-                    val sub: @Composable (String) -> Unit = { Box(Modifier.padding(top = 14.dp)) { Heading(it) } }
-                    // Each part's sections fold away (Kevin, 25 November 2026: too much scrolling): OK on a section's name
-                    // opens it in place, OK again closes it. A section opened from Search all settings is open already.
-                    val fold: @Composable (String, @Composable () -> Unit) -> Unit = { title, content -> Fold(page + "|" + title, title, first(), content = content) }
-                    when (page) {
                         "Your things" -> YourThingsPage(fold) { e ->
                             when (e.kind) {
                                 History.LIVE -> {
@@ -3198,6 +3163,8 @@ private fun MainScreen(
                                         GuideOffset.set(context, GuideOffset.choices[(i + 1) % GuideOffset.choices.size])
                                     }, look = Look.OTHER, below = "For a guide that is out by an hour or more · OK to change",
                                 )
+                            }
+                            fold("Recording") {
                                 // Which device records (Kevin, 21 December 2026): the TV unless chosen otherwise.
                                 val recordOn = remember(Choices.changes) { RecordOn.choice(context) }
                                 val kind = remember { RecordOn.kind(context) }
@@ -3308,6 +3275,7 @@ private fun MainScreen(
                                     )
                                     else -> FocusRow("Sign in to Google Drive", onDriveSignIn, first(), look = Look.OTHER, below = "Your backup and recordings are kept there")
                                 }
+                            }
                                 if (drive.signedIn) {
                                     fold("Recordings in Drive") {
                                         val keep = remember(Recordings.changes) { Recordings.keep(context) }
@@ -3345,11 +3313,10 @@ private fun MainScreen(
                                         }
                                     }
                                 }
-                            }
                             // Devices sync: three choices, each saying what it does (Kevin, 23 November 2026).
                             val here = if (phone) "phone" else "TV"
                             val other = if (phone) "TV" else "phone"
-                            fold("Devices sync") {
+                            fold("Keep in step") {
                                 Note("Copy this $here's set-up to the $other, copy the $other's to here, or keep the two in step from now on.")
                                 FocusRow(
                                     (if (phone) "Phone to TV" else "TV to phone") + ": send this $here's set-up", onSendSetUp, first(), look = Look.OTHER,
@@ -3733,7 +3700,9 @@ private fun MainScreen(
                             }
                         }
                     }
-                    FocusRow("‹ Back to Settings", close, if (given) Modifier else Modifier.focusRequester(pageFirst), look = Look.OTHER)
+                    }
+                    }
+                    FocusRow("‹ Back to Settings", close, look = Look.OTHER)
                     }
                 }
             }
@@ -6405,7 +6374,7 @@ private fun SendSetUpScreen(account: Account, favourites: Favourites, onDone: ()
             ready == false -> Note("This device isn't on a home network, so it can't send its set-up. Join the Wi-Fi and try again.")
             taken -> Note(sentNote)
             else -> {
-                Note("On the other device, on the same Wi-Fi, open KueTV › Settings › Backup and sync › Devices sync and choose to take the set-up. Then type this code there:")
+                Note("On the other device, on the same Wi-Fi, open KueTV › Settings › Phone and TV › Keep in step and choose to take the set-up. Then type this code there:")
                 Text(code, color = AccentInk, fontSize = Sizes.CODE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 10.dp))
                 Note("Keep this screen open until it says Sent.")
             }
@@ -9451,7 +9420,7 @@ private fun ChannelMenu(
                     if (wanted.isEmpty()) emptyList() else FreeGuides.guideNames.filter { FreeGuides.key(it).contains(wanted) }.take(12)
                 }
                 Field("Search the guides' channels", typed, modifier = Modifier.focusRequester(first)) { typed = it }
-                if (FreeGuides.guideNames.isEmpty()) Note("No free guide has been read yet. Turn one on in Settings › Your provider › Free TV guides.")
+                if (FreeGuides.guideNames.isEmpty()) Note("No free guide has been read yet. Turn one on in Settings › Channels and guide › Free TV guides.")
                 else if (wanted.isNotEmpty() && found.isEmpty()) Note("No guide channel has that in its name.")
                 for (name in found) {
                     FocusRow(name, {
@@ -9557,6 +9526,19 @@ internal object Folds {
     val open = androidx.compose.runtime.mutableStateListOf<String>()
     fun isOpen(id: String) = id in open
     fun flip(id: String) { if (id in open) open.remove(id) else open.add(id) }
+}
+
+/** A section of a Settings page, as KueSounds draws one (Kevin, 21 December 2026): a card, its name small at the top, always open. */
+@Composable
+private fun SettingsPanel(title: String, content: @Composable () -> Unit) {
+    val phone = LocalPhone.current
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(if (phone) 12.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 6.dp),
+    ) {
+        Text(UiLang.tr(title), color = Soft, fontSize = Sizes.SUB, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+        content()
+    }
 }
 
 @Composable

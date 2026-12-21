@@ -1,0 +1,87 @@
+package art.kquinn.kuetv
+
+// v1 (21 December 2026, Kevin: "sort all these settings out like what was done in sounds. It's a mess to find
+// anything, no logic flow"). KueSounds' way: one list of subjects, each a page of panels that are always open,
+// each panel saying how it is set now and what can be done. No groups inside groups, nothing folded away.
+
+/**
+ * Where every setting lives. The settings are still drawn by the code that always drew them (sections named by
+ * their old part and title); this decides which page each section now shows on, and in what order.
+ */
+internal object SettingsPlan {
+    /** A page of Settings: its name, its icon, and whether it is only on the TV or only on the phone. */
+    class Page(val name: String, val icon: String, val tvOnly: Boolean = false, val phoneOnly: Boolean = false)
+
+    const val PROVIDER = "Provider"
+    const val CHANNELS = "Channels and guide"
+    const val WATCHING = "Watching"
+    const val RECORDING = "Recording"
+    const val PHONE_TV = "Phone and TV"
+    const val MOVIES = "Movies and series"
+    const val THIS_TV = "This TV"
+    const val LOOK = "Look and feel"
+    const val BACKUP = "Backup"
+    const val VPN = "VPN"
+    const val YOURS = "Your things"
+    const val HELP = "Help and about"
+
+    /** The pages in the order they are listed: what is used most, first. */
+    val pages = listOf(
+        Page(WATCHING, KueSettings.Icons.APP),
+        Page(CHANNELS, KueSettings.Icons.STAR),
+        Page(PROVIDER, KueSettings.Icons.HUB),
+        Page(RECORDING, KueSettings.Icons.BOX),
+        Page(MOVIES, KueSettings.Icons.PHOTO),
+        Page(PHONE_TV, KueSettings.Icons.PLACES),
+        Page(THIS_TV, KueSettings.Icons.GEAR, tvOnly = true),
+        Page(LOOK, KueSettings.Icons.LOOK),
+        Page(YOURS, KueSettings.Icons.ACCOUNT),
+        Page(BACKUP, KueSettings.Icons.BACKUP),
+        Page(VPN, KueSettings.Icons.PRIVACY),
+        Page(HELP, KueSettings.Icons.HELP),
+    )
+
+    /** "Start": the controls for KueTV opening with the TV (on the TV) and for the TV from the phone. */
+    const val START = "Start"
+    /** The parts once on the first page of Settings: reminders, privacy and permissions, the other Kue apps. */
+    const val REMINDERS = "Reminders"
+    const val ABOUT = "About"
+
+    /** Which old parts draw onto [page], in order. */
+    fun sources(page: String, phone: Boolean): List<String> = when (page) {
+        PROVIDER -> listOf("Your channels")
+        CHANNELS -> listOf("Your channels")
+        WATCHING -> listOf("Watching")
+        RECORDING -> listOf("Your channels", "Backup and sync")
+        PHONE_TV -> if (phone) listOf(START, "Backup and sync") else listOf("Backup and sync")
+        MOVIES -> listOf("Movies and series")
+        THIS_TV -> listOf(START, "This TV", "Watching")
+        LOOK -> listOf("Look and feel")
+        BACKUP -> listOf("Backup and sync")
+        YOURS -> listOf("Your things", REMINDERS)
+        HELP -> listOf("Help and about", ABOUT)
+        else -> listOf(page)
+    }
+
+    /** The page a section of an old part now shows on. */
+    fun place(part: String, section: String): String = when (part) {
+        "Your channels" -> when (section) {
+            "Switch provider", "Also in your lists", "This provider" -> PROVIDER
+            "Recording" -> RECORDING
+            else -> CHANNELS
+        }
+        "Backup and sync" -> when (section) {
+            "Recordings in Drive" -> RECORDING
+            "Keep in step" -> PHONE_TV
+            else -> BACKUP
+        }
+        "Watching" -> if (section == "The remote's spare buttons") THIS_TV else WATCHING
+        "Movies and series" -> MOVIES
+        "This TV" -> THIS_TV
+        "Look and feel" -> LOOK
+        "Help and about", ABOUT -> HELP
+        "Your things", REMINDERS -> YOURS
+        START -> if (section == "Opening with the TV") THIS_TV else PHONE_TV
+        else -> part
+    }
+}
