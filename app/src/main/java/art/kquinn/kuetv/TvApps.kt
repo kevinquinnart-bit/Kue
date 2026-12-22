@@ -195,8 +195,11 @@ object TvAppList {
      * The TV apps page's order, as places in [all]: every installed app first, then the rest; nearest country first
      * in both (Kevin, 22 December 2026). A phone leaves out what is only made for TVs.
      */
-    fun order(here: String?, installed: (Int) -> Boolean, phone: Boolean): List<Int> {
+    fun order(here: String?, installed: (Int) -> Boolean, phone: Boolean, aToZ: Boolean = false): List<Int> {
         val near = nearest(here)
+        // Or by name, installed still first (Kevin, 22 December 2026).
+        if (aToZ) return all.indices.filter { !(phone && all[it].tvOnly) }
+            .sortedWith(compareBy({ if (installed(it)) 0 else 1 }, { all[it].title.lowercase() }))
         return all.indices.filter { !(phone && all[it].tvOnly) }
             .sortedWith(compareBy({ if (installed(it)) 0 else 1 }, { near.indexOf(all[it].country) }))
     }

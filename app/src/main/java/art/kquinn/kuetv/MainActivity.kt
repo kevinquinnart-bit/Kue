@@ -5470,7 +5470,9 @@ private fun Pane.TvAppsPane() {
         // Installed first, then nearest country first. Where this device is: its rough location (as for the weather),
         // else where it was last found, else its country setting.
         val phone = LocalPhone.current
-        val order = remember(apps, here, phone) { TvAppList.order(here, { apps.getOrNull(it) != null }, phone) }
+        val aToZ = remember(Choices.changes) { Choices.appsAToZ(context) }
+        val order = remember(apps, here, phone, aToZ) { TvAppList.order(here, { apps.getOrNull(it) != null }, phone, aToZ) }
+        ChoiceRow("Sort", listOf("Nearest", "A to Z"), if (aToZ) 1 else 0) { Choices.appsAToZ(context, it == 1) }
         LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
             items(order, key = { TvAppList.all[it].title }) { i ->
                 val app = TvAppList.all[i]

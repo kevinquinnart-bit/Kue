@@ -92,6 +92,13 @@ object Choices {
         changes++
     }
 
+    /** TV apps by name rather than nearest country first. */
+    fun appsAToZ(context: Context): Boolean = prefs(context).getBoolean("appsAToZ", false)
+    fun appsAToZ(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("appsAToZ", on).apply()
+        changes++
+    }
+
     /** The categories the user has chosen not to see, for "live", "film" or "show". */
     /** The user's own order for a kind's categories ("live", "film", "show"), by id; empty for the order as sent. */
     fun order(context: Context, kind: String): List<String> = prefs(context).getString("order.$kind", "").orEmpty().split('\n').filter { it.isNotEmpty() }

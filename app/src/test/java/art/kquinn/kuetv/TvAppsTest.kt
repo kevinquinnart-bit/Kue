@@ -98,6 +98,13 @@ class TvAppsTest {
         assertEquals(TvAppList.countries.toSet(), TvAppList.nearest(TvAppList.UK).toSet())
     }
 
+    @Test fun aToZKeepsInstalledFirst() {
+        val has = setOf("RTÉ Player", "Netflix", "BBC iPlayer")
+        val t = TvAppList.order(TvAppList.UK, { TvAppList.all[it].title in has }, true, aToZ = true).map { TvAppList.all[it].title }
+        assertEquals(listOf("BBC iPlayer", "Netflix", "RTÉ Player"), t.take(3))
+        assertEquals(t.drop(3).sortedBy { it.lowercase() }, t.drop(3))
+    }
+
     @Test fun anAppWithFreelyInItsNameIsNotFreely() {
         val at = TvAppList.all.indexOfFirst { it.title == "Freely" }
         assertEquals(null, TvAppList.match(mapOf("com.example.ai" to "Chat Freely AI"))[at])
