@@ -112,6 +112,8 @@ dependencies {
     // The VPN engine: OpenVPN for Android (Arne Schwabe, GPL v2), built as a library by the "VPN engine" job
     // on the vpn-engine branch, from its 0.7.69 source. It needs these two at the versions it was built with.
     implementation(files("libs/openvpn-engine.aar"))
+    // Speech to words on the device, for subtitles where a channel sends none: sherpa-onnx 1.12.23 (Apache 2.0), ARM only.
+    implementation(files("libs/speech-engine.aar"))
     implementation("androidx.core:core:1.19.0")
     implementation("androidx.annotation:annotation:1.10.0")
     testImplementation("junit:junit:4.13.2")

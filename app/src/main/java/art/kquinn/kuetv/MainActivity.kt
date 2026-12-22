@@ -429,16 +429,37 @@ private fun App() {
         while (true) {
             val plans = TimedStore.all(context).filter { it.where == RecordOn.CLOUD && !it.whole }
             val groups = library?.groups.orEmpty()
-            val addresses: (Timed) -> List<String> = { plan ->
+            val sources: (Timed) -> CloudRecorder.Sources = { plan ->
                 val group = groups.firstOrNull { g -> g.versions.any { it.channel.url == plan.url } }
-                if (group == null) listOf(plan.url)
-                else (group.versions.filter { it.free } + group.versions.filter { !it.free && !it.other } + group.versions.filter { it.other })
-                    .map { it.channel.url }.filter { it.isNotBlank() }.distinct().ifEmpty { listOf(plan.url) }
+                if (group == null) CloudRecorder.Sources(listOf(plan.url), 0)
+                else {
+                    val free = group.versions.filter { it.free }.map { it.channel.url }.filter { it.isNotBlank() }.distinct()
+                    val paid = (group.versions.filter { !it.free && !it.other } + group.versions.filter { it.other }).map { it.channel.url }.filter { it.isNotBlank() && it !in free }.distinct()
+                    // The provider's own kept copy, for a clean one overnight when the recording has gaps.
+                    val keeps = group.versions.firstOrNull { it.channel.catchupDays > 0 && !it.other }?.channel
+                    val account = library?.account
+                    val catchUp = if (keeps == null || account == null) "" else runCatching {
+                        Provider.catchupUrlAt(account, keeps.id, plan.startMs - GuideOffset.ms, ((plan.stopMs - plan.startMs) / 60_000 + 5).toInt(), library?.serverAheadSec ?: 0)
+                    }.getOrDefault("")
+                    if (free.isEmpty() && paid.isEmpty()) CloudRecorder.Sources(listOf(plan.url), 0, catchUp) else CloudRecorder.Sources(free + paid, free.size, catchUp)
+                }
             }
-            val sent = withContext(Dispatchers.IO) { runCatching { CloudRecorder.sendPlans(context, TimedStore.changedAt(context), plans, addresses) } }
+            val sent = withContext(Dispatchers.IO) { runCatching { CloudRecorder.sendPlans(context, TimedStore.changedAt(context), plans, sources) } }
             Report.note("Cloud recorder", sent.exceptionOrNull()?.let { "couldn't send the plans: " + it.message }
                 ?: sent.getOrNull()?.let { "has " + it + " to record" } ?: "has a newer list from the other device")
             delay(30 * 60_000L)
+        }
+    }
+    // What the cloud recorder is doing: every half minute while something is being recorded, else every ten.
+    LaunchedEffect(CloudRecorder.changes, Resumes.count, TimedStore.changes) {
+        while (CloudRecorder.isSet(context)) {
+            val was = CloudRecorder.onProvider
+            withContext(Dispatchers.IO) { CloudRecorder.look(context) }
+            val now = CloudRecorder.onProvider
+            if (now != null && was == null && playing?.live == true) kueToast(context, "● Recording " + now.title + " from your provider. Stop watching to keep it clean.")
+            val at = System.currentTimeMillis()
+            val soon = TimedStore.all(context).any { it.where == RecordOn.CLOUD && it.startMs - 60_000 <= at && it.stopMs + 180_000 > at }
+            delay(if (soon) 30_000L else 10 * 60_000L)
         }
     }
     // A video the phone sent to play here.
@@ -491,6 +512,8 @@ private fun App() {
     var clash by remember { mutableStateOf<Playing?>(null) }
     // How many screens the provider allows at once, asked when the lists are in; null when it doesn't say.
     var screensAllowed by remember { mutableStateOf<Int?>(null) }
+    /** Something of the provider's asked for while the cloud recorder needs the provider: what to do is asked. */
+    var cloudClash by remember { mutableStateOf<Playing?>(null) }
     // What the lists show: everything the provider sent, less the categories chosen to be hidden. Made away from the
     // screen, with the channels' rows and Live TV's lists, as [built] is: made on the screen it held the remote up for
     // 10 seconds at a time (Kevin's report, 23 November 2026: Versions.group under HomeScreen). The last lists stay up
@@ -577,6 +600,7 @@ private fun App() {
                 "recent" to Recent.export(context),
                 "mycategories" to MyCategories.export(context),
                 "renames" to Renames.export(context),
+                "channelOrder" to ChannelOrder.export(context),
                 // What is set to record, and which device records it, kept in step (Kevin, 21 December 2026). An old plan
                 // with no device named goes where the setting says (the TV unless changed).
                 "recordPlans" to TimedStore.all(context).filter { !it.whole }.map { if (it.where.isEmpty()) it.copy(where = RecordOn.newWhere) else it }
@@ -619,6 +643,7 @@ private fun App() {
                 "recent" -> Recent.import(context, body)
                 "mycategories" -> MyCategories.import(context, body)
                 "renames" -> Renames.import(context, body)
+                "channelOrder" -> ChannelOrder.import(context, body)
                 "recordPlans" -> TimedStore.replaceAll(context, lines.mapNotNull { Timed.fromJson(it) })
                 "recordSeries" -> SeriesLinks.import(context, body)
                 "cloud" -> body.split('\u0002').takeIf { it.size == 2 }?.let { CloudRecorder.set(context, it[0], it[1]) }
@@ -907,7 +932,11 @@ private fun App() {
             val group = lib.groups.firstOrNull { g -> g.versions.any { it.channel.id == link.channelId } } ?: lib.groups.firstOrNull { it.name == link.channelName } ?: continue
             val listing = runCatching { NowNext.get(account, group.versions[group.start].channel.id, group.name) }.getOrDefault(emptyList())
             val set = TimedStore.all(context).map { it.id }.toSet()
-            for (t in SeriesLinks.showings(link, listing, System.currentTimeMillis())) if (t.id !in set) TimedStore.add(context, t)
+            for (t in SeriesLinks.showings(link, listing, System.currentTimeMillis())) {
+                if (t.id !in set) TimedStore.add(context, t)
+                // Set before episodes were known (or before the guide said which it is): told now.
+                else TimedStore.all(context).firstOrNull { it.id == t.id }?.let { old -> if (old.ep != t.ep || !old.series) TimedStore.add(context, old.copy(ep = t.ep, series = true)) }
+            }
         }
     }
     // How many screens the provider allows at once, for the warning before watching while a recording is made.
@@ -1060,6 +1089,14 @@ private fun App() {
                     onCancel = { clash = null },
                 )
             }
+            cloudClash != null -> {
+                val c = cloudClash!!
+                CloudClashScreen(
+                    CloudRecorder.onProvider?.title.orEmpty(),
+                    onWatch = { cloudClash = null; playing = c },
+                    onCancel = { cloudClash = null },
+                )
+            }
             choice != null -> {
                 val c = choice!!
                 CopyChoiceScreen(
@@ -1175,6 +1212,15 @@ private fun App() {
                     // From the provider while recordings fill every screen it allows: warned first (Kevin, 24 November 2026).
                     else if (live && item != null && (item.streams.isEmpty() || item.streams.any { s -> !s.label.startsWith("Free ") }) && screensAllowed.let { n -> n != null && TimedService.now(context).size >= n }) {
                         clash = Playing(items, index, true)
+                    }
+                    // The cloud recorder is on the provider: a free version plays by itself; otherwise asked first, so the
+                    // recording isn't spoilt by a slip (Kevin, 22 December 2026).
+                    else if (item != null && CloudRecorder.onProvider != null && (CloudRecorder.keepOff(context, item.url) || item.streams.any { s -> CloudRecorder.keepOff(context, s.url) })) {
+                        val free = if (live) item.streams.indexOfFirst { s -> s.label.startsWith("Free ") } else -1
+                        if (free >= 0) {
+                            kueToast(context, "Playing the free version. Your provider is recording.")
+                            playing = Playing(items.toMutableList().also { it[index] = item.copy(url = item.streams[free].url, streams = item.streams.filter { s -> s.label.startsWith("Free ") }, startStream = 0) }, index, live)
+                        } else cloudClash = Playing(items, index, live)
                     }
                     else playing = Playing(items, index, live)
                 },
@@ -2566,7 +2612,7 @@ private fun MainScreen(
                 }
                 // One row for each channel: its 4K, FHD, HD and SD versions are kept together behind it.
                 val recentNow = if (liveCategory == RECENT) Recent.changes else -1
-                val shown = remember(library, liveCategory, favs, favourites.order, recentNow, mine, categoryTopic) {
+                val shown = remember(library, liveCategory, favs, favourites.order, recentNow, mine, categoryTopic, ChannelOrder.changes) {
                     val favSet = index.favourites(favs)
                     val isFav: (ChannelGroup) -> Boolean = { g -> g in favSet }
                     val favRank: (ChannelGroup) -> Int = { g -> favourites.rank(g.versions.map { Favourites.key(it.channel, login) }) }
@@ -2584,6 +2630,8 @@ private fun MainScreen(
                         else -> index.byCategory[liveCategory].orEmpty()
                         }
                     }.let { list ->
+                        val order = if (liveCategory == FAVOURITES || liveCategory == RECENT) emptyList() else ChannelOrder.of(context, liveCategory)
+                        if (order.isNotEmpty()) return@let ChannelOrder.apply(list.partition(isFav).let { (fav, rest) -> fav.sortedBy(favRank) + rest }, order) { it.id }
                         // Every other category: its favourite channels first, in the order set in Favourites, then the rest.
                         if (liveCategory == FAVOURITES || liveCategory == RECENT || liveCategory.startsWith(MyCategories.PREFIX)) list
                         else list.partition(isFav).let { (fav, rest) -> fav.sortedBy(favRank) + rest }
@@ -2605,7 +2653,7 @@ private fun MainScreen(
                 }
                 val channelsList: @Composable (Modifier) -> Unit = { m ->
                     // Favourites can be put in the user's own order: pick one up, move it, put it down.
-                    val sortable = liveCategory == FAVOURITES && shown.size > 1
+                    val sortable = liveCategory != RECENT && shown.size > 1
                     val sorting = sortable && state.sorting
                     BackHandler(enabled = sorting) { state.sorting = false; state.picked = null }
                     // Picking channels to hide: Back stops picking, hiding nothing.
@@ -2621,7 +2669,8 @@ private fun MainScreen(
                     /** Moves the picked channel to [to] in the list, and keeps that as the order. */
                     val moveTo: (Int) -> Unit = { to ->
                         val from = shown.indexOfFirst { it.id == state.picked }
-                        if (from >= 0 && to in shown.indices && to != from) {
+                        if (from >= 0 && liveCategory != FAVOURITES) ChannelOrder.move(context, liveCategory, shown.map { it.id }, from, to)
+                        else if (from >= 0 && to in shown.indices && to != from) {
                             val list = shown.toMutableList()
                             list.add(to, list.removeAt(from))
                             favourites.putInOrder(list.map { Favourites.key(it.versions[0].channel, login) })
@@ -3407,6 +3456,14 @@ private fun MainScreen(
                             fold("Subtitles") {
                                 val subtitlesOn = remember(Choices.changes) { Choices.subtitles(context) }
                                 FocusRow("Subtitles", { Choices.subtitles(context, !subtitlesOn) }, first(), look = Look.OTHER, switch = subtitlesOn)
+                                FocusRow("Make subtitles when there are none", {
+                                    if (!AutoSubs.on(context)) AutoSubs.set(context, true)
+                                    else if (!AutoSubs.ready(context) && AutoSubs.progress < 0) AutoSubs.download(context.applicationContext)
+                                    else AutoSubs.set(context, false)
+                                }, look = Look.OTHER, switch = remember(Choices.changes) { AutoSubs.on(context) },
+                                    below = if (AutoSubs.progress >= 0) "Downloading " + AutoSubs.progress + "%"
+                                    else if (AutoSubs.on(context) && !AutoSubs.ready(context)) AutoSubs.problem.ifEmpty { "Not downloaded" } + " · OK to try again"
+                                    else "English · made on this device")
                                 FocusRow("Subtitle language", { Choices.subtitleLang(context, Langs.after(subtitleLang).code) }, look = Look.OTHER, value = subtitleLang.name)
                                 val look = Choices.changes
                                 val sSize = if (look >= 0) SubtitleLook.size(context) else 0
@@ -4111,7 +4168,7 @@ private fun Pane.ChannelGuide(
             scope.launch { pick.channelList.scrollToItem(0) }
         }
     }
-    val shown = remember(channels, pick.category, favs, favourites?.order) {
+    val shown = remember(channels, pick.category, favs, favourites?.order, ChannelOrder.changes) {
         val isFav: (ChannelGroup) -> Boolean = { g -> g.versions.any { Favourites.key(it.channel, true) in favs } }
         // In the order set in Live TV's Favourites.
         val rank: (ChannelGroup) -> Int = { g -> favourites?.rank(g.versions.map { Favourites.key(it.channel, true) }) ?: 0 }
@@ -4121,8 +4178,9 @@ private fun Pane.ChannelGuide(
             pick.category.startsWith(Topics.PREFIX) -> index.byTopic[pick.category.removePrefix(Topics.PREFIX)].orEmpty()
             else -> channels.filter { g -> g.versions.any { it.channel.categoryId == pick.category } }
         }.let { list ->
-            // Favourites first, in that order, in every category; the rest as before.
+            // Favourites first, in that order, in every category; the rest as before. Then as moved by hand, as in Live TV.
             list.partition(isFav).let { (fav, rest) -> fav.sortedBy(rank) + rest }
+                .let { l -> if (pick.category == FAVOURITES) l else ChannelOrder.apply(l, ChannelOrder.of(context, pick.category)) { it.id } }
         }
     }
     LaunchedEffect(Unit) {
@@ -4131,6 +4189,16 @@ private fun Pane.ChannelGuide(
         withFrameNanos { }
         withFrameNanos { }
         runCatching { resume.requestFocus() }
+    }
+    /** Hold a channel's name, then ▲ ▼: moved in the guide and in Live TV alike (Kevin, 22 December 2026). */
+    var picked by remember { mutableStateOf<String?>(null) }
+    BackHandler(enabled = picked != null) { picked = null }
+    val moveTo: (Int) -> Unit = { to ->
+        val from = shown.indexOfFirst { it.id == picked }
+        if (from >= 0 && to in shown.indices && to != from) {
+            if (pick.category == FAVOURITES) favourites?.putInOrder(shown.toMutableList().also { l -> l.add(to, l.removeAt(from)) }.map { Favourites.key(it.versions[0].channel, true) })
+            else ChannelOrder.move(context, pick.category, shown.map { it.id }, from, to)
+        }
     }
     /** Opens a channel's own page: its programmes one under another. */
     val openPage: (ChannelGroup) -> Unit = { channel ->
@@ -4144,18 +4212,19 @@ private fun Pane.ChannelGuide(
     }
     if (!catchUp && !LocalPhone.current) {
         // On a TV the guide is a grid: channels down the side, the day running across.
-        GuideGrid(library, account, shown, pick, state, favs, resume, onPlay, openPage)
+        GuideGrid(library, account, shown, pick, state, favs, resume, onPlay, openPage, picked, { picked = it }, moveTo)
         return
     }
     Column(fill()) {
-        Heading(if (catchUp) "Pick a channel to catch up on" else "Pick a channel to see its guide")
-        LazyColumn(Modifier.fillMaxSize().focusRestorer(), state = pick.channelList) {
-            itemsIndexed(shown, key = { _, c -> c.id }) { _, channel ->
+        Heading(if (picked != null) (if (LocalPhone.current) "Tap where it should go." else "▲ ▼ to move it, OK to put it down.") else if (catchUp) "Pick a channel to catch up on" else "Pick a channel to see its guide")
+        LazyColumn(Modifier.fillMaxSize().focusRestorer().movesPicked(picked, shown, pick.channelList, scope, moveTo), state = pick.channelList) {
+            itemsIndexed(shown, key = { _, c -> c.id }) { i, channel ->
                 val key = "pick:" + channel.id
                 FocusRow(
-                    (if (channel.versions.any { Favourites.key(it.channel, true) in favs }) "★ " else "") + channel.name,
-                    { openPage(channel) },
+                    (if (picked == channel.id) "↕ " else if (channel.versions.any { Favourites.key(it.channel, true) in favs }) "★ " else "") + channel.name,
+                    { if (picked == null) openPage(channel) else { if (picked != channel.id) moveTo(i); picked = null } },
                     if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
+                    chosen = picked == channel.id, onHold = if (picked == null) ({ picked = channel.id }) else null,
                     leading = { Logo(channel.logo) },
                     below = if (catchUp) null else nowLine(account, channel.versions[channel.start].channel.id, channel.name),
                 )
@@ -4425,7 +4494,7 @@ private fun Pane.ProgrammePage(
                             whenText = if (group != null) group.size.toString() + " showings · latest " + day(programme.startMs) + " " + time(programme.startMs) + " · " + whereText(programme)
                             else (if (linksNow >= 0 && SeriesLinks.has(context, channel.name, programme.title)) "●● Every showing · " else if (set) "● Will record · " else "") + (if (reminded) "◆ Reminder · " else "") + (if (onNow) "Now · " else day(programme.startMs) + " · ") + time(programme.startMs) + " to " + time(programme.stopMs) +
                                 (if (catchUp) " · " + whereText(programme) else ""),
-                            title = programme.title.ifBlank { "No title" },
+                            title = (if (catchUp && group == null && CloudRecorder.recorded(channel.name, programme.startMs) != null) "● " else "") + programme.title.ifBlank { "No title" },
                             description = programme.description,
                             picture = pictureOf(programme),
                             onClick = {
@@ -5767,10 +5836,11 @@ private fun Pane.RecordingsPane(
                 }
             }
             // Programmes set to record that haven't been recorded yet. They are set from the TV Guide.
+            val have = c?.getOrNull()?.second?.have.orEmpty()
             itemsIndexed(toCome, key = { _, t -> "timed:" + t.id }) { _, plan ->
                 val going = if (plan.whole) plan.id == TimedService.wholeNow else plan.id in TimedService.running
                 ProgrammeRow(
-                    whenText = if (plan.whole) (if (going) "Downloading now" else "Waiting to download") + (if (plan.title.isBlank()) "" else " · " + plan.channel) else (if (going) "Recording now · until " + endText.format(java.util.Date(plan.stopMs)) else "Will record" + (if (RecordOn.forHere(context, plan.where)) "" else " " + RecordOn.words(plan.where)) + " · " + whenText.format(java.util.Date(plan.startMs)) + " to " + endText.format(java.util.Date(plan.stopMs))) + " · " + plan.channel,
+                    whenText = if (plan.whole) (if (going) "Downloading now" else "Waiting to download") + (if (plan.title.isBlank()) "" else " · " + plan.channel) else (if (going) "Recording now · until " + endText.format(java.util.Date(plan.stopMs)) else (if (plan.id in have) "Already recorded · skips" else "Will record") + (if (plan.id in have) "" else if (RecordOn.forHere(context, plan.where)) "" else " " + RecordOn.words(plan.where)) + " · " + whenText.format(java.util.Date(plan.startMs)) + " to " + endText.format(java.util.Date(plan.stopMs))) + " · " + plan.channel,
                     title = plan.title.ifBlank { plan.channel },
                     description = "",
                     onClick = {
@@ -5970,6 +6040,27 @@ private fun ScreenClashScreen(name: String, recs: List<Timed>, screens: Int, onS
         FocusRow("Stop the recording and watch $name", { onStop(recs) }, Modifier.focusRequester(first), look = Look.MAIN, below = "What it has recorded so far is kept in Recordings")
         FocusRow("Watch anyway", onWatch, look = Look.OTHER, below = "The recording carries on; both may stop and start")
         FocusRow("Cancel", onCancel, look = Look.OTHER)
+    }
+}
+
+/** The cloud recorder is on the provider's one connection. The recording comes first unless the user says otherwise. */
+@Composable
+private fun CloudClashScreen(title: String, onWatch: () -> Unit, onCancel: () -> Unit) {
+    val phone = LocalPhone.current
+    BackHandler { onCancel() }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        if (!phone) runCatching { first.requestFocus() }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (phone) 12.dp else 220.dp, vertical = if (phone) 12.dp else 40.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("● Recording " + title, color = Accent, fontSize = Sizes.TITLE, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp))
+        Note("It needs your provider's one connection.")
+        FocusRow("Keep the recording clean", onCancel, Modifier.focusRequester(first), look = Look.MAIN)
+        FocusRow("Watch anyway", onWatch, look = Look.OTHER, below = "Both may stop and start")
     }
 }
 
@@ -6524,6 +6615,10 @@ private fun Pane.GuideGrid(
     resume: FocusRequester,
     onPlay: (items: List<Playable>, index: Int, live: Boolean, key: String) -> Unit,
     onOpen: (ChannelGroup) -> Unit,
+    /** The channel picked up to move, picking one up or putting it down, and moving it to a place in the list. */
+    picked: String? = null,
+    onPick: (String?) -> Unit = {},
+    moveTo: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -6537,6 +6632,7 @@ private fun Pane.GuideGrid(
     val total = (GRID_SPAN_MIN * GRID_DP_PER_MIN).dp
     val across: (Long) -> Dp = { ms -> (ms / 60_000f * GRID_DP_PER_MIN).dp }
     val strip = rememberScrollState()
+    val scope = rememberCoroutineScope()
     LaunchedEffect(day, toNow) {
         pick.guideDay = day
         // Once the grid has been laid out (until then it can't be moved along): today opens on now, with a little
@@ -6559,9 +6655,10 @@ private fun Pane.GuideGrid(
     // Until the remote moves onto something, the box along the top tells what is on it.
     val playingItem = LastLive.item
     val isPlaying: (ChannelGroup) -> Boolean = { g -> playingItem != null && (g.versions.any { it.channel.url == playingItem.url } || g.name == playingItem.name) }
-    val rows = remember(shown, playingItem?.url, playingItem?.name) {
+    val rows = remember(shown, playingItem?.url, playingItem?.name, picked != null) {
         val at = shown.indexOfFirst(isPlaying)
-        if (at <= 0) shown else listOf(shown[at]) + shown.filterIndexed { i, _ -> i != at }
+        // While moving, the channels stand in their own order.
+        if (at <= 0 || picked != null) shown else listOf(shown[at]) + shown.filterIndexed { i, _ -> i != at }
     }
     val playingGroup = rows.firstOrNull()?.takeIf(isPlaying)
     // On opening, and when another channel starts playing, the list starts at the top, where that channel now is.
@@ -6600,7 +6697,7 @@ private fun Pane.GuideGrid(
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("guide grid"), state = pick.channelList) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("guide grid").movesPicked(picked, rows, pick.channelList, scope, moveTo), state = pick.channelList) {
             itemsIndexed(rows, key = { _, c -> c.id }) { _, channel ->
                 val first = channel.versions[channel.start].channel
                 // null while it is being asked for. A row asks only after staying on screen for half a second.
@@ -6618,11 +6715,12 @@ private fun Pane.GuideGrid(
                 Row(Modifier.fillMaxWidth().height(62.dp * scale)) {
                     val nameKey = "pick:" + channel.id
                     GridCell(
-                        (if (channel.versions.any { Favourites.key(it.channel, true) in favs }) "★ " else "") + channel.name, "",
-                        nameWidth, false, { onOpen(channel) }, { about = null; onChannel = channel },
+                        (if (picked == channel.id) "↕ " else if (channel.versions.any { Favourites.key(it.channel, true) in favs }) "★ " else "") + channel.name, "",
+                        nameWidth, false, { if (picked != null) onPick(null) else onOpen(channel) }, { about = null; onChannel = channel },
                         if (nameKey == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
                         logo = channel.logo,
-                        playing = isPlaying(channel),
+                        playing = isPlaying(channel) || picked == channel.id,
+                        onHold = if (picked == null) ({ onPick(channel.id); tell("▲ ▼ to move it, OK to put it down.") }) else null,
                     )
                     Box(Modifier.weight(1f).fillMaxHeight().horizontalScroll(strip)) {
                         Row(Modifier.width(total).fillMaxHeight()) {
@@ -6647,7 +6745,7 @@ private fun Pane.GuideGrid(
                                     val reminded = reminders.any { it.id == remind.id }
                                     val every = linksNow >= 0 && SeriesLinks.has(context, channel.name, programme.title)
                                     GridCell(
-                                        (if (every) "●● " else if (set) "● " else "") + (if (reminded) "◆ " else "") + programme.title.ifBlank { "No title" }, time(programme.startMs),
+                                        (if (every) "●● " else if (set) "● " else "") + (if (reminded) "◆ " else "") + programme.title.ifBlank { "No title" }, time(programme.startMs) + pastMark(channel, programme),
                                         across(to - from), programme.startMs <= opened && programme.stopMs > opened,
                                         {
                                             val now = System.currentTimeMillis()
@@ -6655,6 +6753,9 @@ private fun Pane.GuideGrid(
                                             when {
                                                 programme.startMs <= now && programme.stopMs > now -> onPlay(listOf(livePlayable(channel, account, library.serverAheadSec)), 0, true, key)
                                                 programme.startMs > now -> stepLater(context, plan, remind, reminded, set, time(programme.startMs), first.id)
+                                                // Recorded by KueTV: that plays, not the provider's copy.
+                                                CloudRecorder.recorded(channel.name, programme.startMs) != null ->
+                                                    onPlay(listOf(Playable(programme.title, CloudRecorder.videoUrl(context, CloudRecorder.recorded(channel.name, programme.startMs)!!))), 0, false, key)
                                                 kept == null || programme.startMs < now - kept.catchupDays * DAY_MS -> tell("Your provider keeps no catch-up for this.")
                                                 else -> onPlay(
                                                     listOf(catchupPlayable(channel.name, account, kept.id, programme, library.serverAheadSec)), 0, false, key,
@@ -6674,6 +6775,31 @@ private fun Pane.GuideGrid(
         }
     }
 }
+
+/** Beside a past programme's time: "● Recorded" by KueTV, or "↺ Provider" when the provider keeps it (Kevin, 22 December 2026). */
+private fun pastMark(channel: ChannelGroup, p: Programme): String {
+    val now = System.currentTimeMillis()
+    if (p.stopMs > now) return ""
+    if (CloudRecorder.recorded(channel.name, p.startMs) != null) return " · ● Recorded"
+    val days = channel.versions.maxOfOrNull { it.channel.catchupDays } ?: 0
+    return if (days > 0 && p.startMs >= now - days * DAY_MS) " · ↺ Provider" else ""
+}
+
+/** While a channel is picked up, ▲ ▼ move it and the list keeps it in view. */
+private fun Modifier.movesPicked(picked: String?, rows: List<ChannelGroup>, list: LazyListState, scope: kotlinx.coroutines.CoroutineScope, moveTo: (Int) -> Unit): Modifier =
+    if (picked == null) this else onPreviewKeyEvent { e ->
+        if (e.key == Key.DirectionLeft || e.key == Key.DirectionRight) return@onPreviewKeyEvent true
+        if (e.key != Key.DirectionUp && e.key != Key.DirectionDown) return@onPreviewKeyEvent false
+        if (e.type == KeyEventType.KeyDown) {
+            val to = rows.indexOfFirst { it.id == picked } + if (e.key == Key.DirectionUp) -1 else 1
+            if (to in rows.indices) {
+                moveTo(to)
+                val seen = list.layoutInfo.visibleItemsInfo
+                if ((seen.firstOrNull()?.index ?: 0) >= to || (seen.lastOrNull()?.index ?: 0) <= to) scope.launch { list.scrollToItem((to - 2).coerceAtLeast(0)) }
+            }
+        }
+        true
+    }
 
 /** The days the TV Guide offers, from today: yesterday, for catch-up, to six days ahead. */
 private val GUIDE_DAYS = -1..6
@@ -6768,6 +6894,8 @@ private fun GridCell(
     strip: androidx.compose.foundation.ScrollState? = null, startsAt: Int = 0,
     /** A channel's name, for the channel playing now: edged and named in yellow, as in Live TV's list. */
     playing: Boolean = false,
+    /** Holding OK on a channel's name. */
+    onHold: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     // A channel's name: its logo beside it.
@@ -6781,7 +6909,7 @@ private fun GridCell(
                     if (it.isFocused && !focused) onFocus()
                     focused = it.isFocused
                 }
-                .clickable(onClick = onClick)
+                .press(onClick, onHold)
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),

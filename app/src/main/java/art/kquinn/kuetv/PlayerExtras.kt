@@ -110,11 +110,12 @@ object ErrorDetail {
 class SyncedRenderers(context: Context) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink? {
         // Stereo only, or night mode (which needs the sound here to work on): Dolby and DTS are decoded here, not passed on.
-        val decodeHere = Sound.stereoOnly(context) || Sound.night(context) || VolumeBoost.get(context) > 0
+        val captions = AutoSubs.on(context) && AutoSubs.ready(context)
+        val decodeHere = Sound.stereoOnly(context) || Sound.night(context) || VolumeBoost.get(context) > 0 || captions
         val sink = DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(LevelProcessor(), StyleProcessor(), NightProcessor { Sound.night(context) }, BoostProcessor()))
+            .setAudioProcessors(arrayOf(CaptionProcessor { captions }, LevelProcessor(), StyleProcessor(), NightProcessor { Sound.night(context) }, BoostProcessor()))
             .apply { if (decodeHere) setAudioCapabilities(androidx.media3.exoplayer.audio.AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES) }
             .build()
         return object : ForwardingAudioSink(sink) {
@@ -196,6 +197,12 @@ object SubtitleLook {
     private val colourValues = listOf(android.graphics.Color.WHITE, 0xFFFFE14D.toInt())
     val backgrounds = listOf("Dark band", "None, outlined letters")
     val heights = listOf("At the bottom", "A little higher")
+
+    /** Words made here, shown in the same place and look as a stream's own subtitles. */
+    @OptIn(UnstableApi::class)
+    fun show(view: androidx.media3.ui.SubtitleView?, words: String) {
+        view?.setCues(if (words.isEmpty()) emptyList() else listOf(androidx.media3.common.text.Cue.Builder().setText(words).build()))
+    }
 
     private fun prefs(context: Context) = context.getSharedPreferences("player", Context.MODE_PRIVATE)
     fun get(context: Context, what: String, default: Int = 0): Int = prefs(context).getInt("subs.$what", default)

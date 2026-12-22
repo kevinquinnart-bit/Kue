@@ -93,7 +93,7 @@ object SeriesLinks {
 
     /** The showings of [link] in [listing] still to come, as recordings to set. */
     fun showings(link: Link, listing: List<Programme>, now: Long): List<Timed> =
-        listing.filter { same(it.title, link.title) && it.startMs > now }.map { Timed.make(link.channelName, link.title, link.url, it.startMs, it.stopMs, link.where) }
+        listing.filter { same(it.title, link.title) && it.startMs > now }.map { Timed.make(link.channelName, link.title, link.url, it.startMs, it.stopMs, link.where).copy(ep = Episodes.key(it, listing), series = true) }
 }
 
 /** The provider's guide times moved by this much, for a guide that is out by an hour or more. Kept on this device. */

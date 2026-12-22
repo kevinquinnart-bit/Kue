@@ -6,6 +6,7 @@ package art.kquinn.kuetv
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
@@ -27,8 +28,40 @@ object CloudRecorder {
         private set
 
     class Recording(val id: String, val title: String, val channel: String, val startMs: Long, val stopMs: Long, val bytes: Long, val watched: Boolean)
-    class Now(val id: String, val title: String, val channel: String, val untilMs: Long)
-    class Status(val freeGb: Double, val plans: Int, val recording: List<Now>, val failed: List<String>)
+    /** [provider]: recorded from the provider, on its one connection; false from a free version of the channel. */
+    class Now(val id: String, val title: String, val channel: String, val untilMs: Long, val provider: Boolean = false)
+    /** [have]: the plans whose episode is already recorded, so they won't be again. */
+    class Status(val freeGb: Double, val plans: Int, val recording: List<Now>, val failed: List<String>, val have: Set<Int> = emptySet())
+
+    /** Where one plan plays from: its addresses, how many at the front are free, and the provider's kept copy afterwards. */
+    class Sources(val urls: List<String>, val free: Int, val catchUp: String = "")
+
+    /** What is being recorded from the provider now, or null. While it is, KueTV keeps off the provider unless told. */
+    var onProvider by mutableStateOf<Now?>(null)
+        private set
+    /** The recordings kept, by channel and start, for the guide's marks. */
+    var kept by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    private fun mark(channel: String, startMs: Long) = channel.trim().lowercase() + "|" + startMs / 60_000
+    /** The recording of a programme, by its id, or null. */
+    fun recorded(channel: String, startMs: Long): String? = kept[mark(channel, startMs)]
+
+    /** Whether [url] is the provider's own while a recording needs the provider. */
+    fun keepOff(context: Context, url: String): Boolean {
+        if (onProvider == null) return false
+        val server = AccountStore.load(context).server.substringAfter("://").substringBefore('/').substringBefore(':')
+        return server.isNotEmpty() && url.substringAfter("://").substringBefore('/').substringBefore(':') == server
+    }
+
+    /** Asks what is recording and what is kept. Off the screen's thread. */
+    fun look(context: Context) {
+        if (!isSet(context)) { onProvider = null; kept = emptyMap(); return }
+        runCatching {
+            onProvider = status(context).recording.firstOrNull { it.provider }
+            kept = recordings(context).associate { mark(it.channel, it.startMs) to it.id }
+        }.onFailure { onProvider = null }
+    }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("cloud", Context.MODE_PRIVATE)
     fun address(context: Context): String = prefs(context).getString("address", "").orEmpty()
@@ -77,13 +110,18 @@ object CloudRecorder {
      * recorder turns away a list older than the one it has. Returns how many it keeps, or null when it turned it away.
      * Off the screen's thread.
      */
-    fun sendPlans(context: Context, at: Long, plans: List<Timed>, addresses: (Timed) -> List<String>): Int? {
+    fun sendPlans(context: Context, at: Long, plans: List<Timed>, sources: (Timed) -> Sources): Int? {
         val list = JsonArray()
         plans.forEach { p ->
             list.add(JsonObject().apply {
                 addProperty("id", p.id); addProperty("title", p.title); addProperty("channel", p.channel)
                 addProperty("start", p.startMs); addProperty("stop", p.stopMs); addProperty("ua", Provider.USER_AGENT)
-                add("urls", JsonArray().also { a -> addresses(p).forEach { a.add(it) } })
+                val s = sources(p)
+                add("urls", JsonArray().also { a -> s.urls.forEach { a.add(it) } })
+                addProperty("free", s.free)
+                if (s.catchUp.isNotEmpty()) addProperty("catchup", s.catchUp)
+                if (p.ep.isNotEmpty()) addProperty("ep", p.ep)
+                if (p.series) addProperty("series", true)
             })
         }
         val body = JsonObject().apply { addProperty("at", at); add("plans", list) }.toString()
@@ -121,7 +159,8 @@ object CloudRecorder {
             runCatching {
                 val r = e.asJsonObject
                 val start = r.get("start")?.asLong ?: 0
-                Now(r.get("id").asString + "-" + start / 1000, r.get("title").asString, r.get("channel")?.asString.orEmpty(), r.get("until").asLong)
+                Now(r.get("id").asString + "-" + start / 1000, r.get("title").asString, r.get("channel")?.asString.orEmpty(), r.get("until").asLong,
+                    r.get("provider")?.asBoolean ?: false)
             }.getOrNull()
         }.orEmpty()
         val failed = o.getAsJsonArray("failed")?.mapNotNull { e ->
@@ -131,7 +170,8 @@ object CloudRecorder {
                 f.get("title").asString + (f.get("why")?.asString?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
             }.getOrNull()
         }.orEmpty()
-        return Status(o.get("free_gb")?.asDouble ?: 0.0, o.get("plans")?.asInt ?: 0, now, failed)
+        return Status(o.get("free_gb")?.asDouble ?: 0.0, o.get("plans")?.asInt ?: 0, now, failed,
+            o.getAsJsonArray("have")?.mapNotNull { runCatching { it.asInt }.getOrNull() }.orEmpty().toSet())
     }
 
     fun watched(context: Context, id: String) {

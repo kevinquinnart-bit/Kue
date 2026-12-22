@@ -5,7 +5,7 @@
 import hmac, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = 3  # v3 (22 December 2026): v2 stopped at once on every real channel; failures now say why
+VERSION = 4  # v4 (22 December 2026): never the same episode twice; a clean copy from catch-up overnight; says when it is on the provider
 CONF = os.environ.get("KUETV_CONF", "/etc/kuetv-recorder.conf")
 conf = json.load(open(CONF))
 KEY = conf["key"]
@@ -81,6 +81,7 @@ class TsRejoin:
         self.not_ts = False
         self.unmatched = 0
         self.left_out = 0
+        self.seconds = 0.0  # of the programme really received; gaps not counted (v4)
 
     def rejoin(self):
         self.carry = b""
@@ -127,6 +128,10 @@ class TsRejoin:
                     self.leaving = False
                 return False
         if pts >= 0:
+            if pid == self.lead and pid in self.newest:
+                step = self.signed(pts - self.newest[pid]) / 90000
+                if 0 < step <= 1.5:
+                    self.seconds += step
             self.newest[pid] = pts
             picture = 0xE0 <= stream <= 0xEF
             if self.lead < 0 or (picture and not self.lead_picture):
@@ -169,6 +174,34 @@ def reason(said):
     return "no picture sent"
 
 
+def ep_of(plan):
+    """The episode's mark, only for a series set to record: a programme picked by itself is always recorded."""
+    return plan.get("ep") if plan.get("series") else None
+
+
+def remember(plan, seconds):
+    """An episode recorded nearly whole is never recorded again, even once deleted."""
+    length = max((plan["stop"] - plan["start"]) / 1000, 1)
+    if plan.get("ep") and seconds >= length * 0.9:
+        with lock:
+            have = load("have.json", {})
+            have[plan["ep"]] = int(time.time() * 1000)
+            save("have.json", have)
+
+
+def later(plan, name, seconds):
+    """A recording with gaps, or none at all: the provider's own kept copy is fetched overnight."""
+    length = max((plan["stop"] - plan["start"]) / 1000, 1)
+    if not plan.get("catchup") or seconds >= length * 0.99:
+        return False
+    with lock:
+        jobs = [j for j in load("fix.json", []) if j["name"] != name]
+        jobs.append({"name": name, "plan": plan, "seconds": seconds, "tries": 0})
+        save("fix.json", jobs)
+    log("will fetch a clean copy of", plan["title"], "overnight; got", int(seconds), "of", int(length), "s")
+    return True
+
+
 def record(plan):
     """Records one plan to its stop time, from the first of its addresses that plays; on a break, carries on."""
     pid = str(plan["id"])
@@ -201,6 +234,9 @@ def record(plan):
             said.truncate()
             p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said)
             running[pid]["source"] = i % len(urls)
+            # On the provider's one connection, or on a free version: KueTV keeps off the provider in the first case.
+            if "free" in plan:
+                running[pid]["provider"] = i % len(urls) >= plan["free"]
             while True:
                 chunk = p.stdout.read(1 << 18)
                 if not chunk:
@@ -223,6 +259,7 @@ def record(plan):
                     fails = 0
             time.sleep(3)
         size = f.tell()
+    fixing = later(plan, name, joining.seconds if size >= 500_000 else 0)
     with lock:
         running.pop(pid, None)
         if size < 500_000:
@@ -233,15 +270,106 @@ def record(plan):
             because = ", ".join(dict.fromkeys(why.values())) or "no picture sent"
             log("nothing recorded for", plan["title"], "because", because)
             failed = load("failed.json", [])
-            failed.append({"id": plan["id"], "title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "at": int(time.time() * 1000), "why": because})
+            failed.append({"id": plan["id"], "title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "at": int(time.time() * 1000), "why": because + (", trying catch-up tonight" if fixing else "")})
             save("failed.json", failed[-50:])
             return
+        remember(plan, joining.seconds)
         recs = load("recordings.json", [])
         recs = [r for r in recs if r["file"] != name]
         recs.append({"id": name[:-3], "file": name, "title": plan["title"], "channel": plan.get("channel", ""),
-                     "start": plan["start"], "stop": plan["stop"], "bytes": size, "watched": False})
+                     "start": plan["start"], "stop": plan["stop"], "bytes": size, "watched": False,
+                     "seconds": int(joining.seconds), "fixing": fixing})
         save("recordings.json", recs)
     log("recorded", plan["title"], round(size / 1e9, 2), "GB")
+
+
+def fetch(job):
+    """The provider's kept copy of one programme, whole; put in place of the recording when more of it came."""
+    plan, name = job["plan"], job["name"]
+    length = (plan["stop"] - plan["start"]) / 1000
+    out, new = path("rec/" + name), path("rec/" + name + ".new")
+    joining, runs = TsRejoin(most_left_out=1 << 40), 0
+    ends = time.time() + length + 1800
+    log("fetching a clean copy of", plan["title"])
+    with open(new, "wb") as f, tempfile.TemporaryFile() as said:
+        while runs < 4 and joining.seconds < length and time.time() < ends and quiet(300):
+            if runs:
+                joining.rejoin()
+                time.sleep(10)
+            runs += 1
+            cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-user_agent", plan.get("ua") or "KueTV", "-rw_timeout", "30000000",
+                   "-t", str(int(length + 600)), "-i", plan["catchup"], "-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-copyts", "-f", "mpegts", "pipe:1"]
+            p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said)
+            while True:
+                chunk = p.stdout.read(1 << 18)
+                if not chunk:
+                    break
+                f.write(joining.feed(chunk))
+                # A recording is about to start: the provider's connection is its.
+                if not quiet(60):
+                    p.kill()
+                    break
+            p.wait()
+        size = f.tell()
+    if joining.seconds <= job["seconds"] + 1 or size < 500_000:
+        os.remove(new)
+        log("the clean copy of", plan["title"], "was no better:", int(joining.seconds), "s")
+        return False
+    with lock:
+        os.replace(new, out)
+        recs = load("recordings.json", [])
+        old = next((r for r in recs if r["file"] == name), {})
+        recs = [r for r in recs if r["file"] != name]
+        recs.append({"id": name[:-3], "file": name, "title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "stop": plan["stop"],
+                     "bytes": size, "watched": old.get("watched", False), "seconds": int(joining.seconds), "fixing": False})
+        save("recordings.json", recs)
+        save("failed.json", [x for x in load("failed.json", []) if x["id"] != plan["id"]])
+    remember(plan, joining.seconds)
+    log("clean copy of", plan["title"], "kept:", int(joining.seconds), "of", int(length), "s")
+    return True
+
+
+def quiet(ahead):
+    """Nothing recording, and nothing about to within [ahead] seconds."""
+    now = time.time() * 1000
+    with lock:
+        return not running and not any(p["start"] - ahead * 1000 <= now < p["stop"] for p in load("plans.json", {"plans": []})["plans"] if str(p["id"]) not in set(load("done.json", [])))
+
+
+def night():
+    from zoneinfo import ZoneInfo
+    from datetime import datetime
+    return 2 <= datetime.now(ZoneInfo("Europe/London")).hour < 7
+
+
+def fixer():
+    """Between 2 and 7 in the morning, one after another, the clean copies wanted (Kevin, 22 December 2026: patchy)."""
+    while True:
+        time.sleep(60)
+        try:
+            with lock:
+                jobs = load("fix.json", [])
+            if not jobs or not night() or not quiet(900):
+                continue
+            job = jobs[0]
+            tidy()
+            ok = fetch(job)
+            with lock:
+                jobs = [j for j in load("fix.json", []) if j["name"] != job["name"]]
+                job["tries"] += 1
+                if not ok and job["tries"] < 3:
+                    jobs.append(job)
+                else:
+                    recs = load("recordings.json", [])
+                    for x in recs:
+                        if x["file"] == job["name"]:
+                            x["fixing"] = False
+                    save("recordings.json", recs)
+                save("fix.json", jobs)
+            if not ok:
+                time.sleep(1800)
+        except Exception as e:
+            log("fixer:", e)
 
 
 def scheduler():
@@ -255,7 +383,13 @@ def scheduler():
                     if pid in running or pid in done:
                         continue
                     if plan["start"] - BEFORE * 1000 <= now < plan["stop"]:
-                        running[pid] = {"title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "until": plan["stop"], "source": 0}
+                        ep = ep_of(plan)
+                        if ep and (ep in load("have.json", {}) or any(v.get("ep") == ep for v in running.values())):
+                            done.add(pid)
+                            save("done.json", sorted(done)[-2000:])
+                            log("already have this episode of", plan["title"], "- not recorded again")
+                            continue
+                        running[pid] = {"title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "until": plan["stop"], "source": 0, "ep": ep}
                         done.add(pid)
                         save("done.json", sorted(done)[-2000:])
                         threading.Thread(target=record, args=(plan,), daemon=True).start()
@@ -298,8 +432,10 @@ class Handler(BaseHTTPRequestHandler):
         if r == "/api/status":
             with lock:
                 plans = load("plans.json", {"at": 0, "plans": []})
+                have = load("have.json", {})
                 return self.reply(200, {"version": VERSION, "free_gb": round(free_gb(), 1), "plans": len(plans["plans"]), "at": plans.get("at", 0),
-                                        "recording": [dict(v, id=k) for k, v in running.items()], "failed": load("failed.json", [])[-10:]})
+                                        "recording": [dict(v, id=k) for k, v in running.items()], "failed": load("failed.json", [])[-10:],
+                                        "have": [p["id"] for p in plans["plans"] if ep_of(p) in have], "fixing": len(load("fix.json", []))})
         if r == "/api/recordings":
             with lock:
                 return self.reply(200, sorted(load("recordings.json", []), key=lambda x: -x["start"]))
@@ -397,6 +533,7 @@ class Handler(BaseHTTPRequestHandler):
                 recs = load("recordings.json", [])
                 gone = [x for x in recs if x["id"] == rid]
                 save("recordings.json", [x for x in recs if x["id"] != rid])
+                save("fix.json", [j for j in load("fix.json", []) if j["name"] != rid + ".ts"])
             for x in gone:
                 try:
                     os.remove(path("rec/" + x["file"]))
@@ -417,7 +554,7 @@ def updater():
         time.sleep(3600)
         try:
             with lock:
-                busy = bool(running)
+                busy = bool(running) or (night() and bool(load("fix.json", [])))
             if busy:
                 continue
             new = urllib.request.urlopen(SOURCE, timeout=30).read()
@@ -439,4 +576,5 @@ if __name__ == "__main__":
     save("failed.json", [x for x in load("failed.json", []) if x.get("why")])
     threading.Thread(target=scheduler, daemon=True).start()
     threading.Thread(target=updater, daemon=True).start()
+    threading.Thread(target=fixer, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -29,12 +29,18 @@ data class Timed(
     val id: Int, val channel: String, val title: String, val url: String, val startMs: Long, val stopMs: Long, val whole: Boolean = false,
     /** Which device records it: [RecordOn.TV], [RecordOn.PHONE] or [RecordOn.BOTH]; empty for the one it was set on. */
     val where: String = "",
+    /** Which episode it is, as [Episodes.key] tells; empty when the guide doesn't say. */
+    val ep: String = "",
+    /** Set by "every showing", so an episode already recorded is left out; one picked by itself is always recorded. */
+    val series: Boolean = false,
 ) {
     fun toJson(): String = JsonObject().apply {
         addProperty("id", id); addProperty("channel", channel); addProperty("title", title)
         addProperty("url", url); addProperty("start", startMs); addProperty("stop", stopMs)
         if (whole) addProperty("whole", true)
         if (where.isNotEmpty()) addProperty("where", where)
+        if (ep.isNotEmpty()) addProperty("ep", ep)
+        if (series) addProperty("series", true)
     }.toString()
 
     companion object {
@@ -43,6 +49,7 @@ data class Timed(
             Timed(
                 o.get("id").asInt, o.get("channel").asString, o.get("title").asString, o.get("url").asString, o.get("start").asLong, o.get("stop").asLong,
                 o.get("whole")?.asBoolean ?: false, o.get("where")?.asString.orEmpty(),
+                o.get("ep")?.asString.orEmpty(), o.get("series")?.asBoolean ?: false,
             )
         }.getOrNull()
 

@@ -23,3 +23,6 @@
 # The phone talking to the TV over ADB debugging (TvStart).
 -keep class dadb.** { *; }
 -dontwarn dadb.**
+
+# The speech engine (made subtitles): its native part reads these by name.
+-keep class com.k2fsa.sherpa.onnx.** { *; }

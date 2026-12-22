@@ -1,0 +1,31 @@
+name: KueTV subtitle model
+
+# The words model KueTV downloads once when made subtitles are switched on. Put up as one plain zip, as Android can't
+# open the bz2 it comes in. Runs only when this file changes, or by hand.
+on:
+  push:
+    branches: [ main ]
+    paths: [ .github/workflows/subtitle-model.yml ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and pack
+        run: |
+          m=sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06
+          curl -fsSL --retry 5 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$m.tar.bz2 | tar xj
+          cd $m && zip -9 ../subtitle-model-en.zip encoder.onnx decoder.onnx joiner.onnx tokens.txt README.md
+      - name: Publish
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: kuetv-subtitles
+          name: KueTV subtitle model
+          body: The words model for KueTV's made subtitles. Not an app.
+          files: subtitle-model-en.zip
+          prerelease: true
+          make_latest: false

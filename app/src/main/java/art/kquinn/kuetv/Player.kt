@@ -690,7 +690,7 @@ fun PlayerScreen(
                     else -> 3
                 }
                 // A film whose stream turns out to have none in the wanted language: say so, once.
-                if (!live && subsOn && subtitles != 1 && !tracks.isEmpty && toldNoSubs.add("$index:$stream")) {
+                if (!live && subsOn && subtitles != 1 && !(AutoSubs.on(context) && AutoSubs.ready(context)) && !tracks.isEmpty && toldNoSubs.add("$index:$stream")) {
                     say("No " + lang.name + " subtitles found for this one.")
                 }
             }
@@ -1239,8 +1239,18 @@ fun PlayerScreen(
             showName += 1
         }
     }
+    // None sent, or none in English: made here from the sound, when switched on in Settings (Kevin, 22 December 2026).
+    val makeSubs = remember { AutoSubs.on(context) && AutoSubs.ready(context) && lang.code.startsWith("en") }
+    val making = makeSubs && subsOn && subtitles >= 2 && !paused && !AutoSubs.tooSlow
+    LaunchedEffect(making) { AutoSubs.listen(context, making) }
+    DisposableEffect(Unit) { onDispose { AutoSubs.listen(context, false) } }
+    val captionView = remember { arrayOf<androidx.media3.ui.SubtitleView?>(null) }
+    val madeWords = AutoSubs.words
+    LaunchedEffect(madeWords, making) { if (makeSubs && subtitles != 1) SubtitleLook.show(captionView[0], if (making) madeWords else "") }
     val subsStatus = when {
         !subsOn -> "Subtitles off"
+        making -> "Subtitles made here"
+        makeSubs && AutoSubs.tooSlow && subtitles != 1 -> "Too slow to make subtitles"
         subtitles == 1 -> "Subtitles showing"
         subtitles == 3 -> "No " + lang.name + " subtitles"
         subtitles == 2 -> if (live) "No subtitles on this channel" else "No subtitles"
@@ -1750,7 +1760,7 @@ fun PlayerScreen(
                     setShowSubtitleButton(true)
                     // Subtitles: large white letters on a dark band, the same on every channel and film.
                     // Subtitles: as chosen in Settings › Watching (large white letters on a dark band to begin with).
-                    subtitleView?.let { SubtitleLook.apply(ctx, it) }
+                    subtitleView?.let { SubtitleLook.apply(ctx, it); captionView[0] = it }
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
                 }
             },
@@ -2364,6 +2374,13 @@ object SharedMini {
 @Composable
 fun MiniTv(item: Playable, modifier: Modifier = Modifier, nameOnPicture: Boolean = false) {
     val context = LocalContext.current
+    // The cloud recorder is on the provider's one connection: the small picture keeps off it.
+    if (CloudRecorder.keepOff(context, item.url)) {
+        Box(modifier.aspectRatio(16f / 9f).background(Panel, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+            Text("● Recording", color = Soft, fontSize = 18.sp)
+        }
+        return
+    }
     val address = resolvedAddress(item.url) ?: return
     var retry by remember(address) { mutableIntStateOf(0) }
     // One small TV player shared by every section, so moving between them doesn't stop and restart it.
