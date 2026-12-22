@@ -2,10 +2,10 @@
 # KueTV cloud recorder, v1 (21 December 2026, Kevin: record on a free Oracle server in London, keep the recordings
 # there and play them from it). Records what KueTV sends it at the set times, free version of a channel first, and
 # serves the recordings to KueTV with seeking. Python 3 and ffmpeg only.
-import hmac, json, os, shutil, subprocess, sys, threading, time, urllib.parse
+import hmac, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = 2
+VERSION = 3  # v3 (22 December 2026): v2 stopped at once on every real channel; failures now say why
 CONF = os.environ.get("KUETV_CONF", "/etc/kuetv-recorder.conf")
 conf = json.load(open(CONF))
 KEY = conf["key"]
@@ -158,6 +158,17 @@ class TsRejoin:
         return bytes(out)
 
 
+def reason(said):
+    """What went wrong, from ffmpeg's own words, in a few plain ones. Never an address: those hold the login."""
+    text = re.sub(r"\S+://\S+", "", said)
+    for sign, words in (("401", "login refused"), ("403", "refused by the provider"), ("404", "channel not found"), ("451", "blocked"),
+                        ("458", "provider already in use"), ("509", "provider already in use"), ("5XX", "provider error"), ("timed out", "no answer"),
+                        ("refused", "no answer"), ("resolve", "address not found"), ("Invalid data", "not a video stream")):
+        if sign in text:
+            return words
+    return "no picture sent"
+
+
 def record(plan):
     """Records one plan to its stop time, from the first of its addresses that plays; on a break, carries on."""
     pid = str(plan["id"])
@@ -171,7 +182,8 @@ def record(plan):
     i, fails = 0, 0
     joining = TsRejoin()
     runs = 0
-    with open(out, "ab") as f:
+    why = {}  # address number -> why it gave nothing
+    with open(out, "ab") as f, tempfile.TemporaryFile() as said:
         while time.time() < stop - 5:
             url = urls[i % len(urls)]
             left = int(stop - time.time())
@@ -180,10 +192,14 @@ def record(plan):
             if runs:
                 joining.rejoin()
             runs += 1
-            # The channel's own times kept (-copyts), so what is sent again can be known and left out.
-            cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-user_agent", ua,
-                   "-i", url, "-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-copyts", "-t", str(left), "-f", "mpegts", "pipe:1"]
-            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            # The channel's own times kept (-copyts), so what is sent again can be known and left out. The limit (-t) goes
+            # before -i: after it, with -copyts, it is measured on the channel's own clock, long past it already, and
+            # nothing at all is written (v2, 21 December 2026).
+            cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-user_agent", ua, "-rw_timeout", "20000000", "-t", str(left),
+                   "-i", url, "-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-copyts", "-f", "mpegts", "pipe:1"]
+            said.seek(0)
+            said.truncate()
+            p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said)
             running[pid]["source"] = i % len(urls)
             while True:
                 chunk = p.stdout.read(1 << 18)
@@ -198,6 +214,8 @@ def record(plan):
                 break
             # Nothing came: the next address; something came then stopped: the same again after a pause.
             if got < 64_000:
+                said.seek(0)
+                why[i % len(urls)] = reason(said.read(20_000).decode("utf-8", "replace"))
                 i += 1
                 fails += 1
                 if fails >= len(urls) * 3:
@@ -212,9 +230,10 @@ def record(plan):
                 os.remove(out)
             except OSError:
                 pass
-            log("nothing recorded for", plan["title"])
+            because = ", ".join(dict.fromkeys(why.values())) or "no picture sent"
+            log("nothing recorded for", plan["title"], "because", because)
             failed = load("failed.json", [])
-            failed.append({"id": plan["id"], "title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "at": int(time.time() * 1000)})
+            failed.append({"id": plan["id"], "title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "at": int(time.time() * 1000), "why": because})
             save("failed.json", failed[-50:])
             return
         recs = load("recordings.json", [])
@@ -416,6 +435,8 @@ def updater():
 
 if __name__ == "__main__":
     log("KueTV cloud recorder", VERSION, "on port", PORT, "free", round(free_gb(), 1), "GB")
+    # The failures of v2's own making, with no reason kept: cleared.
+    save("failed.json", [x for x in load("failed.json", []) if x.get("why")])
     threading.Thread(target=scheduler, daemon=True).start()
     threading.Thread(target=updater, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

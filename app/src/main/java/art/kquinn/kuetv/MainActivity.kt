@@ -5726,7 +5726,7 @@ private fun Pane.RecordingsPane(
                                 (if (r.bytes > 0) String.format(java.util.Locale.UK, " · %.1f GB", r.bytes / 1e9) else "") + (if (phone) " · press and hold to delete" else " · hold OK to delete"),
                         )
                     }
-                    if (status.failed.isNotEmpty()) item(key = "cloud:failed") { Note("Couldn't record: " + status.failed.takeLast(3).joinToString(", ")) }
+                    if (status.failed.isNotEmpty()) item(key = "cloud:failed") { Note("Couldn't record: " + status.failed.distinct().takeLast(3).joinToString(", ")) }
                 }
             }
             if (here.isNotEmpty() || saved.isNotEmpty() || toCome.isNotEmpty() || links.isNotEmpty()) item(key = "deleting") {

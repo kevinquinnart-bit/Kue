@@ -124,7 +124,13 @@ object CloudRecorder {
                 Now(r.get("id").asString + "-" + start / 1000, r.get("title").asString, r.get("channel")?.asString.orEmpty(), r.get("until").asLong)
             }.getOrNull()
         }.orEmpty()
-        val failed = o.getAsJsonArray("failed")?.mapNotNull { runCatching { it.asJsonObject.get("title").asString }.getOrNull() }.orEmpty()
+        val failed = o.getAsJsonArray("failed")?.mapNotNull { e ->
+            runCatching {
+                val f = e.asJsonObject
+                // With why, from recorder v3 (Kevin, 22 December 2026: three failures and no reason given).
+                f.get("title").asString + (f.get("why")?.asString?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
+            }.getOrNull()
+        }.orEmpty()
         return Status(o.get("free_gb")?.asDouble ?: 0.0, o.get("plans")?.asInt ?: 0, now, failed)
     }
 
