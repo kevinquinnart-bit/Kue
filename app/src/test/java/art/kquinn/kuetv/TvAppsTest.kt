@@ -86,4 +86,21 @@ class TvAppsTest {
         val found = TvAppList.all.zip(TvAppList.match(onTv)).filter { it.second != null }.map { it.first.title }
         assertEquals(listOf("Peacock", "ABC iview"), found)
     }
+
+    /** Installed first, nearest country first in each part; Freely never on a phone (Kevin, 22 December 2026). */
+    @Test fun installedThenNearest() {
+        val has = setOf("BBC iPlayer", "RTÉ Player", "Netflix", "Peacock")
+        fun titles(phone: Boolean) = TvAppList.order(TvAppList.UK, { TvAppList.all[it].title in has }, phone).map { TvAppList.all[it].title }
+        assertEquals(listOf("BBC iPlayer", "RTÉ Player", "Netflix", "Peacock", "ITVX"), titles(true).take(5))
+        assert("Freely" !in titles(true)); assert("Freely" in titles(false))
+        assertEquals(TvAppList.all.size, titles(false).size)
+        assertEquals(listOf(TvAppList.UK, TvAppList.IRELAND, TvAppList.STREAMING, TvAppList.NETHERLANDS), TvAppList.nearest(TvAppList.UK).take(4))
+        assertEquals(TvAppList.countries.toSet(), TvAppList.nearest(TvAppList.UK).toSet())
+    }
+
+    @Test fun anAppWithFreelyInItsNameIsNotFreely() {
+        val at = TvAppList.all.indexOfFirst { it.title == "Freely" }
+        assertEquals(null, TvAppList.match(mapOf("com.example.ai" to "Chat Freely AI"))[at])
+        assertEquals("com.example.tv", TvAppList.match(mapOf("com.example.tv" to "Freely"))[at])
+    }
 }

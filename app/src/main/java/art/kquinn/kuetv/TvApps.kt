@@ -33,6 +33,8 @@ object TvAppList {
         val asin: String? = null,
         /** Its package in Google Play, for its page there on other Android TVs and phones. */
         val playId: String? = null,
+        /** Only made for TVs: never listed on a phone. */
+        val tvOnly: Boolean = false,
     )
 
     const val UK = "UK"
@@ -86,7 +88,8 @@ object TvAppList {
         TvApp("U (UKTV)", listOf("uktv"), listOf("u"), listOf("uktv"), storeSearch = "UKTV Play"),
         TvApp("TG4 Player", listOf("tg4"), emptyList(), listOf("tg4"), country = IRELAND),
         TvApp("S4C Clic", listOf("s4c clic"), listOf("s4c", "clic"), listOf("s4c"), asin = "B078HYLMZN"),
-        TvApp("Freely", listOf("freely"), emptyList(), listOf("uk.co.freely")),
+        // Its name exactly: an AI app with "freely" in its name was taken for it on Kevin's phone, 22 December 2026.
+        TvApp("Freely", emptyList(), listOf("freely", "freely tv"), listOf("uk.co.freely"), tvOnly = true),
         TvApp("Pluto TV", listOf("pluto tv"), emptyList(), listOf("tv.pluto")),
         // Store pages found on amazon.co.uk and opened on Kevin's Fire TV, 29 November 2026 (each its own page).
         TvApp("Sky News", listOf("sky news"), emptyList(), listOf("com.bskyb.skynews"), asin = "B00MQ8N84Y"),
@@ -165,6 +168,38 @@ object TvAppList {
         TvApp("YouTube", emptyList(), listOf("youtube"), listOf("com.amazon.firetv.youtube", "com.google.android.youtube.tv"), country = STREAMING, playId = "com.google.android.youtube.tv"),
         TvApp("discovery+", listOf("discovery+", "discovery plus"), emptyList(), listOf("com.discovery.discoveryplus"), country = STREAMING),
     )
+
+    /** The middle of each country, roughly: latitude, longitude. */
+    private val middles = mapOf(
+        UK to (54.0 to -2.5), IRELAND to (53.3 to -7.9), USA to (39.8 to -98.6), CANADA to (56.1 to -106.3), AUSTRALIA to (-25.3 to 133.8),
+        NEW_ZEALAND to (-41.0 to 174.0), GERMANY to (51.2 to 10.4), FRANCE to (46.6 to 2.4), ITALY to (42.8 to 12.6), SPAIN to (40.2 to -3.7),
+        NETHERLANDS to (52.2 to 5.3), NORDICS to (62.0 to 15.0),
+    )
+
+    private fun km(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
+        val dLat = Math.toRadians(b.first - a.first) / 2
+        val dLon = Math.toRadians(b.second - a.second) / 2
+        val h = Math.sin(dLat) * Math.sin(dLat) + Math.cos(Math.toRadians(a.first)) * Math.cos(Math.toRadians(b.first)) * Math.sin(dLon) * Math.sin(dLon)
+        return 2 * 6371 * Math.asin(Math.sqrt(h))
+    }
+
+    /** The countries from [here] outwards, the streaming services after the next-door ones (under 500 km). */
+    fun nearest(here: String?): List<String> {
+        val from = middles[here] ?: return countries
+        val byDistance = middles.keys.sortedBy { km(from, middles.getValue(it)) }
+        val (near, far) = byDistance.partition { km(from, middles.getValue(it)) < 500 }
+        return near + STREAMING + far
+    }
+
+    /**
+     * The TV apps page's order, as places in [all]: every installed app first, then the rest; nearest country first
+     * in both (Kevin, 22 December 2026). A phone leaves out what is only made for TVs.
+     */
+    fun order(here: String?, installed: (Int) -> Boolean, phone: Boolean): List<Int> {
+        val near = nearest(here)
+        return all.indices.filter { !(phone && all[it].tvOnly) }
+            .sortedWith(compareBy({ if (installed(it)) 0 else 1 }, { near.indexOf(all[it].country) }))
+    }
 
     /**
      * For each of [all], in order, the package of the app on the TV that is it, or null.

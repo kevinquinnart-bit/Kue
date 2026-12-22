@@ -5461,31 +5461,23 @@ private fun Pane.TvAppsPane() {
     }
     Column(fill()) {
         val here = remember(Weather.country) { TvAppList.countryOf(AerialLists.country(context)) }
-        Heading("TV apps · these play in their own apps" + (here?.let { " · in your country ($it) first" } ?: ""))
+        Heading("TV apps")
         val apps = found
         if (apps == null) {
             Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AccentInk) }
             return@Column
         }
-        // In the order of where this device is (Kevin, 20 December 2026: "The app order should be down to your location"):
-        // its country's players, then the streaming services, then every other country's; in each, those installed first.
-        // Where it is: its rough location (as for the weather), else where it was last found, else its country setting.
-        val order = remember(apps, here) {
-            TvAppList.all.indices.sortedWith(compareBy({ i ->
-                when (val c = TvAppList.all[i].country) {
-                    here -> 0
-                    TvAppList.STREAMING -> 1
-                    else -> 2 + TvAppList.countries.indexOf(c)
-                }
-            }, { i -> if (apps.getOrNull(i) != null) 0 else 1 }))
-        }
+        // Installed first, then nearest country first. Where this device is: its rough location (as for the weather),
+        // else where it was last found, else its country setting.
+        val phone = LocalPhone.current
+        val order = remember(apps, here, phone) { TvAppList.order(here, { apps.getOrNull(it) != null }, phone) }
         LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
             items(order, key = { TvAppList.all[it].title }) { i ->
                 val app = TvAppList.all[i]
                 val installed = apps.getOrNull(i)
                 TvAppRow(
                     title = app.title,
-                    line = (if (installed != null) "Installed · OK opens it" else "Not installed · OK finds it in the app store") + if (app.country == here) "" else " · " + app.country,
+                    line = (if (installed != null) "Installed" else "Not installed") + if (app.country == here) "" else " · " + app.country,
                     icon = installed?.icon,
                     onClick = {
                         val opened = if (installed != null) TvAppsOnDevice.open(context, installed.packageName) else { HomeGuard.pause(); TvAppsOnDevice.openStore(context, app) }
