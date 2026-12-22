@@ -106,7 +106,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -7945,6 +7945,8 @@ private fun Tile(
     ) { content(focused) }
 }
 
+private val cogPath by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString(KueSettings.Icons.GEAR).toPath() }
+
 /** A plain drawn picture for each section, so the tiles read at a glance from the sofa. */
 @Composable
 private fun SectionIcon(section: Section, color: Color, modifier: Modifier) {
@@ -8002,10 +8004,11 @@ private fun SectionIcon(section: Section, color: Color, modifier: Modifier) {
                 drawRoundRect(color, topLeft = Offset(w * (0.1f + 0.44f * x), h * (0.1f + 0.44f * y)), size = Size(w * 0.36f, h * 0.36f), cornerRadius = CornerRadius(w * 0.07f))
             }
             Section.SETTINGS -> {
-                for (i in 0 until 8) rotate(45f * i) {
-                    drawRoundRect(color, topLeft = Offset(w * 0.43f, h * 0.06f), size = Size(w * 0.14f, h * 0.18f), cornerRadius = CornerRadius(w * 0.03f))
+                // The same cog as in every Kue app (Kevin, 22 December 2026: the old one looked like the weather's sun).
+                val s24 = size.minDimension / 24f
+                withTransform({ scale(s24, s24, pivot = Offset.Zero) }) {
+                    drawPath(cogPath, color, style = Stroke(width = 1.8f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                 }
-                drawCircle(color, radius = w * 0.25f, center = center, style = Stroke(width = line * 1.6f))
             }
             Section.HOME -> {
                 val house = Path().apply {
