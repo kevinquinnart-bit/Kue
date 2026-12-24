@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.24 -->
+<!-- KuePhone for Google Play: the store puts updates on, so KuePhone doesn't. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <!-- The store keeps this for texting apps: here a text is made ready in the phone's own app instead. -->
+    <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
+    <application>
+        <activity android:name=".DiallerActivity" tools:node="remove" />
+        <activity android:name=".CallActivity" tools:node="remove" />
+        <activity android:name=".TextsActivity" tools:node="remove" />
+        <service android:name=".CallLine" tools:node="remove" />
+        <service android:name=".SpamCheck" tools:node="remove" />
+        <receiver android:name=".CallAct" tools:node="remove" />
+        <receiver android:name=".UpdateReceiver" tools:node="remove" />
+    </application>
+</manifest>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The folder KuePhone shares with the installer: a newer KuePhone. -->
+<paths>
+    <cache-path name="update" path="update/" />
+</paths>

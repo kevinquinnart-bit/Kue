@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KuePhone</string>
+    <string name="screensaver_name">KuePhone clock</string>
+    <string name="access_about">Lets KuePhone\'s home screen gestures lock the screen, open recent apps, take a screenshot or show the power menu. KuePhone reads nothing on your screen.</string>
+</resources>
