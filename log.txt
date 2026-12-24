@@ -1,0 +1,334 @@
+    0  Android 12 api 31 chips x86_64,arm64-v8a
+    7  install tv.apk Performing Streamed Install
+Success
+   12  install phone.apk Performing Streamed Install
+Success
+   12  install rte.apk Performing Streamed Install
+Success
+   12  install other.apk Performing Streamed Install
+Success
+   12  prefs art.kquinn.kuetv sync 128
+   13  prefs art.kquinn.kuetv.phone sync 128
+   13  prefs art.kquinn.kuetv.phone tv-remote 103
+   13  prefs art.kquinn.kuetv choices 110
+   13  prefs art.kquinn.kuetv.phone choices 110
+   15  home watcher: art.kquinn.kuetv/art.kquinn.kuetv.HomeGuard
+   15  redirects OK OK ipv4 tcp:8769  => 8769 
+ipv4 tcp:8772  => 8772 
+OK
+   15  TV role Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity }
+   30  TV answers: KueTV remote
+   50  == RTE player: before
+   50      23:25:55.980 CheckPlayer: ie.rte.check [before] proxy null:null vpn=false internet=true validated=true
+   50      23:25:56.522 CheckPlayer: ie.rte.check [before] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 542 ms
+   50      23:25:56.954 CheckPlayer: ie.rte.check [before] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 431 ms
+   50      23:25:57.176 CheckPlayer: ie.rte.check [before] OkHttp https://www.iana.org/ 200 4358 bytes, 222 ms
+   50      23:26:01.575 CheckPlayer: ie.rte.check [before] big 200 30000000 bytes in 4.4 s, 55 Mbps
+   50      23:26:01.578 CheckPlayer: ie.rte.check [before] itself 200 self, through proxy=false
+   50      23:26:01.581 CheckPlayer: ie.rte.check [before] done
+   64  == other app: before
+   64      23:26:15.803 CheckPlayer: com.other.check [before] proxy null:null vpn=false internet=true validated=true
+   64      23:26:16.000 CheckPlayer: com.other.check [before] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 196 ms
+   64      23:26:16.622 CheckPlayer: com.other.check [before] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 622 ms
+   64      23:26:17.076 CheckPlayer: com.other.check [before] OkHttp https://www.iana.org/ 200 4358 bytes, 453 ms
+   64      23:26:21.140 CheckPlayer: com.other.check [before] big 200 30000000 bytes in 4.1 s, 59 Mbps
+   64      23:26:21.144 CheckPlayer: com.other.check [before] itself 200 self, through proxy=false
+   64      23:26:21.144 CheckPlayer: com.other.check [before] done
+   64  ---- the phone turns it on
+   65  phone role Starting: Intent { cmp=art.kquinn.kuetv.phone/art.kquinn.kuetv.MainActivity }
+   78  Broadcasting: Intent { flg=0x400000 cmp=art.kquinn.kuetv.phone/art.kquinn.kuetv.CheckReceiver (has extras) }
+Broadcast completed: result=0
+   87  in front: mCurrentFocus=Window{36d0371 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}
+  mFocusedApp=ActivityRecord{7e44a2f u0 com.android.vpndialogs/.ConfirmDialog t13}
+   89  == how each stands
+   89      23:26:51.935 CheckKue: art.kquinn.kuetv on=true stands= asking=true
+   89      23:26:51.954 CheckKue: art.kquinn.kuetv.phone on=true stands=Press OK on the TV asking=false
+   91  question shows: ['Connection request', 'KueTV wants to set up a VPN connection that allows it to monitor network traffic. Only accept if you trust the source. &#10;&#10;￼ appears at the top of your screen when VPN is active.', 'Cancel', 'OK'] focused: []
+   91  A. left alone for 12 s
+  103     in front: art.kquinn.kuetv/art.kquinn.kuetv.MainActivity
+  103  B. looked at with the checking tool
+  108     in front: art.kquinn.kuetv/art.kquinn.kuetv.MainActivity
+  108     -- after the tool
+  109         23:26:46.466 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_075.pb_1568226528414)
+  109         23:26:46.481 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_030.pb_1568226528414
+  109         23:26:46.481 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_030.pb_1568226528414)
+  109         23:26:46.496 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_020.pb_1568226528414
+  109         23:26:46.496 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_020.pb_1568226528414)
+  109         23:26:46.510 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_035.pb_1568226528414
+  109         23:26:46.510 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_035.pb_1568226528414)
+  109         23:26:46.526 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_040.pb_1568226528414
+  109         23:26:46.526 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_040.pb_1568226528414)
+  109         23:26:46.544 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_050.pb_1568226528414
+  109         23:26:46.544 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_050.pb_1568226528414)
+  109         23:26:46.562 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_095.pb_1568226528414
+  109         23:26:46.562 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_095.pb_1568226528414)
+  109         23:26:46.580 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/sr_loc_spam_and_no_assistant_04162019.pb_1568226528414
+  109         23:26:46.580 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/sr_loc_spam_and_no_assistant_04162019.pb_1568226528414)
+  109         23:26:46.596 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_025.pb_1568226528414
+  109         23:26:46.596 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_025.pb_1568226528414)
+  109         23:26:47.268 D/PhFileGroupPop( 5308): Added file groups spam_verdict_enforcement_policy_config
+  109         23:26:55.597 I/KueHome ( 3506): front: art.kquinn.kuetv / android.view.View (KueTV in front: true)
+  109         23:26:55.617 I/ActivityTaskManager(  524): START u0 {cmp=com.android.vpndialogs/.ConfirmDialog} from uid 10145
+  109         23:26:55.767 I/KueHome ( 3506): front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+  109         23:26:55.821 I/ActivityTaskManager(  524): Displayed com.android.vpndialogs/.ConfirmDialog: +203ms
+  109         23:26:55.839 I/KueHome ( 3506): front: com.android.vpndialogs / android.app.Dialog (KueTV in front: false)
+  109         23:26:56.435 I/KueHome ( 3506): front: art.kquinn.kuetv / android.view.View (KueTV in front: true)
+  109         23:26:56.454 W/InputManager-JNI(  524): Input channel object 'f4bc8b9 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog (client)' was disposed without first being removed with the input manager!
+  111  == how each stands
+  111      23:27:13.575 CheckKue: art.kquinn.kuetv on=false stands=Waiting for your OK asking=false
+  111      23:27:13.595 CheckKue: art.kquinn.kuetv.phone on=true stands=Turned off on the TV asking=false
+  127  C. the remote only | in front: com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog
+  128     after DPAD_DOWN in front: com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog
+  129     after DPAD_RIGHT in front: com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog
+  130     after DPAD_RIGHT in front: com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog
+  135     after OK on the remote, in front: com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog
+  135     -- after the remote
+  136         23:26:46.544 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_050.pb_1568226528414
+  136         23:26:46.544 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_050.pb_1568226528414)
+  136         23:26:46.562 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_095.pb_1568226528414
+  136         23:26:46.562 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_095.pb_1568226528414)
+  136         23:26:46.580 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/sr_loc_spam_and_no_assistant_04162019.pb_1568226528414
+  136         23:26:46.580 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/sr_loc_spam_and_no_assistant_04162019.pb_1568226528414)
+  136         23:26:46.596 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_025.pb_1568226528414
+  136         23:26:46.596 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_025.pb_1568226528414)
+  136         23:26:47.268 D/PhFileGroupPop( 5308): Added file groups spam_verdict_enforcement_policy_config
+  136         23:26:55.597 I/KueHome ( 3506): front: art.kquinn.kuetv / android.view.View (KueTV in front: true)
+  136         23:26:55.617 I/ActivityTaskManager(  524): START u0 {cmp=com.android.vpndialogs/.ConfirmDialog} from uid 10145
+  136         23:26:55.767 I/KueHome ( 3506): front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+  136         23:26:55.821 I/ActivityTaskManager(  524): Displayed com.android.vpndialogs/.ConfirmDialog: +203ms
+  136         23:26:55.839 I/KueHome ( 3506): front: com.android.vpndialogs / android.app.Dialog (KueTV in front: false)
+  136         23:26:56.435 I/KueHome ( 3506): front: art.kquinn.kuetv / android.view.View (KueTV in front: true)
+  136         23:26:56.454 W/InputManager-JNI(  524): Input channel object 'f4bc8b9 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog (client)' was disposed without first being removed with the input manager!
+  136         23:27:15.979 I/KueHome ( 3506): front: art.kquinn.kuetv.phone / art.kquinn.kuetv.MainActivity (KueTV in front: false)
+  136         23:27:16.247 I/KueHome ( 3506): front: art.kquinn.kuetv.phone / art.kquinn.kuetv.MainActivity (KueTV in front: false)
+  136         23:27:23.455 I/ActivityTaskManager(  524): START u0 {cmp=com.android.vpndialogs/.ConfirmDialog} from uid 10145
+  136         23:27:23.462 I/ActivityTaskManager(  524): START u0 {cmp=com.android.vpndialogs/.ConfirmDialog} from uid 10145
+  136         23:27:23.547 I/KueHome ( 3506): front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: false)
+  136         23:27:23.548 I/KueHome ( 3506): front: com.android.vpndialogs / android.app.Dialog (KueTV in front: false)
+  136         23:27:23.638 W/InputManager-JNI(  524): Input channel object '321e1d6 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog (client)' was disposed without first being removed with the input manager!
+  136         23:27:23.681 I/WindowManager(  524): finishDrawing of relaunch: Window{d44a5e6 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog} 65ms
+  136         23:27:23.684 I/KueHome ( 3506): front: com.android.vpndialogs / android.app.Dialog (KueTV in front: false)
+  138  == how each stands
+  138      23:27:40.957 CheckKue: art.kquinn.kuetv on=true stands=Waiting for your OK asking=true
+  138      23:27:40.988 CheckKue: art.kquinn.kuetv.phone on=true stands=Press OK on the TV asking=false
+  138  VPN on the device: none
+  138  VPN on the device: none
+  154  D. tapped | in front: art.kquinn.kuetv/art.kquinn.kuetv.MainActivity
+  154  Physical size: 320x640
+  154  pressing OK 
+  162  == how each stands
+  162      23:28:05.354 CheckKue: art.kquinn.kuetv on=false stands=Waiting for your OK asking=false
+  162      23:28:05.369 CheckKue: art.kquinn.kuetv.phone on=true stands=Turned off on the TV asking=false
+  162  VPN on the device: none
+  162     -- after the tap
+  163         23:26:46.596 D/asog    ( 5308): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_025.pb_1568226528414
+  163         23:26:46.596 V/asog    ( 5308): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_025.pb_1568226528414)
+  163         23:26:47.268 D/PhFileGroupPop( 5308): Added file groups spam_verdict_enforcement_policy_config
+  163         23:26:55.597 I/KueHome ( 3506): front: art.kquinn.kuetv / android.view.View (KueTV in front: true)
+  163         23:26:55.617 I/ActivityTaskManager(  524): START u0 {cmp=com.android.vpndialogs/.ConfirmDialog} from uid 10145
+  163         23:26:55.767 I/KueHome ( 3506): front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+  163         23:26:55.821 I/ActivityTaskManager(  524): Displayed com.android.vpndialogs/.ConfirmDialog: +203ms
+  163         23:26:55.839 I/KueHome ( 3506): front: com.android.vpndialogs / android.app.Dialog (KueTV in front: false)
+  163         23:26:56.435 I/KueHome ( 3506): front: art.kquinn.kuetv / android.view.View (KueTV in front: true)
+  163         23:26:56.454 W/InputManager-JNI(  524): Input channel object 'f4bc8b9 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog (client)' was disposed without first being removed with the input manager!
+  163         23:27:15.979 I/KueHome ( 3506): front: art.kquinn.kuetv.phone / art.kquinn.kuetv.MainActivity (KueTV in front: false)
+  163         23:27:16.247 I/KueHome ( 3506): front: art.kquinn.kuetv.phone / art.kquinn.kuetv.MainActivity (KueTV in front: false)
+  163         23:27:23.455 I/ActivityTaskManager(  524): START u0 {cmp=com.android.vpndialogs/.ConfirmDialog} from uid 10145
+  163         23:27:23.462 I/ActivityTaskManager(  524): START u0 {cmp=com.android.vpndialogs/.ConfirmDialog} from uid 10145
+  163         23:27:23.547 I/KueHome ( 3506): front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: false)
+  163         23:27:23.548 I/KueHome ( 3506): front: com.android.vpndialogs / android.app.Dialog (KueTV in front: false)
+  163         23:27:23.638 W/InputManager-JNI(  524): Input channel object '321e1d6 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog (client)' was disposed without first being removed with the input manager!
+  163         23:27:23.681 I/WindowManager(  524): finishDrawing of relaunch: Window{d44a5e6 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog} 65ms
+  163         23:27:23.684 I/KueHome ( 3506): front: com.android.vpndialogs / android.app.Dialog (KueTV in front: false)
+  163         23:27:43.249 I/KueHome ( 3506): front: art.kquinn.kuetv.phone / art.kquinn.kuetv.MainActivity (KueTV in front: false)
+  163         23:27:43.300 I/KueHome ( 3506): front: art.kquinn.kuetv.phone / art.kquinn.kuetv.MainActivity (KueTV in front: false)
+  163         23:27:50.671 W/InputManager-JNI(  524): Input channel object 'd44a5e6 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog (client)' was disposed without first being removed with the input manager!
+  163         23:27:50.672 W/UsageStatsService(  524): Unexpected activity event reported! (com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog event : 23 instanceId : 69438386)
+  163         23:27:50.831 I/KueHome ( 3506): front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+  163         23:27:51.212 I/KueHome ( 3506): front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+  163  the TV's whole report
+  163         24 Dec 23:25:41  TV remote: listening on 10.0.2.16:8769
+  163         24 Dec 23:25:41  App: opened, version 0.0.0; the TV has been on for 0 min
+  163         24 Dec 23:25:41  Memory: free 1733 MB of 2973 MB; KueTV using 3 MB, plus 4 MB for video and sound, allowed 512 MB
+  163         24 Dec 23:25:41  Report page: open on port 8767
+  163         24 Dec 23:25:41  Storage: free on the TV 5.0 GB; KueTV: Other short-term files 0 MB, Lists, guides and settings 0 MB
+  163         24 Dec 23:25:41  Aerial: channel list: none for this TV (file of 2026-11-26)
+  163         24 Dec 23:25:41  Home: Home button watcher started again
+  163         24 Dec 23:25:43  Aerial: channel list: none for this TV (file of 2026-11-26)
+  163         24 Dec 23:25:43  Home: Home button watcher on; the TV's own home screen: com.google.android.apps.nexuslauncher / NexusLauncherActivity, com.android.settings / FallbackHome
+  163         24 Dec 23:25:43  Home: the TV started up; KueTV already in front
+  163         24 Dec 23:25:43  Home: KueTV in front 0.0 s after the TV came on
+  163         24 Dec 23:25:43  Slow: the screen was stuck for 2212 ms; at the time: Recomposer.<init>:1860 < WindowRecomposer_androidKt.createLifecycleAwareWindowRecomposer:343 < WindowRecomposer_androidKt.createLifecycleAwareWindowRecomposer$default:317
+  163         24 Dec 23:25:43  Sync: on: answering the other device
+  163         24 Dec 23:25:43  Free channels: 0 channels in all, from 0 lists and the add-ons
+  163         24 Dec 23:25:43  Aerial: no live TV on this device
+  163         24 Dec 23:25:44  VPN: notconnected · step NOPROCESS
+  163         24 Dec 23:25:44  Updates: version 0.1.408 found, downloading it in the background
+  163         24 Dec 23:25:51  Slow: the screen was stuck for 754 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:457 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRo
+  163         24 Dec 23:25:53  Updates: try 1: downloaded KueTV-arm64-v8a.apk, 48952086 bytes, build 408, this is build 1
+  163         24 Dec 23:25:53  Updates: version 0.1.408 downloaded and checked, ready to install
+  163         24 Dec 23:26:03  Free guides: read: 0 of the lists' channels have a free guide
+  163         24 Dec 23:26:05  Health check: Nothing dead. 1 of 4 to look at
+  163         24 Dec 23:26:42  Sync: on, but this device couldn't open its door to be asked; it can still ask
+  163         24 Dec 23:26:54  Home: Home button watcher stopped by the TV
+  163         24 Dec 23:26:54  Home: Home button watcher closed
+  163         24 Dec 23:26:55  Home: Home button watcher on; the TV's own home screen: com.google.android.apps.nexuslauncher / NexusLauncherActivity, com.android.settings / FallbackHome
+  163         24 Dec 23:26:55  Home: the TV started up; KueTV opening
+  163         24 Dec 23:26:55  Home: opening KueTV: asked
+  163         24 Dec 23:26:55  App: opened, version 0.0.0; the TV has been on for 2 min
+  163         24 Dec 23:26:55  Memory: free 1367 MB of 2973 MB; KueTV using 17 MB, plus 33 MB for video and sound, allowed 512 MB
+  163         24 Dec 23:26:55  Storage: free on the TV 4.7 GB; KueTV: Downloaded updates 46 MB, Other short-term files 23 MB, Lists, guides and settings 0 MB
+  163         24 Dec 23:26:55  Aerial: channel list: none for this TV (file of 2026-11-26)
+  163         24 Dec 23:26:55  Sync: on: answering the other device
+  163         24 Dec 23:26:55  Aerial: no live TV on this device
+  163         24 Dec 23:26:55  Free channels: 0 channels in all, from 0 lists and the add-ons
+  163         24 Dec 23:26:58  Home: KueTV in front 3.0 s after the TV came on
+  163         24 Dec 23:27:08  Home: Home button watcher stopped by the TV
+  163         24 Dec 23:27:08  Home: Home button watcher closed
+  163         24 Dec 23:27:09  Home: Home button watcher on; the TV's own home screen: com.google.android.apps.nexuslauncher / NexusLauncherActivity, com.android.settings / FallbackHome
+  163         24 Dec 23:27:09  Home: the TV started up; KueTV already in front
+  163         24 Dec 23:27:09  Home: KueTV in front 0.0 s after the TV came on
+  163         24 Dec 23:27:12  Free guides: read: 0 of the lists' channels have a free guide
+  163         24 Dec 23:27:12  Free guides: read: 0 of the lists' channels have a free guide
+  163         24 Dec 23:27:23  Sync: on, but this device couldn't open its door to be asked; it can still ask
+  163         24 Dec 23:27:23  Sync: on, but this device couldn't open its door to be asked; it can still ask
+  163         24 Dec 23:27:39  Free guides: read: 0 of the lists' channels have a free guide
+  163         24 Dec 23:27:39  Free guides: read: 0 of the lists' channels have a free guide
+  163         24 Dec 23:27:50  Sync: on, but this device couldn't open its door to be asked; it can still ask
+  163         24 Dec 23:27:50  Sync: on, but this device couldn't open its door to be asked; it can still ask
+  163         24 Dec 23:28:06  Free guides: read: 0 of the lists' channels have a free guide
+  163         24 Dec 23:28:06  Free guides: read: 0 of the lists' channels have a free guide
+  193  == RTE player: through
+  193      23:28:07.803 CheckPlayer: ie.rte.check [through] proxy null:null vpn=false internet=true validated=true
+  193      23:28:07.818 CheckPlayer: ie.rte.check [through] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 14 ms
+  193      23:28:07.834 CheckPlayer: ie.rte.check [through] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 16 ms
+  193      23:28:07.857 CheckPlayer: ie.rte.check [through] OkHttp https://www.iana.org/ 200 4358 bytes, 22 ms
+  193      23:28:09.004 CheckPlayer: ie.rte.check [through] WebView finished https://example.org/ title=Example Domain
+  193      23:28:11.936 CheckPlayer: ie.rte.check [through] big 200 30000000 bytes in 4.1 s, 59 Mbps
+  193      23:28:11.938 CheckPlayer: ie.rte.check [through] itself 200 self, through proxy=false
+  193      23:28:11.938 CheckPlayer: ie.rte.check [through] done
+  207  == other app: through
+  207      23:28:37.887 CheckPlayer: com.other.check [through] proxy null:null vpn=false internet=true validated=true
+  207      23:28:37.902 CheckPlayer: com.other.check [through] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 14 ms
+  207      23:28:37.936 CheckPlayer: com.other.check [through] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 34 ms
+  207      23:28:37.955 CheckPlayer: com.other.check [through] OkHttp https://www.iana.org/ 200 4358 bytes, 18 ms
+  207      23:28:41.405 CheckPlayer: com.other.check [through] big 200 30000000 bytes in 3.5 s, 70 Mbps
+  207      23:28:41.408 CheckPlayer: com.other.check [through] itself 200 self, through proxy=false
+  207      23:28:41.409 CheckPlayer: com.other.check [through] done
+  207  ---- the phone goes away while the player is in front
+  208  players sent back to the TV's own internet after about 0 s
+  208  VPN on the device: none
+  226  == RTE player: gone
+  226      23:28:51.994 CheckPlayer: ie.rte.check [gone-at-once] proxy null:null vpn=false internet=true validated=true
+  226      23:28:52.010 CheckPlayer: ie.rte.check [gone-at-once] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 15 ms
+  226      23:28:52.028 CheckPlayer: ie.rte.check [gone-at-once] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 18 ms
+  226      23:28:52.053 CheckPlayer: ie.rte.check [gone-at-once] OkHttp https://www.iana.org/ 200 4358 bytes, 25 ms
+  226      23:28:53.196 CheckPlayer: ie.rte.check [gone] proxy null:null vpn=false internet=true validated=true
+  226      23:28:53.216 CheckPlayer: ie.rte.check [gone] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 19 ms
+  226      23:28:53.250 CheckPlayer: ie.rte.check [gone] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 33 ms
+  226      23:28:53.276 CheckPlayer: ie.rte.check [gone] OkHttp https://www.iana.org/ 200 4358 bytes, 26 ms
+  226      23:28:57.899 CheckPlayer: ie.rte.check [gone-at-once] big 200 30000000 bytes in 5.8 s, 41 Mbps
+  226      23:28:57.905 CheckPlayer: ie.rte.check [gone-at-once] itself 200 self, through proxy=false
+  226      23:28:57.905 CheckPlayer: ie.rte.check [gone-at-once] done
+  226      23:28:59.278 CheckPlayer: ie.rte.check [gone] big 200 30000000 bytes in 6.0 s, 40 Mbps
+  226      23:28:59.281 CheckPlayer: ie.rte.check [gone] itself 200 self, through proxy=false
+  226      23:28:59.281 CheckPlayer: ie.rte.check [gone] done
+  226  ---- the phone comes back
+  226  Starting: Intent { cmp=art.kquinn.kuetv.phone/art.kquinn.kuetv.MainActivity }
+  242  == how each stands
+  242      23:29:25.267 CheckKue: art.kquinn.kuetv on=false stands=Waiting for your OK asking=false
+  242      23:29:25.281 CheckKue: art.kquinn.kuetv.phone on=true stands=Turned off on the TV asking=false
+  242  VPN on the device: none
+  262  == RTE player: back
+  262      23:29:27.344 CheckPlayer: ie.rte.check [back] proxy null:null vpn=false internet=true validated=true
+  262      23:29:27.357 CheckPlayer: ie.rte.check [back] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 12 ms
+  262      23:29:27.385 CheckPlayer: ie.rte.check [back] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 27 ms
+  262      23:29:27.406 CheckPlayer: ie.rte.check [back] OkHttp https://www.iana.org/ 200 4358 bytes, 21 ms
+  262      23:29:31.075 CheckPlayer: ie.rte.check [back] big 200 30000000 bytes in 3.7 s, 65 Mbps
+  262      23:29:31.078 CheckPlayer: ie.rte.check [back] itself 200 self, through proxy=false
+  262      23:29:31.078 CheckPlayer: ie.rte.check [back] done
+  262  ---- turned off on the phone
+  271  VPN on the device: none
+  273  == how each stands
+  273      23:29:56.411 CheckKue: art.kquinn.kuetv on=false stands=Waiting for your OK asking=false
+  273      23:29:56.425 CheckKue: art.kquinn.kuetv.phone on=false stands= asking=false
+  291  == RTE player: off
+  291      23:29:58.478 CheckPlayer: ie.rte.check [off] proxy null:null vpn=false internet=true validated=true
+  291      23:29:58.493 CheckPlayer: ie.rte.check [off] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 14 ms
+  291      23:29:58.551 CheckPlayer: ie.rte.check [off] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 57 ms
+  291      23:29:58.572 CheckPlayer: ie.rte.check [off] OkHttp https://www.iana.org/ 200 4358 bytes, 20 ms
+  291      23:30:02.062 CheckPlayer: ie.rte.check [off] big 200 30000000 bytes in 3.5 s, 69 Mbps
+  291      23:30:02.065 CheckPlayer: ie.rte.check [off] itself 200 self, through proxy=false
+  291      23:30:02.065 CheckPlayer: ie.rte.check [off] done
+  291  ---- turned on again, then off on the TV
+  303  VPN on the device: none
+  310  VPN on the device: none
+  320  == how each stands
+  320      23:30:42.635 CheckKue: art.kquinn.kuetv on=false stands= asking=false
+  320      23:30:42.667 CheckKue: art.kquinn.kuetv.phone on=true stands=Turned off on the TV asking=false
+  320  ---- how the page looks
+  351  == how each stands
+  351      23:31:13.666 CheckKue: art.kquinn.kuetv on=false stands=Waiting for your OK asking=false
+  351      23:31:13.685 CheckKue: art.kquinn.kuetv.phone on=true stands=Turned off on the TV asking=false
+  355  VPN on the device: none
+  355  ---- the phone with a VPN app on, asked from another machine
+  361  no VPN | hello: 'KueTV phone connection' | shown the proof: 'KueTV phone connection\nMoses Lake, United States'
+  361     fetched through it: 200
+  367  == vpn app: split
+  367      23:31:25.813 KueRelay: 10.0.2.2 CONNECT example.com:443
+  367      23:31:26.416 CheckVpn: allowed: true
+  367      23:31:26.435 CheckVpn: split on: true
+  367      23:31:26.506 CheckVpn: split carries 172.217.118.4 proto 6 port 443
+  367      23:31:26.506 CheckVpn: split carries 142.251.155.119 proto 6 port 443
+  367      23:31:26.528 CheckVpn: split carries 142.251.150.119 proto 6 port 443
+  367      23:31:26.670 CheckVpn: split carries 172.217.112.4 proto 17 port 443
+  367      23:31:27.860 CheckVpn: split carries 34.117.59.81 proto 6 port 443
+  367      23:31:31.025 CheckVpn: split carries 172.217.112.4 proto 6 port 443
+  367      23:31:31.509 CheckVpn: split carries 192.179.26.188 proto 6 port 5228
+  367  VPN on the device: ['ni{VPN CONNECTED LinkAddresses: [ 10.8.0.2/24,fd00:8::2/64 ] Routes: [ ::/0 -> :: tun0 mtu 0,0.0.0.0/5 -> 0.0.0.0 tun0 mtu 0,8.0.0.0/7 -> 0.0.0.0 tun0 mtu 0,10.0.0.0/23 -> 0.0.0.0 tun0 mtu 0,10.0.3.0/24 -> 0.0.0.0 tun0 mtu 0,10.0.4.0/22 -> 0.0.0.0 tun0 mtu 0,10.0.8.0/21 -> 0.0.0.0 tun0 mtu 0,10.0.16.0/20 -> 0.0.0.0 tun0 mtu 0,10.0.32.0/19 -> 0.0.0.0 tun0 mtu 0,10.0.64.0/18 -> 0.0.0.0 tun0 mtu 0,10.0.128.0/17 -> 0.0.0']
+  371  split | hello: 'KueTV phone connection' | shown the proof: 'KueTV phone connection\nMoses Lake, United States'
+  379     fetching 1.1.1.1 through it: 000curl: (7) CONNECT tunnel failed, response 502
+  380  == carried
+  380      23:31:32.480 CheckVpn: split carries 20.29.134.23 proto 6 port 443
+  380      23:31:36.453 CheckVpn: split carries 1.1.1.1 proto 6 port 443
+  380      23:31:44.447 KueRelay: 10.0.2.2 CONNECT 1.1.1.1:443 NOT REACHED
+  386  == vpn app: full
+  386      23:31:45.531 CheckVpn: ended java.io.IOException: read failed: EBADF (Bad file descriptor)
+  386      23:31:45.548 CheckVpn: allowed: true
+  386      23:31:45.597 CheckVpn: full on: true
+  386      23:31:45.706 CheckVpn: full carries 172.253.145.188 proto 6 port 443
+  386      23:31:45.868 CheckVpn: full carries 10.0.2.2 proto 6 port 8769
+  386      23:31:47.380 CheckVpn: full carries 34.117.59.81 proto 6 port 443
+  386  VPN on the device: ['ni{VPN CONNECTED LinkAddresses: [ 10.8.0.2/24,fd00:8::2/64 ] Routes: [ 0.0.0.0/0 -> 0.0.0.0 tun0 mtu 0,::/0 -> :: tun0 mtu 0,10.8.0.0/24 -> 0.0.0.0 tun0 mtu 0,fd00:8::/64 -> :: tun0 mtu 0 ] Uids: <{0-99999}>']
+  407  full | hello: 'curl: (28) Operation timed out after 8002 milliseconds with 0 bytes received' | shown the proof: 'curl: (28) Operation timed out after 8002 milliseconds with 0 bytes received'
+  416     fetching 1.1.1.1 through it: 000curl: (28) Connection timed out after 9002 milliseconds
+  417  == carried
+  417      23:31:51.646 CheckVpn: full carries 172.194.155.208 proto 6 port 443
+  417      23:32:13.959 CheckVpn: full carries 142.250.73.142 proto 6 port 443
+  417      23:32:15.815 CheckVpn: full carries 192.179.26.188 proto 6 port 5228
+  421  VPN off again | hello: 'KueTV phone connection' | shown the proof: 'KueTV phone connection\nMoses Lake, United States'
+  421     fetched through it: 200
+  421  ==== report of the tv
+  421      24 Dec 23:25:41  TV remote: listening on 10.0.2.16:8769
+  421      24 Dec 23:25:44  VPN: notconnected · step NOPROCESS
+  421  ==== report of the phone
+  421      24 Dec 23:26:31  VPN: notconnected · step NOPROCESS
+  421      24 Dec 23:26:42  TV uses the phone's connection: the TV: Press OK on the TV
+  421      24 Dec 23:26:43  TV uses the phone's connection: the phone comes out in Moses Lake, United States
+  421      24 Dec 23:26:57  TV uses the phone's connection: the TV: Turned off on the TV
+  421      24 Dec 23:27:23  TV uses the phone's connection: the TV: Press OK on the TV
+  421      24 Dec 23:27:50  TV uses the phone's connection: the TV: Press OK on the TV
+  421      24 Dec 23:27:52  TV uses the phone's connection: the TV: Turned off on the TV
+  421      24 Dec 23:29:11  App: KueTV's openvpn part last closed at 24 Dec 23:28:53 by Android: it was closed by hand (stop art.kquinn.kuetv.phone due to from pid 7523 · using 74 MB)
+  421      24 Dec 23:29:11  App: KueTV last closed at 24 Dec 23:28:53 by Android: it was closed by hand (stop art.kquinn.kuetv.phone due to from pid 7523 · using 115 MB)
+  421      24 Dec 23:29:12  VPN: notconnected · step NOPROCESS
+  421      24 Dec 23:29:12  TV uses the phone's connection: the TV: Turned off on the TV
+  421      24 Dec 23:29:13  TV uses the phone's connection: the phone comes out in Moses Lake, United States
+  421      24 Dec 23:30:20  TV uses the phone's connection: the TV: Press OK on the TV
+  421      24 Dec 23:30:31  TV uses the phone's connection: the TV: Turned off on the TV
+  421      24 Dec 23:31:42  TV uses the phone's connection: the phone comes out in an unknown place
+  421      24 Dec 23:31:47  TV uses the phone's connection: the TV: TV not found
+  421      24 Dec 23:32:23  TV uses the phone's connection: the TV: Turned off on the TV
+  421      24 Dec 23:32:23  TV uses the phone's connection: the phone comes out in Moses Lake, United States
+  421  ==== crashes
+  421  notice on the phone: ['isForeground=true foregroundId=44 foregroundNoti=Notification(channel=work shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=']
