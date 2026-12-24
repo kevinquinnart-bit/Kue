@@ -28,17 +28,16 @@ object Dashboard {
     private var backup by mutableStateOf<Pair<Layout, String>?>(null)
     private var looked = false
 
-    /** A dashboard put on again after it went: there, with nothing in its rows. */
+    /** Put on again after they went: there, with nothing in them. */
     private fun bare(l: Layout): Boolean = KueCard.holdsApps(l) && l.cardItems.isEmpty()
 
     /** What it is put back from; null while it is there as it should be, or when it isn't known how it was. */
     private val was: Layout?
         get() {
             val l = Store.layout
-            val bare = bare(l)
-            if (l.hasCard() && !bare) return null
+            if (l.hasCard() && !bare(l)) return null
             val old = Store.withDashboard ?: backup?.first?.takeIf { !SimpleLayout.on }
-            return old?.takeIf { !bare || it.cardItems.isNotEmpty() }
+            return old?.takeIf { it.cardItems.isNotEmpty() }
         }
 
     /** It has gone from the home screen, or its rows are empty, and it can be put back as it was. */
@@ -62,7 +61,7 @@ object Dashboard {
                 withContext(Dispatchers.IO) {
                     Backups.list(context).take(BACK).firstNotNullOfOrNull { f ->
                         Backups.home(f)
-                            ?.takeIf { it.hasCard() && (!bare(l) || it.cardItems.isNotEmpty()) }
+                            ?.takeIf { it.hasCard() && it.cardItems.isNotEmpty() }
                             ?.let { it to Backups.day(f) }
                     }
                 }

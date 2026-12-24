@@ -266,6 +266,8 @@ object SettingsPage {
                             Phone.chooseLayoutLocked(it)
                         }
                         KueSettings.Go("Sort my apps into folders", "", look) { Nav.sheet = Sheet.SortAsk }
+                        if (Dashboard.gone)
+                            KueSettings.Do(Dashboard.putsBack, look, PhoneIcons.UNDO) { Dashboard.putBack() }
                     }
                     // What is on the home screen, and how each thing looks, is changed there: hold it. Here is only
                     // what they are told.
@@ -276,8 +278,6 @@ object SettingsPage {
                         { flip("app|Weather and health") },
                         note = Phone.weatherPlace.substringBefore('|').ifEmpty { "Phone's location" },
                     ) {
-                        if (Dashboard.gone)
-                            KueSettings.Do(Dashboard.putsBack, look, PhoneIcons.UNDO) { Dashboard.putBack() }
                         KueSettings.Go(
                             "Weather for",
                             Phone.weatherPlace.substringBefore('|').ifEmpty { "Where I am" },
