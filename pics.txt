@@ -1,0 +1,146 @@
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:generateDebugRFile UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:bundleDebugClassesToRuntimeJar UP-TO-DATE
+> Task :app:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:compileDebugUnitTestKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:packageDebugUnitTestForUnitTest UP-TO-DATE
+> Task :app:mergeDebugUnitTestManifest UP-TO-DATE
+> Task :app:processDebugUnitTestManifest UP-TO-DATE
+> Task :app:generateDebugUnitTestConfig UP-TO-DATE
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:processDebugUnitTestJavaRes UP-TO-DATE
+
+> Task :app:testDebugUnitTest
+
+LibraryScreensTest > spanner STARTED
+
+LibraryScreensTest > spanner PASSED
+
+LibraryScreensTest > genreSuggestions STARTED
+
+LibraryScreensTest > genreSuggestions PASSED
+
+LibraryScreensTest > betterAlbums STARTED
+
+LibraryScreensTest > betterAlbums PASSED
+
+LibraryScreensTest > libraryTools STARTED
+
+LibraryScreensTest > libraryTools PASSED
+
+LibraryScreensTest > changesToReview STARTED
+
+LibraryScreensTest > changesToReview PASSED
+
+LibraryScreensTest > duplicates STARTED
+
+LibraryScreensTest > duplicates PASSED
+
+LibraryScreensTest > songsToFix STARTED
+
+LibraryScreensTest > songsToFix PASSED
+
+LibraryScreensTest > theOnePickedIsKept STARTED
+
+LibraryScreensTest > theOnePickedIsKept PASSED
+
+LibraryScreensTest > betterAlbumCheck STARTED
+
+LibraryScreensTest > betterAlbumCheck PASSED
+
+LibraryScreensTest > readyToWrite STARTED
+
+LibraryScreensTest > readyToWrite PASSED
+
+LibraryScreensTest > aiAnswers STARTED
+
+LibraryScreensTest > aiAnswers PASSED
+
+LibraryScreensTest > aiKey STARTED
+
+LibraryScreensTest > aiKey PASSED
+
+LibraryScreensTest > noCovers STARTED
+
+LibraryScreensTest > noCovers PASSED
+
+LibraryScreensTest > lowQuality STARTED
+
+LibraryScreensTest > lowQuality PASSED
+
+LibraryScreensTest > joinAlbums STARTED
+
+LibraryScreensTest > joinAlbums PASSED
+
+LibraryScreensTest > savedCheck STARTED
+
+LibraryScreensTest > savedCheck PASSED
+
+LibraryScreensTest > theOthersAreDeletedNotTheBest STARTED
+
+LibraryScreensTest > theOthersAreDeletedNotTheBest PASSED
+
+ScreensTest > setLibrary STARTED
+
+ScreensTest > setLibrary PASSED
+
+ScreensTest > podcasts STARTED
+
+ScreensTest > podcasts PASSED
+
+ScreensTest > tapUpNext STARTED
+
+ScreensTest > tapUpNext PASSED
+
+ScreensTest > settings STARTED
+
+ScreensTest > settings PASSED
+
+ScreensTest > editSong STARTED
+
+ScreensTest > editSong PASSED
+
+TempScreensTest > workingOut STARTED
+
+TempScreensTest > workingOut PASSED
+
+TempScreensTest > heard STARTED
+
+TempScreensTest > heard PASSED
+
+TempScreensTest > working STARTED
+
+TempScreensTest > working PASSED
+
+TempScreensTest > editFoot STARTED
+
+TempScreensTest > editFoot PASSED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798138175519.json
+
+BUILD SUCCESSFUL in 1m 34s
+31 actionable tasks: 1 executed, 30 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
