@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<!-- v2026.12.24 -->
+<html lang="en-GB">
+<head>
+<!-- KueMoney's budget on a web page: a budget started here, or a joint one shared from KueMoney on Android. -->
+<meta charset="utf-8">
+<title>KueMoney</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1626">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KueMoney">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&family=Unbounded:wght@600&display=swap">
+<style>
+/* Words 12, 13, 15, 17, 20, 24, 32. Corners 8, 12, 16, 24, round. Room 2, 4, 6, 8, 10, 12, 16, 20, 24; 14 in a box. */
+:root {
+  --page: #0E1626;
+  --panel: #16213A;
+  --raised: #263A63;
+  --ink: #FFFFFF;
+  --soft: #B9C2D3;
+  --edge: #B9C2D373;
+  --cue: #5CCEFF;
+  --accent: #FFD23F;
+  --good: #66BB6A;
+  --bad: #E5534B;
+
+  /* Every movement by its name, as in the app: a page rising and dropping, a fold, a fade, a press. */
+  --open: .45s cubic-bezier(.2, .8, .2, 1);
+  --close: .3s cubic-bezier(.4, 0, 1, 1);
+  --fold: .22s cubic-bezier(.2, .9, .2, 1);
+  --swap: .18s ease;
+  --press: .35s cubic-bezier(.34, 1.56, .64, 1);
+  --turn: 1s linear infinite;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+
+html { background: var(--page); -webkit-text-size-adjust: 100%; }
+
+body {
+  max-width: 720px;
+  margin: auto;
+  padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+  color: var(--ink);
+  font: 15px/1.3 Poppins, system-ui, sans-serif;
+}
+body:has(.sheet.on) { overflow: hidden; }
+
+p { margin: 0; }
+b { font-weight: 600; }
+.soft { color: var(--soft); }
+.small { font-size: 13px; }
+.tiny { font-size: 12px; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+
+svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A button is words, a sign or both, with no fill and no edge. It gives a little under the finger and springs back. */
+button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--press);
+}
+button:active { transform: scale(.94); transition-duration: .09s; }
+button:focus-visible, input:focus, select:focus { outline: 2px solid var(--cue); outline-offset: 2px; }
+
+.does { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 12px; }
+.does button { display: flex; align-items: center; gap: 10px; }
+.does .main { color: var(--accent); font-weight: 600; }
+
+.sign { display: grid; flex: none; width: 44px; height: 44px; place-items: center; }
+.sign.busy svg { animation: turn var(--turn); }
+@keyframes turn { to { transform: rotate(360deg); } }
+
+/* The top of the page. It stays put while the page scrolls. */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: calc(env(safe-area-inset-top) + 8px) 0 6px;
+  background: var(--page);
+}
+header img { width: 36px; height: 36px; border-radius: 8px; }
+header h1 { flex: 1; margin: 0; font: 600 20px/1.3 Unbounded, Poppins, sans-serif; }
+header h1 span { color: var(--cue); }
+header .sign { margin: -4px -11px -4px 0; }
+
+/* The page with no budget open. */
+.first { padding-top: 24px; }
+.first h2 { margin: 0 0 8px; font-size: 24px; font-weight: 600; }
+
+/* What is left each month, in the box with the cyan glow. */
+.hero {
+  margin-top: 6px;
+  padding: 16px;
+  border: 1px solid #5CCEFF66;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 0 0, #5CCEFF38, transparent 270px),
+    linear-gradient(var(--raised), var(--panel));
+}
+.left { margin-bottom: 8px; font-size: 32px; font-weight: 600; }
+.line { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.bar { height: 8px; margin: 8px 0 4px; border-radius: 4px; background: var(--raised); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: var(--cue); }
+.bar.over i { background: var(--bad); }
+.cols { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 4px; padding: 2px 0; }
+.hero > :not(.cols) + .cols { margin-top: 12px; }
+.said { margin-top: 8px; }
+
+/* A section: its heading folds it, and its arrow turns. */
+.part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  font-weight: 600;
+  text-align: left;
+}
+.part span:first-of-type { flex: 1; }
+.part svg { color: var(--soft); transition: transform var(--fold); }
+.part[aria-expanded=true] svg { transform: rotate(90deg); }
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows var(--fold), opacity var(--swap), visibility 0s .22s;
+}
+.fold.on { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
+.fold > div { overflow: hidden; }
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 0;
+  text-align: left;
+}
+.item span { display: block; }
+.item > span:first-child { flex: 1; }
+.item > span:last-child { flex: none; text-align: right; }
+.part:active, .item:active { transform: scale(.98); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.chips button {
+  position: relative;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--raised);
+  border-radius: 50px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.chips button::after { content: ""; position: absolute; inset: -4px; }
+
+.foot { margin-top: 24px; }
+
+/* A pop-up: it rises from the foot, follows the finger down by its header, and drops away. */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  visibility: hidden;
+  background: transparent;
+  transition: background-color .3s ease, visibility 0s .3s;
+}
+.sheet.on { visibility: visible; background: #0009; transition: background-color .3s ease; }
+.card {
+  position: absolute;
+  inset: auto 0 0;
+  max-width: 720px;
+  max-height: calc(100% - env(safe-area-inset-top) - 24px);
+  margin: auto;
+  padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+  padding-bottom: calc(env(safe-area-inset-bottom) + 20px);
+  border-radius: 24px 24px 0 0;
+  background: var(--panel);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateY(100%);
+  transition: transform var(--close);
+}
+.sheet.on .card { transform: translateY(var(--pull, 0)); transition: transform var(--open); }
+.sheet .card.held { transition: none; }
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding-top: 16px;
+  background: var(--panel);
+  touch-action: none;
+}
+.head::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: calc(50% - 20px);
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--soft);
+  opacity: .55;
+}
+.head h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
+.head .sign { margin-right: -14px; }
+
+/* Typed boxes. Words of 17, so an iPhone doesn't zoom in on them. */
+label { display: block; margin: 12px 0 6px; color: var(--soft); font-size: 13px; }
+input, select {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.secret, .pick { position: relative; }
+.secret input { padding-right: 52px; }
+.secret .sign { position: absolute; top: 4px; right: 4px; color: var(--soft); }
+.pick select { padding-right: 44px; }
+.pick svg {
+  position: absolute;
+  top: 18px;
+  right: 14px;
+  color: var(--soft);
+  transform: rotate(90deg);
+  pointer-events: none;
+}
+.pick + input { margin-top: 8px; }
+form .said { min-height: 20px; }
+form .does { margin-top: 0; }
+.wait::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid var(--cue);
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: turn var(--turn);
+}
+
+/* What the page did, in a line that rises along the foot, stays a moment and goes. */
+.told {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 3;
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px);
+  background: var(--raised);
+  box-shadow: 0 40px 0 var(--raised);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(50%);
+  transition: opacity var(--swap), transform var(--fold), visibility 0s .22s;
+}
+.told.on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity var(--swap), transform .45s cubic-bezier(.34, 1.56, .64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-180.png" alt="">
+  <h1>Kue<span>Money</span></h1>
+  <button class="sign" id="refresh" aria-label="Refresh" hidden></button>
+</header>
+<main id="app"></main>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="card" id="card">
+    <div class="head" id="head">
+      <h2 id="sheetTitle"></h2>
+      <button class="sign" id="sheetShut" aria-label="Close"></button>
+    </div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+<div class="told" id="told" role="status"></div>
+<script>
+{
+// The online store, and the names shared with the Android app (Budget.kt, Joint.kt, JointSync.kt)
+
+const PROJECT = "kuemoney";
+const WEB_KEY = "AIzaSyDQ6oxARDr_mUNP4N3gJkqeYZI_03uMvDs";
+const IN = "Money in";
+const SUBS = "Subscriptions";
+const OTHER = "Savings and other";
+/** Each section, with the usual items offered in it. */
+const SECTIONS = [
+  [IN, [
+    "Wages", "Self-employed income", "Pension", "Benefits", "Child Benefit", "Rental income", "Maintenance received",
+    "Other income",
+  ]],
+  ["Housing and debts", [
+    "Mortgage", "Rent", "Car finance", "Personal loan", "Loan from family or friends", "Ground rent or service charge",
+  ]],
+  ["Utilities", [
+    "Gas and electricity", "Water", "Council tax", "Broadband and landline", "Mobile phones", "TV package",
+    "TV Licence", "Heating oil",
+  ]],
+  ["Household", [
+    "Food shopping", "Toiletries and cleaning", "Clothing and footwear", "Childcare", "Repairs and maintenance", "Pets",
+  ]],
+  ["Transport", [
+    "Fuel", "Car tax", "Car insurance", "Servicing and repairs", "Parking", "Bus, train and taxi", "Breakdown cover",
+  ]],
+  ["Insurance and protection", [
+    "Home insurance", "Life insurance", "Income protection", "Pet insurance", "Phone or gadget insurance",
+  ]],
+  ["Children and education", [
+    "School or nursery fees", "School meals", "Uniforms", "Clubs and activities", "School trips", "Pocket money",
+    "Books and equipment",
+  ]],
+  ["Health", ["Prescriptions", "Dentist", "Optician", "Health cover"]],
+  ["Social and leisure", [
+    "Eating out and takeaways", "Going out", "Hobbies", "Gym", "Holidays", "Christmas and birthdays", "Gifts",
+    "Travel to see family",
+  ]],
+  [SUBS, []],
+  [OTHER, [
+    "Pension contributions", "Emergency fund", "Savings", "Charity", "Tax to set aside", "Letting or management fees",
+    "Cash spending",
+  ]],
+];
+const NAMES = SECTIONS.map(s => s[0]);
+const EVERY = ["week", "4 weeks", "month", "quarter", "year"];
+/** How many times a month each comes round. */
+const PER = {week: 52 / 12, "4 weeks": 13 / 12, month: 1, quarter: 1 / 3, year: 1 / 12};
+/** What is usually paid once a year. */
+const YEARLY = [
+  "Christmas and birthdays", "Holidays", "Car tax", "TV Licence", "Breakdown cover", "Home insurance", "Car insurance",
+];
+/** How long a removed line is remembered, so the other phone hears of it. */
+const KEEP_GONE = 120 * 24 * 3600 * 1000;
+const STORE = "kuemoney-joint";
+const NO_STORE = "Couldn't reach the store. Check the internet and try again.";
+
+// Small helpers
+
+const $ = id => document.getElementById(id);
+const ENTITIES = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ENTITIES[c]);
+const POUNDS = {minimumFractionDigits: 2, maximumFractionDigits: 2};
+const money = p => (p < 0 ? "-" : "") + "£" + (Math.abs(p) / 100).toLocaleString("en-GB", POUNDS);
+const monthly = l => Math.round(l.pence * (PER[l.every] ?? 1));
+/** The pence in a typed sum, or null when it isn't one. */
+function pence(typed) {
+  const t = String(typed).replace(/[£,\s]/g, "");
+  return /^\d+(\.\d{1,2})?$|^\.\d{1,2}$/.test(t) ? Math.round(parseFloat(t) * 100) : null;
+}
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+/** What this phone keeps. It can be refused (a private window), and the page still works. */
+const store = {
+  get() {
+    try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
+  },
+  set(v) {
+    try { localStorage.setItem(STORE, JSON.stringify(v)); } catch {}
+  },
+};
+
+// Drawn signs, the same as the app's
+
+const EYE_SHAPE =
+  "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z";
+const SIGNS = {
+  bin: "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5.5M13.5 11v5.5",
+  chevron: "M9 5l7 7-7 7",
+  cross: "M6.5 6.5l11 11M17.5 6.5l-11 11",
+  eye: EYE_SHAPE,
+  eyeOff: EYE_SHAPE + "M3 3l18 18",
+  plus: "M12 5v14M5 12h14",
+  repeat: "M17 3.5l3 3-3 3M4 11.5v-1a4 4 0 0 1 4-4h12M7 20.5l-3-3 3-3M20 12.5v1a4 4 0 0 1-4 4H4",
+  tick: "M5 12.5l4.5 4.5L19 7.5",
+};
+const sign = (name, size = 20) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${SIGNS[name]}"/></svg>`;
+
+// Movement: what the page can't leave to its styles
+
+const SWAP = 180;
+const MOVE = 280;
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const fadeIn = el => still.matches || el.animate([{opacity: 0}, {opacity: 1}], {duration: SWAP, easing: "ease"});
+const glide = (el, by) =>
+  still.matches ||
+  el.animate([{transform: `translateY(${by}px)`}, {transform: "none"}], {
+    duration: MOVE,
+    easing: "cubic-bezier(.3, 1, .4, 1)",
+  });
+
+let quiet;
+/** Says in a line along the foot what was done. */
+function tell(text) {
+  $("told").textContent = text;
+  $("told").classList.add("on");
+  clearTimeout(quiet);
+  quiet = setTimeout(() => $("told").classList.remove("on"), 3500);
+}
+
+// The pop-up
+
+let whenShut = null;
+
+/** Shows [html] in the pop-up under [title]; [shut] runs when it is closed. */
+function rise(title, html, shut = null) {
+  const up = $("sheet").classList.contains("on");
+  $("told").classList.remove("on");
+  $("sheetTitle").textContent = title;
+  $("sheetBody").innerHTML = html;
+  $("card").scrollTop = 0;
+  if (up) fadeIn($("sheetBody"));
+  $("sheet").classList.add("on");
+  whenShut = shut;
+}
+
+function drop() {
+  if (!$("sheet").classList.contains("on")) return;
+  $("sheet").classList.remove("on");
+  document.activeElement?.blur();
+  const then = whenShut;
+  whenShut = null;
+  then?.();
+}
+
+let held = null;
+$("head").addEventListener("pointerdown", e => {
+  if (e.target.closest("button")) return;
+  held = {y: e.clientY, at: e.timeStamp};
+  $("head").setPointerCapture(e.pointerId);
+  $("card").classList.add("held");
+});
+$("head").addEventListener("pointermove", e => {
+  if (held) $("card").style.setProperty("--pull", Math.max(0, e.clientY - held.y) + "px");
+});
+/** Let go: far enough down, or flicked, it closes from where it is; otherwise it goes back up. */
+function letGo(e) {
+  if (!held) return;
+  const down = e.clientY - held.y;
+  const flicked = down > 24 && down / Math.max(1, e.timeStamp - held.at) > 0.75;
+  held = null;
+  $("card").classList.remove("held");
+  $("card").style.removeProperty("--pull");
+  if (down > 96 || flicked) drop();
+}
+$("head").addEventListener("pointerup", letGo);
+$("head").addEventListener("pointercancel", letGo);
+$("sheetShut").addEventListener("click", drop);
+// A touch outside closes it, unless something is being typed in it.
+$("sheet").addEventListener("click", e => {
+  if (e.target === $("sheet") && !$("sheetBody").querySelector("form")) drop();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") drop();
+});
+
+// Locking: the same as the Android app (PBKDF2-SHA256, 210,000 rounds, household as salt; AES-256-GCM)
+
+async function deriveRaw(password, hh) {
+  const bytes = new TextEncoder().encode(password);
+  const base = await crypto.subtle.importKey("raw", bytes, "PBKDF2", false, ["deriveBits"]);
+  const how = {name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(hh), iterations: 210000};
+  return crypto.subtle.deriveBits(how, base, 256);
+}
+const aes = raw => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+async function seal(text, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, new TextEncoder().encode(text));
+  const all = new Uint8Array(12 + ct.byteLength);
+  all.set(iv);
+  all.set(new Uint8Array(ct), 12);
+  return b64(all);
+}
+/** The words that were locked, or null with the wrong password. */
+async function open(locked, key) {
+  try {
+    const all = unb64(locked);
+    const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: all.slice(0, 12)}, key, all.slice(12));
+    return new TextDecoder().decode(pt);
+  } catch { return null; }
+}
+
+// Firebase: an unnamed sign-in and one document per household
+
+const SIGN_IN = "https://identitytoolkit.googleapis.com/v1/accounts:signUp";
+const AGAIN = "https://securetoken.googleapis.com/v1/token";
+const post = (url, o) =>
+  fetch(url + "?key=" + WEB_KEY, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(o),
+  });
+async function token() {
+  const s = store.get();
+  if (s.idToken && Date.now() < s.expires) return s.idToken;
+  let r;
+  if (s.refresh) r = await post(AGAIN, {grant_type: "refresh_token", refresh_token: s.refresh});
+  if (!r?.ok) r = await post(SIGN_IN, {returnSecureToken: true});
+  if (!r.ok) throw new Error("sign-in " + r.status);
+  const o = await r.json();
+  const n = store.get();
+  n.idToken = o.idToken || o.id_token;
+  n.refresh = o.refreshToken || o.refresh_token;
+  n.expires = Date.now() + (+(o.expiresIn || o.expires_in) - 120) * 1000;
+  store.set(n);
+  return n.idToken;
+}
+const docUrl = hh =>
+  `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/households/${hh}`;
+/** The budget kept for a household: none kept, or the wrong password, are said rather than thrown. */
+async function fetchDoc(hh, key) {
+  const r = await fetch(docUrl(hh), {headers: {Authorization: "Bearer " + await token()}});
+  if (r.status === 404) return {doc: null, stamp: null};
+  if (!r.ok) throw new Error("fetch " + r.status);
+  const o = await r.json();
+  const text = await open(o.fields?.data?.stringValue || "", key);
+  if (text === null) return {wrong: true};
+  return {doc: JSON.parse(text), stamp: o.updateTime};
+}
+/** Sends the budget, locked; [when] is the state the store must still be in. */
+async function sendDoc(hh, key, doc, when) {
+  const body = JSON.stringify({fields: {data: {stringValue: await seal(JSON.stringify(doc), key)}}});
+  const headers = {Authorization: "Bearer " + await token(), "Content-Type": "application/json"};
+  return fetch(docUrl(hh) + "?currentDocument." + when, {method: "PATCH", headers, body});
+}
+
+// Putting both sides together: the latest change wins; on a tie, a removal wins
+
+function merge(a, b, now) {
+  const by = new Map();
+  for (const l of [...a, ...b]) {
+    const o = by.get(l.id);
+    if (!o || l.changed > o.changed || (l.changed === o.changed && l.gone && !o.gone)) by.set(l.id, l);
+  }
+  return [...by.values()]
+    .filter(l => !l.gone || now - l.changed < KEEP_GONE)
+    .sort((x, y) => x.name.localeCompare(y.name));
+}
+
+// The budget that is open
+
+const none = () => ({hh: "", key: null, doc: null, pending: {}, syncing: false, problem: ""});
+let S = none();
+
+function save() {
+  const s = store.get();
+  s.hh = S.hh;
+  s.doc = S.doc;
+  s.pending = S.pending;
+  store.set(s);
+}
+/** Opens a budget on this phone, and keeps its key so it opens straight away next time. */
+function keep(hh, raw, key, doc) {
+  S = {...none(), hh, key, doc};
+  const s = store.get();
+  s.k = b64(raw);
+  store.set(s);
+  save();
+  history.replaceState(null, "", "#" + hh);
+  render();
+}
+
+// A budget of one's own (started on this page) or a joint budget shared from KueMoney on Android.
+const own = () => S.doc?.mode === "own";
+const whoLabel = w => w || (own() ? "Me" : "Shared");
+const myLink = () => location.origin + location.pathname + "#" + S.hh;
+const hhFrom = t => (String(t || "").match(/[0-9a-f]{64}/) || [])[0];
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(myLink());
+    tell("Link copied. Keep it somewhere safe, like Notes.");
+  } catch { showLink(); }
+}
+function showLink() {
+  rise("Your link", `
+    <p class="soft">Copy it and keep it somewhere safe, like Notes. With your password, it opens your budget on any
+      phone.</p>
+    <label for="link">Link</label><input id="link" readonly value="${esc(myLink())}">`);
+  $("link").focus({preventScroll: true});
+  $("link").select();
+}
+
+async function sync() {
+  if (!S.key || S.syncing) return;
+  S.syncing = true;
+  $("refresh").classList.add("busy");
+  let done = false;
+  try {
+    for (let i = 0; i < 3 && !done; i++) {
+      const got = await fetchDoc(S.hh, S.key);
+      if (got.wrong) { S.problem = "The password has changed. Open the link again."; break; }
+      if (!got.doc) { S.problem = "Nothing is kept at this link any more."; break; }
+      // Only the changes made so far are sent; any made meanwhile wait for the next sync.
+      const sent = {...S.pending};
+      const now = Date.now();
+      const changed = Object.keys(sent).length > 0;
+      const lines = merge(got.doc.lines || [], Object.values(sent), now);
+      const doc = {...got.doc, lines, updated: changed ? now : got.doc.updated};
+      if (changed) {
+        const r = await sendDoc(S.hh, S.key, doc, "updateTime=" + encodeURIComponent(got.stamp));
+        // Changed by the other phone meanwhile: it is fetched and put together again.
+        if ([400, 409, 412].includes(r.status)) continue;
+        if (!r.ok) throw new Error("send " + r.status);
+        for (const [id, l] of Object.entries(sent)) if (S.pending[id] === l) delete S.pending[id];
+      }
+      S.doc = doc;
+      S.problem = "";
+      done = true;
+    }
+    if (!done && !S.problem) S.problem = "Couldn't sync. It will try again.";
+  } catch {
+    S.problem = navigator.onLine ? "Couldn't sync. It will try again." : "Offline. Changes are kept and sent later.";
+  }
+  S.syncing = false;
+  $("refresh").classList.remove("busy");
+  save();
+  render();
+  if (done && Object.keys(S.pending).length) setTimeout(sync, 300);
+}
+
+// What the budget shows
+
+/** Every line and every payment from Android, as rows in the order of the sections. */
+function rows() {
+  const lines = merge(S.doc?.lines || [], Object.values(S.pending), Date.now())
+    .filter(l => !l.gone)
+    .map(l => ({
+      kind: "line",
+      id: l.id,
+      section: NAMES.includes(l.section) ? l.section : OTHER,
+      name: l.name,
+      monthly: monthly(l),
+      who: l.who || "",
+      line: l,
+    }));
+  const fixed = (S.doc?.fixed || []).map((f, i) => ({
+    kind: "fixed",
+    id: "f" + i,
+    section: f.section,
+    name: f.name,
+    monthly: f.monthly,
+    who: f.who || "",
+  }));
+  return [...lines, ...fixed]
+    .sort((a, b) => NAMES.indexOf(a.section) - NAMES.indexOf(b.section) || b.monthly - a.monthly);
+}
+const sumOf = rs => rs.reduce((s, r) => s + r.monthly, 0);
+function totals(rs) {
+  const i = sumOf(rs.filter(r => r.section === IN));
+  const o = sumOf(rs.filter(r => r.section !== IN));
+  return {i, o, left: i - o};
+}
+const closed = () => store.get().closed || [];
+
+function heroHtml(rs) {
+  const t = totals(rs);
+  const whos = [...new Set(rs.map(r => r.who))].sort();
+  const part = t.i > 0 ? Math.round(t.o * 100 / t.i) : 0;
+  const cells = (name, x) =>
+    `<span>${esc(whoLabel(name))}</span><span>${money(x.i)}</span><span>${money(x.o)}</span>` +
+    `<span class="${x.left < 0 ? "bad" : ""}">${money(x.left)}</span>`;
+  return `<section class="hero">
+    <p class="soft small">${t.left >= 0 ? "Left each month" : "Short each month"}${own() ? "" : " · joint budget"}</p>
+    <p class="left ${t.i === 0 ? "" : t.left < 0 ? "bad" : "good"}" id="left">${money(Math.abs(t.left))}</p>
+    <p class="line"><span class="soft">Money in</span><span>${money(t.i)}</span></p>
+    <p class="line"><span class="soft">Money out</span><span>${money(t.o)}</span></p>
+    ${t.i > 0 ? `<div class="bar ${part > 100 ? "over" : ""}"><i style="width:${Math.min(100, part)}%"></i></div>
+    <p class="soft tiny">${part}% of money in goes out</p>` : ""}
+    ${whos.length > 1 ? `<div class="cols soft tiny"><span></span><span>In</span><span>Out</span><span>Left</span></div>` +
+      whos.map(w => `<div class="cols small">${cells(w, totals(rs.filter(r => r.who === w)))}</div>`).join("") : ""}
+  </section>`;
+}
+
+const WHEN = {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"};
+function stateWords() {
+  if (S.problem) return S.problem;
+  if (Object.keys(S.pending).length) return "Saving…";
+  const last = S.doc?.updated;
+  return "Up to date" + (last ? " · last change " + new Date(last).toLocaleString("en-GB", WHEN) : "");
+}
+
+function rowHtml(r) {
+  const detail = [
+    r.who,
+    r.kind === "fixed" ? "from KueMoney on Android" : "",
+    r.line && r.line.every !== "month" ? money(r.line.pence) + " every " + r.line.every : "",
+  ].filter(Boolean).map(esc).join(" · ");
+  const key = esc(r.kind + ":" + r.id);
+  return `<button class="item" data-row="${key}" data-key="${key}">
+    <span><b>${esc(r.name)}</b>${detail ? `<span class="soft tiny">${detail}</span>` : ""}</span>
+    <span class="${r.section === IN ? "good" : ""}">${money(r.monthly)}
+      <span class="soft tiny">a month</span></span></button>`;
+}
+
+function sectionHtml([name, usual], rs, shut) {
+  const mine = rs.filter(r => r.section === name);
+  const sum = sumOf(mine);
+  const on = !shut.includes(name);
+  const have = new Set(mine.map(r => r.name.toLowerCase()));
+  const chip = (item, words) => `<button data-add="${esc(name)}" data-name="${esc(item)}">+ ${esc(words)}</button>`;
+  return `<button class="part" data-fold="${esc(name)}" data-key="${esc(name)}" aria-expanded="${on}">
+      ${sign("chevron", 16)}<span>${esc(name)}</span>
+      <span class="${name === IN ? "good" : ""}">${sum ? (name === IN ? "" : "-") + money(sum) : ""}</span></button>
+    <div class="fold ${on ? "on" : ""}"><div>${mine.map(rowHtml).join("")}
+      <div class="chips" data-key="${esc(name)}+">
+        ${usual.filter(n => !have.has(n.toLowerCase())).map(n => chip(n, n)).join("")}${chip("", "Something else")}
+      </div></div></div>`;
+}
+
+function budgetHtml() {
+  const rs = rows();
+  const shut = closed();
+  const marked = "Shared" + (S.doc?.partner ? " or " + esc(S.doc.partner) : "");
+  const locked = own()
+    ? "Your own budget. It is locked with your password on this phone before it is sent, so nobody else can read it."
+    : `Locked with your password on this phone before it is sent. Only lines marked ${marked} are here.`;
+  return `${heroHtml(rs)}
+    <p class="said soft tiny">${esc(stateWords())}</p>
+    ${SECTIONS.map(s => sectionHtml(s, rs, shut)).join("")}
+    <p class="foot soft small">${locked}</p>
+    <div class="does">
+      <button class="main" id="copyLink">Copy my link</button>
+      <button id="forget">Forget on this phone</button>
+    </div>`;
+}
+
+let shown = "";
+/** Draws the page again if it has changed. Rows glide to their new places; new rows and a new sum fade in. */
+function render() {
+  $("refresh").hidden = !S.key;
+  if (!S.key) return firstPage();
+  const html = budgetHtml();
+  if (html === shown) return;
+  const keyed = () => [...$("app").querySelectorAll("[data-key]")];
+  const was = new Map(keyed().map(el => [el.dataset.key, el.getBoundingClientRect().top]));
+  const left = $("left")?.textContent;
+  $("app").innerHTML = shown = html;
+  if (!was.size) return fadeIn($("app"));
+  for (const el of keyed()) {
+    const by = was.get(el.dataset.key) - el.getBoundingClientRect().top;
+    if (Number.isNaN(by)) fadeIn(el);
+    else if (Math.abs(by) >= 1) glide(el, by);
+  }
+  if ($("left").textContent !== left) fadeIn($("left"));
+}
+
+// With no budget open: start one, or open a link
+
+function firstPage() {
+  shown = "";
+  $("app").innerHTML = `<div class="first">
+    <h2>Your budget</h2>
+    <p class="soft">Every line of money in and out in one place, and what's left each month.</p>
+    <div class="does"><button class="main" id="startOwn">Start my own budget</button></div>
+    <div class="does"><button id="haveLink">Open a link I was sent</button></div></div>`;
+  $("startOwn").addEventListener("click", startSheet);
+  $("haveLink").addEventListener("click", () => passwordSheet(""));
+  const hh = hhFrom(location.hash);
+  if (hh) passwordSheet(hh);
+}
+
+/** A password box, with an eye to show what was typed. */
+const passwordBox = (id, label, auto) => `<label for="${id}">${label}</label>
+  <div class="secret">
+    <input id="${id}" type="password" autocomplete="${auto}" autocapitalize="off" autocorrect="off" spellcheck="false"
+      required>
+    <button type="button" class="sign" data-eye="${id}" aria-label="Show password">${sign("eye", 22)}</button></div>`;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-eye]");
+  if (!b) return;
+  const box = $(b.dataset.eye);
+  const show = box.type === "password";
+  box.type = show ? "text" : "password";
+  b.innerHTML = sign(show ? "eyeOff" : "eye", 22);
+  b.setAttribute("aria-label", show ? "Hide password" : "Show password");
+});
+
+/** Under a form: what it is doing, with a ring that turns, or what went wrong. */
+function formSays(text, busy = false) {
+  $("formSaid").className = "said " + (busy ? "soft wait" : "bad");
+  $("formSaid").textContent = text;
+}
+
+/** Opens a budget at a link: from the address, or pasted in (a Home Screen copy may open without it). */
+function passwordSheet(hh) {
+  const ask = hh
+    ? "Type the password."
+    : "Paste the link you were sent, or your own link, and type the password.";
+  rise("Open your budget", `
+    <p class="soft">${ask} Tip: add this page to your Home Screen first (Share, then Add to Home Screen), then open it
+      from there.</p>
+    <form id="join">
+      ${hh ? "" : `<label for="lk">Link</label><input id="lk" inputmode="url" autocomplete="off" required>`}
+      ${passwordBox("pw", "Password", "current-password")}
+      <p class="said" id="formSaid" role="status"></p>
+      <div class="does"><button class="main">Open</button><button type="button" data-shut>Not now</button></div></form>`,
+    () => { if (!S.key) history.replaceState(null, "", location.pathname); });
+  $("join").addEventListener("submit", async e => {
+    e.preventDefault();
+    const id = hh || hhFrom($("lk").value);
+    if (!id) return formSays("That isn't a KueMoney link. Paste the whole link.");
+    const pw = $("pw").value;
+    formSays("Opening…", true);
+    try {
+      const raw = await deriveRaw(pw, id);
+      const key = await aes(raw);
+      const got = await fetchDoc(id, key);
+      if (got.wrong) return formSays("That password isn't right.");
+      if (!got.doc) return formSays("Nothing is kept at this link.");
+      keep(id, raw, key, got.doc);
+      drop();
+    } catch { formSays(NO_STORE); }
+  });
+}
+
+/** A new budget of one's own, locked with a password only its owner knows. */
+function startSheet() {
+  rise("Start my own budget", `
+    <p class="soft">Pick a password only you know, 8 or more letters and numbers. It locks your budget so nobody else can
+      read it, and it can't be reset, so keep it safe.</p>
+    <form id="start">
+      ${passwordBox("np", "Password", "new-password")}
+      ${passwordBox("np2", "Password again", "new-password")}
+      <p class="said" id="formSaid" role="status"></p>
+      <div class="does"><button class="main">Start</button><button type="button" data-shut>Not now</button></div></form>`);
+  $("start").addEventListener("submit", async e => {
+    e.preventDefault();
+    const pw = $("np").value;
+    if (pw.length < 8) return formSays("Use 8 or more letters and numbers.");
+    if (pw !== $("np2").value) return formSays("The two passwords aren't the same.");
+    formSays("Starting…", true);
+    try { await startOwn(pw); } catch { formSays(NO_STORE); }
+  });
+}
+
+async function startOwn(pw) {
+  const hh = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const raw = await deriveRaw(pw, hh);
+  const key = await aes(raw);
+  const doc = {v: 1, mode: "own", lines: [], fixed: [], partner: "", updated: Date.now()};
+  const r = await sendDoc(hh, key, doc, "exists=false");
+  if (!r.ok) throw new Error("create " + r.status);
+  keep(hh, raw, key, doc);
+  rise("Your budget is ready", `
+    <p class="soft">Keep your link and your password safe. You need both to open your budget on another phone, and the
+      password can't be reset.</p>
+    <div class="does"><button class="main" id="readyCopy">Copy my link</button><button data-shut>Got it</button></div>
+    <p class="said soft small">To put it on your Home Screen: tap Share, then Add to Home Screen. Open it from there and
+      type your password again (paste your link too, if it asks).</p>`);
+  $("readyCopy").addEventListener("click", copyLink);
+}
+
+// Adding and changing a line
+
+const options = (list, chosen) =>
+  list.map(x => `<option${x === chosen ? " selected" : ""}>${esc(x)}</option>`).join("");
+const picker = (id, label, inside) =>
+  `<label for="${id}">${label}</label>
+  <div class="pick"><select id="${id}">${inside}</select>${sign("chevron", 16)}</div>`;
+
+/** Who a line belongs to. Joint: shared, or the partner. Own: me, a name already used, or a new one. */
+function whoOptions(who) {
+  const first = `<option value="">${own() ? "Me" : "Shared"}</option>`;
+  const partner = S.doc?.partner || "";
+  if (!own()) return first + options(partner ? [partner] : [], who);
+  const known = [...new Set(rows().map(r => r.who).filter(Boolean))].sort();
+  return first + options(known, who) + `<option value="__new">Someone or somewhere else…</option>`;
+}
+
+function edit(line, section, name) {
+  const every = YEARLY.includes(name) ? "year" : "month";
+  const l = line || {id: crypto.randomUUID(), section, name, pence: 0, every, who: ""};
+  rise(line ? line.name : name || "Add to " + section.toLowerCase(), `<form id="ed">
+    ${l.section === IN ? `<p class="soft">After tax: what lands in the account.</p>` : ""}
+    <label for="eName">Name</label><input id="eName" value="${esc(l.name)}" required maxlength="60">
+    <label for="eAmt">Amount</label><input id="eAmt" inputmode="decimal" placeholder="£120" required
+      value="${l.pence ? (l.pence / 100).toFixed(2) : ""}">
+    ${picker("eEvery", "How often", options(EVERY, l.every))}
+    ${picker("eWho", "Belongs to", whoOptions(l.who))}
+    <input id="eWhoNew" placeholder="A person or a property" maxlength="30" aria-label="Who or where" hidden>
+    ${picker("eSec", "Section", options(NAMES, l.section))}
+    <p class="said" id="formSaid" role="status"></p>
+    <div class="does">
+      <button class="main">${sign("tick")}Save</button><button type="button" data-shut>Not now</button>
+      ${line ? `<button type="button" id="eDel">${sign("bin")}Remove</button>` : ""}
+    </div></form>`);
+  $("eWho").addEventListener("change", () => {
+    $("eWhoNew").hidden = $("eWho").value !== "__new";
+    if (!$("eWhoNew").hidden) $("eWhoNew").focus();
+  });
+  setTimeout(() => ($("eName").value ? $("eAmt") : $("eName")).focus({preventScroll: true}), 50);
+  const change = n => {
+    S.pending[n.id] = {...n, changed: Date.now(), by: "web"};
+    save();
+    drop();
+    render();
+    sync();
+  };
+  $("ed").addEventListener("submit", e => {
+    e.preventDefault();
+    const sum = pence($("eAmt").value);
+    const called = $("eName").value.trim();
+    if (!called) return formSays("Give it a name.");
+    if (!sum) return formSays("Type the amount, like 120 or 45.50.");
+    const who = $("eWho").value === "__new" ? $("eWhoNew").value.trim() : $("eWho").value;
+    change({...l, name: called, pence: sum, every: $("eEvery").value, who, section: $("eSec").value, gone: false});
+    tell(called + " saved.");
+  });
+  $("eDel")?.addEventListener("click", () => {
+    change({...l, gone: true});
+    tell(l.name + " removed.");
+  });
+}
+
+// Taps
+
+/** Folds a section or opens it out, where it is, and remembers it. */
+function fold(b) {
+  const on = b.getAttribute("aria-expanded") !== "true";
+  b.setAttribute("aria-expanded", on);
+  b.nextElementSibling.classList.toggle("on", on);
+  const s = store.get();
+  const others = (s.closed || []).filter(n => n !== b.dataset.fold);
+  s.closed = on ? others : [...others, b.dataset.fold];
+  store.set(s);
+  shown = budgetHtml();
+}
+function openRow(key) {
+  const [kind, id] = key.split(":");
+  if (kind === "fixed") return tell("This comes from Payments or Credit in KueMoney on Android. Change it there.");
+  const r = rows().find(x => x.kind === "line" && x.id === id);
+  if (r) edit(r.line);
+}
+function forget() {
+  store.set({closed: closed()});
+  S = none();
+  render();
+}
+$("app").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.fold) fold(b);
+  else if (b.dataset.add !== undefined) edit(null, b.dataset.add, b.dataset.name);
+  else if (b.dataset.row) openRow(b.dataset.row);
+  else if (b.id === "copyLink") copyLink();
+  else if (b.id === "forget") forget();
+});
+$("sheetBody").addEventListener("click", e => {
+  if (e.target.closest("[data-shut]")) drop();
+});
+$("refresh").innerHTML = sign("repeat", 22);
+$("sheetShut").innerHTML = sign("cross", 22);
+$("refresh").addEventListener("click", sync);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") sync();
+});
+setInterval(() => {
+  if (document.visibilityState === "visible") sync();
+}, 60000);
+
+// Start: a budget kept on this phone opens straight away; a new link asks for its password
+
+(async () => {
+  const s = store.get();
+  const hh = hhFrom(location.hash);
+  if (s.k && s.hh && (!hh || hh === s.hh))
+    S = {...none(), hh: s.hh, key: await aes(unb64(s.k)), doc: s.doc || null, pending: s.pending || {}};
+  render();
+  sync();
+})();
+}
+</script>
+</body>
+</html>
