@@ -1,9 +1,7 @@
 // v2026.12.24
 package art.kquinn.kuephone
 
-import android.Manifest
 import android.appwidget.AppWidgetProviderInfo
-import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -103,7 +101,9 @@ object Sheets {
                     Box(
                         Modifier.fillMaxSize()
                             .graphicsLayer { alpha = up() }
-                            .background(Color.Black.copy(alpha = if (last is Sheet.Arrange) 0f else 0.5f))
+                            .background(
+                                Color.Black.copy(alpha = if (last?.let { Arrange.sees(it) } == true) 0f else 0.5f)
+                            )
                             .then(
                                 if (now == null) Modifier
                                 else
@@ -131,15 +131,14 @@ object Sheets {
                         is Sheet.FolderMenu -> FolderMenu(s.id)
                         Sheet.MostUsed -> MostUsed()
                         is Sheet.HealthWeek -> HealthSheet.Show(s.key)
-                        is Sheet.CardPanels -> PanelsSheet.Show(s.open)
+                        Sheet.AppRows -> PanelsSheet.Rows()
                         is Sheet.FolderStyle -> More.FolderStyle(s.id)
                         is Sheet.FolderPick -> More.FolderPick(s.id)
                         is Sheet.WidgetMenu -> WidgetMenu(s.widgetId)
-                        is Sheet.PanelMenu -> PanelMenu(s.key)
                         Sheet.DashboardBack -> Dashboard.Ask()
                         Sheet.HomeMenu -> HomeMenu()
                         Sheet.Tidy -> Tidy()
-                        Sheet.AddPanel -> PanelsSheet.Add()
+                        is Sheet.AddPanel -> PanelsSheet.Add(s.with)
                         Sheet.WidgetPicker -> WidgetPicker(null)
                         is Sheet.ShutterPicker -> WidgetPicker(s.key)
                         is Sheet.Shutter -> More.Shutter(s.key, s.widgetId)
@@ -181,7 +180,7 @@ object Sheets {
                         Sheet.WeatherPlace -> KueCard.PlaceSheet()
                         Sheet.SettingsPick -> SettingsPick()
                         Sheet.CardCalendars ->
-                            Frame("Calendars", { Emblem(KueSettings.Icons.CALENDAR) }, "Shown on the dashboard") {
+                            Frame("Calendars", { Emblem(KueSettings.Icons.CALENDAR) }, "Shown on your home screen") {
                                 Feed.CalendarChoices(K.look)
                             }
                         is Sheet.FileApp -> More.FileApp(s.key, s.queue)
@@ -192,7 +191,7 @@ object Sheets {
                         is Sheet.BoxEdit -> AppsBox.Edit(s.id)
                         Sheet.DockMenu -> DockSheets.Menu()
                         Sheet.DockAdd -> DockSheets.Add()
-                        is Sheet.Buttons -> Functions.Pick(s.dock)
+                        Sheet.Buttons -> Functions.Pick()
                         is Sheet.Cover -> Covers.Choose(s.key)
                         Sheet.AiPick -> Functions.AiPick()
                         is Sheet.People -> People.Pick(s.dock)
@@ -223,6 +222,8 @@ object Sheets {
         end: (@Composable () -> Unit)? = null,
         onBounds: ((Rect) -> Unit)? = null,
         full: Boolean = false,
+        /** The most of the screen's height it takes. */
+        tall: Float = 0.85f,
         scroll: ScrollState? = null,
         /**
          * When set: three dots on the right for this sheet's options, in place of the cross (it closes by a pull down).
@@ -234,7 +235,7 @@ object Sheets {
         val page = KueMotion.page({ Nav.sheet = null }, form)
         val fade = LocalFade.current
         val screen = LocalConfiguration.current.screenHeightDp
-        val maxHeight = (screen * if (full) 1f else 0.85f).dp
+        val maxHeight = (screen * if (full) 1f else tall).dp
         val shape = if (full) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else RoundedCornerShape(24.dp)
         Column(
             // A box like every other, floating just clear of the edges. One the height of the screen still meets the
@@ -468,7 +469,7 @@ object Sheets {
                     Store.update { it.outOfFolder(s.key, s.folderId) }
                     Nav.sheet = null
                 }
-            if (onHome && !locked && !s.fromDrawer) InDashboard(appId)
+            if (onHome && !locked && !s.fromDrawer) InRows(appId)
             if (entry != null) {
                 KueSettings.Toggle(
                     "Lock this app",
@@ -539,7 +540,7 @@ object Sheets {
     private fun whereIs(id: String): String? {
         val l = Store.layout
         return when {
-            id in l.cardItems -> "in the dashboard"
+            id in l.cardItems -> "in your rows of apps"
             l.dock.any { it.id == id } -> "in the dock"
             l.spots[id] != null -> "on page " + (l.spots[id]!!.page + 1)
             l.where(id) != null -> "on the home screen"
@@ -550,16 +551,16 @@ object Sheets {
     /** The place the icon [id] would be taken off, in words. */
     private fun placeName(id: String): String =
         when {
-            id in Store.layout.cardItems -> "the dashboard"
             Store.layout.dock.any { it.id == id } -> "the dock"
             else -> "the home screen"
         }
 
-    /** Whether the icon [id] is among the dashboard's apps, where the dashboard has them. */
+    /** Whether the icon [id] is in the rows of apps, where there are any. */
     @Composable
-    private fun InDashboard(id: String) {
-        if (!Phone.cardApps || Store.layout.widgets.none { it.widgetId == KueCard.ID }) return
-        KueSettings.Toggle("In the dashboard", "", id in Store.layout.cardItems, K.look, KueSettings.Icons.KUE) { on ->
+    private fun InRows(id: String) {
+        if (!Store.layout.hasCard()) return
+        val there = id in Store.layout.cardItems
+        KueSettings.Toggle("In the rows of apps", "", there, K.look, KueSettings.Icons.KUE) { on ->
             Store.update { if (on) it.intoCard(id) else it.outOfCard(id) }
         }
     }
@@ -765,7 +766,7 @@ object Sheets {
                 KueSettings.Go("Sort each app", "", look, PhoneIcons.SORT_FOLDERS) {
                     Nav.sheet = Sheet.FileApp(folder.apps[0], folder.apps.drop(1))
                 }
-            if (!locked) InDashboard(id)
+            if (!locked) InRows(id)
             if (canGo(id))
                 KueSettings.Do("Remove from " + placeName(id), look, KueSettings.Icons.CROSS) {
                     takeOff(id, folder.name)
@@ -773,66 +774,54 @@ object Sheets {
         }
     }
 
+    /**
+     * Something held while the layout is locked: the lock itself, and what can be changed with nothing moved. With the
+     * lock off it is held for its frame instead, and all of this is in the bar there.
+     */
     @Composable
     private fun WidgetMenu(widgetId: Int) {
         val context = LocalContext.current
-        val info = remember(widgetId) { Widgets.info(widgetId) }
-        val card = widgetId == KueCard.ID
-        val name =
-            if (card) "Dashboard"
-            else
-                info?.loadLabel(context.packageManager)
-                    ?: Store.layout.panelWidgets[widgetId]?.let { Panels.name(it) }
-                    ?: "Widget"
-        val slot = Store.layout.widgets.firstOrNull { it.widgetId == widgetId }
+        val name = remember(widgetId) { KueCard.titleOf(widgetId, context) }
+        val slot = Store.layout.slotOf(widgetId)
         val look = K.look
         val kind = Store.layout.panelWidgets[widgetId]
-        val sign = if (card) KueSettings.Icons.KUE else kind?.let { Panels.sign(it) } ?: PhoneIcons.WIDGET
-        Frame(name, { Emblem(sign) }) {
+        Frame(name, { Emblem(kind?.let { Panels.sign(it) } ?: PhoneIcons.WIDGET) }) {
             val locked = Phone.layoutLocked
             val docked = slot?.page == Layout.DOCK_PAGE
-            if (card) {
-                val quick = ArrayList<KueSettings.Act>()
-                if (!locked) quick += KueSettings.Act(PhoneIcons.WIDGET, "Panels") { Nav.sheet = Sheet.CardPanels() }
-                if (!locked && Store.layout.canSplit())
-                    quick +=
-                        KueSettings.Act(PhoneIcons.HALF, "Split up") {
-                            Nav.sheet = null
-                            KueCard.splitAll()
-                        }
-                quick += KueSettings.Act(KueSettings.Icons.CALENDAR, "Calendars") { Nav.sheet = Sheet.CardCalendars }
-                quick += KueSettings.Act(Panels.sign(Panels.WEATHER), "Weather") { Nav.sheet = Sheet.WeatherPlace }
-                KueSettings.Quick(quick, look)
-            }
             LockRow()
-            if (kind == Panels.DIAL)
-                KueSettings.Go("People", Store.layout.dialFor(widgetId).size.toString(), look, PhoneIcons.CONTACT) {
-                    Nav.sheet = Sheet.DialEdit(widgetId)
-                }
-            if (kind == Panels.APPS)
-                KueSettings.Go("Choose what is in it", "", look, PhoneIcons.APPS) {
-                    Nav.sheet = Sheet.BoxEdit(widgetId)
-                }
-            Functions.behind(kind)?.let { b ->
-                KueSettings.Go(b.name, b.now, look, b.icon) { Nav.sheet = b.sheet }
+            when (kind) {
+                Panels.DIAL ->
+                    KueSettings.Go("People", Store.layout.dialFor(widgetId).size.toString(), look, PhoneIcons.CONTACT) {
+                        Nav.sheet = Sheet.DialEdit(widgetId)
+                    }
+                Panels.APPS ->
+                    KueSettings.Go("Choose what is in it", "", look, PhoneIcons.APPS) {
+                        Nav.sheet = Sheet.BoxEdit(widgetId)
+                    }
+                Panels.ROWS -> KueSettings.Go("Rows", "", look, PhoneIcons.APPS) { Nav.sheet = Sheet.AppRows }
+                Panels.WEATHER -> KueSettings.Go("Place", "", look, PhoneIcons.PIN) { Nav.sheet = Sheet.WeatherPlace }
+                Panels.DIARY ->
+                    KueSettings.Go("Calendars", "", look, KueSettings.Icons.CALENDAR) {
+                        Nav.sheet = Sheet.CardCalendars
+                    }
+                else ->
+                    Functions.behind(kind)?.let { b ->
+                        KueSettings.Go(b.name, b.now, look, b.icon) { Nav.sheet = b.sheet }
+                    }
             }
             // How it looks can be changed with the layout locked: nothing moves.
-            if (kind != null && kind != Panels.TOOLS)
+            if (kind != null)
                 KueSettings.Go("Style", "", look, PhoneIcons.PALETTE) {
                     Nav.sheet = null
                     Nav.resizing = widgetId
                     Styles.open = widgetId
                 }
-            if (slot != null && !locked) Where(slot)
             // The dock can be full of these, with no empty place to hold.
             if (docked)
                 KueSettings.Go("Add more to the dock", "", look, KueSettings.Icons.PLUS) { Nav.sheet = Sheet.DockMenu }
-            // A panel can fill its page, with no empty place to hold.
-            if (slot != null && slot.page >= 0 && Store.layout.pageCount > 1 && !locked)
-                KueSettings.Do("Remove this page", look, KueSettings.Icons.DOCUMENT) { Pages.ask(slot.page) }
             if (!locked || docked)
                 KueSettings.Do(
-                    if (docked) "Remove from the dock" else if (card) "Remove the whole dashboard" else "Remove",
+                    if (docked) "Remove from the dock" else "Remove",
                     look,
                     KueSettings.Icons.CROSS,
                 ) {
@@ -849,97 +838,9 @@ object Sheets {
         KueCard.offerUndo(
             "$name removed",
             was,
-            done = {
-                if (id > 0) Widgets.delete(id)
-                if (id == KueCard.ID && Dashboard.gone) Ui.say("Hold an empty space to put the dashboard back.")
-            },
+            done = { if (id > 0) Widgets.delete(id) },
             clearOfDock = was.widgets.any { it.widgetId == id && it.page == Layout.DOCK_PAGE },
         )
-    }
-
-    /** One panel of the dashboard, held there. What is done here is done to that one; the dashboard is a tap away. */
-    @Composable
-    private fun PanelMenu(key: String) {
-        if (key !in Store.layout.panels || !Store.layout.hasCard()) {
-            LaunchedEffect(Unit) { Nav.sheet = null }
-            return
-        }
-        val look = K.look
-        val locked = Phone.layoutLocked
-        Frame(Panels.name(key), { Emblem(Panels.sign(key)) }, "In the dashboard") {
-            LockRow()
-            when (key) {
-                Panels.WEATHER ->
-                    KueSettings.Go(
-                        "Weather for",
-                        Phone.weatherPlace.substringBefore('|').ifEmpty { "Where I am" },
-                        look,
-                        KueSettings.Icons.WEB,
-                    ) {
-                        Nav.sheet = Sheet.WeatherPlace
-                    }
-                Panels.DIARY ->
-                    KueSettings.Go("Calendars", "", look, KueSettings.Icons.CALENDAR) {
-                        Nav.sheet = Sheet.CardCalendars
-                    }
-                Panels.DIAL ->
-                    KueSettings.Go("People", Store.layout.dial.size.toString(), look, PhoneIcons.CONTACT) {
-                        Nav.sheet = Sheet.DialEdit(0)
-                    }
-            }
-            KueSettings.Go("Size and settings", "", look, KueSettings.Icons.GEAR) {
-                Nav.sheet = Sheet.CardPanels(key)
-            }
-            if (!locked)
-                KueSettings.Do("Take it out of the dashboard", look, KueSettings.Icons.OPEN) {
-                    Nav.sheet = null
-                    KueCard.takeOut(key)
-                }
-            KueSettings.Go("The whole dashboard", "", look, KueSettings.Icons.KUE) {
-                Nav.sheet = Sheet.WidgetMenu(KueCard.ID)
-            }
-            if (!locked)
-                KueSettings.Do("Remove " + Panels.name(key), look, KueSettings.Icons.CROSS) {
-                    KueCard.removePanel(key)
-                }
-        }
-    }
-
-    /** Where a widget or panel is: the feed, any page, a new one, or the dock. Another picked, it goes there. */
-    @Composable
-    private fun Where(slot: WidgetSlot) {
-        val id = slot.widgetId
-        val pages = Store.layout.pageCount.coerceAtLeast(1)
-        fun toPage(to: Int) {
-            val go = {
-                if (to >= pages) Store.update { it.newPage() }
-                val g = Store.grid
-                if (g != null) Store.update { it.placeWidgetAt(id, Spot(to, 0, 0), g) }
-                else Store.update { it.placeWidget(id, to, null) }
-                Nav.goToPage = to
-                Nav.sheet = null
-            }
-            if (to >= pages) Pages.more("Add another page?", go) else go()
-        }
-        val places = ArrayList<Triple<Int, String, () -> Unit>>()
-        if (Phone.feedShown || slot.page == Layout.FEED_PAGE)
-            places +=
-                Triple(Layout.FEED_PAGE, "The feed") {
-                    Store.update { it.widgetPage(id, Layout.FEED_PAGE) }
-                    Nav.goToPage = -1
-                    Nav.sheet = null
-                }
-        for (p in 0 until pages) places += Triple(p, "Page " + (p + 1)) { toPage(p) }
-        places += Triple(pages, "A new page") { toPage(pages) }
-        places +=
-            Triple(Layout.DOCK_PAGE, "The dock") {
-                Store.update { it.intoDock(id) }
-                Nav.sheet = null
-            }
-        val at = places.indexOfFirst { it.first == slot.page }
-        KueSettings.Choices("Where it is", places.map { it.second }, at, K.look, PhoneIcons.PIN) { n ->
-            if (n != at) places[n].third()
-        }
     }
 
     @Composable
@@ -950,7 +851,7 @@ object Sheets {
         Frame("Home screen", { Emblem(KueSettings.Icons.HUB) }, at) {
             KueSettings.Quick(
                 listOf(
-                    KueSettings.Act(KueSettings.Icons.PLUS, "Add") { Nav.sheet = Sheet.AddPanel },
+                    KueSettings.Act(KueSettings.Icons.PLUS, "Add") { Nav.sheet = Sheet.AddPanel() },
                     KueSettings.Act(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },
                     // Wallpaper, themes and icons are all in Settings › Look and feel: one place, one name.
                     KueSettings.Act(PhoneIcons.PALETTE, "Look") {
@@ -1057,102 +958,6 @@ object Sheets {
             { if (forKey == null || feed) Emblem(PhoneIcons.WIDGET) else AppIcon(forKey, 40.dp) },
             if (forKey == null || feed) "" else "Swipe up on its icon and this pops up.",
         ) {
-            // What is on the screens now, each with where it is: tap to be taken there, or take it off.
-            if (forKey == null || feed) {
-                val placed = Store.layout.widgets
-                if (placed.isNotEmpty()) {
-                    KueSettings.GroupLabel("On your screens", K.look)
-                    for (w in placed) {
-                        val wname = KueCard.widgetName(w.widgetId, context)
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .clickable(role = Role.Button, onClickLabel = "Show") {
-                                    Nav.home()
-                                    Nav.goToPage =
-                                        if (w.page == Layout.FEED_PAGE) -1
-                                        else if (w.page == Layout.DOCK_PAGE) null else w.page
-                                    Ui.say(wname + " is " + KueCard.where(w.page))
-                                }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Words(wname, 15)
-                                Words(
-                                    KueCard.where(w.page).replaceFirstChar { it.uppercase() } +
-                                        " · " +
-                                        w.heightDp +
-                                        " high",
-                                    12,
-                                    K.Soft,
-                                )
-                            }
-                            IconButton(KueSettings.Icons.BIN, "Take $wname off") {
-                                takeOff(w.widgetId, KueCard.titleOf(w.widgetId, context))
-                                Report.note(
-                                    "widget taken off from the list: " +
-                                        (if (w.widgetId < 0) wname else "#" + w.widgetId) +
-                                        " " +
-                                        KueCard.where(w.page) +
-                                        " " +
-                                        w.heightDp +
-                                        " dp"
-                                )
-                            }
-                        }
-                    }
-                    KueSettings.GroupLabel("Add a widget", K.look, Modifier.padding(top = 8.dp))
-                }
-            }
-            // KuePhone's own card first: time, weather, calendar and steps.
-            if (forKey == null || feed) {
-                val have = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID }
-                LinkRow(
-                    if (have != null) "Dashboard · show me where it is"
-                    else if (Dashboard.gone) "Dashboard · put it back as it was"
-                    else "Dashboard · time, weather, calendar, steps",
-                    picture = { KueSettings.Icon(KueSettings.Icons.KUE, 22.dp, K.Accent) },
-                ) {
-                    if (have == null && Dashboard.gone) {
-                        Dashboard.putBack()
-                        return@LinkRow
-                    }
-                    // It is taken to and shown; somewhere it can't be seen (the feed switched off, or its widgets
-                    // hidden) it comes home.
-                    val hidden =
-                        have != null &&
-                            have.page == Layout.FEED_PAGE &&
-                            (!Phone.feedShown || "widgets" in Phone.feedHidden)
-                    if (have != null && !hidden) {
-                        Nav.home()
-                        Nav.goToPage =
-                            if (have.page == Layout.FEED_PAGE) -1
-                            else if (have.page == Layout.DOCK_PAGE) null else have.page
-                        Ui.say("The dashboard is " + KueCard.where(have.page) + ". Hold it to move it.")
-                    } else {
-                        if (hidden) Store.update { it.removeWidget(KueCard.ID) }
-                        // On the page showing where there is room for it; if not, the next page with room, or a new
-                        // one, so nothing is squeezed.
-                        val first =
-                            if (feed && Phone.feedShown && "widgets" !in Phone.feedHidden) Layout.FEED_PAGE
-                            else Nav.page
-                        Store.update { it.withCard(first) }
-                        val page = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID }?.page ?: first
-                        Report.note("Dashboard on page " + page)
-                        if (
-                            Phone.weatherPlace.isEmpty() &&
-                                context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) !=
-                                    PackageManager.PERMISSION_GRANTED
-                        ) {
-                            Host.ask(Manifest.permission.ACCESS_COARSE_LOCATION)
-                        }
-                        Nav.home()
-                        Nav.goToPage = if (page == Layout.FEED_PAGE) -1 else page
-                        Ui.say("Dashboard added " + KueCard.where(page) + ". Hold it to move or resize it.")
-                    }
-                }
-            }
             val list = offers
             when {
                 list == null -> Working("Finding widgets")

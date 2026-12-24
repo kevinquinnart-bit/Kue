@@ -12,9 +12,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The dashboard put back after it has been taken off: its boxes, how each was drawn, and its rows of apps and folders
- * in their order. [Store] keeps the home screen as it was the moment the dashboard went; for one that went before that
- * was kept, the newest of the phone's daily backups that has it does.
+ * The rows of apps put back after they have been taken off, with the apps and folders that were there in their order;
+ * and, from a home screen kept by an earlier version, the dashboard's other boxes that went with them. [Store] keeps
+ * the home screen as it was the moment they went; for ones that went before that was kept, the newest of the phone's
+ * daily backups that has them does.
  */
 object Dashboard {
     /** How many daily backups back it is looked for. */
@@ -46,7 +47,7 @@ object Dashboard {
 
     /** What putting it back is called in a menu. */
     val putsBack: String
-        get() = if (Store.layout.hasCard()) "Put the dashboard's rows back" else "Put the dashboard back"
+        get() = "Put your rows of apps back"
 
     /**
      * With no dashboard, or only an empty one, and nothing kept from when it went: finds it in the daily backups and
@@ -87,13 +88,8 @@ object Dashboard {
         answered(context)
     }
 
-    /** What it had, in words: its panels, and how much was in its rows. */
-    private fun holds(l: Layout): String {
-        val n = l.cardItems.size
-        return (l.panels.map { Panels.name(it) } +
-                if (n == 0) emptyList() else listOf("your rows of $n apps and folders"))
-            .joinToString(", ")
-    }
+    /** What was in them, in words. */
+    private fun holds(l: Layout): String = "your " + l.cardItems.size + " apps and folders, in their order"
 
     @Composable
     fun Ask() {
@@ -104,17 +100,17 @@ object Dashboard {
             return
         }
         Sheets.Frame(
-            "Your dashboard",
-            { Sheets.Emblem(KueSettings.Icons.KUE) },
-            if (Store.layout.hasCard()) "Its rows are empty" else "Not on your home screen",
+            "Your rows of apps",
+            { Sheets.Emblem(PhoneIcons.APPS) },
+            if (Store.layout.hasCard()) "They are empty" else "Not on your home screen",
         ) {
             val back = Store.grid?.let { Store.layout.dashboardBack(old, it, Store.withDashboard != null) } ?: old
-            KueSettings.Note("It comes back as it was: " + holds(back) + ".", K.look)
-            KueSettings.Do("Put it back", K.look, PhoneIcons.UNDO) {
+            KueSettings.Note("They come back as they were: " + holds(back) + ".", K.look)
+            KueSettings.Do("Put them back", K.look, PhoneIcons.UNDO) {
                 answered(context)
                 putBack()
             }
-            KueSettings.Do("Leave it off", K.look, KueSettings.Icons.CROSS) {
+            KueSettings.Do("Leave them off", K.look, KueSettings.Icons.CROSS) {
                 answered(context)
                 Nav.sheet = null
             }
@@ -130,7 +126,7 @@ object Dashboard {
         Nav.sheet = null
         Nav.settings = false
         Nav.resizing = null
-        if (old.cardItems.isNotEmpty()) Phone.chooseCardApps(true)
+        Phone.chooseCardApps(true)
         Store.update { it.dashboardBack(old, g, exact = Store.withDashboard != null) }
         Host.clearGone()
         val page = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID }?.page ?: return
@@ -139,68 +135,104 @@ object Dashboard {
         Nav.goToPage = if (page == Layout.FEED_PAGE) -1 else page.takeIf { it >= 0 }
         Report.note("dashboard put back on page " + (page + 1) + ": " + holds(Store.layout))
         KueCard.offerUndo(
-            "Dashboard put back",
+            "Put back",
             now,
             back = { Phone.chooseHomePage(home) },
         )
     }
 }
 
-/** Whether the dashboard is anywhere: on a page, the feed or in the dock. */
+/** Whether the rows of apps are anywhere: on a page, the feed or in the dock. */
 fun Layout.hasCard(): Boolean = widgets.any { it.widgetId == KueCard.ID }
 
-/**
- * Whether going from this to [next] loses the dashboard: it goes, and not because each of its panels has been given a
- * box of its own.
- */
+/** Whether going from this to [next] loses the rows of apps, with something in them. */
 internal fun Layout.losesDashboard(next: Layout): Boolean =
-    hasCard() && !next.hasCard() && (cardItems.isNotEmpty() || panels.any { it !in next.panelWidgets.values })
-
-/** The bar of three, taken apart. */
-private val BAR = setOf(Panels.SEARCH, Panels.CAMERA, Panels.SETTINGS)
+    hasCard() && panels.isEmpty() && !next.hasCard() && cardItems.isNotEmpty()
 
 /**
- * The dashboard put back as [was] had it: on its page, and in its rows the apps and folders that were there, then
- * anything else loose on that page, which is where they went without it. Its panels and how each is drawn are still
- * known here, as they were last; those of [was] are for when they aren't. A panel that has a box of its own by now
- * isn't put in it a second time. [exact]: [was] is the home screen from the moment it went, so whatever went with it
- * comes back too.
+ * The rows of apps put back as [was] had them: on their page, and in them the apps and folders that were there, then
+ * anything else loose on that page, which is where they went without them. The boxes [was]'s own dashboard had come
+ * too, when nothing that was in them is on the home screen now. [exact]: [was] is the home screen from the moment they
+ * went, so whatever went with them comes back too.
  */
 fun Layout.dashboardBack(was: Layout, g: GridSize, exact: Boolean = false): Layout {
-    val slot = was.widgets.firstOrNull { it.widgetId == KueCard.ID } ?: return this
+    val old = was.asBoxes(g, Store.wide)
+    val slot = old.widgets.firstOrNull { it.widgetId == KueCard.ID } ?: return this
     val back = if (exact) withLost(was) else this
     val here = back.home.filter { it is AppItem || it is FolderItem }.map { it.id }.toSet()
-    val rows = slot.page >= 0 && was.cardItems.isNotEmpty()
-    val page = slot.page.coerceAtMost(back.pageCount - 1)
-    val kept = if (rows) was.cardItems.filter { it in here } else emptyList()
+    val page = slot.page.coerceIn(0, back.pageCount - 1)
+    val kept = was.cardItems.filter { it in here }
     val loose =
-        if (!rows) emptyList()
-        else
-            back.spots
-                .filter { (id, s) -> s.page == page && id in here }
-                .entries
-                .sortedWith(compareBy({ it.value.row }, { it.value.col }))
-                .map { it.key }
+        back.spots
+            .filter { (id, s) -> s.page == page && id in here }
+            .entries
+            .sortedWith(compareBy({ it.value.row }, { it.value.col }))
+            .map { it.key }
     val ids = (kept + back.cardItems.filter { it in here } + loose).distinct()
-    val own =
-        back.widgets.mapNotNull { w ->
-            back.panelWidgets[w.widgetId]?.takeIf { it != was.panelWidgets[w.widgetId] }
-        }
-    val l =
+    val split = if (was.cardSplit < 0) -1 else was.cardItems.take(was.cardSplit).count { it in here }
+    // What each of the old boxes had in it, where none of that is here.
+    val kinds = back.panelWidgets.values.toSet()
+    val boxes =
+        if (was.panels.isEmpty()) emptyList()
+        else
+            old.widgets.filter { w ->
+                w.page == slot.page &&
+                    w.widgetId !in was.panelWidgets &&
+                    w.widgetId != KueCard.ID &&
+                    old.tilesWith(w.widgetId).ids.none { old.panelWidgets[it] in kinds }
+            }
+    val rows =
         back.copy(
             widgets = back.widgets.filter { it.widgetId != KueCard.ID },
             spots = back.spots - ids.toSet(),
             cardItems = ids,
-            cardSplit = if (was.cardSplit < 0) -1 else was.cardItems.take(was.cardSplit).count { it in here },
-            panels =
-                back.panels
-                    .ifEmpty { was.panels }
-                    .filter { it !in own && (it != Panels.TOOLS || !own.containsAll(BAR)) },
-            panelLooks = was.panelLooks + back.panelLooks,
-            dial = back.dial.ifEmpty { was.dial },
+            cardSplit = split,
+            panels = emptyList(),
+            panelLooks = emptyMap(),
+            panelWidgets = back.panelWidgets + (KueCard.ID to Panels.ROWS),
         )
-    return if (slot.page < 0) l.addWidget(slot) else l.seat(slot, page, g)
+    fun Layout.with(on: Int): Layout? {
+        // The rows first: with none on the pages, what is in them would be put on one.
+        var l = seat(slot.copy(page = on), g) ?: return null
+        for (w in boxes.sortedBy { it.row }) {
+            val (m, id) = l.taking(w, old)
+            l = m.seat(w.copy(widgetId = id, page = on), g) ?: return null
+        }
+        return l
+    }
+    if (slot.page < 0) return rows.addWidget(slot)
+    return rows.with(page) ?: rows.pageAfter(page - 1).with(page) ?: rows.addWidget(slot.copy(page = page, row = -1))
 }
+
+/** What is in box [w] of [old] known here too, under new numbers; and the box's own. */
+private fun Layout.taking(w: WidgetSlot, old: Layout): Pair<Layout, Int> {
+    var next = freshId()
+    val new = (old.tilesWith(w.widgetId).ids + w.widgetId).distinct().associateWith { next-- }
+    val l =
+        copy(
+            panelWidgets = panelWidgets + new.map { (was, id) -> id to old.panelWidgets.getValue(was) },
+            panelStyles =
+                panelStyles +
+                    new.filterKeys { it in old.panelStyles }.map { (was, id) -> id to old.panelStyles.getValue(was) },
+            dials = dials + new.filterKeys { it in old.dials }.map { (was, id) -> id to old.dials.getValue(was) },
+        )
+    val box = new.getValue(w.widgetId)
+    val t = old.inside[w.widgetId] ?: return l to box
+    return l.copy(inside = l.inside + (box to new.entries.fold(t) { x, (was, id) -> x.swapped(was, id) })) to box
+}
+
+/** Box [w] put where it says on its page, and the others there make way; null when they can't. */
+private fun Layout.seat(w: WidgetSlot, g: GridSize): Layout? =
+    copy(widgets = widgets + w.onRows().copy(row = -1, col = -1))
+        .fitPanel(
+            w.widgetId,
+            w.page,
+            w.row.coerceAtLeast(0) * g.rowDp + w.down,
+            w.heightDp.toFloat(),
+            w.col.coerceAtLeast(0),
+            w.spanOn(g, w.page).second,
+            g,
+        )
 
 /**
  * The apps and folders of [was]'s rows that have gone from the home screen since, there again: an app with no icon of
@@ -215,57 +247,6 @@ private fun Layout.withLost(was: Layout): Layout {
             val apps = item.apps.filter { l.folderOf(it) == null }
             if (apps.isNotEmpty()) l = l.copy(home = l.home + item.copy(apps = apps))
         }
-    }
-    return l
-}
-
-/**
- * The dashboard [slot] put on page [page], in the free rows round where it was; with apps in it, the boxes under it go
- * down to the foot of the page first. Where there are too few rows it has a page of its own there, and the pages from
- * there on move along by one. Nothing is ever sent to another page to let it in.
- */
-private fun Layout.seat(slot: WidgetSlot, page: Int, g: GridSize): Layout {
-    val rows = cardItems.isNotEmpty()
-    val low = if (rows) sunk(page, slot.row, g) else this
-    val all = (g.end(page) - g.top(page)).coerceAtLeast(1)
-    val least = if (rows) leastCardRows(g) else slot.spanOn(g, page).first
-    val runs = low.clearRows(page, g).filter { it.count() >= least.coerceAtMost(all) }
-    val run =
-        runs.firstOrNull { slot.row in it }
-            ?: runs.maxByOrNull { it.count() }
-            ?: return pageAfter(page - 1).seat(slot, page, g)
-    val card =
-        if (rows)
-            slot.copy(page = page, col = 0, down = 0, widthPct = 100, heightDp = (run.count() * g.rowDp).toInt() - 2)
-        else slot.copy(page = page, down = 0)
-    val row = if (rows) run.first else slot.row.coerceIn(run.first, run.last - least + 1)
-    return low.copy(widgets = listOf(card.copy(row = row)) + low.widgets)
-        .placeWidgetAt(KueCard.ID, Spot(page, row, card.col.coerceAtLeast(0)), g)
-}
-
-/** The rows of page [p] with no widget on them, in runs. */
-internal fun Layout.clearRows(p: Int, g: GridSize, but: Set<String> = emptySet()): List<IntRange> {
-    val occ = copy(spots = emptyMap()).occupancy(g, but)
-    val runs = ArrayList<IntRange>()
-    for (r in g.top(p) until g.end(p)) if (occ.areaFree(p, r, 0, 1, g.cols)) {
-        val last = runs.lastOrNull()
-        if (last != null && last.last == r - 1) runs[runs.lastIndex] = last.first..r else runs += r..r
-    }
-    return runs
-}
-
-/** The Kue panels on page [p] from row [from] down, each as low on the page as nothing is in the way. */
-private fun Layout.sunk(p: Int, from: Int, g: GridSize): Layout {
-    var l = this
-    val there = widgets.filter { it.page == p && it.row >= from.coerceAtLeast(0) && isPanelWidget(it.widgetId) }
-    for (id in there.sortedByDescending { it.row }.map { it.widgetId }) {
-        val w = l.widgets.first { it.widgetId == id }
-        val occ = l.occupancy(g, setOf("w:$id"))
-        val (rs, cs) = w.spanOn(g, p)
-        var r = w.row
-        while (r + rs < g.end(p) && occ.areaFree(p, r + 1, w.col, rs, cs)) r++
-        if (r != w.row)
-            l = l.copy(widgets = l.widgets.map { if (it.widgetId == id) it.copy(row = r, down = 0) else it })
     }
     return l
 }

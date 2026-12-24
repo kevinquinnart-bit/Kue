@@ -1,14 +1,14 @@
 // v2026.12.24
 package art.kquinn.kuephone
 
-import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.json.JSONObject
 
 /**
- * The Kue card's panels, each its own piece. Kept apart from Android so it can be tested on a computer. Which panels
- * show and in what order is [Layout.panels]; how each is drawn is its [PanelLook]. Panels next to each other can share
- * one box ([PanelLook.joined]); two half-width panels side by side share a line. To start with: the weather on its own,
- * then the time and health side by side over the diary in one box, then Search, Camera and Settings.
+ * What KuePhone draws on a home screen, each its own piece: alone in a box or in one with others (Boxes.kt). Kept apart
+ * from Android so it can be tested on a computer. A new home screen starts from [Layout.panels] and how each is drawn
+ * ([PanelLook]): the weather on its own, then the time and health side by side over the diary in one box, then Search,
+ * Camera and Settings.
  */
 object Panels {
     const val WEATHER = "weather"
@@ -23,13 +23,40 @@ object Panels {
     const val PLAYING = "playing"
     const val APPS = "apps"
     const val BATTERY = "battery"
+    /** A box with several of these in it. */
+    const val BOX = "box"
+    /** The rows of apps and folders that sort themselves; there is one of it ([KueCard]). */
+    const val ROWS = "rows"
+    /** The phone's own signs (Wi-Fi, signal, battery), for when its own bar along the top is off. */
+    const val STATUS = "status"
+    /** The days to the first countdown. */
+    const val COUNTDOWN = "countdown"
+    /** One health reading: this and which ([Health.Kind]). */
+    const val READING = "h:"
+
+    /** Which reading [key] is; null when it isn't one. */
+    fun reading(key: String?): String? = key?.takeIf { it.startsWith(READING) }?.drop(READING.length)
+
+    private val READING_NAMES =
+        mapOf(
+            "steps" to "Steps",
+            "distance" to "Distance",
+            "sleep" to "Sleep",
+            "heart" to "Heart rate",
+            "oxygen" to "Blood oxygen",
+            "calories" to "Calories",
+        )
+
+    /** Every reading there is, as a panel. */
+    val READINGS: List<String> = READING_NAMES.keys.map { READING + it }
 
     /** Small buttons: put on one place wide, side by side, and dressed as wanted ([PanelStyle]). */
     val BUTTONS: Set<String> =
         (setOf(SEARCH, CAMERA, SETTINGS, BATTERY) + Functions.KEYS).let { all ->
-            // One person's photo ([People]) is one too, whoever they are.
+            // One person's photo ([People]) is one too, whoever they are, and one health reading.
             object : Set<String> by all {
-                override fun contains(element: String): Boolean = element in all || People.idOf(element) != null
+                override fun contains(element: String): Boolean =
+                    element in all || People.idOf(element) != null || reading(element) != null
             }
         }
 
@@ -44,7 +71,15 @@ object Panels {
 
     /** A panel KuePhone knows how to draw: its own, or one from another Kue app. */
     fun known(key: String): Boolean =
-        key in ALL || key in Functions.KEYS || People.idOf(key) != null || AppPanels.isApp(key)
+        key in ALL ||
+            key == BOX ||
+            key == ROWS ||
+            key == STATUS ||
+            key == COUNTDOWN ||
+            reading(key) in READING_NAMES ||
+            key in Functions.KEYS ||
+            People.idOf(key) != null ||
+            AppPanels.isApp(key)
 
     /** The ones on to start. */
     val START = listOf(WEATHER, TIME, HEALTH, DIARY, TOOLS)
@@ -64,7 +99,15 @@ object Panels {
             PLAYING -> "Now playing"
             BATTERY -> "Battery"
             APPS -> "Apps and folders"
-            else -> Functions.name(key) ?: People.name(key) ?: if (AppPanels.isApp(key)) AppPanels.name(key) else key
+            ROWS -> "Rows of apps"
+            BOX -> "Dashboard"
+            STATUS -> "Phone signs"
+            COUNTDOWN -> "Countdown"
+            else ->
+                READING_NAMES[reading(key)]
+                    ?: Functions.name(key)
+                    ?: People.name(key)
+                    ?: if (AppPanels.isApp(key)) AppPanels.name(key) else key
         }
 
     /** Each panel's sign, for the menus. */
@@ -76,49 +119,29 @@ object Panels {
             DIARY -> KueSettings.Icons.CALENDAR
             TOOLS -> KueSettings.Icons.SEARCH
             DIAL -> PhoneIcons.CALL
-            APPS -> PhoneIcons.APPS
+            APPS,
+            ROWS -> PhoneIcons.APPS
+            BOX -> PhoneIcons.WIDGET
+            STATUS -> KueSettings.Icons.WEB
+            COUNTDOWN -> KueSettings.Icons.CALENDAR
             PLAYING -> KueSettings.Icons.MUSIC
             else ->
-                if (People.idOf(key) != null) PhoneIcons.CONTACT
+                if (reading(key) != null) Health.kind(reading(key))?.icon.orEmpty().ifEmpty { FEET }
+                else if (People.idOf(key) != null) PhoneIcons.CONTACT
                 else if (AppPanels.isApp(key)) KueSettings.Icons.KUE else Functions.iconOf(key)
         }
 
+    private const val FEET =
+        "M8 3c1.8 0 2.8 2 2.8 4.3S9.8 11.6 8 11.6 5.2 9.6 5.2 7.3 6.2 3 8 3zM6 13.6h4v1.7a2 2 0 0 1-4 0z" +
+            "M16 7c1.8 0 2.8 2 2.8 4.3s-1 4.3-2.8 4.3-2.8-2-2.8-4.3S14.2 7 16 7zM14 17.6h4v1.7a2 2 0 0 1-4 0z"
+
     private const val CLOUD = "M8 20h9.5a3.5 3.5 0 0 0 .3-6.99A5 5 0 0 0 8.4 13.6 3.2 3.2 0 0 0 8 20z"
 
-    /** What each one shows, for Settings. */
-    fun about(key: String): String =
-        when (key) {
-            WEATHER -> "The five days ahead. Tap for the week."
-            TIME -> "The time, date and next alarm."
-            HEALTH -> "Your chosen readings from Health Connect. Tap one for the data behind it."
-            APPS -> "Your chosen apps and folders in 1 or 2 rows. Put as many as you like on any page."
-            DIARY -> "The week ahead, marked where something is on. Tap a day to see it."
-            TOOLS -> "One bar with Search, Camera and Settings. Shown when the dashboard runs its page with apps in it."
-            DIAL -> "The people you ring most, one tap each. Choose as many as you like."
-            SEARCH -> "Search apps, contacts and the web."
-            CAMERA -> "Opens the camera."
-            SETTINGS -> "The phone's settings or KuePhone's."
-            BATTERY -> "How full the battery is, and how long to full while it charges."
-            PLAYING -> "What's playing in KueSounds or any other player, with play, pause and skip."
-            else -> if (AppPanels.isApp(key)) "From the app itself; a tap opens it there." else ""
-        }
-
-    /**
-     * The sizes offered in Settings, and their names; a pinch on the card gives anything from [MIN_SIZE] to [MAX_SIZE].
-     */
-    val SIZES = listOf(0.85f, 1f, 1.15f, 1.3f)
-    val SIZE_NAMES = listOf("Smaller", "Normal", "Bigger", "Biggest")
     const val MIN_SIZE = 0.7f
     const val MAX_SIZE = 1.6f
 
     /** A size kept within bounds, to the nearest 5%. */
     fun sized(s: Float): Float = Math.round(s.coerceIn(MIN_SIZE, MAX_SIZE) * 20f) / 20f
-
-    /** The nearest of [SIZES], for Settings. */
-    fun nearest(s: Float): Int = SIZES.indices.minByOrNull { abs(SIZES[it] - s) } ?: 1
-
-    /** A width's name in Settings and on the card. */
-    val WIDTH_NAMES = listOf("Quarter", "Half", "Three quarters", "Full")
 
     /** The lowest a panel's own height can be set, in dp. */
     const val MIN_HEIGHT = 48
@@ -193,38 +216,6 @@ object Panels {
 }
 
 /**
- * How tall each line of a box is when the box is [box] tall, all in pixels: [natural] is what each needs, [set] whether
- * its height was set by hand, [first] whether it is one to have the spare first (the time and health). Lines left as
- * they are share what is spare; only when all were set by hand do those, the one being pulled ([held]) last of all, so
- * its edge stays under the finger.
- */
-fun shareSpare(box: Int, natural: List<Int>, set: List<Boolean>, first: List<Boolean>, held: Int = -1): List<Int> {
-    val out = natural.toMutableList()
-    var spare = box - natural.sum()
-    if (spare <= 0 || natural.isEmpty()) return out
-    val who =
-        natural.indices
-            .filter { !set[it] && it != held }
-            .ifEmpty { natural.indices.filter { it != held } }
-            .ifEmpty { natural.indices.toList() }
-    fun give(to: List<Int>, much: Int) {
-        val sum = to.sumOf { natural[it] }.coerceAtLeast(1)
-        var left = much
-        for ((n, i) in to.withIndex()) {
-            val g = if (n == to.lastIndex) left else much * natural[i] / sum
-            out[i] += g
-            left -= g
-        }
-        spare -= much
-    }
-    // Half as tall again at most to start with, so the health tiles don't become towers.
-    val fav = who.filter { first[it] }
-    if (fav.isNotEmpty()) give(fav, minOf(spare, fav.sumOf { natural[it] } / 2))
-    if (spare > 0) give(who, spare)
-    return out
-}
-
-/**
  * How one panel is drawn: its [width] in quarters of a line (the panels in a line share it in that proportion, so one
  * on its own fills it); taking the spare height when the card runs its page; its [size] (1 = normal; everything in it
  * scales); whether it shares a box with the panel before it; and its own [height] in dp (0: as tall as it needs; never
@@ -277,73 +268,11 @@ fun Layout.look(key: String): PanelLook = panelLooks[key] ?: Panels.standard(key
 fun Layout.withLook(key: String, change: (PanelLook) -> PanelLook): Layout =
     copy(panelLooks = panelLooks + (key to change(look(key))))
 
-/** The panels on the same line of the dashboard as [key], itself among them, left to right. */
-fun Layout.lineOf(key: String): List<String> =
-    Panels.boxes(panels) { look(it) }.flatMap { it.lines }.firstOrNull { key in it.keys }?.keys ?: listOf(key)
-
-/** Each of [line]'s shares of it, in thousandths, adding up to 1000. */
-fun Layout.sharesOf(line: List<String>): List<Int> {
-    val sum = line.sumOf { look(it).asks }.coerceAtLeast(1)
-    val out = line.map { look(it).asks * 1000 / sum }.toMutableList()
-    if (out.isNotEmpty()) out[out.lastIndex] += 1000 - out.sum()
-    return out
-}
-
-/** The least share of a line of [n] panels that one keeps when the divider beside it is dragged. */
-fun leastShare(n: Int): Int = if (n <= 2) 340 else 220
-
-/**
- * [shares] with the divider after panel [at] moved on by [by] thousandths (back when below 0): only the two beside it
- * change.
- */
-fun moveDivider(shares: List<Int>, at: Int, by: Int): List<Int> {
-    if (at !in 0 until shares.lastIndex) return shares
-    val both = shares[at] + shares[at + 1]
-    val least = minOf(leastShare(shares.size), both / 2)
-    val first = (shares[at] + by).coerceIn(least, both - least)
-    return shares.toMutableList().also {
-        it[at] = first
-        it[at + 1] = both - first
-    }
-}
-
-/** Panel [key] and the one [by] places along its line change places, and stay in the same box. */
-fun Layout.swapOnLine(key: String, by: Int): Layout {
-    val line = lineOf(key)
-    val other = line.getOrNull(line.indexOf(key) + by) ?: return this
-    val a = look(key).joined
-    val b = look(other).joined
-    val i = panels.indexOf(key)
-    val j = panels.indexOf(other)
-    return copy(
-            panels =
-                panels.toMutableList().also {
-                    it[i] = other
-                    it[j] = key
-                }
-        )
-        .withLook(key) { it.copy(joined = b) }
-        .withLook(other) { it.copy(joined = a) }
-}
-
-/** Moves panel [key] one place earlier ([by] -1) or later (+1) among those showing. */
-fun Layout.movePanel(key: String, by: Int): Layout {
-    val i = panels.indexOf(key)
-    val j = i + by
-    if (i < 0 || j !in panels.indices) return this
-    val l = panels.toMutableList()
-    l[i] = l[j].also { l[j] = l[i] }
-    return copy(panels = l)
-}
-
-/** The panels and their looks as they start out. */
-fun Layout.standardPanels(): Layout = copy(panels = Panels.START, panelLooks = emptyMap())
-
 /** The first number given to a Kue panel on a page; each new one is one lower, so they never meet Android's own. */
 const val PANEL_WIDGET_START = -1001
 
-/** Whether widget [id] is a Kue panel on its own. */
-fun isPanelWidget(id: Int): Boolean = id <= PANEL_WIDGET_START
+/** Whether widget [id] is KuePhone's own, not another app's. */
+fun isPanelWidget(id: Int): Boolean = id <= PANEL_WIDGET_START || id == KueCard.ID
 
 /** How tall a panel on its own starts, before it fits itself to what it shows. */
 fun Panels.startHeight(key: String): Int =
@@ -354,6 +283,8 @@ fun Panels.startHeight(key: String): Int =
         Panels.DIARY -> 100
         Panels.DIAL -> 230
         Panels.APPS -> 190
+        Panels.ROWS -> shelfDp().toInt() + 6
+        Panels.BOX -> 190
         Panels.TOOLS -> KueCard.BAR_DP + 6
         in Panels.BUTTONS -> 84
         else -> 60
@@ -368,6 +299,9 @@ fun Panels.leastHeight(key: String): Int =
         Panels.DIARY -> 64
         Panels.DIAL -> 150
         Panels.APPS -> 110
+        // Their icons keep their size, so just the room between them can go.
+        Panels.ROWS -> (rowsDp() + Phone.gapUnderDp).roundToInt()
+        Panels.BOX -> 110
         Panels.TOOLS -> Layout.WIDGET_MIN_DP
         in Panels.BUTTONS -> 48
         else -> 56
@@ -406,25 +340,15 @@ fun Layout.addPanelFitting(key: String, page: Int, g: GridSize?): Layout {
 
 /** Puts panel [key] on page [page] on its own, full width, where there is room. */
 fun Layout.addPanelWidget(key: String, page: Int): Layout {
-    val used = (panelWidgets.keys + widgets.map { it.widgetId }).filter { isPanelWidget(it) }
-    val id = (used.minOrNull() ?: (PANEL_WIDGET_START + 1)) - 1
+    val id = freshId()
     return addWidget(WidgetSlot(id, Panels.startHeight(key), if (key in Panels.BUTTONS) 25 else 100, page))
         .copy(panelWidgets = panelWidgets + (id to key))
 }
 
-/** Takes a widget off, and the panel it was when it is one. */
-fun Layout.removePanelWidget(id: Int): Layout =
-    removeWidget(id)
-        .copy(
-            panelWidgets = panelWidgets - id,
-            dials = dials - id,
-            dialAcross = dialAcross - id,
-            dialPhoto = dialPhoto - id,
-            dialNext = (dialNext - id).filterValues { it != id },
-            boxes = boxes - id,
-            boxRows = boxRows - id,
-            panelStyles = panelStyles - id,
-        )
+/** Takes [id] off, wherever it is, and with a box everything in it; on a page [wide] dp wide. */
+fun Layout.removePanelWidget(id: Int, wide: Float = Store.wide): Layout =
+    if (boxOf(id) != null) withoutTile(id, wide)
+    else removeWidget(id).forgetting(inside[id]?.ids.orEmpty().toSet() + id)
 
 /** A new last page holding a Quick dial panel of its own. */
 fun Layout.addDialPage(): Pair<Layout, Int> {

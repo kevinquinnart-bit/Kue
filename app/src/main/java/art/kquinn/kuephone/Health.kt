@@ -157,11 +157,17 @@ object Health {
             ),
         )
 
-    fun kind(key: String): Kind? = ALL.firstOrNull { it.key == key }
+    fun kind(key: String?): Kind? = ALL.firstOrNull { it.key == key }
 
-    /** The ones picked for the square, in the order above. */
+    /** The ones on the home screen, in the order above. */
     val chosen: List<Kind>
-        get() = ALL.filter { it.key in Phone.cardHealth }
+        get() {
+            val on = Store.layout.panelWidgets.values.mapNotNull { Panels.reading(it) }
+            return ALL.filter { it.key in on }
+        }
+
+    /** The ones an earlier version's health square showed. */
+    fun picked(): List<String> = ALL.filter { it.key in Phone.cardHealth }.take(4).map { it.key }
 
     /** Permissions for everything picked (steps always). */
     val permissions: Set<String>

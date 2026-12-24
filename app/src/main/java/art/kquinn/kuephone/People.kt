@@ -185,9 +185,9 @@ object People {
             val l = Store.layout
             val page = if (at == 1) Layout.DOCK_PAGE else if (Nav.onFeed) Layout.FEED_PAGE else Nav.page
             val here =
-                l.widgets
-                    .filter { it.page == page }
-                    .mapNotNull { w -> idOf(l.panelWidgets[w.widgetId])?.let { it to w.widgetId } }
+                l.panelWidgets
+                    .filterKeys { l.slotOf(it)?.page == page }
+                    .mapNotNull { (n, k) -> idOf(k)?.let { it to n } }
                     .toMap()
             // Those on quick dial first: the likeliest.
             val dial =

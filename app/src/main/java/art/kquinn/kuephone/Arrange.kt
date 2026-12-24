@@ -25,7 +25,15 @@ object Arrange {
         private set
 
     val on: Boolean
-        get() = Nav.sheet is Sheet.Arrange
+        get() = Nav.sheet?.let { sees(it) } == true
+
+    /** Whether the page is seen small above sheet [s], so what is done there shows on it at once. */
+    fun sees(s: Sheet): Boolean = s is Sheet.Arrange || s is Sheet.AddPanel || s == Sheet.AppRows
+
+    /** The page drawn just above [to]; 0 when that sheet goes. */
+    fun under(to: Float) {
+        top = to
+    }
 
     /** How big the home screen is drawn, [height] being the whole screen's. */
     fun scale(height: Float): Float =
@@ -62,7 +70,7 @@ object Arrange {
         if (!fits()) Ui.say("That's as many as fit")
     }
 
-    /** [dial]: that quick dial's sizes (0 is the dashboard's); null for the home screen's own. */
+    /** [dial]: that quick dial's sizes; null for the home screen's own. */
     @Composable
     fun Show(dial: Int?) {
         val before =
@@ -86,7 +94,7 @@ object Arrange {
         }
         LaunchedEffect(dial) {
             if (dial == null) return@LaunchedEffect
-            val on = Store.layout.widgets.firstOrNull { it.widgetId == if (dial == 0) KueCard.ID else dial }
+            val on = Store.layout.slotOf(dial)
             if (on != null && on.page >= 0) Nav.goToPage = on.page
         }
         Sheets.Frame(

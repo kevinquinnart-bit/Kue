@@ -79,7 +79,8 @@ object SettingsPage {
             KueSettings.Place("app", "KuePhone", "All apps", "New apps on the home screen"),
             KueSettings.Place("app", "KuePhone", "All apps", "Hidden apps"),
             KueSettings.Place("app", "KuePhone", "All apps", "Every app in a folder"),
-            KueSettings.Place("app", "KuePhone", "Dashboard", "Sort the rows"),
+            KueSettings.Place("app", "KuePhone", "Weather and health", "Weather for"),
+            KueSettings.Place("app", "KuePhone", "Weather and health", "Steps goal"),
             KueSettings.Place("notices", "Notifications", null, "Notification dots"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
@@ -266,20 +267,17 @@ object SettingsPage {
                         }
                         KueSettings.Go("Sort my apps into folders", "", look) { Nav.sheet = Sheet.SortAsk }
                     }
+                    // What is on the home screen, and how each thing looks, is changed there: hold it. Here is only
+                    // what they are told.
                     KueSettings.Section(
-                        "Dashboard",
-                        sectionOpen("app|Dashboard"),
+                        "Weather and health",
+                        sectionOpen("app|Weather and health"),
                         look,
-                        { flip("app|Dashboard") },
-                        note =
-                            if (!Store.layout.hasCard()) "Not on your home screen"
-                            else Phone.weatherPlace.substringBefore('|').ifEmpty { "Phone's location" },
+                        { flip("app|Weather and health") },
+                        note = Phone.weatherPlace.substringBefore('|').ifEmpty { "Phone's location" },
                     ) {
                         if (Dashboard.gone)
                             KueSettings.Do(Dashboard.putsBack, look, PhoneIcons.UNDO) { Dashboard.putBack() }
-                        KueSettings.Go("Panels", Store.layout.panels.size.toString() + " on", look) {
-                            Nav.sheet = Sheet.CardPanels()
-                        }
                         KueSettings.Go(
                             "Weather for",
                             Phone.weatherPlace.substringBefore('|').ifEmpty { "Where I am" },
@@ -295,42 +293,8 @@ object SettingsPage {
                         ) {
                             Phone.chooseStepGoal(listOf(5000, 7500, 10000, 12500, 15000)[it])
                         }
-                        KueSettings.Toggle("Apps in the dashboard", "", Phone.cardApps, look) { on ->
-                            Phone.chooseCardApps(on)
-                            if (on) KueCard.fillPending = true
-                            else
-                                Store.update { l ->
-                                    l.copy(cardItems = emptyList(), cardSplit = -1)
-                                        .sizeWidget(KueCard.ID, KueCard.FULL_DP, 100)
-                                }
-                        }
-                        if (Phone.cardApps) {
-                            KueSettings.Stepper("Rows of apps", Phone.cardAppRows, 1, 2, look) {
-                                Phone.chooseCardAppRows(it)
-                            }
-                            // Five across like the dock, at the dock's size.
-                            KueSettings.Toggle("Most used folder", "", Phone.mostUsedFolder, look) {
-                                Phone.chooseMostUsedFolder(it)
-                            }
-                            // Most used first to start.
-                            KueSettings.Choices("Sort the rows", CardRows.NAMES, Phone.cardOrder, look) {
-                                Phone.chooseCardOrder(it)
-                            }
-                            if (Phone.cardAppRows > 1 && Phone.cardOrder != CardRows.OWN) {
-                                KueSettings.Toggle("Folders above, apps below", "", Phone.cardFoldersAbove, look) {
-                                    Phone.chooseCardFoldersAbove(it)
-                                }
-                            }
-                        }
-                        KueSettings.Toggle("Status line", "When the phone's own bar is off", Phone.cardStatus, look) {
-                            Phone.chooseCard("status", it)
-                        }
-                        if (KueCard.SHOW_CAMERA)
-                            KueSettings.Toggle("Camera button", "", Phone.cardCamera, look) {
-                                Phone.chooseCard("camera", it)
-                            }
                         // Where today's steps came from, so the watch's sharing can be checked here.
-                        if (KueCard.SHOW_STEPS && KueCard.on("health")) {
+                        if (Health.chosen.any { it.key == "steps" }) {
                             val fromState =
                                 produceState<List<String>?>(null, Nav.resumes) {
                                     value = Health.sources(context)
@@ -342,14 +306,8 @@ object SettingsPage {
                                 look,
                             )
                         }
-                        KueSettings.Toggle("Next alarm", "", Phone.cardAlarm, look) { Phone.chooseCard("alarm", it) }
-                        KueSettings.Toggle("First countdown", "", Phone.cardCountdown, look) {
-                            Phone.chooseCard("countdown", it)
-                        }
-                        KueSettings.Toggle("Battery", "", Phone.cardBattery, look) { Phone.chooseCard("battery", it) }
                     }
-                    // Which calendars the dashboard reads: every active one Android holds, from every account on the
-                    // phone.
+                    // Which calendars the diary reads: every active one Android holds, from every account on the phone.
                     KueSettings.Section("Calendars", sectionOpen("app|Calendars"), look, { flip("app|Calendars") }) {
                         Feed.CalendarChoices(look)
                     }
@@ -755,11 +713,16 @@ object SettingsPage {
                     }
                     KueSettings.Section("Tips", sectionOpen("help|Tips"), look, { flip("help|Tips") }) {
                         KueSettings.Note(
-                            "Pinch in on the home screen for the page overview: choose the home page, add or take away a page, add widgets.",
+                            "Pinch in on the home screen for all your pages: add one, take one away or choose the home page.",
                             look,
                         )
                         KueSettings.Note(
-                            "Hold an app or folder for its menu; hold and move it to drag it anywhere, into a folder or the dashboard.",
+                            "Hold anything to change it: pull an edge to size it, or move it to where you want it, " +
+                                "into a box with other things or out of one.",
+                            look,
+                        )
+                        KueSettings.Note(
+                            "Hold an app or folder for its menu; hold and move it to drag it anywhere, or into a folder.",
                             look,
                         )
                         KueSettings.Note(

@@ -55,8 +55,8 @@ fun Item.keysIn(): List<String> =
 /**
  * An Android widget: Android's own number for it, how tall it is drawn, how much of the width it takes (25 to 100 per
  * cent; narrower widgets sit side by side), and which page it is on. A Kue panel shorter than its rows sits [down] dp
- * below the top of them (below 0: above it, in what the panel over it leaves), so it can go anywhere on the page: see
- * Stack.kt.
+ * below the top of them (below 0: above it, in what the panel over it leaves), and hangs [over] dp below the last of
+ * them, in what the one under it leaves at its top; so it can go anywhere on the page: see Stack.kt.
  */
 data class WidgetSlot(
     val widgetId: Int,
@@ -66,7 +66,11 @@ data class WidgetSlot(
     val row: Int = -1,
     val col: Int = -1,
     val down: Int = 0,
-)
+    val over: Int = 0,
+) {
+    /** The same on whole rows. */
+    fun onRows(): WidgetSlot = copy(down = 0, over = 0)
+}
 
 /**
  * Where an app or folder sits on the home screen: its page, row and column. Every app keeps its exact place, so adding
@@ -151,6 +155,8 @@ data class Layout(
     val boxRows: Map<Int, Int> = emptyMap(),
     /** How each panel on its own is dressed, when changed ([PanelStyle]), by its widget number. */
     val panelStyles: Map<Int, PanelStyle> = emptyMap(),
+    /** The boxes with several things in them, by their widget number: what is in each, and where ([Tiles]). */
+    val inside: Map<Int, Tiles> = emptyMap(),
     /**
      * The height of a row the widgets were last fitted to, in dp (0: not known), so they keep their share of the page
      * when it changes ([refit]).
@@ -240,6 +246,7 @@ data class Layout(
                                     x.optInt("r", -1),
                                     x.optInt("c", -1),
                                     x.optInt("d", 0),
+                                    x.optInt("o", 0),
                                 )
                             },
                         home = items("home"),
@@ -339,6 +346,15 @@ data class Layout(
                                     .mapNotNull { k -> k.toIntOrNull()?.let { it to d.getInt(k) } }
                                     .toMap()
                             } ?: emptyMap(),
+                        inside =
+                            o.optJSONObject("in")?.let { d ->
+                                d.keys()
+                                    .asSequence()
+                                    .mapNotNull { k ->
+                                        k.toIntOrNull()?.let { id -> Tiles.fromJson(d.opt(k))?.let { id to it } }
+                                    }
+                                    .toMap()
+                            } ?: emptyMap(),
                         panelStyles =
                             o.optJSONObject("styles")?.let { d ->
                                 d.keys()
@@ -404,6 +420,7 @@ data class Layout(
                             .put("r", it.row)
                             .put("c", it.col)
                             .put("d", it.down)
+                            .also { x -> if (it.over > 0) x.put("o", it.over) }
                     }
                 ),
             )
@@ -430,6 +447,7 @@ data class Layout(
             .put("dialr", dialRows)
             .put("boxes", JSONObject().also { o -> boxes.forEach { (k, v) -> o.put(k.toString(), JSONArray(v)) } })
             .put("boxr", JSONObject().also { o -> boxRows.forEach { (k, v) -> o.put(k.toString(), v) } })
+            .put("in", JSONObject().also { o -> inside.forEach { (k, v) -> o.put(k.toString(), v.toJson()) } })
             .put("styles", JSONObject().also { o -> panelStyles.forEach { (k, v) -> o.put(k.toString(), v.toJson()) } })
             .put("dialn", JSONObject().also { o -> dialNext.forEach { (k, v) -> o.put(k.toString(), v) } })
             .put("dialp", JSONObject().also { o -> dialPhoto.forEach { (k, v) -> o.put(k.toString(), v) } })
@@ -1044,15 +1062,3 @@ fun Layout.barsAsDrawn(): Layout =
                     )
             }
     )
-
-/**
- * Shows or hides one of the Kue card's panels. Shown again, it goes back before the first one that starts out after it.
- */
-fun Layout.withPanel(name: String, on: Boolean): Layout {
-    if (!on) return copy(panels = panels - name)
-    if (name in panels) return this
-    val at = Panels.ALL.indexOf(name)
-    // Another Kue app's panel goes at the end.
-    val before = if (at < 0) -1 else panels.indexOfFirst { Panels.ALL.indexOf(it) > at || AppPanels.isApp(it) }
-    return copy(panels = if (before < 0) panels + name else panels.take(before) + name + panels.drop(before))
-}

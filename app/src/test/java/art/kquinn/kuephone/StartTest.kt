@@ -11,7 +11,9 @@ import android.provider.AlarmClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
@@ -34,6 +36,9 @@ class StartTest {
     /** Set once the card has really been laid out, so a pass means it was drawn, not skipped. */
     private var drawn = false
 
+    /** The rows of apps in their box. */
+    @Composable private fun Rows() = KueCard.Standalone(Panels.ROWS, 360, Modifier, id = KueCard.ID)
+
     /** Sixty pictures a second, as on a phone; the stand-in's own thousand took minutes. */
     @Before fun phoneSpeed() = ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
 
@@ -47,7 +52,7 @@ class StartTest {
         Phone.init(activity)
         Phone.chooseCardApps(true)
         activity.setContent {
-            Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { KueCard.Card(360f, fill = true) }
+            Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { Rows() }
         }
         settle()
         assertTrue("the card was never laid out", drawn)
@@ -71,7 +76,7 @@ class StartTest {
             )
         am.setAlarmClock(AlarmManager.AlarmClockInfo(System.currentTimeMillis() + 3 * 3600_000L, null), pi)
         activity.setContent {
-            Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { KueCard.Card(360f, fill = true) }
+            Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { Rows() }
         }
         settle()
         assertTrue("the card was never laid out", drawn)
@@ -100,7 +105,7 @@ class StartTest {
             val card = ComposeView(activity)
             card.setContent {
                 Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) {
-                    KueCard.Card(360f, fill = true)
+                    Rows()
                 }
             }
             activity.setContentView(card)
@@ -115,19 +120,20 @@ class StartTest {
         }
     }
 
-    /** The Simple profile's card: the clock alone, big, and quick dial. */
+    /** What the Simple home screen has: the clock alone, big, and quick dial. */
     @Test
-    fun simpleCardDraws() {
+    fun simpleScreenDraws() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         Phone.init(activity)
-        Phone.chooseCardApps(true)
-        Store.update { it.copy(panels = listOf("time", "dial")) }
         drawn = false
         activity.setContent {
-            Box(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) { KueCard.Card(360f, fill = true) }
+            Column(Modifier.size(360.dp, 700.dp).onGloballyPositioned { drawn = true }) {
+                Box(Modifier.size(360.dp, 200.dp)) { KueCard.Standalone(Panels.TIME, 360, Modifier) }
+                Box(Modifier.size(360.dp, 500.dp)) { KueCard.Standalone(Panels.DIAL, 360, Modifier) }
+            }
         }
         settle()
-        assertTrue("the Simple card was never laid out", drawn)
+        assertTrue("the Simple screen was never laid out", drawn)
     }
 
     /** Only a clock app's alarm shows by the time, not another app's own booking. */

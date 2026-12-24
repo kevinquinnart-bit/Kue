@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -187,7 +188,12 @@ object Home {
         val pinch = with(LocalDensity.current) { 60.dp.toPx() }
         val slop = with(LocalDensity.current) { 12.dp.toPx() }
         // Blur what is behind All apps, menus and settings (Android 12 and newer).
-        val blurNow = Phone.blur && Build.VERSION.SDK_INT >= 31 && (Nav.drawer || Nav.sheet != null || Nav.settings)
+        // (Not behind a sheet whose changes are seen on the page.)
+        val blurNow =
+            Phone.blur &&
+                Build.VERSION.SDK_INT >= 31 &&
+                (Nav.drawer || Nav.sheet != null && !Arrange.on || Nav.settings)
+        KueCard.KeepReadings()
         val focus =
             animateFloatAsState(
                 if (blurNow) 18f else 0f,
@@ -278,11 +284,13 @@ object Home {
                     if (Store.grid != null) repeat(2) { withFrameNanos {} }
                     val before = Store.layout
                     Store.grid = grid
+                    Store.wide = (cellW * columns).value
                     Store.update { it }
                     Pages.refitted(before)
                 }
                 pageCount = layout.pageCount
                 rowDp = rowH.value
+                SideEffect { Store.wide = (cellW * columns).value }
                 // The feed, when on, is the first page; home page n is then pager page n + 1.
                 val feed = if (Phone.feedShown) 1 else 0
                 val total = layout.pageCount + feed
@@ -476,7 +484,7 @@ object Home {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             // A pinch on something being sized is its own, never the page overview.
-            if (Nav.resizing != null || KueCard.editing != null) return@awaitEachGesture
+            if (Nav.resizing != null) return@awaitEachGesture
             val started = System.currentTimeMillis()
             val doubleTap = started - lastTap < 350 && (down.position - lastTapAt).getDistance() < 120f
             var most = 1
@@ -616,49 +624,30 @@ object Home {
     }
 
     /**
-     * The card runs the first page with its apps, so the first page keeps no row for the search bar. That doesn't
-     * depend on the Search panel: with a row kept when it is off, the full-page card wouldn't fit and would go to
-     * page 2.
-     */
-    val cardOnFirst: Boolean
-        get() =
-            Phone.homeSearchBar &&
-                Phone.cardApps &&
-                Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page == 0 }
-
-    /**
-     * The search bar chosen in Settings has a row of its own on the first page: not with the card running that page,
+     * The search bar chosen in Settings has a row of its own on the first page: not with the rows of apps on that page,
      * nor with the bar of Search, Camera and Settings on it, or there would be two.
      */
     private val searchRow: Boolean
         get() =
             Phone.homeSearchBar &&
-                !cardOnFirst &&
-                Store.layout.widgets.none { it.page == 0 && Store.layout.panelWidgets[it.widgetId] == Panels.TOOLS }
+                Store.layout.let { l ->
+                    l.widgets.none { it.page == 0 && it.widgetId == KueCard.ID } &&
+                        l.panelWidgets.none { (id, k) -> k == Panels.TOOLS && l.slotOf(id)?.page == 0 }
+                }
 
-    /** Search shows in the card: the card runs the first page and its Search panel is on. */
-    val searchInCard: Boolean
-        get() = cardOnFirst && Panels.TOOLS in Store.layout.panels
-
-    /** The search bar (page 1, or inside the Kue card): opens search in All apps. */
+    /** The search bar on page 1: opens search in All apps. */
     @Composable
-    fun SearchBar(barH: Dp = 48.dp, inCard: Boolean = false) {
-        val context = LocalContext.current
+    fun SearchBar(barH: Dp = 48.dp) {
         Row(
             Modifier.fillMaxWidth()
                 .padding(horizontal = (Phone.widgetGapDp / 2f).dp, vertical = 6.dp)
                 .height(barH)
-                // Inside the Kue card it is a shade lighter than the card, so it reads as the place to type.
-                .surface(
-                    K.look,
-                    RoundedCornerShape(24.dp),
-                    if (inCard) K.Raised.copy(alpha = 0.7f) else Styles.boxFill(),
-                )
+                .surface(K.look, RoundedCornerShape(24.dp), Styles.boxFill())
                 .clickable(role = Role.Button, onClickLabel = "Search") {
                     Drawer.searchFirst = true
                     Nav.drawer = true
                 }
-                .padding(start = 16.dp, end = if (inCard) 4.dp else 16.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             KueSettings.Icon(KueSettings.Icons.SEARCH, 20.dp, K.Soft)
@@ -672,19 +661,6 @@ object Home {
                 softWrap = false,
                 modifier = Modifier.weight(1f),
             )
-            // In the card: the camera at the end, its own tap.
-            if (inCard)
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).clickable(
-                        role = Role.Button,
-                        onClickLabel = "Camera",
-                    ) {
-                        KueCard.openCamera(context)
-                    },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    KueSettings.Icon(KueCard.CAMERA, 28.dp, K.Ink, 2f)
-                }
         }
     }
 
@@ -762,7 +738,10 @@ object Home {
      */
     @Composable
     private fun HomePage(p: Int, g: GridSize, rowH: Dp, cellW: Dp, banner: Boolean) {
-        val kept = Store.layout
+        // While something is dragged or pulled the page shows how it would be, so nothing is a surprise.
+        val now = Store.layout
+        val lifted = Drags.widget?.widgetId
+        val kept = Drags.shown ?: Sizing.shown ?: now
         val layout = remember(kept, g) { if (kept.fitDp > 0f && kept.fitRows > 0) kept.refit(g) else kept }
         val widthPx = with(LocalDensity.current) { (cellW * g.cols).toPx() }
         Box(
@@ -818,14 +797,22 @@ object Home {
                 else 0
             // A Kue panel shorter than its rows leaves room under it; a widget that starts on the row straight after is
             // drawn up into that room, so the two sit together.
-            val onPage = layout.widgets.filter { it.page == p && it.row >= 0 }.sortedBy { it.row }
             val drawn = layout.drawnOn(p, g, rowH.value)
+            val was = if (kept === now) drawn else now.drawnOn(p, g, rowH.value)
+            // The one dragged stays where it was, unseen, as the finger is still on it; the one pulled is drawn from
+            // where it was, by how far it has been pulled.
+            fun stays(id: Int) = id == lifted || kept !== now && Sizing.on(id)
+            val onPage =
+                (layout.widgets.filter { !stays(it.widgetId) } + now.widgets.filter { stays(it.widgetId) })
+                    .filter { it.page == p && it.row >= 0 }
+                    .sortedBy { it.row }
             for (w in onPage) key("w" + w.widgetId) {
                 val (rs, cs) = w.spanOn(g, p)
-                val d = drawn[w.widgetId] ?: Drawn(0f, rowH.value * rs)
+                val d = (if (stays(w.widgetId)) was else drawn)[w.widgetId] ?: Drawn(0f, rowH.value * rs)
                 WidgetBox(
                     w,
                     widthPx,
+                    if (stays(w.widgetId)) now else layout,
                     Modifier.offset(x = cellW * w.col, y = rowH * w.row + d.sits.dp),
                     cellW * cs,
                     d.tall.dp,
@@ -867,43 +854,18 @@ object Home {
         }
     }
 
-    /** Where the widget or panel being dragged would go if let go now, drawn on the page. */
+    /** Where what is being dragged would go if let go now, marked on the page; in a box, the box marks it. */
     @Composable
     private fun Landing(p: Int, rowH: Dp, cellW: Dp) {
-        val w = Drags.widget ?: return
-        if (p != Nav.page) return
-        // Worked out only as it passes from one place to the next.
-        val to by remember(w, p) { derivedStateOf { Drags.aim(w) } }
-        val drop = remember(w, to, Store.layout) { to?.let { Drags.landing(w, it.first) } } ?: return
-        val whole = drop.whole
-        val put = whole?.widgets?.firstOrNull { it.widgetId == drop.id }
-        val grid = Store.grid
-        if (whole != null && put != null && grid != null) {
-            val d = whole.drawnOn(p, grid, rowH.value)[drop.id] ?: return
-            Box(
-                Modifier.zIndex(1f)
-                    .offset(x = cellW * put.col, y = rowH * put.row + d.sits.dp)
-                    .size(cellW * put.spanOn(grid, p).second, d.tall.dp)
-                    .padding(4.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(K.Accent.copy(alpha = 0.16f))
-                    .border(2.dp, K.Accent.copy(alpha = 0.8f), RoundedCornerShape(16.dp))
-            )
-            return
-        }
-        val land = drop.land ?: return
-        val tall =
-            if (w.pull == null && isPanelWidget(w.widgetId))
-                Store.layout.widgets
-                    .firstOrNull { it.widgetId == w.widgetId }
-                    ?.heightDp
-                    ?.dp
-                    ?.coerceAtMost(rowH * land.rows)
-            else null
+        val id = Drags.widget?.widgetId ?: return
+        val layout = Drags.shown ?: return
+        val g = Store.grid ?: return
+        val w = layout.widgets.firstOrNull { it.widgetId == id && it.page == p && it.row >= 0 } ?: return
+        val d = layout.drawnOn(p, g, rowH.value)[id] ?: return
         Box(
             Modifier.zIndex(1f)
-                .offset(x = cellW * land.spot.col, y = rowH * land.spot.row + drop.down.dp)
-                .size(cellW * land.cols, tall ?: (rowH * land.rows))
+                .offset(x = cellW * w.col, y = rowH * w.row + d.sits.dp)
+                .size(cellW * w.spanOn(g, p).second, d.tall.dp)
                 .padding(4.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(K.Accent.copy(alpha = 0.16f))
@@ -1612,7 +1574,7 @@ object Home {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = side)) {
             val rowWidthPx = constraints.maxWidth.toFloat()
             FlowRow(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Phone.widgetGapDp.dp)) {
-                for (slot in slots) key(slot.widgetId) { WidgetBox(slot, rowWidthPx) }
+                for (slot in slots) key(slot.widgetId) { WidgetBox(slot, rowWidthPx, Store.layout) }
             }
         }
     }
@@ -1656,6 +1618,7 @@ object Home {
                             WidgetBox(
                                 if (slot === held) slot else slot.copy(heightDp = tall),
                                 room,
+                                Store.layout,
                                 wide = (whole * wides[n] / 100f).dp,
                             )
                         }
@@ -1665,16 +1628,12 @@ object Home {
         }
     }
 
-    /** Widget or panel [id] was held: its size handles, or, with the layout locked, its menu. */
-    private fun held(id: Int) {
-        if (Phone.layoutLocked) Nav.sheet = Sheet.WidgetMenu(id) else Nav.resizing = id
-    }
-
     /** One widget or panel at its chosen size. Held and let go, it can be pulled and pinched to another ([Sizing]). */
     @Composable
     private fun WidgetBox(
         slot: WidgetSlot,
         rowWidthPx: Float,
+        layout: Layout,
         at: Modifier? = null,
         cellsW: Dp? = null,
         cellsH: Dp? = null,
@@ -1683,14 +1642,17 @@ object Home {
     ) {
         val info = remember(slot.widgetId) { Widgets.info(slot.widgetId) }
         val density = LocalDensity.current.density
-        val resizing = Nav.resizing == slot.widgetId
+        // It, or something in it, is being sized.
+        val resizing = Sizing.on(slot.widgetId)
         val dragged = Drags.widget?.widgetId == slot.widgetId
         DisposableEffect(slot.widgetId) { onDispose { Drags.widgetCells.remove(slot.widgetId) } }
         // On a home page it fills the places it covers (its size snapped to rows and columns); while being resized it
         // follows the finger. On the feed and in the dock it is as wide and tall as set.
         val onGrid = at != null && cellsW != null && cellsH != null
         if (resizing)
-            remember(slot, onGrid, rowWidthPx, sits) { Sizing.begin(slot, onGrid, rowWidthPx / density, sits) }
+            remember(slot, onGrid, rowWidthPx, sits, Store.layout.inside[slot.widgetId]) {
+                Sizing.begin(slot, onGrid, rowWidthPx / density, sits)
+            }
         // On a home page a small gap under every widget, so it doesn't sit on the row below.
         val sizing =
             if (onGrid) {
@@ -1703,7 +1665,7 @@ object Home {
             else
                 Modifier.fillMaxWidth(
                         (slot.widthPct / 100f).coerceIn(
-                            if (Store.layout.panelWidgets[slot.widgetId] in Panels.BUTTONS) 0.1f else 0.25f,
+                            if (layout.small(slot.widgetId)) 0.1f else 0.25f,
                             1f,
                         )
                     )
@@ -1719,150 +1681,28 @@ object Home {
         BoxWithConstraints(
             sizing
                 .onGloballyPositioned { Drags.widgetCells[slot.widgetId] = slot.page to it.boundsInRoot() }
-                .graphicsLayer { alpha = if (dragged) 0.3f else 1f }
+                .graphicsLayer { alpha = if (dragged) (if (Drags.shown == null) 0.3f else 0f) else 1f }
                 // Every box alike, the dashboard's too, so they keep one line down each side.
                 .padding(horizontal = (Phone.widgetGapDp / 2f).dp)
         ) {
             val widthDp = maxWidth.value.toInt()
-            if (slot.widgetId == KueCard.ID) {
-                // KuePhone's own card: held still for its menu, held and moved to drag it, like any widget. With apps
-                // in
-                // it, it fills its page from the top row down (the apps that were on the page go into its rows once).
-                val g = Store.grid
-                val fill = Phone.cardApps && onGrid && slot.page >= 0 && g != null
-                if (fill)
-                    LaunchedEffect(
-                        slot.page,
-                        slot.row,
-                        slot.heightDp,
-                        g,
-                        KueCard.fillPending,
-                        KueCard.homePending,
-                        Store.layout.widgets,
-                    ) {
-                        // The whole page, or what the other panels on it leave.
-                        val room = Store.layout.cardRoom(g)
-                        val top = room.first
-                        val full = ((room.last - room.first + 1) * g.rowDp).toInt() - 2
-                        if (KueCard.homePending) {
-                            // Once: back to the first page with that page's apps in it (see Layout.cardHome).
-                            KueCard.homePending = false
-                            KueCard.fillPending = false
-                            // The page it leaves goes, if nothing else is on it.
-                            val from = slot.page
-                            Store.update { l ->
-                                l.cardHome(g).let { m ->
-                                    if (from > 0 && m.pageIsEmpty(from)) m.removePageAt(from, g) else m
-                                }
-                            }
-                            return@LaunchedEffect
-                        }
-                        if (KueCard.fillPending) {
-                            KueCard.fillPending = false
-                            Store.update { it.fillCard(slot.page) }
-                        }
-                        if (slot.row != top || slot.col != 0 || abs(slot.heightDp - full) > 2 || slot.widthPct != 100) {
-                            Store.update {
-                                it.sizeWidget(slot.widgetId, full, 100)
-                                    .placeWidgetAt(slot.widgetId, Spot(slot.page, top, 0), g)
-                            }
-                        }
-                    }
-                KueCard.Card(
-                    maxWidth.value,
-                    maxHeight.value,
-                    fill = fill,
-                    onContentHeight = { h ->
-                        // Always as tall as what it shows (plus the gap under it on a home page).
-                        val want = h + if (onGrid) GAP_UNDER.value.toInt() else 0
-                        if (!resizing && abs(want - slot.heightDp) > 2)
-                            Store.update { it.sizeWidget(slot.widgetId, want, slot.widthPct) }
-                    },
-                    holdModifier =
-                        Modifier.holdAndDrag(
-                            key = "card" + slot.widgetId,
-                            onTap = {},
-                            // Held on a panel, or by it in its box: that panel is sized by hand on the card, or, with
-                            // the layout locked, has its own menu; away from them all, the card's menu. While a panel
-                            // is being sized the card doesn't move.
-                            onHold = {
-                                val p = KueCard.heldPanel()
-                                when {
-                                    Phone.layoutLocked ->
-                                        Nav.sheet =
-                                            if (p != null) Sheet.PanelMenu(p) else Sheet.WidgetMenu(slot.widgetId)
-                                    // A dashboard with one panel in it is just that panel: no box in a box.
-                                    Store.layout.panels.size == 1 && !Phone.cardApps -> {
-                                        Store.update { it.freePanel(it.panels.first()) }
-                                        Nav.resizing = Store.layout.panelWidgets.keys.minOrNull()
-                                    }
-                                    p != null -> KueCard.editing = p
-                                    KueCard.editing != null -> KueCard.editing = null
-                                    else -> Nav.sheet = Sheet.WidgetMenu(slot.widgetId)
-                                }
-                            },
-                            onDragStart =
-                                if (Phone.layoutLocked || KueCard.editing != null) null
-                                else
-                                    { at ->
-                                        // The panel under the finger comes out of the dashboard. Held between panels,
-                                        // the dashboard itself moves; one that runs its page with apps in it has no
-                                        // room there to be held by, and moves from its menu.
-                                        val p = if (Phone.cardApps) KueCard.heldPanel() else KueCard.pressedPanel
-                                        if (p != null) Drags.startWidget(slot.widgetId, at, p, KueCard.boxOf(p))
-                                        else Drags.startWidget(slot.widgetId, at)
-                                    },
-                            onDrag = { Drags.moveWidget(it) },
-                            onDrop = { Drags.dropWidget() },
-                        ),
-                )
-            } else if (isPanelWidget(slot.widgetId)) {
-                // A Kue panel on its own: held and let go, its size handles; held and moved, dragged. With the layout
-                // locked, a hold is its menu and nothing else.
-                val kind = Store.layout.panelWidgets[slot.widgetId]
+            if (isPanelWidget(slot.widgetId)) {
+                // One of KuePhone's own: held and let go, its frame; held and moved, dragged. With the layout locked, a
+                // hold is its menu and nothing else.
+                val kind = layout.panelWidgets[slot.widgetId]
                 if (kind == null)
                     Box(
                         Modifier.fillMaxSize().pointerInput(slot.widgetId) {
                             detectTapGestures(onLongPress = { Store.update { it.removePanelWidget(slot.widgetId) } })
                         }
                     )
+                else if (kind == Panels.BOX)
+                    BoxView.Show(slot.widgetId, slot, layout, BoxView.held(slot.widgetId))
                 else
                     KueCard.Standalone(
                         kind,
                         widthDp,
-                        Modifier.holdAndDrag(
-                            key = "panel" + slot.widgetId,
-                            onTap = {},
-                            onHold = { held(slot.widgetId) },
-                            onDragStart =
-                                if (Phone.layoutLocked) null
-                                else
-                                    { at ->
-                                        val b = Drags.widgetCells[slot.widgetId]?.second
-                                        // The bar of three: the button under the finger comes out of it.
-                                        if (kind == Panels.TOOLS && b != null) {
-                                            val end = KueCard.BAR_END * density
-                                            val lines =
-                                                if (Phone.searchBar)
-                                                    listOf(b.left, b.right - 2 * end, b.right - end, b.right)
-                                                else (0..3).map { b.left + b.width * it / 3 }
-                                            val n = if (at.x >= lines[2]) 2 else if (at.x >= lines[1]) 1 else 0
-                                            Drags.startWidget(
-                                                slot.widgetId,
-                                                at,
-                                                listOf(Panels.SEARCH, Panels.CAMERA, Panels.SETTINGS)[n],
-                                                Rect(
-                                                    lines[n],
-                                                    b.top,
-                                                    lines[n + 1],
-                                                    b.bottom,
-                                                ),
-                                            )
-                                        } else Drags.startWidget(slot.widgetId, at)
-                                    },
-                            onDrag = { Drags.moveWidget(it) },
-                            onDrop = { Drags.dropWidget() },
-                        ),
+                        BoxView.held(slot.widgetId),
                         onContentHeight = { h ->
                             panelNatural[slot.widgetId] = h
                             // Just put on: as tall as what it shows.
@@ -1900,26 +1740,27 @@ object Home {
                 }
             } else {
                 WidgetView(slot.widgetId, info, widthDp, slot.heightDp, drags = !Phone.layoutLocked) {
-                    held(slot.widgetId)
+                    if (Phone.layoutLocked) Nav.sheet = Sheet.WidgetMenu(slot.widgetId)
+                    else Nav.resizing = slot.widgetId
                 }
             }
             // While an app or folder is being dragged every other app's widget shows its outline and name, so a widget
             // that draws nothing (and so looks like empty space that won't take an icon) can be seen. KuePhone's own
             // panels always show themselves, so they need no name.
-            if (Drags.now != null && !resizing && slot.widgetId != KueCard.ID && !isPanelWidget(slot.widgetId)) {
+            if (Drags.now != null && !resizing && !isPanelWidget(slot.widgetId)) {
                 Box(
                     Modifier.fillMaxSize().border(1.dp, K.Accent.copy(alpha = 0.6f), RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.TopStart,
                 ) {
                     Words(
-                        KueCard.widgetName(slot.widgetId, LocalContext.current),
+                        KueCard.titleOf(slot.widgetId, LocalContext.current),
                         12,
                         K.Accent,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
             }
-            if (resizing) with(Sizing) { Frame() }
+            if (Nav.resizing == slot.widgetId) with(Sizing) { Frame() }
         }
     }
 
@@ -1944,28 +1785,6 @@ object Home {
         Store.update { l ->
             l.copy(widgets = l.widgets.map { if (it.widgetId == id && slot.page >= 0) it.copy(col = 0) else it })
                 .sizeWidget(id, h, 100)
-        }
-    }
-
-    /** One word over a widget being sized; [main] is yellow. */
-    @Composable
-    fun SizeWord(text: String, main: Boolean = false, onTap: () -> Unit) {
-        Box(
-            Modifier.heightIn(min = 44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button, onClick = onTap)
-                .padding(horizontal = 10.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text,
-                color = if (main) K.Accent else K.Ink,
-                fontSize = 15.sp,
-                fontFamily = K.Poppins,
-                fontWeight = if (main) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                softWrap = false,
-            )
         }
     }
 

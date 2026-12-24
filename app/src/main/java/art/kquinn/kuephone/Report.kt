@@ -94,7 +94,7 @@ object Report {
             (if (none.isEmpty()) ""
             else ": " + none.take(40).joinToString(", ") { Apps.byKey[it.first]?.label ?: it.first }) +
             "\n" +
-            "Dashboard rows: " +
+            "Rows of apps: " +
             CardRows.NAMES[Phone.cardOrder] +
             (if (Phone.cardFoldersAbove) ", folders above" else "") +
             ", " +
@@ -134,7 +134,10 @@ object Report {
                 else
                     " (" +
                         l.widgets.joinToString(", ") {
-                            (if (it.widgetId == KueCard.ID) "Dashboard" else "#" + it.widgetId) +
+                            (l.panelWidgets[it.widgetId] ?: ("#" + it.widgetId)) +
+                                (l.inside[it.widgetId]?.ids?.joinToString("+", "[", "]") { t ->
+                                    l.panelWidgets[t].orEmpty()
+                                } ?: "") +
                                 " " +
                                 KueCard.where(it.page) +
                                 " " +

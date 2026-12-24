@@ -289,7 +289,7 @@ class MainActivity : ComponentActivity() {
             if (!p.getBoolean("cardApps1", false)) {
                 if (Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }) {
                     Phone.chooseCardApps(true)
-                    KueCard.fillPending = true
+                    KueCard.homePending = true
                 }
                 p.edit().putBoolean("cardApps1", true).apply()
             }
@@ -311,7 +311,7 @@ class MainActivity : ComponentActivity() {
                 val card = Store.layout.widgets.firstOrNull { it.widgetId == KueCard.ID }
                 if (Phone.cardApps && card != null && card.page > 0 && Store.layout.pageIsEmpty(0)) {
                     KueCard.homePending = true
-                    Report.note("Dashboard back from page " + (card.page + 1) + " to page 1")
+                    Report.note("Rows of apps back from page " + (card.page + 1) + " to page 1")
                 }
                 p.edit().putBoolean("cardBack3", true).apply()
             }
@@ -323,7 +323,7 @@ class MainActivity : ComponentActivity() {
                     if (!Phone.cardApps) Phone.chooseCardApps(true)
                     Store.update { it.withCard(0) }
                     KueCard.homePending = true
-                    Report.note("Dashboard put back on page 1 with that page's apps in it")
+                    Report.note("Rows of apps put on page 1 with that page's apps in them")
                 }
                 p.edit().putBoolean("cardBack2", true).apply()
             }
@@ -364,13 +364,6 @@ class MainActivity : ComponentActivity() {
                 p.edit().putBoolean("fitAll1", true).apply()
             }
         }
-        // A Kue card at the full size of an earlier version (320, 270) is brought to today's, which has room for the
-        // hours.
-        Store.layout.widgets
-            .firstOrNull { it.widgetId == KueCard.ID && (it.heightDp == 320 || it.heightDp == 270) }
-            ?.let { c ->
-                Store.update { it.sizeWidget(KueCard.ID, KueCard.FULL_DP, c.widthPct) }
-            }
         Widgets.init(this)
         Host.addWidget = ::addWidget
         Host.chooseHome = ::chooseHome
@@ -752,7 +745,7 @@ class MainActivity : ComponentActivity() {
         val p = getSharedPreferences("kuecard", MODE_PRIVATE)
         if (!Apps.loaded || Apps.all.isEmpty()) return
         val facts = Apps.facts().associateBy { it.key }
-        val card = Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }
+        val card = Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }
         fun name(k: String) = Apps.byKey[k]?.label ?: k
         if (!p.getBoolean("phoneOne1", false)) {
             val keep =

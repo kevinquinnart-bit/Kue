@@ -13,7 +13,10 @@ import kotlin.math.roundToInt
 
 /** How many rows and columns a home widget covers on grid [g]. */
 fun WidgetSlot.span(g: GridSize): Pair<Int, Int> {
-    val rows = ceil((heightDp + down) / g.rowDp.coerceAtLeast(1f) - 0.04f).toInt().coerceIn(1, g.rows.coerceAtLeast(1))
+    val rows =
+        ceil((heightDp + down - over) / g.rowDp.coerceAtLeast(1f) - 0.04f)
+            .toInt()
+            .coerceIn(1, g.rows.coerceAtLeast(1))
     val cols = (widthPct * g.cols / 100f).roundToInt().coerceIn(1, g.cols.coerceAtLeast(1))
     return rows to cols
 }
@@ -33,7 +36,7 @@ private fun heightOf(rows: Int, g: GridSize): Int = (rows * g.rowDp).toInt()
 
 /** The fewest rows Kue panel [w] is made smaller to on grid [g] ([Panels.leastHeight]). */
 private fun Layout.leastRows(w: WidgetSlot, g: GridSize): Int =
-    ceil(Panels.leastHeight(panelWidgets[w.widgetId].orEmpty()) / g.rowDp.coerceAtLeast(1f) - 0.04f)
+    ceil(leastBox(w.widgetId) / g.rowDp.coerceAtLeast(1f) - 0.04f)
         .toInt()
         .coerceAtLeast(1)
 
@@ -51,22 +54,14 @@ fun Layout.makeRoom(page: Int, heightDp: Int, g: GridSize, cols: Int = g.cols): 
     while (!l.has()) {
         val w =
             l.widgets
-                .filter {
-                    it.page == page &&
-                        it.row >= 0 &&
-                        (isPanelWidget(it.widgetId) || it.widgetId == KueCard.ID && Phone.cardApps)
-                }
-                .map {
-                    it to
-                        it.spanOn(g, page).first -
-                            (if (it.widgetId == KueCard.ID) l.leastCardRows(g) else l.leastRows(it, g))
-                }
+                .filter { it.page == page && it.row >= 0 && isPanelWidget(it.widgetId) }
+                .map { it to it.spanOn(g, page).first - l.leastRows(it, g) }
                 .filter { it.second > 0 }
                 .maxByOrNull { it.second }
                 ?.first ?: return this
         val h = minOf(w.heightDp, heightOf(w.spanOn(g, page).first - 1, g))
         l =
-            l.copy(widgets = l.widgets.map { if (it.widgetId == w.widgetId) it.copy(heightDp = h, down = 0) else it })
+            l.copy(widgets = l.widgets.map { if (it.widgetId == w.widgetId) it.onRows().copy(heightDp = h) else it })
                 .closeUp(page, g)
     }
     return l
@@ -82,7 +77,7 @@ private fun Layout.closeUp(page: Int, g: GridSize): Layout {
         var r = w.row
         while (r - 1 >= g.top(page) && occ.areaFree(page, r - 1, w.col, rs, cs)) r--
         if (r != w.row)
-            l = l.copy(widgets = l.widgets.map { if (it.widgetId == id) it.copy(row = r, down = 0) else it })
+            l = l.copy(widgets = l.widgets.map { if (it.widgetId == id) it.onRows().copy(row = r) else it })
     }
     return l
 }
@@ -179,17 +174,17 @@ fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
         // Grown into something else on its page: only as tall as fits where it is, never thrown to another page.
         val least = if (isPanelWidget(w.widgetId)) leastRows(w, g) else (rs + 1) / 2
         val fits =
-            if (w.widgetId == KueCard.ID || w.row < top || w.col < 0) null
+            if (w.row < top || w.col < 0) null
             else (rs - 1 downTo least).firstOrNull { occ.areaFree(w.page, w.row, c, it, cs) }
         if (fits != null) {
             occ.mark(w.page, w.row, c, fits, cs, "w:" + w.widgetId)
-            placedWidgets[i] = w.copy(col = c, heightDp = minOf(w.heightDp, heightOf(fits, g)), down = 0)
+            placedWidgets[i] = w.onRows().copy(col = c, heightDp = minOf(w.heightDp, heightOf(fits, g)))
         } else waiting += i
     }
     fun placeWaiting() {
         for (i in waiting) {
             // Its place among the other panels is lost with its row.
-            val w = placedWidgets[i].copy(down = 0)
+            val w = placedWidgets[i].onRows()
             var p = w.page
             // A Kue panel is made smaller to go on the page asked for before another page is tried.
             if (isPanelWidget(w.widgetId)) {
@@ -206,7 +201,6 @@ fun Layout.normalize(g: GridSize, hint: Map<String, Int> = emptyMap()): Layout {
                             row = s.row,
                             col = s.col,
                             heightDp = if (n == rs) w.heightDp else minOf(w.heightDp, heightOf(n, g)),
-                            down = if (n == rs) w.down else 0,
                         )
                     continue
                 }
@@ -417,7 +411,7 @@ fun Layout.moveGroupTo(ids: Collection<String>, to: Spot, g: GridSize): Layout {
  */
 fun Layout.placeWidgetAt(widgetId: Int, to: Spot, g: GridSize, down: Int = 0): Layout {
     val w = widgets.firstOrNull { it.widgetId == widgetId } ?: return this
-    val moved = w.copy(page = to.page.coerceAtLeast(0), down = down)
+    val moved = w.copy(page = to.page.coerceAtLeast(0), down = down, over = 0)
     val (rs, cs) = moved.spanOn(g, moved.page)
     val top = g.top(moved.page)
     val row = to.row.coerceIn(top, (g.end(moved.page) - rs).coerceAtLeast(top))
@@ -499,26 +493,21 @@ fun Layout.fillCard(page: Int): Layout {
 /** Takes [id] out of the Kue card's rows; it goes to the nearest free place in the grid. */
 fun Layout.outOfCard(id: String): Layout = cardWithout(setOf(id))
 
-/**
- * The Kue card back on the first page with the apps there in its rows, running the page's full length; empty pages at
- * the end go.
- */
+/** The dashboard on the first page with the apps there in its rows, all the page its; empty pages at the end go. */
 fun Layout.cardHome(g: GridSize): Layout {
-    val card = widgets.firstOrNull { it.widgetId == KueCard.ID } ?: return this
+    if (!hasCard()) return this
     val top = g.topRows
     val full = ((g.end(0) - top) * g.rowDp).toInt() - 2
-    val filled =
-        fillCard(0)
-            .copy(
-                widgets =
-                    widgets.map {
-                        if (it.widgetId == card.widgetId)
-                            it.copy(page = 0, row = top, col = 0, heightDp = full, widthPct = 100)
-                        else it
-                    }
-            )
-    val placed = filled.placeWidgetAt(card.widgetId, Spot(0, top, 0), g)
-    return placed.trimPages()
+    return fillCard(0)
+        .copy(
+            widgets =
+                widgets.map {
+                    if (it.widgetId == KueCard.ID) it.copy(page = 0, row = top, col = 0, heightDp = full, widthPct = 100)
+                    else it
+                }
+        )
+        .placeWidgetAt(KueCard.ID, Spot(0, top, 0), g)
+        .trimPages()
 }
 
 /** Nothing on home page [p]: no app or folder (empty places don't count) and no widget. */

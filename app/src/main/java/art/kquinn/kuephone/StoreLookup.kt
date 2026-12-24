@@ -119,7 +119,7 @@ object StoreLookup {
                     facts[k]?.let { f -> Categories.folderOf(f).takeIf { it != Categories.MISC }?.let { k to it } }
                 }
         if (moves.isNotEmpty()) {
-            val card = Phone.cardApps && Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }
+            val card = Store.layout.widgets.any { it.widgetId == KueCard.ID && it.page >= 0 }
             Store.update { Categories.refile(it, moves, card) { Store.newId() } }
         }
         Report.note(

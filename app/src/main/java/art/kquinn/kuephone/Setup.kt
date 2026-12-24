@@ -291,7 +291,7 @@ object Setup {
                     if (contacts)
                         KueSettings.Go("Quick dial people", "", look) { Nav.sheet = Sheet.DialEdit(Dial.mainId()) }
                     if (!simple) {
-                        Allow("Calendar", "Your diary on the dashboard", has(Manifest.permission.READ_CALENDAR)) {
+                        Allow("Calendar", "Your diary on the home screen", has(Manifest.permission.READ_CALENDAR)) {
                             Host.askCalendar()
                         }
                         Allow(

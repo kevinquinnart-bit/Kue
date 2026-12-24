@@ -29,10 +29,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -59,7 +60,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
@@ -130,34 +136,6 @@ fun Layout.dockBends(only: Boolean, tall: (WidgetSlot) -> Float = { it.heightDp.
         if (only) listOf(at(lines.last().last()), at(lines.last().first())) else listOf(-1f, -1f)
 }
 
-/**
- * The bar of Search, Camera and Settings ([id]) as three buttons where it was, each its own to size, move and dress.
- */
-fun Layout.splitTools(id: Int, g: GridSize?): Layout {
-    val bar = widgets.firstOrNull { it.widgetId == id && panelWidgets[id] == Panels.TOOLS } ?: return this
-    var l = removePanelWidget(id)
-    for ((i, k) in listOf(Panels.SEARCH, Panels.CAMERA, Panels.SETTINGS).withIndex()) {
-        l = l.addPanelWidget(k, bar.page)
-        val made = l.panelWidgets.keys.min()
-        l =
-            l.copy(
-                widgets =
-                    l.widgets.map { w ->
-                        if (w.widgetId != made) w
-                        else if (g == null || bar.row < 0) w
-                        else
-                            w.copy(
-                                row = bar.row,
-                                col = (i * g.cols / 3).coerceAtMost(g.cols - 1),
-                                widthPct = Panels.buttonPct(g.cols),
-                                heightDp = Panels.startHeight(k),
-                            )
-                    }
-            )
-    }
-    return l
-}
-
 object Styles {
     val COLOURS =
         listOf(0xFFFFD23F, 0xFF5CCEFF, 0xFFFFFFFF, 0xFF7CE38B, 0xFFFF7B72, 0xFFB79CFF, 0xFFFFA24C).map { Color(it) }
@@ -200,18 +178,21 @@ object Styles {
     /** The one box of the home screen: every panel, the bar, the rows of apps. */
     internal fun Modifier.box(shape: Shape = RoundedCornerShape(16.dp)): Modifier = surface(K.look, shape, boxFill())
 
-    private fun shapeOf(s: PanelStyle, button: Boolean) =
+    private fun shapeOf(s: PanelStyle, button: Boolean, inBox: Boolean = false) =
         when {
-            !button -> RoundedCornerShape(16.dp)
+            // In a box with others its corners bend less than the box's, so they fit it.
+            !button || s.shape == 0 -> RoundedCornerShape(if (inBox) 12.dp else 16.dp)
             s.shape == 1 -> CircleShape
-            s.shape == 2 -> RoundedCornerShape(6.dp)
-            else -> RoundedCornerShape(16.dp)
+            else -> RoundedCornerShape(6.dp)
         }
 
-    /** The box a panel sits in, as [s] has it. [plain]: the colour it comes with. */
+    /**
+     * The box a panel sits in, as [s] has it. [inBox] with others, a small one has a shade of its own, and anything
+     * bigger none: the box round them all is enough.
+     */
     @Composable
-    fun Modifier.dressed(s: PanelStyle, button: Boolean): Modifier {
-        val shape = shapeOf(s, button)
+    fun Modifier.dressed(s: PanelStyle, button: Boolean, inBox: Boolean = false): Modifier {
+        val shape = shapeOf(s, button, inBox)
         val edge = COLOURS.getOrNull(s.colour) ?: K.KueBlue
         return clip(shape)
             .then(
@@ -220,7 +201,8 @@ object Styles {
                     2 -> Modifier.background(if (button) COLOURS.getOrElse(s.colour) { K.Accent } else K.Raised)
                     3 -> Modifier.border(2.dp, edge, shape)
                     else ->
-                        if (s.colour < 0) Modifier.box(shape)
+                        if (inBox) (if (button) Modifier.background(K.Raised.copy(alpha = 0.5f)) else Modifier)
+                        else if (s.colour < 0) Modifier.box(shape)
                         // A colour of its own: its edge says so.
                         else
                             Modifier.background(boxFill())
@@ -238,12 +220,102 @@ object Styles {
 
     private fun words(s: PanelStyle): Color = if (s.look == 2) K.Dark else K.Ink
 
+    /** The sizes a number in a small one comes in, so ones beside each other match; and the word under it. */
+    private val NUMBERS = listOf(56f, 40f, 32f, 24f, 20f, 17f, 15f, 13f, 12f)
+
+    private fun under(number: Float): Float =
+        when {
+            number > 39f -> 17f
+            number > 31f -> 15f
+            number > 23f -> 13f
+            else -> 12f
+        }
+
+    /** The biggest letter size, of those, that is no more than [most]; 0 when that is too small to read. */
+    private fun letters(most: Float): Float = NUMBERS.firstOrNull { it <= most } ?: 0f
+
+    /** How wide [text] is, in times its letter size. */
     @Composable
-    internal fun Label(text: String, size: Float, colour: Color, bold: Boolean = false) {
-        // Sized to its button, not to the phone's own larger text, so it always fits.
+    private fun across(text: String, bold: Boolean): Float {
+        val measurer = rememberTextMeasurer(1)
+        val density = LocalDensity.current
+        return remember(text, bold, density) {
+            val style =
+                TextStyle(
+                    fontFamily = K.Poppins,
+                    fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+                    fontSize = with(density) { 100.dp.toSp() },
+                )
+            with(density) { measurer.measure(text, style, maxLines = 1).size.width.toDp().value } / 100f
+        }
+    }
+
+    /** What a sign with a colour of its own is drawn in: that, unless another has been chosen. */
+    fun signColour(s: PanelStyle, own: Color): Color =
+        if (s.look == 2) K.Dark else COLOURS.getOrNull(s.colour) ?: own
+
+    /**
+     * A sign with a number and a word: beside it where there is more width than height, else under it. All of it grows
+     * with its place, a size at a time, and nothing is cut; the word goes first where there isn't room for both.
+     */
+    @Composable
+    fun SignFace(value: String, unit: String, s: PanelStyle, ink: Color, sign: @Composable (Dp) -> Unit) {
+        val colour = if (s.look == 2) K.Dark else ink
+        val soft = if (s.look == 2) K.Dark.copy(alpha = 0.75f) else K.Soft
+        val number = across(value, bold = true)
+        val word = across(unit, bold = false)
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val w = maxWidth.value
+            val h = maxHeight.value
+            val beside = w > h * 1.25f
+            // Air over and under it, more of it the taller the place is.
+            val tall = h - ((h - 36f) * (if (beside) 0.4f else 0.25f)).coerceAtLeast(0f)
+            val pic = if (beside) minOf(tall * 0.72f, w * 0.3f, 48f) else 0f
+            val free = if (beside) w - pic - 6f else w * 0.82f
+            fun line(n: Float, says: Boolean) = n * 1.15f + if (says) under(n) * 1.25f else 0f
+            // A number by itself is no bigger than most of the height, as with its word it wouldn't be.
+            fun fits(n: Float, says: Boolean) =
+                n * number <= free &&
+                    line(n, says) + (if (beside) 0f else n * 1.1f + 2f) <= (if (says || !beside) tall else tall * 0.7f)
+            val both = if (s.word && unit.isNotEmpty()) NUMBERS.firstOrNull { fits(it, true) && it >= 13f } else null
+            // One whose word is too wide has the number the same size as those with theirs.
+            val size = both ?: NUMBERS.firstOrNull { fits(it, false) } ?: 12f
+            val says = both != null && under(both) * word <= free
+            val words: @Composable () -> Unit = {
+                Label(value, size, colour, bold = true, line = 1.15f)
+                if (says) Label(unit, under(size), soft, line = 1.25f)
+            }
+            if (beside)
+                // In line with the ones over and under it while it is narrow; in the middle of a wide place.
+                Row(
+                    if (w < 116f) Modifier.fillMaxWidth() else Modifier,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(pic.dp), contentAlignment = Alignment.Center) { sign(pic.dp) }
+                    Spacer(Modifier.width(6.dp))
+                    Column { words() }
+                }
+            else {
+                val over = minOf(tall - line(size, says) - 2f, w * 0.5f, 72f).coerceAtLeast(12f)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(over.dp), contentAlignment = Alignment.Center) { sign(over.dp) }
+                    Spacer(Modifier.height(2.dp))
+                    words()
+                }
+            }
+        }
+    }
+
+    /** [text] at one size, whatever the phone's own; with [line], in a line that many times as tall as its letters. */
+    @Composable
+    internal fun Label(text: String, size: Float, colour: Color, bold: Boolean = false, line: Float = 0f) {
+        // Sized to its button, not to the phone's own larger text, so it always fits. By itself a line has all the room
+        // its letters could want, so it is let out over its own edges.
         val scale = LocalDensity.current.fontScale
+        val close = Modifier.height((size * line).dp).wrapContentHeight(Alignment.CenterVertically, unbounded = true)
         Text(
             text,
+            if (line > 0f) close else Modifier,
             color = colour,
             fontSize = (size / scale).let { TextUnit(it, TextUnitType.Sp) },
             fontFamily = K.Poppins,
@@ -260,23 +332,22 @@ object Styles {
 
     /** One button: its icon, and its word under it, or beside it when it is wide. Everything grows with the button. */
     @Composable
-    fun ButtonFace(icon: String, word: String, s: PanelStyle, longest: Int = 0) {
+    fun ButtonFace(icon: String, word: String, s: PanelStyle, line: List<String> = emptyList()) {
+        // [line]: the words of the ones it stands in line with, so they are all one size.
+        val long = (line + word).distinct().map { across(it, bold = false) }.max()
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val w = maxWidth.value
             val h = maxHeight.value
             val aside = w > h * 1.7f
-            // [longest]: the letters in the longest word beside it, so a row of them is all one size.
-            val letters = maxOf(word.length, longest)
-            val beside = minOf(h * 0.5f, 44f, if (longest > 0) w * 0.22f else 44f)
+            val beside = minOf(h * 0.5f, 44f, if (line.isNotEmpty()) w * 0.22f else 44f)
             val text =
-                if (aside)
-                    minOf(
-                        maxOf(beside * 0.62f, 13f),
-                        (w - beside * 1.3f - (if (longest > 0) 8f else 16f)) / (letters * 0.6f),
-                    )
-                else minOf(h * 0.2f, (w - 8f) / (letters * 0.62f)).coerceAtMost(20f)
-            // Too small for a word that can be read: the icon alone, filling it.
-            val says = s.word && roomForWord(h, aside) && text >= 9f
+                letters(
+                    if (aside) minOf(maxOf(beside * 0.62f, 13f), (w - beside * 1.3f - 6f) / long)
+                    else minOf(h * 0.2f, (w - 4f) / long, 20f)
+                )
+            // Too small for a word that can be read: the icon alone, filling it. In a narrow one always, so that ones
+            // beside each other match whatever their names.
+            val says = s.word && roomForWord(h, aside) && text > 0f && (!aside || w >= 92f)
             val wide = says && aside
             val size = if (wide) beside else if (says) minOf(w * 0.44f, h * 0.42f) else minOf(w, h) * 0.72f
             if (wide)
@@ -365,24 +436,24 @@ object Styles {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val w = maxWidth.value
             val h = maxHeight.value
+            // A picture of a battery has its number and word as the readings have theirs.
+            if (s.face == 1 || s.face == 3) {
+                SignFace(number, says.lowercase(), s, words(s)) { size ->
+                    if (s.face == 1) Cell(level, charging, colour, words(s), size)
+                    else Bars(level, charging, colour, words(s), size)
+                }
+                return@BoxWithConstraints
+            }
             // Beside the ring its words need as much width again.
             val word = s.word && roomForWord(h, w > h * 1.7f) && (w <= h * 1.7f || w > h * 2.6f)
             val wide = word && w > h * 1.7f
             val short = if (charging) (if (level >= 100) "Full" else "Charging") else "Battery"
             val under = minOf(h * 0.16f, (w - 8f) / 5.2f).coerceAtMost(18f)
-            // The upright one is tall and narrow, so it takes more of the height.
-            val upright = s.face == 3
             val size =
-                if (wide) minOf(h * 0.74f, 90f)
-                else if (upright) minOf(h * (if (word) 0.64f else 0.86f), w * 1.2f)
-                else if (word) minOf(w * 0.72f, h * 0.62f) else minOf(w, h) * 0.86f
-            // A picture of a battery has its number under or beside it.
-            val told = s.face == 1 || upright
+                if (wide) minOf(h * 0.74f, 90f) else if (word) minOf(w * 0.72f, h * 0.62f) else minOf(w, h) * 0.86f
             val face: @Composable () -> Unit = {
                 when (s.face) {
                     0 -> Ring(level, number.removeSuffix("%"), colour, words(s), size.dp, charging)
-                    1 -> Cell(level, charging, colour, words(s), size.dp)
-                    3 -> Bars(level, charging, colour, words(s), size.dp)
                     // The number on its own breathes.
                     else -> {
                         val run = flow(charging, level)
@@ -405,25 +476,18 @@ object Styles {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     face()
                     Spacer(Modifier.width((h * 0.2f).dp))
-                    Column {
-                        if (told) Label(number, minOf(h * 0.3f, 30f), words(s), bold = true)
-                        Label(
-                            says,
-                            minOf(
-                                if (told) h * 0.2f else h * 0.26f,
-                                20f,
-                                (w - size * (if (upright) UPRIGHT else 1f) - h * 0.2f - 16f) / (says.length * 0.6f),
-                            ),
-                            if (s.look == 2) K.Dark else K.Soft,
-                        )
-                    }
+                    Label(
+                        says,
+                        minOf(h * 0.26f, 20f, (w - size - h * 0.2f - 16f) / (says.length * 0.6f)),
+                        if (s.look == 2) K.Dark else K.Soft,
+                    )
                 }
             else
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     face()
                     if (word) {
                         Spacer(Modifier.height((h * 0.04f).dp))
-                        Label(if (told) number else short, under, words(s))
+                        Label(short, under, words(s))
                     }
                 }
         }
@@ -589,26 +653,41 @@ object Styles {
         }
     }
 
+    /** Which of its two ways [key] is, for what can be another way altogether; 0 as it came. */
+    fun way(key: String): Int =
+        when (key) {
+            Panels.TOOLS -> if (Phone.searchBar) 0 else 1
+            Panels.DIARY -> if (Phone.diaryList) 1 else 0
+            Panels.TIME -> if (Phone.clockAlarm) 0 else 1
+            else -> 0
+        }
+
+    private val LOOKS = listOf("Plain" to 0, "No box" to 1, "Filled" to 2, "Outline" to 3)
+
     /** The ways the battery is drawn, as they are offered. */
     private val FACES = listOf("Ring" to 0, "Battery" to 1, "Bars" to 3, "Number" to 2)
 
-    /** The choices for panel [id], each seen on it at once. */
+    /** How [id] can look: every choice drawn as it would be, and seen on it at once as it is picked. */
     @Composable
     fun Choices(id: Int) {
-        val key = Store.layout.panelWidgets[id]
+        val layout = Store.layout
+        val key = layout.panelWidgets[id]
         if (key == null) {
             open = null
             return
         }
-        val s = Store.layout.styleFor(id)
+        val s = layout.styleFor(id)
         val button = key in Panels.BUTTONS
+        val inBox = layout.boxOf(id) != null
+        val has = layout.roomOf(id, Store.wide)
         fun set(change: (PanelStyle) -> PanelStyle) = Store.update { it.withStyle(id, change).levelDock(id) }
+        val drawn: @Composable (PanelStyle) -> Unit = { Mini(key, id, it, inBox, has) }
         Column(
             Modifier.fillMaxWidth()
                 .surface(K.look, RoundedCornerShape(24.dp), K.Sheet)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Functions.behind(key)?.let { b ->
                 KueSettings.Go(b.name, b.now, K.look) {
@@ -617,21 +696,55 @@ object Styles {
                     Nav.sheet = b.sheet
                 }
             }
-            val looks =
-                if (button) listOf("Panel" to 0, "Clear" to 1, "Filled" to 2, "Outline" to 3)
-                else listOf("Panel" to 0, "Clear" to 1, "Solid" to 2, "Outline" to 3)
-            Chips(looks.map { it.first }, looks.indexOfFirst { it.second == s.look }) { n ->
-                set { it.copy(look = looks[n].second) }
+            when (key) {
+                Panels.TOOLS ->
+                    Pictures(listOf("One bar", "Three buttons"), way(key), { Phone.chooseSearchBar(it == 0) }) { n ->
+                        KueCard.BarPicture(n == 0)
+                    }
+                Panels.DIARY ->
+                    Pictures(listOf("The week", "What is on"), way(key), { Phone.chooseDiaryList(it == 1) }) { n ->
+                        Mini(key, id, s, inBox, has, way = n)
+                    }
+                Panels.TIME ->
+                    Pictures(listOf("Alarm clock", "None"), way(key), { Phone.chooseClockAlarm(it == 0) }) { n ->
+                        Mini(key, id, s, inBox, has, way = n)
+                    }
             }
-            if (button) Chips(listOf("Rounded", "Round", "Square"), s.shape) { n -> set { it.copy(shape = n) } }
+            if (key != Panels.TOOLS) {
+                // In a box with others something plain has no box of its own already.
+                val looks = LOOKS.filter { (_, look) -> look != 1 || button || !inBox }
+                Pictures(
+                    looks.map { it.first },
+                    looks.indexOfFirst { it.second == s.look }.coerceAtLeast(0),
+                    { n -> set { it.copy(look = looks[n].second) } },
+                ) { n ->
+                    drawn(s.copy(look = looks[n].second))
+                }
+            }
             if (key == Panels.BATTERY)
-                Chips(FACES.map { it.first }, FACES.indexOfFirst { it.second == s.face }) { n ->
-                    set { it.copy(face = FACES[n].second) }
+                Pictures(
+                    FACES.map { it.first },
+                    FACES.indexOfFirst { it.second == s.face },
+                    { n -> set { it.copy(face = FACES[n].second) } },
+                ) { n ->
+                    drawn(s.copy(face = FACES[n].second))
+                }
+            if (button)
+                Pictures(
+                    listOf("Rounded", "Round", "Square", "With its word", "No word"),
+                    -1,
+                    { n -> set { if (n < 3) it.copy(shape = n) else it.copy(word = n == 3) } },
+                    { n -> if (n < 3) s.shape == n else s.word == (n == 3) },
+                ) { n ->
+                    // The shape is seen on a box, so it is drawn with one.
+                    if (n < 3) drawn(s.copy(shape = n, look = if (s.look == 1) 0 else s.look, word = false))
+                    else drawn(s.copy(word = n == 3))
                 }
             // The colours, for a button or a panel's edge.
-            if (button || s.look == 0 || s.look == 3)
+            if (button || key != Panels.TOOLS && (s.look == 3 || s.look == 0 && !inBox))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    val at = if (s.colour >= 0) s.colour else if (button) 0 else 1
+                    val at =
+                        if (s.colour >= 0) s.colour else if (Panels.reading(key) != null) -1 else if (button) 0 else 1
                     COLOURS.forEachIndexed { i, c ->
                         Box(
                             Modifier.size(40.dp)
@@ -646,9 +759,79 @@ object Styles {
                         }
                     }
                 }
-            Row(Modifier.fillMaxWidth().offset(x = (-10).dp), verticalAlignment = Alignment.CenterVertically) {
-                if (button) Home.SizeWord(if (s.word) "Hide word" else "Show word") { set { it.copy(word = !it.word) } }
-                Home.SizeWord("Reset") { Store.update { it.copy(panelStyles = it.panelStyles - id) } }
+            if (id in layout.panelStyles)
+                KueSettings.Do("As it came", K.look, PhoneIcons.UNDO) {
+                    Store.update { it.copy(panelStyles = it.panelStyles - id) }
+                }
+        }
+    }
+
+    /** [key] as it would look in style [s], at the size it [has] now, drawn down to fit. */
+    @Composable
+    private fun Mini(key: String, id: Int, s: PanelStyle, inBox: Boolean, has: Room, way: Int = way(key)) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val by = minOf(maxWidth.value / has.w, maxHeight.value / has.h, 1f)
+            Box(
+                Modifier.requiredSize(has.w.dp, has.h.dp).graphicsLayer {
+                    scaleX = by
+                    scaleY = by
+                }
+            ) {
+                KueCard.Standalone(
+                    key,
+                    has.w.toInt(),
+                    Modifier,
+                    id = id,
+                    inBox = inBox,
+                    still = true,
+                    style = s,
+                    way = way,
+                )
+            }
+        }
+    }
+
+    /**
+     * Choices side by side, each a [picture] of itself; the chosen one ringed. [names] are only for being read out.
+     * [on]: which are chosen, where more than one can be.
+     */
+    @Composable
+    fun Pictures(
+        names: List<String>,
+        chosen: Int,
+        onPick: (Int) -> Unit,
+        on: (Int) -> Boolean = { it == chosen },
+        picture: @Composable (Int) -> Unit,
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            names.forEachIndexed { i, n ->
+                Box(
+                    Modifier.weight(1f)
+                        .height(60.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(K.Page.copy(alpha = 0.5f))
+                        .then(if (on(i)) Modifier.border(2.dp, K.Accent, RoundedCornerShape(12.dp)) else Modifier)
+                        .padding(5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    picture(i)
+                    // Over it, so a tap picks it and doesn't press what is in the picture.
+                    Box(
+                        Modifier.matchParentSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.RadioButton,
+                                onClickLabel = n,
+                            ) {
+                                onPick(i)
+                            }
+                            .semantics {
+                                contentDescription = n
+                                selected = on(i)
+                            }
+                    )
+                }
             }
         }
     }

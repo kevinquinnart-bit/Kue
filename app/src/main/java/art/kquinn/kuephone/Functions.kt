@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -425,19 +424,17 @@ object Functions {
                 else -> "M3 8h15v8H3zM20.5 10.5v3M5.5 10.5v3M8.5 10.5v3M11.5 10.5v3"
             }
 
-    /**
-     * The buttons to tick on or off, in the dock ([dock]) or on the page showing. Each goes on or comes off as it is
-     * tapped.
-     */
+    fun isTorch(key: String): Boolean = key == TORCH
+
+    fun hasTorch(context: Context): Boolean = light(context) != null
+
+    /** The buttons to tick on or off in the dock. Each goes on or comes off as it is tapped. */
     @Composable
-    fun Pick(dock: Boolean) {
+    fun Pick() {
         val context = LocalContext.current
         val torch = remember { light(context) != null }
-        var at by remember(dock) { mutableIntStateOf(if (dock) 0 else 1) }
-        Sheets.Frame("Buttons", { Sheets.Emblem(PhoneIcons.CALL) }) {
-            Styles.Chips(listOf("In the dock", "On this page"), at) { at = it }
-            Spacer(Modifier.height(6.dp))
-            val page = if (at == 0) Layout.DOCK_PAGE else if (Nav.onFeed) Layout.FEED_PAGE else Nav.page
+        Sheets.Frame("Buttons in the dock", { Sheets.Emblem(PhoneIcons.CALL) }) {
+            val page = Layout.DOCK_PAGE
             val l = Store.layout
             val here =
                 l.widgets
@@ -469,13 +466,12 @@ object Functions {
                                     onClickLabel = (if (on != null) "Take off " else "Add ") + Panels.name(k),
                                 ) {
                                     if (on != null) Store.update { it.takeOff(on) }
-                                    else if (page == Layout.DOCK_PAGE)
+                                    else
                                         Store.update {
                                             it.addPanelWidget(k, page).let { m ->
                                                 m.intoDock(m.panelWidgets.keys.min())
                                             }
                                         }
-                                    else PanelsSheet.put(k, page)
                                 }
                                 .padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -531,7 +527,7 @@ fun Layout.intoDock(id: Int): Layout {
         return l.copy(
             widgets =
                 l.widgets.map {
-                    if (it.widgetId == id) it.copy(heightDp = minOf(it.heightDp, Layout.DOCK_WIDGET_DP), down = 0)
+                    if (it.widgetId == id) it.onRows().copy(heightDp = minOf(it.heightDp, Layout.DOCK_WIDGET_DP))
                     else it
                 }
         )
@@ -542,13 +538,13 @@ fun Layout.intoDock(id: Int): Layout {
             widgets =
                 l.widgets.map {
                     if (it.widgetId == id)
-                        it.copy(
-                            heightDp = tall,
-                            widthPct = minOf(25, 100 / minOf(mates.size + 1, DOCK_LINE)),
-                            row = -1,
-                            col = -1,
-                            down = 0,
-                        )
+                        it.onRows()
+                            .copy(
+                                heightDp = tall,
+                                widthPct = minOf(25, 100 / minOf(mates.size + 1, DOCK_LINE)),
+                                row = -1,
+                                col = -1,
+                            )
                     else it
                 }
         )
@@ -589,11 +585,11 @@ fun Layout.withVoice(): Layout =
 
 private fun Layout.dockButton(w: WidgetSlot) = panelWidgets[w.widgetId] in Panels.BUTTONS
 
-/** The letters in the longest name among the dock's buttons that show theirs. */
-fun Layout.dockWords(): Int =
+/** The names of the dock's buttons that show theirs. */
+fun Layout.dockWords(): List<String> =
     widgets
         .filter { it.page == Layout.DOCK_PAGE && dockButton(it) && styleFor(it.widgetId).word }
-        .maxOfOrNull { Panels.name(panelWidgets.getValue(it.widgetId)).length } ?: 0
+        .map { Panels.name(panelWidgets.getValue(it.widgetId)) }
 
 /** Whether the dock's widgets are all buttons, which share its lines. */
 fun Layout.dockAllButtons(): Boolean =

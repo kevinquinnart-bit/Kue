@@ -154,7 +154,7 @@ object Dial {
             if (more) grow(id)
             return id
         }
-        if (people.isEmpty() || shows()) return id
+        if (people.isEmpty() || all().isNotEmpty()) return id
         val made =
             PanelsSheet.put(Panels.DIAL, Phone.homePage.coerceIn(0, (Store.layout.pageCount - 1).coerceAtLeast(0)))
         Store.update { l ->
@@ -168,22 +168,18 @@ object Dial {
         return made
     }
 
-    /** Whether a quick dial shows on the home screen: on the dashboard or on its own. */
-    private fun shows(): Boolean =
+    /** Every quick dial on the home screen, by itself or in a box, the first page's first. */
+    private fun all(): List<Int> =
         Store.layout.let { l ->
-            l.panelWidgets.any { (id, k) -> k == Panels.DIAL && l.widgets.any { it.widgetId == id } } ||
-                Panels.DIAL in l.panels && l.widgets.any { it.widgetId == KueCard.ID }
+            l.panelWidgets
+                .filterValues { it == Panels.DIAL }
+                .keys
+                .filter { l.slotOf(it) != null }
+                .sortedBy { l.slotOf(it)?.page ?: 0 }
         }
 
-    /**
-     * The quick dial setup chooses people for: the dashboard's when it shows there, else the first on its own, else 0
-     * (one is made).
-     */
-    fun mainId(): Int =
-        Store.layout.let { l ->
-            if (Panels.DIAL in l.panels && l.widgets.any { it.widgetId == KueCard.ID }) 0
-            else l.widgets.filter { l.panelWidgets[it.widgetId] == Panels.DIAL }.minByOrNull { it.page }?.widgetId ?: 0
-        }
+    /** The quick dial setup chooses people for: the first there is, else 0 (one is made). */
+    fun mainId(): Int = all().firstOrNull() ?: 0
 
     /** How tall quick dial [id] on its own is with everyone on it at their set size (at least two rows' worth). */
     fun naturalFor(id: Int): Int {

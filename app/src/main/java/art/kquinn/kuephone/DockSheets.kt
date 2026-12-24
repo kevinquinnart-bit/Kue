@@ -54,7 +54,7 @@ object DockSheets {
             KueSettings.Quick(
                 listOf(
                     KueSettings.Act(KueSettings.Icons.PLUS, "Add apps") { Nav.sheet = Sheet.DockAdd },
-                    KueSettings.Act(PhoneIcons.CALL, "Buttons") { Nav.sheet = Sheet.Buttons(true) },
+                    KueSettings.Act(PhoneIcons.CALL, "Buttons") { Nav.sheet = Sheet.Buttons },
                     KueSettings.Act(PhoneIcons.CONTACT, "People") { Nav.sheet = Sheet.People(true) },
                     // The way there from a page too full to hold an empty place of.
                     KueSettings.Act(KueSettings.Icons.HUB, "Home screen") { Nav.sheet = Sheet.HomeMenu },

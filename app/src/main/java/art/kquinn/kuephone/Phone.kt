@@ -219,35 +219,18 @@ object Phone {
     var cardHealth by mutableStateOf(listOf("steps", "sleep", "heart", "calories"))
         private set
 
-    var cardAlarm by mutableStateOf(true)
+    /** The alarm clock beside the time, with the next alarm in it. */
+    var clockAlarm by mutableStateOf(true)
         private set
 
     var cardBattery by mutableStateOf(false)
         private set
 
-    var cardMusic by mutableStateOf(true)
-        private set
-
     var cardCountdown by mutableStateOf(true)
-        private set
-
-    var cardHours by mutableStateOf(true)
-        private set
-
-    /** A camera button on the Kue card. */
-    var cardCamera by mutableStateOf(true)
         private set
 
     /** The hours' chance of rain and wind shown (else behind the "Rain and wind" tab). */
     var cardHourDetail by mutableStateOf(false)
-        private set
-
-    /** The Kue card's 7-day drop-down open. */
-    var cardDays by mutableStateOf(false)
-        private set
-
-    /** Apps in a row of the Kue card before the next row starts (each row swipes sideways). */
-    var cardPerRow by mutableIntStateOf(8)
         private set
 
     /** How the Kue card's rows are sorted ([CardRows]); the most used first to start. */
@@ -269,7 +252,7 @@ object Phone {
     var mostUsedFolder by mutableStateOf(true)
         private set
 
-    /** The phone's status line at the top of the Kue card (off: the battery as a ring beside the time). */
+    /** The phone's signs at the top of an earlier version's dashboard; and, under it, the countdown. */
     var cardStatus by mutableStateOf(true)
         private set
 
@@ -290,12 +273,6 @@ object Phone {
         private set
 
     var cardAppRows by mutableIntStateOf(2)
-        private set
-
-    var cardAppSize by mutableIntStateOf(1)
-        private set
-
-    var cardEvents by mutableStateOf(true)
         private set
 
     /** Room around and between widgets: 0 none, 1 a little, 2 more. */
@@ -590,15 +567,10 @@ object Phone {
             (p.getString("cardHealth", null) ?: "steps,sleep,heart,calories").split(',').filter {
                 Health.kind(it) != null
             }
-        cardAlarm = p.getBoolean("cardAlarm", true)
+        clockAlarm = p.getBoolean("clockAlarm", true)
         cardBattery = p.getBoolean("cardBattery", false)
-        cardMusic = p.getBoolean("cardMusic", true)
         cardCountdown = p.getBoolean("cardCountdown", true)
-        cardHours = p.getBoolean("cardHours", true)
-        cardCamera = p.getBoolean("cardCamera", true)
         cardHourDetail = p.getBoolean("cardHourDetail", false)
-        cardDays = p.getBoolean("cardDays", false)
-        cardPerRow = p.getInt("cardPerRow", 8).coerceIn(4, 12)
         cardOrder = p.getInt("cardOrder", CardRows.MOST_USED).coerceIn(0, CardRows.OWN)
         cardFoldersAbove = p.getBoolean("cardFoldersAbove", false)
         knownApps = p.getStringSet("knownApps", null)?.toSet()
@@ -615,8 +587,6 @@ object Phone {
         cardApps = p.getBoolean("cardApps", false)
         // At most 2 rows, no scrolling up and down.
         cardAppRows = p.getInt("cardAppRows", 2).coerceIn(1, 2)
-        cardAppSize = p.getInt("cardAppSize", 1).coerceIn(0, 2)
-        cardEvents = p.getBoolean("cardEvents", true)
         // Names in the dock, on phones set up before then too.
         aiApp = p.getString("aiApp", "").orEmpty()
         aiTalk = p.getBoolean("aiTalk", true)
@@ -981,16 +951,6 @@ object Phone {
         save { putStringSet("knownApps", keys) }
     }
 
-    /** Picks or drops one reading in the health square; it holds four, so a fifth is refused with a short line. */
-    fun chooseHealth(key: String, on: Boolean) {
-        if (on && key !in cardHealth && cardHealth.size >= 4) {
-            Ui.say("The square holds four: switch one off first")
-            return
-        }
-        cardHealth = if (on) (cardHealth + key).distinct() else cardHealth - key
-        save { putString("cardHealth", cardHealth.joinToString(",")) }
-    }
-
     fun chooseCardApps(on: Boolean) {
         cardApps = on
         save { putBoolean("cardApps", on) }
@@ -1001,21 +961,9 @@ object Phone {
         save { putInt("cardAppRows", cardAppRows) }
     }
 
-    fun chooseCard(which: String, on: Boolean) {
-        when (which) {
-            "steps" -> cardSteps = on
-            "alarm" -> cardAlarm = on
-            "battery" -> cardBattery = on
-            "music" -> cardMusic = on
-            "countdown" -> cardCountdown = on
-            "hours" -> cardHours = on
-            "camera" -> cardCamera = on
-            "hourDetail" -> cardHourDetail = on
-            "days" -> cardDays = on
-            "status" -> cardStatus = on
-            "events" -> cardEvents = on
-        }
-        save { putBoolean("card" + which.replaceFirstChar { it.uppercase() }, on) }
+    fun chooseClockAlarm(on: Boolean) {
+        clockAlarm = on
+        save { putBoolean("clockAlarm", on) }
     }
 
     fun chooseDockIconSame(on: Boolean) {
@@ -1388,6 +1336,9 @@ object Store {
      */
     var grid by mutableStateOf<GridSize?>(null)
 
+    /** How wide a page is for what is on it, in dp, as last drawn. */
+    var wide by mutableFloatStateOf(344f)
+
     fun update(change: (Layout) -> Layout) {
         val was = layout
         val next = fitted(change(was))
@@ -1418,8 +1369,17 @@ object Store {
         withDashboard = null
     }
 
-    private fun fitted(l: Layout): Layout =
-        l.withoutEmptyCard().let { n -> grid?.let { n.refit(it).normalize(it) } ?: n }
+    private fun fitted(l: Layout): Layout {
+        val g = grid ?: return l
+        val first =
+            if (KueCard.homePending && l.hasCard()) {
+                KueCard.homePending = false
+                l.cardHome(g)
+            } else l
+        val l1 = first.tidyBoxes().refit(g).asBoxes(g, wide, Health.picked()).normalize(g)
+        val page = l1.widgets.firstOrNull { it.widgetId == KueCard.ID }?.page ?: return l1
+        return if (page < 0) l1 else l1.filled(page, g, Nav.resizing?.let { l1.boxOf(it) ?: it })
+    }
 
     private var seq = 0
 

@@ -100,8 +100,8 @@ sealed class Sheet {
     /** One health reading's last seven days ([key] as in [Health.ALL]), when KueHealth isn't on this phone. */
     data class HealthWeek(val key: String) : Sheet()
 
-    /** The Kue card's panels: which show, their order, width, height, size and box; [open] one opened to start. */
-    data class CardPanels(val open: String? = null) : Sheet()
+    /** The rows of apps: how many, and in what order. */
+    data object AppRows : Sheet()
 
     /** A folder's look: name, colour, icon, cover, and which apps are in it. */
     data class FolderStyle(val id: String) : Sheet()
@@ -110,10 +110,7 @@ sealed class Sheet {
 
     data class WidgetMenu(val widgetId: Int) : Sheet()
 
-    /** One panel of the dashboard, held there: that one, not the whole dashboard. */
-    data class PanelMenu(val key: String) : Sheet()
-
-    /** Asked once when the dashboard has gone from the home screen: is it wanted back ([Dashboard])? */
+    /** Asked once when the rows of apps have gone from the home screen: are they wanted back ([Dashboard])? */
     data object DashboardBack : Sheet()
 
     data object HomeMenu : Sheet()
@@ -121,11 +118,11 @@ sealed class Sheet {
     /** The home screen's sorting, a tap in from its menu. */
     data object Tidy : Sheet()
 
-    /** Adding to the page showing: a Kue panel on its own, an app's widget or a website. */
-    data object AddPanel : Sheet()
+    /** Adding to the page showing, or to the box of [with]. */
+    data class AddPanel(val with: Int? = null) : Sheet()
 
-    /** The plain buttons, to tick on or off: in the dock, or on the page showing. */
-    data class Buttons(val dock: Boolean) : Sheet()
+    /** The plain buttons, to tick on or off in the dock. */
+    data object Buttons : Sheet()
 
     /** What app [key] shows in place of its own icon. */
     data class Cover(val key: String) : Sheet()
@@ -349,14 +346,12 @@ class Drag(val item: Item, val fromDrawer: Boolean, start: Offset, val folderId:
 }
 
 /**
- * A widget being dragged: Android's number for it and where the finger is. [pull]: the panel being pulled out of the
- * dashboard, or the button out of its bar, instead of the whole of it. [box] is where what is dragged was on the
- * screen, so it is carried by the place it was picked up by.
+ * A widget or one of KuePhone's own things being dragged: its number and where the finger is. [box] is where it was on
+ * the screen, so it is carried by the place it was picked up by.
  */
 class WidgetDrag(
     val widgetId: Int,
     start: Offset,
-    val pull: String? = null,
     val box: Rect = Rect(start, 0f),
     val framed: Boolean = false,
 ) {
@@ -366,19 +361,6 @@ class WidgetDrag(
     private val grab = start - box.topLeft
     val topLeft: Offset
         get() = at - grab
-
-    /** Its rows and columns on the grid. */
-    fun span(g: GridSize): Pair<Int, Int> {
-        val slot = Store.layout.widgets.firstOrNull { it.widgetId == widgetId }
-        if (pull == null) return slot?.copy(down = 0)?.spanOn(g, Nav.page) ?: (1 to 1)
-        val pct =
-            if (pull in Panels.BUTTONS) Panels.buttonPct(g.cols)
-            else
-                (100f * box.width / Drags.homeArea.width.coerceAtLeast(1f)).roundToInt().let {
-                    if (it > 80) 100 else it.coerceAtLeast(Layout.WIDGET_MIN_PCT)
-                }
-        return WidgetSlot(0, Panels.startHeight(pull), pct).span(g)
-    }
 }
 
 /**
@@ -413,36 +395,65 @@ object Drags {
         private set
 
     val widgetCells = HashMap<Int, Pair<Int, Rect>>()
-    /** The touch that something inside a panel keeps for itself, so the panel doesn't take its hold as well. */
+    /** The touch something has taken, so that what it is inside doesn't take its hold as well. */
     var taken: PointerId? = null
 
     /** Each home page's grid on the screen. */
     val grids = HashMap<Int, Rect>()
 
-    fun startWidget(widgetId: Int, at: Offset, pull: String? = null, box: Rect? = null, framed: Boolean = false) {
+    /**
+     * The home screen as it would be if what is dragged were let go now, for the page to show meanwhile; null when it
+     * would go nowhere.
+     */
+    var shown by mutableStateOf<Layout?>(null)
+        private set
+
+    /** What [shown] was worked out for, so it is only when where it would go changes. */
+    private var aim: Any? = null
+    private var aimIn: Layout? = null
+
+    fun startWidget(widgetId: Int, at: Offset, box: Rect? = null, framed: Boolean = false) {
         Nav.resizing = null
-        KueCard.editing = null
-        widget = WidgetDrag(widgetId, at, pull, box ?: widgetCells[widgetId]?.second ?: Rect(at, 0f), framed)
+        aim = null
+        shown = null
+        widget = WidgetDrag(widgetId, at, box ?: widgetCells[widgetId]?.second ?: Rect(at, 0f), framed)
     }
 
     /** Over the dock with most of itself: a tall one held by its foot and pushed to the bottom of the page isn't. */
     fun inDock(w: WidgetDrag): Boolean =
         dockArea.contains(w.at) &&
-            (w.topLeft.y + w.box.height / 2f > dockArea.top ||
-                w.pull == null && Store.layout.panelWidgets[w.widgetId] in Panels.BUTTONS)
+            (w.topLeft.y + w.box.height / 2f > dockArea.top || Store.layout.small(w.widgetId))
+
+    /** The home screen with [w] a box of its own, out of any it was in with others. */
+    private fun apart(w: WidgetDrag): Layout {
+        val l = Store.layout
+        val g = Store.grid
+        if (l.boxOf(w.widgetId) == null || g == null) return l
+        val has = l.roomOf(w.widgetId, Store.wide)
+        if (l.small(w.widgetId))
+            return l.outOfBox(
+                w.widgetId,
+                Panels.buttonPct(g.cols),
+                Panels.startHeight(l.panelWidgets[w.widgetId].orEmpty()),
+                Store.wide,
+            )
+        val pct = (100f * has.w / Store.wide).roundToInt().let { if (it > 70) 100 else it.coerceAtLeast(25) }
+        return l.outOfBox(w.widgetId, pct, (has.h + BOX_Y * 2).roundToInt() + Phone.gapUnderDp, Store.wide)
+    }
 
     /** Where the dock's line of buttons is on the screen. */
     var dockLine = Rect.Zero
 
     /** The home screen with [w] let go in the dock where it is now. */
     fun inDockAt(w: WidgetDrag): Layout {
+        val l = apart(w)
         val middle =
-            if (Store.layout.widgets.any { it.widgetId == w.widgetId && it.page == Layout.DOCK_PAGE })
+            if (l.widgets.any { it.widgetId == w.widgetId && it.page == Layout.DOCK_PAGE })
                 w.topLeft.x + w.box.width / 2f
             else w.at.x
         val line = if (dockLine.width > 0f) dockLine else dockArea
-        return Store.layout.dropInDock(w.widgetId, (middle - line.left) / line.width.coerceAtLeast(1f) * 100f)
-            ?: Store.layout.orderDock(w.widgetId, dockBefore(w))
+        return l.dropInDock(w.widgetId, (middle - line.left) / line.width.coerceAtLeast(1f) * 100f)
+            ?: l.orderDock(w.widgetId, dockBefore(w))
     }
 
     /**
@@ -458,46 +469,75 @@ object Drags {
             }
             ?.widgetId
 
-    /** For a Kue panel, the row under its top and how far down in it. */
-    fun settle(w: WidgetDrag, close: Boolean = false): Pair<Int, Int>? {
+    /** For something of KuePhone's, [tall] dp high, the row under its top and how far down in it. */
+    private fun settle(w: WidgetDrag, tall: Int, close: Boolean = false): Pair<Int, Int>? {
         val g = Store.grid ?: return null
         val b = grids[Nav.page]?.takeIf { it.height > 0f } ?: return null
-        val tall =
-            if (w.pull != null) Panels.startHeight(w.pull)
-            else if (isPanelWidget(w.widgetId))
-                Store.layout.widgets.firstOrNull { it.widgetId == w.widgetId }?.heightDp ?: return null
-            else return null
+        if (!isPanelWidget(w.widgetId)) return null
         return g.settle((w.topLeft.y - b.top) / (b.height / g.rows) * g.rowDp, tall.toFloat(), Nav.page, close)
     }
 
     /** The place on the page showing that what is dragged would take, by its own top left. Null off the grid. */
-    fun spotUnder(w: WidgetDrag): Spot? {
+    private fun spotUnder(w: WidgetDrag, tall: Int): Spot? {
         val g = Store.grid ?: return null
         val b = grids[Nav.page] ?: return null
         if (Nav.onFeed || inDock(w) || b.width <= 0f || b.height <= 0f) return null
         return Spot(
             Nav.page,
-            settle(w, true)?.first ?: ((w.topLeft.y - b.top) / (b.height / g.rows)).roundToInt(),
+            settle(w, tall, true)?.first ?: ((w.topLeft.y - b.top) / (b.height / g.rows)).roundToInt(),
             ((w.topLeft.x - b.left) / (b.width / g.cols)).roundToInt(),
         )
     }
 
-    /**
-     * What would happen if it were let go now at [to]: the layout with it lifted out, its number, where it lands and
-     * how far down in it.
-     */
-    class Drop(val layout: Layout, val id: Int, val land: Land?, val down: Int, val whole: Layout? = null)
+    /** Over the middle of a box: which, and where in its inside, in dp. */
+    private data class Into(val with: Int, val x: Float, val y: Float)
 
-    fun landing(w: WidgetDrag, to: Spot): Drop? {
+    /**
+     * The box [w] is held over, when it would go in it: over its middle, as with an app and a folder. Over its top or
+     * foot it goes above or below; something big has to be nearer the middle, so it can still be put between two.
+     */
+    private fun into(w: WidgetDrag): Into? {
+        val l = Store.layout
         val g = Store.grid ?: return null
-        val (l, id) = if (w.pull == null) Store.layout to w.widgetId else Store.layout.pullOut(w.pull, w.widgetId, g)
-        val (rs, cs) = w.span(g)
-        // A Kue panel goes where it is let go and the other panels make way.
-        val kind = l.panelWidgets[id]
-        val at = settle(w)
-        val slot = l.widgets.firstOrNull { it.widgetId == id }
-        if (kind != null && kind !in Panels.BUTTONS && at != null && slot != null)
-            l.fitPanel(
+        val b = grids[Nav.page]?.takeIf { it.height > 0f && it.width > 0f } ?: return null
+        val kind = l.panelWidgets[w.widgetId]
+        if (kind == null || kind == Panels.BOX || kind == Panels.ROWS || Nav.onFeed || inDock(w)) return null
+        val dp = b.height / (g.rows * g.rowDp)
+        val x = (w.at.x - b.left) / dp
+        val y = (w.at.y - b.top) / dp
+        val colW = b.width / dp / g.cols
+        val drawn = l.drawnOn(Nav.page, g)
+        for (o in l.widgets) {
+            if (o.page != Nav.page || o.widgetId == w.widgetId || !isPanelWidget(o.widgetId)) continue
+            val other = l.panelWidgets[o.widgetId]
+            if (other == null || other == Panels.ROWS || other == Panels.TOOLS) continue
+            val d = drawn[o.widgetId] ?: continue
+            val top = o.row * g.rowDp + d.sits
+            val tall = d.tall - Phone.gapUnderDp
+            val left = o.col * colW
+            if (x < left || x > left + o.spanOn(g, o.page).second * colW || y < top || y > top + tall) continue
+            val edge =
+                if (l.boxOf(w.widgetId) == o.widgetId) 0f
+                else if (kind in Panels.BUTTONS) minOf(14f, tall * 0.2f) else tall * 0.3f
+            if (y < top + edge || y > top + tall - edge) return null
+            return Into(o.widgetId, x - left - Phone.widgetGapDp / 2f - BOX_X, y - top - BOX_Y)
+        }
+        return null
+    }
+
+    /** [w] let go on the page at [to]: the home screen then, or null when the page has no place for it at all. */
+    private fun onPage(w: WidgetDrag, to: Spot): Layout? {
+        val g = Store.grid ?: return null
+        val l = apart(w)
+        val id = w.widgetId
+        val slot = l.widgets.firstOrNull { it.widgetId == id } ?: return null
+        val (rs, cs) = slot.onRows().spanOn(g, to.page)
+        val at = settle(w, slot.heightDp)
+        // It goes where it is let go and the others make way.
+        fun making(): Layout? =
+            if (at == null) null
+            else
+                l.fitPanel(
                     id,
                     to.page,
                     at.first * g.rowDp + at.second,
@@ -505,42 +545,76 @@ object Drags {
                     to.col.coerceIn(0, g.cols - cs),
                     cs,
                     g,
-                    if (w.pull != null || slot.page != to.page) null
+                    if (slot.page != to.page || slot.row < 0) null
                     else slot.row * g.rowDp + (l.drawnOn(to.page, g)[id]?.sits ?: 0f),
                 )
-                ?.let {
-                    return Drop(l, id, null, 0, it)
-                }
-        // A small button: just where it is let go; if that takes a row that isn't free, as near as it can sit without
-        // it. (Beside a dashboard that fills the page it goes straight above or below it.)
-        if (!l.cardFills(to.page))
-            for (close in listOf(false, true)) {
-                val (row, down) = settle(w, close) ?: break
-                if (slot == null) break
-                val rows = slot.copy(down = down).spanOn(g, to.page).first
-                val land = l.landing(id, to.copy(row = row), rows, cs, g)
-                if (land != null && land.spot.row == row && land.rows == rows) return Drop(l, id, land, down)
-            }
-        return Drop(l, id, l.landing(id, to, rs, cs, g), 0)
+        if (!l.small(id)) making()?.let { return it }
+        // A small one: just where it is let go; if that takes a row that isn't free, as near as it can sit without it.
+        for (close in listOf(false, true)) {
+            val (row, down) = settle(w, slot.heightDp, close) ?: break
+            val rows = slot.copy(down = down, over = 0).spanOn(g, to.page).first
+            val land = l.landing(id, to.copy(row = row), rows, cs, g)
+            if (land != null && land.spot.row == row && land.rows == rows) return l.place(id, land, g, down)
+        }
+        val land = l.landing(id, to, rs, cs, g)
+        // Nowhere free: the boxes make way for a small one too.
+        return if (land != null) l.place(id, land, g) else making()
     }
 
-    /** The place under it, and how far down in it: changes only when where it lands could. */
-    fun aim(w: WidgetDrag): Pair<Spot, Int>? = spotUnder(w)?.let { it to ((settle(w)?.second ?: 0) / 3) }
+    /** What the page shows for where [widget] is now. */
+    fun look() {
+        val w = widget ?: return
+        val l = Store.layout
+        val on = into(w)
+        val tall = l.widgets.firstOrNull { it.widgetId == w.widgetId }?.heightDp ?: 84
+        val spot = if (on == null) spotUnder(w, tall) else null
+        // Where in a box counts by what it is beside; on a page, by the row and a third of its height.
+        val now: Any? =
+            when {
+                on != null -> {
+                    val rest = l.tilesWith(on.with).let { if (w.widgetId in it.ids) it.without(w.widgetId) else it }
+                    val has = l.slotOf(on.with)?.let { insideOf(it, Store.wide) }
+                    if (rest == null || has == null) null else on.with to rest.aimed(on.x, on.y, has)
+                }
+                spot != null -> spot to ((settle(w, tall)?.second ?: 0) / 3)
+                else -> null
+            }
+        if (now == aim && l === aimIn) return
+        aim = now
+        aimIn = l
+        val page = Nav.page
+        val g = Store.grid
+        shown =
+            when {
+                on != null ->
+                    l.fitIn(w.widgetId, on.with, Store.wide, on.x, on.y)?.let {
+                        l.intoBox(w.widgetId, on.with, it, Store.grid)
+                    }
+                spot != null -> onPage(w, spot)
+                // Out of its box, and nowhere yet.
+                else -> null
+            }?.let { if (g == null) it else it.tidyBoxes(alone = true).filled(page, g) }
+    }
 
     fun moveWidget(at: Offset) {
         widget?.at = at
+        look()
     }
 
     /**
-     * The finger has lifted from a dragged widget: onto another widget it goes before it (top half) or after it; into
-     * the dock it goes in the dock bar; anywhere else on a page it goes after that page's widgets.
+     * The finger has lifted from something dragged: it goes where the page has been showing it; into the dock when it
+     * is over that; onto another app's widget on the feed, before it (top half) or after it.
      */
     fun dropWidget() {
         val w = widget ?: return
+        look()
+        val made = shown
         widget = null
+        shown = null
+        aim = null
         val at = w.at
         val layout = Store.layout
-        val slot = layout.widgets.firstOrNull { it.widgetId == w.widgetId } ?: return
+        val slot = layout.slotOf(w.widgetId) ?: return
         // Let go where it was picked up: its frame, to size it, as when it is held and let go.
         // (On another page it was meant to move, however little the finger went; and one in its frame always moves.)
         val hair =
@@ -548,95 +622,57 @@ object Drags {
                 ?: 2f) * 10f
         val here = w.from == (if (Nav.onFeed) Layout.FEED_PAGE else Nav.page)
         val stayed =
-            if (w.framed) spotUnder(w) == null && !inDock(w)
-            else
-                (w.topLeft - w.box.topLeft).getDistance() <
-                    minOf(w.box.width, w.box.height).let { if (w.pull != null) it * 0.3f else minOf(hair, it * 0.3f) }
+            if (w.framed) made == null && !inDock(w)
+            else (w.topLeft - w.box.topLeft).getDistance() < minOf(hair, minOf(w.box.width, w.box.height) * 0.3f)
         if (here && stayed) {
-            if (w.widgetId == KueCard.ID) {
-                if (w.pull != null) KueCard.editing = w.pull
-            } else Nav.resizing = w.widgetId
+            Nav.resizing = w.widgetId
             return
         }
-        val to = spotUnder(w)
-        val grid = Store.grid
-        if (to != null && grid != null) {
-            val drop = landing(w, to) ?: return
-            val id = drop.id
-            if (drop.whole != null) {
-                Store.update { drop.whole }
-                Report.note("panel let go: " + (w.pull ?: "whole") + " to page " + (to.page + 1))
-                Nav.resizing = id
-                return
-            }
-            val land = drop.land
-            if (land == null) {
-                Ui.say(
-                    "No room on this page. Make something shorter first, or drag it to the screen's edge for the next page."
-                )
-                return
-            }
-            Store.update { drop.layout.place(id, land, grid, drop.down) }
+        if (made != null) {
+            val was = layout.boxOf(w.widgetId)
+            Store.update { made }
+            val into = Store.layout.boxOf(w.widgetId)
             Report.note(
-                "widget let go: " +
-                    (w.pull ?: "whole") +
-                    " to page " +
-                    (to.page + 1) +
-                    " row " +
-                    (land.spot.row + 1) +
-                    " col " +
-                    (land.spot.col + 1) +
-                    ", " +
-                    land.rows +
-                    "x" +
-                    land.cols
+                "let go: " +
+                    (layout.panelWidgets[w.widgetId] ?: "a widget") +
+                    (if (was != null) " from a box" else " from page " + (slot.page + 1)) +
+                    (if (into != null) " into a box" else " to page " + (Nav.page + 1))
             )
             // Its frame comes up, so it can be sized straight away.
-            if (id != KueCard.ID) Nav.resizing = id
+            Nav.resizing = w.widgetId
             return
         }
-        // A panel pulled out goes only on a home page.
-        if (w.pull != null) return
         // In the dock: where the finger is among the others there. One already there keeps its size; let go where it
         // was, its frame comes up.
         if (inDock(w)) {
-            val was = Store.layout
             val put = inDockAt(w)
             Store.update { put }
-            if (Store.layout.widgets == was.widgets || slot.page != Layout.DOCK_PAGE || w.framed)
+            if (Store.layout.widgets == layout.widgets || slot.page != Layout.DOCK_PAGE || w.framed)
                 Nav.resizing = w.widgetId
             return
         }
-        val hit = widgetCells.entries.firstOrNull { it.key != w.widgetId && it.value.second.contains(at) }
-        val g = Store.grid
-        // On a home page: its top left goes to the place under the finger (or, over another widget, that widget's top
-        // left); what is under it moves to free places nearby.
-        val place =
-            cells.values.firstOrNull { it.zone == Zone.HOME && it.spot != null && it.bounds.contains(at) }?.spot
-                ?: hit?.let { (id, v) ->
-                    layout.widgets
-                        .firstOrNull { it.widgetId == id }
-                        ?.takeIf { v.first >= 0 && it.row >= 0 }
-                        ?.let { Spot(it.page, it.row, it.col) }
-                }
-        if (place != null && g != null && !inDock(w)) {
-            Store.update { it.placeWidgetAt(w.widgetId, place, g) }
+        if (!Nav.onFeed) {
+            if (grids[Nav.page]?.contains(at) == true)
+                Ui.say(
+                    "No room on this page. Make something shorter first, or drag it to the screen's edge " +
+                        "for the next page."
+                )
             return
         }
-        when {
-            hit != null -> {
-                val (page, b) = hit.value
-                val onPage = layout.widgets.filter { it.page == page && it.widgetId != w.widgetId }
-                val i = onPage.indexOfFirst { it.widgetId == hit.key }
-                val before = if (at.y < b.center.y) hit.key else onPage.getOrNull(i + 1)?.widgetId
-                Store.update { it.placeWidget(w.widgetId, page, before) }
-                if (page == Layout.DOCK_PAGE && slot.page != page) Store.update { it.intoDock(w.widgetId) }
+        val l = apart(w)
+        val hit =
+            widgetCells.entries.firstOrNull {
+                it.key != w.widgetId && it.value.second.contains(at) && l.boxOf(it.key) == null
             }
-            homeArea.contains(at) -> {
-                if (Nav.onFeed) Store.update { it.placeWidget(w.widgetId, Layout.FEED_PAGE, null) }
-                else if (g != null) Store.update { it.placeWidgetAt(w.widgetId, Spot(Nav.page, 0, 0), g) }
-            }
+        if (hit == null) {
+            Store.update { l.placeWidget(w.widgetId, Layout.FEED_PAGE, null) }
+            return
         }
+        val (page, b) = hit.value
+        val onPage = l.widgets.filter { it.page == page && it.widgetId != w.widgetId }
+        val i = onPage.indexOfFirst { it.widgetId == hit.key }
+        val before = if (at.y < b.center.y) hit.key else onPage.getOrNull(i + 1)?.widgetId
+        Store.update { l.placeWidget(w.widgetId, page, before) }
     }
 
     val cells = HashMap<String, CellPlace>()
@@ -665,7 +701,7 @@ object Drags {
                 " from " +
                 (if (fromDrawer) "All apps"
                 else if (folderId != null) "inside a folder"
-                else if (item.id in Store.layout.cardItems) "the dashboard" else placeOf(item.id)) +
+                else if (item.id in Store.layout.cardItems) "the rows of apps" else placeOf(item.id)) +
                 ", showing page " +
                 (if (Nav.onFeed) "feed" else (Nav.page + 1).toString()) +
                 (if (Pick.on) ", " + Pick.ids.size + " ticked" else "")
@@ -689,7 +725,7 @@ object Drags {
                 d.folderId == null &&
                 !(Pick.on && d.item.id in Pick.ids) &&
                 d.item.id in Store.layout.cardItems
-        if (!mine || !Phone.cardApps || !cardShowing() || !cardArea.contains(d.at)) {
+        if (!mine || !cardShowing() || !cardArea.contains(d.at)) {
             KueCard.stopMoving()
             // An app from a page, the dock or All apps: the rows stay still, and a folder there takes it on its middle
             // too.
@@ -698,7 +734,6 @@ object Drags {
                     d.item !is AppItem ||
                         d.folderId != null ||
                         Pick.on && d.item.id in Pick.ids ||
-                        !Phone.cardApps ||
                         !cardShowing() ||
                         !cardArea.contains(d.at)
                 )
@@ -727,7 +762,7 @@ object Drags {
         private set
 
     private fun lookAtDock(at: Offset) {
-        val foot = if (Phone.cardApps && cardShowing()) cardRows.values.maxOfOrNull { it.bottom } else null
+        val foot = if (cardShowing()) cardRows.values.maxOfOrNull { it.bottom } else null
         dockWanted =
             when {
                 foot == null -> true
@@ -744,6 +779,8 @@ object Drags {
             )
         now = null
         widget = null
+        shown = null
+        aim = null
         KueCard.stopMoving()
     }
 
@@ -808,7 +845,7 @@ object Drags {
                 " (" +
                 hidden +
                 " of them off the screen)" +
-                (if (Phone.cardApps && cardShowing() && cardArea.contains(d.at)) ", over the dashboard" else "")
+                (if (cardShowing() && cardArea.contains(d.at)) ", over the rows of apps" else "")
         )
         val was = Store.layout
         dropIt()
@@ -872,7 +909,7 @@ object Drags {
         }
         if (d.fromDrawer) Nav.drawer = false
         // Let go over the Kue card's rows of apps: into the card, before the one under the finger.
-        if (Phone.cardApps && cardShowing() && cardArea.contains(at)) {
+        if (cardShowing() && cardArea.contains(at)) {
             val group = if (!d.fromDrawer && Pick.on && id in Pick.ids) Pick.ids.toList() else listOf(id)
             // On the middle of a folder there: into it, and the rows stay as they were.
             val folder = into?.let { Store.layout.folder(it) }
@@ -892,7 +929,7 @@ object Drags {
             if (inCard && Phone.cardOrder != CardRows.OWN) {
                 Store.update { it.keepRows(shown) }
                 Phone.chooseCardOrder(CardRows.OWN)
-                Ui.say("The rows now keep your own order. Settings, Dashboard, sorts them again.")
+                Ui.say("The rows now keep your own order. Hold them and tap Rows to sort them again.")
             }
             if (made != null) {
                 // With one long row showing, each keeps the row it will be back in when there are two.
@@ -928,7 +965,7 @@ object Drags {
             }
             KueCard.reveal = id
             if (!inCard && Phone.cardOrder != CardRows.OWN)
-                Ui.say("In the dashboard. Its rows sort themselves: " + CardRows.NAMES[Phone.cardOrder].lowercase())
+                Ui.say("In the rows, which sort themselves: " + CardRows.NAMES[Phone.cardOrder].lowercase())
             Pick.done()
             return
         }
@@ -1036,8 +1073,10 @@ fun Modifier.holdAndDrag(
             val slop = viewConfiguration.touchSlop
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                // One of the things inside has this touch, and its hold is its own (a photo on quick dial).
-                if (Drags.taken.also { Drags.taken = null } == down.id) return@awaitEachGesture
+                // One of the things inside has this touch, and its hold is its own (an app in the rows, a photo on quick
+                // dial).
+                if (Drags.taken == down.id) return@awaitEachGesture
+                Drags.taken = down.id
                 down.consume()
                 // 0 still waiting, 1 tapped, 2 left to the page, 3 swiped up.
                 var outcome = 0
@@ -1108,7 +1147,8 @@ fun Modifier.holdAndDrag(
                 var lifted = false
                 try {
                     while (true) {
-                        val event = awaitPointerEvent()
+                        // Taken before anything inside sees it: held, a button in there isn't pressed as it lifts.
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
                         val c = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!c.pressed) {
                             c.consume()
@@ -1138,6 +1178,10 @@ fun Modifier.holdAndDrag(
             }
         }
 }
+
+/** Held, this is held by itself: what it is in leaves the touch alone. */
+fun Modifier.ownHold(): Modifier =
+    pointerInput(Unit) { awaitEachGesture { Drags.taken = awaitFirstDown(requireUnconsumed = false).id } }
 
 /**
  * What only the activity can do (Android's yes/no pages and file pickers), handed to the screens. MainActivity fills
@@ -1240,32 +1284,10 @@ object Ui {
         CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * KueSettings.textScale)) {
             Box(
                 Modifier.fillMaxSize().pointerInput(Unit) {
-                    // A widget, panel or card panel being sized: a touch outside it finishes the sizing, and does
-                    // nothing else.
+                    // A new touch is nobody's yet.
                     awaitEachGesture {
-                        val down =
-                            awaitFirstDown(
-                                requireUnconsumed = false,
-                                pass = PointerEventPass.Initial,
-                            )
-                        if (Nav.sheet != null) return@awaitEachGesture
-                        if (
-                            KueCard.editing == null ||
-                                KueCard.editBounds == null ||
-                                Nav.drawer ||
-                                Nav.settings ||
-                                Sizing.footBounds?.contains(down.position) == true
-                        )
-                            return@awaitEachGesture
-                        // On the panel or close by it: it is being sized or moved.
-                        if (with(KueCard) { sizeByHand(down) }) return@awaitEachGesture
-                        down.consume()
-                        while (true) {
-                            val ev = awaitPointerEvent(PointerEventPass.Initial)
-                            ev.changes.forEach { it.consume() }
-                            if (ev.changes.none { it.pressed }) break
-                        }
-                        KueCard.editing = null
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        Drags.taken = null
                     }
                 }
             ) {
@@ -1293,7 +1315,7 @@ object Ui {
                 ) {
                     Home.Screen()
                 }
-                KueCard.EditBar()
+                KueCard.UndoBar()
                 Gaps.Bar()
                 Sizing.Layer()
                 Drawer.Panel()
@@ -1437,35 +1459,49 @@ object Ui {
                             )
                         }
                     }
+            // Another page under it: where it would go there.
+            LaunchedEffect(w, Nav.page, Nav.onFeed) { Drags.look() }
             val context = LocalContext.current
-            val key = w.pull ?: Store.layout.panelWidgets[w.widgetId]
+            val key = Store.layout.panelWidgets[w.widgetId]
             val name =
                 remember(w) {
                     if (key != null) Panels.name(key)
-                    else if (w.widgetId == KueCard.ID) "Dashboard"
                     else
                         runCatching { Widgets.info(w.widgetId)?.loadLabel(context.packageManager) }.getOrNull()
                             ?: "Widget"
                 }
-            // Carried by where it was picked up, the size it is.
+            // Carried by where it was picked up, the size it is, and looking as it does.
             val size =
                 with(LocalDensity.current) {
                     DpSize(
-                        w.box.width.toDp().coerceAtLeast(64.dp),
-                        w.box.height.toDp().coerceIn(48.dp, 320.dp),
+                        w.box.width.toDp().coerceAtLeast(48.dp),
+                        w.box.height.toDp().coerceIn(32.dp, 420.dp),
                     )
                 }
             Box(
                 Modifier.offset { IntOffset(w.topLeft.x.roundToInt(), w.topLeft.y.roundToInt()) }
                     .size(size)
-                    .graphicsLayer { alpha = 0.85f }
+                    .graphicsLayer { alpha = 0.92f }
                     .shadow(12.dp, RoundedCornerShape(16.dp))
                     .clip(RoundedCornerShape(16.dp))
                     .background(K.Raised)
                     .border(2.dp, K.Accent, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Words(name, 15, bold = true, centre = true)
+                if (key == null) Words(name, 15, bold = true, centre = true)
+                else {
+                    val rim = if (key in Panels.BUTTONS || key == Panels.BOX || key == Panels.ROWS) 0 else 8
+                    Box(Modifier.fillMaxSize().padding(rim.dp)) {
+                        KueCard.Standalone(
+                            key,
+                            size.width.value.toInt() - rim * 2,
+                            Modifier,
+                            id = w.widgetId,
+                            inBox = true,
+                            still = true,
+                        )
+                    }
+                }
             }
         }
         val d = Drags.now ?: return

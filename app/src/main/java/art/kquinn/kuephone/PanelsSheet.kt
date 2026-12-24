@@ -2,24 +2,25 @@
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,187 +32,207 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The Kue card's panels, chosen and arranged: each one's switch, its place (up and down), and, opened, its width,
- * height, size, whether it shares the box above, and its own settings. Changes show on the card straight away. Opened
- * from Settings › Kue card or the card's hold menu.
+ * Adding to the home screen, looking at it: the page is seen small above, everything there is to add is under it as it
+ * really looks, and a tap puts it on the page there and then, or takes it off again. What was put on last has its frame
+ * when the sheet is put away, to be moved or sized straight off.
  */
 object PanelsSheet {
     /**
-     * Panel [key] on page [page], made to fit with what is there; only a full page sends it elsewhere, and then that
-     * page shows. Its number.
+     * [key] on page [page]: something small in with the others in the box there, anything else in a box of its own; or
+     * in the box of [with]. Only a full page sends it elsewhere, and then that page shows. Its number.
      */
-    fun put(key: String, page: Int): Int {
-        Store.update { it.addPanelFitting(key, page, Store.grid) }
-        val id = Store.layout.panelWidgets.keys.min()
+    fun put(key: String, page: Int, with: Int? = null): Int {
+        var id = 0
+        Store.update { l -> l.adding(key, page, Store.grid, Store.wide, with).let { id = it.second; it.first } }
         // Quick dial grows when its people are chosen; the rest fit themselves to what they show.
-        if (key != Panels.DIAL && key !in Panels.BUTTONS) Widgets.fitPending += id
+        if (Store.layout.boxOf(id) == null && key != Panels.DIAL && key !in Panels.BUTTONS) Widgets.fitPending += id
+        if (Panels.reading(key) != null) Host.askSteps()
+        Report.note("added " + key + if (Store.layout.boxOf(id) != null) " in a box" else "")
         landed(id, page, Panels.name(key))
         return id
     }
 
-    /** Says where widget [id] went, and goes there. */
+    /** Goes where [id] went, and says so when that isn't the page [asked] for. */
     fun landed(id: Int, asked: Int, name: String) {
-        val at = Store.layout.widgets.firstOrNull { it.widgetId == id }?.page ?: asked
+        val at = Store.layout.slotOf(id)?.page ?: asked
         if (at < 0) return
         Nav.goToPage = at
-        Ui.say(
-            if (at == asked) "$name added. Hold it to size, move or restyle it."
-            else "That page is full, so $name is on page " + (at + 1) + "."
-        )
+        Nav.resizing = id
+        if (at != asked) Ui.say("That page is full, so $name is on page " + (at + 1) + ".")
     }
 
-    /** Adding to the page showing: any Kue panel on its own, as often as wanted, then an app's widget or a website. */
+    private fun first(): List<String> =
+        listOf("fn_phone", "fn_messages", "fn_contacts", Panels.CAMERA) +
+            listOf(Panels.BATTERY, Panels.SEARCH, Panels.SETTINGS, Voice.KEY, Voice.READ, Sos.KEY)
+
+    /** Into the box of [with] when set, else on the page showing. */
     @Composable
-    fun Add() {
+    fun Add(with: Int?) {
         val context = LocalContext.current
         val offers by
-            produceState<List<AppPanels.Offer>?>(null) {
+            produceState(emptyList<AppPanels.Offer>()) {
                 value = withContext(Dispatchers.IO) { AppPanels.offers(context) }
             }
         val look = K.look
-        val page = if (Nav.onFeed) Layout.FEED_PAGE else Nav.page
+        val l = Store.layout
+        val page = with?.let { l.slotOf(it)?.page } ?: if (Nav.onFeed) Layout.FEED_PAGE else Nav.page
+        // On this page already, and where.
+        val here = l.panelWidgets.filterKeys { l.slotOf(it)?.page == page }.entries.associate { it.value to it.key }
+        DisposableEffect(Unit) { onDispose { Arrange.under(0f) } }
+        fun tap(key: String) {
+            val on = here[key]
+            if (on != null && key in Panels.BUTTONS) {
+                if (Nav.resizing == on) Nav.resizing = null
+                Store.update { it.removePanelWidget(on) }
+                return
+            }
+            val made = put(key, page, with)
+            if (key == Panels.DIAL) Nav.sheet = Sheet.DialEdit(made)
+            if (key == Panels.APPS) Nav.sheet = Sheet.BoxEdit(made)
+        }
         Sheets.Frame(
-            "Add to this page",
+            if (with == null) "Add to this page" else "Add to this box",
             { Sheets.Emblem(KueSettings.Icons.PLUS) },
-            "As many as you like. Hold one to size or move it.",
+            onBounds = { Arrange.under(it.top) },
+            tall = 0.5f,
         ) {
-            KueSettings.Quick(
-                listOf(
-                    KueSettings.Act(PhoneIcons.CALL, "Buttons") { Nav.sheet = Sheet.Buttons(false) },
-                    KueSettings.Act(PhoneIcons.CONTACT, "People") { Nav.sheet = Sheet.People(false) },
-                    KueSettings.Act(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },
-                    KueSettings.Act(KueSettings.Icons.WEB, "Website") { Nav.sheet = Sheet.AddWeb() },
-                ),
-                look,
-            )
-            // The dashboard holds several of these in one, with rows of apps; there is one of it.
-            if (page >= 0 && !Store.layout.hasCard())
-                KueSettings.Do(
-                    if (Dashboard.gone) "The dashboard, as it was" else "The dashboard",
-                    look,
-                    KueSettings.Icons.KUE,
-                ) {
+            val torch = remember { Functions.hasTorch(context) }
+            Small(Panels.READINGS, here) { tap(it) }
+            Small(
+                first() + (Functions.KEYS - first().toSet()).filter { torch || !Functions.isTorch(it) },
+                here,
+                more =
+                    listOf(
+                        Triple(PhoneIcons.CONTACT, "A person") { Nav.sheet = Sheet.People(false) },
+                    ),
+            ) {
+                tap(it)
+            }
+            for (k in listOf(Panels.TIME, Panels.WEATHER, Panels.DIARY, Panels.TOOLS, Panels.PLAYING)) Big(k) { tap(k) }
+            KueSettings.Do("Quick dial", look, PhoneIcons.CALL) { tap(Panels.DIAL) }
+            KueSettings.Do("Apps and folders", look, PhoneIcons.APPS) { tap(Panels.APPS) }
+            if (page >= 0 && !l.hasCard())
+                KueSettings.Do("Rows of apps that sort themselves", look, KueSettings.Icons.SORT) {
                     if (Dashboard.gone) Dashboard.putBack()
                     else {
-                        Nav.sheet = null
-                        Store.update { it.withCard(page) }
-                        landed(KueCard.ID, page, "The dashboard")
+                        Store.update { it.withRows(page, Store.grid) }
+                        landed(KueCard.ID, page, Panels.name(Panels.ROWS))
                     }
                 }
-            for (k in Panels.ALL.filter { it !in Panels.BUTTONS }) KueSettings.Do(
-                Panels.name(k),
-                look,
-                Panels.sign(k),
+            if (!Phone.statusBar) KueSettings.Do("Phone signs", look, KueSettings.Icons.WEB) { tap(Panels.STATUS) }
+            if (Phone.countdowns.isNotEmpty())
+                KueSettings.Do("Countdown", look, KueSettings.Icons.CALENDAR) { tap(Panels.COUNTDOWN) }
+            for (o in offers) Sheets.LinkRow(o.app + ": " + o.name, picture = { AppLogo(o.pkg) }) { tap(o.key) }
+            KueSettings.Go("Another app's widget", "", look, PhoneIcons.WIDGET) { Nav.sheet = Sheet.WidgetPicker }
+            KueSettings.Go("A website", "", look, KueSettings.Icons.WEB) { Nav.sheet = Sheet.AddWeb() }
+            // The circles on Phone and Messages need Android's yes, once.
+            val allowed = remember(Nav.resumes) { Dots.allowed(context) }
+            if (!allowed || !Phone.dots)
+                Sheets.LinkRow("Show missed calls and new messages on them", picture = { Home.Badge(1) }) {
+                    Phone.chooseDots(true)
+                    if (!allowed) Dots.ask(context)
+                }
+        }
+    }
+
+    /** The small ones, four to a line, each as it looks in a box, ticked when it is on the page. */
+    @Composable
+    private fun Small(
+        keys: List<String>,
+        here: Map<String, Int>,
+        more: List<Triple<String, String, () -> Unit>> = emptyList(),
+        onTap: (String) -> Unit,
+    ) {
+        Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (row in (keys.map { it to null } + more.map { it.second to it }).chunked(4)) Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val made = put(k, page)
-                // A new quick dial starts with its own tick list, so a page can be filled with its own people.
-                Nav.sheet =
-                    when (k) {
-                        Panels.DIAL -> Sheet.DialEdit(made)
-                        Panels.APPS -> Sheet.BoxEdit(made)
-                        else -> null
+                for ((k, other) in row) {
+                    val on = other == null && k in here
+                    val name = other?.second ?: Panels.name(k)
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(
+                            role = if (other == null) Role.Checkbox else Role.Button,
+                            onClickLabel = (if (on) "Take off " else "Add ") + name,
+                        ) {
+                            if (other != null) other.third() else onTap(k)
+                        },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(44.dp)) {
+                            if (other == null) Picture(k)
+                            else
+                                Box(
+                                    Modifier.matchParentSize()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(K.Raised.copy(alpha = 0.5f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    KueSettings.Icon(other.first, 26.dp, K.Accent)
+                                }
+                            if (on)
+                                Box(Modifier.matchParentSize().border(2.dp, K.Accent, RoundedCornerShape(12.dp)))
+                        }
+                        val under = Modifier.padding(top = 2.dp)
+                        Words(name, 12, if (on) K.Accent else K.Soft, centre = true, modifier = under)
                     }
-                if (k == Panels.HEALTH) Host.askSteps()
-            }
-            // The other Kue apps' panels.
-            val got = offers
-            if (got == null) Working("Asking your Kue apps")
-            else if (got.isNotEmpty()) {
-                KueSettings.GroupLabel("From your Kue apps", look, Modifier.padding(top = 8.dp))
-                for (o in got) Sheets.LinkRow(o.app + ": " + o.name, picture = { AppLogo(o.pkg) }) {
-                    put(o.key, page)
-                    Nav.sheet = null
                 }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 
+    /** Small one [key] as it looks in a box: just its picture where its name is under it anyway. */
     @Composable
-    fun Show(start: String? = null) {
-        val look = K.look
-        var open by remember(start) { mutableStateOf(start) }
-        Sheets.Frame("Dashboard panels", { Sheets.Emblem(PhoneIcons.WIDGET) }) {
-            val l = Store.layout
-            // Everything below is about a dashboard that isn't there.
-            if (!l.hasCard()) {
-                KueSettings.Note("The dashboard isn't on your home screen.", look)
-                if (Dashboard.gone)
-                    KueSettings.Do("Put it back as it was", look, PhoneIcons.UNDO) { Dashboard.putBack() }
-                else
-                    KueSettings.Do("Add it", look, KueSettings.Icons.PLUS) {
-                        Store.update { it.withCard(Nav.page) }
-                        Nav.sheet = null
-                        Nav.settings = false
-                    }
-            } else
-                KueSettings.Note(
-                    "Switch panels on and off, move them up and down, and tap one for more. On the dashboard, hold a panel to size it by hand: drag its handles, pinch it, or drag it up or down.",
-                    look,
+    private fun Picture(key: String) {
+        val style = PanelStyle(face = if (key == Panels.BATTERY) 3 else 0, word = Panels.reading(key) != null)
+        KueCard.Standalone(key, 76, Modifier, inBox = true, still = true, style = style)
+    }
+
+    /** One of the big ones, as it looks across a page. */
+    @Composable
+    private fun Big(key: String, onTap: () -> Unit) {
+        val bar = key == Panels.TOOLS
+        val tall = Panels.usualIn(key).h + if (bar) 0f else BOX_Y * 2
+        Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            Box(Modifier.fillMaxWidth().height(tall.dp)) {
+                KueCard.Standalone(key, 300, Modifier, still = true, style = PanelStyle(look = if (bar) 0 else 2))
+                // Over it, so a tap adds it and doesn't press what is in the picture.
+                Box(
+                    Modifier.matchParentSize().clip(RoundedCornerShape(16.dp)).clickable(
+                        role = Role.Button,
+                        onClickLabel = "Add " + Panels.name(key),
+                        onClick = onTap,
+                    )
                 )
-            val context = LocalContext.current
-            val offers by
-                produceState(emptyList<AppPanels.Offer>()) {
-                    value = withContext(Dispatchers.IO) { AppPanels.offers(context) }
-                }
-            // The ones showing, in their order, then the rest: KuePhone's own, then the other Kue apps'.
-            for (k in
-                l.panels + Panels.ALL.filter { it !in l.panels } + offers.map { it.key }.filter { it !in l.panels }) {
-                val on = k in l.panels
-                val i = l.panels.indexOf(k)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(
-                        Modifier.weight(1f)
-                            .heightIn(min = 52.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(
-                                role = Role.Button,
-                                onClickLabel = if (open == k) "Close" else "Size and settings",
-                            ) {
-                                open = if (open == k) null else k
-                            }
-                            .padding(vertical = 6.dp)
-                    ) {
-                        Words(Panels.name(k), 15, if (on) K.Ink else K.Soft, bold = on)
-                        Words(if (on) describe(l.look(k)) else "Off", 12, K.Soft)
-                    }
-                    if (on) {
-                        IconButton(PhoneIcons.UP, "Move " + Panels.name(k) + " up", modifier = Modifier.width(40.dp)) {
-                            if (i > 0) Store.update { it.movePanel(k, -1) }
-                        }
-                        IconButton(
-                            PhoneIcons.DOWN,
-                            "Move " + Panels.name(k) + " down",
-                            modifier = Modifier.width(40.dp),
-                        ) {
-                            if (i < l.panels.lastIndex) Store.update { it.movePanel(k, 1) }
-                        }
-                    }
-                    Box(
-                        Modifier.heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Switch, onClickLabel = Panels.name(k)) {
-                                Store.update { l ->
-                                    val next = l.withPanel(k, !on)
-                                    // The first one on again brings the dashboard back with it.
-                                    if (!on && l.panels.isEmpty() && l.widgets.none { it.widgetId == KueCard.ID })
-                                        next.withCard(Nav.page)
-                                    else next
-                                }
-                                if (!on && k == Panels.HEALTH) Host.askSteps()
-                            }
-                            .padding(start = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KueSettings.Switch(on, look)
-                    }
-                }
-                KueMotion.Fold(open == k) { Options(k, look) }
             }
-            Button("Back to the standard dashboard") {
-                Store.update { it.standardPanels() }
-                open = null
-                Ui.say("Panels back as they started")
+            Words(Panels.name(key), 12, K.Soft, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
+        }
+    }
+
+    /** The rows of apps: how many, what is in them first, and their order. */
+    @Composable
+    fun Rows() {
+        val look = K.look
+        if (!Store.layout.hasCard()) {
+            LaunchedEffect(Unit) { Nav.sheet = null }
+            return
+        }
+        DisposableEffect(Unit) { onDispose { Arrange.under(0f) } }
+        Sheets.Frame("Rows of apps", { Sheets.Emblem(PhoneIcons.APPS) }, onBounds = { Arrange.under(it.top) }) {
+            KueSettings.Stepper("Rows", Phone.cardAppRows, 1, 2, look) { n ->
+                Phone.chooseCardAppRows(n)
+                Store.update { it.withHeight(KueCard.ID, Panels.startHeight(Panels.ROWS), Store.grid) }
             }
+            KueSettings.Choices("Their order", CardRows.NAMES, Phone.cardOrder, look) { Phone.chooseCardOrder(it) }
+            KueSettings.Toggle("Most used folder first", "", Phone.mostUsedFolder, look) {
+                Phone.chooseMostUsedFolder(it)
+            }
+            if (Phone.cardAppRows > 1 && Phone.cardOrder != CardRows.OWN)
+                KueSettings.Toggle("Folders above, apps below", "", Phone.cardFoldersAbove, look) {
+                    Phone.chooseCardFoldersAbove(it)
+                }
         }
     }
 
@@ -226,93 +247,5 @@ object PanelsSheet {
                 modifier = Modifier.size(24.dp),
             )
         else KueSettings.Icon(KueSettings.Icons.KUE, 22.dp, K.Accent)
-    }
-
-    /** A panel's look in a few words: "Half width · 120 high · fills spare room · size 115% · same box as above". */
-    private fun describe(p: PanelLook): String =
-        listOfNotNull(
-                if (p.part > 0) (p.part / 10).toString() + "% of its line"
-                else Panels.WIDTH_NAMES[p.width - 1] + " width",
-                if (p.height > 0) p.height.toString() + " high" else null,
-                if (p.grow) "fills spare room" else null,
-                if (p.size != 1f) "size " + Math.round(p.size * 100) + "%" else null,
-                if (p.joined) "same box as above" else null,
-            )
-            .joinToString(" · ")
-
-    /** One panel opened: its width, height, size and box, then its own settings. */
-    @Composable
-    private fun Options(k: String, look: KueSettings.Look) {
-        val p = Store.layout.look(k)
-        Column(
-            Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Words(Panels.about(k), 13, K.Soft)
-            if (k != Panels.TOOLS) {
-                KueSettings.Choices("Width", Panels.WIDTH_NAMES, p.width - 1, look) { c ->
-                    Store.update { l ->
-                        l.lineOf(k)
-                            .fold(l) { m, o -> m.withLook(o) { x -> x.copy(part = 0) } }
-                            .withLook(k) { x -> x.copy(width = c + 1) }
-                    }
-                }
-                if (p.height > 0)
-                    Button("Height back to as tall as it needs") {
-                        Store.update { l -> l.lineOf(k).fold(l) { m, o -> m.withLook(o) { x -> x.copy(height = 0) } } }
-                    }
-                KueSettings.Toggle(
-                    "Fill spare room",
-                    "Takes the height left over when the dashboard runs its page with apps in it.",
-                    p.grow,
-                    look,
-                ) { v ->
-                    Store.update { it.withLook(k) { x -> x.copy(grow = v) } }
-                }
-                KueSettings.Toggle(
-                    "Same box as the one above",
-                    "Drawn in one box with the panel above it, a line between.",
-                    p.joined,
-                    look,
-                ) { v ->
-                    Store.update { it.withLook(k) { x -> x.copy(joined = v) } }
-                }
-            }
-            KueSettings.Choices("Size", Panels.SIZE_NAMES, Panels.nearest(p.size), look) { c ->
-                Store.update { it.withLook(k) { x -> x.copy(size = Panels.SIZES[c]) } }
-            }
-            when (k) {
-                Panels.WEATHER ->
-                    Button("Weather places", icon = KueSettings.Icons.WEB) { Nav.sheet = Sheet.WeatherPlace }
-                Panels.TOOLS ->
-                    KueSettings.Choices(
-                        "Show as",
-                        listOf("Three buttons", "Search bar"),
-                        if (Phone.searchBar) 1 else 0,
-                        look,
-                    ) {
-                        Phone.chooseSearchBar(it == 1)
-                    }
-                Panels.DIARY -> {
-                    KueSettings.Choices("Show as", listOf("Week", "List"), if (Phone.diaryList) 1 else 0, look) {
-                        Phone.chooseDiaryList(it == 1)
-                    }
-                    Button("Calendars on the dashboard", icon = KueSettings.Icons.CALENDAR) {
-                        Nav.sheet = Sheet.CardCalendars
-                    }
-                }
-                Panels.HEALTH -> {
-                    Words("Readings shown (four fit)", 13, K.Soft)
-                    for (h in Health.ALL) KueSettings.Toggle(h.name, "", h.key in Phone.cardHealth, look) { on ->
-                        Phone.chooseHealth(h.key, on)
-                        if (on) Host.askSteps()
-                    }
-                }
-                Panels.DIAL ->
-                    Button("Choose who is on quick dial", icon = KueSettings.Icons.EDIT) {
-                        Nav.sheet = Sheet.DialEdit(0)
-                    }
-            }
-        }
     }
 }

@@ -67,23 +67,6 @@ class PanelsTest {
         assertEquals(Panels.MAX_SIZE, PanelLook.fromJson(JSONObject().put("s", 9.0), Panels.TIME).size)
     }
 
-    @Test
-    fun switchingAndMoving() {
-        val l = Layout().withPanel(Panels.WEATHER, false)
-        assertEquals(listOf(Panels.TIME, Panels.HEALTH, Panels.DIARY, Panels.TOOLS), l.panels)
-        // Back on: before the first that starts after it.
-        assertEquals(Panels.START, l.withPanel(Panels.WEATHER, true).panels)
-        assertEquals(Panels.START + Panels.DIAL, Layout().withPanel(Panels.DIAL, true).panels)
-        // Search, Camera and Settings on their own: off to start, after the bar when switched on, kept when saved.
-        val three = Layout().withPanel(Panels.CAMERA, true).withPanel(Panels.SEARCH, true)
-        assertEquals(Panels.START + listOf(Panels.SEARCH, Panels.CAMERA), three.panels)
-        assertEquals(three.panels, Layout.fromJson(three.toJson())!!.panels)
-        val m = Layout().movePanel(Panels.DIARY, -1)
-        assertEquals(listOf(Panels.WEATHER, Panels.TIME, Panels.DIARY, Panels.HEALTH, Panels.TOOLS), m.panels)
-        assertEquals(m, m.movePanel(Panels.WEATHER, -1).movePanel(Panels.WEATHER, 1).movePanel(Panels.WEATHER, -1))
-        assertEquals(Layout(), m.withLook(Panels.TIME) { it.copy(size = 0.85f) }.standardPanels())
-    }
-
     /** Two halves share a line; a half beside a full one doesn't; the bar never joins or is joined. */
     @Test
     fun boxesAndLines() {
@@ -136,36 +119,12 @@ class PanelsTest {
         val l = Layout().addPanelWidget(Panels.TIME, 0).addPanelWidget(Panels.TIME, 2).addPanelWidget(Panels.WEATHER, 3)
         assertEquals(listOf(-1001, -1002, -1003), l.widgets.map { it.widgetId })
         assertEquals(listOf(0, 2, 3), l.widgets.map { it.page })
-        assertTrue(l.widgets.all { isPanelWidget(it.widgetId) } && !isPanelWidget(KueCard.ID))
+        assertTrue(l.widgets.all { isPanelWidget(it.widgetId) } && isPanelWidget(KueCard.ID) && !isPanelWidget(7))
         val back = Layout.fromJson(l.toJson())!!
         assertEquals(l.panelWidgets, back.panelWidgets)
         val off = back.removePanelWidget(-1002)
         assertEquals(setOf(-1001, -1003), off.panelWidgets.keys)
         assertEquals(-1004, off.addPanelWidget(Panels.DIAL, 1).widgets.last().widgetId)
-    }
-
-    /**
-     * A dashboard with one panel becomes that panel, in the same place; one of several goes on its own and the rest
-     * stay.
-     */
-    @Test
-    fun panelTakenOutOfTheDashboard() {
-        val card = WidgetSlot(KueCard.ID, 188, 100, 1, 2, 0)
-        val one = Layout(widgets = listOf(card), pageCount = 2, panels = listOf(Panels.TIME)).freePanel(Panels.TIME)
-        assertEquals(listOf(card.copy(widgetId = -1001)), one.widgets)
-        assertEquals(Panels.TIME, one.panelWidgets[-1001])
-        val two =
-            Layout(
-                    widgets = listOf(card),
-                    pageCount = 2,
-                    panels = listOf(Panels.TIME, Panels.DIAL),
-                    dial = listOf(5L, 6L),
-                )
-                .freePanel(Panels.DIAL)
-        assertEquals(listOf(Panels.TIME), two.panels)
-        assertEquals(listOf(KueCard.ID, -1001), two.widgets.map { it.widgetId })
-        assertEquals(listOf(5L, 6L), two.dialFor(-1001))
-        assertEquals(two, two.freePanel(Panels.WEATHER))
     }
 
     /** Small buttons go side by side in free places, keep their dress when saved, and lose it when taken off. */
@@ -185,55 +144,6 @@ class PanelsTest {
         assertEquals(PanelStyle(2, 3, 1, false, 1), back.styleFor(id))
         assertEquals(20, back.widgets.first { it.widgetId == id }.widthPct)
         assertEquals(PanelStyle(), back.takeOff(id).styleFor(id))
-        val bar = Layout().addPanelWidget(Panels.TOOLS, 0).normalize(g)
-        val three = bar.splitTools(-1001, g).normalize(g)
-        assertEquals(
-            listOf(Panels.SEARCH, Panels.CAMERA, Panels.SETTINGS),
-            three.widgets.map { three.panelWidgets[it.widgetId] },
-        )
-        assertEquals(listOf(0, 1, 3), three.widgets.map { it.col })
-        assertEquals(1, three.pageCount)
-    }
-
-    /** The dashboard with apps, split: each panel where it was, the apps at the foot, all on the one page. */
-    @Test
-    fun dashboardSplitUp() {
-        val g = GridSize(rows = 8, cols = 5, rowDp = 78f)
-        Phone.chooseCardApps(true)
-        try {
-            val l = Layout(widgets = listOf(WidgetSlot(KueCard.ID, 622, 100, 0, 0, 0)), pageCount = 3).normalize(g)
-            assertEquals(0..7, l.cardRoom(g))
-            val s = l.splitDashboard(g).normalize(g)
-            val by = s.widgets.associateBy { s.panelWidgets[it.widgetId] ?: "apps" }
-            assertEquals(setOf(Panels.WEATHER, Panels.TIME, Panels.HEALTH, Panels.DIARY, Panels.TOOLS, "apps"), by.keys)
-            assertEquals(3, s.pageCount)
-            assertTrue(s.widgets.all { it.page == 0 })
-            assertEquals(by.getValue(Panels.TIME).row, by.getValue(Panels.HEALTH).row)
-            assertEquals(0, by.getValue(Panels.TIME).col)
-            assertEquals(5, by.getValue(Panels.TIME).span(g).second + by.getValue(Panels.HEALTH).span(g).second)
-            assertEquals(
-                listOf(Panels.WEATHER, Panels.TIME, Panels.DIARY, Panels.TOOLS, "apps"),
-                listOf(Panels.WEATHER, Panels.TIME, Panels.DIARY, Panels.TOOLS, "apps").sortedBy {
-                    by.getValue(it).row
-                },
-            )
-            assertEquals(by.getValue("apps").row..7, s.cardRoom(g))
-            assertEquals(s, Layout.fromJson(s.toJson()))
-            // One taken out: above the rest of the dashboard, on the same page.
-            val one = l.freePanel(Panels.HEALTH, g).normalize(g)
-            assertEquals(3, one.pageCount)
-            val h = one.widgets.first { one.panelWidgets[it.widgetId] == Panels.HEALTH }
-            assertEquals(0 to 0, h.page to h.row)
-            assertEquals(h.span(g).first..7, one.cardRoom(g))
-            assertEquals(listOf(Panels.WEATHER, Panels.TIME, Panels.DIARY, Panels.TOOLS), one.panels)
-        } finally {
-            Phone.chooseCardApps(false)
-        }
-        // Without apps the dashboard goes; no room for a row each, nothing changes.
-        val plain = Layout(widgets = listOf(WidgetSlot(KueCard.ID, 300, 100, 0, 0, 0))).normalize(g)
-        assertTrue(plain.splitDashboard(g).widgets.none { it.widgetId == KueCard.ID })
-        val tight = GridSize(rows = 3, cols = 5, rowDp = 200f)
-        assertEquals(plain, plain.splitDashboard(tight))
     }
 
     /** Dragged on to a page of other apps' widgets: they stay put, and it takes the nearest place it fits, or none. */
@@ -247,8 +157,8 @@ class PanelsTest {
                 .addPanelWidget(Panels.TOOLS, 0)
                 .normalize(g)
         assertEquals(6, l.widgets.last().row)
-        val (out, id) = l.pullOut(Panels.CAMERA, -1001, g)
-        assertEquals(Panels.CAMERA, out.panelWidgets[id])
+        val out = l.addPanelWidget(Panels.CAMERA, 1)
+        val id = out.panelWidgets.keys.min()
         // Let go over the forecast: the nearest free row, one place wide, nothing else moved.
         val land = out.landing(id, Spot(0, 4, 2), 2, 1, g)!!
         val after = out.place(id, land, g)
@@ -556,47 +466,6 @@ class PanelsTest {
         assertEquals(listOf(-1002, -1003, -1001, -1004, -1005, -1006), o.dock().map { it.first })
         assertEquals(wide, o.dock()[2].second)
         assertEquals(-1002, l.orderDock(-1002, null).dock().last().first)
-    }
-
-    /** The dashboard's spare height goes to its lines, the time and health first, and a height set by hand is kept. */
-    @Test
-    fun spareHeightIsShared() {
-        assertEquals(listOf(100, 40), shareSpare(140, listOf(100, 40), listOf(false, false), listOf(true, false)))
-        assertEquals(listOf(130, 40), shareSpare(170, listOf(100, 40), listOf(false, false), listOf(true, false)))
-        val much = shareSpare(300, listOf(100, 40), listOf(false, false), listOf(true, false))
-        assertEquals(300, much.sum())
-        assertTrue(much[0] > 150 && much[1] > 40)
-        assertEquals(listOf(120, 80), shareSpare(200, listOf(120, 40), listOf(true, false), listOf(true, false)))
-        assertEquals(200, shareSpare(200, listOf(100, 40), listOf(true, true), listOf(true, false)).sum())
-        assertEquals(listOf(100, 40), shareSpare(90, listOf(100, 40), listOf(false, false), listOf(true, false)))
-    }
-
-    /**
-     * The divider between two panels moves freely, stays on one line, and is kept; panels on a line can change places.
-     */
-    @Test
-    fun theDividerBetweenPanels() {
-        assertEquals(listOf(620, 380), moveDivider(listOf(500, 500), 0, 120))
-        assertEquals(listOf(660, 340), moveDivider(listOf(500, 500), 0, 400))
-        assertEquals(listOf(340, 660), moveDivider(listOf(500, 500), 0, -900))
-        assertEquals(listOf(330, 440, 230), moveDivider(listOf(330, 330, 340), 1, 110))
-        assertEquals(listOf(500, 500), moveDivider(listOf(500, 500), 1, 90))
-        val l = Layout(panels = listOf(Panels.WEATHER, Panels.TIME, Panels.HEALTH, Panels.DIARY))
-        assertEquals(listOf(Panels.TIME, Panels.HEALTH), l.lineOf(Panels.HEALTH))
-        assertEquals(listOf(500, 500), l.sharesOf(l.lineOf(Panels.TIME)))
-        val m = l.withLook(Panels.TIME) { it.copy(part = 640) }.withLook(Panels.HEALTH) { it.copy(part = 360) }
-        assertEquals(listOf(Panels.TIME, Panels.HEALTH), m.lineOf(Panels.TIME))
-        assertEquals(listOf(640, 360), Layout.fromJson(m.toJson())!!.sharesOf(m.lineOf(Panels.TIME)))
-        val s = m.swapOnLine(Panels.TIME, 1)
-        assertEquals(listOf(Panels.WEATHER, Panels.HEALTH, Panels.TIME, Panels.DIARY), s.panels)
-        assertEquals(listOf(Panels.HEALTH, Panels.TIME), s.lineOf(Panels.TIME))
-        assertEquals(listOf(360, 640), s.sharesOf(s.lineOf(Panels.TIME)))
-        // The weather still has its box to itself, and the diary is still under them.
-        assertEquals(
-            listOf(listOf(Panels.WEATHER), listOf(Panels.HEALTH, Panels.TIME, Panels.DIARY)),
-            Panels.boxes(s.panels) { s.look(it) }.map { it.keys },
-        )
-        assertEquals(m, s.swapOnLine(Panels.TIME, -1))
     }
 
     /** A photo dragged along quick dial: the others make way, and nobody is lost. */

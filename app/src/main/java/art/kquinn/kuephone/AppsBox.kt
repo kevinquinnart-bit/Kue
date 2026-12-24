@@ -132,6 +132,7 @@ object AppsBox {
                             Column(
                                 Modifier.width(cellW)
                                     .clip(RoundedCornerShape(12.dp))
+                                    .ownHold()
                                     .combinedClickable(
                                         onClickLabel = "Open $label",
                                         onLongClick = {

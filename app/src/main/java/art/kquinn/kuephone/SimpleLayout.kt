@@ -136,13 +136,13 @@ object SimpleLayout {
                         when {
                             w.page != 0 -> w
                             at >= 0 ->
-                                w.copy(
-                                    heightDp = TOP_DP,
-                                    widthPct = if (at == 0) 50 else 25,
-                                    row = 0,
-                                    col = if (at == 0) 0 else cols * (at + 1) / 4,
-                                    down = 0,
-                                )
+                                w.onRows()
+                                    .copy(
+                                        heightDp = TOP_DP,
+                                        widthPct = if (at == 0) 50 else 25,
+                                        row = 0,
+                                        col = if (at == 0) 0 else cols * (at + 1) / 4,
+                                    )
                             else -> w.copy(row = -1, col = -1)
                         }
                     }

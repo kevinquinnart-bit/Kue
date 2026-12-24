@@ -62,13 +62,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /**
- * Sizing a widget or panel by hand. Held and let go, it gets one frame. Any edge or corner is pulled; two fingers
- * anywhere on the screen pinch it, wider and taller each by its own spread; one finger in the middle carries it, to
- * another page too. A tap away finishes. The whole screen takes the touches meanwhile, so the pages, icons and page
- * overview never get them. In dp throughout.
+ * Sizing by hand, the same for everything: a box, something in one, or another app's widget. Held and let go, it gets
+ * one frame. Any edge or corner is pulled; two fingers anywhere on the screen pinch it, wider and taller each by its
+ * own spread; one finger in the middle carries it, into a box, out of one or to another page. In a box, the line
+ * between two things moves for just those two, and its foot makes the box taller. The page makes way as it is pulled,
+ * so what is seen is what it will be. A tap on something else picks that; one on nothing finishes. In dp throughout.
  */
 object Sizing {
-    /** The frame's top left from where the widget sits, and its size, while it is being changed. */
+    /** The frame's top left from where the box sits, and its size, while it is being changed. */
     var left by mutableFloatStateOf(0f)
         private set
 
@@ -81,7 +82,14 @@ object Sizing {
     var height by mutableFloatStateOf(0f)
         private set
 
-    /** The widget being carried by its middle, to anywhere on this page or, by the screen's edge, another. */
+    /** What is in the box being changed, as it is now; null when it is one thing alone. */
+    private var tiles by mutableStateOf<Tiles?>(null)
+
+    /** The home screen as it would be if this were let go now, for the others on the page to show; null: as it is. */
+    var shown by mutableStateOf<Layout?>(null)
+        private set
+
+    /** What is being carried by its middle, to anywhere on this page or, by the screen's edge, another. */
     private var carrying by mutableStateOf<Int?>(null)
 
     private var slot: WidgetSlot? = null
@@ -93,6 +101,12 @@ object Sizing {
     private var room = 0f
     /** How far from the top of its first row it sits, in dp: down in its rows, or (below 0) up into the room above. */
     private var sits = 0f
+
+    /** Whether box [id] is being sized, or something in it is. */
+    fun on(id: Int): Boolean = Nav.resizing?.let { it == id || Store.layout.boxOf(it) == id } == true
+
+    /** What is in box [id] while it is being sized; null when it isn't. */
+    fun tilesOf(id: Int): Tiles? = tiles?.takeIf { slot?.widgetId == id && on(id) }
 
     /** Starts from how [s] is now; [room] is the whole width it could have. */
     fun begin(s: WidgetSlot, onGrid: Boolean, room: Float, sits: Float = 0f) {
@@ -112,6 +126,7 @@ object Sizing {
         top = 0f
         width = room * s.widthPct / 100f
         height = s.heightDp.toFloat()
+        tiles = Store.layout.inside[s.widgetId]
     }
 
     private fun colDp(): Float = room / (Store.grid?.cols ?: 1).coerceAtLeast(1)
@@ -149,12 +164,25 @@ object Sizing {
     internal var restMs = 3_500L
     private const val MIN_H = Layout.WIDGET_MIN_DP.toFloat()
 
-    private fun small(): Boolean = slot?.let { Store.layout.panelWidgets[it.widgetId] in Panels.BUTTONS } == true
+    private fun small(): Boolean = slot?.let { Store.layout.small(it.widgetId) } == true
 
-    /** A button can be one place wide; anything else a quarter of the page. */
-    private fun minW(): Float = if (small()) minOf(colDp(), room * 0.25f) else room * 0.25f
+    /** The room in the box, and the least each thing in it can have. */
+    private fun inside(): Room =
+        slot?.let { insideOf(it.copy(widthPct = 100, heightDp = height.roundToInt()), width) } ?: Room(width, height)
+
+    private val least: (Int) -> Room = { Panels.leastIn(Store.layout.panelWidgets[it]) }
+
+    /** A button can be one place wide; anything else as narrow as what is in it can be, but no less than a quarter. */
+    private fun minW(): Float =
+        if (small()) minOf(colDp(), room * 0.25f)
+        else maxOf(room * 0.25f, slot?.let { Store.layout.leastWide(it.widgetId) } ?: 0f)
 
     private fun minPct(): Int = if (small()) 5 else Layout.WIDGET_MIN_PCT
+
+    /** A box is as tall as what is in it needs at least, and the rows of apps as tall as their icons and names do. */
+    private fun minH(): Float =
+        slot?.takeIf { tiles != null || it.widgetId == KueCard.ID }?.let { Store.layout.leastBox(it.widgetId).toFloat() }
+            ?: MIN_H
 
     /** The bar of Search, Camera and Settings is a bar however it is pulled. */
     private fun maxH(): Float =
@@ -187,7 +215,7 @@ object Sizing {
 
     private fun pullTop(d: Float) {
         val b = top + height
-        top = (top + d).coerceIn(minOf(maxOf(limits().top, b - maxH()), b - MIN_H), b - MIN_H)
+        top = (top + d).coerceIn(minOf(maxOf(limits().top, b - maxH()), b - minH()), b - minH())
         height = b - top
     }
 
@@ -199,7 +227,7 @@ object Sizing {
     }
 
     private fun pullBottom(d: Float) {
-        height = (height + d).coerceIn(MIN_H, maxOf(MIN_H, minOf(maxH(), limits().bottom - top)))
+        height = (height + d).coerceIn(minH(), maxOf(minH(), minOf(maxH(), limits().bottom - top)))
     }
 
     /** Bigger or smaller by [dx] and [dy]: to the right and down, and what won't go there, to the left and up. */
@@ -212,6 +240,85 @@ object Sizing {
         if (onGrid) (dy - (height - h)).let { if (it > 0f) pullTop(-it) }
     }
 
+    // Something in a box with others
+
+    /** Its box as the finger went down, and how far it has been pulled since: by which side across, and up or down. */
+    private var from: Tiles? = null
+    private var fromHeight = 0f
+    private var fromInside = Room(0f, 0f)
+    private var acrossBy: Side? = null
+    private var downBy: Side? = null
+    private var pulledX = 0f
+    private var pulledY = 0f
+
+    /** A new touch on something in a box, by the sides given. */
+    private fun grip(across: Side?, down: Side?) {
+        from = tiles
+        fromHeight = height
+        fromInside = inside()
+        acrossBy = across
+        downBy = down
+        pulledX = 0f
+        pulledY = 0f
+    }
+
+    /**
+     * [id] pulled on by [dx] and [dy]. The line at each side pulled moves, and only the two beside it change; what is
+     * under it can give no more, and the box gets taller. At the box's own edge, the box is what is pulled, and all it
+     * gains is [id]'s.
+     */
+    private fun pullTile(id: Int, dx: Float, dy: Float) {
+        val start = from ?: return
+        var t = start
+        pulledX += dx
+        pulledY += dy
+        acrossBy?.let { side ->
+            val line = start.lineBy(id, side)
+            if (line != null) t = t.lineMoved(id, line.first, line.second, pulledX, fromInside, least).first
+            else if (side == Side.LEFT) widen(pullLeft(dx)) else widen(pullRight(dx))
+        }
+        downBy?.let { side ->
+            val line = start.lineBy(id, side)
+            if (line != null) {
+                val (made, over) = t.lineMoved(id, line.first, line.second, pulledY, fromInside, least)
+                t = made
+                if (side == Side.UNDER) pullBottom(fromHeight + maxOf(0f, over) - height)
+            } else {
+                // Back no further than what is in line with it can go.
+                val least = -start.spare(id, fromInside.h, false, least)
+                if (side == Side.UNDER) pullBottom(fromHeight + maxOf(pulledY, least) - height)
+                else pullTop(-(fromHeight + maxOf(-pulledY, least) - height))
+            }
+            t = t.grown(id, height - fromHeight, fromInside.h, false)
+        }
+        tiles = t
+    }
+
+    /** The nearest whole columns to where it is: the first, and how many. The side that isn't pulled stays put. */
+    private fun columns(s: WidgetSlot, g: GridSize): Pair<Int, Int> {
+        val cols = (width / colDp()).roundToInt().coerceIn(1, g.cols)
+        val right = (s.col + (left + width) / colDp()).roundToInt()
+        return (if (left < 0f || left > 0f) right - cols else s.col).coerceIn(0, g.cols - cols) to cols
+    }
+
+    /**
+     * The home screen with the box as it is now, at the nearest whole columns, and the others on its page making way;
+     * null when it isn't one of KuePhone's on a page.
+     */
+    private fun made(): Layout? {
+        val s = slot ?: return null
+        val g = Store.grid
+        if (!onGrid || g == null || !isPanelWidget(s.widgetId)) return null
+        val (col, cols) = columns(s, g)
+        val y = s.row * g.rowDp + sits + top
+        // Pulled to within a hair of the foot of the page, it goes to it.
+        val foot = g.end(s.page) * g.rowDp
+        val tall = if (foot - (y + height) < 14f) foot - y else height
+        val l = tiles?.let { t -> Store.layout.copy(inside = Store.layout.inside + (s.widgetId to t)) } ?: Store.layout
+        return l.fitPanel(s.widgetId, s.page, y, tall, col, cols, g, s.row * g.rowDp + sits, sized = true)
+            ?.filled(s.page, g, s.widgetId)
+    }
+
     /** Kept, at the nearest whole columns (and row, for where it starts). */
     private fun save() {
         if (widened) {
@@ -220,107 +327,52 @@ object Sizing {
         }
         val s = slot ?: return
         val g = Store.grid
-        val h = (height / 4f).roundToInt() * 4
-        // A Kue panel keeps the size it is pulled to, and the other panels on the page make way.
-        if (onGrid && g != null && isPanelWidget(s.widgetId)) {
-            val cols = (width / colDp()).roundToInt().coerceIn(1, g.cols)
-            val col = (s.col + (left / colDp()).roundToInt()).coerceIn(0, g.cols - cols)
-            val y = s.row * g.rowDp + sits + top
-            // Pulled to within a hair of the foot of the page, it goes to it.
-            val foot = g.end(s.page) * g.rowDp
-            val tall = if (foot - (y + height) < 14f) foot - y else height
-            Store.layout
-                .fitPanel(s.widgetId, s.page, y, tall, col, cols, g, s.row * g.rowDp + sits, sized = true)
-                ?.let { made ->
-                    Store.update { made }
-                    val now = Store.layout.widgets.firstOrNull { it.widgetId == s.widgetId } ?: return
-                    begin(now, onGrid, room, Store.layout.drawnOn(now.page, g)[now.widgetId]?.sits ?: 0f)
-                    return
-                }
+        val fits = made()
+        shown = null
+        if (fits != null && g != null) {
+            Store.update { fits }
+            val now = Store.layout.widgets.firstOrNull { it.widgetId == s.widgetId } ?: return
+            begin(now, onGrid, room, Store.layout.drawnOn(now.page, g)[now.widgetId]?.sits ?: 0f)
+            return
         }
+        val h = (height / 4f).roundToInt() * 4
         val next =
             if (onGrid && g != null) {
-                val cols = (width / colDp()).roundToInt().coerceIn(1, g.cols)
-                val pct = (100f * cols / g.cols).roundToInt()
-                // A Kue panel goes just where its top is; anything else to the nearest row.
-                val still = abs(top) < 0.5f && s.down == 0
-                var row =
-                    if (still) s.row
-                    else
-                        (s.row + (top / rowDp()).roundToInt()).coerceIn(
-                            g.top(s.page),
-                            maxOf(g.top(s.page), g.end(s.page) - 1),
-                        )
-                var down = 0
-                if (!still && isPanelWidget(s.widgetId) && !Store.layout.cardFills(s.page)) {
-                    val y = s.row * g.rowDp + sits + top
-                    val col = (s.col + (left / colDp()).roundToInt()).coerceIn(0, g.cols - cols)
-                    val others =
-                        Store.layout
-                            .copy(widgets = Store.layout.widgets.filter { it.widgetId != s.widgetId })
-                            .occupancy(g)
-                    for ((r, d) in
-                        listOf(
-                            g.settle(y, h.toFloat(), s.page),
-                            g.settle(y, h.toFloat(), s.page, true),
-                            row + 1 to 0,
-                        )) {
-                        if (
-                            others.areaFree(
-                                s.page,
-                                r,
-                                col,
-                                s.copy(heightDp = h, down = d).spanOn(g, s.page).first,
-                                cols,
-                            )
-                        ) {
-                            row = r
-                            down = d
-                            break
-                        }
-                    }
-                }
-                s.copy(
-                    row = row,
-                    down = down,
-                    col = (s.col + (left / colDp()).roundToInt()).coerceIn(0, g.cols - cols),
-                    heightDp = h.coerceIn(Layout.WIDGET_MIN_DP, Layout.WIDGET_MAX_DP),
-                    widthPct = pct.coerceIn(minPct(), 100),
-                )
+                val (col, cols) = columns(s, g)
+                s.onRows()
+                    .copy(
+                        row =
+                            (s.row + (top / rowDp()).roundToInt()).coerceIn(
+                                g.top(s.page),
+                                maxOf(g.top(s.page), g.end(s.page) - 1),
+                            ),
+                        col = col,
+                        heightDp = h.coerceIn(Layout.WIDGET_MIN_DP, Layout.WIDGET_MAX_DP),
+                        widthPct = (100f * cols / g.cols).roundToInt().coerceIn(minPct(), 100),
+                    )
             } else
                 s.copy(
                     heightDp = h.coerceIn(Layout.WIDGET_MIN_DP, Layout.WIDGET_MAX_DP),
                     widthPct = ((width / room * 20f).roundToInt() * 5).coerceIn(minPct(), 100),
                 )
         Store.update { l ->
-            val sized =
-                l.copy(widgets = l.widgets.map { if (it.widgetId == s.widgetId) next else it }).let {
-                    if (next.page == Layout.DOCK_PAGE) it.shareDock(s.widgetId).levelDock(s.widgetId) else it
-                }
-            val card =
-                sized.widgets.firstOrNull {
-                    it.widgetId == KueCard.ID && it.page == next.page && it.widgetId != next.widgetId
-                }
-            if (card == null || g == null || !onGrid || !Phone.cardApps) sized
-            else {
-                val free = sized.cardRoom(g)
-                // As much as the dashboard can spare; any more and the panel stops at it.
-                if (free.last - free.first + 1 < sized.leastCardRows(g)) sized
-                else
-                    sized.copy(
-                        widgets =
-                            sized.widgets.map {
-                                if (it.widgetId == KueCard.ID)
-                                    it.copy(
-                                        row = free.first,
-                                        heightDp = ((free.last - free.first + 1) * g.rowDp).toInt() - 2,
-                                    )
-                                else it
-                            }
-                    )
-            }
+            l.copy(
+                    widgets = l.widgets.map { if (it.widgetId == s.widgetId) next else it },
+                    inside = tiles?.let { l.inside + (s.widgetId to it) } ?: l.inside,
+                )
+                .let { if (next.page == Layout.DOCK_PAGE) it.shareDock(s.widgetId).levelDock(s.widgetId) else it }
         }
         Store.layout.widgets.firstOrNull { it.widgetId == s.widgetId }?.let { begin(it, onGrid, room, sits) }
+    }
+
+    /** What is under the finger at [p]: the smallest of them there, of those on the screen. */
+    private fun under(p: Offset): Int? {
+        val page = if (Nav.onFeed) Layout.FEED_PAGE else Nav.page
+        return Drags.widgetCells.entries
+            .filter { (_, v) -> (v.first == page || v.first == Layout.DOCK_PAGE) && v.second.contains(p) }
+            .minByOrNull { (_, v) -> v.second.width * v.second.height }
+            ?.key
+            ?.takeIf { Store.layout.slotOf(it) != null }
     }
 
     /** Let go of after a change: it stays as it is, and the frame goes by itself unless it is touched again. */
@@ -331,6 +383,7 @@ object Sizing {
     @Composable
     fun Layer() {
         val id = Nav.resizing ?: carrying ?: return
+        val box = Store.layout.boxOf(id)
         if (Nav.sheet != null || Nav.settings || Nav.drawer) return
         LaunchedEffect(id) {
             rests = 0
@@ -374,6 +427,11 @@ object Sizing {
                     var moved = false
                     var far = Offset.Zero
                     var carried = false
+                    if (box != null)
+                        grip(
+                            if (l) Side.LEFT else if (r) Side.RIGHT else null,
+                            if (t) Side.OVER else if (f) Side.UNDER else null,
+                        )
                     try {
                         while (true) {
                             val ev = awaitPointerEvent()
@@ -383,11 +441,21 @@ object Sizing {
                                     ev.changes.forEach { it.consume() }
                                     continue
                                 }
+                                if (!pinched && box != null) {
+                                    // Wider by whichever line there is beside it, taller by its foot.
+                                    val by =
+                                        listOf(Side.RIGHT, Side.LEFT).firstOrNull { tiles?.lineBy(id, it) != null }
+                                    grip(by, Side.UNDER)
+                                }
                                 pinched = true
                                 val (one, two) = pressed
                                 val now = one.position - two.position
                                 val was = one.previousPosition - two.previousPosition
-                                pinch((abs(now.x) - abs(was.x)) / density, (abs(now.y) - abs(was.y)) / density)
+                                val wider = (abs(now.x) - abs(was.x)) / density
+                                val taller = (abs(now.y) - abs(was.y)) / density
+                                if (box != null) pullTile(id, if (acrossBy == Side.LEFT) -wider else wider, taller)
+                                else pinch(wider, taller)
+                                shown = made()
                             } else if (pressed.size == 1 && !pinched && on) {
                                 val d = pressed[0].positionChange()
                                 far += d
@@ -396,9 +464,13 @@ object Sizing {
                                     moved = true
                                     val dx = go.x / density
                                     val dy = go.y / density
-                                    if (l && onGrid) widen(pullLeft(dx)) else if (r) widen(pullRight(dx))
-                                    if (t && inDock) pullBottom(-dy)
-                                    else if (t && onGrid) pullTop(dy) else if (f) pullBottom(dy)
+                                    if (box != null) pullTile(id, dx, dy)
+                                    else {
+                                        if (l && onGrid) widen(pullLeft(dx)) else if (r) widen(pullRight(dx))
+                                        if (t && inDock) pullBottom(-dy)
+                                        else if (t && onGrid) pullTop(dy) else if (f) pullBottom(dy)
+                                    }
+                                    if (l || r || t || f) shown = made()
                                     if (!l && !r && !t && !f) {
                                         if (!carried) {
                                             carried = true
@@ -415,6 +487,7 @@ object Sizing {
                         }
                     } catch (e: CancellationException) {
                         touched = false
+                        shown = null
                         if (widened) {
                             widened = false
                             Phone.keepSides()
@@ -434,8 +507,12 @@ object Sizing {
                     } else if (pinched || moved) {
                         save()
                         rests++
-                    } else if (!on) {
-                        if (Styles.open != null) Styles.open = null else Nav.resizing = null
+                    } else if (Styles.open != null) {
+                        if (!on) Styles.open = null
+                    } else {
+                        // A tap on something else picks that, in the same box or another; on nothing, it is done.
+                        val other = under(p)
+                        if (!on || other != null && other != id && Store.layout.boxOf(other) == id) Nav.resizing = other
                     }
                 }
             }
@@ -461,48 +538,28 @@ object Sizing {
         val under =
             Store.layout.widgets.any { it.widgetId == id && it.page == Layout.DOCK_PAGE } ||
                 (Drags.widgetCells[id]?.second?.bottom ?: 0f) > LocalWindowInfo.current.containerSize.height - bar
+        val key = Store.layout.panelWidgets[id]
+        fun open(sheet: Sheet) {
+            Nav.resizing = null
+            Nav.sheet = sheet
+        }
+        val docked = Store.layout.slotOf(id)?.page == Layout.DOCK_PAGE
         FootBar(top = under) {
-            if (isPanelWidget(id) && Store.layout.panelWidgets[id] != Panels.TOOLS)
-                Foot(KueSettings.Icons.LOOK, "Style") { Styles.open = id }
-            if (Store.layout.panelWidgets[id] == Panels.TOOLS)
-                Foot(PhoneIcons.PALETTE, if (Phone.searchBar) "3 buttons" else "One bar") {
-                    Phone.chooseSearchBar(!Phone.searchBar)
-                }
-            if (Store.layout.panelWidgets[id] == Panels.TOOLS)
-                Foot(PhoneIcons.HALF, "Split up") {
-                    Nav.resizing = null
-                    Store.update { it.splitTools(id, Store.grid) }
-                }
-            // Quick dial: the sizes with the page seen small above them, how each would look (its Fit is in there).
-            if (Store.layout.panelWidgets[id] == Panels.DIAL)
-                Foot(PhoneIcons.RESIZE, "Size") {
-                    Nav.resizing = null
-                    Nav.sheet = Sheet.Arrange(id)
-                }
-            else if (Store.layout.panelWidgets[id] !in Panels.BUTTONS) Foot(PhoneIcons.RESIZE, "Fit") { Home.fit(id) }
-            when (Store.layout.panelWidgets[id]) {
-                Panels.APPS ->
-                    Foot(PhoneIcons.APPS, "Choose") {
-                        Nav.resizing = null
-                        Nav.sheet = Sheet.BoxEdit(id)
-                    }
-                Panels.DIAL ->
-                    Foot(PhoneIcons.CONTACT, "People") {
-                        Nav.resizing = null
-                        Nav.sheet = Sheet.DialEdit(id)
-                    }
-                else ->
-                    Functions.behind(Store.layout.panelWidgets[id])?.let { b ->
-                        Foot(b.icon, b.short) {
-                            Nav.resizing = null
-                            Nav.sheet = b.sheet
-                        }
-                    }
+            // Into the same box, beside it; one alone is a box from then on.
+            if (key != null && key != Panels.ROWS && key != Panels.TOOLS && !docked)
+                Foot(KueSettings.Icons.PLUS, "Add") { Nav.sheet = Sheet.AddPanel(box ?: id) }
+            if (key != null) Foot(KueSettings.Icons.LOOK, "Style") { Styles.open = id }
+            when (key) {
+                Panels.APPS -> Foot(PhoneIcons.APPS, "Choose") { open(Sheet.BoxEdit(id)) }
+                Panels.ROWS -> Foot(PhoneIcons.APPS, "Rows") { open(Sheet.AppRows) }
+                // The sizes of its photos, with the page seen small above them. Its people are behind its own pencil.
+                Panels.DIAL -> Foot(PhoneIcons.RESIZE, "Photos") { open(Sheet.Arrange(id)) }
+                Panels.WEATHER -> Foot(PhoneIcons.PIN, "Place") { open(Sheet.WeatherPlace) }
+                Panels.DIARY -> Foot(KueSettings.Icons.CALENDAR, "Calendars") { open(Sheet.CardCalendars) }
+                null -> Foot(PhoneIcons.RESIZE, "Fit") { Home.fit(id) }
+                else -> Functions.behind(key)?.let { b -> Foot(b.icon, b.short) { open(b.sheet) } }
             }
-            Foot(KueSettings.Icons.MORE, "More") {
-                Nav.resizing = null
-                Nav.sheet = Sheet.WidgetMenu(id)
-            }
+            if (box != null) Foot(PhoneIcons.WIDGET, "Whole box") { Nav.resizing = box }
             Foot(KueSettings.Icons.BIN, "Remove") {
                 Nav.resizing = null
                 Sheets.takeOff(id, KueCard.titleOf(id, context))
@@ -515,9 +572,13 @@ object Sizing {
     fun BoxScope.Frame() {
         // While it is being dressed it is seen as it will be.
         if (Styles.open != null) return
-        val long = if (small()) 18 else 40
+        val tile = Nav.resizing != slot?.widgetId
+        // Something small has no room for a dot on each corner as well.
+        val has = Nav.resizing?.takeIf { tile }?.let { Store.layout.roomOf(it, Store.wide) }
+        val tiny = has != null && (has.w < 90f || has.h < 64f)
+        val long = if (tiny || small()) 18 else 40
         val dot = if (small()) 14 else 18
-        Box(Modifier.matchParentSize().border(2.dp, K.Accent, RoundedCornerShape(16.dp)))
+        Box(Modifier.matchParentSize().border(2.dp, K.Accent, RoundedCornerShape(if (tile) 12.dp else 16.dp)))
         val every = onGrid
         for ((a, w, h) in
             listOf(
@@ -530,8 +591,19 @@ object Sizing {
                 !every && a != Alignment.CenterEnd && a != (if (inDock) Alignment.TopCenter else Alignment.BottomCenter)
             )
                 continue
-            Box(Modifier.align(a).size(w.dp, h.dp).clip(RoundedCornerShape(3.dp)).background(K.Accent))
+            // Astride its edge in a box, clear of what is in it.
+            val out = if (tile) 3 else 0
+            val x = if (a == Alignment.CenterEnd) out else if (a == Alignment.CenterStart) -out else 0
+            val y = if (a == Alignment.BottomCenter) out else if (a == Alignment.TopCenter) -out else 0
+            Box(
+                Modifier.align(a)
+                    .offset(x.dp, y.dp)
+                    .size(w.dp, h.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(K.Accent)
+            )
         }
+        if (tiny) return
         for ((a, x, y) in
             listOf(
                 Triple(Alignment.BottomEnd, 2, 2),
