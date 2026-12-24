@@ -1,0 +1,335 @@
+    0  Android 14 api 34 chips x86_64,arm64-v8a
+    9  install tv.apk Performing Streamed Install
+Success
+   15  install phone.apk Performing Streamed Install
+Success
+   15  install rte.apk Performing Streamed Install
+Success
+   16  install other.apk Performing Streamed Install
+Success
+   16  prefs art.kquinn.kuetv sync 128
+   16  prefs art.kquinn.kuetv.phone sync 128
+   16  prefs art.kquinn.kuetv.phone tv-remote 103
+   16  prefs art.kquinn.kuetv choices 110
+   16  prefs art.kquinn.kuetv.phone choices 110
+   18  home watcher: art.kquinn.kuetv/art.kquinn.kuetv.HomeGuard
+   18  redirects OK OK ipv4 tcp:8769  => 8769 
+ipv4 tcp:8772  => 8772 
+OK
+   18  TV role Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity }
+   34  TV answers: KueTV remote
+   54  == RTE player: before
+   54      23:26:14.593 CheckPlayer: ie.rte.check [before] proxy null:null vpn=false internet=true validated=true
+   54      23:26:14.745 CheckPlayer: ie.rte.check [before] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 150 ms
+   54      23:26:15.402 CheckPlayer: ie.rte.check [before] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 656 ms
+   54      23:26:15.692 CheckPlayer: ie.rte.check [before] OkHttp https://www.iana.org/ 200 4358 bytes, 286 ms
+   54      23:26:18.363 CheckPlayer: ie.rte.check [before] big 200 30000000 bytes in 2.7 s, 90 Mbps
+   54      23:26:18.368 CheckPlayer: ie.rte.check [before] itself 200 self, through proxy=false
+   54      23:26:18.368 CheckPlayer: ie.rte.check [before] done
+   68  == other app: before
+   68      23:26:33.890 CheckPlayer: com.other.check [before] proxy null:null vpn=false internet=true validated=true
+   68      23:26:34.172 CheckPlayer: com.other.check [before] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 276 ms
+   68      23:26:34.802 CheckPlayer: com.other.check [before] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 629 ms
+   68      23:26:34.970 CheckPlayer: com.other.check [before] OkHttp https://www.iana.org/ 200 4358 bytes, 168 ms
+   68      23:26:37.207 CheckPlayer: com.other.check [before] big 200 30000000 bytes in 2.2 s, 107 Mbps
+   68      23:26:37.214 CheckPlayer: com.other.check [before] itself 200 self, through proxy=false
+   68      23:26:37.214 CheckPlayer: com.other.check [before] done
+   68  ---- the phone turns it on
+   68  phone role Starting: Intent { cmp=art.kquinn.kuetv.phone/art.kquinn.kuetv.MainActivity }
+   80  Broadcasting: Intent { flg=0x400000 cmp=art.kquinn.kuetv.phone/art.kquinn.kuetv.CheckReceiver (has extras) }
+Broadcast completed: result=0
+   90  in front: mCurrentFocus=Window{3e96d41 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}
+  mFocusedApp=ActivityRecord{9721b6d u0 com.android.vpndialogs/.ConfirmDialog t8}
+   92  == how each stands
+   92      23:27:09.037 CheckKue: art.kquinn.kuetv on=true stands= asking=true
+   92      23:27:09.109 CheckKue: art.kquinn.kuetv.phone on=true stands=Press OK on the TV asking=false
+   94  question shows: ['Connection request', 'KueTV wants to set up a VPN connection that allows it to monitor network traffic. Only accept if you trust the source. &#10;&#10;￼ appears at the top of your screen when VPN is active.', 'Cancel', 'OK'] focused: []
+   94  A. left alone for 12 s
+  106     in front: com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog
+  106  B. looked at with the checking tool
+  111     in front: com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog
+  111     -- after the tool
+  111         23:27:00.209 V/SplashScreenExceptionList(  521): SplashScreen checking exception for package com.android.vpndialogs (target sdk:34) -> false
+  111         23:27:00.211 I/ActivityTaskManager(  521): START u0 {cmp=com.android.vpndialogs/.ConfirmDialog} with LAUNCH_MULTIPLE from uid 10192 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+  111         23:27:00.220 V/WindowManagerShell(  836): Transition requested: android.os.BinderProxy@cc47f13 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity } baseActivity=Component
+  111         23:27:00.265 I/ActivityManager(  521): Start proc 6220:com.android.vpndialogs/u0a97 for next-top-activity {com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}
+  111         23:27:00.273 I/roid.vpndialogs( 6220): Using CollectorTypeCC GC.
+  111         23:27:00.273 W/roid.vpndialogs( 6220): Unexpected CPU variant for x86: x86_64.
+  111         23:27:00.273 W/roid.vpndialogs( 6220): Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+  111         23:27:00.291 E/roid.vpndialogs( 6220): Not starting debugger since process cannot load the jdwp agent.
+  111         23:27:00.362 I/ActivityTaskManager(  521): Process com.android.vpndialogs restarted
+  111         23:27:00.443 D/nativeloader( 6220): Configuring clns-shared-6 for other apk /system/priv-app/VpnDialogs/VpnDialogs.apk. target_sdk_version=34, uses_libraries=, library_path=/system/priv-app/VpnDialogs/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com
+  111         23:27:00.489 V/GraphicsEnvironment( 6220): ANGLE GameManagerService for com.android.vpndialogs: false
+  111         23:27:00.489 V/GraphicsEnvironment( 6220): com.android.vpndialogs is not listed in per-application setting
+  111         23:27:00.647 D/CoreBackPreview(  521): Window{3e96d41 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@722d4, mPriority=0, mIsAnimationCallback=false}
+  111         23:27:01.285 I/ActivityTaskManager(  521): Displayed com.android.vpndialogs/.ConfirmDialog for user 0: +1s173ms
+  111         23:27:01.285 V/WindowManager(  521): Sent Transition #13 createdAt=12-24 23:27:00.199 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity } baseActivity=Compon
+  111         23:27:01.285 V/WindowManagerShell(  836): onTransitionReady android.os.BinderProxy@cc47f13: {id=13 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{android.window.IWindowContainerToken$Stub$Proxy@64ba2cd} leash=Surface(name=ActivityR
+  111         23:27:01.287 V/WindowManager(  521):     info={id=13 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{RemoteToken{d03ac47 Task{96c58ec #8 type=standard A=10192:art.kquinn.kuetv}}} leash=Surface(name=ActivityRecord{9721b6d u0 com.andr
+  111         23:27:01.336 V/WindowManagerShell(  836): start default transition animation, info = {id=13 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{android.window.IWindowContainerToken$Stub$Proxy@64ba2cd} leash=Surface(name=ActivityRecord{9
+  113  == how each stands
+  113      23:27:30.527 CheckKue: art.kquinn.kuetv on=true stands= asking=true
+  113      23:27:30.548 CheckKue: art.kquinn.kuetv.phone on=true stands=Press OK on the TV asking=false
+  129  C. the remote only | in front: art.kquinn.kuetv/art.kquinn.kuetv.MainActivity
+  131     after DPAD_DOWN in front: art.kquinn.kuetv/art.kquinn.kuetv.MainActivity
+  132     after DPAD_RIGHT in front: art.kquinn.kuetv/art.kquinn.kuetv.MainActivity
+  134     after DPAD_RIGHT in front: art.kquinn.kuetv/art.kquinn.kuetv.MainActivity
+  139     after OK on the remote, in front: com.android.settings/com.android.settings.spa.SpaActivity
+  139     -- after the remote
+  139         23:27:00.209 V/SplashScreenExceptionList(  521): SplashScreen checking exception for package com.android.vpndialogs (target sdk:34) -> false
+  139         23:27:00.211 I/ActivityTaskManager(  521): START u0 {cmp=com.android.vpndialogs/.ConfirmDialog} with LAUNCH_MULTIPLE from uid 10192 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+  139         23:27:00.220 V/WindowManagerShell(  836): Transition requested: android.os.BinderProxy@cc47f13 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity } baseActivity=Component
+  139         23:27:00.265 I/ActivityManager(  521): Start proc 6220:com.android.vpndialogs/u0a97 for next-top-activity {com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}
+  139         23:27:00.273 I/roid.vpndialogs( 6220): Using CollectorTypeCC GC.
+  139         23:27:00.273 W/roid.vpndialogs( 6220): Unexpected CPU variant for x86: x86_64.
+  139         23:27:00.273 W/roid.vpndialogs( 6220): Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+  139         23:27:00.291 E/roid.vpndialogs( 6220): Not starting debugger since process cannot load the jdwp agent.
+  139         23:27:00.362 I/ActivityTaskManager(  521): Process com.android.vpndialogs restarted
+  139         23:27:00.443 D/nativeloader( 6220): Configuring clns-shared-6 for other apk /system/priv-app/VpnDialogs/VpnDialogs.apk. target_sdk_version=34, uses_libraries=, library_path=/system/priv-app/VpnDialogs/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com
+  139         23:27:00.489 V/GraphicsEnvironment( 6220): ANGLE GameManagerService for com.android.vpndialogs: false
+  139         23:27:00.489 V/GraphicsEnvironment( 6220): com.android.vpndialogs is not listed in per-application setting
+  139         23:27:00.647 D/CoreBackPreview(  521): Window{3e96d41 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@722d4, mPriority=0, mIsAnimationCallback=false}
+  139         23:27:01.285 I/ActivityTaskManager(  521): Displayed com.android.vpndialogs/.ConfirmDialog for user 0: +1s173ms
+  139         23:27:01.285 V/WindowManager(  521): Sent Transition #13 createdAt=12-24 23:27:00.199 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity } baseActivity=Compon
+  139         23:27:01.285 V/WindowManagerShell(  836): onTransitionReady android.os.BinderProxy@cc47f13: {id=13 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{android.window.IWindowContainerToken$Stub$Proxy@64ba2cd} leash=Surface(name=ActivityR
+  139         23:27:01.287 V/WindowManager(  521):     info={id=13 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{RemoteToken{d03ac47 Task{96c58ec #8 type=standard A=10192:art.kquinn.kuetv}}} leash=Surface(name=ActivityRecord{9721b6d u0 com.andr
+  139         23:27:01.336 V/WindowManagerShell(  836): start default transition animation, info = {id=13 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{android.window.IWindowContainerToken$Stub$Proxy@64ba2cd} leash=Surface(name=ActivityRecord{9
+  139         23:27:40.209 D/CoreBackPreview(  521): Window{3e96d41 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}: Setting back callback null
+  139         23:27:40.223 W/InputManager-JNI(  521): Input channel object '3e96d41 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog (client)' was disposed without first being removed with the input manager!
+  139         23:27:40.227 W/UsageStatsService(  521): Unexpected activity event reported! (com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog event : 23 instanceId : 222237602)
+  139         23:27:50.251 D/ActivityManager(  521): freezing 6220 com.android.vpndialogs
+  141  == how each stands
+  141      23:27:58.562 CheckKue: art.kquinn.kuetv on=false stands= asking=false
+  141      23:27:58.583 CheckKue: art.kquinn.kuetv.phone on=true stands=Turned off on the TV asking=false
+  141  VPN on the device: none
+  141  VPN on the device: none
+  157  D. tapped | in front: com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog
+  157  Physical size: 320x640
+  158  pressing OK 
+  166  == how each stands
+  166      23:28:17.896 KueRelay: 10.0.2.2 CONNECT ipinfo.io:443
+  166      23:28:23.117 CheckKue: art.kquinn.kuetv on=true stands=RTÉ Player · Boydton, United States asking=false
+  166      23:28:23.134 CheckKue: art.kquinn.kuetv.phone on=true stands=RTÉ Player · Boydton, United States asking=false
+  166  VPN on the device: ['ni{VPN CONNECTED LinkAddresses: [ 10.87.0.2/32 ] Routes: [ 10.87.0.1/32 -> 0.0.0.0 tun0 mtu 0,::/0 unreachable mtu 0,10.87.0.2/32 -> 0.0.0.0 tun0 mtu 0 ] HttpProxy: [10.0.2.2] 8772 Uids: <{10194-10194, 20194-20194}>']
+  166     -- after the tap
+  166         23:27:00.443 D/nativeloader( 6220): Configuring clns-shared-6 for other apk /system/priv-app/VpnDialogs/VpnDialogs.apk. target_sdk_version=34, uses_libraries=, library_path=/system/priv-app/VpnDialogs/lib/x86_64:/system/lib64:/system_ext/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com
+  166         23:27:00.489 V/GraphicsEnvironment( 6220): ANGLE GameManagerService for com.android.vpndialogs: false
+  166         23:27:00.489 V/GraphicsEnvironment( 6220): com.android.vpndialogs is not listed in per-application setting
+  166         23:27:00.647 D/CoreBackPreview(  521): Window{3e96d41 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@722d4, mPriority=0, mIsAnimationCallback=false}
+  166         23:27:01.285 I/ActivityTaskManager(  521): Displayed com.android.vpndialogs/.ConfirmDialog for user 0: +1s173ms
+  166         23:27:01.285 V/WindowManager(  521): Sent Transition #13 createdAt=12-24 23:27:00.199 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity } baseActivity=Compon
+  166         23:27:01.285 V/WindowManagerShell(  836): onTransitionReady android.os.BinderProxy@cc47f13: {id=13 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{android.window.IWindowContainerToken$Stub$Proxy@64ba2cd} leash=Surface(name=ActivityR
+  166         23:27:01.287 V/WindowManager(  521):     info={id=13 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{RemoteToken{d03ac47 Task{96c58ec #8 type=standard A=10192:art.kquinn.kuetv}}} leash=Surface(name=ActivityRecord{9721b6d u0 com.andr
+  166         23:27:01.336 V/WindowManagerShell(  836): start default transition animation, info = {id=13 t=OPEN f=0x0 trk=1 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{android.window.IWindowContainerToken$Stub$Proxy@64ba2cd} leash=Surface(name=ActivityRecord{9
+  166         23:27:40.209 D/CoreBackPreview(  521): Window{3e96d41 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}: Setting back callback null
+  166         23:27:40.223 W/InputManager-JNI(  521): Input channel object '3e96d41 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog (client)' was disposed without first being removed with the input manager!
+  166         23:27:40.227 W/UsageStatsService(  521): Unexpected activity event reported! (com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog event : 23 instanceId : 222237602)
+  166         23:27:50.251 D/ActivityManager(  521): freezing 6220 com.android.vpndialogs
+  166         23:28:07.924 I/ActivityTaskManager(  521): START u0 {cmp=com.android.vpndialogs/.ConfirmDialog} with LAUNCH_MULTIPLE from uid 10192 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+  166         23:28:07.982 D/CoreBackPreview(  521): Window{eafa6f8 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e73200d, mPriority=0, mIsAnimationCallback=false}
+  166         23:28:07.999 D/ActivityManager(  521): sync unfroze 6220 com.android.vpndialogs for 1
+  166         23:28:08.488 V/WindowManager(  521):     info={id=23 t=CHANGE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{RemoteToken{d03ac47 Task{96c58ec #8 type=standard A=10192:art.kquinn.kuetv}}} leash=Surface(name=ActivityRecord{54b655e u0 com.an
+  166         23:28:08.488 V/WindowManagerShell(  836): onTransitionReady android.os.BinderProxy@54b3092: {id=23 t=CHANGE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{android.window.IWindowContainerToken$Stub$Proxy@66abef} leash=Surface(name=Activity
+  166         23:28:08.489 V/WindowManagerShell(  836): start default transition animation, info = {id=23 t=CHANGE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=TRANSLUCENT|FILLS_TASK|IS_BEHIND_STARTING_WINDOW p=WCT{android.window.IWindowContainerToken$Stub$Proxy@66abef} leash=Surface(name=ActivityRecord{
+  166         23:28:17.368 V/WindowManagerShell(  836): onTransitionReady android.os.BinderProxy@7e83ba6: {id=24 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=TRANSLUCENT|FILLS_TASK leash=Surface(name=ActivityRecord{54b655e u0 com.android.vpndialogs/.ConfirmDialog)/@0x87229e7 sb=Rect(0, 0 - 640, 
+  166         23:28:17.375 V/WindowManagerShell(  836): Transition doesn't have explicit remote, search filters for match for {id=24 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=TRANSLUCENT|FILLS_TASK leash=Surface(name=ActivityRecord{54b655e u0 com.android.vpndialogs/.ConfirmDialog)/@0x87229e7 
+  166         23:28:17.375 V/WindowManager(  521):     info={id=24 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=TRANSLUCENT|FILLS_TASK leash=Surface(name=ActivityRecord{54b655e u0 com.android.vpndialogs/.ConfirmDialog)/@0x749e20e sb=Rect(0, 0 - 640, 320) eb=Rect(0, 0 - 640, 320) d=0}]}
+  166         23:28:17.375 V/WindowManagerShell(  836): start default transition animation, info = {id=24 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=TRANSLUCENT|FILLS_TASK leash=Surface(name=ActivityRecord{54b655e u0 com.android.vpndialogs/.ConfirmDialog)/@0x87229e7 sb=Rect(0, 0 - 640, 320) eb
+  166         23:28:17.412 D/CoreBackPreview(  521): Window{eafa6f8 u0 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog}: Setting back callback null
+  166         23:28:17.416 W/InputManager-JNI(  521): Input channel object 'eafa6f8 com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog (client)' was disposed without first being removed with the input manager!
+  166  the TV's whole report
+  166         24 Dec 23:25:58  TV remote: listening on 10.0.2.16:8769
+  166         24 Dec 23:25:58  App: opened, version 0.0.0; the TV has been on for 0 min
+  166         24 Dec 23:25:58  Memory: free 1721 MB of 2979 MB; KueTV using 3 MB, plus 4 MB for video and sound, allowed 576 MB
+  166         24 Dec 23:25:59  Storage: free on the TV 4.6 GB; KueTV: Other short-term files 0 MB, Lists, guides and settings 0 MB
+  166         24 Dec 23:25:59  Report page: open on port 8767
+  166         24 Dec 23:25:59  Aerial: channel list: none for this TV (file of 2026-11-26)
+  166         24 Dec 23:25:59  Home: Home button watcher started again
+  166         24 Dec 23:26:01  Slow: the screen was stuck for 2602 ms; at the time: SoundFocus.take:415 < MainActivity.onStart:196
+  166         24 Dec 23:26:01  Sync: on: answering the other device
+  166         24 Dec 23:26:01  Free channels: 0 channels in all, from 0 lists and the add-ons
+  166         24 Dec 23:26:02  Home: Home button watcher on; the TV's own home screen: com.google.android.apps.nexuslauncher / NexusLauncherActivity, com.android.settings / FallbackHome
+  166         24 Dec 23:26:02  Home: the TV started up; KueTV already in front
+  166         24 Dec 23:26:02  Home: KueTV in front 0.0 s after the TV came on
+  166         24 Dec 23:26:02  VPN: notconnected · step NOPROCESS
+  166         24 Dec 23:26:02  Aerial: no live TV on this device
+  166         24 Dec 23:26:02  Updates: version 0.1.408 found, downloading it in the background
+  166         24 Dec 23:26:03  Aerial: channel list: none for this TV (file of 2026-11-26)
+  166         24 Dec 23:26:18  Updates: try 1: downloaded KueTV-arm64-v8a.apk, 48952086 bytes, build 408, this is build 1
+  166         24 Dec 23:26:18  Updates: version 0.1.408 downloaded and checked, ready to install
+  166         24 Dec 23:26:18  Slow: the screen was stuck for 1224 ms; at the time: UiLangKt.TrText--4IGK_g:256 < HomePageKt.HomeCard:1385 < HomePageKt.access$HomeCard:1 < HomePageKt$HomeScreen$lambda$7$24$0$1$0$$inlined$itemsIndexed$default$3.invoke:524
+  166         24 Dec 23:26:24  Health check: Nothing dead. 1 of 4 to look at
+  166         24 Dec 23:26:24  Free guides: read: 0 of the lists' channels have a free guide
+  166         24 Dec 23:27:00  Sync: on, but this device couldn't open its door to be asked; it can still ask
+  166         24 Dec 23:27:16  Free guides: read: 0 of the lists' channels have a free guide
+  166         24 Dec 23:27:40  Sync: on, but this device couldn't open its door to be asked; it can still ask
+  166         24 Dec 23:27:53  Updates: not yet allowed to install; settings page opened
+  166         24 Dec 23:27:56  Free guides: read: 0 of the lists' channels have a free guide
+  166         24 Dec 23:28:07  Sync: on, but this device couldn't open its door to be asked; it can still ask
+  166         24 Dec 23:28:17  Internet: gone
+  166         24 Dec 23:28:17  Internet: back
+  166         24 Dec 23:28:17  TV uses the phone's connection: RTÉ Player: Boydton, United States
+  196  == RTE player: through
+  196      23:28:25.364 CheckPlayer: ie.rte.check [through] proxy 10.0.2.2:8772 vpn=true internet=true validated=true
+  196      23:28:25.431 KueRelay: 10.0.2.2 GET example.com
+  196      23:28:25.663 CheckPlayer: ie.rte.check [through] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=true, 298 ms
+  196      23:28:25.730 KueRelay: 10.0.2.2 CONNECT example.org:443
+  196      23:28:25.888 KueRelay: 10.0.2.2 CONNECT example.net:443
+  196      23:28:26.024 CheckPlayer: ie.rte.check [through] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=true, 335 ms
+  196      23:28:26.047 KueRelay: 10.0.2.2 CONNECT www.iana.org:443
+  196      23:28:26.354 CheckPlayer: ie.rte.check [through] OkHttp https://www.iana.org/ 200 4358 bytes, 329 ms
+  196      23:28:26.364 CheckPlayer: ie.rte.check [through] WebView finished https://example.org/ title=Example Domain
+  196      23:28:28.761 CheckPlayer: ie.rte.check [through] big 200 30000000 bytes in 2.4 s, 100 Mbps
+  196      23:28:28.765 CheckPlayer: ie.rte.check [through] itself 200 self, through proxy=false
+  196      23:28:28.765 CheckPlayer: ie.rte.check [through] done
+  210  == other app: through
+  210      23:28:55.431 CheckPlayer: com.other.check [through] proxy null:null vpn=false internet=true validated=true
+  210      23:28:55.941 CheckPlayer: com.other.check [through] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 510 ms
+  210      23:28:56.470 CheckPlayer: com.other.check [through] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 528 ms
+  210      23:28:56.499 CheckPlayer: com.other.check [through] OkHttp https://www.iana.org/ 200 4358 bytes, 28 ms
+  210      23:28:58.799 CheckPlayer: com.other.check [through] big 200 30000000 bytes in 2.3 s, 104 Mbps
+  210      23:28:58.802 CheckPlayer: com.other.check [through] itself 200 self, through proxy=false
+  210      23:28:58.802 CheckPlayer: com.other.check [through] done
+  210  ---- the phone goes away while the player is in front
+  232  players sent back to the TV's own internet after about 21 s
+  232  VPN on the device: ['ni{VPN CONNECTED LinkAddresses: [ 10.87.0.2/32 ] Routes: [ 10.87.0.1/32 -> 0.0.0.0 tun0 mtu 0,::/0 unreachable mtu 0,10.87.0.2/32 -> 0.0.0.0 tun0 mtu 0 ] HttpProxy: [10.0.2.2] 8772 Uids: <{10194-10194, 20194-20194}>']
+  250  == RTE player: gone
+  250      23:29:09.527 CheckPlayer: ie.rte.check [gone-at-once] proxy 10.0.2.2:8772 vpn=true internet=true validated=true
+  250      23:29:09.541 KueRelay: 10.0.2.2 GET example.com
+  250      23:29:10.043 CheckPlayer: ie.rte.check [gone-at-once] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=true, 515 ms
+  250      23:29:10.057 KueRelay: 10.0.2.2 CONNECT example.net:443
+  250      23:29:10.307 CheckPlayer: ie.rte.check [gone-at-once] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=true, 263 ms
+  250      23:29:10.322 KueRelay: 10.0.2.2 CONNECT www.iana.org:443
+  250      23:29:10.362 CheckPlayer: ie.rte.check [gone-at-once] OkHttp https://www.iana.org/ 200 4358 bytes, 55 ms
+  250      23:29:12.660 CheckPlayer: ie.rte.check [gone-at-once] big 200 30000000 bytes in 2.3 s, 104 Mbps
+  250      23:29:12.663 CheckPlayer: ie.rte.check [gone-at-once] itself 200 self, through proxy=false
+  250      23:29:12.663 CheckPlayer: ie.rte.check [gone-at-once] done
+  250      23:29:31.423 CheckPlayer: ie.rte.check [gone] proxy 10.0.2.2:8772 vpn=true internet=true validated=true
+  250      23:29:31.927 CheckPlayer: ie.rte.check [gone] HttpURLConnection http://example.com/ FAILED java.net.SocketException: Connection reset, 503 ms
+  250      23:29:32.967 CheckPlayer: ie.rte.check [gone] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 1039 ms
+  250      23:29:33.470 CheckPlayer: ie.rte.check [gone] OkHttp https://www.iana.org/ FAILED java.net.SocketException: Connection reset, 503 ms
+  250      23:29:35.740 CheckPlayer: ie.rte.check [gone] big 200 30000000 bytes in 2.3 s, 106 Mbps
+  250      23:29:35.743 CheckPlayer: ie.rte.check [gone] itself 200 self, through proxy=false
+  250      23:29:35.743 CheckPlayer: ie.rte.check [gone] done
+  250  ---- the phone comes back
+  250  Starting: Intent { cmp=art.kquinn.kuetv.phone/art.kquinn.kuetv.MainActivity }
+  266  == how each stands
+  266      23:30:03.480 CheckKue: art.kquinn.kuetv on=true stands=RTÉ Player · Boydton, United States asking=false
+  266      23:30:03.496 CheckKue: art.kquinn.kuetv.phone on=true stands=RTÉ Player · Boydton, United States asking=false
+  266  VPN on the device: ['ni{VPN CONNECTED LinkAddresses: [ 10.87.0.2/32 ] Routes: [ 10.87.0.1/32 -> 0.0.0.0 tun0 mtu 0,::/0 unreachable mtu 0,10.87.0.2/32 -> 0.0.0.0 tun0 mtu 0 ] HttpProxy: [10.0.2.2] 8772 Uids: <{10194-10194, 20194-20194}>']
+  286  == RTE player: back
+  286      23:30:05.552 CheckPlayer: ie.rte.check [back] proxy 10.0.2.2:8772 vpn=true internet=true validated=true
+  286      23:30:05.567 KueRelay: 10.0.2.2 GET example.com
+  286      23:30:06.069 CheckPlayer: ie.rte.check [back] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=true, 517 ms
+  286      23:30:06.102 CheckPlayer: ie.rte.check [back] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 33 ms
+  286      23:30:06.117 KueRelay: 10.0.2.2 CONNECT www.iana.org:443
+  286      23:30:06.160 CheckPlayer: ie.rte.check [back] OkHttp https://www.iana.org/ 200 4358 bytes, 56 ms
+  286      23:30:08.177 CheckPlayer: ie.rte.check [back] big 200 30000000 bytes in 2.0 s, 119 Mbps
+  286      23:30:08.181 CheckPlayer: ie.rte.check [back] itself 200 self, through proxy=false
+  286      23:30:08.181 CheckPlayer: ie.rte.check [back] done
+  286  ---- turned off on the phone
+  295  VPN on the device: none
+  297  == how each stands
+  297      23:30:34.634 CheckKue: art.kquinn.kuetv on=false stands= asking=false
+  297      23:30:34.650 CheckKue: art.kquinn.kuetv.phone on=false stands= asking=false
+  315  == RTE player: off
+  315      23:30:36.688 CheckPlayer: ie.rte.check [off] proxy null:null vpn=false internet=true validated=true
+  315      23:30:37.199 CheckPlayer: ie.rte.check [off] HttpURLConnection http://example.com/ 200 577 bytes, through proxy=false, 510 ms
+  315      23:30:37.749 CheckPlayer: ie.rte.check [off] HttpURLConnection https://example.net/ 200 577 bytes, through proxy=false, 550 ms
+  315      23:30:38.301 CheckPlayer: ie.rte.check [off] OkHttp https://www.iana.org/ 200 4358 bytes, 551 ms
+  315      23:30:41.198 CheckPlayer: ie.rte.check [off] big 200 30000000 bytes in 2.9 s, 83 Mbps
+  315      23:30:41.203 CheckPlayer: ie.rte.check [off] itself 200 self, through proxy=false
+  315      23:30:41.203 CheckPlayer: ie.rte.check [off] done
+  315  ---- turned on again, then off on the TV
+  326  VPN on the device: ['ni{VPN CONNECTED LinkAddresses: [ 10.87.0.2/32 ] Routes: [ 10.87.0.1/32 -> 0.0.0.0 tun0 mtu 0,::/0 unreachable mtu 0,10.87.0.2/32 -> 0.0.0.0 tun0 mtu 0 ] HttpProxy: [10.0.2.2] 8772 Uids: <{10194-10194, 20194-20194}>']
+  333  VPN on the device: none
+  344  == how each stands
+  344      23:30:58.299 KueRelay: 10.0.2.2 CONNECT ipinfo.io:443
+  344      23:31:20.859 CheckKue: art.kquinn.kuetv on=false stands= asking=false
+  344      23:31:20.875 CheckKue: art.kquinn.kuetv.phone on=true stands=Turned off on the TV asking=false
+  344  ---- how the page looks
+  375  == how each stands
+  375      23:31:31.673 KueRelay: 10.0.2.2 CONNECT ipinfo.io:443
+  375      23:31:52.029 CheckKue: art.kquinn.kuetv on=true stands=RTÉ Player · Boydton, United States asking=false
+  375      23:31:52.050 CheckKue: art.kquinn.kuetv.phone on=true stands=RTÉ Player · Boydton, United States asking=false
+  379  VPN on the device: none
+  379  ---- the phone with a VPN app on, asked from another machine
+  385  no VPN | hello: 'KueTV phone connection' | shown the proof: 'KueTV phone connection\nBoydton, United States'
+  385     fetched through it: 200
+  391  == vpn app: split
+  391      23:32:04.212 KueRelay: 10.0.2.2 CONNECT example.com:443
+  391      23:32:05.085 CheckVpn: allowed: true
+  391      23:32:05.100 CheckVpn: split on: true
+  391      23:32:05.203 CheckVpn: split carries 142.251.157.119 proto 6 port 443
+  391      23:32:05.204 CheckVpn: split carries 172.217.115.4 proto 6 port 443
+  391      23:32:05.224 CheckVpn: split carries 142.251.157.119 proto 17 port 443
+  391      23:32:05.264 CheckVpn: split carries 172.253.63.188 proto 6 port 5228
+  391      23:32:06.535 CheckVpn: split carries 34.117.59.81 proto 6 port 443
+  391  VPN on the device: ['ni{VPN CONNECTED LinkAddresses: [ 10.8.0.2/24,fd00:8::2/64 ] Routes: [ ::/0 -> :: tun0 mtu 0,0.0.0.0/5 -> 0.0.0.0 tun0 mtu 0,8.0.0.0/7 -> 0.0.0.0 tun0 mtu 0,10.0.0.0/23 -> 0.0.0.0 tun0 mtu 0,10.0.3.0/24 -> 0.0.0.0 tun0 mtu 0,10.0.4.0/22 -> 0.0.0.0 tun0 mtu 0,10.0.8.0/21 -> 0.0.0.0 tun0 mtu 0,10.0.16.0/20 -> 0.0.0.0 tun0 mtu 0,10.0.32.0/19 -> 0.0.0.0 tun0 mtu 0,10.0.64.0/18 -> 0.0.0.0 tun0 mtu 0,10.0.128.0/17 -> 0.0.0']
+  395  split | hello: 'KueTV phone connection' | shown the proof: 'KueTV phone connection\nBoydton, United States'
+  403     fetching 1.1.1.1 through it: 000curl: (7) CONNECT tunnel failed, response 502
+  405  == carried
+  405      23:32:10.933 CheckVpn: split carries 140.82.112.3 proto 6 port 443
+  405      23:32:14.868 CheckVpn: split carries 1.1.1.1 proto 6 port 443
+  405      23:32:22.866 KueRelay: 10.0.2.2 CONNECT 1.1.1.1:443 NOT REACHED
+  411  == vpn app: exclude
+  411      23:32:23.992 CheckVpn: ended java.io.IOException: read failed: EBADF (Bad file descriptor)
+  411      23:32:23.997 CheckVpn: allowed: true
+  411      23:32:24.008 CheckVpn: exclude on: true
+  411      23:32:24.143 CheckVpn: exclude carries 172.253.63.188 proto 6 port 5228
+  411      23:32:25.417 CheckVpn: exclude carries 34.117.59.81 proto 6 port 443
+  411  VPN on the device: ['ni{VPN CONNECTED LinkAddresses: [ 10.8.0.2/24,fd00:8::2/64 ] Routes: [ 0.0.0.0/0 -> 0.0.0.0 tun0 mtu 0,::/0 -> :: tun0 mtu 0,10.0.2.0/24 throw mtu 0,10.8.0.0/24 -> 0.0.0.0 tun0 mtu 0,fd00:8::/64 -> :: tun0 mtu 0 ] Uids: <{0-99999}>']
+  415  exclude | hello: 'KueTV phone connection' | shown the proof: 'KueTV phone connection'
+  423     fetching 1.1.1.1 through it: 000curl: (7) CONNECT tunnel failed, response 502
+  424  == carried
+  424      23:32:30.061 CheckVpn: exclude carries 140.82.112.3 proto 6 port 443
+  424      23:32:32.421 CheckVpn: exclude carries 142.251.157.119 proto 6 port 443
+  424      23:32:34.015 CheckVpn: exclude carries 1.1.1.1 proto 6 port 443
+  424      23:32:42.018 KueRelay: 10.0.2.2 CONNECT 1.1.1.1:443 NOT REACHED
+  430  == vpn app: full
+  430      23:32:43.116 CheckVpn: ended java.io.IOException: read failed: EBADF (Bad file descriptor)
+  430      23:32:43.128 CheckVpn: allowed: true
+  430      23:32:43.142 CheckVpn: full on: true
+  430      23:32:43.265 CheckVpn: full carries 172.253.63.188 proto 6 port 5228
+  430      23:32:43.487 CheckVpn: full carries 10.0.2.2 proto 6 port 8769
+  430      23:32:45.000 CheckVpn: full carries 34.117.59.81 proto 6 port 443
+  430  VPN on the device: ['ni{VPN CONNECTED LinkAddresses: [ 10.8.0.2/24,fd00:8::2/64 ] Routes: [ 0.0.0.0/0 -> 0.0.0.0 tun0 mtu 0,::/0 -> :: tun0 mtu 0,10.8.0.0/24 -> 0.0.0.0 tun0 mtu 0,fd00:8::/64 -> :: tun0 mtu 0 ] Uids: <{0-99999}>']
+  450  full | hello: 'curl: (28) Operation timed out after 8002 milliseconds with 0 bytes received' | shown the proof: 'curl: (28) Operation timed out after 8002 milliseconds with 0 bytes received'
+  459     fetching 1.1.1.1 through it: 000curl: (28) Connection timed out after 9002 milliseconds
+  460  == carried
+  460      23:32:49.198 CheckVpn: full carries 140.82.112.3 proto 6 port 443
+  460      23:33:00.594 CheckVpn: full carries 142.251.157.119 proto 6 port 443
+  464  VPN off again | hello: 'KueTV phone connection' | shown the proof: 'KueTV phone connection\nBoydton, United States'
+  464     fetched through it: 200
+  464  ==== report of the tv
+  464      24 Dec 23:25:58  TV remote: listening on 10.0.2.16:8769
+  464      24 Dec 23:26:02  VPN: notconnected · step NOPROCESS
+  464      24 Dec 23:28:17  TV uses the phone's connection: RTÉ Player: Boydton, United States
+  464      24 Dec 23:30:28  TV uses the phone's connection: off
+  464      24 Dec 23:30:58  TV uses the phone's connection: RTÉ Player: Boydton, United States
+  464      24 Dec 23:31:09  TV uses the phone's connection: off
+  464      24 Dec 23:31:31  TV uses the phone's connection: RTÉ Player: Boydton, United States
+  464      24 Dec 23:31:54  TV uses the phone's connection: off
+  464  ==== report of the phone
+  464      24 Dec 23:26:49  VPN: notconnected · step NOPROCESS
+  464      24 Dec 23:27:00  TV uses the phone's connection: the TV: Press OK on the TV
+  464      24 Dec 23:27:00  TV uses the phone's connection: the phone comes out in Boydton, United States
+  464      24 Dec 23:27:40  TV uses the phone's connection: the TV: Press OK on the TV
+  464      24 Dec 23:27:41  TV uses the phone's connection: the TV: Turned off on the TV
+  464      24 Dec 23:28:07  TV uses the phone's connection: the TV: Press OK on the TV
+  464      24 Dec 23:28:17  TV uses the phone's connection: the TV: On: RTÉ Player
+  464      24 Dec 23:29:49  App: KueTV's openvpn part last closed at 24 Dec 23:29:10 by Android: it was closed by hand ([FORCE STOP] stop art.kquinn.kuetv.phone due to from pid 7087 · using 72 MB)
+  464      24 Dec 23:29:49  App: KueTV last closed at 24 Dec 23:29:10 by Android: it was closed by hand ([FORCE STOP] stop art.kquinn.kuetv.phone due to from pid 7087 · using 107 MB)
+  464      24 Dec 23:29:50  VPN: notconnected · step NOPROCESS
+  464      24 Dec 23:29:51  TV uses the phone's connection: the TV: On: RTÉ Player
+  464      24 Dec 23:29:51  TV uses the phone's connection: the phone comes out in Boydton, United States
+  464      24 Dec 23:30:58  TV uses the phone's connection: the TV: On: RTÉ Player
+  464      24 Dec 23:31:20  TV uses the phone's connection: the TV: Turned off on the TV
+  464      24 Dec 23:31:32  TV uses the phone's connection: the TV: On: RTÉ Player
+  464      24 Dec 23:31:59  TV uses the phone's connection: the TV: Turned off on the TV
+  464      24 Dec 23:32:21  TV uses the phone's connection: the phone comes out in an unknown place
+  464      24 Dec 23:32:44  TV uses the phone's connection: the TV: TV not found
+  464      24 Dec 23:33:19  TV uses the phone's connection: the TV: Turned off on the TV
+  464      24 Dec 23:33:20  TV uses the phone's connection: the phone comes out in Boydton, United States
+  464  ==== crashes
+  464  notice on the phone: ['isForeground=true foregroundId=44 types=00000010 foregroundNoti=Notification(channel=work shortcut=null contentView=null vibrate=null sound=null defaults=0x0 fl']
