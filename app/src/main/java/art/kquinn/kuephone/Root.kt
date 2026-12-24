@@ -436,9 +436,10 @@ object Drags {
                 Panels.buttonPct(g.cols),
                 Panels.startHeight(l.panelWidgets[w.widgetId].orEmpty()),
                 Store.wide,
+                g,
             )
         val pct = (100f * has.w / Store.wide).roundToInt().let { if (it > 70) 100 else it.coerceAtLeast(25) }
-        return l.outOfBox(w.widgetId, pct, (has.h + BOX_Y * 2).roundToInt() + Phone.gapUnderDp, Store.wide)
+        return l.outOfBox(w.widgetId, pct, (has.h + BOX_Y * 2).roundToInt() + Phone.gapUnderDp, Store.wide, g)
     }
 
     /** Where the dock's line of buttons is on the screen. */
@@ -452,8 +453,10 @@ object Drags {
                 w.topLeft.x + w.box.width / 2f
             else w.at.x
         val line = if (dockLine.width > 0f) dockLine else dockArea
-        return l.dropInDock(w.widgetId, (middle - line.left) / line.width.coerceAtLeast(1f) * 100f)
-            ?: l.orderDock(w.widgetId, dockBefore(w))
+        return l.leftBy(w.widgetId, Store.grid) {
+            l.dropInDock(w.widgetId, (middle - line.left) / line.width.coerceAtLeast(1f) * 100f)
+                ?: l.orderDock(w.widgetId, dockBefore(w))
+        }
     }
 
     /**
@@ -528,8 +531,13 @@ object Drags {
     /** [w] let go on the page at [to]: the home screen then, or null when the page has no place for it at all. */
     private fun onPage(w: WidgetDrag, to: Spot): Layout? {
         val g = Store.grid ?: return null
-        val l = apart(w)
         val id = w.widgetId
+        // What was together there stays so without it, wherever it goes.
+        val l =
+            apart(w).let { l ->
+                val from = l.widgets.firstOrNull { it.widgetId == id }?.page
+                if (l.small(id) || from != to.page || l.together(from, g)) l.liftedFrom(id, g) else l
+            }
         val slot = l.widgets.firstOrNull { it.widgetId == id } ?: return null
         val (rs, cs) = slot.onRows().spanOn(g, to.page)
         val at = settle(w, slot.heightDp)
@@ -574,7 +582,7 @@ object Drags {
                 on != null -> {
                     val rest = l.tilesWith(on.with).let { if (w.widgetId in it.ids) it.without(w.widgetId) else it }
                     val has = l.slotOf(on.with)?.let { insideOf(it, Store.wide) }
-                    if (rest == null || has == null) null else on.with to rest.aimed(on.x, on.y, has)
+                    if (rest == null || has == null) null else on.with to l.aimedIn(rest, w.widgetId, on.x, on.y, has)
                 }
                 spot != null -> spot to ((settle(w, tall)?.second ?: 0) / 3)
                 else -> null
@@ -582,8 +590,6 @@ object Drags {
         if (now == aim && l === aimIn) return
         aim = now
         aimIn = l
-        val page = Nav.page
-        val g = Store.grid
         shown =
             when {
                 on != null ->
@@ -593,7 +599,7 @@ object Drags {
                 spot != null -> onPage(w, spot)
                 // Out of its box, and nowhere yet.
                 else -> null
-            }?.let { if (g == null) it else it.tidyBoxes(alone = true).filled(page, g) }
+            }?.tidyBoxes(alone = true)
     }
 
     fun moveWidget(at: Offset) {
@@ -664,15 +670,16 @@ object Drags {
             widgetCells.entries.firstOrNull {
                 it.key != w.widgetId && it.value.second.contains(at) && l.boxOf(it.key) == null
             }
+        val g = Store.grid
         if (hit == null) {
-            Store.update { l.placeWidget(w.widgetId, Layout.FEED_PAGE, null) }
+            Store.update { l.leftBy(w.widgetId, g) { l.placeWidget(w.widgetId, Layout.FEED_PAGE, null) } }
             return
         }
         val (page, b) = hit.value
         val onPage = l.widgets.filter { it.page == page && it.widgetId != w.widgetId }
         val i = onPage.indexOfFirst { it.widgetId == hit.key }
         val before = if (at.y < b.center.y) hit.key else onPage.getOrNull(i + 1)?.widgetId
-        Store.update { l.placeWidget(w.widgetId, page, before) }
+        Store.update { l.leftBy(w.widgetId, g) { l.placeWidget(w.widgetId, page, before) } }
     }
 
     val cells = HashMap<String, CellPlace>()

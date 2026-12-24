@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -19,6 +20,8 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.MediaStore
@@ -580,6 +583,17 @@ object KueCard {
                 delay(300_000L)
                 turn++
             }
+        }
+        // The watch has just been read: what it says, there and then.
+        DisposableEffect(Unit) {
+            val o =
+                object : ContentObserver(Handler(Looper.getMainLooper())) {
+                    override fun onChange(self: Boolean) {
+                        turn++
+                    }
+                }
+            runCatching { context.contentResolver.registerContentObserver(Steps.TODAY, false, o) }
+            onDispose { context.contentResolver.unregisterContentObserver(o) }
         }
         LaunchedEffect(turn, Nav.resumes, shown) {
             val hc = Steps.today(context)
@@ -1426,6 +1440,20 @@ object KueCard {
                     },
                 )
             }
+        }
+    }
+
+    /** Only the sign of small one [key], [size] big: for a picture of where it is. */
+    @Composable
+    fun Sign(key: String, s: PanelStyle, size: Dp) {
+        val k = Health.kind(Panels.reading(key))
+        val own = s.copy(look = 0)
+        when {
+            k?.key == "steps" -> WeatherPics.Footprints(size, Styles.signColour(own, k.colour))
+            k != null -> KueSettings.Icon(k.icon, size, Styles.signColour(own, k.colour), 2.2f, filled = k.filled)
+            key == Panels.BATTERY -> Styles.BatterySign(own, size)
+            People.idOf(key) != null -> KueSettings.Icon(PhoneIcons.CONTACT, size, K.Accent, 2f)
+            else -> KueSettings.Icon(signOf(key), size, Styles.signColour(own, K.Accent), 2f)
         }
     }
 

@@ -85,8 +85,9 @@ private class Bit(
  * are. Null when it can't be done, and never by sending anything to another page.
  *
  * [was] is where its top was on this page before (null when it wasn't there). Dragged, it changes places with a panel
- * once it is more than half over it; [sized] (its edge pulled), the panels keep their order, and one beside it gives
- * way in width before it is moved under it.
+ * once it is more than half over it, and goes up against the one above it when that is near, or when it only has room
+ * with the ones below moving; [sized] (its edge pulled), the panels keep their order, one beside it gives way in
+ * width before it is moved under it, and the ones up against its foot come up with it.
  */
 fun Layout.fitPanel(
     id: Int,
@@ -165,6 +166,12 @@ fun Layout.fitPanel(
         }
         return at to (at.entries.filter { e -> e.key.beside(it) }.minOfOrNull { e -> e.value } ?: end)
     }
+    if (sized && was != null) follow(it, was + (all[id]?.tall ?: tall), above, below)
+    else {
+        val on = above.filter { b -> b.beside(it) }.maxOfOrNull { b -> b.foot } ?: start
+        val under = below.filter { b -> b.beside(it) }.minOfOrNull { b -> b.top } ?: end
+        if (it.top > on && (it.top < on + 14f || it.foot > under)) it.top = on
+    }
     var up = packed() ?: return null
     var low = dropped() ?: return null
     var tries = 0
@@ -231,6 +238,25 @@ fun Layout.fitPanel(
     }
 }
 
+/** Those of [below] that were up against the foot of [me], which was at [foot], or of one that was, come up with it. */
+private fun follow(me: Bit, foot: Float, above: List<Bit>, below: List<Bit>) {
+    if (me.foot > foot - 0.5f) return
+    val gone = arrayListOf(me to foot)
+    for (b in below.sortedBy { it.top }) {
+        val on = gone.filter { (o, was) -> o.beside(b) && b.top - was < 4f }
+        if (on.isEmpty() || b.fixed) continue
+        // Not past anything else over it, which stays.
+        val still =
+            (above + below).filter { o ->
+                o !== b && o.beside(b) && o.foot < b.top + 4f && gone.none { it.first === o }
+            }
+        val to = maxOf(on.maxOf { it.first.foot }, still.maxOfOrNull { it.foot } ?: 0f)
+        if (to >= b.top) continue
+        gone += b to b.foot
+        b.top = to
+    }
+}
+
 /**
  * [me], [tall] dp high from [top], is getting other sides: [from] and [to]. The edge between it and one beside it is
  * theirs together: that one gets narrower as far as it can, and one in line with it, wider when it does. One that can
@@ -283,63 +309,96 @@ internal fun Layout.laidAt(page: Int, g: GridSize, at: Map<Int, Pair<Float, Floa
 }
 
 /**
- * Page [page] with nothing left over: what its boxes don't take is shared out among them, each by its height, so there
- * is no dead space on it. The bar stays a bar, a button alone keeps its size, and [but] keeps the height it is being
- * pulled to. The rows of apps always have room for their icons and names, from what the others can spare. Only where
- * they are, which is the page that has no single icons on it; the same when it is full already.
+ * The rows of apps with the height their icons and names need, on the page they are on: from the room under them, then
+ * from what the others can spare, and on a page too small for all of them at their least, from what can be drawn
+ * smaller. The same when they have it: nothing else is ever sized but by hand.
  */
-fun Layout.filled(page: Int, g: GridSize, but: Int? = null): Layout {
-    val there = widgets.filter { it.page == page && it.row >= 0 }
-    if (there.none { it.widgetId == KueCard.ID } || there.any { !isPanelWidget(it.widgetId) }) return this
-    if (spots.values.any { it.page == page }) return this
+fun Layout.appsFit(g: GridSize): Layout {
+    val me = widgets.firstOrNull { it.widgetId == KueCard.ID && it.page >= 0 && it.row >= 0 } ?: return this
+    val page = me.page
     val drawn = drawnOn(page, g)
     fun top(w: WidgetSlot) = w.row * g.rowDp + drawn.getValue(w.widgetId).sits
     fun tall(w: WidgetSlot) = drawn.getValue(w.widgetId).tall
+    val need = leastBox(KueCard.ID).toFloat()
+    // Put on the rows of the grid it can be drawn a hair shorter, which they have to spare.
+    if (tall(me) >= need - 3.5f) return this
+    fitPanel(me.widgetId, page, top(me), need, me.col, me.spanOn(g, page).second, g, top(me), sized = true)
+        ?.takeIf { l -> l.drawnOn(page, g).getValue(me.widgetId).tall >= need - 3.5f }
+        ?.let {
+            return it
+        }
+    val there = widgets.filter { it.page == page && it.row >= 0 }
+    if (there.any { !isPanelWidget(it.widgetId) }) return this
     // Down the page in lines: what is side by side is in one.
     val lines = ArrayList<MutableList<WidgetSlot>>()
     for (w in there.sortedBy { top(it) }) {
         val line = lines.lastOrNull()
         if (line != null && top(w) < line.maxOf { top(it) + tall(it) } - 6f) line += w else lines += mutableListOf(w)
     }
-    fun bar(id: Int) = panelWidgets[id] == Panels.TOOLS
-    val from = g.top(page) * g.rowDp
     val has = lines.map { l -> l.maxOf { top(it) + tall(it) } - l.minOf { top(it) } }
-    val heights = has.toMutableList()
-    val apps = lines.indexOfFirst { l -> l.any { it.widgetId == KueCard.ID } }
-    val short = leastBox(KueCard.ID) - has[apps]
-    if (short > 0.5f && but != KueCard.ID) {
-        val over = lines.mapIndexed { n, l ->
-            if (n == apps || l.any { it.widgetId == but }) 0f
-            else (has[n] - l.maxOf { leastBox(it.widgetId) }).coerceAtLeast(0f)
-        }
-        val give = minOf(short + 0.5f, over.sum())
-        if (give > 0f) for (n in lines.indices) heights[n] -= give * over[n] / over.sum()
-        // On a page too small for all of them at their least, what can be drawn smaller is.
-        val rest = short + 0.5f - give
-        val most = lines.indices.filter { n -> n != apps && lines[n].none { it.widgetId == but || bar(it.widgetId) } }
-        val room = most.map { heights[it] * 0.3f }.sum()
-        val more = minOf(rest, room)
-        if (more > 1f) for (n in most) heights[n] -= more * heights[n] * 0.3f / room
-        heights[apps] += give + if (more > 1f) more else 0f
-    }
-    val spare = g.end(page) * g.rowDp - from - heights.sum()
-    if (spare < 2f && heights == has) return this
-    val grow =
-        lines.indices.filter { n ->
-            lines[n].sumOf { it.spanOn(g, page).second } >= g.cols &&
-                lines[n].none { it.widgetId == but || bar(it.widgetId) }
-        }
-    if (grow.isEmpty()) return this
-    if (spare > 0f) grow.map { heights[it] }.sum().let { sum -> for (n in grow) heights[n] += spare * heights[n] / sum }
+    fun stays(l: List<WidgetSlot>) = l.any { it.widgetId == KueCard.ID || panelWidgets[it.widgetId] == Panels.TOOLS }
+    fun kept(n: Int) = if (!stays(lines[n])) 0f else if (me in lines[n]) need + 0.5f else has[n]
+    val kept = lines.indices.map { kept(it) }.sum()
+    val rest = lines.indices.filter { !stays(lines[it]) }.map { has[it] }.sum()
+    val from = g.top(page) * g.rowDp
+    val by = ((g.end(page) * g.rowDp - from - kept) / rest.coerceAtLeast(1f)).coerceIn(0.6f, 1f)
     var y = from
     val at = HashMap<Int, Pair<Float, Float>>()
-    lines.forEachIndexed { n, line ->
-        val head = line.minOf { top(it) }
-        for (w in line) at[w.widgetId] =
-            y + top(w) - head to if (tall(w) > has[n] - 6f) tall(w) + heights[n] - has[n] else minOf(tall(w), heights[n])
-        y += heights[n]
+    for (n in lines.indices) {
+        val now = if (me in lines[n]) need + 0.5f else if (stays(lines[n])) has[n] else has[n] * by
+        for (w in lines[n]) at[w.widgetId] = y to if (w == me) now else minOf(tall(w), now)
+        y += now
     }
     return laidAt(page, g, at) ?: this
+}
+
+/** Whether the boxes on page [page] are all up against each other from its top, with nothing else on it. */
+fun Layout.together(page: Int, g: GridSize): Boolean {
+    val there = widgets.filter { it.page == page && it.row >= 0 }
+    if (there.isEmpty() || there.any { !isPanelWidget(it.widgetId) }) return false
+    if (spots.values.any { it.page == page }) return false
+    val drawn = drawnOn(page, g)
+    fun top(w: WidgetSlot) = w.row * g.rowDp + drawn.getValue(w.widgetId).sits
+    fun foot(w: WidgetSlot) = top(w) + drawn.getValue(w.widgetId).tall
+    fun beside(a: WidgetSlot, b: WidgetSlot) =
+        a.col < b.col + b.spanOn(g, page).second && b.col < a.col + a.spanOn(g, page).second
+    return there.all { w ->
+        val over = there.filter { it !== w && beside(it, w) && foot(it) < top(w) + 6f }.maxOfOrNull { foot(it) }
+        top(w) - (over ?: (g.top(page) * g.rowDp)) < 4f
+    }
+}
+
+/** Where each widget on page [page] is drawn: its top, from that of the page, and its height, in dp. */
+private fun Layout.measured(page: Int, g: GridSize): Map<Int, Pair<Float, Float>> {
+    val drawn = drawnOn(page, g)
+    return widgets
+        .filter { it.widgetId in drawn }
+        .associate { w ->
+            val d = drawn.getValue(w.widgetId)
+            w.widgetId to (w.row * g.rowDp + (if (isPanelWidget(w.widgetId)) d.sits else 0f) to d.tall)
+        }
+}
+
+/** How far down its page the foot of [id] is, in dp. */
+internal fun Layout.footOf(id: Int, page: Int, g: GridSize): Float =
+    measured(page, g)[id]?.let { (top, tall) -> top + tall } ?: 0f
+
+/**
+ * As [change] has it, with [id] gone from where it was on a page. The others there are as tall as they were: closed up
+ * if all of it was together, and else just where they were.
+ */
+internal fun Layout.leftBy(id: Int, g: GridSize?, change: () -> Layout): Layout {
+    val me = widgets.firstOrNull { it.widgetId == id }
+    val l = change()
+    if (me == null || me.page < 0 || me.row < 0 || g == null || g.rowDp < 1f) return l
+    return l.stacked(me.page, g, measured(me.page, g) - id, together(me.page, g))
+}
+
+/** With [id], if it is on a page, taken from it and still to be placed. */
+internal fun Layout.liftedFrom(id: Int, g: GridSize): Layout {
+    val me = widgets.firstOrNull { it.widgetId == id }?.takeIf { it.page >= 0 && it.row >= 0 } ?: return this
+    val l = leftBy(id, g) { copy(widgets = widgets.filter { it.widgetId != id }) }
+    return l.copy(widgets = listOf(me.onRows().copy(row = -1, col = -1)) + l.widgets)
 }
 
 /** A widget back on rows: which it covers, and (for a Kue panel) how it is kept. */
@@ -450,31 +509,25 @@ private fun Layout.guessed(g: GridSize): GridSize {
  * Page [page] with its Kue panels each moved up against what is above them, as tall as they were. Apps, folders and
  * other apps' widgets stay where they are.
  */
-fun Layout.pullTogether(page: Int, g: GridSize): Layout {
-    if (page < 0 || g.rowDp < 1f) return this
+fun Layout.pullTogether(page: Int, g: GridSize): Layout =
+    if (page < 0 || g.rowDp < 1f) this else stacked(page, g, measured(page, g), true)
+
+/** Page [page] with what is on it where [at] says, in dp; and [close], its Kue panels up against what is above them. */
+private fun Layout.stacked(page: Int, g: GridSize, at: Map<Int, Pair<Float, Float>>, close: Boolean): Layout {
     val dp = g.rowDp
-    val drawn = drawnOn(page, g)
     val bits =
         widgets
-            .filter { it.widgetId in drawn }
+            .filter { it.page == page && it.widgetId in at }
             .map { w ->
-                val d = drawn.getValue(w.widgetId)
-                val panel = isPanelWidget(w.widgetId)
-                Bit(
-                    w.widgetId,
-                    w.row * dp + (if (panel) d.sits else 0f),
-                    d.tall,
-                    d.tall,
-                    w.col,
-                    w.col + w.spanOn(g, page).second,
-                    !panel,
-                )
+                val (top, tall) = at.getValue(w.widgetId)
+                val to = w.col + w.spanOn(g, page).second
+                Bit(w.widgetId, top, tall, tall, w.col, to, !isPanelWidget(w.widgetId))
             }
             .sortedBy { it.top }
     val apps = spots.values.filter { it.page == page }
     val set = ArrayList<Bit>()
     for (b in bits) {
-        if (!b.fixed) {
+        if (close && !b.fixed) {
             val on = set.filter { it.beside(b) }.maxOfOrNull { it.foot } ?: (g.top(page) * dp)
             val under =
                 apps

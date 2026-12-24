@@ -84,10 +84,18 @@ object Steps {
     /** What KueHealth has counted on this phone today, and whether its "Watch and phone together" switch is on. */
     class Shared(val together: Boolean, val pieces: List<Piece>)
 
+    /** The heart rate KueHealth last read off the watch's own face; null when it hasn't. */
+    @Volatile
+    var face: Health.Beat? = null
+        private set
+
+    /** Where KueHealth has them, and says when the watch has been read. */
+    val TODAY: Uri = Uri.parse("content://art.kquinn.kuehealth.steps/today")
+
     /** Asks KueHealth, when it is on this phone; null when it isn't (or is an older one). Call off the main thread. */
     fun fromKueHealth(context: Context): Shared? = runCatching {
         context.contentResolver
-            .query(Uri.parse("content://art.kquinn.kuehealth.steps/today"), null, null, null, null)
+            .query(TODAY, null, null, null, null)
             ?.use { c ->
                 val pieces = ArrayList<Piece>()
                 while (c.moveToNext()) pieces +=
@@ -97,6 +105,10 @@ object Steps {
                         Instant.ofEpochMilli(c.getLong(1)),
                         c.getLong(2),
                     )
+                face =
+                    c.extras
+                        ?.takeIf { it.getLong("faceAt") > 0 }
+                        ?.let { Health.Beat(Instant.ofEpochMilli(it.getLong("faceAt")), it.getLong("face"), "watch") }
                 Shared(c.extras?.getBoolean("together", true) ?: true, pieces)
             }
     }

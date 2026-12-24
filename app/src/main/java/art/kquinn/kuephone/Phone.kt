@@ -1379,9 +1379,7 @@ object Store {
                 KueCard.homePending = false
                 l.cardHome(g)
             } else l
-        val l1 = first.tidyBoxes().refit(g).asBoxes(g, wide, Health.picked()).normalize(g)
-        val page = l1.widgets.firstOrNull { it.widgetId == KueCard.ID }?.page ?: return l1
-        return if (page < 0) l1 else l1.filled(page, g, Nav.resizing?.let { l1.boxOf(it) ?: it })
+        return first.tidyBoxes().refit(g).asBoxes(g, wide, Health.picked()).evened().normalize(g).appsFit(g)
     }
 
     private var seq = 0

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -143,7 +144,7 @@ object Styles {
 
     fun colourName(n: Int): String = COLOUR_NAMES[n]
 
-    /** The panel being restyled, or null: its choices show in place of the words at the foot. */
+    /** What is being restyled, or put in a grid ([Grids]), or null: its choices show in place of the foot bar. */
     var open by mutableStateOf<Int?>(null)
 
     /** The Voice button while it listens: lit and unlit, about once a second; just lit with motion turned down. */
@@ -417,14 +418,8 @@ object Styles {
     @Composable
     fun BatteryFace(s: PanelStyle) {
         val (level, charging, left) = battery()
-        val own = if (s.look == 2) K.Dark else COLOURS.getOrElse(s.colour) { K.Accent }
-        val colour =
-            when {
-                s.look == 2 -> own
-                level in 0..15 && !charging -> KueSettings.Bad
-                charging -> KueSettings.Good
-                else -> own
-            }
+        val colour = batteryColour(s, level, charging)
+        val short = if (charging) (if (level >= 100) "Full" else "Charging") else "Battery"
         val number = if (level < 0) "–" else "$level%"
         val says =
             when {
@@ -436,62 +431,64 @@ object Styles {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val w = maxWidth.value
             val h = maxHeight.value
-            // A picture of a battery has its number and word as the readings have theirs.
-            if (s.face == 1 || s.face == 3) {
-                SignFace(number, says.lowercase(), s, words(s)) { size ->
-                    if (s.face == 1) Cell(level, charging, colour, words(s), size)
-                    else Bars(level, charging, colour, words(s), size)
-                }
+            // A circle has its number in it where that can be read; any other sign has it, and its word, as the
+            // readings have theirs.
+            val word = s.word && roomForWord(h, false)
+            val across = if (word) minOf(w * 0.8f, h * 0.66f) else minOf(w, h) * 0.86f
+            if (s.face != 2 && (s.face != 0 || across < 40f)) {
+                SignFace(number, says.lowercase(), s, words(s)) { size -> BatterySign(s, level, charging, size) }
                 return@BoxWithConstraints
             }
-            // Beside the ring its words need as much width again.
-            val word = s.word && roomForWord(h, w > h * 1.7f) && (w <= h * 1.7f || w > h * 2.6f)
-            val wide = word && w > h * 1.7f
-            val short = if (charging) (if (level >= 100) "Full" else "Charging") else "Battery"
-            val under = minOf(h * 0.16f, (w - 8f) / 5.2f).coerceAtMost(18f)
-            val size =
-                if (wide) minOf(h * 0.74f, 90f) else if (word) minOf(w * 0.72f, h * 0.62f) else minOf(w, h) * 0.86f
-            val face: @Composable () -> Unit = {
-                when (s.face) {
-                    0 -> Ring(level, number.removeSuffix("%"), colour, words(s), size.dp, charging)
-                    // The number on its own breathes.
-                    else -> {
-                        val run = flow(charging, level)
-                        Box(
-                            Modifier.graphicsLayer {
-                                if (run != null) alpha = 0.7f + 0.3f * cos(run.value * 2 * Math.PI.toFloat())
-                            }
-                        ) {
-                            Label(
-                                number,
-                                minOf(size * 0.62f, (w - 8f) / 2.7f),
-                                if (charging || level in 0..15) colour else words(s),
-                                bold = true,
-                            )
-                        }
-                    }
+            val under = letters(minOf(h * 0.16f, (w - 8f) / 5.2f, 17f)).coerceAtLeast(12f)
+            // The number on its own breathes.
+            val run = if (s.face == 2) flow(charging, level) else null
+            Column(
+                Modifier.graphicsLayer {
+                    if (run != null) alpha = 0.7f + 0.3f * cos(run.value * 2 * Math.PI.toFloat())
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (s.face == 0) Ring(level, number.removeSuffix("%"), colour, words(s), across.dp, charging)
+                else
+                    Label(
+                        number,
+                        letters(minOf(h * (if (word) 0.42f else 0.6f), (w - 8f) / 2.7f, 56f)).coerceAtLeast(12f),
+                        if (charging || level in 0..15) colour else words(s),
+                        bold = true,
+                        line = 1.15f,
+                    )
+                if (word) {
+                    Spacer(Modifier.height((h * 0.04f).dp))
+                    Label(short, under, words(s), line = 1.25f)
                 }
             }
-            if (wide)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    face()
-                    Spacer(Modifier.width((h * 0.2f).dp))
-                    Label(
-                        says,
-                        minOf(h * 0.26f, 20f, (w - size - h * 0.2f - 16f) / (says.length * 0.6f)),
-                        if (s.look == 2) K.Dark else K.Soft,
-                    )
-                }
-            else
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    face()
-                    if (word) {
-                        Spacer(Modifier.height((h * 0.04f).dp))
-                        Label(short, under, words(s))
-                    }
-                }
         }
     }
+
+    /** The battery's own sign as [s] has it, [size] big, now. */
+    @Composable
+    fun BatterySign(s: PanelStyle, size: Dp) {
+        val (level, charging) = battery()
+        BatterySign(s, level, charging, size)
+    }
+
+    @Composable
+    private fun BatterySign(s: PanelStyle, level: Int, charging: Boolean, size: Dp) {
+        val colour = batteryColour(s, level, charging)
+        when (s.face) {
+            0 -> Ring(level, "", colour, words(s), size, charging)
+            1 -> Cell(level, charging, colour, words(s), size)
+            else -> Bars(level, charging, colour, words(s), size)
+        }
+    }
+
+    private fun batteryColour(s: PanelStyle, level: Int, charging: Boolean): Color =
+        when {
+            s.look == 2 -> K.Dark
+            level in 0..15 && !charging -> KueSettings.Bad
+            charging -> KueSettings.Good
+            else -> COLOURS.getOrElse(s.colour) { K.Accent }
+        }
 
     /**
      * While it charges a light runs along the battery, over and over: how far along it is, 0 to 1, or null when it is
@@ -514,7 +511,7 @@ object Styles {
             )
     }
 
-    /** The level as a ring round its number. */
+    /** The level as a ring, round its number when that is in it. */
     @Composable
     private fun Ring(level: Int, number: String, colour: Color, ink: Color, size: Dp, charging: Boolean) {
         val run = flow(charging, level)
@@ -545,7 +542,9 @@ object Styles {
                         style = Stroke(t),
                     )
             }
-            Label(number, size.value * if (number.length > 2) 0.3f else 0.38f, ink, bold = true)
+            if (number.isNotEmpty())
+                Label(number, letters(size.value * if (number.length > 2) 0.3f else 0.38f), ink, bold = true)
+            else if (charging) KueSettings.Icon(BOLT, size * 0.55f, colour, 1f, filled = true)
         }
     }
 
@@ -665,7 +664,19 @@ object Styles {
     private val LOOKS = listOf("Plain" to 0, "No box" to 1, "Filled" to 2, "Outline" to 3)
 
     /** The ways the battery is drawn, as they are offered. */
-    private val FACES = listOf("Ring" to 0, "Battery" to 1, "Bars" to 3, "Number" to 2)
+    private val FACES = listOf("Circle" to 0, "Bars" to 3, "Battery" to 1, "Number" to 2)
+
+    /** What the choices for something on the page are on, over its foot or its top. */
+    @Composable
+    internal fun Offered(content: @Composable ColumnScope.() -> Unit) =
+        Column(
+            Modifier.fillMaxWidth()
+                .surface(K.look, RoundedCornerShape(24.dp), K.Sheet)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content,
+        )
 
     /** How [id] can look: every choice drawn as it would be, and seen on it at once as it is picked. */
     @Composable
@@ -682,13 +693,7 @@ object Styles {
         val has = layout.roomOf(id, Store.wide)
         fun set(change: (PanelStyle) -> PanelStyle) = Store.update { it.withStyle(id, change).levelDock(id) }
         val drawn: @Composable (PanelStyle) -> Unit = { Mini(key, id, it, inBox, has) }
-        Column(
-            Modifier.fillMaxWidth()
-                .surface(K.look, RoundedCornerShape(24.dp), K.Sheet)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Offered {
             Functions.behind(key)?.let { b ->
                 KueSettings.Go(b.name, b.now, K.look) {
                     open = null
@@ -731,10 +736,11 @@ object Styles {
                 }
             if (button)
                 Pictures(
-                    listOf("Rounded", "Round", "Square", "With its word", "No word"),
+                    listOf("Rounded", "Round", "Square", "Word", "No word"),
                     -1,
                     { n -> set { if (n < 3) it.copy(shape = n) else it.copy(word = n == 3) } },
                     { n -> if (n < 3) s.shape == n else s.word == (n == 3) },
+                    tall = 80,
                 ) { n ->
                     // The shape is seen on a box, so it is drawn with one.
                     if (n < 3) drawn(s.copy(shape = n, look = if (s.look == 1) 0 else s.look, word = false))
@@ -766,10 +772,18 @@ object Styles {
         }
     }
 
-    /** [key] as it would look in style [s], at the size it [has] now, drawn down to fit. */
+    /**
+     * [key] as it would look in style [s]: something small in the size of the picture, anything else at the size it
+     * [has] now, drawn down to fit.
+     */
     @Composable
     private fun Mini(key: String, id: Int, s: PanelStyle, inBox: Boolean, has: Room, way: Int = way(key)) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (key in Panels.BUTTONS) {
+                val wide = maxWidth.value.toInt()
+                KueCard.Standalone(key, wide, Modifier, id = id, inBox = inBox, still = true, style = s)
+                return@BoxWithConstraints
+            }
             val by = minOf(maxWidth.value / has.w, maxHeight.value / has.h, 1f)
             Box(
                 Modifier.requiredSize(has.w.dp, has.h.dp).graphicsLayer {
@@ -792,8 +806,8 @@ object Styles {
     }
 
     /**
-     * Choices side by side, each a [picture] of itself; the chosen one ringed. [names] are only for being read out.
-     * [on]: which are chosen, where more than one can be.
+     * Choices side by side, each a [picture] of itself, [tall] dp high, over its name; the chosen one ringed. [on]:
+     * which are chosen, where more than one can be.
      */
     @Composable
     fun Pictures(
@@ -801,20 +815,29 @@ object Styles {
         chosen: Int,
         onPick: (Int) -> Unit,
         on: (Int) -> Boolean = { it == chosen },
+        tall: Int = 60,
         picture: @Composable (Int) -> Unit,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             names.forEachIndexed { i, n ->
-                Box(
-                    Modifier.weight(1f)
-                        .height(60.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(K.Page.copy(alpha = 0.5f))
-                        .then(if (on(i)) Modifier.border(2.dp, K.Accent, RoundedCornerShape(12.dp)) else Modifier)
-                        .padding(5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    picture(i)
+                Box(Modifier.weight(1f)) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .height(tall.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(K.Page.copy(alpha = 0.5f))
+                                .then(
+                                    if (on(i)) Modifier.border(2.dp, K.Accent, RoundedCornerShape(12.dp)) else Modifier
+                                )
+                                .padding(5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            picture(i)
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Label(n, 12f, if (on(i)) K.Accent else K.Soft, line = 1.3f)
+                    }
                     // Over it, so a tap picks it and doesn't press what is in the picture.
                     Box(
                         Modifier.matchParentSize()

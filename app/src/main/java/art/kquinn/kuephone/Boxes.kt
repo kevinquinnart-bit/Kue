@@ -116,26 +116,25 @@ private fun Layout.leaving(b: Int, left: Tiles?): Layout =
     else copy(inside = inside + (b to left))
 
 /**
- * [id] out of the box it is in, which closes up round what is left: that stays as tall as it was, and the box gets
- * shorter by any line that has gone. [id] has no place of its own yet.
+ * [id] out of the box it is in, which closes up round what is left: that stays as tall as it was, the box gets shorter
+ * by any line that has gone, and what was up against its foot comes up with it. [id] has no place of its own yet.
  */
-private fun Layout.lifted(id: Int, wide: Float): Layout {
+private fun Layout.lifted(id: Int, wide: Float, g: GridSize?): Layout {
     val b = boxOf(id) ?: return this
     val w = widgets.firstOrNull { it.widgetId == b } ?: return leaving(b, inside.getValue(b).without(id))
     val t = inside.getValue(b)
     val has = insideOf(w, wide)
     val was = t.places(has.w, has.h)
-    val left = t.without(id)?.wideEnough(has.w, { leastOf(it) })?.asTall({ was.getValue(it).h })
-    val tall = outsideOf(left?.second ?: has.h, w.page)
-    return leaving(b, left?.first)
-        .let { l -> l.copy(widgets = l.widgets.map { if (it.widgetId == b) it.copy(heightDp = tall) else it }) }
+    val left = t.without(id) ?: return leftBy(b, g) { leaving(b, null) }
+    val (rest, tall) = left.wideEnough(has.w, { leastOf(it) }).asTall({ was.getValue(it).h })
+    return leaving(b, rest).withHeight(b, outsideOf(tall, w.page), g)
 }
 
 /** The same, and [id] a box of its own on that page, [pct] of its width and [tall] dp high, still to be placed. */
-fun Layout.outOfBox(id: Int, pct: Int, tall: Int, wide: Float): Layout {
+fun Layout.outOfBox(id: Int, pct: Int, tall: Int, wide: Float, g: GridSize?): Layout {
     val page = slotOf(id)?.page ?: return this
     if (boxOf(id) == null) return this
-    return lifted(id, wide).let { it.copy(widgets = it.widgets + WidgetSlot(id, tall, pct, page)) }
+    return lifted(id, wide, g).let { it.copy(widgets = it.widgets + WidgetSlot(id, tall, pct, page)) }
 }
 
 /** What is in the box of [with], or [with] alone. */
@@ -155,28 +154,26 @@ fun Layout.fitIn(id: Int, with: Int, wide: Float, x: Float? = null, y: Float = 0
     val (rest, tall) =
         if (t == was) t to has.h else was.places(has.w, has.h).let { p -> t.asTall({ p.getValue(it).h }) }
     val room = Room(has.w, tall)
-    return rest.putBest(
-        id,
-        room,
-        { leastOf(it) },
-        { usualOf(it) },
-        { small(it) },
-        if (x == null) null else rest.aimed(x, y, room),
-    )
+    val among = if (x == null) null else aimedIn(rest, id, x, y, room)
+    return rest.putBest(id, room, { leastOf(it) }, { usualOf(it) }, { small(it) }, among)
 }
 
+/** Where [id], held over [t] in a box with this much [room] at [x], [y] of it, would go in. */
+fun Layout.aimedIn(t: Tiles, id: Int, x: Float, y: Float, room: Room): List<Way> =
+    t.aimed(x, y, room, small(id)) { small(it) }
+
 /** [id] in the box of [with], as [fit] has it. [with] by itself is a box from now on. The page makes way. */
-fun Layout.intoBox(id: Int, with: Int, fit: Tiles.Fit, g: GridSize?): Layout {
-    val w = slotOf(with) ?: return this
+fun Layout.intoBox(id: Int, with: Int, fit: Tiles.Fit, g: GridSize?, wide: Float = Store.wide): Layout {
     val b = boxOf(with) ?: if (holdsMany(with)) with else freshId()
     val from = boxOf(id)
     val l =
         when {
             from == b -> this
             // Out of the box it was in, which closes up.
-            from != null -> leaving(from, inside.getValue(from).without(id))
-            else -> copy(widgets = widgets.filter { it.widgetId != id })
+            from != null -> lifted(id, wide, g)
+            else -> leftBy(id, g) { copy(widgets = widgets.filter { it.widgetId != id }) }
         }
+    val w = l.slotOf(with) ?: return this
     val made =
         l.copy(
             widgets = l.widgets.map { if (it.widgetId == w.widgetId) it.copy(widgetId = b) else it },
@@ -212,7 +209,108 @@ fun Layout.adding(key: String, page: Int, g: GridSize?, wide: Float, with: Int? 
 }
 
 /** [id] and what is its own gone; what was beside it has its room. */
-fun Layout.withoutTile(id: Int, wide: Float): Layout = lifted(id, wide).forgetting(setOf(id))
+fun Layout.withoutTile(id: Int, wide: Float, g: GridSize?): Layout = lifted(id, wide, g).forgetting(setOf(id))
+
+// The small ones in a grid
+
+/** The small ones in the box of [id], in the order they are read in. */
+fun Layout.smallWith(id: Int): List<Int> = tilesWith(id).inOrder { small(it) }
+
+/** How many the grid of [id] is across; 0 when the small ones of its box aren't all in one. */
+fun Layout.gridOf(id: Int): Int {
+    val t = tilesWith(id)
+    val all = smallWith(id)
+    return all.firstOrNull()?.let { t.at(t.pathTo(it)!!) as? Tiles.Grid }?.takeIf { it.all.size == all.size }?.cols ?: 0
+}
+
+/** Whether the box of [id] has nothing in it but small ones. */
+fun Layout.onlySmall(id: Int): Boolean = tilesWith(id).ids.all { small(it) }
+
+/** The narrowest one in a grid is to be, to have its sign and its number beside something bigger. */
+private const val CELL = 72f
+
+/**
+ * All the small ones in the box of [id] in one grid, [across] to a line, at least as tall as they usually are: a box of
+ * its own under that one ([own]), else in it, where most of them were while that is wide enough, or in a line to
+ * itself. One that is by itself goes in with the box above it. The page makes way; the same when it can't.
+ */
+fun Layout.inGrid(id: Int, across: Int, own: Boolean, g: GridSize?, wide: Float = Store.wide): Layout {
+    val b = boxOf(id) ?: id.takeIf { holdsMany(it) } ?: return this
+    val w = widgets.firstOrNull { it.widgetId == b } ?: return this
+    val t = inside.getValue(b)
+    val all = smallWith(b)
+    val grid = Tiles.grid(all, across) as? Tiles.Grid ?: return this
+    val has = insideOf(w, wide)
+    val was = t.places(has.w, has.h)
+    val each = all.maxOf { usualOf(it).h }.coerceAtLeast(all.map { was.getValue(it).h }.sum() / all.size)
+    val tall = grid.asTall({ each }).second
+    val rest = all.fold(t as Tiles?) { x, k -> x?.without(k) }
+    if (rest == null) {
+        val l = copy(inside = inside + (b to grid)).withHeight(b, outsideOf(tall, w.page), g)
+        return if (own) l else l.gridWith(b, grid, tall, g, wide) ?: l
+    }
+    // What stood beside them is only as tall as it has to be without them.
+    fun beside(k: Int) = was.getValue(k).let { p -> all.any { was.getValue(it).y < p.foot && p.y < was.getValue(it).foot } }
+    fun want(k: Int) = was.getValue(k).h.let { h -> if (beside(k)) minOf(h, usualOf(k).h) else h }
+    if (own && w.page >= 0 && g != null) {
+        val (left, h) = rest.wideEnough(has.w, { leastOf(it) }).asTall({ want(it) })
+        val n = freshId()
+        val l = copy(inside = inside + (b to left)).withHeight(b, outsideOf(h, w.page), g)
+        val at = l.footOf(b, w.page, g)
+        val made =
+            l.copy(
+                    widgets = l.widgets + WidgetSlot(n, outsideOf(tall, w.page), w.widthPct, w.page),
+                    panelWidgets = l.panelWidgets + (n to Panels.BOX),
+                    panelStyles = l.panelStyles + (l.panelStyles[b]?.let { mapOf(n to it) } ?: emptyMap()),
+                    inside = l.inside + (n to grid),
+                )
+                .fitPanel(n, w.page, at, outsideOf(tall, w.page).toFloat(), w.col, w.spanOn(g, w.page).second, g)
+        if (made != null) return made
+    }
+    val mark = Int.MIN_VALUE
+    val where = t.together { small(it) }!!
+    val held = t.at(where).ids
+    var next = all.filter { it !in held }.fold(t as Tiles?) { x, k -> x?.without(k) }!!
+    next = held.drop(1).fold(next as Tiles?) { x, k -> x?.without(k) }!!.swapped(held[0], mark)
+    fun like(k: Int) = if (k == mark) grid.least({ Room(CELL, 1f) }) else leastOf(k)
+    val inLine = next.wideEnough(has.w, { like(it) })
+    val fits = inLine.places(has.w, has.h).all { (k, p) -> p.w >= like(k).w - 0.5f }
+    val (made, h) =
+        (if (fits) inLine else next.aLineTo(mark))
+            .wideEnough(has.w, { if (it == mark) grid.least({ k -> leastOf(k) }) else leastOf(it) })
+            .asTall({ if (it == mark) tall else want(it) })
+    return copy(inside = inside + (b to made.holding(mark, grid))).withHeight(b, outsideOf(h, w.page), g)
+}
+
+/** The grid that is all of box [b] in with the box above it, or else the one under it; null when there is neither. */
+private fun Layout.gridWith(b: Int, grid: Tiles.Grid, tall: Float, g: GridSize?, wide: Float): Layout? {
+    val me = widgets.first { it.widgetId == b }
+    val others =
+        widgets.filter { w ->
+            w.widgetId != b && w.page == me.page && panelWidgets[w.widgetId].let { it != null && it != Panels.ROWS } &&
+                !onlySmall(w.widgetId)
+        }
+    val to = others.filter { it.row <= me.row }.maxByOrNull { it.row } ?: others.minByOrNull { it.row } ?: return null
+    val on = if (holdsMany(to.widgetId)) to.widgetId else freshId()
+    val t = tilesWith(to.widgetId)
+    val has = insideOf(to, wide)
+    val was = t.places(has.w, has.h)
+    val mark = Int.MIN_VALUE
+    val (made, h) = Tiles.column(t, Tiles.One(mark)).asTall({ if (it == mark) tall else was.getValue(it).h })
+    return leftBy(b, g) { removeWidget(b).forgetting(setOf(b)) }
+        .let { l ->
+            l.copy(
+                widgets = l.widgets.map { if (it.widgetId == to.widgetId) it.copy(widgetId = on) else it },
+                panelWidgets = l.panelWidgets + (on to Panels.BOX),
+                inside = l.inside + (on to made.holding(mark, grid)),
+            )
+        }
+        .withHeight(on, outsideOf(h, to.page), g)
+}
+
+/** A home screen from before there were grids: small ones together in its boxes are each lot one. */
+fun Layout.evened(): Layout =
+    if (grids) this else copy(grids = true, inside = inside.mapValues { (_, t) -> t.evened { small(it) } })
 
 /** What the things [ids] had of their own let go of. */
 internal fun Layout.forgetting(ids: Set<Int>): Layout =
@@ -262,14 +360,6 @@ fun Layout.tidyBoxes(alone: Boolean = false): Layout {
 /** The four readings the health square starts with. */
 val READINGS = listOf("steps", "sleep", "heart", "calories")
 
-/** Readings [keys] two by two. */
-private fun square(ids: List<Int>): Tiles =
-    Tiles.split(
-        false,
-        ids.chunked(2).map { r -> Tiles.split(true, r.map { Tiles.One(it) }, r.map { 1f })!! },
-        ids.chunked(2).map { 1f },
-    )!!
-
 /**
  * A home screen from when the dashboard was a thing of its own: each of its boxes a box like any other, where it was,
  * its health square four readings, its buttons in with them, and its rows of apps a box at the foot. Nothing else on
@@ -286,7 +376,7 @@ fun Layout.asBoxes(g: GridSize, wide: Float, readings: List<String> = READINGS):
     val set = HashMap<Int, Float>()
     fun tile(key: String): Tiles =
         if (key != Panels.HEALTH) Tiles.One(made(key))
-        else square(readings.ifEmpty { listOf("steps") }.map { made(Panels.READING + it) })
+        else Tiles.grid(readings.ifEmpty { listOf("steps") }.map { made(Panels.READING + it) }, 2)!!
 
     // Its boxes, with the phone's signs over them and the countdown under them if it showed those; the buttons that
     // had one to themselves put aside for the one with the time in it.
@@ -428,7 +518,11 @@ private fun Layout.healthApart(readings: List<String>): Layout {
                     widgets = l.widgets.map { if (it.widgetId == id) it.copy(widgetId = ids[0]) else it },
                     panelWidgets = l.panelWidgets - id,
                 )
-            else l.copy(panelWidgets = l.panelWidgets + (id to Panels.BOX), inside = l.inside + (id to square(ids)))
+            else
+                l.copy(
+                    panelWidgets = l.panelWidgets + (id to Panels.BOX),
+                    inside = l.inside + (id to Tiles.grid(ids, 2)!!),
+                )
     }
     return l
 }

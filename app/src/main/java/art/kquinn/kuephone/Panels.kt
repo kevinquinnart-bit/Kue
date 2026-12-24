@@ -346,9 +346,9 @@ fun Layout.addPanelWidget(key: String, page: Int): Layout {
 }
 
 /** Takes [id] off, wherever it is, and with a box everything in it; on a page [wide] dp wide. */
-fun Layout.removePanelWidget(id: Int, wide: Float = Store.wide): Layout =
-    if (boxOf(id) != null) withoutTile(id, wide)
-    else removeWidget(id).forgetting(inside[id]?.ids.orEmpty().toSet() + id)
+fun Layout.removePanelWidget(id: Int, wide: Float = Store.wide, g: GridSize? = Store.grid): Layout =
+    if (boxOf(id) != null) withoutTile(id, wide, g)
+    else leftBy(id, g) { removeWidget(id).forgetting(inside[id]?.ids.orEmpty().toSet() + id) }
 
 /** A new last page holding a Quick dial panel of its own. */
 fun Layout.addDialPage(): Pair<Layout, Int> {

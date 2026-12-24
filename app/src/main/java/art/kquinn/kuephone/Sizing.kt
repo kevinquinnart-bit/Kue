@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -65,8 +67,8 @@ import kotlinx.coroutines.delay
  * Sizing by hand, the same for everything: a box, something in one, or another app's widget. Held and let go, it gets
  * one frame. Any edge or corner is pulled; two fingers anywhere on the screen pinch it, wider and taller each by its
  * own spread; one finger in the middle carries it, into a box, out of one or to another page. In a box, the line
- * between two things moves for just those two, and its foot makes the box taller. The page makes way as it is pulled,
- * so what is seen is what it will be. A tap on something else picks that; one on nothing finishes. In dp throughout.
+ * between two things moves for just those two, a grid is one size throughout, and its foot makes the box taller. The
+ * page makes way as it is pulled, so what is seen is what it will be. A tap on something else picks that; one on nothing finishes. In dp throughout.
  */
 object Sizing {
     /** The frame's top left from where the box sits, and its size, while it is being changed. */
@@ -270,12 +272,15 @@ object Sizing {
     private fun pullTile(id: Int, dx: Float, dy: Float) {
         val start = from ?: return
         var t = start
-        pulledX += dx
-        pulledY += dy
+        // All of a grid is one size, so its edge goes further than that of one in the middle of it.
+        val byX = dx * (acrossBy?.let { start.reach(id, it) } ?: 1f)
+        val byY = dy * (downBy?.let { start.reach(id, it) } ?: 1f)
+        pulledX += byX
+        pulledY += byY
         acrossBy?.let { side ->
             val line = start.lineBy(id, side)
             if (line != null) t = t.lineMoved(id, line.first, line.second, pulledX, fromInside, least).first
-            else if (side == Side.LEFT) widen(pullLeft(dx)) else widen(pullRight(dx))
+            else if (side == Side.LEFT) widen(pullLeft(byX)) else widen(pullRight(byX))
         }
         downBy?.let { side ->
             val line = start.lineBy(id, side)
@@ -316,7 +321,6 @@ object Sizing {
         val tall = if (foot - (y + height) < 14f) foot - y else height
         val l = tiles?.let { t -> Store.layout.copy(inside = Store.layout.inside + (s.widgetId to t)) } ?: Store.layout
         return l.fitPanel(s.widgetId, s.page, y, tall, col, cols, g, s.row * g.rowDp + sits, sized = true)
-            ?.filled(s.page, g, s.widgetId)
     }
 
     /** Kept, at the nearest whole columns (and row, for where it starts). */
@@ -524,14 +528,28 @@ object Sizing {
                 true
         DisposableEffect(id) { onDispose { Styles.open = null } }
         if (Styles.open == id) {
-            Box(
-                Modifier.fillMaxSize().navigationBarsPadding().statusBarsPadding().padding(12.dp),
-                contentAlignment = if (low) Alignment.TopCenter else Alignment.BottomCenter,
-            ) {
-                Box(with(KueMotion) { Modifier.arrives(low) }) { Styles.Choices(id) }
+            val dp = LocalDensity.current.density
+            val foot = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+            val room = LocalWindowInfo.current.containerSize.height - foot
+            var tall by remember { mutableIntStateOf((250 * dp).roundToInt()) }
+            Box(Modifier.fillMaxSize().navigationBarsPadding().statusBarsPadding().padding(12.dp)) {
+                val on = Grids.on
+                // A grid goes about the page as it is chosen: the choices are at the end that hides less of it.
+                val at = if (on) Grids.reach(id) else null
+                val top =
+                    if (at == null) low
+                    else maxOf(0f, at.second - (room - tall - 12 * dp)) > maxOf(0f, tall + 40 * dp - at.first)
+                Box(
+                    Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter)
+                        .onSizeChanged { tall = it.height }
+                        .then(with(KueMotion) { Modifier.arrives(top) })
+                ) {
+                    if (on) Grids.Choices(id) else Styles.Choices(id)
+                }
             }
             return
         }
+        if (Grids.on) LaunchedEffect(Unit) { Grids.done() }
         val context = LocalContext.current
         // The bar goes to the top when it would lie over what is being sized, and always for the dock.
         val bar = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this) + 90.dp.toPx() }
@@ -548,7 +566,11 @@ object Sizing {
             // Into the same box, beside it; one alone is a box from then on.
             if (key != null && key != Panels.ROWS && key != Panels.TOOLS && !docked)
                 Foot(KueSettings.Icons.PLUS, "Add") { Nav.sheet = Sheet.AddPanel(box ?: id) }
-            if (key != null) Foot(KueSettings.Icons.LOOK, "Style") { Styles.open = id }
+            if (key != null)
+                Foot(KueSettings.Icons.LOOK, "Style") {
+                    Grids.done()
+                    Styles.open = id
+                }
             when (key) {
                 Panels.APPS -> Foot(PhoneIcons.APPS, "Choose") { open(Sheet.BoxEdit(id)) }
                 Panels.ROWS -> Foot(PhoneIcons.APPS, "Rows") { open(Sheet.AppRows) }
@@ -559,6 +581,7 @@ object Sizing {
                 null -> Foot(PhoneIcons.RESIZE, "Fit") { Home.fit(id) }
                 else -> Functions.behind(key)?.let { b -> Foot(b.icon, b.short) { open(b.sheet) } }
             }
+            if (Grids.can(id)) Foot(PhoneIcons.GRID, "Grid") { Grids.open(id) }
             if (box != null) Foot(PhoneIcons.WIDGET, "Whole box") { Nav.resizing = box }
             Foot(KueSettings.Icons.BIN, "Remove") {
                 Nav.resizing = null

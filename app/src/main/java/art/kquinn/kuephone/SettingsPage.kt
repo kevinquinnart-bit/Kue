@@ -81,6 +81,7 @@ object SettingsPage {
             KueSettings.Place("app", "KuePhone", "All apps", "Every app in a folder"),
             KueSettings.Place("app", "KuePhone", "Weather and health", "Weather for"),
             KueSettings.Place("app", "KuePhone", "Weather and health", "Steps goal"),
+            KueSettings.Place("app", "KuePhone", "Weather and health", "Your watch"),
             KueSettings.Place("notices", "Notifications", null, "Notification dots"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
@@ -306,6 +307,9 @@ object SettingsPage {
                                 look,
                             )
                         }
+                        // The watch itself is read by KueHealth: its page, where that is switched on.
+                        if (Health.chosen.isNotEmpty() && Health.kueHealthOn(context))
+                            KueSettings.Go("Your watch", "In KueHealth", look) { Health.show(context, "watch") }
                     }
                     // Which calendars the diary reads: every active one Android holds, from every account on the phone.
                     KueSettings.Section("Calendars", sectionOpen("app|Calendars"), look, { flip("app|Calendars") }) {

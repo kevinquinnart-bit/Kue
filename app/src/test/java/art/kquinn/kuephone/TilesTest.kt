@@ -2,7 +2,9 @@
 package art.kquinn.kuephone
 
 import art.kquinn.kuephone.Tiles.Companion.column
+import art.kquinn.kuephone.Tiles.Companion.grid
 import art.kquinn.kuephone.Tiles.Companion.row
+import art.kquinn.kuephone.Tiles.Grid
 import art.kquinn.kuephone.Tiles.One
 import art.kquinn.kuephone.Tiles.Split
 import kotlin.math.abs
@@ -16,6 +18,9 @@ import org.junit.Test
 class TilesTest {
     /** The dashboard: the time (1) beside four readings (2 to 5), over the diary (6). */
     private val dash = column(row(One(1), column(row(One(2), One(3)), row(One(4), One(5)))), One(6))
+
+    /** The same with the readings in a grid. */
+    private val even = column(row(One(1), grid(listOf(2, 3, 4, 5), 2)!!), One(6))
 
     private val small = setOf(2, 3, 4, 5, 7, 8, 9)
 
@@ -59,8 +64,9 @@ class TilesTest {
     @Test
     fun aSmallOneGoesWithTheOthers() {
         val has = Room(336f, 160f)
-        val f = dash.putBest(7, has, ::least, ::usual, { it in small })
+        val f = even.putBest(7, has, ::least, ::usual, { it in small })
         ok(f.tiles, has.w, f.tall)
+        assertEquals(listOf(1, 2, 3, 4, 5, 7, 6), f.tiles.ids)
         val p = f.tiles.places(has.w, f.tall)
         assertTrue("beside the time: " + p[7], p.getValue(7).x > 160f && p.getValue(7).foot <= p.getValue(1).foot + 1f)
         assertEquals(336f, p.getValue(6).w, 0.5f)
@@ -68,7 +74,7 @@ class TilesTest {
         val g = f.tiles.putBest(8, Room(336f, f.tall), ::least, ::usual, { it in small })
         val q = g.tiles.places(has.w, g.tall)
         assertEquals("$q", q.getValue(7).y, q.getValue(8).y, 0.5f)
-        assertEquals(q.getValue(2).w, q.getValue(7).w, 2f)
+        assertEquals(q.getValue(2).w, q.getValue(7).w, 0.1f)
         assertEquals(f.tall, g.tall, 2f)
         // Six more, and none of them is too small to read.
         var t = g.tiles
@@ -81,6 +87,129 @@ class TilesTest {
             ok(t, 336f, h)
             for ((k, r) in t.places(336f, h)) assertTrue("$k $r", r.w >= 55f && r.h >= 33f)
         }
+        // Where there is height to spare, the others make room for it and the box stays as it is.
+        val tall = even.putBest(7, Room(336f, 320f), ::least, ::usual, { it in small })
+        assertEquals(320f, tall.tall, 1f)
+    }
+
+    /** All of a grid is one size, in line, with nothing empty: in a short last line they share the places. */
+    @Test
+    fun aGridIsEven() {
+        for (n in 2..9) for (across in 1..5) {
+            val t = grid((2..n + 1).toList(), across) as Grid
+            ok(t, 336f, 200f)
+            val p = t.places(336f, 200f)
+            val lines = p.values.groupBy { it.y }.values.toList()
+            assertEquals((n + t.cols - 1) / t.cols, lines.size)
+            val one = p.getValue(2)
+            for (l in lines) {
+                assertEquals("$n by $across", 336f, l.map { it.w }.sum() + 8f * (l.size - 1), 0.5f)
+                for (q in l) {
+                    assertEquals(one.h, q.h, 0.1f)
+                    // Every edge is on one of the lines between the places.
+                    val at = q.x / (one.w + 8f)
+                    assertEquals("$n by $across $q", Math.round(at).toFloat(), at, 0.01f)
+                }
+            }
+            for (l in lines.dropLast(1)) for (q in l) assertEquals(one.w, q.w, 0.1f)
+            assertEquals(t, Tiles.fromJson(JSONObject(JSONObject().put("t", t.toJson()).toString()).get("t")))
+        }
+        // His six: three to a line.
+        val p = grid(listOf(2, 3, 4, 5, 7, 8), 3)!!.places(336f, 88f)
+        assertEquals(Place(0f, 0f, 320f / 3, 40f), p[2])
+        assertEquals(p.getValue(4).x, p.getValue(8).x, 0.1f)
+        assertEquals(One(2), grid(listOf(2), 3))
+        assertNull(grid(emptyList(), 3))
+        assertEquals(One(3), grid(listOf(2, 3), 2)!!.without(2))
+    }
+
+    /** With no room for as many across as it has, it has fewer; the time beside it gives way first. */
+    @Test
+    fun aGridInANarrowPlace() {
+        val six = grid(listOf(2, 3, 4, 5, 7, 8), 4)!!
+        assertEquals(4, (six.wideEnough(336f, ::least) as Grid).cols)
+        assertEquals(2, (six.wideEnough(164f, ::least) as Grid).cols)
+        assertEquals(1, (six.wideEnough(60f, ::least) as Grid).cols)
+        val t = row(One(1), six).wideEnough(336f, ::least)
+        val p = t.places(336f, 160f)
+        assertEquals(3, p.values.filter { it.y < 1f && it.x > 100f }.size)
+        for ((k, r) in p) assertTrue("$k $r", r.w >= least(k).w - 0.6f)
+    }
+
+    /** Held over one of the small ones, a small one goes in just there; anything else goes beside all of them. */
+    @Test
+    fun aimedIntoAGrid() {
+        val has = Room(336f, 160f)
+        val p = even.places(has.w, has.h)
+        fun over(id: Int, x: Float, y: Float, me: Boolean = true) =
+            p.getValue(id).let { even.aimed(it.x + it.w * x, it.y + it.h * y, has, me) { k -> k in small } }
+        fun put(way: List<Way>) = even.putBest(7, has, ::least, ::usual, { it in small }, way).tiles.ids
+        assertEquals(listOf(1, 7, 2, 3, 4, 5, 6), put(over(2, 0.2f, 0.5f)))
+        assertEquals(listOf(1, 2, 7, 3, 4, 5, 6), put(over(2, 0.8f, 0.5f)))
+        assertEquals(listOf(1, 2, 3, 4, 5, 7, 6), put(over(5, 0.8f, 0.9f)))
+        // Over the time it goes beside that, by itself.
+        val left = even.putBest(7, has, ::least, ::usual, { it in small }, over(1, 0.05f, 0.5f)).tiles
+        assertEquals(7, left.ids[0])
+        // The diary over the last reading: not in the middle of them.
+        for (x in listOf(0.1f, 0.5f, 0.9f)) for (y in listOf(0.1f, 0.5f, 0.9f))
+            for (way in over(5, x, y, me = false)) assertTrue("$way", way.side != null)
+        // One of two alone by the side of the other: a grid of the two.
+        val two = One(2).aimed(300f, 20f, Room(336f, 60f), true) { it in small }
+        assertEquals(grid(listOf(2, 7), 2), One(2).putBest(7, Room(336f, 60f), ::least, ::usual, { it in small }, two).tiles)
+    }
+
+    /** The edge of one in the middle follows the finger: all of the grid changes, so its own edge goes further. */
+    @Test
+    fun aGridIsPulledAsOne() {
+        val t = column(row(One(1), grid(listOf(2, 3, 4, 5, 7), 2)!!), One(6))
+        assertEquals(1f, t.reach(1, Side.RIGHT), 0f)
+        assertEquals(3f, t.reach(2, Side.UNDER), 0.01f)
+        assertEquals(1.5f, t.reach(5, Side.UNDER), 0.01f)
+        assertEquals(1f, t.reach(7, Side.UNDER), 0.01f)
+        assertEquals(1f, t.reach(2, Side.LEFT), 0.01f)
+        assertEquals(2f, t.reach(3, Side.LEFT), 0.01f)
+        assertEquals(2f, t.reach(2, Side.RIGHT), 0.01f)
+        assertEquals(1f, t.reach(7, Side.LEFT), 0.01f)
+        val has = Room(336f, 240f)
+        val was = t.places(has.w, has.h)
+        // The line by the time, pulled by the first one's left side.
+        val (path, n) = t.lineBy(2, Side.LEFT)!!
+        val now = t.lineMoved(2, path, n, -20f, has, ::least).first.places(has.w, has.h)
+        assertEquals(was.getValue(1).w - 20f, now.getValue(1).w, 1f)
+        for (id in listOf(2, 3, 4, 5)) assertEquals(was.getValue(id).w + 10f, now.getValue(id).w, 1f)
+        // Taller by the last one's foot.
+        val low = t.grown(7, 30f, 240f, false).places(336f, 270f)
+        for (id in listOf(2, 3, 4, 5, 7)) assertEquals(was.getValue(id).h + 10f, low.getValue(id).h, 1f)
+        assertEquals(was.getValue(6).h, low.getValue(6).h, 1f)
+    }
+
+    /** Small ones put together one by one before there were grids: each lot one, where it was; nothing else moves. */
+    @Test
+    fun evenedOut() {
+        val was =
+            column(
+                row(
+                    Tiles.split(false, listOf(One(1), One(9)), listOf(8f, 2f))!!,
+                    Tiles.split(false, listOf(One(2), One(3), One(4), One(5), One(7)), listOf(63f, 33f, 33f, 26f, 24f))!!,
+                ),
+                One(6),
+            )
+        val t = was.evened { it in small }
+        val p = was.places(336f, 300f)
+        val q = t.places(336f, 300f)
+        assertEquals(was.ids, t.ids)
+        for (id in listOf(1, 9, 6)) assertEquals(p[id], q[id])
+        for (id in listOf(3, 4, 5, 7)) assertEquals(q.getValue(2).h, q.getValue(id).h, 0.1f)
+        assertEquals(p.getValue(7).foot, q.getValue(7).foot, 0.5f)
+        assertEquals(t, t.evened { it in small })
+        // Two by two stays so, with one more under them.
+        val five = column(row(One(2), One(3)), row(One(4), One(5)), One(7)).evened { it in small }
+        assertEquals(grid(listOf(2, 3, 4, 5, 7), 2), five)
+        // In columns, they are read along the lines.
+        val cols = row(column(One(2), One(3)), column(One(4), One(5))).evened { it in small }
+        assertEquals(grid(listOf(2, 4, 3, 5), 2), cols)
+        assertEquals(even, dash.evened { it in small })
+        assertEquals(One(6), One(6).evened { it in small })
     }
 
     @Test
@@ -107,7 +236,7 @@ class TilesTest {
     fun aimedAt() {
         val has = Room(336f, 160f)
         fun put(x: Float, y: Float): Map<Int, Place> {
-            val f = dash.putBest(7, has, ::least, ::usual, among = dash.aimed(x, y, has))
+            val f = dash.putBest(7, has, ::least, ::usual, { false }, dash.aimed(x, y, has))
             ok(f.tiles, has.w, f.tall)
             return f.tiles.places(has.w, f.tall)
         }

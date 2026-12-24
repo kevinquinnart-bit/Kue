@@ -199,6 +199,34 @@ object Health {
         else day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK)
     }
 
+    /** One heart rate: when, how fast, and the app it came from. */
+    class Beat(val at: Instant, val bpm: Long, val from: String)
+
+    /**
+     * The heart rate now, as KueHealth works it out too, so both say the same. What was on the watch's own [face] in
+     * the last 20 minutes; else the middle one of [all] in the newest hour there is, so one stray reading is never shown
+     * as now. By their own times, not their records', and one ahead of [now] hasn't happened, whichever app put it there.
+     */
+    fun newest(all: List<Beat>, now: Instant, face: Beat? = null): Beat? {
+        val been = (all + listOfNotNull(face)).filter { !it.at.isAfter(now.plusSeconds(60)) }
+        if (face != null && face in been && face.at > now.minusSeconds(1200)) return face
+        val last = been.maxByOrNull { it.at } ?: return null
+        val hour = been.filter { it.at.epochSecond / 3600 == last.at.epochSecond / 3600 }.sortedBy { it.bpm }
+        return Beat(last.at, hour[hour.size / 2].bpm, last.from)
+    }
+
+    /** What each app's last heart rate was, for the problem report; once, until one of them says something else. */
+    private fun told(all: List<Beat>, now: Instant) {
+        val each =
+            (all.groupBy { it.from }.values.map { l -> l.maxBy { it.at } } + listOfNotNull(Steps.face)).joinToString {
+                it.from + " " + it.bpm + " " + Duration.between(it.at, now).toMinutes() + " min ago"
+            }
+        if (each != lastTold) Report.note("heart: $each")
+        lastTold = each
+    }
+
+    private var lastTold = ""
+
     /**
      * The picked readings (not steps, which the card already reads), as shown: key to value, null when there's none.
      */
@@ -242,23 +270,26 @@ object Health {
                                 ?.let {
                                     it.toHours().toString() + "h " + (it.toMinutes() % 60).toString().padStart(2, '0')
                                 }
-                        // The latest reading in the last day.
+                        // The heart rate now, or the last there is in a day.
                         "heart" ->
                             client
                                 .readRecords(
                                     ReadRecordsRequest(
                                         HeartRateRecord::class,
-                                        TimeRangeFilter.after(now.minus(Duration.ofDays(1))),
+                                        TimeRangeFilter.between(now.minus(Duration.ofDays(1)), now),
                                         ascendingOrder = false,
-                                        pageSize = 1,
+                                        pageSize = 200,
                                     )
                                 )
                                 .records
-                                .firstOrNull()
-                                ?.samples
-                                ?.maxByOrNull { it.time }
-                                ?.also { times[k.key] = it.time }
-                                ?.beatsPerMinute
+                                .flatMap { r ->
+                                    val from = r.metadata.dataOrigin.packageName
+                                    r.samples.map { Beat(it.time, it.beatsPerMinute, from) }
+                                }
+                                .also { told(it, now) }
+                                .let { newest(it, now, Steps.face) }
+                                ?.also { times[k.key] = it.at }
+                                ?.bpm
                                 ?.toString()
                         "calories" ->
                             client

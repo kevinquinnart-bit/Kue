@@ -157,6 +157,8 @@ data class Layout(
     val panelStyles: Map<Int, PanelStyle> = emptyMap(),
     /** The boxes with several things in them, by their widget number: what is in each, and where ([Tiles]). */
     val inside: Map<Int, Tiles> = emptyMap(),
+    /** Whether the small ones together in them have been made grids ([evened]): not in one kept by an earlier version. */
+    val grids: Boolean = true,
     /**
      * The height of a row the widgets were last fitted to, in dp (0: not known), so they keep their share of the page
      * when it changes ([refit]).
@@ -355,6 +357,7 @@ data class Layout(
                                     }
                                     .toMap()
                             } ?: emptyMap(),
+                        grids = o.optBoolean("grids", false),
                         panelStyles =
                             o.optJSONObject("styles")?.let { d ->
                                 d.keys()
@@ -448,6 +451,7 @@ data class Layout(
             .put("boxes", JSONObject().also { o -> boxes.forEach { (k, v) -> o.put(k.toString(), JSONArray(v)) } })
             .put("boxr", JSONObject().also { o -> boxRows.forEach { (k, v) -> o.put(k.toString(), v) } })
             .put("in", JSONObject().also { o -> inside.forEach { (k, v) -> o.put(k.toString(), v.toJson()) } })
+            .put("grids", grids)
             .put("styles", JSONObject().also { o -> panelStyles.forEach { (k, v) -> o.put(k.toString(), v.toJson()) } })
             .put("dialn", JSONObject().also { o -> dialNext.forEach { (k, v) -> o.put(k.toString(), v) } })
             .put("dialp", JSONObject().also { o -> dialPhoto.forEach { (k, v) -> o.put(k.toString(), v) } })
