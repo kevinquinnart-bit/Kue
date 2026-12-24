@@ -252,7 +252,8 @@ object Home {
                 val gridH = pageH - TOP_ROOM
                 // Icons on the pages the same size as the Kue card's: a page holds the rows chosen, or fewer when that
                 // many can't fit icons of that size.
-                val labelRoom = if (Phone.labels) Phone.labelSp * 1.45f * LocalDensity.current.fontScale else 0f
+                val letters = LocalDensity.current.fontScale
+                val labelRoom = if (Phone.labels) Phone.labelSp * 1.45f * letters else 0f
                 // The dock pulled down gives the page more height, not more rows, so nothing on it changes place.
                 val restH = gridH - (if (dockTucked()) Phone.dockAwayDp else 0f).dp
                 val fitRows = (restH / (KueCard.iconDp + 7f + labelRoom).dp).toInt().coerceAtLeast(3)
@@ -285,12 +286,16 @@ object Home {
                     val before = Store.layout
                     Store.grid = grid
                     Store.wide = (cellW * columns).value
+                    Store.letters = letters
                     Store.update { it }
                     Pages.refitted(before)
                 }
                 pageCount = layout.pageCount
                 rowDp = rowH.value
-                SideEffect { Store.wide = (cellW * columns).value }
+                SideEffect {
+                    Store.wide = (cellW * columns).value
+                    Store.letters = letters
+                }
                 // The feed, when on, is the first page; home page n is then pager page n + 1.
                 val feed = if (Phone.feedShown) 1 else 0
                 val total = layout.pageCount + feed
@@ -1476,6 +1481,9 @@ object Home {
 
     /** How tall a name of two lines is, in sp: its lines close together, so a row grows no more than it has to. */
     internal fun twoSp(): Int = 2 * (Phone.labelSp + 1)
+
+    /** The room under those for the tails of their letters, in dp, with letters [by] times as big as usual. */
+    internal fun tails(by: Float): Float = 4f + (by - 1f).coerceAtLeast(0f) * 12f
 
     /**
      * Whether any of [names], beside each other in places [room] wide, is too long for one line, so all of them have

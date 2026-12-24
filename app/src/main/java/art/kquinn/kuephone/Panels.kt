@@ -1,7 +1,7 @@
 // v2026.12.24
 package art.kquinn.kuephone
 
-import kotlin.math.roundToInt
+import kotlin.math.ceil
 import org.json.JSONObject
 
 /**
@@ -299,8 +299,8 @@ fun Panels.leastHeight(key: String): Int =
         Panels.DIARY -> 64
         Panels.DIAL -> 150
         Panels.APPS -> 110
-        // Their icons keep their size, so just the room between them can go.
-        Panels.ROWS -> (rowsDp() + Phone.gapUnderDp).roundToInt()
+        // Their icons keep their size, so just the room between them can go; the box has 2 dp over and under them.
+        Panels.ROWS -> ceil(rowsDp() + 4f + Phone.gapUnderDp).toInt()
         Panels.BOX -> 110
         Panels.TOOLS -> Layout.WIDGET_MIN_DP
         in Panels.BUTTONS -> 48

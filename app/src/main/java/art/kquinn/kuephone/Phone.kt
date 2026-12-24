@@ -1339,6 +1339,9 @@ object Store {
     /** How wide a page is for what is on it, in dp, as last drawn. */
     var wide by mutableFloatStateOf(344f)
 
+    /** How much bigger than usual the phone's and KuePhone's own text size make the names, as last drawn. */
+    var letters by mutableFloatStateOf(1f)
+
     fun update(change: (Layout) -> Layout) {
         val was = layout
         val next = fitted(change(was))

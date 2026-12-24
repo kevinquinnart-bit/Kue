@@ -1579,10 +1579,12 @@ object KueCard {
         val placed = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
         val chosen = iconDp
         BoxWithConstraints(modifier.fillMaxWidth()) {
-            // Five places to a row, in line with the dock's under them.
+            // Five places to a row, in line with the dock's under them; fewer in a narrower box, and the rest swipe
+            // along.
             val gap = Phone.widgetGapDp.toFloat()
-            val inset = (Home.iconsIn(maxWidth.value + gap, CardRows.ACROSS, chosen) - gap / 2f).dp
-            val cellW = (maxWidth - inset * 2) / CardRows.ACROSS
+            val across = across(maxWidth.value)
+            val inset = (Home.iconsIn(maxWidth.value + gap, across, chosen) - gap / 2f).dp
+            val cellW = (maxWidth - inset * 2) / across
             Column(
                 // At most two rows, so no scrolling up and down; each row swipes sideways.
                 Modifier.fillMaxSize(),
@@ -1690,7 +1692,7 @@ object KueCard {
                             val a = rowArea
                             // For an app only the very end, as wide as a folder's side, so the last folder in view can
                             // take it.
-                            val edge = if (d.item is AppItem) a.width / CardRows.ACROSS * CardMove.SIDE else edgePx
+                            val edge = if (d.item is AppItem) a.width / across * CardMove.SIDE else edgePx
                             if (d.at.y in a.top..a.bottom) {
                                 if (d.at.x > a.right - edge && state.canScrollForward) state.dispatchRawDelta(14f)
                                 else if (d.at.x < a.left + edge && state.canScrollBackward) state.dispatchRawDelta(-14f)
@@ -1763,7 +1765,7 @@ object KueCard {
                         contentPadding =
                             PaddingValues(
                                 top = 10.dp,
-                                bottom = if (names == 2) 4.dp else 0.dp,
+                                bottom = if (names == 2) Home.tails(LocalDensity.current.fontScale).dp else 0.dp,
                             ),
                     ) {
                         if (lead > 0) item(key = "most-used") { MostUsedTile(Modifier.width(cellW), icon, names) }
@@ -1817,17 +1819,23 @@ object KueCard {
         }
     }
 
+    /** How many places a row of them has in a box [wide] dp wide inside. */
+    private fun across(wide: Float): Int = (wide / (iconDp + 8f)).toInt().coerceIn(2, CardRows.ACROSS)
+
     /** The first of each row as they are now, only to look at. */
     @Composable
     private fun RowsPicture() {
         val home = Store.layout.home.associateBy { it.id }
-        Column(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-            shownRows.forEachIndexed { r, ids ->
-                Row(Modifier.fillMaxWidth()) {
-                    val names = if ("c$r" in Phone.twoLined) 2 else 1
-                    val row = ids.take(CardRows.ACROSS).mapNotNull { home[it] }
-                    for (item in row) Plain(item, Modifier.weight(1f), iconDp, names)
-                    if (row.size < CardRows.ACROSS) Spacer(Modifier.weight((CardRows.ACROSS - row.size).toFloat()))
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val n = across(maxWidth.value)
+            Column(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+                shownRows.forEachIndexed { r, ids ->
+                    Row(Modifier.fillMaxWidth()) {
+                        val names = if ("c$r" in Phone.twoLined) 2 else 1
+                        val row = ids.take(n).mapNotNull { home[it] }
+                        for (item in row) Plain(item, Modifier.weight(1f), iconDp, names)
+                        if (row.size < n) Spacer(Modifier.weight((n - row.size).toFloat()))
+                    }
                 }
             }
         }

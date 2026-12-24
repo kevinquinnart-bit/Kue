@@ -201,12 +201,14 @@ fun Layout.dashboardOn(page: Int): Int? =
 fun Layout.adding(key: String, page: Int, g: GridSize?, wide: Float, with: Int? = null): Pair<Layout, Int> {
     val to = with ?: if (key in Panels.BUTTONS) dashboardOn(page) else null
     val id = freshId()
+    // The battery comes with bars in it, as it is shown where it is picked.
+    fun Layout.dressed(id: Int) = (if (key == Panels.BATTERY) withStyle(id) { it.copy(face = 3) } else this) to id
     if (to != null) {
         val l = copy(panelWidgets = panelWidgets + (id to key))
         val fit = l.fitIn(id, to, wide)
-        if (fit != null) return l.intoBox(id, to, fit, g) to id
+        if (fit != null) return l.intoBox(id, to, fit, g).dressed(id)
     }
-    return addPanelFitting(key, page, g).let { it to it.panelWidgets.keys.min() }
+    return addPanelFitting(key, page, g).let { it.dressed(it.panelWidgets.keys.min()) }
 }
 
 /** [id] and what is its own gone; what was beside it has its room. */

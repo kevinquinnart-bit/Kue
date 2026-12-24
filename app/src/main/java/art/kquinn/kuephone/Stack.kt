@@ -301,6 +301,7 @@ fun Layout.filled(page: Int, g: GridSize, but: Int? = null): Layout {
         val line = lines.lastOrNull()
         if (line != null && top(w) < line.maxOf { top(it) + tall(it) } - 6f) line += w else lines += mutableListOf(w)
     }
+    fun bar(id: Int) = panelWidgets[id] == Panels.TOOLS
     val from = g.top(page) * g.rowDp
     val has = lines.map { l -> l.maxOf { top(it) + tall(it) } - l.minOf { top(it) } }
     val heights = has.toMutableList()
@@ -313,14 +314,20 @@ fun Layout.filled(page: Int, g: GridSize, but: Int? = null): Layout {
         }
         val give = minOf(short + 0.5f, over.sum())
         if (give > 0f) for (n in lines.indices) heights[n] -= give * over[n] / over.sum()
-        heights[apps] += give
+        // On a page too small for all of them at their least, what can be drawn smaller is.
+        val rest = short + 0.5f - give
+        val most = lines.indices.filter { n -> n != apps && lines[n].none { it.widgetId == but || bar(it.widgetId) } }
+        val room = most.map { heights[it] * 0.3f }.sum()
+        val more = minOf(rest, room)
+        if (more > 1f) for (n in most) heights[n] -= more * heights[n] * 0.3f / room
+        heights[apps] += give + if (more > 1f) more else 0f
     }
     val spare = g.end(page) * g.rowDp - from - heights.sum()
     if (spare < 2f && heights == has) return this
     val grow =
         lines.indices.filter { n ->
             lines[n].sumOf { it.spanOn(g, page).second } >= g.cols &&
-                lines[n].none { it.widgetId == but || panelWidgets[it.widgetId] == Panels.TOOLS }
+                lines[n].none { it.widgetId == but || bar(it.widgetId) }
         }
     if (grow.isEmpty()) return this
     if (spare > 0f) grow.map { heights[it] }.sum().let { sum -> for (n in grow) heights[n] += spare * heights[n] / sum }

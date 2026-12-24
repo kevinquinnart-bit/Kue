@@ -17,7 +17,8 @@ internal fun rowsDp(): Float =
         .map { r ->
             val name =
                 if (!Phone.labels) 0f
-                else if ("c$r" in Phone.twoLined) Home.twoSp() + 4f else Phone.labelSp * 1.45f
+                else if ("c$r" in Phone.twoLined) Home.twoSp() * Store.letters + Home.tails(Store.letters)
+                else Phone.labelSp * 1.45f * Store.letters
             KueCard.iconDp + 18f + name
         }
         .sum()
