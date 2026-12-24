@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.24 -->
+<!-- The widgets' box: the Kue box, fading from the raised shade down to the panel, with the thin edge. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:endColor="#16213A"
+        android:startColor="#263A63" />
+    <stroke
+        android:width="1dp"
+        android:color="#73B9C2D3" />
+    <corners android:radius="16dp" />
+</shape>

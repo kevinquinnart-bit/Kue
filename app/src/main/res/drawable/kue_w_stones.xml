@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.24 -->
+<!-- Meditation: the stones, as in the app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M5 18.3a7 2.4 0 1 0 14 0 7 2.4 0 1 0-14 0zM7 13.2a5 2.1 0 1 0 10 0 5 2.1 0 1 0-10 0zM9 8.4a3 1.8 0 1 0 6 0 3 1.8 0 1 0-6 0z"
+        android:strokeColor="#5CCEFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+</vector>

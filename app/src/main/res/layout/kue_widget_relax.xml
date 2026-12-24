@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.24 -->
+<!-- One tap into Sleep, Relax, Focus or Meditation. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/r_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/kue_w_back"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="6dp">
+
+    <TextView
+        android:id="@+id/r_sleep"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:drawableTop="@drawable/kue_w_sleep"
+        android:drawablePadding="4dp"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="Sleep"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/r_relax"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:drawableTop="@drawable/kue_w_relax"
+        android:drawablePadding="4dp"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="Relax"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/r_focus"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:drawableTop="@drawable/kue_w_focus"
+        android:drawablePadding="4dp"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="Focus"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/r_meditate"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:drawableTop="@drawable/kue_w_meditate"
+        android:drawablePadding="4dp"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="Meditation"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp" />
+</LinearLayout>
