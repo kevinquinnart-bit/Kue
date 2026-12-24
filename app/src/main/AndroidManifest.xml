@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.24 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Putting a newer KueDiary on. The phone asks first. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- The "KueDiary is on" notice after an update. The phone asks first (Android 13 on). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- KueDiary's own calendar on the phone, holding a copy of the diary for the home screen and reminders. The phone asks first. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+
+    <queries>
+        <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
+        <package android:name="art.kquinn.kuetv" />
+        <package android:name="art.kquinn.kuesounds" />
+        <package android:name="art.kquinn.kuevault" />
+        <package android:name="art.kquinn.kuephotos" />
+        <package android:name="art.kquinn.kuephone" />
+        <package android:name="art.kquinn.kuehome" />
+        <package android:name="art.kquinn.kuecar" />
+        <package android:name="art.kquinn.kuebooks" />
+        <package android:name="art.kquinn.kuemoney" />
+        <package android:name="art.kquinn.kuehealth" />
+        <package android:name="art.kquinn.kuego" />
+        <package android:name="art.kquinn.kuetools" />
+    </queries>
+
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@drawable/kue_icon"
+        android:roundIcon="@drawable/kue_icon"
+        android:label="@string/app_name"
+        android:theme="@style/KueTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- KueDiary as the phone's calendar app: opened as the calendar, "Add to calendar" from other apps, changing an
+                 entry, and showing a day or an entry. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.APP_CALENDAR" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.INSERT" />
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.dir/event" />
+                <data android:mimeType="vnd.android.cursor.item/event" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="time/epoch" />
+                <data android:mimeType="vnd.android.cursor.item/event" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" android:host="com.android.calendar" />
+            </intent-filter>
+            <!-- An invite opened from mail (Gmail, Outlook, an iPhone's) or a calendar file opened anywhere. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:mimeType="text/calendar" />
+                <data android:mimeType="application/ics" />
+                <data android:mimeType="text/x-vcalendar" />
+            </intent-filter>
+            <!-- An invite or calendar file shared to KueDiary. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/calendar" />
+                <data android:mimeType="application/ics" />
+                <data android:mimeType="text/x-vcalendar" />
+            </intent-filter>
+        </activity>
+
+        <!-- Hears back from the phone's installer when a newer KueDiary is put on. -->
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- Android saying the update is on: a notice offers to open the app again. -->
+        <receiver android:name=".UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Hands a downloaded newer KueDiary to the installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
+        </provider>
+        <!-- This app's panels for KuePhone's home screen; only the Kue apps are answered (KuePanelProvider). -->
+        <provider
+            android:name=".KuePanelProvider"
+            android:authorities="${applicationId}.panel"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+    </application>
+</manifest>

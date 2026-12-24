@@ -1,0 +1,475 @@
+// v2026.12.24
+package art.kquinn.kuediary
+
+import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.sp
+import art.kquinn.kuediary.KueSettings.surface
+import java.time.LocalDate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** KueDiary's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+object K {
+    val Page = Color(0xFF0E1626)
+    val Panel = Color(0xFF16213A)
+    val Raised = Color(0xFF263A63)
+    /** The thin edge on fields, drop-downs and second-choice buttons, the same in every Kue app. */
+    val Edge: Color
+        get() = KueSettings.edgeColour(look)
+
+    val Accent = Color(0xFFFFD23F)
+    val Ink = Color.White
+    /** Soft grey text; nearly white with Stronger contrast on (Settings › Look and feel). */
+    val Soft: Color
+        get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
+
+    /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
+    val KueBlue = Color(0xFF5CCEFF)
+    val Dark = Color(0xFF111111)
+    /** The name, KueDiary, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
+    val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
+    val Poppins =
+        FontFamily(
+            Font(R.font.poppins_regular, FontWeight.Normal),
+            Font(R.font.poppins_bold, FontWeight.Bold),
+            Font(R.font.poppins_bold, FontWeight.SemiBold),
+        )
+
+    val look =
+        KueSettings.Look(
+            page = Page,
+            panel = Panel,
+            raised = Raised,
+            accent = Accent,
+            onAccent = Dark,
+            ink = Ink,
+            soft = { Soft },
+            font = Poppins,
+        )
+}
+
+/** Words, never cut short with "…" (every Kue app). */
+@Composable
+internal fun Words(
+    text: String,
+    size: Int = 15,
+    colour: Color = K.Ink,
+    bold: Boolean = false,
+    modifier: Modifier = Modifier,
+    centre: Boolean = false,
+) {
+    Text(
+        text,
+        color = colour,
+        fontSize = size.sp,
+        fontFamily = K.Poppins,
+        fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+        lineHeight = (size * 1.3f).sp,
+        textAlign = if (centre) TextAlign.Center else null,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Something to press: its icon and words, with no fill and no edge (only the TV draws boxes, for the remote); the main
+ * one is yellow words. Its words can't be selected, or a quick second tap would pick out the word in place of pressing.
+ */
+@Composable
+internal fun Button(
+    text: String,
+    main: Boolean = false,
+    modifier: Modifier = Modifier,
+    icon: String? = null,
+    onClick: () -> Unit,
+) {
+    val touch = remember { MutableInteractionSource() }
+    DisableSelection {
+        Row(
+            with(KueMotion) { modifier.dips(touch).flush() }
+                .heightIn(min = 44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(touch, LocalIndication.current, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 6.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                KueSettings.Icon(icon, 20.dp, if (main) K.Accent else K.Ink)
+                Spacer(Modifier.width(10.dp))
+            }
+            Words(text, 15, if (main) K.Accent else K.Ink, bold = main, modifier = Modifier.weight(1f, fill = false))
+        }
+    }
+}
+
+/**
+ * The space round an action's words is for the finger only: on the page, its words start on the same edge as the rest.
+ */
+private fun Modifier.flush() = layout { m, room ->
+    val out = 12.dp.roundToPx()
+    val p = m.measure(room.offset(horizontal = out))
+    layout((p.width - out).coerceAtLeast(0), p.height) { p.place(-out / 2, 0) }
+}
+
+/** A drawn icon to press, with its name read out; yellow when on. */
+@Composable
+internal fun IconButton(
+    icon: String,
+    label: String,
+    on: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val touch = remember { MutableInteractionSource() }
+    Box(
+        with(KueMotion) { modifier.dips(touch, 0.9f) }
+            .size(KueSettings.TITLE_ROW)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(touch, LocalIndication.current, role = Role.Button, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        KueSettings.Icon(icon, 22.dp, if (on) K.Accent else K.Ink)
+    }
+}
+
+/**
+ * A page's header, the same on every Kue page: the handle, the name in the middle and any button at the right, in one
+ * box. The whole of it is the pull area: pull it down and the page follows the finger and closes; a tap on the handle
+ * closes it too. A [form] closes only from here, not by a pull on the page under it.
+ */
+@Composable
+internal fun Title(
+    text: String,
+    onBack: (() -> Unit)? = null,
+    form: Boolean = false,
+    end: (@Composable () -> Unit)? = null,
+) {
+    val page = KueMotion.page(onBack, form)
+    val drag =
+        if (onBack == null || page == null) Modifier
+        else
+            Modifier.draggable(
+                rememberDraggableState { page.drag(it) },
+                Orientation.Vertical,
+                onDragStopped = { page.letGo(it) },
+            )
+    Box(
+        Modifier.fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)
+            .surface(K.look)
+            .then(drag)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Box(
+                Modifier.fillMaxWidth()
+                    .height(KueSettings.HEAD_STRIP)
+                    .then(
+                        if (onBack != null) Modifier.clickable(onClickLabel = "Back", onClick = onBack) else Modifier
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (onBack != null) KueSettings.Handle(page?.stretch ?: 0f, K.look)
+            }
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = KueSettings.HEAD_ROW).padding(bottom = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text,
+                    modifier = Modifier.padding(horizontal = 56.dp),
+                    color = K.Ink,
+                    fontSize = KueSettings.TITLE_SP.sp,
+                    fontFamily = K.Poppins,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        // In the middle of the whole box, so a button keeps its full size in the shorter header.
+        if (end != null)
+            Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) { end() }
+    }
+}
+
+/** The top of every main page: the Kue K and KueDiary (home), then the gear. */
+@Composable
+internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit, extra: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)
+            .height(KueSettings.TITLE_ROW),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Home", onClick = onHome),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                buildAnnotatedString {
+                    append("Kue")
+                    withStyle(SpanStyle(color = K.KueBlue)) { append("Diary") }
+                },
+                color = K.Ink,
+                fontSize = 20.sp,
+                fontFamily = K.Unbounded,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        extra()
+        IconButton(KueSettings.Icons.GEAR, "Settings", onClick = onSettings)
+    }
+}
+
+/** The pages, as a person moves between them. */
+sealed class Screen {
+    /** The front: whichever tab is on. */
+    data object Diary : Screen()
+
+    data object Settings : Screen()
+
+    /**
+     * Adding ([uid] null) or changing an entry; [occurrence]: the start of the one time tapped, for a repeating one.
+     */
+    data class Edit(val uid: String?, val day: String, val occurrence: Long? = null) : Screen()
+
+    /** Bringing entries in from Google and the phone's other calendars, or a file. */
+    data object Import : Screen()
+
+    /** The journal's morning pages, weekly check-in and search. */
+    data object Pages : Screen()
+
+    data object Week : Screen()
+
+    data object Find : Screen()
+
+    /** The worries, and one of them. */
+    data object Worries : Screen()
+
+    data class Worry(val id: String) : Screen()
+}
+
+object Ui {
+    /** The tab showing: diary, journal or daily. */
+    var tab by mutableStateOf("diary")
+
+    private val tabs =
+        listOf(
+            Triple("diary", "Diary", KueSettings.Icons.CALENDAR),
+            Triple("journal", "Journal", KueSettings.Icons.COMPOSER),
+            Triple("daily", "Daily", DailyPage.SUNRISE),
+        )
+
+    @Composable
+    fun App() {
+        // The "KueDiary … is on" notice needs Android's yes (13 on). Asked once, the first time it opens.
+        val noticeContext = LocalContext.current
+        val askNotices =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+                Report.note("notices allowed: $ok")
+                if (ok) Reopen.catchUp(noticeContext)
+            }
+        LaunchedEffect(Unit) {
+            if (Reopen.mayAsk(noticeContext)) askNotices.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        var screen by remember { mutableStateOf<Screen>(Screen.Diary) }
+        LaunchedEffect(Diary.told) {
+            if (Diary.told.isNotEmpty()) {
+                delay(3500)
+                Diary.told = ""
+            }
+        }
+        BackHandler(enabled = screen != Screen.Diary && Diary.invite == null) { screen = Screen.Diary }
+        BackHandler(enabled = screen == Screen.Diary && tab != "diary" && Diary.invite == null) { tab = "diary" }
+        // Asked for from KuePhone's panel: add, or a day.
+        LaunchedEffect(Diary.asked) {
+            val a = Diary.asked ?: return@LaunchedEffect
+            Diary.asked = null
+            screen =
+                when {
+                    a == "add" -> Screen.Edit(null, LocalDate.now().toString())
+                    a.startsWith("edit:") -> Screen.Edit(a.removePrefix("edit:"), LocalDate.now().toString())
+                    a.startsWith("day:") -> {
+                        runCatching { LocalDate.parse(a.removePrefix("day:")) }.getOrNull()?.let { Diary.show(it) }
+                        tab = "diary"
+                        Screen.Diary
+                    }
+                    a == "daily" -> {
+                        Diary.show(LocalDate.now())
+                        tab = "daily"
+                        Screen.Diary
+                    }
+                    else -> Screen.Diary
+                }
+        }
+
+        // Settings › Look and feel › Text size: every word drawn bigger or smaller.
+        val dens = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * KueSettings.textScale)) {
+            Box(Modifier.fillMaxSize().background(K.Page)) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    Box(Modifier.weight(1f)) {
+                        val home = { screen = Screen.Diary }
+                        val invite = Diary.invite
+                        if (invite != null) InvitePage.Show(invite) { Diary.invite = null }
+                        // Every page of the journal waits for the lock.
+                        else if (
+                            Lock.locked &&
+                                ((screen == Screen.Diary && tab == "journal") ||
+                                    screen == Screen.Pages ||
+                                    screen == Screen.Week ||
+                                    screen == Screen.Find ||
+                                    screen == Screen.Worries ||
+                                    screen is Screen.Worry)
+                        ) {
+                            JournalPage.Locked(
+                                onHome = {
+                                    tab = "diary"
+                                    screen = Screen.Diary
+                                },
+                                onSettings = { screen = Screen.Settings },
+                            )
+                        } else
+                            KueMotion.Pages(screen, Screen.Diary, K.Page) { s ->
+                                when (s) {
+                                    Screen.Diary ->
+                                        KueMotion.Side(tab, tabs.map { it.first }) { t ->
+                                            when (t) {
+                                                "journal" ->
+                                                    JournalPage.Show(
+                                                        onHome = { tab = "diary" },
+                                                        onSettings = { screen = Screen.Settings },
+                                                        onPages = { screen = Screen.Pages },
+                                                        onWeek = { screen = Screen.Week },
+                                                        onFind = { screen = Screen.Find },
+                                                        onWorries = { screen = Screen.Worries },
+                                                        onPlan = { screen = Screen.Edit(null, it.toString()) },
+                                                    )
+                                                "daily" ->
+                                                    DailyPage.Show(
+                                                        onHome = { tab = "diary" },
+                                                        onSettings = { screen = Screen.Settings },
+                                                    )
+                                                else ->
+                                                    DiaryPage.Show(
+                                                        onSettings = { screen = Screen.Settings },
+                                                        onImport = { screen = Screen.Import },
+                                                        onAdd = { screen = Screen.Edit(null, it.toString()) },
+                                                        onOpen = { uid, at ->
+                                                            screen =
+                                                                Screen.Edit(
+                                                                    uid,
+                                                                    LocalDate.now().toString(),
+                                                                    at,
+                                                                )
+                                                        },
+                                                    )
+                                            }
+                                        }
+                                    Screen.Pages -> JournalPage.Pages(home)
+                                    Screen.Week -> JournalPage.Week(home)
+                                    Screen.Find -> JournalPage.Find(home)
+                                    Screen.Worries -> WorryPage.All(home) { screen = Screen.Worry(it) }
+                                    is Screen.Worry -> WorryPage.One(s.id) { screen = Screen.Worries }
+                                    Screen.Settings ->
+                                        SettingsPage.Show(onBack = home, onImport = { screen = Screen.Import })
+                                    Screen.Import -> ImportPage.Show(home)
+                                    is Screen.Edit -> EditPage.Show(s.uid, LocalDate.parse(s.day), s.occurrence, home)
+                                }
+                            }
+                    }
+                    KueMotion.Told(Diary.told, K.look)
+                    KueMotion.Told(Updates.doing, K.look)
+                    KueMotion.Fold(screen == Screen.Diary && Diary.invite == null) { Tabs() }
+                }
+            }
+        }
+    }
+
+    /**
+     * The tabs along the bottom, as in KueMoney: icon and name, the one showing in the Kue blue. Out of the way while
+     * typing.
+     */
+    @Composable
+    private fun Tabs() {
+        val keyboard = WindowInsets.ime
+        val density = LocalDensity.current
+        val typing by remember(density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+        if (typing) return
+        KueSettings.Bar(tabs, tab, K.look) { tab = it }
+    }
+}
+
+/** A spinner and what is being done, for anything that takes time. */
+@Composable
+internal fun Working(text: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(Modifier.size(20.dp), color = K.KueBlue, strokeWidth = 2.5.dp)
+        Spacer(Modifier.width(12.dp))
+        Words(text, 13, K.Soft)
+    }
+}

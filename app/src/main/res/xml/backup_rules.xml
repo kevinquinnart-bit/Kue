@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.24 -->
+<!-- Android's own backup of KueDiary's settings (Android 11 and older). -->
+<full-backup-content>
+    <include domain="sharedpref" path="tools.xml" />
+    <include domain="sharedpref" path="kue-look.xml" />
+    <include domain="sharedpref" path="kue-daily.xml" />
+</full-backup-content>
