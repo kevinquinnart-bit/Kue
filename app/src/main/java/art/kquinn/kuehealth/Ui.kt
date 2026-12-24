@@ -404,6 +404,7 @@ object Ui {
                     "heart" -> Screen.Day(day ?: return@LaunchedEffect, Part.HEART)
                     "calories" -> Screen.One(Measure.CALORIES)
                     "oxygen" -> Screen.One(Measure.OXYGEN)
+                    "watch" -> Screen.Watch
                     else -> Screen.Today
                 }
             pages = if (s == Screen.Today) listOf(Screen.Today) else listOf(Screen.Today, s)

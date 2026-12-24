@@ -369,7 +369,21 @@ object WatchLink {
                 short(gatt, ask, Ido.INFO)
                 val now = short(gatt, ask, Ido.LIVE)?.let(Ido::now)
                 val day = long(gatt, ask, bulk, Ido.DAY)
-                val heart = long(gatt, ask, bulk, Ido.HEART)?.let(Ido::heart)
+                val heart =
+                    long(gatt, ask, bulk, Ido.HEART)?.let { a ->
+                        Ido.heart(a).also { h ->
+                            note(
+                                "beats: " +
+                                    a.items +
+                                    " said, " +
+                                    a.data.size / 2 +
+                                    " sent, last " +
+                                    h?.list?.lastOrNull()?.let { it.value.toString() + " at " + it.second } +
+                                    ", face " +
+                                    now?.bpm
+                            )
+                        }
+                    }
                 val oxygen = long(gatt, ask, bulk, Ido.OXYGEN)?.let(Ido::oxygen)
                 val read =
                     WatchRead(

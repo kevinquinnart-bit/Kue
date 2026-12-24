@@ -58,6 +58,29 @@ class WatchKeepTest {
         assertEquals(at(1, 0), o.time)
     }
 
+    /** What the watch's face says now goes in as the newest; what the watch has for later in the day never does. */
+    @Test
+    fun theFaceIsTheNewest() {
+        fun read(at: Instant, bpm: Int?, h: Ido.Points?) =
+            WatchRead("w", at, null, Ido.Now(745, 580, bpm), null, h, null)
+        val h = Ido.Points(day, listOf(Ido.Point(77_000, 62), Ido.Point(78_000, 39), Ido.Point(80_000, 99)))
+        val now = at(21, 45)
+        val all = WatchKeep.beats(read(now, 79, h), zone).flatMap { WatchKeep.heart(it, zone, now) }
+        val samples = all.filterIsInstance<HeartRateRecord>().flatMap { it.samples }.sortedBy { it.time }
+        assertEquals(listOf(62L, 39L, 79L), samples.map { it.beatsPerMinute })
+        assertEquals(now.minusSeconds(1), samples.last().time)
+        // Every quarter hour once, so none of them takes another's place.
+        assertEquals(all.size, all.map { it.metadata.clientRecordId }.toSet().size)
+        // Just after midnight the watch still has yesterday's.
+        val late = ZonedDateTime.of(2026, 12, 24, 0, 5, 0, 0, zone).toInstant()
+        val two = WatchKeep.beats(read(late, 61, h), zone)
+        assertEquals(listOf(day, day.plusDays(1)), two.map { it.date })
+        assertEquals(listOf(h.list, listOf(61)), listOf(two[0].list, two[1].list.map { it.value }))
+        // Nothing on its face: only what it had.
+        assertEquals(listOf(h), WatchKeep.beats(read(now, null, h), zone))
+        assertEquals(1, WatchKeep.beats(read(now, 79, null), zone).single().list.size)
+    }
+
     @Test
     fun aNightsStagesNeverRunPastItsEnd() {
         val s =

@@ -4,6 +4,7 @@ package art.kquinn.kuehealth
 // The watch's readings kept in Health Connect, by themselves, without VeryFit.
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -69,6 +70,13 @@ object WatchKeep {
         last = p.getLong("last", 0)
         sleep = p.getString("sleep", "").orEmpty()
     }
+
+    /** The heart rate that was on the watch's face when it was last read, and when that was; null for never. */
+    fun face(context: Context): Beat? =
+        prefs(context).let { p ->
+            val at = p.getLong("faceAt", 0)
+            if (at == 0L) null else Beat(Instant.ofEpochMilli(at), p.getInt("face", 0).toLong(), context.packageName)
+        }
 
     fun address(context: Context): String? = prefs(context).getString("address", null)
 
@@ -149,11 +157,35 @@ object WatchKeep {
             }
         val zone = ZoneId.systemDefault()
         val list =
-            steps(r.slots, zone, r.at, since) + heart(r.heart, zone, r.at, since) + oxygen(r.oxygen, zone, r.at, since)
+            steps(r.slots, zone, r.at, since) +
+                beats(r, zone).flatMap { heart(it, zone, r.at, since) } +
+                oxygen(r.oxygen, zone, r.at, since)
         if (!write(context, list)) return false
         last = r.at.toEpochMilli()
-        prefs(context).edit().putLong("last", last).putLong("upTo", last).apply()
+        prefs(context)
+            .edit()
+            .putLong("last", last)
+            .putLong("upTo", last)
+            .apply { r.now?.bpm?.let { putInt("face", it).putLong("faceAt", last) } }
+            .apply()
+        // KuePhone's home screen shows it there and then.
+        runCatching {
+            context.contentResolver.notifyChange(Uri.parse("content://${context.packageName}.steps/today"), null)
+        }
         return true
+    }
+
+    /**
+     * The day's beats, and with them the one on the watch's face now: the newest there is, so whatever shows the latest
+     * says what the watch does.
+     */
+    internal fun beats(r: WatchRead, zone: ZoneId): List<Ido.Points> {
+        val had = listOfNotNull(r.heart)
+        val now = r.at.minusSeconds(1).atZone(zone)
+        val face = Ido.Point(now.toLocalTime().toSecondOfDay().toLong(), r.now?.bpm ?: return had)
+        val today = had.filter { it.date == now.toLocalDate() }
+        val before = today.flatMap { d -> d.list.filter { it.second < face.second } }
+        return had - today.toSet() + Ido.Points(now.toLocalDate(), before + face)
     }
 
     /**

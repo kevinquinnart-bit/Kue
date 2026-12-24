@@ -84,6 +84,17 @@ class IdoTest {
         assertNull(Ido.total(a))
     }
 
+    /** Two pairs over what it says there are: what fills up the last piece is not a reading. */
+    @Test
+    fun onlyAsManyAsItSays() {
+        val head = bytes("EA 07 0C 17 0A 00 00 00 00 3A") + ByteArray(15)
+        fun read(items: Int, hex: String) = Ido.heart(answer(pieces(Ido.HEART, 7, items, head, bytes(hex))))!!.list
+        assertEquals(listOf(60, 65), read(2, "05 3C 05 41 01 27 00 00").map { it.value })
+        assertEquals(listOf(60, 65, 39), read(0, "05 3C 05 41 01 27").map { it.value })
+        // Far from it: it counts something else, so all of them are kept.
+        assertEquals(12, read(2, "05 3C".repeat(12)).size)
+    }
+
     @Test
     fun dayTotals() {
         val head = bytes("01 EA 07 0C 17 00 00 0F 5C 02 00 00 00 00 00 00 B3 01 00 00 00 00 00 00 00 00 4F 01")

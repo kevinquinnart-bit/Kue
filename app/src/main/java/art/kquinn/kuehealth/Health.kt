@@ -79,6 +79,9 @@ data class Night(
     val awake: Long,
 )
 
+/** One heart rate: when, how fast, and the app it came from. */
+class Beat(val at: Instant, val bpm: Long, val from: String)
+
 /** Heart rate over a day. [latest]: the newest beat count and when. */
 data class Heart(
     val low: Long?,
@@ -213,6 +216,19 @@ object Sums {
         return if (d == today) time(at, zone)
         else if (d == today.minusDays(1)) "yesterday at " + time(at, zone)
         else d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK)
+    }
+
+    /**
+     * The heart rate now. What was on the watch's own [face] in the last 20 minutes; else the middle one of [all] in
+     * the newest hour there is, so one stray reading is never shown as now. By their own times, not their records', and
+     * one ahead of [now] hasn't happened, whichever app put it there.
+     */
+    fun newest(all: List<Beat>, now: Instant, face: Beat? = null): Beat? {
+        val been = (all + listOfNotNull(face)).filter { !it.at.isAfter(now.plusSeconds(60)) }
+        if (face != null && face in been && face.at > now.minusSeconds(1200)) return face
+        val last = been.maxByOrNull { it.at } ?: return null
+        val hour = been.filter { it.at.epochSecond / 3600 == last.at.epochSecond / 3600 }.sortedBy { it.bpm }
+        return Beat(last.at, hour[hour.size / 2].bpm, last.from)
     }
 
     /**
@@ -597,26 +613,28 @@ object Health {
                         HeartRateRecord::class,
                         TimeRangeFilter.between(weekStart.atStartOfDay(zone).toInstant(), now),
                         ascendingOrder = false,
-                        pageSize = 1,
+                        pageSize = 200,
                     )
                 )
                 .records
-                .firstOrNull()
+                .flatMap { r ->
+                    r.samples.map { Beat(it.time, it.beatsPerMinute, r.metadata.dataOrigin.packageName) }
+                }
+                .let { Sums.newest(it, now, WatchKeep.face(context)) }
         }
             .getOrNull()
-        newest?.let { seen.merge(it.metadata.dataOrigin.packageName, minOf(it.endTime, now)) { a, b -> maxOf(a, b) } }
+        newest?.let { seen.merge(it.from, it.at) { a, b -> maxOf(a, b) } }
         // Shown as the latest only when it is from the last day.
-        val latest = newest?.takeIf { it.endTime > now.minus(Duration.ofDays(1)) }
+        val latest = newest?.takeIf { it.at > now.minus(Duration.ofDays(1)) }
         val heartFrom =
-            heartSums?.dataOrigins?.map { it.packageName }?.toSet().orEmpty() +
-                listOfNotNull(newest?.metadata?.dataOrigin?.packageName)
+            heartSums?.dataOrigins?.map { it.packageName }?.toSet().orEmpty() + listOfNotNull(newest?.from)
         val heart =
             Heart(
                 heartSums?.get(HeartRateRecord.BPM_MIN),
                 heartSums?.get(HeartRateRecord.BPM_AVG),
                 heartSums?.get(HeartRateRecord.BPM_MAX),
                 Sums.resting(heartSums?.get(RestingHeartRateRecord.BPM_AVG), heartSums?.get(HeartRateRecord.BPM_AVG)),
-                latest?.samples?.maxByOrNull { it.time }?.let { it.beatsPerMinute to it.time },
+                latest?.let { it.bpm to it.at },
             )
         Report.note("read: steps from " + stepsFrom + ", sleep from " + sleepFrom + ", heart from " + heartFrom)
         val watch = seen.filterKeys { !Consensus.isPhone(it) }.maxByOrNull { it.value }?.toPair()

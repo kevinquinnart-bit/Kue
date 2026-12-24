@@ -205,7 +205,7 @@ object Ido {
         if (a.type != HEART) return null
         val at = if (date(a.head, 0) != null) 0 else 1
         val day = date(a.head, at) ?: return null
-        return Points(day, points(a.data, u32(a.head, at + 4), 1, 30..230))
+        return Points(day, points(counted(a), u32(a.head, at + 4), 1, 30..230))
     }
 
     /** Blood oxygen: the same, in minutes. */
@@ -213,8 +213,12 @@ object Ido {
         if (a.type != OXYGEN) return null
         val at = if (date(a.head, 0) != null) 0 else 1
         val day = date(a.head, at) ?: return null
-        return Points(day, points(a.data, u32(a.head, at + 4) * 60, 60, 50..100))
+        return Points(day, points(counted(a), u32(a.head, at + 4) * 60, 60, 50..100))
     }
+
+    /** As many pairs as the watch says there are: a few more after them only fill up its last piece. */
+    private fun counted(a: Answer): ByteArray =
+        if (a.items > 0 && a.data.size / 2 - a.items in 1..8) a.data.copyOf(a.items * 2) else a.data
 
     private fun points(d: ByteArray, start: Long, unit: Int, real: IntRange): List<Point> {
         var t = start

@@ -35,7 +35,10 @@ class MainActivity : ComponentActivity() {
         asked(intent)
     }
 
-    /** The reading KuePhone's card was tapped on ("steps", "distance", "sleep", "heart", "calories", "oxygen"). */
+    /**
+     * The reading KuePhone's card was tapped on ("steps", "distance", "sleep", "heart", "calories", "oxygen"), or
+     * "watch" from its settings.
+     */
     private fun asked(intent: Intent?) {
         val key = intent?.getStringExtra(Ui.SHOW) ?: return
         intent.removeExtra(Ui.SHOW)

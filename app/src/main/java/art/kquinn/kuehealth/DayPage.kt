@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -271,11 +272,20 @@ object DayPage {
         }
         var picked by remember(b) { mutableIntStateOf(b.hours.lastIndex) }
         val (h, bpm) = b.hours[picked.coerceIn(b.hours.indices)]
-        Big(Motion.counted(bpm).toString(), "beats a minute, " + Charts.hourSpan(h))
+        // Today opens on the rate now, the same as everywhere else it shows; the line then reads by the hour.
+        var slid by remember(date) { mutableStateOf(false) }
+        val zone = ZoneId.systemDefault()
+        val now = Health.reading?.heart?.latest?.takeIf { !slid && it.second.atZone(zone).toLocalDate() == date }
+        Big(
+            Motion.counted(now?.first ?: bpm).toString(),
+            if (now != null) "beats a minute at " + Sums.time(now.second, zone)
+            else "beats a minute, " + Charts.hourSpan(h),
+        )
         Words("Lowest ${b.low} · highest ${b.high}" + (b.resting?.let { " · resting $it" } ?: ""), 13, K.Soft)
         Spacer(Modifier.height(10.dp))
         Charts.ScrubLine(b.hours.map { (it.first + 0.5f) / 24f to it.second.toFloat() }, Shades.Heart, 150.dp, picked) {
             picked = it
+            slid = true
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             for (w in listOf("midnight", "6 am", "noon", "6 pm", "midnight")) Words(w, 12, K.Soft)

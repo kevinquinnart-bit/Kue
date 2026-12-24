@@ -22,7 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Today's steps as this phone counted them, hour by hour (start and end in milliseconds, count), read only, and only
  * for the other Kue apps: an app not signed with the Kue key is turned away. The switch in Settings goes with it
- * ("together").
+ * ("together"), and what the watch's face last said ("face", "faceAt").
  */
 class StepsProvider : ContentProvider() {
     override fun onCreate() = true
@@ -44,7 +44,14 @@ class StepsProvider : ContentProvider() {
         WatchKeep.soon(context)
         val together = context.getSharedPreferences("health", Context.MODE_PRIVATE).getBoolean("together", true)
         val out = MatrixCursor(arrayOf("start", "end", "count"))
-        out.extras = Bundle().apply { putBoolean("together", together) }
+        out.extras =
+            Bundle().apply {
+                putBoolean("together", together)
+                WatchKeep.face(context)?.let {
+                    putLong("face", it.bpm)
+                    putLong("faceAt", it.at.toEpochMilli())
+                }
+            }
         if (!together) return out
         val from = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
         val mine = runBlocking {
