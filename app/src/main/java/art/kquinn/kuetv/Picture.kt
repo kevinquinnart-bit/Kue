@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -80,7 +80,7 @@ object PictureProfile {
 
     /**
      * KueTV was closed by a crash: when it was shaping the picture at the time, Picture to suit goes off, said in the
-     * Report, so the next film plays as before. Called as KueTV starts.
+     * Report, so the next film plays as before. Called as KueTV starts, not for a crash known to be over memory.
      */
     fun afterCrash(context: Context) {
         if (!prefs(context).getBoolean("pictureLive", false)) return

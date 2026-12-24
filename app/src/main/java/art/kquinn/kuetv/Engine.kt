@@ -1,7 +1,8 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
@@ -18,6 +19,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.DrmSessionManager
@@ -26,6 +28,8 @@ import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.HttpMediaDrmCallback
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.TsExtractor
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.IOException
@@ -801,6 +805,35 @@ object Stalker {
         get(name)?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asString?.trim().orEmpty()
 }
 
+// What a player holds
+
+/**
+ * How much of what is playing is held in hand, and how a place in a recording is found.
+ *
+ * Left to itself the player holds up to 144 MB, on a TV that may let KueTV have 192 MB for everything. And it looks for
+ * a recording's clock 113 KB at a time: where one big picture fills all of that it gives up, and starts up to minutes
+ * too early, with everything up to the place held in memory and no picture or sound.
+ */
+@OptIn(UnstableApi::class)
+object InHand {
+    private const val MB = 1_048_576L
+
+    /** Looked through at a time for the clock: 1.2 MB, more than the biggest picture of an HD channel takes. */
+    const val LOOK = 6_500 * TsExtractor.TS_PACKET_SIZE
+
+    /** The most to hold, in bytes, on a device with [ram] of memory that lets KueTV use [allowed] of it. */
+    fun most(ram: Long, allowed: Long): Int = minOf(ram / 48, allowed / 4).coerceIn(24 * MB, 128 * MB).toInt()
+
+    fun most(context: Context): Int {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        return most(info.totalMem, Runtime.getRuntime().maxMemory())
+    }
+
+    /** Opens what is played so that a place in it is found. */
+    fun extractors(): DefaultExtractorsFactory = DefaultExtractorsFactory().setTsExtractorTimestampSearchBytes(LOOK)
+}
+
 // Small players
 
 /**
@@ -814,6 +847,7 @@ fun lightPlayer(context: Context, url: String): ExoPlayer {
             DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
                 .setDrmSessionManagerProvider(Drm.provider(http))
         )
+        .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(InHand.most(context) / 2).build())
         .build()
         .apply {
             trackSelectionParameters = trackSelectionParameters.buildUpon().setPreferredAudioLanguage("en").build()

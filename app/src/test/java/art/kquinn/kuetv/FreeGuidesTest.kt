@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import android.os.Looper
@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -61,6 +62,20 @@ class FreeGuidesTest {
         assertEquals("RTÉ One's, without what is long gone", listOf("Prime Time"), got["rte1"]?.map { it.title })
         assertEquals("News & views.", got["rte1"]?.first()?.description)
         assertEquals("only the channels wanted", setOf("bbc1", "rte1"), got.keys)
+    }
+
+    @Test
+    fun aRepeatedDescriptionIsHeldOnce() {
+        val now = FreeGuides.time("20261118200000 +0000")!!
+        val showing = { h: Int ->
+            """<programme channel="rte1.ie" start="2026111820${h}000 +0000" stop="2026111820${h}900 +0000">""" +
+                "<title>Prime Time</title><desc>News and views.</desc></programme>"
+        }
+        val channel = """<channel id="rte1.ie"><display-name>RTE One</display-name></channel>"""
+        val xml = "<tv>" + channel + showing(1) + showing(2) + "</tv>"
+        val (first, second) = FreeGuides.read(xml.byteInputStream(), setOf("rte1"), now)["rte1"]!!
+        assertSame(first.description, second.description)
+        assertSame(first.title, second.title)
     }
 
     private fun pass(ms: Long) = rule.mainClock.advanceTimeBy(ms)

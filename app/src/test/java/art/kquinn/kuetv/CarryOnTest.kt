@@ -1,8 +1,9 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import com.google.gson.JsonParser
 import java.io.File
+import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -210,6 +211,23 @@ class CarryOnTest {
         file.writeText("not a kept list")
         assertNull(LibraryCache.read(file, account))
         assertNull(LibraryCache.read(File(file.path + ".missing"), account))
+    }
+
+    @Test
+    fun twoWritingTheListsAtOnceLeaveThemWhole() {
+        val account = Account("http://tv.example:8080", "kevin", "secret", "")
+        val library =
+            Library(
+                listOf(Category("1", "UK")),
+                List(3_000) { Channel("$it", "Channel $it", "", "1", "http://tv.example:8080/live/$it.ts", 0) },
+                emptyList(),
+                emptyList(),
+                account = account,
+            )
+        val file = File.createTempFile("lists", ".gz")
+        val writers = List(4) { thread { repeat(5) { LibraryCache.write(file, account, library) } } }
+        writers.forEach { it.join() }
+        assertEquals(3_000, LibraryCache.read(file, account)!!.library.channels.size)
     }
 
     @Test

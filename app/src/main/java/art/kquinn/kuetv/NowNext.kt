@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import java.text.SimpleDateFormat
@@ -17,6 +17,9 @@ import kotlinx.coroutines.withContext
  */
 object NowNext {
     private const val KEEP_MS = 10 * 60_000L
+
+    /** The most channels' guides held: one can take 100 KB and more, and a TV keeps KueTV open for days. */
+    private const val MOST = 80
     private val kept = ConcurrentHashMap<String, Pair<Long, List<Programme>>>()
     private val gate = Semaphore(4)
 
@@ -49,8 +52,15 @@ object NowNext {
                         }
                     }
                     .ifEmpty { FreeGuides.lookup(name) }
-                    .also { kept[channelId] = System.currentTimeMillis() to it }
+                    .also { keep(channelId, it) }
         }
+    }
+
+    /** Holds a channel's guide; past [MOST], the ones fetched longest ago go. */
+    internal fun keep(channelId: String, guide: List<Programme>) {
+        kept[channelId] = System.currentTimeMillis() to guide
+        val over = kept.size - MOST
+        if (over > 0) kept.entries.sortedBy { it.value.first }.take(over).forEach { kept.remove(it.key) }
     }
 
     /** Forgets every guide, so each is asked for again (after the guide times are moved). */

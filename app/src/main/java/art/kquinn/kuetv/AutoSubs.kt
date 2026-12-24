@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -236,6 +236,8 @@ object AutoSubs {
                                         ),
                                     tokens = File(f, "tokens.txt").path,
                                     numThreads = 1,
+                                    // Said here, or the model is loaded twice: once only to find out.
+                                    modelType = "zipformer2",
                                 ),
                             endpointConfig =
                                 EndpointConfig(

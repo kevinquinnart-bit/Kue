@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import android.app.ActivityManager
@@ -9,6 +9,9 @@ import android.content.Context
 import android.os.Build
 import android.os.Debug
 import android.os.SystemClock
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import de.blinkt.openvpn.core.ICSOpenVPNApplication
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -48,6 +51,11 @@ class KueApp : ICSOpenVPNApplication() {
             if (main && isTv(this)) HomeGuard.listenForScreen(this)
         }
         KueDns.load(this)
+        // Posters and photos in memory: a set amount for this device's size, whatever Android would let KueTV have.
+        SingletonImageLoader.setSafe { c ->
+            val room = InHand.most(this).toLong().coerceAtMost(64L * 1_048_576)
+            ImageLoader.Builder(c).memoryCache { MemoryCache.Builder().maxSizeBytes(room).build() }.build()
+        }
     }
 
     private var lastMemoryNote = 0L
@@ -144,7 +152,9 @@ object LastExit {
                 val crash =
                     last.reason == ApplicationExitInfo.REASON_CRASH ||
                         last.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
-                if (crash) crashed = true
+                val record = if (crash || last.reason == ApplicationExitInfo.REASON_ANR) recordOf(last) else null
+                val full = crash && outOfMemory(record, Report.all())
+                if (crash && !full) crashed = true
                 val at = SimpleDateFormat("d MMM HH:mm:ss", Locale.UK).format(Date(last.timestamp))
                 val part =
                     if (last.processName == context.packageName) "KueTV"
@@ -161,13 +171,13 @@ object LastExit {
                 }
                     .joinToString(" · ")
                 Report.note("App", "$part last closed at $at by Android: " + why(last.reason) + " ($extra)")
-                if (
-                    last.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
-                        last.reason == ApplicationExitInfo.REASON_ANR
-                )
-                    where(last)?.let { Report.note("App", "where: $it") }
+                if (full) Report.note("App", "KueTV had run out of the memory it is allowed")
+                if (record != null)
+                    names(record).take(10).ifEmpty { null }?.let {
+                        Report.note("App", "where: " + it.joinToString(" < "))
+                    }
             }
-            if (crashed) PictureProfile.afterCrash(context)
+            if (crashed) PictureProfile.afterCrash(context) else PictureProfile.done(context)
         }
             .onFailure { Report.note("App", "couldn't read why Android last closed KueTV: " + it.javaClass.simpleName) }
     }
@@ -206,15 +216,19 @@ object LastExit {
             else -> ""
         }
 
+    /** Android's record of a crash or a freeze: null when it kept none. */
+    private fun recordOf(last: ApplicationExitInfo): ByteArray? =
+        if (Build.VERSION.SDK_INT < 31) null
+        else runCatching { last.traceInputStream?.use { it.readNBytesCompat(512 * 1024) } }.getOrNull()
+
     /**
-     * The parts named in Android's record of a native crash or a freeze: the program pieces it was in, first ones
-     * first.
+     * Whether a crash was KueTV running out of the memory it is allowed: named in Android's [record] of it, or in the
+     * last of the report's [lines] before it. Public for the tests.
      */
-    private fun where(last: ApplicationExitInfo): String? {
-        if (Build.VERSION.SDK_INT < 31) return null
-        val bytes =
-            runCatching { last.traceInputStream?.use { it.readNBytesCompat(512 * 1024) } }.getOrNull() ?: return null
-        return names(bytes).take(10).joinToString(" < ").ifEmpty { null }
+    fun outOfMemory(record: ByteArray?, lines: List<String>): Boolean {
+        val sign = "OutOfMemoryError"
+        return record?.toString(Charsets.ISO_8859_1).orEmpty().contains(sign) ||
+            lines.takeLast(40).any { sign in it }
     }
 
     private fun InputStream.readNBytesCompat(most: Int): ByteArray {

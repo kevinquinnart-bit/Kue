@@ -97,6 +97,7 @@
         android:icon="@drawable/kuetv_icon"
         android:roundIcon="@drawable/kuetv_icon"
         android:label="@string/app_name"
+        android:largeHeap="true"
         android:theme="@style/KueTheme"
         android:usesCleartextTraffic="true"
         tools:replace="android:name,android:allowBackup,android:fullBackupContent,android:dataExtractionRules,android:icon,android:roundIcon,android:label,android:theme">

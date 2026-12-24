@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -57,8 +58,10 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -912,40 +915,6 @@ internal fun App() {
             free.size.toString() + " channels in all, from " + freeLinks.size + " lists and the add-ons",
         )
     }
-    // The provider's lists fetched afresh while KueTV stays open, not only when it opens: the TV keeps KueTV open for
-    // days (it is the home screen), so its lists would fall behind the phone's. Looked at each time KueTV comes back to
-    // the front and every hour; fetched when older than the usual few hours. If the provider can't be reached, the
-    // lists in use stay.
-    LaunchedEffect(account, Resumes.count) {
-        while (true) {
-            val inUse = loaded
-            val age = System.currentTimeMillis() - libraryAt
-            if (account.isSet && inUse != null && libraryAt > 0 && age >= LibraryCache.FRESH_MS) {
-                try {
-                    val fresh =
-                        withContext(Dispatchers.IO) {
-                            Provider.load(account).also { LibraryCache.write(LibraryCache.file(context), account, it) }
-                        }
-                    val changed = withContext(Dispatchers.Default) { !LibraryCache.same(fresh, inUse) }
-                    Report.note(
-                        "Provider",
-                        "lists " +
-                            age / 60_000 +
-                            " minutes old, fetched afresh while open: " +
-                            if (changed) "changed, now " + fresh.films.size + " films, " + fresh.shows.size + " series"
-                            else "no changes",
-                    )
-                    libraryAt = System.currentTimeMillis()
-                    if (changed && loaded === inUse) loaded = fresh
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Report.note("Provider", "fetching afresh while open failed, keeping the lists in use: " + e.message)
-                }
-            }
-            delay(60 * 60 * 1000L)
-        }
-    }
     LaunchedEffect(account, reload, noProvider) {
         if (!account.isSet) {
             // No provider: the app runs on free channel lists and add-ons alone.
@@ -988,38 +957,6 @@ internal fun App() {
                     kept.library.shows.size +
                     " series",
             )
-            if (age in 0 until LibraryCache.FRESH_MS) return@LaunchedEffect
-            // They are getting old: fetched again behind the scenes. If the provider can't be reached, the kept ones
-            // stay.
-            try {
-                val fresh =
-                    withContext(Dispatchers.IO) {
-                        Provider.load(account).also { LibraryCache.write(file, account, it) }
-                    }
-                val changed = withContext(Dispatchers.Default) { !LibraryCache.same(fresh, kept.library) }
-                Report.note(
-                    "Provider",
-                    "fetched afresh in the background: " +
-                        if (changed)
-                            "changed, now " +
-                                fresh.channels.size +
-                                " channels, " +
-                                fresh.films.size +
-                                " films, " +
-                                fresh.shows.size +
-                                " series"
-                        else "no changes",
-                )
-                libraryAt = System.currentTimeMillis()
-                if (changed) loaded = fresh
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Report.note(
-                    "Provider",
-                    "fetching afresh in the background failed, keeping the lists from last time: " + e.message,
-                )
-            }
             return@LaunchedEffect
         }
         try {
@@ -1050,6 +987,46 @@ internal fun App() {
                     it.shows.size +
                     " series",
             )
+        }
+    }
+    // The provider's lists fetched afresh, on opening and while KueTV stays open: the TV keeps KueTV open for days (it
+    // is the home screen), so its lists would fall behind the phone's. Looked at once the lists are in, each time KueTV
+    // comes back to the front and every hour; fetched when older than the usual few hours, one fetch at a time and not
+    // while something plays, as two sets of lists are in memory meanwhile. If the provider can't be reached, the lists
+    // in use stay.
+    LaunchedEffect(account) {
+        while (account.isSet) {
+            snapshotFlow { loaded != null && playing == null && multi == null }.first { it }
+            val seen = Resumes.count
+            val inUse = loaded
+            val age = System.currentTimeMillis() - libraryAt
+            var again = 60 * 60_000L
+            if (inUse != null && age !in 0 until LibraryCache.FRESH_MS) {
+                try {
+                    val fresh =
+                        withContext(Dispatchers.IO) {
+                            Provider.load(account).also { LibraryCache.write(LibraryCache.file(context), account, it) }
+                        }
+                    val changed = withContext(Dispatchers.Default) { !LibraryCache.same(fresh, inUse) }
+                    Report.note(
+                        "Provider",
+                        "lists " +
+                            age / 60_000 +
+                            " minutes old, fetched afresh: " +
+                            if (changed) "changed, now " + fresh.films.size + " films, " + fresh.shows.size + " series"
+                            else "no changes",
+                    )
+                    libraryAt = System.currentTimeMillis()
+                    if (changed && loaded === inUse) loaded = fresh
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Report.note("Provider", "fetching afresh failed, keeping the lists in use: " + e.message)
+                    // A TV that has just come on has no internet for its first moments.
+                    again = 2 * 60_000L
+                }
+            }
+            withTimeoutOrNull(again) { snapshotFlow { Resumes.count }.first { it != seen } }
         }
     }
     // The other providers' lists: kept ones at once, fetched afresh when old. One that can't be reached is left out.

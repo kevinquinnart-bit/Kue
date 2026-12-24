@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -47,6 +47,11 @@ object FreeGuides {
 
     /** The programmes for each channel name, in the plain form [plain] gives. */
     @Volatile private var index: Map<String, List<Programme>> = emptyMap()
+
+    /** What the guides in hand were read for, and when: read again when that changes, or once hours old. */
+    private var readFor = 0
+    private var readAt = 0L
+    private const val READ_MS = 3 * 3_600_000L
 
     private fun prefs(context: Context) = context.getSharedPreferences("free_guides", Context.MODE_PRIVATE)
 
@@ -148,8 +153,11 @@ object FreeGuides {
         byHand: Map<String, String> = emptyMap(),
     ): Int {
         val wanted = names.mapTo(HashSet()) { key(it) }.filterTo(HashSet()) { it.isNotBlank() }
+        val asked = listOf(wanted, byHand, all(context).filter { isOn(context, it.id) }.map { it.url }).hashCode()
+        if (index.isNotEmpty() && asked == readFor && now - readAt in 0 until READ_MS) return index.size
         val all = HashMap<String, MutableList<Programme>>()
         val seen = TreeSet(String.CASE_INSENSITIVE_ORDER)
+        var whole = true
         for (source in all(context)) {
             if (!isOn(context, source.id)) continue
             val file = File(context.cacheDir, "guide-" + source.id)
@@ -162,10 +170,13 @@ object FreeGuides {
                         .addAll(list)
                 }
             } catch (e: Exception) {
+                whole = false
                 Report.note("Free guides", source.name + " couldn't be read: " + (e.message ?: e.javaClass.simpleName))
             }
         }
         index = all.mapValues { (_, list) -> list.sortedBy { it.startMs }.distinctBy { it.startMs } }
+        readFor = if (whole) asked else 0
+        readAt = now
         guideNames = seen.toList()
         matched = index.size
         prefs(context).edit().putLong("fetched", now).apply()
@@ -216,6 +227,8 @@ object FreeGuides {
         val until = now + 7 * 24 * 3_600_000L
         var channelId: String? = null
         var programme: Array<String>? = null // channel, start, stop, title, desc
+        // Most titles and descriptions come many times over in a week: each is held once.
+        val texts = HashMap<String, String>()
         var field = ""
         while (true) {
             when (parser.next()) {
@@ -270,7 +283,8 @@ object FreeGuides {
                                     stop > from &&
                                     start < until
                             ) {
-                                val made = Programme(p[3], p[4], start, stop, "")
+                                val title = texts.getOrPut(p[3]) { p[3] }
+                                val made = Programme(title, texts.getOrPut(p[4]) { p[4] }, start, stop, "")
                                 for (name in serves?.get(p[0]).orEmpty()) out.getOrPut(name) { ArrayList() } += made
                             }
                         }

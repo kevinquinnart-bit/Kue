@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import java.text.SimpleDateFormat
@@ -38,5 +38,13 @@ class NowNextTest {
         assertEquals("only what is on, at the guide's end", "Now: No title", NowNext.line(guide, 20 * hour + 5, clock))
         assertNull(NowNext.line(guide, 22 * hour, clock))
         assertNull(NowNext.line(emptyList(), 19 * hour, clock))
+    }
+
+    @Test
+    fun onlySoManyGuidesAreHeld() {
+        NowNext.forgetAll()
+        repeat(200) { NowNext.keep("channel $it", guide) }
+        assertEquals(80, NowNext.everyKept().size)
+        NowNext.forgetAll()
     }
 }

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
@@ -111,6 +112,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import art.kquinn.kuetv.TrText as Text
@@ -311,6 +313,15 @@ private const val NO_SOUND_MS = 10_000L
 
 /** A live picture with no new frame for this long, while playing and not loading, has frozen. */
 private const val FROZEN_MS = 8_000L
+
+/**
+ * A place in a recording not found: this much has come in, looked at this often, with nothing for the place. The next
+ * look is this much earlier, this many times.
+ */
+private const val LOST_BYTES = 20 * 1_048_576
+private const val LOST_MS = 5_000L
+private const val LOST_BACK_MS = 20_000L
+private const val LOST_TRIES = 3
 
 /** This many short stops inside [STOPS_WINDOW_MS] also moves down. */
 private const val STOPS_TO_MOVE = 3
@@ -549,11 +560,18 @@ fun PlayerScreen(
     val toldNoSubs = remember { HashSet<String>() }
     // What this stream has by way of subtitles: 0 not known yet, 1 showing, 2 none at all, 3 some, but none in English.
     var subtitles by remember { mutableIntStateOf(0) }
+    // What is held in hand of what is playing.
+    val hand = remember { DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE) }
+    // When a place in a film or recording began to be looked for, for the report; 0 with none.
+    val soughtAt = remember { longArrayOf(0L) }
     val player = remember {
         val load =
             DefaultLoadControl.Builder()
-                // Holds more picture in hand than the default before and during play, to ride out short stalls.
+                .setAllocator(hand)
+                // Holds more picture in hand than the default before and during play, to ride out short stalls, and
+                // never more than this device has room for.
                 .setBufferDurationsMs(20_000, 60_000, 2_500, 6_000)
+                .setTargetBufferBytes(InHand.most(context))
                 .build()
         ExoPlayer.Builder(context, SyncedRenderers(context))
             .setMediaSourceFactory(
@@ -564,7 +582,8 @@ fun PlayerScreen(
                                 TorrentSource(context.applicationContext),
                                 ShiftSource(),
                             )
-                        }
+                        },
+                        InHand.extractors(),
                     )
                     .setDrmSessionManagerProvider(Drm.provider(http))
             )
@@ -765,11 +784,34 @@ fun PlayerScreen(
                         tries = 0
                         note = null
                         hasPlayed[0] = true
+                        if (soughtAt[0] > 0) {
+                            Report.note(
+                                "Player",
+                                item?.name.orEmpty() +
+                                    ": found the place in " +
+                                    (SystemClock.uptimeMillis() - soughtAt[0]) / 1000 +
+                                    " seconds",
+                            )
+                            soughtAt[0] = 0L
+                        }
                         if (!live && !started[0] && item != null) {
                             // A film that was left part way through carries on from there, on whichever stream is
                             // playing it.
                             val place = Positions.of(context, item.key)
+                            Report.note(
+                                "Player",
+                                item.name +
+                                    ": " +
+                                    PictureDetails.words(player.videoFormat) +
+                                    ", sound " +
+                                    (player.audioFormat?.sampleMimeType?.substringAfter('/') ?: "none") +
+                                    ", " +
+                                    player.duration.coerceAtLeast(0) / 60_000 +
+                                    " minutes long" +
+                                    if (place > 0) ", left at " + place / 60_000 + " minutes" else "",
+                            )
                             if (place > 0 && player.duration > 0 && place < player.duration && carriedOn.add(index)) {
+                                soughtAt[0] = SystemClock.uptimeMillis()
                                 player.seekTo(place)
                                 player.pause()
                                 resumeRow = 0
@@ -1246,6 +1288,29 @@ fun PlayerScreen(
             shownFor[0] = index
             shownFor[1] = stream
             showName += 1
+        }
+    }
+    // A place in a recording that isn't found: plenty has come in, and none of it is for there. Looked for again from a
+    // little earlier, which starts the search somewhere else.
+    LaunchedEffect(stopped, index, stream, reload) {
+        val address = streamsAt(index).getOrNull(stream)?.url ?: items.getOrNull(index)?.url.orEmpty()
+        if (live || !stopped || !address.substringBefore('?').endsWith(".ts", ignoreCase = true)) return@LaunchedEffect
+        var looks = 0
+        while (looks < LOST_TRIES) {
+            delay(LOST_MS)
+            if (!started[0] || hand.totalBytesAllocated < LOST_BYTES || player.totalBufferedDuration >= 1_000) continue
+            looks++
+            val at = player.currentPosition
+            Report.note(
+                "Player",
+                items.getOrNull(index)?.name.orEmpty() +
+                    ": " +
+                    hand.totalBytesAllocated / 1_048_576 +
+                    " MB in and nothing for " +
+                    at / 60_000 +
+                    " minutes; looking from a little earlier",
+            )
+            player.seekTo((at - LOST_BACK_MS).coerceAtLeast(0))
         }
     }
     // The picture has stayed stopped too long, at the start or part way through: move down a version.

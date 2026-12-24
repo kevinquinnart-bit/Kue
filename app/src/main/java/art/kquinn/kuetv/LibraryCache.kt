@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.24.2
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -48,6 +48,8 @@ object LibraryCache {
             (account.server + "\n" + account.user + "\n" + account.pass + "\n" + account.playlist).hashCode()
         )
 
+    /** One at a time: two writing the same lists together left no file, and the next opening took half a minute. */
+    @Synchronized
     fun write(file: File, account: Account, library: Library, at: Long = System.currentTimeMillis()) {
         val part = File(file.path + ".part")
         OutputStreamWriter(GZIPOutputStream(part.outputStream()), Charsets.UTF_8).use { out ->
@@ -68,8 +70,8 @@ object LibraryCache {
                     out,
                 )
         }
-        file.delete()
-        part.renameTo(file)
+        // Put in the old one's place in one step, so there is always a whole one to open on.
+        if (!part.renameTo(file)) Report.note("Provider", "couldn't keep the lists on this device")
     }
 
     /** The kept lists, if there are any and they are [account]'s; null otherwise, or when the file can't be read. */
