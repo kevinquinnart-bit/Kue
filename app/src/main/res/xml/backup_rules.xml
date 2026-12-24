@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.24 -->
+<!-- Android's own backup of KueBooks' settings (Android 11 and older). -->
+<full-backup-content>
+    <include domain="sharedpref" path="shelf.xml" />
+        <include domain="sharedpref" path="reader.xml" />
+        <include domain="sharedpref" path="google.xml" />
+    <include domain="sharedpref" path="kue-look.xml" />
+</full-backup-content>
