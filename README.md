@@ -1,0 +1,29 @@
+<!-- v2026.12.24 -->
+# KueMoney
+
+The Kue family's money app for Android.
+
+- **Budget** (the front page): a complete list of both sides, like a household income and expenditure sheet. Sections
+  (Money in, Housing and debts, Utilities, Household, Transport, Insurance and protection, Children and education,
+  Health, Social and leisure, Subscriptions, Savings and other), each with the usual items one tap away and room for
+  anything else. A column for each person or property, and what's left (or short) each month. Payments and the
+  monthly payments of cards and loans appear by themselves. "Keep it up to date" offers changes from real life: lines
+  compared with spending, wages and bills that follow the bank, money in or charges not in the budget yet, and lines
+  not checked for six months. Then ways to save.
+- **Payments**: subscriptions, bills, insurance and loans, with reminders. Charges that repeat in your spending and
+  aren't payments yet are found and offered (the forgotten subscriptions).
+- **Spending**: brought in from a bank's CSV download, or read from bank apps' own notifications on the phone (only
+  apps you choose). By category and by day; categories learned per shop.
+- **Credit**: scores as read from Experian, ClearScore or Credit Karma, with history; cards and loans with interest,
+  limit used and time to clear; links to free eligibility checks and free debt advice. KueMoney isn't a lender or
+  broker and is paid nothing for links.
+- **Deals**: discount code searches for the shops you use most, and a price watch checked daily, with a notice when
+  a price drops. Share a product page to KueMoney to watch it.
+
+Security: an optional lock (fingerprint, face or the phone's PIN); everything kept on the phone, sealed with
+AES-256-GCM under a key in the phone's Keystore; an optional block on screenshots and Recent apps; a backup file
+locked with a password of your own. No KueMoney server and no bank login. It goes online only to check for a newer
+KueMoney and to fetch watched product pages.
+
+Every push to the `kuemoney` branch builds the app and publishes it as `KueMoney.apk` on the `kuemoney` download:
+https://github.com/kevinquinnart-bit/Kue/releases/download/kuemoney/KueMoney.apk

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The folder KueMoney shares with the installer: a newer KueMoney. -->
+<paths>
+    <cache-path name="update" path="update/" />
+</paths>
