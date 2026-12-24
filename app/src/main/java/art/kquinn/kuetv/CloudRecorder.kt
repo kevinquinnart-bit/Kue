@@ -1,0 +1,326 @@
+// v2026.12.24
+package art.kquinn.kuetv
+
+// The server side is cloud-recorder/recorder.py in this repository.
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.io.IOException
+import java.net.URI
+import java.util.concurrent.TimeUnit
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/**
+ * KueTV's recorder in the cloud: a small server of the person's that records what is set to record "in the cloud", so
+ * neither the TV nor the phone has to be on, keeps the recordings and plays them to KueTV anywhere. Reached by its
+ * address and a secret key, given once as one link ("http://1.2.3.4:8090/?key=…") and kept in step between devices.
+ */
+object CloudRecorder {
+    private val http by lazy { Provider.http.newBuilder().callTimeout(20, TimeUnit.SECONDS).build() }
+
+    var changes by mutableIntStateOf(0)
+        private set
+
+    class Recording(
+        val id: String,
+        val title: String,
+        val channel: String,
+        val startMs: Long,
+        val stopMs: Long,
+        val bytes: Long,
+        val watched: Boolean,
+        /** What the guide said about it, from recorder v5. */
+        val about: String = "",
+        /** Set by "every showing". */
+        val series: Boolean = false,
+    )
+
+    /** [provider]: recorded from the provider, on its one connection; false from a free version of the channel. */
+    class Now(
+        val id: String,
+        val title: String,
+        val channel: String,
+        val untilMs: Long,
+        val provider: Boolean = false,
+        val startMs: Long = 0,
+        val planId: Int = 0,
+    )
+
+    /** [have]: the plans whose episode is already recorded, so they won't be again. */
+    class Status(
+        val freeGb: Double,
+        val plans: Int,
+        val recording: List<Now>,
+        val failed: List<String>,
+        val have: Set<Int> = emptySet(),
+        val bad: Set<String> = emptySet(),
+    )
+
+    /**
+     * Where one plan plays from: its addresses, how many at the front are free, and the provider's kept copy
+     * afterwards.
+     */
+    class Sources(val urls: List<String>, val free: Int, val catchUp: String = "")
+
+    /** What is being recorded from the provider now, or null. While it is, KueTV keeps off the provider unless told. */
+    var onProvider by mutableStateOf<Now?>(null)
+        private set
+
+    /** The recordings kept, by channel and start, for the guide's marks. */
+    var kept by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    /** What is being recorded now, for the guide's marks. */
+    var recordingNow by mutableStateOf<List<Now>>(emptyList())
+        private set
+
+    fun nowOf(channel: String, startMs: Long): Now? = recordingNow.firstOrNull {
+        mark(it.channel, it.startMs) == mark(channel, startMs)
+    }
+
+    /** Free versions the recorder found showing an "offline" card today. */
+    @Volatile
+    var offline: Set<String> = emptySet()
+        private set
+
+    private fun mark(channel: String, startMs: Long) = channel.trim().lowercase() + "|" + startMs / 60_000
+
+    /** The recording of a programme, by its id, or null. */
+    fun recorded(channel: String, startMs: Long): String? = kept[mark(channel, startMs)]
+
+    /** Whether [url] is the provider's own while a recording needs the provider. */
+    fun keepOff(context: Context, url: String): Boolean {
+        if (onProvider == null) return false
+        val server = AccountStore.load(context).server.substringAfter("://").substringBefore('/').substringBefore(':')
+        return server.isNotEmpty() && url.substringAfter("://").substringBefore('/').substringBefore(':') == server
+    }
+
+    /** Asks what is recording and what is kept. Off the screen's thread. */
+    fun look(context: Context) {
+        if (!isSet(context)) {
+            onProvider = null
+            kept = emptyMap()
+            recordingNow = emptyList()
+            return
+        }
+        runCatching {
+            val s = status(context)
+            recordingNow = s.recording
+            offline = s.bad
+            onProvider = s.recording.firstOrNull { it.provider }
+            kept = recordings(context).associate { mark(it.channel, it.startMs) to it.id }
+        }
+            .onFailure {
+                onProvider = null
+                recordingNow = emptyList()
+            }
+    }
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("cloud", Context.MODE_PRIVATE)
+
+    fun address(context: Context): String = prefs(context).getString("address", "").orEmpty()
+
+    fun key(context: Context): String = prefs(context).getString("key", "").orEmpty()
+
+    fun isSet(context: Context): Boolean = address(context).isNotEmpty() && key(context).isNotEmpty()
+
+    /** The link as given, for the settings: empty when not set. */
+    fun link(context: Context): String = if (isSet(context)) address(context) + "/?key=" + key(context) else ""
+
+    /** Keeps the recorder's link; empty takes it away. False when it isn't a recorder link. */
+    fun setLink(context: Context, text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty()) {
+            set(context, "", "")
+            return true
+        }
+        val parsed = parse(t) ?: return false
+        set(context, parsed.first, parsed.second)
+        return true
+    }
+
+    fun set(context: Context, address: String, key: String) {
+        prefs(context).edit().putString("address", address).putString("key", key).apply()
+        RecordOn.load(context)
+        Choices.touch()
+        changes++
+    }
+
+    /** "http://1.2.3.4:8090/?key=abc" (words around it are fine) as (address, key); null when it isn't one. */
+    internal fun parse(text: String): Pair<String, String>? {
+        val link = Regex("https?://\\S+").find(text)?.value ?: return null
+        val uri = runCatching { URI(link) }.getOrNull() ?: return null
+        val host = uri.host ?: return null
+        val key =
+            uri.rawQuery
+                .orEmpty()
+                .split('&')
+                .firstOrNull { it.startsWith("key=") }
+                ?.removePrefix("key=")
+                ?.takeIf { it.length >= 16 } ?: return null
+        val port = if (uri.port > 0) ":" + uri.port else ""
+        return (uri.scheme + "://" + host + port) to key
+    }
+
+    /** Where a recording plays from. */
+    fun videoUrl(context: Context, id: String): String = address(context) + "/v/" + id + ".ts?key=" + key(context)
+
+    private fun request(context: Context, path: String) =
+        Request.Builder().url(address(context) + path).header("X-Key", key(context))
+
+    private fun call(r: Request): Pair<Int, String> = http.newCall(r).execute().use { it.code to it.body.string() }
+
+    /**
+     * Sends the plans set to record in the cloud: each with its addresses, the free version of the channel first so the
+     * provider's one connection is left for watching. [at]: when the list was last changed on this device; the recorder
+     * turns away a list older than the one it has. Returns how many it keeps, or null when it turned it away. Off the
+     * screen's thread.
+     */
+    fun sendPlans(context: Context, at: Long, plans: List<Timed>, sources: (Timed) -> Sources): Int? {
+        val list = JsonArray()
+        plans.forEach { p ->
+            list.add(
+                JsonObject().apply {
+                    addProperty("id", p.id)
+                    addProperty("title", p.title)
+                    addProperty("channel", p.channel)
+                    addProperty("start", p.startMs)
+                    addProperty("stop", p.stopMs)
+                    addProperty("ua", Provider.USER_AGENT)
+                    val s = sources(p)
+                    add("urls", JsonArray().also { a -> s.urls.forEach { a.add(it) } })
+                    addProperty("free", s.free)
+                    if (s.catchUp.isNotEmpty()) addProperty("catchup", s.catchUp)
+                    if (p.ep.isNotEmpty()) addProperty("ep", p.ep)
+                    if (p.series) addProperty("series", true)
+                    if (p.about.isNotEmpty()) addProperty("about", p.about)
+                }
+            )
+        }
+        val body =
+            JsonObject()
+                .apply {
+                    addProperty("at", at)
+                    add("plans", list)
+                }
+                .toString()
+        val (code, text) =
+            call(request(context, "/api/plans").put(body.toRequestBody("application/json".toMediaType())).build())
+        return when (code) {
+            200 -> runCatching { JsonParser.parseString(text).asJsonObject.get("plans").asInt }.getOrDefault(plans.size)
+            409 -> null
+            else -> throw IOException("the recorder answered $code")
+        }
+    }
+
+    fun recordings(context: Context): List<Recording> {
+        val (code, text) = call(request(context, "/api/recordings").build())
+        if (code != 200) throw IOException("the recorder answered $code")
+        return readRecordings(text)
+    }
+
+    internal fun readRecordings(text: String): List<Recording> =
+        JsonParser.parseString(text).asJsonArray.mapNotNull { e ->
+            runCatching {
+                val o = e.asJsonObject
+                Recording(
+                    o.get("id").asString,
+                    o.get("title").asString,
+                    o.get("channel")?.asString.orEmpty(),
+                    o.get("start").asLong,
+                    o.get("stop").asLong,
+                    o.get("bytes")?.asLong ?: 0,
+                    o.get("watched")?.asBoolean ?: false,
+                    o.get("about")?.asString.orEmpty(),
+                    o.get("series")?.asBoolean ?: false,
+                )
+            }
+                .getOrNull()
+        }
+
+    fun status(context: Context): Status {
+        val (code, text) = call(request(context, "/api/status").build())
+        if (code != 200) throw IOException("the recorder answered $code")
+        return readStatus(text)
+    }
+
+    internal fun readStatus(text: String): Status {
+        val o = JsonParser.parseString(text).asJsonObject
+        val now =
+            o.getAsJsonArray("recording")
+                ?.mapNotNull { e ->
+                    runCatching {
+                        val r = e.asJsonObject
+                        val start = r.get("start")?.asLong ?: 0
+                        Now(
+                            r.get("id").asString + "-" + start / 1000,
+                            r.get("title").asString,
+                            r.get("channel")?.asString.orEmpty(),
+                            r.get("until").asLong,
+                            r.get("provider")?.asBoolean ?: false,
+                            start,
+                            r.get("id").asString.toIntOrNull() ?: 0,
+                        )
+                    }
+                        .getOrNull()
+                }
+                .orEmpty()
+        val failed =
+            o.getAsJsonArray("failed")
+                ?.mapNotNull { e ->
+                    runCatching {
+                        val f = e.asJsonObject
+                        // With why, from recorder v3.
+                        f.get("title").asString +
+                            (f.get("why")?.asString?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
+                    }
+                        .getOrNull()
+                }
+                .orEmpty()
+        return Status(
+            o.get("free_gb")?.asDouble ?: 0.0,
+            o.get("plans")?.asInt ?: 0,
+            now,
+            failed,
+            o.getAsJsonArray("have")?.mapNotNull { runCatching { it.asInt }.getOrNull() }.orEmpty().toSet(),
+            o.getAsJsonArray("bad")?.mapNotNull { runCatching { it.asString }.getOrNull() }.orEmpty().toSet(),
+        )
+    }
+
+    /** A picture taken from the recording itself (recorder v5). */
+    fun photoUrl(context: Context, id: String): String = address(context) + "/p/" + id + ".jpg?key=" + key(context)
+
+    /**
+     * Takes one off, stopping it if it is recording now. The server's answer: 200, 404 before v5, 0 for none. Off the
+     * screen's thread.
+     */
+    fun cancel(context: Context, planId: Int, keep: Boolean): Int = runCatching {
+        call(request(context, "/api/plans/" + planId + (if (keep) "?keep=1" else "")).delete().build()).first
+    }
+        .getOrDefault(0)
+
+    /** Records one after all that was taken off. */
+    fun again(context: Context, planId: Int) {
+        if (isSet(context))
+            runCatching {
+                call(request(context, "/api/plans/$planId/again").post(ByteArray(0).toRequestBody()).build())
+            }
+    }
+
+    fun watched(context: Context, id: String) {
+        runCatching { call(request(context, "/api/recordings/$id/watched").post(ByteArray(0).toRequestBody()).build()) }
+    }
+
+    fun delete(context: Context, id: String): Boolean = runCatching {
+        call(request(context, "/api/recordings/$id").delete().build()).first == 200
+    }
+        .getOrDefault(false)
+}
