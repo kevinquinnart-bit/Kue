@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Putting a newer KuePhotos on. The phone asks first. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Seeing this phone's photos and videos. The phone asks the person first. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- Android 14 on: the person may allow only some photos; KuePhotos then shows those and offers to allow all. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <!-- Where a photo was taken, read from the photo itself, for its details. -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- The "KuePhotos is on" notice after an update. The phone asks first (Android 13 on). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <queries>
+        <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
+        <package android:name="art.kquinn.kuetv" />
+        <package android:name="art.kquinn.kuediary" />
+        <package android:name="art.kquinn.kuesounds" />
+        <package android:name="art.kquinn.kuevault" />
+        <package android:name="art.kquinn.kuephone" />
+        <package android:name="art.kquinn.kuehome" />
+        <package android:name="art.kquinn.kuecar" />
+        <package android:name="art.kquinn.kuebooks" />
+        <package android:name="art.kquinn.kuemoney" />
+        <package android:name="art.kquinn.kuehealth" />
+        <package android:name="art.kquinn.kuetools" />
+        <package android:name="art.kquinn.kuego" />
+        <!-- Edit and Use as: the phone's own photo editors and wallpaper setters. -->
+        <intent>
+            <action android:name="android.intent.action.EDIT" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.ATTACH_DATA" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <!-- Where it was taken: the phone's map app. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+    </queries>
+
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@drawable/kue_icon"
+        android:roundIcon="@drawable/kue_icon"
+        android:label="@string/app_name"
+        android:theme="@style/KueTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Hears back from the phone's installer when a newer KuePhotos is put on. -->
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- Android saying the update is on: a notice offers to open the app again. -->
+        <receiver android:name=".UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Hands a downloaded newer KuePhotos to the installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
+        </provider>
+        <!-- This app's panels for KuePhone's home screen; only the Kue apps are answered (KuePanelProvider). -->
+        <provider
+            android:name=".KuePanelProvider"
+            android:authorities="${applicationId}.panel"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+    </application>
+</manifest>
