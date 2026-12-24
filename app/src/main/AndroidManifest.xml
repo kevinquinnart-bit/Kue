@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Putting a newer KueHome on. The phone asks first. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- The lights: found and talked to over Bluetooth. Android 12 on asks once for "Nearby devices"; KueHome never
+         uses Bluetooth to work out where the phone is. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Android 11 and older: the old Bluetooth permissions, and location, which those versions need to find
+         Bluetooth things nearby. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+
+    <!-- Timers and daily on and off times: Android wakes KueHome at the time to send the light its command. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Daily times set again after the phone restarts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- The "KueHome is on" notice after an update. The phone asks first (Android 13 on). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <queries>
+        <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
+        <package android:name="art.kquinn.kuetv" />
+        <package android:name="art.kquinn.kuediary" />
+        <package android:name="art.kquinn.kuesounds" />
+        <package android:name="art.kquinn.kuevault" />
+        <package android:name="art.kquinn.kuephotos" />
+        <package android:name="art.kquinn.kuephone" />
+        <package android:name="art.kquinn.kuecar" />
+        <package android:name="art.kquinn.kuebooks" />
+        <package android:name="art.kquinn.kuemoney" />
+        <package android:name="art.kquinn.kuehealth" />
+        <package android:name="art.kquinn.kuetools" />
+        <package android:name="art.kquinn.kuego" />
+    </queries>
+
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@drawable/kue_icon"
+        android:roundIcon="@drawable/kue_icon"
+        android:label="@string/app_name"
+        android:theme="@style/KueTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- A timer or a daily time has come: the light is sent its command. -->
+        <receiver android:name=".TimeReceiver" android:exported="false" />
+        <!-- After a restart, or a change of time: the daily times are set again. -->
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Hears back from the phone's installer when a newer KueHome is put on. -->
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- Android saying the update is on: a notice offers to open the app again. -->
+        <receiver android:name=".UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Hands a downloaded newer KueHome to the installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
+        </provider>
+        <!-- This app's panels for KuePhone's home screen; only the Kue apps are answered (KuePanelProvider). -->
+        <provider
+            android:name=".KuePanelProvider"
+            android:authorities="${applicationId}.panel"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+    </application>
+</manifest>
