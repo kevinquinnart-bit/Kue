@@ -13,6 +13,7 @@ final class Checks: XCTestCase {
         var wait: Double?
         var see: String?
         var gone: String?
+        var again: Bool?
         var back: Bool?
         var home: Bool?
         var link: String?
@@ -212,6 +213,11 @@ final class Checks: XCTestCase {
             usleep(900_000)
         }
         if s.back == true { goBack() }
+        if s.again == true {
+            app.terminate()
+            app.launch()
+            sleep(4)
+        }
         if let most = s.explore { explore(most, i) }
         if s.home == true {
             XCUIDevice.shared.press(.home)
@@ -227,7 +233,7 @@ final class Checks: XCTestCase {
         if let n = s.wait { usleep(UInt32(n * 1_000_000)) }
         allow()
         if let name = s.see, find(name) == nil { missing(name) }
-        if let name = s.gone, find(name, 1) != nil {
+        if let name = s.gone, page().contains(where: { $0.label.contains(name) }) {
             keep("still-\(i)")
             XCTFail("step \(i): \"\(name)\" is still on the page")
         }

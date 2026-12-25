@@ -114,6 +114,7 @@ final class PageController: UIViewController, UIGestureRecognizerDelegate {
         swipe.edges = .left
         swipe.delegate = self
         window.addGestureRecognizer(swipe)
+        Self.note("listening on \(kind)")
     }
 
     override var childForStatusBarStyle: UIViewController? { nil }
@@ -130,10 +131,24 @@ final class PageController: UIViewController, UIGestureRecognizerDelegate {
         traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent
     }
 
-    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool { Kue.shared.canGoBack() }
+    /// Said in the phone's log while the app is being checked.
+    private static func note(_ what: String) {
+        if UserDefaults.standard.bool(forKey: "kueChecks") { NSLog("KueBack: %@", what) }
+    }
+
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        Self.note("may begin: \(Kue.shared.canGoBack())")
+        return Kue.shared.canGoBack()
+    }
+
+    /// The page below has an edge swipe of its own, which waits for this one.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        other is UIScreenEdgePanGestureRecognizer
+    }
 
     @objc private func swiped(_ gesture: UIScreenEdgePanGestureRecognizer) {
         guard gesture.state == .ended else { return }
+        Self.note("swiped \(gesture.translation(in: gesture.view).x)")
         if gesture.translation(in: gesture.view).x > 60 || gesture.velocity(in: gesture.view).x > 400 { _ = Kue.shared.swipedBack() }
     }
 }
