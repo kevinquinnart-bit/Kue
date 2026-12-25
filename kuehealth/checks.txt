@@ -1,3 +1,4 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (468.405 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:117: error: -[Checks.Checks testPages] : Failed to get matching snapshot: No matches found for Element at index 6 from input {(
+Test Case '-[Checks.Checks testPages]' failed (180.278 seconds).
+** TEST EXECUTE FAILED **
