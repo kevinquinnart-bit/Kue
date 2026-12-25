@@ -409,6 +409,14 @@ class CopyOnWriteArrayList<T>(from: Collection<T> = emptyList()) : AbstractMutab
             old
         }
 
+    // The base class would take a thing out by way of the iterator below, which comes back here.
+    override fun remove(element: T): Boolean =
+        synchronized(this) {
+            val at = held.indexOf(element)
+            if (at >= 0) held = held.toMutableList().also { it.removeAt(at) }
+            at >= 0
+        }
+
     override fun iterator(): MutableIterator<T> {
         val now = held.iterator()
         return object : MutableIterator<T> {
