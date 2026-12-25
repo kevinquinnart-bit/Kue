@@ -158,14 +158,23 @@ jobs:
       - name: Through the pages
         if: needs.which.outputs.pages == 'true'
         run: |
+          # What the app is doing every few seconds, to see afterwards where one that stopped answering was stuck.
+          (while sleep 8; do
+             p=$(pgrep -f "$NAME.app/$NAME" | head -1)
+             [ -n "$p" ] && sample "$p" 1 -file "stuck-$(date +%H%M%S).txt" > /dev/null 2>&1
+           done) &
+          WATCH=$!
           xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -destination "id=$UDID" \
             -derivedDataPath build -resultBundlePath checks.xcresult CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- test-without-building > checks.log 2>&1 || true
+          kill $WATCH || true
           grep -E "error:|Test Case|TEST EXECUTE" checks.log | tail -40 | tee "report/$APP/checks.txt" || true
           # What the phone itself wrote while the pages were gone through, and the whole of a check that never got going.
           xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate "process == '$NAME' OR (process == 'tccd' AND eventMessage CONTAINS 'art.kquinn')" \
             2>/dev/null | grep -vE "canOpenURL|CFNetwork|boringssl" > phone.log || true
           echo "--- the phone's log"; grep -iE "error|denied|deny|fault|entitle|kTCC|usage" phone.log | cut -c1-260 | awk '!s[substr($0,40)]++' | tail -50 || true
-          grep -q "Test Case.*passed" "report/$APP/checks.txt" || { echo "--- the check"; grep -v "^$" checks.log | cut -c1-400 | tail -70; }
+          grep -q "Test Case.*passed" "report/$APP/checks.txt" || {
+            echo "--- the check"; grep -v "^$" checks.log | cut -c1-400 | tail -70
+            for f in $(ls stuck-*.txt | tail -4); do echo "--- $f"; sed -n '/Call graph/,/^    [0-9]* Thread_[0-9]*: /p' "$f" | sed -E 's/^[ +!:|]+//' | cut -c1-170 | head -220; done; }
           xcrun xcresulttool export attachments --path checks.xcresult --output-path shots > /dev/null 2>&1 || true
           python3 - <<'E'
           import json, os, re, shutil

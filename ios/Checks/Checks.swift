@@ -68,14 +68,31 @@ final class Checks: XCTestCase {
         return f.width > 1 && f.height > 1 && app.frame.contains(CGPoint(x: f.midX, y: f.midY)) && e.isHittable
     }
 
+    /// Everything on the page at one moment, topmost last. Nothing when the page is too busy to say: that is no fault yet.
+    private func page() -> [XCUIElementSnapshot] {
+        guard let top = try? app.snapshot() else { return [] }
+        var all: [XCUIElementSnapshot] = []
+        func add(_ one: XCUIElementSnapshot) {
+            if one.elementType == .keyboard { return }
+            all.append(one)
+            one.children.forEach(add)
+        }
+        add(top)
+        return all
+    }
+
     private func find(_ name: String, _ wait: Double = 6) -> XCUIElement? {
         let exact = NSPredicate(format: "label == %@ OR identifier == %@ OR value == %@", name, name, name)
         let near = NSPredicate(format: "label CONTAINS %@", name)
         let end = Date().addingTimeInterval(wait)
         repeat {
-            for want in [exact, near] {
-                let all = app.descendants(matching: .any).matching(want).allElementsBoundByIndex
-                if let one = all.last(where: { there($0) }) { return one }
+            let now = page()
+            let same = now.contains { $0.label == name || $0.identifier == name || $0.value as? String == name }
+            if same || now.contains(where: { $0.label.contains(name) }) {
+                for want in [exact, near] {
+                    let all = app.descendants(matching: .any).matching(want).allElementsBoundByIndex
+                    if let one = all.last(where: { there($0) }) { return one }
+                }
             }
             usleep(300_000)
         } while Date() < end
@@ -98,10 +115,8 @@ final class Checks: XCTestCase {
         a.name = name
         a.lifetime = .keepAlways
         add(a)
-        let words = app.debugDescription.components(separatedBy: "\n").compactMap { line -> String? in
-            guard let at = line.range(of: "label: '") else { return nil }
-            return (line.contains("Button") ? "* " : "  ") + line[at.upperBound...].prefix(120)
-        }
+        let words = page().filter { !$0.label.isEmpty }
+            .map { ($0.elementType == .button ? "* " : "  ") + String($0.label.prefix(120)) }
         let b = XCTAttachment(string: words.joined(separator: "\n"))
         b.name = name
         b.lifetime = .keepAlways
@@ -110,13 +125,13 @@ final class Checks: XCTestCase {
 
     /// The page's buttons, without the keyboard's own.
     private func offered() -> [String] {
-        let known = app.keyboards.buttons.allElementsBoundByIndex.map { $0.label }
-        let keys = Set(known + ["Emoji", "Dictate", "Continue", "About this map"])
         var names: [String] = []
-        for b in app.buttons.allElementsBoundByIndex {
-            let name = b.label
-            if name.isEmpty || names.contains(name) || keys.contains(name) || !there(b) { continue }
-            names.append(name)
+        let screen = app.frame
+        for one in page() where one.elementType == .button {
+            let f = one.frame
+            let seen = f.width > 1 && f.height > 1 && screen.contains(CGPoint(x: f.midX, y: f.midY))
+            let known = ["", "Emoji", "Dictate", "Continue", "About this map"].contains(one.label)
+            if seen && !known && !names.contains(one.label) { names.append(one.label) }
         }
         return names
     }
