@@ -1,6 +1,7 @@
 // v2026.12.25
 package okhttp3
 
+import android.util.Log
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -21,6 +22,8 @@ import java.util.concurrent.TimeUnit
 import kue.base.Base64Text
 import kue.base.Charsets
 import kue.base.inputStream
+import kue.base.nowMillis
+
 import kue.base.percent
 import kue.base.toBytes
 import kue.base.toNSData
@@ -52,6 +55,7 @@ import platform.Foundation.NSURLSessionDataTask
 import platform.Foundation.NSURLSessionResponseAllow
 import platform.Foundation.NSURLSessionResponseDisposition
 import platform.Foundation.NSURLSessionTask
+import platform.Foundation.NSUserDefaults
 import platform.Foundation.setHTTPBody
 import platform.Foundation.setHTTPMethod
 import platform.Foundation.setValue
@@ -732,8 +736,16 @@ class OkHttpClient internal constructor(private val b: Builder) : Call.Factory {
             val flow = Flow(t, b.follow)
             ears.hear(t, flow)
             task = t
+            val since = nowMillis()
             t.resume()
-            val said = flow.head()
+            val said =
+                try {
+                    flow.head()
+                } catch (e: IOException) {
+                    watched("${request.url.host}: $e after ${nowMillis() - since} ms")
+                    throw e
+                }
+            if (nowMillis() - since > SLOW) watched("${request.url.host}: answered after ${nowMillis() - since} ms")
             val names = said.allHeaderFields.entries.map { it.key.toString() to it.value.toString() }
             val headers = Headers(names)
             val kind = headers["Content-Type"]?.let { with(MediaType.Companion) { it.toMediaTypeOrNull() } }
@@ -908,6 +920,13 @@ private class Flow(private val task: NSURLSessionTask, val follow: Boolean) : In
     companion object {
         const val MOST = 8 * 1024 * 1024
     }
+}
+
+private const val SLOW = 5_000L
+
+/** Said in the phone's log while the app is being checked, and at no other time. */
+private fun watched(what: String) {
+    if (NSUserDefaults.standardUserDefaults.boolForKey("kueChecks")) Log.i("KueNet", what)
 }
 
 private val ears = Ears()
