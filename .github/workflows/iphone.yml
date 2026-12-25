@@ -169,12 +169,12 @@ jobs:
              [ -n "$p" ] && sample "$p" 1 -file "stuck-$(date +%H%M%S).txt" > /dev/null 2>&1
            done) &
           WATCH=$!
-          # Again when the phone was too slow for the check to begin at all.
+          # Again when the simulated phone was too slow for the check to begin, or stopped answering it.
           for turn in 1 2 3; do
             rm -rf checks.xcresult
             xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -destination "id=$UDID" \
               -derivedDataPath build -resultBundlePath checks.xcresult CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- test-without-building > checks.log 2>&1 || true
-            grep -q "Test Case" checks.log && break
+            grep -q "Test Case" checks.log && ! grep -qE "Timed out while|busy for [0-9.]+s" checks.log && break
           done
           kill $WATCH || true
           grep -E "error:|Test Case|TEST EXECUTE" checks.log | tail -40 | tee "report/$APP/checks.txt" || true
