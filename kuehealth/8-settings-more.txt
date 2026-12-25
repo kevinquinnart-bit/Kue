@@ -1,70 +1,32 @@
   KueHealth
-  Health Access
-  Health
-  “KueHealth” would like to access and update your Health data.
-
-  Turn Off All
-  Allow “KueHealth” to read
-  Active Energy
-  Flame
-  Active Energy
-  Active Energy
-  Blood Glucose
-  waveform.path.ecg.rectangle
-  Blood Glucose
-  Blood Glucose
-  Blood Oxygen
-  lungs.fill
-  Blood Oxygen
-  Blood Oxygen
-  Cardio Fitness
-  love
-  Cardio Fitness
-  Cardio Fitness
-  Heart Rate
-  love
-  Heart Rate
-  Heart Rate
-  Heart Rate Variability
-  love
-  Heart Rate Variability
-  Heart Rate Variability
-  Resting Heart Rate
-  love
-  Resting Heart Rate
-  Resting Heart Rate
-  Sleep
-  bedtime
-  Sleep
-  Sleep
+  Settings
+* Goals
+  Goals
+* Steps
   Steps
-  Flame
-  Steps
-  Steps
-  Walking + Running Distance
-  Flame
-  Walking + Running Distance
-  Walking + Running Distance
-  Water
-  apple.slice
-  Water
-  Water
-  Weight
-  figure
-  Weight
-  Weight
-  Workouts
-  Flame
-  Workouts
-  Workouts
-  App Explanation: To show your steps, sleep, heart rate and other readings.
-  Vertical scroll bar, 3 pages
-  Horizontal scroll bar, 1 page
-  App Explanation: To show your steps, sleep, heart rate and other readings.
-  Health
-  “KueHealth” would like to access and update your Health data.
-
-* Allow
-  Allow
-* Don’t Allow
-  Don’t Allow
+* Units
+  Units
+* Women's health
+  Women's health
+* Apple Health
+  Apple Health
+* Past readings
+  Past readings
+* Look and feel, Text size 3 of 5
+  Look and feel
+  Text size 3 of 5
+* Notifications, Notices: off
+  Notifications
+  Notices: off
+* Backup and sync, Kept by the iPhone's own backup
+  Backup and sync
+  Kept by the iPhone's own backup
+* Privacy and storage, Kept on this phone
+  Privacy and storage
+  Kept on this phone
+* Your Kue apps, 0 of 12 on this phone
+  Your Kue apps
+  0 of 12 on this phone
+* Help and about, Version 1.0.0
+  Help and about
+  Version 1.0.0

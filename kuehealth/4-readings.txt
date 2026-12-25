@@ -1,70 +1,46 @@
   KueHealth
-  Health Access
-  Health
-  “KueHealth” would like to access and update your Health data.
-
-  Turn Off All
-  Allow “KueHealth” to read
-  Active Energy
-  Flame
-  Active Energy
-  Active Energy
-  Blood Glucose
-  waveform.path.ecg.rectangle
-  Blood Glucose
-  Blood Glucose
-  Blood Oxygen
-  lungs.fill
-  Blood Oxygen
-  Blood Oxygen
-  Cardio Fitness
-  love
-  Cardio Fitness
-  Cardio Fitness
-  Heart Rate
-  love
-  Heart Rate
-  Heart Rate
-  Heart Rate Variability
-  love
-  Heart Rate Variability
-  Heart Rate Variability
-  Resting Heart Rate
-  love
-  Resting Heart Rate
-  Resting Heart Rate
-  Sleep
-  bedtime
-  Sleep
-  Sleep
-  Steps
-  Steps
-  Steps
-  Flame
-  Walking + Running Distance
-  Walking + Running Distance
-  Walking + Running Distance
-  Flame
+* KueHealth
+  KueHealth
+* Settings
+  KueHealth can read more from your watch now.
+* Allow the new readings
+  Allow the new readings
+* Body age, Add your birthday to see it
+  Body age
+  Add your birthday to see it
+* Calories, No app shares this yet
+  Calories
+  No app shares this yet
+* Exercise, No app shares this yet
+  Exercise
+  No app shares this yet
+* Active hours, No app shares this yet
+  Active hours
+  No app shares this yet
+* Resting heart rate, No app shares this yet
+  Resting heart rate
+  No app shares this yet
+* Blood oxygen, Nothing yet · tap to add
+  Blood oxygen
+  Nothing yet · tap to add
+* Mood and stress, Nothing yet · tap to add
+  Mood and stress
+  Nothing yet · tap to add
+* Blood pressure, Nothing yet · tap to add
+  Blood pressure
+  Nothing yet · tap to add
+* Blood sugar, Nothing yet · tap to add
+  Blood sugar
+  Nothing yet · tap to add
+* Water, Nothing yet · tap to add
   Water
-  Water
-  Water
-  apple.slice
+  Nothing yet · tap to add
+* Weight
   Weight
-  Weight
-  Weight
-  figure
-  Workouts
-  Workouts
-  Workouts
-  Flame
-  App Explanation: To show your steps, sleep, heart rate and other readings.
-  Vertical scroll bar, 3 pages
-  Horizontal scroll bar, 1 page
-  Allow “KueHealth” to read
-  Health
-  “KueHealth” would like to access and update your Health data.
-
-* Allow
-  Allow
-* Don’t Allow
-  Don’t Allow
+  PLANS
+* Today
+  Today
+* Readings
+  Readings
+* Record
+  Record

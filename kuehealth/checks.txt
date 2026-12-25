@@ -1,6 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:185: error: -[Checks.Checks testPages] : failed - step 8: no "Readings" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:185: error: -[Checks.Checks testPages] : failed - step 16: no "Record" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:185: error: -[Checks.Checks testPages] : failed - step 19: no "Settings" on the page
-Test Case '-[Checks.Checks testPages]' failed (179.571 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (271.731 seconds).
+** TEST EXECUTE SUCCEEDED **
