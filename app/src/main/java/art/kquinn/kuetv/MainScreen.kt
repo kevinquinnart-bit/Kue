@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -1553,7 +1553,8 @@ internal fun MainScreen(
                                     drive.signedIn -> "Signed in"
                                     else -> "Not signed in"
                                 },
-                            SettingsPlan.VPN to remember(Vpn.changes, Vpn.level) { vpnLine(context) },
+                            SettingsPlan.VPN to
+                                remember(Vpn.changes, Vpn.level, PhoneLink.changes) { vpnLine(context) },
                             SettingsPlan.HELP to
                                 if (notWorking == 0) "Version " + BuildConfig.VERSION_NAME
                                 else "$notWorking not working",

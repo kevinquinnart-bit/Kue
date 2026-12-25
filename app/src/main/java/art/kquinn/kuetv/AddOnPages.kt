@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -397,7 +397,13 @@ internal fun Page(title: String, intro: String, status: Status?, rows: @Composab
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 16.dp),
         )
-        Text(intro, color = Soft, fontSize = Sizes.BODY, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
+        if (intro.isNotEmpty())
+            Text(
+                intro,
+                color = Soft,
+                fontSize = Sizes.BODY,
+                modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
+            )
         if (status != null) StatusBox(status)
         rows()
     }

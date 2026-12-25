@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -88,20 +88,15 @@ object TvRemote {
             }
             // A video lent by the phone (or found on the network) to play in KueTV's own player.
             path.startsWith("/video?") -> {
-                val q =
-                    path
-                        .substringAfter('?')
-                        .split('&')
-                        .mapNotNull { p ->
-                            p.split('=', limit = 2)
-                                .takeIf { it.size == 2 }
-                                ?.let {
-                                    it[0] to runCatching { URLDecoder.decode(it[1], "UTF-8") }.getOrDefault("")
-                                }
-                        }
-                        .toMap()
+                val q = query(path)
                 Report.note("TV remote", "asked to play a video by " + (client.inetAddress?.hostAddress ?: "?"))
                 send(client, "text/plain", video(q["u"].orEmpty(), q["n"].orEmpty()))
+            }
+            // The phone lending its connection to the Irish players here, or taking it back.
+            path.startsWith("/through?") -> {
+                val asker = client.inetAddress?.hostAddress.orEmpty()
+                val answer = app?.let { PhoneLink.asked(it, asker, query(path)) }
+                send(client, "text/plain", answer ?: "Open KueTV on the TV first")
             }
             path.startsWith("/sleep") -> {
                 Report.note("TV remote", "asked to sleep by " + (client.inetAddress?.hostAddress ?: "?"))
@@ -126,6 +121,18 @@ object TvRemote {
                 )
         }
     }
+
+    /** What follows the "?" in what was asked: each name and its value. */
+    private fun query(path: String): Map<String, String> =
+        path
+            .substringAfter('?')
+            .split('&')
+            .mapNotNull { p ->
+                p.split('=', limit = 2)
+                    .takeIf { it.size == 2 }
+                    ?.let { it[0] to runCatching { URLDecoder.decode(it[1], "UTF-8") }.getOrDefault("") }
+            }
+            .toMap()
 
     private fun page(inner: String) =
         "<!doctype html><html><head><meta charset=\"utf-8\">" +
@@ -205,14 +212,22 @@ object TvRemote {
         Handler(Looper.getMainLooper()).post {
             videoAsked = Playable(name.ifBlank { "Video from the phone" }, url)
         }
-        runCatching {
-            context.startActivity(
-                Intent(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-            )
-        }
+        showKueTv(context)
         return "Playing on the TV: " + name.ifBlank { "the video" }
     }
+
+    /** Brings KueTV to the front. False when the TV doesn't allow it. */
+    internal fun showKueTv(context: Context): Boolean =
+        synchronized(PhoneLink.turn) {
+            PhoneLink.raised(context) ||
+                runCatching {
+                    context.startActivity(
+                        Intent(context, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    )
+                }
+                    .isSuccess
+        }
 
     /** Whether [url] is a plain web address on a home network (192.168.…, 10.…, 172.16–31.…). */
     internal fun onThisWifi(url: String): Boolean {
@@ -229,13 +244,7 @@ object TvRemote {
         val w = words.trim().take(80)
         if (w.length < 2) return "Nothing to search for."
         Handler(Looper.getMainLooper()).post { VoiceSearch.ask(w) }
-        val shown = runCatching {
-            context.startActivity(
-                Intent(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-            )
-        }
-            .isSuccess
+        val shown = showKueTv(context)
         Report.note(
             "TV remote",
             "search for \"" +
@@ -286,12 +295,13 @@ object TvRemote {
         context.applicationContext.getSharedPreferences("tv-remote", Context.MODE_PRIVATE)
 
     /**
-     * From the phone: the TV with KueTV on this Wi-Fi (the one found last time first), or null. Off the screen's
-     * thread.
+     * From the phone: the TV with KueTV on this Wi-Fi (the one found last time first), or null. Without [search], only
+     * where it was last time. Off the screen's thread.
      */
-    internal fun findTv(context: Context, mine: String): String? {
+    internal fun findTv(context: Context, mine: String, search: Boolean = true): String? {
         val known = prefs(context).getString("tv", "").orEmpty()
         if (known.isNotEmpty() && Neighbours.ask(known, PORT, "/hello", 1_500)?.second == HELLO) return known
+        if (!search) return null
         val tv = Neighbours.find(mine, PORT, HELLO).firstOrNull { it != mine } ?: return null
         prefs(context).edit().putString("tv", tv).apply()
         return tv

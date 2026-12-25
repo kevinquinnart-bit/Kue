@@ -1,4 +1,4 @@
-// v2026.12.24.2
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -133,6 +133,8 @@ class MainActivity : ComponentActivity() {
         TvRemote.inFront = false
         super.onPause()
         HomeGuard.inFront = false
+        // Left for a player, perhaps: whether the phone is still there is looked at now.
+        if (isTv(this)) PhoneLink.knock()
     }
 
     override fun onResume() {
@@ -188,6 +190,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Screen.opened = true
         Screen.visible = true
         // Any other app's sound (the aerial, a channel's app) stops now KueTV is back.
         SoundFocus.take(this)
@@ -441,6 +444,7 @@ internal fun App() {
             delay(if (soon) 30_000L else 10 * 60_000L)
         }
     }
+    PhoneLinkQuestion()
     // A video the phone sent to play here.
     LaunchedEffect(TvRemote.videoAsked) {
         val v = TvRemote.videoAsked ?: return@LaunchedEffect

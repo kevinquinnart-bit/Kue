@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -17,14 +17,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -51,11 +55,53 @@ private const val JANTIT_IRELAND = "https://www.vpnjantit.com/download-openvpn.p
 /** The VPN in a few words, for the Settings list. */
 internal fun vpnLine(context: Context): String =
     when {
+        PhoneLink.isOn(context) -> "Phone's connection: on"
         Vpn.details(context).isEmpty -> "Not set up"
         Vpn.isOn -> "On"
         Vpn.isTrying -> "Connecting…"
         else -> "Off"
     } + if (Vpn.connectOnOpen(context)) " · connects when KueTV opens" else ""
+
+/** The phone's connection, for the Irish players on the TV: the same switch on the phone and on the TV. */
+@Composable
+private fun PhoneLinkRow(modifier: Modifier) {
+    val context = LocalContext.current
+    val on = remember(PhoneLink.changes) { PhoneLink.isOn(context) }
+    val players = remember {
+        TvAppList.all.filter { it.country == TvAppList.IRELAND }.joinToString(", ") { it.title }
+    }
+    // Looked at again as the page opens, so it says how things are now.
+    LaunchedEffect(Unit) { PhoneLink.knock() }
+    FocusRow(
+        PhoneLink.NAME,
+        { PhoneLink.turn(context, !on) },
+        modifier,
+        look = Look.OTHER,
+        switch = on,
+        below = if (on) PhoneLink.stands.ifEmpty { "Looking…" } else players,
+    )
+}
+
+/** Whether [context]'s own screen is the one in front: KueTV can have a second one open behind it. */
+private fun inFront(context: Context): Boolean =
+    (context as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: TvRemote.inFront
+
+/** The phone lending the TV its connection: the TV asks, once, whether KueTV may run a VPN. */
+@Composable
+internal fun PhoneLinkQuestion() {
+    val context = LocalContext.current
+    val question =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            PhoneLink.answered(context, it.resultCode == Activity.RESULT_OK)
+        }
+    LaunchedEffect(PhoneLink.asking) {
+        if (!PhoneLink.asking) return@LaunchedEffect
+        // With this screen in front, never before: KueTV opened after its question closes it unanswered.
+        snapshotFlow { Resumes.count }.first { inFront(context) }
+        PhoneLink.ask(context) { question.launch(it) }
+    }
+    LaunchedEffect(Unit) { PhoneLink.resume(context, ask = true) }
+}
 
 /** How the VPN is, in plain words, and whether that is good, under way, or a problem. */
 private fun vpnStatus(level: de.blinkt.openvpn.core.ConnectionStatus): Status =
@@ -88,9 +134,10 @@ private fun vpnStatus(level: de.blinkt.openvpn.core.ConnectionStatus): Status =
     }
 
 /**
- * Settings › VPN. With no details yet: where to get them, and the boxes for them (easiest from the phone). With
- * details: Connect or Disconnect, where the device appears to be, connecting on opening, and changing or removing the
- * details. The box at the top always says how the VPN is.
+ * Settings › VPN. First the phone's connection for the TV, then the device's own VPN. With no details for that yet:
+ * where to get them, and the boxes for them (easiest from the phone). With details: Connect or Disconnect, where the
+ * device appears to be, connecting on opening, and changing or removing the details. The box above them always says how
+ * the VPN is.
  */
 @Composable
 internal fun VpnScreen(onDone: () -> Unit) {
@@ -221,26 +268,32 @@ internal fun VpnScreen(onDone: () -> Unit) {
         phoneAddress = server?.start()
         onDispose { server?.stop() }
     }
+    // The remote starts at the top of the page, and goes to the next thing to do once details are added or changed.
     val first = remember { FocusRequester() }
+    val next = remember { FocusRequester() }
+    var opened by remember { mutableStateOf(false) }
     LaunchedEffect(adding) {
         withFrameNanos {}
         withFrameNanos {}
-        if (!phone) runCatching { first.requestFocus() }
+        if (!phone) runCatching { (if (opened) next else first).requestFocus() }
+        opened = true
     }
     val device = if (phone) "phone" else "TV"
     if (adding) {
-        Page(
-            "VPN",
-            "Add the OpenVPN file from your VPN company, and the username and password that go with it. While the VPN is on it covers the whole $device.",
+        Page("VPN", "", null) {
+            PhoneLinkRow(Modifier.focusRequester(first))
+            Heading("VPN on this $device")
+            Note(
+                "Add the OpenVPN file from your VPN company, and the username and password that go with it. While the VPN is on it covers the whole $device."
+            )
             // KueTV's answer shows by the buttons instead, where it is seen.
-            if (said != null || details.isEmpty) null else vpnStatus(Vpn.level),
-        ) {
+            if (said == null && !details.isEmpty) StatusBox(vpnStatus(Vpn.level))
             phoneAddress?.let { address ->
                 InfoPanel(
                     "Easiest: on your phone, on the same Wi-Fi, open $address. Choose the file there and type the username and password."
                 )
             }
-            Field("VPN username", user, modifier = Modifier.focusRequester(first)) { user = it }
+            Field("VPN username", user, modifier = Modifier.focusRequester(next)) { user = it }
             Field("VPN password", pass, secret = true) { pass = it }
             // One press: KueTV fetches the Dublin server's file itself and keeps it with the login above.
             FocusRow(
@@ -292,7 +345,11 @@ internal fun VpnScreen(onDone: () -> Unit) {
             }
         }
         val shown = remember(tick, Vpn.level, Vpn.step) { vpnStatus(Vpn.level) }
-        Page("VPN", "Server: $server. While the VPN is on it covers the whole $device.", said ?: shown) {
+        Page("VPN", "", null) {
+            PhoneLinkRow(Modifier.focusRequester(first))
+            Heading("VPN on this $device")
+            Note("Server: $server. While the VPN is on it covers the whole $device.")
+            StatusBox(said ?: shown)
             if (Vpn.isOn || Vpn.isTrying) {
                 FocusRow(
                     "Disconnect",
@@ -300,11 +357,11 @@ internal fun VpnScreen(onDone: () -> Unit) {
                         Vpn.stop(context)
                         said = null
                     },
-                    Modifier.focusRequester(first),
+                    Modifier.focusRequester(next),
                     look = Look.MAIN,
                 )
             } else {
-                FocusRow("Connect", connectOrAsk, Modifier.focusRequester(first), look = Look.MAIN)
+                FocusRow("Connect", connectOrAsk, Modifier.focusRequester(next), look = Look.MAIN)
             }
             FocusRow("Where the $device appears to be: " + (where ?: "press to check"), checkWhere, look = Look.OTHER)
             FocusRow(

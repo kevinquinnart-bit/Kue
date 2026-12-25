@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.app.Notification
@@ -45,11 +45,10 @@ object Notices {
             .build()
     }
 
-    /** Tells Android this service is doing something the user asked for, so it is left running. */
-    fun hold(service: Service, id: Int, text: String) {
+    /** Tells Android this service is doing something the user asked for, so it is left running. [kind]: what sort. */
+    fun hold(service: Service, id: Int, text: String, kind: Int = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) {
         val notice = build(service, text)
-        if (Build.VERSION.SDK_INT >= 29)
-            service.startForeground(id, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        if (Build.VERSION.SDK_INT >= 29) service.startForeground(id, notice, kind)
         else service.startForeground(id, notice)
     }
 }
@@ -88,6 +87,9 @@ class CopyService : Service() {
 /** Whether KueTV's screens are showing. Anything that plays stops when they are not. */
 object Screen {
     var visible by mutableStateOf(true)
+
+    /** Whether there has been one since KueTV started: an alarm can start KueTV with none. */
+    @Volatile var opened = false
 }
 
 /** The live channel last watched, in its lightest version, for the small TV shown while browsing. */

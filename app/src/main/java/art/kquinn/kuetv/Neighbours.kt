@@ -1,6 +1,7 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
+import android.net.Network
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.Callable
@@ -9,9 +10,20 @@ import java.util.concurrent.TimeUnit
 
 /** The other KueTVs on the home network: finding them, and asking them things. Nothing here leaves that network. */
 object Neighbours {
-    /** Asks [host] for [path]: its answer's number and words, or null when nothing answered. */
-    fun ask(host: String, port: Int, path: String, timeoutMs: Int): Pair<Int, String>? = runCatching {
+    /**
+     * Asks [host] for [path]: its answer's number and words, or null when nothing answered. With a VPN on here it is
+     * asked [over] the home network beside it; where the VPN forbids that, as usual, which works when the VPN leaves
+     * the home network alone.
+     */
+    fun ask(
+        host: String,
+        port: Int,
+        path: String,
+        timeoutMs: Int,
+        over: Network? = PhoneSetup.besideVpn(),
+    ): Pair<Int, String>? = runCatching {
         Socket().use { socket ->
+            if (over != null) runCatching { over.bindSocket(socket) }
             socket.connect(InetSocketAddress(host, port), timeoutMs)
             socket.soTimeout = 8_000
             socket.getOutputStream().apply {
@@ -29,12 +41,13 @@ object Neighbours {
     fun find(mine: String, port: Int, hello: String): List<String> {
         val prefix = mine.substringBeforeLast('.', "") + "."
         if (prefix == ".") return emptyList()
+        val over = PhoneSetup.besideVpn()
         val pool = Executors.newFixedThreadPool(48)
         try {
             val asks =
                 (1..254).map { n ->
                     val host = prefix + n
-                    pool.submit(Callable { if (ask(host, port, "/hello", 700)?.second == hello) host else null })
+                    pool.submit(Callable { if (ask(host, port, "/hello", 700, over)?.second == hello) host else null })
                 }
             return asks.mapNotNull { runCatching { it.get(20, TimeUnit.SECONDS) }.getOrNull() }
         } finally {

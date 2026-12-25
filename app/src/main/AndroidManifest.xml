@@ -8,6 +8,8 @@
     <!-- Copying recordings to Google Drive carries on after the screens are closed. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- The phone goes on lending the TV its connection with KueTV's screens closed. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Programmes set to record start on time, with the screens closed, and are set again after a restart. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
@@ -180,6 +182,13 @@
         <service android:name=".CopyService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".ShareService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".TimedService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".RelayService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <!-- The TV's side of the phone's connection: tells the Irish players to fetch through the phone. No filter:
+             Android's "always-on VPN" stays with KueTV's OpenVPN. -->
+        <service
+            android:name=".LinkVpn"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE" />
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <!-- Android's installer answering about an update KueTV handed it. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />

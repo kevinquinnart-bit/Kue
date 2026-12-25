@@ -189,10 +189,11 @@ class PlaceInRecordingTest {
                     (t shr 7).toByte(),
                     ((t shl 1).toInt() or 1).toByte(),
                 )
-            if (id == 0xc0) (body.size + 8).let {
-                head[4] = (it shr 8).toByte()
-                head[5] = it.toByte()
-            }
+            if (id == 0xc0)
+                (body.size + 8).let {
+                    head[4] = (it shr 8).toByte()
+                    head[5] = it.toByte()
+                }
             val whole = head + body
             var at = 0
             while (at < whole.size) at += packet(pid, at == 0, clock.takeIf { at == 0 }, whole, at)

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.app.AlarmManager
@@ -155,7 +155,7 @@ object Reminders {
 
     /** The notice for when KueTV is closed. Choosing it opens KueTV, where the reminder then pops up. */
     fun notify(context: Context, id: Int) {
-        if (Screen.visible) return
+        if (Screen.opened && Screen.visible) return
         val reminder = all(context).firstOrNull { it.id == id } ?: return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(

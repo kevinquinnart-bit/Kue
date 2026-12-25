@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.accessibilityservice.AccessibilityService
@@ -115,8 +115,10 @@ class HomeGuard : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         val cls = event.className?.toString().orEmpty()
         Log.i("KueHome", "front: $pkg / $cls (KueTV in front: $inFront)")
-        if (pkg != "com.android.systemui" && pkg != "android")
+        if (pkg != "com.android.systemui" && pkg != "android") {
             lastFront = pkg + (if (cls.isNotEmpty()) " / " + cls.substringAfterLast('.') else "")
+            PhoneLink.inFront(pkg)
+        }
         when {
             pkg == AMAZON_HOME -> {
                 onAmazonHome = cls == AMAZON_HOME_SCREEN
@@ -280,6 +282,7 @@ class HomeGuard : AccessibilityService() {
                     override fun onReceive(context: Context, intent: Intent) {
                         if (intent.action != Intent.ACTION_SCREEN_ON) return
                         screenOnAt = SystemClock.uptimeMillis()
+                        PhoneLink.knock()
                         val watcher = running != null
                         val overApps = runCatching {
                             Settings.canDrawOverlays(context)
@@ -322,9 +325,24 @@ class HomeGuard : AccessibilityService() {
                 Report.note("Home", "KueTV in front " + since / 100 / 10.0 + " s after the TV came on")
                 return
             }
+            if (!PhoneLink.raised(context)) openNow(context, since)
+            val next = listOf(1_000L, 3_000L, 6_000L).firstOrNull { it > since }
+            if (next == null) {
+                wakeMain.postDelayed(
+                    { if (!inFront) Report.note("Home", "KueTV still not in front 7 s after the TV came on") },
+                    1_000,
+                )
+                return
+            }
+            wakeMain.postAtTime({ step(context) }, waking + next)
+        }
+
+        /**
+         * Started straight away, not through an alarm: on a TCL an alarm's start doesn't come after the TV wakes.
+         * Android lets this through with the watcher running or with leave to open over other apps.
+         */
+        private fun openNow(context: Context, since: Long) {
             running?.showCover()
-            // Started straight away, not through an alarm: on a TCL an alarm's start doesn't come after the TV wakes.
-            // Android lets this through with the watcher running or with leave to open over other apps.
             val direct = runCatching {
                 context.startActivity(
                     Intent(Intent.ACTION_MAIN)
@@ -340,15 +358,6 @@ class HomeGuard : AccessibilityService() {
                         (direct.exceptionOrNull()?.let { "refused (" + it.javaClass.simpleName + ")" } ?: "asked"),
                 )
             if (direct.isFailure) openKueTv(context)
-            val next = listOf(1_000L, 3_000L, 6_000L).firstOrNull { it > since }
-            if (next == null) {
-                wakeMain.postDelayed(
-                    { if (!inFront) Report.note("Home", "KueTV still not in front 7 s after the TV came on") },
-                    1_000,
-                )
-                return
-            }
-            wakeMain.postAtTime({ step(context) }, waking + next)
         }
 
         const val AMAZON_HOME = "com.amazon.tv.launcher"

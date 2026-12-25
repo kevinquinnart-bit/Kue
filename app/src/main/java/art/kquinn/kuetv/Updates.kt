@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.app.NotificationChannel
@@ -627,7 +627,7 @@ object Reopen {
         // button brings it.
         for (wait in listOf(2_000L, 4_000L, 7_000L, 11_000L, 16_000L, 22_000L)) main.postDelayed(
             {
-                if (!HomeGuard.inFront) {
+                if (!HomeGuard.inFront && !PhoneLink.raised(context)) {
                     Report.note(
                         "Updates",
                         "KueTV covered after opening (" +

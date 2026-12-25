@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -37,7 +37,14 @@ object TvAppList {
         val playId: String? = null,
         /** Only made for TVs: never listed on a phone. */
         val tvOnly: Boolean = false,
-    )
+    ) {
+        /** Whether the app [pkg], called [name] on this device, is this one. */
+        fun isApp(pkg: String, name: String): Boolean {
+            val n = name.trim().lowercase()
+            val p = pkg.lowercase()
+            return names.any { n.contains(it) } || exactNames.any { n == it } || packages.any { p.contains(it) }
+        }
+    }
 
     const val UK = "UK"
     const val IRELAND = "Ireland"
@@ -380,15 +387,7 @@ object TvAppList {
      * package to its name as the TV shows it.
      */
     fun match(onTv: Map<String, String>): List<String?> = all.map { app ->
-        onTv.entries
-            .firstOrNull { (pkg, name) ->
-                val n = name.trim().lowercase()
-                val p = pkg.lowercase()
-                app.names.any { n.contains(it) } ||
-                    app.exactNames.any { n == it } ||
-                    app.packages.any { p.contains(it) }
-            }
-            ?.key
+        onTv.entries.firstOrNull { (pkg, name) -> app.isApp(pkg, name) }?.key
     }
 }
 
@@ -396,8 +395,8 @@ object TvAppList {
 object TvAppsOnDevice {
     class Found(val packageName: String, val icon: Bitmap?)
 
-    /** For each of [TvAppList.all], in order, what is on this TV, or null. */
-    fun find(context: Context): List<Found?> {
+    /** Every app on this TV that can be opened: its package, and its name as the TV shows it. */
+    fun onTv(context: Context): Map<String, String> {
         val pm = context.packageManager
         val onTv = LinkedHashMap<String, String>()
         for (category in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
@@ -411,8 +410,12 @@ object TvAppsOnDevice {
                 onTv[pkg] = runCatching { info.loadLabel(pm).toString() }.getOrDefault("")
             }
         }
-        return TvAppList.match(onTv).map { pkg -> pkg?.let { Found(it, iconOf(context, it)) } }
+        return onTv
     }
+
+    /** For each of [TvAppList.all], in order, what is on this TV, or null. */
+    fun find(context: Context): List<Found?> =
+        TvAppList.match(onTv(context)).map { pkg -> pkg?.let { Found(it, iconOf(context, it)) } }
 
     private fun iconOf(context: Context, pkg: String): Bitmap? = runCatching {
         val drawable = context.packageManager.getApplicationIcon(pkg)

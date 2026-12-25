@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.content.ComponentName
@@ -24,10 +24,12 @@ import de.blinkt.openvpn.core.VPNLaunchHelper
 import de.blinkt.openvpn.core.VpnStatus
 import java.io.IOException
 import java.io.StringReader
+import java.net.Proxy
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 import okhttp3.CacheControl
+import okhttp3.ConnectionPool
 import okhttp3.Request
 
 /**
@@ -362,6 +364,8 @@ object Vpn {
                         this@Vpn.level = now
                         step = state.orEmpty()
                         detail = logmessage.orEmpty()
+                        // The phone's connection makes way for this VPN, and comes back after it.
+                        PhoneLink.knock()
                     }
                 }
 
@@ -372,26 +376,37 @@ object Vpn {
 
     /** Where the internet sees this device: its address, town and country. */
     class Where(val ip: String, val city: String, val country: String) {
-        override fun toString() =
-            listOf(
-                    city,
-                    if (country.isBlank()) ""
-                    else
-                        runCatching {
-                                Locale.Builder().setRegion(country).build().getDisplayCountry(Locale.UK)
-                            }
-                            .getOrDefault(country),
-                )
-                .filter { it.isNotBlank() }
-                .joinToString(", ")
-                .ifEmpty { "Unknown place" } + " · " + ip
+        /** "Dublin, Ireland". */
+        val place: String
+            get() =
+                listOf(
+                        city,
+                        if (country.isBlank()) ""
+                        else
+                            runCatching {
+                                    Locale.Builder().setRegion(country).build().getDisplayCountry(Locale.UK)
+                                }
+                                .getOrDefault(country),
+                    )
+                    .filter { it.isNotBlank() }
+                    .joinToString(", ")
+
+        override fun toString() = place.ifEmpty { "Unknown place" } + " · " + ip
     }
 
     /**
-     * Asks a lookup site where this device appears to be. Call off the main thread. Throws when it can't be reached.
+     * Asks a lookup site where this device appears to be, or where it would through [proxy]. Call off the main thread.
+     * Throws when it can't be reached.
      */
-    fun where(): Where {
-        val http = Provider.http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+    fun where(proxy: Proxy? = null): Where {
+        val http =
+            Provider.http
+                .newBuilder()
+                .callTimeout(15, TimeUnit.SECONDS)
+                // A connection of its own: one kept from before a VPN came on would give the old place.
+                .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+                .proxy(proxy)
+                .build()
         val request =
             Request.Builder()
                 .url("https://ipinfo.io/json")

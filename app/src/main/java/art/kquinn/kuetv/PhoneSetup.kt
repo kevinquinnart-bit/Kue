@@ -1,8 +1,9 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -279,23 +280,44 @@ w.appendChild(b);});})();</script>"""
          * reached by the phone or the other device.
          */
         private fun activeAddress(): String? = runCatching {
-            val manager = app?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
-            val home =
-                (listOfNotNull(manager.activeNetwork) + @Suppress("DEPRECATION") manager.allNetworks)
-                    .distinct()
-                    .filter { n ->
-                        manager.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == false
-                    }
-            home.firstNotNullOfOrNull { n ->
-                manager
-                    .getLinkProperties(n)
-                    ?.linkAddresses
-                    ?.map { it.address }
-                    ?.firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
-                    ?.hostAddress
-            }
+            val manager = app?.getSystemService(ConnectivityManager::class.java) ?: return null
+            beside(manager).firstNotNullOfOrNull { addressOn(manager, it) }
         }
             .getOrNull()
+
+        /**
+         * The home network itself (its Wi-Fi, or its cable) while a VPN is on here, to ask the other device over: the
+         * VPN can take in what is meant for home. Null with no VPN on, or with only the Irish players in it.
+         */
+        internal fun besideVpn(): Network? = runCatching {
+            if (PhoneLink.playersOnly) return null
+            val manager = app?.getSystemService(ConnectivityManager::class.java) ?: return null
+            @Suppress("DEPRECATION") val all = manager.allNetworks
+            if (all.none { manager.has(it, NetworkCapabilities.TRANSPORT_VPN) }) return null
+            beside(manager).firstOrNull { addressOn(manager, it) != null }
+        }
+            .getOrNull()
+
+        /** Every connection here but a VPN, the one in use first. */
+        private fun beside(manager: ConnectivityManager): List<Network> =
+            (listOfNotNull(manager.activeNetwork) + @Suppress("DEPRECATION") manager.allNetworks)
+                .distinct()
+                .filter { manager.getNetworkCapabilities(it) != null }
+                .filterNot { manager.has(it, NetworkCapabilities.TRANSPORT_VPN) }
+                // A phone can keep its mobile connection up beside its Wi-Fi: that one is never the home network.
+                .sortedBy { manager.has(it, NetworkCapabilities.TRANSPORT_CELLULAR) }
+
+        private fun ConnectivityManager.has(network: Network, transport: Int): Boolean =
+            getNetworkCapabilities(network)?.hasTransport(transport) == true
+
+        /** This device's address on [network], where that is a home network. */
+        private fun addressOn(manager: ConnectivityManager, network: Network): String? =
+            manager
+                .getLinkProperties(network)
+                ?.linkAddresses
+                ?.map { it.address }
+                ?.firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
+                ?.hostAddress
 
         private fun anyAddress(): String? = runCatching {
             NetworkInterface.getNetworkInterfaces()

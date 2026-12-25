@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import androidx.compose.ui.input.key.Key
@@ -57,9 +57,12 @@ class VpnPageTest {
         rule.setContent { VpnForChecks() }
         rule.waitForIdle()
         assertTrue(
-            "with nothing added, the remote starts on the username · remote on " + where(),
-            remoteOn("VPN username"),
+            "the remote starts on the phone's connection, at the top · remote on " + where(),
+            remoteOn(PhoneLink.NAME),
         )
+        assertTrue("…which says who it is for", shows("RTÉ Player, Virgin Media Play, TG4 Player"))
+        press(Key.DirectionDown)
+        assertTrue("▼ goes to the TV's own VPN · remote on " + where(), remoteOn("VPN username"))
         press(Key.DirectionDown)
         press(Key.DirectionDown)
         assertTrue(

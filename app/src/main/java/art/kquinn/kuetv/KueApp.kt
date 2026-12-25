@@ -1,4 +1,4 @@
-// v2026.12.24.2
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.app.ActivityManager
@@ -42,6 +42,7 @@ class KueApp : ICSOpenVPNApplication() {
             // Only KueTV's own process (the VPN runs in a second one, which starts this too).
             val main = Build.VERSION.SDK_INT < 28 || Application.getProcessName() == packageName
             if (main) Reopen.onStart(this)
+            if (main) PhoneSetup.app = this
             // Why KueTV last closed, when Android closed it (a crash in the phone or TV's own parts leaves no error of
             // KueTV's to write): said once in the Report.
             if (main) LastExit.note(this)
@@ -49,6 +50,8 @@ class KueApp : ICSOpenVPNApplication() {
             if (main && isTv(this)) TvRemote.start(this)
             // On the TV: KueTV opens when the TV comes on, heard here so it is heard even while the watcher is off.
             if (main && isTv(this)) HomeGuard.listenForScreen(this)
+            // On the TV: the Irish players go on through the phone, when that is on.
+            if (main && isTv(this)) Thread { runCatching { PhoneLink.resume(this) } }.start()
         }
         KueDns.load(this)
         // Posters and photos in memory: a set amount for this device's size, whatever Android would let KueTV have.
@@ -173,9 +176,12 @@ object LastExit {
                 Report.note("App", "$part last closed at $at by Android: " + why(last.reason) + " ($extra)")
                 if (full) Report.note("App", "KueTV had run out of the memory it is allowed")
                 if (record != null)
-                    names(record).take(10).ifEmpty { null }?.let {
-                        Report.note("App", "where: " + it.joinToString(" < "))
-                    }
+                    names(record)
+                        .take(10)
+                        .ifEmpty { null }
+                        ?.let {
+                            Report.note("App", "where: " + it.joinToString(" < "))
+                        }
             }
             if (crashed) PictureProfile.afterCrash(context) else PictureProfile.done(context)
         }
@@ -227,8 +233,7 @@ object LastExit {
      */
     fun outOfMemory(record: ByteArray?, lines: List<String>): Boolean {
         val sign = "OutOfMemoryError"
-        return record?.toString(Charsets.ISO_8859_1).orEmpty().contains(sign) ||
-            lines.takeLast(40).any { sign in it }
+        return record?.toString(Charsets.ISO_8859_1).orEmpty().contains(sign) || lines.takeLast(40).any { sign in it }
     }
 
     private fun InputStream.readNBytesCompat(most: Int): ByteArray {

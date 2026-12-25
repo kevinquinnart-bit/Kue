@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 /**
@@ -122,6 +122,7 @@ internal object SettingsIndex {
             Entry("Help and about", "Checks", "Problem report"),
             Entry("Help and about", "Version and updates", "About and updates"),
             Entry("VPN", null, "VPN"),
+            Entry("VPN", null, PhoneLink.NAME),
             Entry("Your things", "Programme reminders", "Programme reminders"),
             Entry("Help and about", "Privacy", "Permissions"),
             Entry("Help and about", "Privacy", "What leaves this TV"),

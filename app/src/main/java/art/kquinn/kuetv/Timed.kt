@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuetv
 
 import android.app.AlarmManager
@@ -326,6 +326,8 @@ class TimedReceiver : BroadcastReceiver() {
             }
                 .start()
         }
+        // The phone goes on lending the TV its connection after a restart or an update.
+        if (intent.action != START && !isTv(context)) PhoneLink.resume(context)
         if (intent.action == START) {
             // Only what is meant for this device is recorded here: an alarm set before the plans named their device
             // could otherwise start one meant for the TV on the phone.
