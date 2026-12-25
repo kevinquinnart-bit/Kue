@@ -1,19 +1,16 @@
-  KuePhotos'
-  KuePhotos'
-* KuePhotos'
-  KuePhotos'
-* Settings'
-  Fri 30 Mar 2018'
-  Wed 8 Aug 2012'
-  Sun 13 Mar 2011'
-  Fri 9 Oct 2009'
-* Photos'
-  Photos'
-* Albums'
-  Albums'
-* Favourites'
-  Favourites'
-* Search'
-  Search'
-  KuePhotos'
-  KuePhotos'
+  KuePhotos
+* KuePhotos
+  KuePhotos
+* Settings
+  Fri 30 Mar 2018
+  Wed 8 Aug 2012
+  Sun 13 Mar 2011
+  Fri 9 Oct 2009
+* Photos
+  Photos
+* Albums
+  Albums
+* Favourites
+  Favourites
+* Search
+  Search

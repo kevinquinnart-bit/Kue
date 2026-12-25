@@ -1,34 +1,26 @@
-  KuePhotos'
-  KuePhotos'
-* Settings'
-* KuePhotos'
-  KuePhotos'
-* Settings'
-  Fri 30 Mar 2018'
-  Wed 8 Aug 2012'
-  Sun 13 Mar 2011'
-  Fri 9 Oct 2009'
-  MADE FOR YOU'
-* Archive, 0 items'
-  Archive'
-  0 items'
-* Bring photos in, Shutterfly, zips, folders'
-  Bring photos in'
-  Shutterfly, zips, folders'
-* Copies, Find and delete'
-  Copies'
-  Find and delete'
-* Bin, 0 items'
-  Bin'
-  0 items'
-  ON THIS PHONE'
-* Photos'
-  Photos'
-* Albums'
-  Albums'
-* Favourites'
-  Favourites'
-* Search'
-  Search'
-  KuePhotos'
-  KuePhotos'
+  KuePhotos
+* KuePhotos
+  KuePhotos
+* Settings
+  MADE FOR YOU
+* Archive, 0 items
+  Archive
+  0 items
+* Bring photos in, Shutterfly, zips, folders
+  Bring photos in
+  Shutterfly, zips, folders
+* Copies, Find and delete
+  Copies
+  Find and delete
+* Bin, 0 items
+  Bin
+  0 items
+  ON THIS PHONE
+* Photos
+  Photos
+* Albums
+  Albums
+* Favourites
+  Favourites
+* Search
+  Search
