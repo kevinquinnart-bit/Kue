@@ -3,6 +3,7 @@ package kue.parts
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Log
 import kotlin.coroutines.resume
 import kotlin.reflect.KClass
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -123,7 +124,8 @@ object HealthDoor {
         if (!here) return done(emptySet())
         val read = names.filter { it.startsWith("read:") }.flatMap { kinds(it.drop(5)) }.toSet()
         val write = names.filter { it.startsWith("write:") }.flatMap { kinds(it.drop(6)) }.toSet()
-        store.requestAuthorizationToShareTypes(write, read) { yes, _ ->
+        store.requestAuthorizationToShareTypes(write, read) { yes, why ->
+            if (!yes) Log.w("KueHealth", "Health was not asked: ${why?.localizedDescription}")
             if (yes) {
                 val before = prefs.getStringSet("asked", emptySet()).orEmpty()
                 prefs.edit().putStringSet("asked", before + names).apply()

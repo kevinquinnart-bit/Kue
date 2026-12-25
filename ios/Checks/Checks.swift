@@ -43,10 +43,23 @@ final class Checks: XCTestCase {
         for _ in 0..<4 {
             let words = ["Allow", "Allow While Using App", "OK", "Allow Full Access", "Allow Access to All Photos", "Continue"]
             let yes = phone.buttons.matching(NSPredicate(format: "label IN %@", words)).allElementsBoundByIndex.last
-            guard let yes else { return }
+            guard let yes else { break }
             yes.tap()
             sleep(2)
         }
+        health()
+    }
+
+    /// Health asks on a page of its own over the app: everything is turned on, then allowed.
+    private func health() {
+        let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Turn On All"))
+        guard let every = all.allElementsBoundByIndex.last(where: { there($0) }) else { return }
+        keep("health-asks")
+        every.tap()
+        sleep(1)
+        let yes = app.navigationBars.buttons["Allow"]
+        if yes.exists { yes.tap() } else { app.buttons.matching(identifier: "Allow").allElementsBoundByIndex.last?.tap() }
+        sleep(3)
     }
 
     /// Whether it can be tapped. One with no place on the page is never asked: that alone would fail the check.
@@ -73,11 +86,13 @@ final class Checks: XCTestCase {
     private func keep(_ name: String) {
         // Once the page has stopped moving: a Mac pretending to be an iPhone can take seconds over it.
         var shot = XCUIScreen.main.screenshot()
-        for _ in 0..<8 {
+        var still = 0
+        for _ in 0..<10 {
             usleep(800_000)
             let next = XCUIScreen.main.screenshot()
-            if next.pngRepresentation == shot.pngRepresentation { break }
+            still = next.pngRepresentation == shot.pngRepresentation ? still + 1 : 0
             shot = next
+            if still == 2 { break }
         }
         let a = XCTAttachment(screenshot: shot)
         a.name = name

@@ -3,6 +3,7 @@ package kue.parts
 
 import android.content.Intent
 import android.provider.CalendarContract
+import android.util.Log
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -23,6 +24,7 @@ import platform.EventKitUI.EKEventEditViewAction
 import platform.EventKitUI.EKEventEditViewController
 import platform.EventKitUI.EKEventEditViewDelegateProtocol
 import platform.Foundation.NSDate
+import platform.Foundation.NSError
 import platform.Foundation.NSSelectorFromString
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeIntervalSince1970
@@ -43,15 +45,16 @@ object Calendars {
         get() = state().let { it == EKAuthorizationStatusDenied || it == EKAuthorizationStatusRestricted }
 
     fun ask(done: (Boolean) -> Unit) {
-        val said: (Boolean) -> Unit = { yes ->
+        val said: (Boolean, NSError?) -> Unit = { yes, why ->
             Phone.onMain {
+                if (!yes) Log.w("Calendars", "No calendar: ${why?.localizedDescription}, ${state()}")
                 if (yes) store.reset()
                 done(yes)
             }
         }
         if (store.respondsToSelector(NSSelectorFromString("requestFullAccessToEventsWithCompletion:")))
-            store.requestFullAccessToEventsWithCompletion { yes, _ -> said(yes) }
-        else store.requestAccessToEntityType(EKEntityType.EKEntityTypeEvent) { yes, _ -> said(yes) }
+            store.requestFullAccessToEventsWithCompletion { yes, why -> said(yes, why) }
+        else store.requestAccessToEntityType(EKEntityType.EKEntityTypeEvent) { yes, why -> said(yes, why) }
     }
 
     fun date(ms: Long): NSDate = NSDate.dateWithTimeIntervalSince1970(ms / 1000.0)

@@ -97,7 +97,7 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew ":entry:linkDebugFramework$KIND" "-Papp=$APP" --console=plain > code.log 2>&1 && tail -5 code.log || {
-            grep -vE "^[[:space:]]+at |^w: " code.log | grep -E "^e: |rror|xception|went wrong|FAILED" -A4 | head -160; exit 1; }
+            grep -vE "^[[:space:]]+at |^w: |^$" code.log | cut -c1-600 | tail -160; exit 1; }
 
       # What was fetched and made ready is kept even when the code itself has a fault in it, as that is most of the wait.
       - uses: actions/cache/save@v4
@@ -153,6 +153,11 @@ jobs:
           xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -destination "id=$UDID" \
             -derivedDataPath build -resultBundlePath checks.xcresult CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- test-without-building > checks.log 2>&1 || true
           grep -E "error:|Test Case|TEST EXECUTE" checks.log | tail -40 | tee "report/$APP/checks.txt" || true
+          # What the phone itself wrote while the pages were gone through, and the whole of a check that never got going.
+          xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate "process == '$NAME' OR (process == 'tccd' AND eventMessage CONTAINS 'art.kquinn')" \
+            2>/dev/null | grep -vE "canOpenURL|CFNetwork|boringssl" > phone.log || true
+          echo "--- the phone's log"; grep -iE "error|denied|deny|fault|entitle|kTCC|usage" phone.log | cut -c1-260 | awk '!s[substr($0,40)]++' | tail -50 || true
+          grep -q "Test Case.*passed" "report/$APP/checks.txt" || { echo "--- the check"; grep -v "^$" checks.log | cut -c1-400 | tail -70; }
           xcrun xcresulttool export attachments --path checks.xcresult --output-path shots > /dev/null 2>&1 || true
           python3 - <<'E'
           import json, os, re, shutil
@@ -197,6 +202,7 @@ jobs:
             code.log
             build.log
             checks.log
+            phone.log
             run.log
           if-no-files-found: ignore
 
