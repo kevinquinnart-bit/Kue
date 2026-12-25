@@ -11,6 +11,7 @@ import kotlinx.cinterop.convert
 import kue.base.nowMillis
 import platform.Foundation.NSCondition
 import platform.Foundation.NSDate
+import platform.Foundation.NSLog
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSThread
 import platform.Foundation.dateWithTimeIntervalSinceNow
@@ -326,7 +327,13 @@ open class Thread(private val task: Runnable?, var name: String) : Runnable {
 
         fun setDefaultUncaughtExceptionHandler(handler: UncaughtExceptionHandler?) {
             everywhere = handler
-            setUnhandledExceptionHook { handler?.uncaughtException(currentThread(), it) }
+            // As on Android, the app stops once the handler has written it down: left open, its page would never move
+            // again.
+            setUnhandledExceptionHook {
+                NSLog("%s", "KueStopped: " + it.stackTraceToString().take(3_000).replace("%", "%%"))
+                handler?.uncaughtException(currentThread(), it)
+                terminateWithUnhandledException(it)
+            }
         }
 
         fun getDefaultUncaughtExceptionHandler(): UncaughtExceptionHandler? = everywhere
