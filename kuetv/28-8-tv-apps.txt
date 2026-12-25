@@ -1,0 +1,68 @@
+  KueTV
+* Home
+  Home
+* Search
+  Search
+* Live TV
+  Live TV
+* TV Guide
+  TV Guide
+  Apps
+  Show
+* TV apps
+  TV apps
+* All apps
+  All apps
+  Sort
+* Nearest
+  Nearest
+* A to Z
+  A to Z
+* P, Peacock, Not installed
+  P
+  Peacock
+  Not installed
+* P, Paramount+, Not installed
+  P
+  Paramount+
+  Not installed
+* N, NBC, Not installed
+  N
+  NBC
+  Not installed
+* A, ABC (USA), Not installed
+  A
+  ABC (USA)
+  Not installed
+* F, FOX, Not installed
+  F
+  FOX
+  Not installed
+* P, PBS, Not installed
+  P
+  PBS
+  Not installed
+* T, The CW, Not installed
+  T
+  The CW
+  Not installed
+* H, Hulu, Not installed
+  H
+  Hulu
+  Not installed
+* Y, YouTube TV, Not installed
+  Y
+  YouTube TV
+  Not installed
+* S, Sling TV, Not installed
+  S
+  Sling TV
+  Not installed
+* F, Fubo, Not installed
+  F
+  Fubo
+  Not installed
+* P, Philo, Not installed
+  P
+  Philo
+  Not installed
