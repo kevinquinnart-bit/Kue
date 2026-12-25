@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import kotlin.math.roundToInt
@@ -63,7 +63,14 @@ private fun Layout.usualOf(id: Int): Room = Panels.usualIn(panelWidgets[id])
 
 /** The least height box [id] is made to give way to, its own room and the gap under it with it. */
 fun Layout.leastBox(id: Int): Int {
-    val t = inside[id] ?: return Panels.leastHeight(panelWidgets[id].orEmpty())
+    val key = panelWidgets[id].orEmpty()
+    val t =
+        inside[id]
+            ?: return when {
+                key == Panels.ROWS -> rowsLeast(styleFor(id))
+                key == Panels.APPS && boxRowsFor(id) == 1 -> Panels.leastHeight(key) - 44
+                else -> Panels.leastHeight(key)
+            }
     return (t.least({ leastOf(it) }).h + BOX_Y * 2 + Phone.gapUnderDp).roundToInt()
 }
 
@@ -105,8 +112,9 @@ fun Layout.withHeight(b: Int, tall: Int, g: GridSize?): Layout {
     val made =
         if (g == null || y == null) null
         else fitPanel(b, w.page, y, tall.toFloat(), w.col, w.spanOn(g, w.page).second, g, y, sized = true)
-    return made ?: if (w.page >= 0 && tall > w.heightDp) this
-    else copy(widgets = widgets.map { if (it.widgetId == b) it.copy(heightDp = tall) else it })
+    return made
+        ?: if (w.page >= 0 && tall > w.heightDp) this
+        else copy(widgets = widgets.map { if (it.widgetId == b) it.copy(heightDp = tall) else it })
 }
 
 /** Box [b] with just [left] in it; one with nothing left goes. */
@@ -250,7 +258,8 @@ fun Layout.inGrid(id: Int, across: Int, own: Boolean, g: GridSize?, wide: Float 
         return if (own) l else l.gridWith(b, grid, tall, g, wide) ?: l
     }
     // What stood beside them is only as tall as it has to be without them.
-    fun beside(k: Int) = was.getValue(k).let { p -> all.any { was.getValue(it).y < p.foot && p.y < was.getValue(it).foot } }
+    fun beside(k: Int) =
+        was.getValue(k).let { p -> all.any { was.getValue(it).y < p.foot && p.y < was.getValue(it).foot } }
     fun want(k: Int) = was.getValue(k).h.let { h -> if (beside(k)) minOf(h, usualOf(k).h) else h }
     if (own && w.page >= 0 && g != null) {
         val (left, h) = rest.wideEnough(has.w, { leastOf(it) }).asTall({ want(it) })
@@ -285,11 +294,12 @@ fun Layout.inGrid(id: Int, across: Int, own: Boolean, g: GridSize?, wide: Float 
 /** The grid that is all of box [b] in with the box above it, or else the one under it; null when there is neither. */
 private fun Layout.gridWith(b: Int, grid: Tiles.Grid, tall: Float, g: GridSize?, wide: Float): Layout? {
     val me = widgets.first { it.widgetId == b }
-    val others =
-        widgets.filter { w ->
-            w.widgetId != b && w.page == me.page && panelWidgets[w.widgetId].let { it != null && it != Panels.ROWS } &&
-                !onlySmall(w.widgetId)
-        }
+    val others = widgets.filter { w ->
+        w.widgetId != b &&
+            w.page == me.page &&
+            panelWidgets[w.widgetId].let { it != null && it != Panels.ROWS } &&
+            !onlySmall(w.widgetId)
+    }
     val to = others.filter { it.row <= me.row }.maxByOrNull { it.row } ?: others.minByOrNull { it.row } ?: return null
     val on = if (holdsMany(to.widgetId)) to.widgetId else freshId()
     val t = tilesWith(to.widgetId)
@@ -324,6 +334,7 @@ internal fun Layout.forgetting(ids: Set<Int>): Layout =
         boxes = boxes - ids,
         boxRows = boxRows - ids,
         panelStyles = panelStyles - ids,
+        bars = bars - ids,
     )
 
 /**
@@ -404,8 +415,7 @@ fun Layout.asBoxes(g: GridSize, wide: Float, readings: List<String> = READINGS):
         val w = wide - Phone.widgetGapDp - BOX_X * 2
         val whole = t.wideEnough(w, { Panels.leastIn(kinds[it]) })
         // As tall as each usually is, or was pulled to; readings share their line's.
-        fun want(id: Int) =
-            maxOf(Panels.usualIn(kinds[id]).h, if (kinds[id] in Panels.BUTTONS) 0f else set[id] ?: 0f)
+        fun want(id: Int) = maxOf(Panels.usualIn(kinds[id]).h, if (kinds[id] in Panels.BUTTONS) 0f else set[id] ?: 0f)
         if (b === main) dash = boxes.size
         boxes += whole.asTall({ want(it) })
     }
@@ -481,7 +491,9 @@ fun Layout.asBoxes(g: GridSize, wide: Float, readings: List<String> = READINGS):
         val tall = shared(mine, foot - top, s, apps)
         var y = top
         val at = mine.mapIndexed { i, w -> (w.widgetId to (y to tall[i])).also { y += tall[i] } }.toMap()
-        s.laidAt(card.page, g, at)?.let { return it }
+        s.laidAt(card.page, g, at)?.let {
+            return it
+        }
     }
     return slots(boxes)
 }

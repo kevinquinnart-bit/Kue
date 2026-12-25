@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.clickable
@@ -61,15 +61,7 @@ object DockSheets {
                 ),
                 look,
             )
-            KueSettings.Choices(
-                "Look",
-                listOf("Kue dark", "Clear", "Wallpaper colour", "Lighter band"),
-                Phone.dockStyle,
-                look,
-                PhoneIcons.PALETTE,
-            ) {
-                Phone.chooseDockStyle(it)
-            }
+            KueSettings.Go("Style", "", look, PhoneIcons.PALETTE) { Styles.dress(Styles.DOCK) }
             KueSettings.Stepper("Apps across", Phone.dockColumns, 4, 5, look, icon = PhoneIcons.APPS) {
                 Phone.chooseDockColumns(it)
             }

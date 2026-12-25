@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.graphics.Bitmap
@@ -89,9 +89,9 @@ class DragTest {
         }
         val said =
             "grid " + Store.grid + ", page " + Nav.page + ", rows " + Drags.cardRows + ", cells " + Drags.cardCells
-        assertEquals(said, 2, KueCard.shownRows.size)
+        assertEquals(said, 2, RowsView.shownRows.size)
         assertEquals(said, 0, Nav.page)
-        KueCard.shownRows.forEachIndexed { r, ids ->
+        RowsView.shownRows.forEachIndexed { r, ids ->
             val c = Drags.cardCells[ids[1]]!!.center
             assertTrue(said, Drags.cardRows[r]!!.contains(c))
         }
@@ -161,7 +161,7 @@ class DragTest {
     private val wrong = ArrayList<String>()
 
     private fun check(what: String, id: String, first: Boolean, row: Int) {
-        val rows = KueCard.shownRows
+        val rows = RowsView.shownRows
         val faults =
             listOfNotNull(
                 if (Drags.now != null) "still being dragged" else null,
@@ -192,7 +192,7 @@ class DragTest {
         open()
         fun go(what: String, row: Int, from: Int, first: Boolean) {
             again()
-            val id = KueCard.shownRows[row][from]
+            val id = RowsView.shownRows[row][from]
             dragAlong(id, if (first) 8f else 712f, 90)
             check(what, id, first, row)
         }
@@ -202,7 +202,7 @@ class DragTest {
         go("to the start of row 2", 1, 3, first = true)
         // From the far end all the way back.
         go("to the end, then back", 1, 0, first = false)
-        val id = KueCard.shownRows[1].last()
+        val id = RowsView.shownRows[1].last()
         if (onScreen(id)) {
             dragAlong(id, 8f, 120)
             check("back to the start of row 2", id, true, 1)
@@ -211,7 +211,7 @@ class DragTest {
         fun place(i: String) = Drags.cardCells[i]?.center ?: Offset.Zero
         fun near(a: Offset, b: Offset) = (a - b).getDistance() < 4f
         again()
-        val two = KueCard.shownRows[1]
+        val two = RowsView.shownRows[1]
         val was = two.take(5).map { place(it) }
         dragBy(two[1], listOf(was[3]), 25) {
             if (!near(place(two[2]), was[1]) || !near(place(two[3]), was[2]))
@@ -219,17 +219,17 @@ class DragTest {
             if (!near(place(two[0]), was[0]) || !near(place(two[4]), was[4]))
                 wrong += "ones out of the way moved: " + two.take(5).map { it to place(it) } + " from " + was
         }
-        if (KueCard.shownRows[1] != listOf(two[0], two[2], two[3], two[1]) + two.drop(4))
-            wrong += "not where the gap was: " + KueCard.shownRows[1] + " from " + two
+        if (RowsView.shownRows[1] != listOf(two[0], two[2], two[3], two[1]) + two.drop(4))
+            wrong += "not where the gap was: " + RowsView.shownRows[1] + " from " + two
         // And back to the left.
         dragBy(two[1], listOf(was[0]), 25) {
             if (!near(place(two[0]), was[1])) wrong += "the first one didn't move along: " + place(two[0])
         }
-        if (KueCard.shownRows[1] != listOf(two[1], two[0], two[2], two[3]) + two.drop(4))
-            wrong += "not put back at the start: " + KueCard.shownRows[1]
+        if (RowsView.shownRows[1] != listOf(two[1], two[0], two[2], two[3]) + two.drop(4))
+            wrong += "not put back at the start: " + RowsView.shownRows[1]
         // Into the other row: that one makes room, and its own closes up.
         again()
-        val (one, other) = KueCard.shownRows
+        val (one, other) = RowsView.shownRows
         val top = one.take(4).map { place(it) }
         val low = other.take(5).map { place(it) }
         dragBy(one[1], listOf(low[2]), 25) {
@@ -239,14 +239,14 @@ class DragTest {
             if (!near(place(other[2]), low[3]) || !near(place(other[1]), low[1]))
                 wrong += "the other row didn't make room: " + other.take(5).map { it to place(it) } + " from " + low
         }
-        if (KueCard.shownRows != listOf(one - one[1], other.take(2) + one[1] + other.drop(2)))
-            wrong += "not put in the other row: " + KueCard.shownRows
+        if (RowsView.shownRows != listOf(one - one[1], other.take(2) + one[1] + other.drop(2)))
+            wrong += "not put in the other row: " + RowsView.shownRows
         // Picked up and put down where it was: nothing changes, and the rows go on sorting themselves.
         again()
-        val same = KueCard.shownRows
+        val same = RowsView.shownRows
         dragBy(same[1][2], listOf(place(same[1][2]) + Offset(30f, 0f)), 5)
-        if (KueCard.shownRows != same || Phone.cardOrder != CardRows.MOST_USED)
-            wrong += "put back down, yet changed: " + KueCard.shownRows
+        if (RowsView.shownRows != same || Phone.cardOrder != CardRows.MOST_USED)
+            wrong += "put back down, yet changed: " + RowsView.shownRows
         // An app dropped in a folder in the rows, as KueTV into Kue: the folder keeps still, outlined, and takes it.
         fun withApp(): List<List<String>> {
             again()
@@ -265,21 +265,21 @@ class DragTest {
                 )
             }
             pass(20)
-            return KueCard.shownRows
+            return RowsView.shownRows
         }
         fun took(folder: String, what: String, rows: List<List<String>>) {
             val apps = Store.layout.folder(folder)?.apps.orEmpty()
             if ("z" !in apps || Store.layout.hasIcon("z"))
-                wrong += "$what: not in the folder, " + apps + "; rows " + KueCard.shownRows
-            if (KueCard.shownRows != rows.map { it - "app:z" })
-                wrong += "$what: the rows changed to " + KueCard.shownRows
-            if (Drags.now != null || KueCard.into != null || KueCard.moving != null) wrong += "$what: not finished"
+                wrong += "$what: not in the folder, " + apps + "; rows " + RowsView.shownRows
+            if (RowsView.shownRows != rows.map { it - "app:z" })
+                wrong += "$what: the rows changed to " + RowsView.shownRows
+            if (Drags.now != null || RowsView.into != null || RowsView.moving != null) wrong += "$what: not finished"
         }
         var rows = withApp()
         val next = place("f10")
         dragBy("app:z", listOf(next), 25) {
-            if (!near(place("f10"), next) || KueCard.into != "f10")
-                wrong += "the folder didn't wait for it: " + place("f10") + " from " + next + ", into " + KueCard.into
+            if (!near(place("f10"), next) || RowsView.into != "f10")
+                wrong += "the folder didn't wait for it: " + place("f10") + " from " + next + ", into " + RowsView.into
         }
         took("f10", "the next folder", rows)
         // One further along, past two others; and one behind it.
@@ -296,19 +296,19 @@ class DragTest {
         // Past the middle of a folder it still moves along, and stays an icon of its own.
         rows = withApp()
         dragBy("app:z", listOf(place("f11") + Offset(50f, 0f)), 25)
-        if (KueCard.shownRows[1] != listOf("f9", "f10", "f11", "app:z", "f12", "f13", "f14"))
-            wrong += "past a folder: " + KueCard.shownRows[1]
+        if (RowsView.shownRows[1] != listOf("f9", "f10", "f11", "app:z", "f12", "f13", "f14"))
+            wrong += "past a folder: " + RowsView.shownRows[1]
         // Right to the end of its row, sliding past folders that don't take it on the way.
         rows = withApp()
         dragBy("app:z", listOf(Offset(712f, place("app:z").y)), 90)
-        if (KueCard.shownRows[1] != rows[1] - "app:z" + "app:z")
-            wrong += "to the end past folders: " + KueCard.shownRows[1]
+        if (RowsView.shownRows[1] != rows[1] - "app:z" + "app:z")
+            wrong += "to the end past folders: " + RowsView.shownRows[1]
         // Beside a folder in the other row: held there a moment, that row makes room.
         rows = withApp()
         val third = rows[0][2]
         dragBy("app:z", listOf(place(third) - Offset(55f, 0f)), 30)
-        if (KueCard.shownRows[0] != rows[0].take(2) + "app:z" + rows[0].drop(2))
-            wrong += "beside a folder in the other row: " + KueCard.shownRows[0]
+        if (RowsView.shownRows[0] != rows[0].take(2) + "app:z" + rows[0].drop(2))
+            wrong += "beside a folder in the other row: " + RowsView.shownRows[0]
         // From the dock.
         rows = withApp()
         Store.update { it.placeInDock("app:z", 0, null, Phone.dockMax) }
@@ -318,12 +318,12 @@ class DragTest {
         Store.update { l -> l.copy(home = l.home.filter { it.id != "app:z" }) }
         // Down to the dock, and up out of the rows to the side for the next page: both still work.
         again()
-        val down = KueCard.shownRows[0][2]
+        val down = RowsView.shownRows[0][2]
         dragBy(down, listOf(Offset(Drags.cardCells[down]!!.center.x, Drags.dockArea.center.y)), 20)
         if (Store.layout.dock.none { it.id == down } || Drags.now != null)
             wrong += "$down didn't go in the dock: " + Store.layout.dock
         again()
-        val away = KueCard.shownRows[0][2]
+        val away = RowsView.shownRows[0][2]
         dragBy(away, listOf(Offset(Drags.cardCells[away]!!.center.x, 420f), Offset(712f, 420f)), 26, Offset(360f, 420f))
         if (Store.layout.spots[away]?.page != 1)
             wrong += "$away didn't go to page 2: " + Store.layout.spots[away] + ", page " + Nav.page

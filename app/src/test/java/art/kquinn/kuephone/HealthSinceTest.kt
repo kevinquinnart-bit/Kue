@@ -1,6 +1,7 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -26,10 +27,12 @@ class HealthSinceTest {
         assertNull(Health.since(at(23, 14, 20), now))
     }
 
-    /** The watch's face while it is recent, else the middle of the newest hour; never the day's lowest, nor one ahead. */
+    /**
+     * The watch's face while it is recent, else the middle of the newest hour; never the day's lowest, nor one ahead.
+     */
     @Test
     fun theHeartRateNow() {
-        val now = java.time.Instant.parse("2026-12-24T21:45:00Z")
+        val now = Instant.parse("2026-12-24T21:45:00Z")
         fun ago(s: Long, bpm: Long) = Health.Beat(now.minusSeconds(s), bpm, "a")
         val hour = listOf(ago(1800, 81), ago(1500, 78), ago(1200, 79), ago(900, 80), ago(5, 39))
         val all = hour + ago(40_000, 39) + ago(6000, 66) + ago(-8000, 39)

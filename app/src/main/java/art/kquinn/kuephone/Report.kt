@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -98,7 +98,7 @@ object Report {
             CardRows.NAMES[Phone.cardOrder] +
             (if (Phone.cardFoldersAbove) ", folders above" else "") +
             ", " +
-            KueCard.shownRows.joinToString(" + ") { it.size.toString() } +
+            RowsView.shownRows.joinToString(" + ") { it.size.toString() } +
             "\n"
     }
 

@@ -1,9 +1,8 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,10 +16,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,8 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -98,11 +95,19 @@ object More {
             LaunchedEffect(Unit) { Nav.sheet = null }
             return
         }
+        var before by remember(id) { mutableStateOf<Pair<Layout, Layout>?>(null) }
         var name by remember(id) { mutableStateOf(folder.name) }
         val saveName = {
             if (name.isNotBlank() && name.trim() != folder.name) Store.update { it.renameFolder(id, name) }
         }
-        Sheets.Frame(folder.name, { Sheets.Emblem(PhoneIcons.PALETTE) }, "Look and feel") {
+        DisposableEffect(Unit) { onDispose { Arrange.under(0f) } }
+        Sheets.Frame(
+            folder.name,
+            { Sheets.Emblem(PhoneIcons.PALETTE) },
+            "Look and feel",
+            onBounds = { Arrange.under(it.top) },
+            tall = 0.6f,
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FolderIcon(folder, 64.dp)
                 Spacer(Modifier.width(14.dp))
@@ -112,40 +117,23 @@ object More {
             }
             if (name.trim() != folder.name && name.isNotBlank()) Button("Save the name", main = true) { saveName() }
 
-            KueSettings.GroupLabel("Colour", K.look)
-            // Swatches, wrapping onto rows of six; the last takes the wallpaper's own colour.
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (row in FOLDER_COLOURS.chunked(6)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (c in row) {
-                            val chosen = folder.colour == c
-                            val fill =
-                                when (c) {
-                                    0L -> Brush.linearGradient(listOf(K.Panel, K.Panel))
-                                    -1L ->
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFFEF9F27), Color(0xFF2F6FED), Color(0xFF9B4DDB))
-                                        )
-                                    else -> Brush.linearGradient(listOf(Color(c.toInt()), Color(c.toInt())))
-                                }
-                            Box(
-                                Modifier.size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(fill)
-                                    .border(if (chosen) 3.dp else 1.dp, if (chosen) K.Accent else K.Edge, CircleShape)
-                                    .clickable(
-                                        role = Role.RadioButton,
-                                        onClickLabel = if (c == -1L) "Wallpaper colour" else "Colour",
-                                    ) {
-                                        Store.update { it.setFolder(id) { f -> f.copy(colour = c) } }
-                                    }
-                            )
-                        }
-                    }
-                }
+            fun set(change: (FolderItem) -> FolderItem) = Store.update { it.setFolder(id, change) }
+            KueSettings.GroupLabel("Fill", K.look)
+            val fill = if (folder.colour == Paint.OWN) Paint.LIGHTER else folder.colour
+            StyleCard.Colours(fill, listOf(Paint.NONE to "None", Paint.LIGHTER to "Kue"), "Fill") { c ->
+                set { it.copy(colour = if (c == Paint.LIGHTER) Paint.OWN else c) }
             }
-            Words("The last one takes your wallpaper's colour.", 12, K.Soft)
-
+            KueSettings.GroupLabel("Border", K.look)
+            val edge = if (folder.edge == Paint.OWN) Paint.NONE else folder.edge
+            StyleCard.Colours(edge, listOf(Paint.NONE to "None"), "Border") { c -> set { it.copy(edge = c) } }
+            KueSettings.Choices(
+                "Shape",
+                listOf("Like the others") + IconLook.SHAPES.drop(1),
+                folder.shape.coerceIn(0, IconLook.SHAPES.size - 1),
+                K.look,
+            ) { n ->
+                set { it.copy(shape = n) }
+            }
             KueSettings.Choices(
                 "Icon",
                 listOf("Four apps", "Nine apps", "First big", "Group picture"),
@@ -162,6 +150,16 @@ object More {
             ) { on ->
                 Store.update { it.setFolder(id) { f -> f.copy(cover = on) } }
             }
+            // Until something else is changed, they can go back.
+            val undo = before?.takeIf { it.second === Store.layout }?.first
+            if (undo != null)
+                KueSettings.Do("Put the other folders back", K.look, PhoneIcons.UNDO) { Store.update { undo } }
+            else
+                KueSettings.Do("Every folder like this one", K.look, PhoneIcons.FOLDER) {
+                    val was = Store.layout
+                    Store.update { it.foldersLike(folder) }
+                    before = was to Store.layout
+                }
             // New apps going into their folder is one switch for the whole app, in Settings.
             Button("Choose apps", icon = KueSettings.Icons.PLUS) {
                 saveName()

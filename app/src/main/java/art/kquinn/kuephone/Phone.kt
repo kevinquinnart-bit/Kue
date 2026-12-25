@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
@@ -356,14 +357,17 @@ object Phone {
         private set
 
     /**
-     * Notification dots switched off for these packages; the dots' colour (an index into [DOT_COLOURS]); and the words
-     * of notifications kept out of hold menus.
+     * Notification dots switched off for these packages; the dots' colour, by number ([Paint]); and the words of
+     * notifications kept out of hold menus.
      */
     var noDots by mutableStateOf<Set<String>>(emptySet())
         private set
 
-    var dotColour by mutableIntStateOf(0)
+    var dotColour by mutableLongStateOf(0xFFFFD23F)
         private set
+
+    /** The dots' colours that were kept by their place among these. */
+    private val DOT_COLOURS = listOf(0xFFFFD23F, 0xFF5CCEFF, 0xFFE24B4A, 0xFFFFFFFF)
 
     var hideWords by mutableStateOf(false)
         private set
@@ -407,9 +411,6 @@ object Phone {
     val panelAlpha: Float
         get() = floatArrayOf(0.55f, 0.62f, 0.7f, 0.78f, 0.86f, 0.92f, 0.97f, 1f)[opacity]
 
-    /** Notification dot colours: Kue yellow, Kue blue, red, white. */
-    val DOT_COLOURS = listOf(0xFFFFD23FL, 0xFF5CCEFFL, 0xFFE24B4AL, 0xFFFFFFFFL)
-    val DOT_NAMES = listOf("Kue yellow", "Kue blue", "Red", "White")
     /** The gap between boxes, in dp: the same beside them as over and under them, on the dashboard and off it. */
     val widgetGapDp: Int
         get() = if (boxGap >= 0) boxGap else intArrayOf(0, 6, 10)[widgetGap]
@@ -625,7 +626,9 @@ object Phone {
         recentSearches = readList(p.getString("recentSearches", "[]"))
         dailyWallpaper = p.getBoolean("dailyWallpaper", false)
         noDots = p.getStringSet("noDots", emptySet())!!.toSet()
-        dotColour = p.getInt("dotColour", 0).coerceIn(0, DOT_COLOURS.size - 1)
+        dotColour =
+            p.getString("dotInk", null)?.toLongOrNull()
+                ?: DOT_COLOURS[p.getInt("dotColour", 0).coerceIn(0, DOT_COLOURS.size - 1)]
         hideWords = p.getBoolean("hideWords", false)
         reduceMotion = p.getBoolean("reduceMotion", false)
         buzz = p.getBoolean("buzz", true)
@@ -1114,9 +1117,9 @@ object Phone {
         save { putStringSet("noDots", noDots) }
     }
 
-    fun chooseDotColour(n: Int) {
-        dotColour = n.coerceIn(0, DOT_COLOURS.size - 1)
-        save { putInt("dotColour", dotColour) }
+    fun chooseDotColour(colour: Long) {
+        dotColour = colour
+        save { putString("dotInk", colour.toString()) }
     }
 
     fun chooseHideWords(on: Boolean) {

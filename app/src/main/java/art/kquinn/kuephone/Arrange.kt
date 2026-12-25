@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import androidx.compose.runtime.Composable
@@ -28,7 +28,17 @@ object Arrange {
         get() = Nav.sheet?.let { sees(it) } == true
 
     /** Whether the page is seen small above sheet [s], so what is done there shows on it at once. */
-    fun sees(s: Sheet): Boolean = s is Sheet.Arrange || s is Sheet.AddPanel || s == Sheet.AppRows
+    fun sees(s: Sheet): Boolean =
+        when (s) {
+            is Sheet.Arrange,
+            is Sheet.AddPanel,
+            is Sheet.BarEdit,
+            is Sheet.FolderStyle,
+            Sheet.AppRows -> true
+            // An app held in All apps has that behind it, not the page.
+            is Sheet.Cover -> !Nav.drawer
+            else -> false
+        }
 
     /** The page drawn just above [to]; 0 when that sheet goes. */
     fun under(to: Float) {

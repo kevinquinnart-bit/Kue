@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -213,6 +213,7 @@ private fun Layout.taking(w: WidgetSlot, old: Layout): Pair<Layout, Int> {
             panelStyles =
                 panelStyles +
                     new.filterKeys { it in old.panelStyles }.map { (was, id) -> id to old.panelStyles.getValue(was) },
+            bars = bars + new.filterKeys { it in old.bars }.map { (was, id) -> id to old.bars.getValue(was) },
             dials = dials + new.filterKeys { it in old.dials }.map { (was, id) -> id to old.dials.getValue(was) },
         )
     val box = new.getValue(w.widgetId)

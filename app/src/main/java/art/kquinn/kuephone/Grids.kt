@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.background
@@ -147,9 +147,7 @@ object Grids {
 
             @Composable
             fun box(y: Float, h: Float) =
-                Box(
-                    Modifier.offset(x.dp, y.dp).size(w.dp, h.dp).border(1.dp, K.Soft, RoundedCornerShape(6.dp))
-                )
+                Box(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp).border(1.dp, K.Soft, RoundedCornerShape(6.dp)))
             val pad = 5f
             val top = if (alone) h - grid - pad * 2 - 4f else h
             box(0f, top)
@@ -158,8 +156,13 @@ object Grids {
             val free = (if (alone) top - pad else from - 4f) - pad
             part(x + pad, pad, w - pad * 2, (free - 4f) * 0.55f, false)
             part(x + pad, pad + (free - 4f) * 0.55f + 4f, w - pad * 2, (free - 4f) * 0.45f, false)
-            for (p in Tiles.grid((1..count).toList(), n)!!.places(w - pad * 2, grid, 3f).values)
-                part(x + pad + p.x, from + p.y, p.w, p.h, true)
+            for (p in Tiles.grid((1..count).toList(), n)!!.places(w - pad * 2, grid, 3f).values) part(
+                x + pad + p.x,
+                from + p.y,
+                p.w,
+                p.h,
+                true,
+            )
         }
     }
 }

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import art.kquinn.kuephone.Tiles.Companion.column
@@ -151,11 +151,14 @@ class TilesTest {
         val left = even.putBest(7, has, ::least, ::usual, { it in small }, over(1, 0.05f, 0.5f)).tiles
         assertEquals(7, left.ids[0])
         // The diary over the last reading: not in the middle of them.
-        for (x in listOf(0.1f, 0.5f, 0.9f)) for (y in listOf(0.1f, 0.5f, 0.9f))
-            for (way in over(5, x, y, me = false)) assertTrue("$way", way.side != null)
+        for (x in listOf(0.1f, 0.5f, 0.9f)) for (y in listOf(0.1f, 0.5f, 0.9f)) for (way in
+            over(5, x, y, me = false)) assertTrue("$way", way.side != null)
         // One of two alone by the side of the other: a grid of the two.
         val two = One(2).aimed(300f, 20f, Room(336f, 60f), true) { it in small }
-        assertEquals(grid(listOf(2, 7), 2), One(2).putBest(7, Room(336f, 60f), ::least, ::usual, { it in small }, two).tiles)
+        assertEquals(
+            grid(listOf(2, 7), 2),
+            One(2).putBest(7, Room(336f, 60f), ::least, ::usual, { it in small }, two).tiles,
+        )
     }
 
     /** The edge of one in the middle follows the finger: all of the grid changes, so its own edge goes further. */
@@ -190,7 +193,11 @@ class TilesTest {
             column(
                 row(
                     Tiles.split(false, listOf(One(1), One(9)), listOf(8f, 2f))!!,
-                    Tiles.split(false, listOf(One(2), One(3), One(4), One(5), One(7)), listOf(63f, 33f, 33f, 26f, 24f))!!,
+                    Tiles.split(
+                        false,
+                        listOf(One(2), One(3), One(4), One(5), One(7)),
+                        listOf(63f, 33f, 33f, 26f, 24f),
+                    )!!,
                 ),
                 One(6),
             )
@@ -216,8 +223,10 @@ class TilesTest {
     fun onlyBigThings() {
         val f = One(6).putBest(7, Room(336f, 72f), ::least, ::usual, { it in small })
         ok(f.tiles, 336f, f.tall)
-        for ((k, r) in f.tiles.places(336f, f.tall))
-            assertTrue("$k $r", r.w >= least(k).w - 1f && r.h >= least(k).h - 1f)
+        for ((k, r) in f.tiles.places(336f, f.tall)) assertTrue(
+            "$k $r",
+            r.w >= least(k).w - 1f && r.h >= least(k).h - 1f,
+        )
     }
 
     /** Taken out, what was beside it has its room; the last but one leaves just the last. */

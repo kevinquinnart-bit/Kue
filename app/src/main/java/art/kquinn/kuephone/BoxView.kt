@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import androidx.compose.animation.core.animateDpAsState
@@ -37,10 +37,6 @@ import androidx.compose.ui.zIndex
  * its rim, the box is. While something is dragged over it, what is in it moves aside to show where that would go.
  */
 object BoxView {
-    /** The light line between two things that have no box of their own, like the time and the diary under it. */
-    private val LINE: Color
-        get() = K.Ink.copy(alpha = 0.14f)
-
     @Composable
     fun Show(id: Int, slot: WidgetSlot, layout: Layout, hold: Modifier) {
         val sized = Sizing.tilesOf(id)
@@ -49,50 +45,64 @@ object BoxView {
         val lifted = Drags.widget?.widgetId
         fun shaded(t: Int): Boolean =
             layout.panelWidgets[t].let { k ->
-                val s = layout.styleFor(t)
-                if (k in Panels.BUTTONS) s.look != 1 else s.look >= 2 || k == Panels.TOOLS
+                k == Panels.TOOLS || layout.styleFor(t).boxed(layout.wearOf(t), true)
             }
-        Box(with(Styles) { Modifier.fillMaxSize().dressed(style, button = false) }) {
+        Box(with(Styles) { Modifier.fillMaxSize().dressed(style, Wear.BOX) }) {
             Box(hold.fillMaxSize())
-            BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = BOX_X.dp, vertical = BOX_Y.dp)) {
-                val w = maxWidth.value
-                val h = maxHeight.value
-                val places = tiles.places(w, h)
-                val lines =
-                    remember(tiles, w, h, layout.panelStyles) {
-                        tiles.lines(w, h).filter { l -> l.by.any { !shaded(it) } }
-                    }
-                Box(
-                    Modifier.fillMaxSize().drawBehind {
-                        val u = 1.dp.toPx()
-                        val fade = listOf(Color.Transparent, LINE, LINE, Color.Transparent)
-                        for (l in lines) {
-                            val at = Offset(l.x * density, l.y * density)
-                            val long = l.long * density
-                            if (l.upright)
-                                drawRect(
-                                    Brush.verticalGradient(fade, at.y, at.y + long),
-                                    at.copy(x = at.x - u / 2),
-                                    Size(u, long),
-                                )
-                            else
-                                drawRect(
-                                    Brush.horizontalGradient(fade, at.x, at.x + long),
-                                    at.copy(y = at.y - u / 2),
-                                    Size(long, u),
-                                )
-                        }
-                    }
-                )
-                // The one being dragged stays where it was, unseen, as the finger is still on it.
-                val was = lifted?.takeIf { it in Store.layout.inside[id]?.ids.orEmpty() }
-                val from = was?.let { Store.layout.inside.getValue(id).places(w, h)[it] }
-                for (t in places.keys.filter { it != lifted } + listOfNotNull(was)) key(t) {
-                    val p = if (t == was) from else places[t]
-                    if (p != null) Tile(t, p, slot, layout, moves = sized == null && lifted != null, gone = t == was)
+            Styles.Inked(style, Wear.BOX) { Within(id, slot, layout, tiles, sized != null, lifted) { shaded(it) } }
+        }
+    }
+
+    /** What is in box [id], with a light line between two that have no box of their own ([shaded]). */
+    @Composable
+    private fun Within(
+        id: Int,
+        slot: WidgetSlot,
+        layout: Layout,
+        tiles: Tiles,
+        sized: Boolean,
+        lifted: Int?,
+        shaded: (Int) -> Boolean,
+    ) {
+        val line = Pen.line
+        BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = BOX_X.dp, vertical = BOX_Y.dp)) {
+            val w = maxWidth.value
+            val h = maxHeight.value
+            val places = tiles.places(w, h)
+            val lines =
+                remember(tiles, w, h, layout.panelStyles) {
+                    tiles.lines(w, h).filter { l -> l.by.any { !shaded(it) } }
                 }
-                if (lifted != null) places[lifted]?.let { Gap(it) }
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    val u = 1.dp.toPx()
+                    val fade = listOf(Color.Transparent, line, line, Color.Transparent)
+                    for (l in lines) {
+                        val at = Offset(l.x * density, l.y * density)
+                        val long = l.long * density
+                        if (l.upright)
+                            drawRect(
+                                Brush.verticalGradient(fade, at.y, at.y + long),
+                                at.copy(x = at.x - u / 2),
+                                Size(u, long),
+                            )
+                        else
+                            drawRect(
+                                Brush.horizontalGradient(fade, at.x, at.x + long),
+                                at.copy(y = at.y - u / 2),
+                                Size(long, u),
+                            )
+                    }
+                }
+            )
+            // The one being dragged stays where it was, unseen, as the finger is still on it.
+            val was = lifted?.takeIf { it in Store.layout.inside[id]?.ids.orEmpty() }
+            val from = was?.let { Store.layout.inside.getValue(id).places(w, h)[it] }
+            for (t in places.keys.filter { it != lifted } + listOfNotNull(was)) key(t) {
+                val p = if (t == was) from else places[t]
+                if (p != null) Tile(t, p, slot, layout, moves = !sized && lifted != null, gone = t == was)
             }
+            if (lifted != null) places[lifted]?.let { Gap(it) }
         }
     }
 
@@ -101,14 +111,14 @@ object BoxView {
     fun Still(id: Int, style: PanelStyle, bare: Boolean) {
         val layout = Store.layout
         val tiles = layout.inside[id] ?: return
-        Box(
-            with(Styles) { if (bare) Modifier.fillMaxSize() else Modifier.fillMaxSize().dressed(style, button = false) }
-        ) {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = BOX_X.dp, vertical = BOX_Y.dp)) {
-                for ((t, p) in tiles.places(maxWidth.value, maxHeight.value)) {
-                    val kind = layout.panelWidgets[t] ?: continue
-                    Box(Modifier.offset(p.x.dp, p.y.dp).size(p.w.dp, p.h.dp)) {
-                        KueCard.Standalone(kind, p.w.toInt(), Modifier, id = t, inBox = true, still = true)
+        Box(with(Styles) { if (bare) Modifier.fillMaxSize() else Modifier.fillMaxSize().dressed(style, Wear.BOX) }) {
+            Styles.Inked(style, Wear.BOX) {
+                BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = BOX_X.dp, vertical = BOX_Y.dp)) {
+                    for ((t, p) in tiles.places(maxWidth.value, maxHeight.value)) {
+                        val kind = layout.panelWidgets[t] ?: continue
+                        Box(Modifier.offset(p.x.dp, p.y.dp).size(p.w.dp, p.h.dp)) {
+                            KueCard.Standalone(kind, p.w.toInt(), Modifier, id = t, inBox = true, still = true)
+                        }
                     }
                 }
             }
@@ -150,9 +160,7 @@ object BoxView {
         }
     }
 
-    /**
-     * Held and let go, [id] has its frame, or, with the layout locked, its menu; held and moved, it is dragged.
-     */
+    /** Held and let go, [id] has its frame, or, with the layout locked, its menu; held and moved, it is dragged. */
     @Composable
     fun held(id: Int): Modifier =
         Modifier.holdAndDrag(

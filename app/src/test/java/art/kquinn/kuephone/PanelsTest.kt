@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import java.time.LocalDate
@@ -139,9 +139,28 @@ class PanelsTest {
         assertEquals(1, b.map { it.row }.distinct().size)
         assertTrue(b.all { it.span(g) == 1 to 1 && it.page == 0 })
         val id = b.last().widgetId
-        val styled = l.withStyle(id) { it.copy(look = 2, colour = 3, shape = 1, word = false, face = 1) }
+        val worn =
+            PanelStyle(
+                fill = 0xFF7CE38B,
+                solid = 70,
+                edge = Paint.BLUE,
+                wide = 3,
+                ink = 0xFF123456,
+                text = Paint.WALL,
+                shape = 1,
+                word = false,
+                put = 2,
+                face = 1,
+                sign = "M4 4h16",
+                size = 120,
+                letters = 80,
+                shrinks = true,
+                across = 6,
+                least = 90,
+            )
+        val styled = l.withStyle(id) { worn }
         val back = Layout.fromJson(styled.toJson())!!
-        assertEquals(PanelStyle(2, 3, 1, false, 1), back.styleFor(id))
+        assertEquals(worn, back.styleFor(id))
         assertEquals(20, back.widgets.first { it.widgetId == id }.widthPct)
         assertEquals(PanelStyle(), back.takeOff(id).styleFor(id))
     }
@@ -314,8 +333,18 @@ class PanelsTest {
 
     @Test
     fun coversAreKept() {
-        val l = Layout(covers = mapOf("com.whatsapp/x" to AppCover(words = "Chat", look = 2, colour = 3, shape = 1)))
+        val green = 0xFF7CE38B
+        val c = AppCover("M4 4h16", "Chat", green, Paint.BLUE, 3, Paint.RED, shape = 1)
+        val l = Layout(covers = mapOf("com.whatsapp/x" to c))
         assertEquals(l, Layout.fromJson(l.toJson()))
+        // One from an earlier version, a look and a colour, looks the same.
+        fun old(look: Int) =
+            AppCover.fromJson(JSONObject().put("i", "").put("t", "Chat").put("l", look).put("c", 3).put("s", 1))
+        val was = AppCover(words = "Chat", shape = 1)
+        assertEquals(was.copy(edge = green, ink = green), old(0))
+        assertEquals(was.copy(fill = Paint.NONE, edge = Paint.NONE, ink = green), old(1))
+        assertEquals(was.copy(fill = green, edge = Paint.NONE), old(2))
+        assertEquals(was.copy(fill = Paint.NONE, edge = green, wide = 2, ink = green), old(3))
     }
 
     /** One notification for three missed calls counts as three; messages count one each. */
@@ -388,7 +417,7 @@ class PanelsTest {
         assertEquals(setOf("who_42", "who_7"), l.panelWidgets.values.toSet())
         assertEquals(l, Layout.fromJson(l.toJson()))
         assertTrue(l.widgets.all { it.page == 0 && it.spanOn(g, 0) == (1 to 1) })
-        assertEquals(PanelStyle(look = 1, shape = 1), l.styleFor(-1001))
+        assertEquals(PanelStyle(fill = Paint.NONE, shape = 1), l.styleFor(-1001))
         assertTrue(
             "who_42" in Panels.BUTTONS &&
                 Panels.known("who_42") &&

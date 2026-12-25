@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.app.AlarmManager
@@ -112,11 +112,11 @@ class StartTest {
             settle()
             assertTrue("the card was never laid out", drawn)
             assertTrue(
-                "rows $rows, order $order, shown " + KueCard.shownRows,
-                KueCard.shownRows.size == rows && KueCard.shownRows.flatten().size == 16,
+                "rows $rows, order $order, shown " + RowsView.shownRows,
+                RowsView.shownRows.size == rows && RowsView.shownRows.flatten().size == 16,
             )
             if (order == CardRows.MOST_USED)
-                assertTrue("the most used folder is first", KueCard.shownRows[0][0] == "f9")
+                assertTrue("the most used folder is first", RowsView.shownRows[0][0] == "f9")
         }
     }
 

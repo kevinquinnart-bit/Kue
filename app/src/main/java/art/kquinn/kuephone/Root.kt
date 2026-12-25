@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.app.role.RoleManager
@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -250,6 +251,9 @@ sealed class Sheet {
     /** Choosing an apps and folders box's things and rows. */
     data class BoxEdit(val id: Int) : Sheet()
 
+    /** What a bar of buttons has on it, and in what order. */
+    data class BarEdit(val id: Int) : Sheet()
+
     /** Asked before the website or shortcut [key] is deleted from everywhere on the home screen. */
     data class DeletePin(val key: String) : Sheet()
 
@@ -421,8 +425,7 @@ object Drags {
 
     /** Over the dock with most of itself: a tall one held by its foot and pushed to the bottom of the page isn't. */
     fun inDock(w: WidgetDrag): Boolean =
-        dockArea.contains(w.at) &&
-            (w.topLeft.y + w.box.height / 2f > dockArea.top || Store.layout.small(w.widgetId))
+        dockArea.contains(w.at) && (w.topLeft.y + w.box.height / 2f > dockArea.top || Store.layout.small(w.widgetId))
 
     /** The home screen with [w] a box of its own, out of any it was in with others. */
     private fun apart(w: WidgetDrag): Layout {
@@ -556,7 +559,10 @@ object Drags {
                     if (slot.page != to.page || slot.row < 0) null
                     else slot.row * g.rowDp + (l.drawnOn(to.page, g)[id]?.sits ?: 0f),
                 )
-        if (!l.small(id)) making()?.let { return it }
+        if (!l.small(id))
+            making()?.let {
+                return it
+            }
         // A small one: just where it is let go; if that takes a row that isn't free, as near as it can sit without it.
         for (close in listOf(false, true)) {
             val (row, down) = settle(w, slot.heightDp, close) ?: break
@@ -700,7 +706,7 @@ object Drags {
         dockWanted = false
         lookAtDock(at)
         now = Drag(item, fromDrawer, at, folderId)
-        KueCard.stopMoving()
+        RowsView.stopMoving()
         // Every step of a drag goes in the report, so a drop that doesn't land can be traced.
         Report.note(
             "drag start: " +
@@ -733,7 +739,7 @@ object Drags {
                 !(Pick.on && d.item.id in Pick.ids) &&
                 d.item.id in Store.layout.cardItems
         if (!mine || !cardShowing() || !cardArea.contains(d.at)) {
-            KueCard.stopMoving()
+            RowsView.stopMoving()
             // An app from a page, the dock or All apps: the rows stay still, and a folder there takes it on its middle
             // too.
             val on =
@@ -753,11 +759,11 @@ object Drags {
                                 (d.at.x - b.left) / b.width in CardMove.SIDE..1 - CardMove.SIDE
                         }
                         ?.key
-            KueCard.into = on
+            RowsView.into = on
             return
         }
         val row = cardRows.entries.minByOrNull { abs(it.value.center.y - d.at.y) } ?: return
-        KueCard.makeRoom(d.item.id, row.key, d.at.x - row.value.left, app = d.item is AppItem, letGo = letGo)
+        RowsView.makeRoom(d.item.id, row.key, d.at.x - row.value.left, app = d.item is AppItem, letGo = letGo)
     }
 
     /**
@@ -788,7 +794,7 @@ object Drags {
         widget = null
         shown = null
         aim = null
-        KueCard.stopMoving()
+        RowsView.stopMoving()
     }
 
     /** The finger has lifted: the icon goes where it was let go. */
@@ -879,10 +885,10 @@ object Drags {
     private fun dropIt() {
         val d = now ?: return
         lookAtRows(letGo = true)
-        val moving = KueCard.moving
-        val into = KueCard.into
+        val moving = RowsView.moving
+        val into = RowsView.into
         now = null
-        KueCard.stopMoving()
+        RowsView.stopMoving()
         val at = d.at
         val id = d.item.id
         // Inside an open folder: drop on another app to change the order; let go outside the folder to take it out.
@@ -925,7 +931,7 @@ object Drags {
                 Ui.say(Apps.labelOf((d.item as AppItem).key) + " is in " + folder.name)
                 return
             }
-            val shown = KueCard.shownRows
+            val shown = RowsView.shownRows
             val inCard = group.any { it in Store.layout.cardItems }
             // The rows have already made room for it: it goes where the gap is.
             val made = moving?.takeIf { group.size == 1 && it.id == id }?.made(shown) { it }
@@ -942,7 +948,7 @@ object Drags {
                 // With one long row showing, each keeps the row it will be back in when there are two.
                 if (made.size > 1) Store.update { it.keepRows(made) }
                 else Store.update { it.intoCard(id, before = made[0].getOrNull(made[0].indexOf(id) + 1)) }
-                KueCard.reveal = id
+                RowsView.reveal = id
                 return
             }
             val hit = cardCells.entries.firstOrNull { it.key !in group && it.value.contains(at) }
@@ -970,7 +976,7 @@ object Drags {
                     acc.intoCard(g, if (g == id) newItem else null, before, row.takeIf { shown.size > 1 })
                 }
             }
-            KueCard.reveal = id
+            RowsView.reveal = id
             if (!inCard && Phone.cardOrder != CardRows.OWN)
                 Ui.say("In the rows, which sort themselves: " + CardRows.NAMES[Phone.cardOrder].lowercase())
             Pick.done()
@@ -1080,8 +1086,8 @@ fun Modifier.holdAndDrag(
             val slop = viewConfiguration.touchSlop
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                // One of the things inside has this touch, and its hold is its own (an app in the rows, a photo on quick
-                // dial).
+                // One of the things inside has this touch, and its hold is its own (an app in the rows, a photo on
+                // quick dial).
                 if (Drags.taken == down.id) return@awaitEachGesture
                 Drags.taken = down.id
                 down.consume()
@@ -1566,31 +1572,12 @@ fun AppIcon(key: String, size: Dp, modifier: Modifier = Modifier) {
     else Box(modifier.size(size).clip(IconLook.composeShape(Phone.iconShape)).background(K.Raised.copy(alpha = 0.6f)))
 }
 
-/**
- * Folder colours: Kue's own first (0 is the standard Kue dark blue), then the Kue apps' colours, then the wallpaper's
- * (-1).
- */
-val FOLDER_COLOURS =
-    listOf(
-        0L,
-        0xFF5CCEFFL,
-        0xFFFFD23FL,
-        0xFF263A63L,
-        0xFF2F6FEDL,
-        0xFF1D9E75L,
-        0xFFEF9F27L,
-        0xFF9B4DDBL,
-        0xFFE5527AL,
-        0xFFE24B4AL,
-        0xFF5F6B7AL,
-        -1L,
-    )
-
-/** A folder's background: its own colour, the wallpaper's colour (-1), or the standard Kue dark blue. */
+/** A folder's background: its own colour, the wallpaper's colour (-1), the standard Kue dark blue, or none. */
 fun folderColour(f: FolderItem): Color =
     when {
-        f.colour == -1L && Phone.wallColour != 0L -> Color(Phone.wallColour.toInt()).copy(alpha = 0.85f)
-        f.colour != 0L && f.colour != -1L -> Color(f.colour.toInt()).copy(alpha = 0.88f)
+        f.colour == Paint.NONE -> Color.Transparent
+        f.colour == Paint.WALL && Phone.wallColour != 0L -> Color(Phone.wallColour.toInt()).copy(alpha = 0.85f)
+        Paint.bright(f.colour) && f.colour != Paint.WALL -> Color(f.colour.toInt()).copy(alpha = 0.88f)
         // A shade lighter than the box it may be in.
         else -> K.Raised.copy(alpha = 0.6f)
     }
@@ -1601,23 +1588,35 @@ fun folderColour(f: FolderItem): Color =
  */
 @Composable
 fun FolderIcon(folder: FolderItem, size: Dp) {
-    // Shaped like the app icons when chosen.
+    // Shaped like the app icons when chosen, or in a shape of its own.
+    val own = folder.shape.takeIf { it in 1 until IconLook.SHAPES.size }
     val shape =
-        IconLook.composeShape(if (Phone.folderLikeIcons && Phone.iconShape != 0) Phone.iconShape else Phone.folderShape)
+        IconLook.composeShape(
+            own ?: if (Phone.folderLikeIcons && Phone.iconShape != 0) Phone.iconShape else Phone.folderShape
+        )
+    val edge = Paint.of(folder.edge)
+    val line = if (edge == null) Modifier else Modifier.border((size.value / 24f).coerceIn(1f, 3f).dp, edge, shape)
     val picture = if (folder.look == 3) GroupIcons.forNameOrNull(folder.name) else null
     if (picture != null) {
         // The group's own picture on the folder's colour, as big as an app icon and in the app icons' shape, so the
         // folder reads like an app.
-        val iconShape = IconLook.composeShape(if (Phone.iconShape != 0) Phone.iconShape else Phone.folderShape)
+        val iconShape = IconLook.composeShape(own ?: if (Phone.iconShape != 0) Phone.iconShape else Phone.folderShape)
         val fill = if (folder.colour == 0L) K.Raised else folderColour(folder)
-        Box(Modifier.size(size).clip(iconShape).background(fill), contentAlignment = Alignment.Center) {
-            // White on a coloured folder; on the plain folder colour, the theme's ink, so it shows on Light too.
-            KueSettings.Icon(picture, size * 0.56f, if (folder.colour == 0L) K.Ink else Color.White, 2f)
+        // White on a coloured folder; on the plain folder colour, the theme's ink, so it shows on Light too.
+        val ink = if (!Paint.bright(folder.colour)) K.Ink else if (fill.luminance() > 0.75f) K.Dark else Color.White
+        Box(Modifier.size(size).clip(iconShape).background(fill).then(line), contentAlignment = Alignment.Center) {
+            KueSettings.Icon(picture, size * 0.56f, ink, 2f)
         }
         return
     }
     Box(
-        Modifier.size(size).surface(K.look, shape, folderColour(folder)).padding(size * 0.08f),
+        Modifier.size(size)
+            .then(
+                if (folder.colour == Paint.NONE) Modifier.clip(shape)
+                else Modifier.surface(K.look, shape, folderColour(folder))
+            )
+            .then(line)
+            .padding(size * 0.08f),
         contentAlignment = Alignment.Center,
     ) {
         when (folder.look) {

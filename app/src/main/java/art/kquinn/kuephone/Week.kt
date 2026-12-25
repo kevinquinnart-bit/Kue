@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -94,7 +94,7 @@ object Week {
                 ) {
                     Text(
                         day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK).take(3),
-                        color = if (n == 0) K.Accent else K.Soft,
+                        color = if (n == 0) Pen.sign else Pen.soft,
                         fontSize = (name / font).sp,
                         lineHeight = (name * 1.35f / font).sp,
                         fontFamily = K.Poppins,
@@ -103,12 +103,12 @@ object Week {
                     )
                     Box(
                         Modifier.size((number * 1.7f).dp)
-                            .then(if (n == 0) Modifier.clip(CircleShape).background(K.Accent) else Modifier),
+                            .then(if (n == 0) Modifier.clip(CircleShape).background(Pen.sign) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             day.dayOfMonth.toString(),
-                            color = if (n == 0) K.Dark else K.Ink,
+                            color = if (n == 0) Paint.against(Pen.sign) else Pen.words,
                             fontSize = (number / font).sp,
                             lineHeight = (number * 1.2f / font).sp,
                             fontFamily = K.Poppins,
@@ -125,12 +125,10 @@ object Week {
                     ) {
                         if (list.any { it.allDay })
                             Box(
-                                Modifier.size((mark * 2.4f).dp, (mark * 0.65f).dp)
-                                    .clip(CircleShape)
-                                    .background(K.KueBlue)
+                                Modifier.size((mark * 2.4f).dp, (mark * 0.65f).dp).clip(CircleShape).background(Pen.cue)
                             )
                         repeat(list.count { !it.allDay }.coerceAtMost(if (list.any { it.allDay }) 2 else 3)) {
-                            Box(Modifier.size(mark.dp).clip(CircleShape).background(K.Accent))
+                            Box(Modifier.size(mark.dp).clip(CircleShape).background(Pen.sign))
                         }
                     }
                 }

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import kotlin.math.ceil
@@ -6,27 +6,10 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /*
- * Where something dragged lands on a page, and the rows of apps' own box. Pure Kotlin, tested on a computer.
+ * Where something dragged lands on a page, and the rows of apps put on one. Pure Kotlin, tested on a computer.
  */
 
 private fun rowsFor(dp: Float, g: GridSize): Int = ceil(dp / g.rowDp.coerceAtLeast(1f) - 0.04f).toInt().coerceAtLeast(1)
-
-/** How tall the rows of apps are with nothing to spare: each its icons, the names under them, and room for a count. */
-internal fun rowsDp(): Float =
-    (0 until Phone.cardAppRows)
-        .map { r ->
-            val name =
-                if (!Phone.labels) 0f
-                else if ("c$r" in Phone.twoLined) Home.twoSp() * Store.letters + Home.tails(Store.letters)
-                else Phone.labelSp * 1.45f * Store.letters
-            KueCard.iconDp + 18f + name
-        }
-        .sum()
-
-/** How tall they are by themselves. */
-internal fun shelfDp(): Float = rowsDp() + 16f
-
-// Dragging
 
 /** Where something dragged lands: its top left, and the rows and columns it has there. */
 data class Land(val spot: Spot, val rows: Int, val cols: Int)
@@ -47,9 +30,7 @@ fun Layout.landing(id: Int, to: Spot, rows: Int, cols: Int, g: GridSize): Land? 
     val after = place(id, here, g)
     if (without.widgets.all { w -> after.widgets.first { it.widgetId == w.widgetId }.page == w.page }) return here
     val occ = without.occupancy(g)
-    val least =
-        if (isPanelWidget(id)) rowsFor(leastBox(id).toFloat(), g).coerceAtMost(rs)
-        else (rs + 1) / 2
+    val least = if (isPanelWidget(id)) rowsFor(leastBox(id).toFloat(), g).coerceAtMost(rs) else (rs + 1) / 2
     for (n in rs downTo least) {
         var best: Spot? = null
         var bestD = Int.MAX_VALUE

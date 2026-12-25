@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -89,7 +89,31 @@ object Functions {
             "fn_bluetooth" to Kind("Bluetooth", "M7 7l10 10-5 4V3l5 4L7 17"),
             Sim.KEY to Kind("SIM card", Sim.ICON),
             "fn_store" to Kind("App store", "M5 8h14l-1 12.5H6zM9 8V6.5a3 3 0 0 1 6 0V8"),
+            "fn_apps" to Kind("All apps", PhoneIcons.APPS),
+            "fn_notes" to Kind("Notifications", KueSettings.Icons.NOTICES),
+            "fn_quick" to Kind("Quick settings", "M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h10M18 17h2M16 15v4"),
+            "fn_recents" to Kind("Recents", "M8.5 4H20v11.5M4 8.5h11.5V20H4z"),
+            "fn_lock" to Kind("Lock", KueSettings.Icons.LOCK),
+            "fn_shot" to Kind("Screenshot", "M4 8.5V4h4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5M9 9h6v6H9z"),
+            "fn_power" to Kind("Power", "M12 3.5v8M7.2 6.3a7.6 7.6 0 1 0 9.6 0"),
+            "fn_pages" to Kind("Pages", "M3.5 7.5H7v9H3.5zM9.5 5h5v14h-5zM17 7.5h3.5v9H17z"),
+            "fn_feed" to Kind("Feed", KueSettings.Icons.VIEW_PICTURES),
         )
+
+    /** The ones that do what a gesture can. */
+    private val actions =
+        mapOf(
+            "fn_apps" to Actions.ALL_APPS,
+            "fn_notes" to Actions.NOTIFICATIONS,
+            "fn_quick" to Actions.QUICK_SETTINGS,
+            "fn_recents" to Actions.RECENTS,
+            "fn_lock" to Actions.LOCK,
+            "fn_shot" to Actions.SCREENSHOT,
+            "fn_power" to Actions.POWER,
+            "fn_pages" to Actions.OVERVIEW,
+            "fn_feed" to Actions.FEED,
+        )
+
     val KEYS: Set<String>
         get() = kinds.keys
 
@@ -158,6 +182,7 @@ object Functions {
             Sos.KEY -> if (Sos.people.isEmpty()) Nav.sheet = Sheet.Sos else Sos.start(context)
             Voice.READ -> Voice.start(context, VoiceWords.Ask.Read)
             Sim.KEY -> Nav.sheet = Sheet.Sim
+            in actions -> Actions.act(context, actions.getValue(key))
         }
     }
 
@@ -423,6 +448,10 @@ object Functions {
                 Panels.SETTINGS -> KueSettings.Icons.GEAR
                 else -> "M3 8h15v8H3zM20.5 10.5v3M5.5 10.5v3M8.5 10.5v3M11.5 10.5v3"
             }
+
+    /** Whether [key] is a button with a drawing on it, which could be another. */
+    fun drawn(key: String): Boolean =
+        key in KEYS || key == Panels.SEARCH || key == Panels.CAMERA || key == Panels.SETTINGS
 
     fun isTorch(key: String): Boolean = key == TORCH
 

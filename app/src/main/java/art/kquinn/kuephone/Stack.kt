@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import kotlin.math.abs
@@ -86,8 +86,8 @@ private class Bit(
  *
  * [was] is where its top was on this page before (null when it wasn't there). Dragged, it changes places with a panel
  * once it is more than half over it, and goes up against the one above it when that is near, or when it only has room
- * with the ones below moving; [sized] (its edge pulled), the panels keep their order, one beside it gives way in
- * width before it is moved under it, and the ones up against its foot come up with it.
+ * with the ones below moving; [sized] (its edge pulled), the panels keep their order, one beside it gives way in width
+ * before it is moved under it, and the ones up against its foot come up with it.
  */
 fun Layout.fitPanel(
     id: Int,
@@ -406,8 +406,8 @@ private class OnRows(val bit: Bit, val from: Int, val to: Int, val slot: WidgetS
 
 /**
  * Things measured in dp put back on to rows: a row belongs to the panel higher up in it, and the next starts part of
- * the way up into it. Where that leaves the last of them without a row, it belongs to the one lower down, and the
- * other hangs over into it. Null when there are not enough rows for either.
+ * the way up into it. Where that leaves the last of them without a row, it belongs to the one lower down, and the other
+ * hangs over into it. Null when there are not enough rows for either.
  */
 private fun Layout.onRows(set: List<Bit>, page: Int, g: GridSize): List<OnRows>? =
     onRows(set, page, g, false) ?: onRows(set, page, g, true)
@@ -443,7 +443,9 @@ private fun Layout.onRows(set: List<Bit>, page: Int, g: GridSize, hang: Boolean)
             }
         }
         if (row + n > g.end(page)) return null
-        val pct = if (w.spanOn(g, page).second == b.to - b.from) w.widthPct else (100f * (b.to - b.from) / g.cols).roundToInt()
+        val pct =
+            if (w.spanOn(g, page).second == b.to - b.from) w.widthPct
+            else (100f * (b.to - b.from) / g.cols).roundToInt()
         val put = w.copy(page = page, row = row, col = b.from, down = down, over = over, heightDp = h, widthPct = pct)
         rows.add(OnRows(b, row, row + n, put))
     }

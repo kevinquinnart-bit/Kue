@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.appwidget.AppWidgetProviderInfo
@@ -189,6 +189,7 @@ object Sheets {
                         is Sheet.DialAll -> Dial.All(s.id)
                         is Sheet.DialRemove -> Dial.Remove(s.id, s.person, s.name)
                         is Sheet.BoxEdit -> AppsBox.Edit(s.id)
+                        is Sheet.BarEdit -> Bar.Edit(s.id)
                         Sheet.DockMenu -> DockSheets.Menu()
                         Sheet.DockAdd -> DockSheets.Add()
                         Sheet.Buttons -> Functions.Pick()
@@ -709,7 +710,7 @@ object Sheets {
     private fun MostUsed() {
         val context = LocalContext.current
         // As it stood when opened, so nothing moves under the finger.
-        val apps = remember { Phone.mostUsed(KueCard.MOST_USED) }
+        val apps = remember { Phone.mostUsed(RowsView.MOST_USED) }
         Frame("Most used", full = Phone.folderFull) {
             if (apps.isEmpty()) Words("Fills itself as you open apps.", 13, K.Soft)
             Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -799,6 +800,10 @@ object Sheets {
                         Nav.sheet = Sheet.BoxEdit(widgetId)
                     }
                 Panels.ROWS -> KueSettings.Go("Rows", "", look, PhoneIcons.APPS) { Nav.sheet = Sheet.AppRows }
+                Panels.TOOLS ->
+                    KueSettings.Go("Buttons on it", "", look, PhoneIcons.APPS) {
+                        Nav.sheet = Sheet.BarEdit(widgetId)
+                    }
                 Panels.WEATHER -> KueSettings.Go("Place", "", look, PhoneIcons.PIN) { Nav.sheet = Sheet.WeatherPlace }
                 Panels.DIARY ->
                     KueSettings.Go("Calendars", "", look, KueSettings.Icons.CALENDAR) {
@@ -810,12 +815,7 @@ object Sheets {
                     }
             }
             // How it looks can be changed with the layout locked: nothing moves.
-            if (kind != null)
-                KueSettings.Go("Style", "", look, PhoneIcons.PALETTE) {
-                    Nav.sheet = null
-                    Nav.resizing = widgetId
-                    Styles.open = widgetId
-                }
+            KueSettings.Go("Style", "", look, PhoneIcons.PALETTE) { Styles.dress(widgetId) }
             // The dock can be full of these, with no empty place to hold.
             if (docked)
                 KueSettings.Go("Add more to the dock", "", look, KueSettings.Icons.PLUS) { Nav.sheet = Sheet.DockMenu }
@@ -853,12 +853,8 @@ object Sheets {
                 listOf(
                     KueSettings.Act(KueSettings.Icons.PLUS, "Add") { Nav.sheet = Sheet.AddPanel() },
                     KueSettings.Act(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },
-                    // Wallpaper, themes and icons are all in Settings › Look and feel: one place, one name.
-                    KueSettings.Act(PhoneIcons.PALETTE, "Look") {
-                        Nav.sheet = null
-                        Nav.settingsAt = "look"
-                        Nav.settings = true
-                    },
+                    // On the page itself, seen as it is chosen. What is the same everywhere is in Settings.
+                    KueSettings.Act(PhoneIcons.PALETTE, "Look") { Styles.dress(Styles.PAGE) },
                     KueSettings.Act(KueSettings.Icons.GEAR, "Settings") {
                         Nav.sheet = null
                         Nav.settings = true

@@ -1,9 +1,8 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.Manifest
 import android.app.AlarmManager
-import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -15,23 +14,16 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Geocoder
 import android.location.LocationManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
-import android.telephony.TelephonyManager
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -43,7 +35,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -52,12 +43,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,7 +52,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,26 +60,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.IntrinsicMeasurable
@@ -102,8 +77,6 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -119,8 +92,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import art.kquinn.kuephone.KueSettings.field
@@ -182,115 +153,7 @@ object KueCard {
     }
 
     /** Whether the card is on a home page with apps in it. */
-    fun holdsApps(l: Layout = Store.layout): Boolean =
-        l.widgets.any { it.widgetId == ID && it.page >= 0 }
-
-    /** The one just let go in the rows: its row slides so it is seen where it was put. */
-    var reveal by mutableStateOf<String?>(null)
-
-    /** The one being dragged along the rows and the place the others have made for it; null when none is. */
-    var moving by mutableStateOf<CardMove?>(null)
-
-    /**
-     * The folder in the rows that takes the app being dragged if it is let go now (outlined in yellow); null when none.
-     */
-    var into by mutableStateOf<String?>(null)
-
-    /** The row the finger came over last, and when. */
-    private var cameOver: Pair<Int, Long>? = null
-
-    /** How long an app waits over the other row before that row makes room, so a folder there can be reached first. */
-    private const val SETTLE_MS = 300L
-
-    /** Nothing is being dragged along the rows (any more). */
-    fun stopMoving() {
-        moving = null
-        into = null
-        cameOver = null
-    }
-
-    /** Each row's sliding state (0 the first), and how many places at its start aren't apps (the Most used folder). */
-    private val sliding = HashMap<Int, Pair<LazyListState, Int>>()
-
-    /**
-     * What one place in a row shows: the app itself; the one being dragged, gone to the other row; or its place there.
-     */
-    private enum class Place {
-        HERE,
-        AWAY,
-        GAP,
-    }
-
-    private const val GAP = "gap:"
-
-    /**
-     * The finger holding [id] is over row [row], [x] from its left edge: it gets the place there and the others move
-     * along. An [app] held on the middle of a folder is going in it, so that folder keeps still. Goes by where each
-     * place in the row ends up, not by icons still on their way there.
-     */
-    fun makeRoom(id: String, row: Int, x: Float, app: Boolean, letGo: Boolean = false) {
-        val (state, lead) = sliding[row] ?: return
-        val clock = SystemClock.uptimeMillis()
-        if (cameOver?.first != row) cameOver = row to clock
-        val from = shownRows.indexOfFirst { id in it }
-        val rest = shownRows.getOrNull(row)?.filter { it != id } ?: return
-        if (from < 0) return
-        val was = moving?.takeIf { it.id == id } ?: CardMove(id, from, shownRows[from].indexOf(id))
-        val info = state.layoutInfo
-        val seen =
-            info.visibleItemsInfo.filter {
-                it.size > 0 && it.offset < info.viewportEndOffset && it.offset + it.size > info.viewportStartOffset
-            }
-        if (seen.isEmpty()) {
-            if (rest.isEmpty() && was.row != row) moving = CardMove(id, row, 0)
-            return
-        }
-        // The row hasn't been laid out since the last move yet: looked at again in a moment.
-        val now = was.index.takeIf { was.row == row }
-        val at = seen.firstOrNull { it.key == id || it.key == GAP + id }?.index?.minus(lead)
-        if (now != null && at != null && at != now || now == null && at != null) return
-        val inside = x.coerceIn(info.viewportStartOffset + 1f, info.viewportEndOffset - 1f)
-        val under = seen.firstOrNull { inside >= it.offset && inside < it.offset + it.size }
-        val key = under?.key
-        val wait = app && now == null && !letGo && clock - (cameOver?.second ?: 0L) < SETTLE_MS
-        // At the very end of a row with more to come, the row slides on and no folder going by takes the app.
-        val slides =
-            under != null &&
-                (state.canScrollForward && inside > info.viewportEndOffset - under.size * CardMove.SIDE ||
-                    state.canScrollBackward && inside < info.viewportStartOffset + under.size * CardMove.SIDE)
-        if (app && !slides && key is String && Store.layout.item(key) is FolderItem) {
-            val (beside, takes) = CardMove.byFolder(rest, key, now, (inside - under.offset) / under.size)
-            into = if (takes) key else null
-            if (wait) return
-            move(was, beside?.let { CardMove(id, row, it) } ?: was)
-            return
-        }
-        into = null
-        if (wait) return
-        val place =
-            when (key) {
-                null -> if (inside < seen.first().offset) 0 else rest.size
-                id,
-                GAP + id -> now ?: return
-                "most-used" -> 0
-                else -> CardMove.place(rest, key as String, now) ?: return
-            }
-        move(was, CardMove(id, row, place))
-    }
-
-    private fun move(was: CardMove, next: CardMove) {
-        if (next == was) {
-            if (moving == null) moving = was
-            return
-        }
-        // The rows stay where they are slid to: left alone, a row follows its first icon when that one moves.
-        for ((s, _) in sliding.values) s.requestScrollToItem(s.firstVisibleItemIndex, s.firstVisibleItemScrollOffset)
-        moving = next
-    }
-
-    /** The card's rows as they show now, by id: what "My own order" starts from when something is moved by hand. */
-    var shownRows: List<List<String>> = emptyList()
-        private set
+    fun holdsApps(l: Layout = Store.layout): Boolean = l.widgets.any { it.widgetId == ID && it.page >= 0 }
 
     /** Where the app or shortcut [key] ended up, in words, for the notice and the report. */
     fun whereIs(key: String): String {
@@ -626,7 +489,7 @@ object KueCard {
      * data behind it ([Health.show]).
      */
     @Composable
-    private fun Reading(k: Health.Kind, s: PanelStyle, tap: Boolean = true) {
+    internal fun Reading(k: Health.Kind, s: PanelStyle, tap: Boolean = true) {
         val context = LocalContext.current
         val ask = !healthOk && Steps.available(context)
         val value =
@@ -647,9 +510,10 @@ object KueCard {
                 value ?: "-",
                 if (ask) "tap to allow" else since ?: k.unit,
                 s,
-                if (since != null) K.Soft else healthInk(k.key, value, steps),
+                if (since != null) Pen.soft
+                else if (Pen.filled) Pen.words else healthInk(k.key, value, steps, Pen.words),
             ) { size ->
-                val colour = Styles.signColour(s, k.colour)
+                val colour = Styles.signOr(k.colour)
                 if (k.key == "steps") WeatherPics.Footprints(size, colour)
                 else KueSettings.Icon(k.icon, size, colour, 2.2f, filled = k.filled)
             }
@@ -662,8 +526,7 @@ object KueCard {
      * goal is reached; calories never coloured. A reading half an hour old is grey ([Health.since]). Only the number
      * changes, never the icon.
      */
-    private fun healthInk(key: String, value: String?, steps: Int?): Color {
-        val ink = K.Ink
+    private fun healthInk(key: String, value: String?, steps: Int?, ink: Color): Color {
         return when (key) {
             "heart" ->
                 value?.toIntOrNull()?.let {
@@ -747,7 +610,7 @@ object KueCard {
                                 pop()
                             }
                         },
-                        color = K.Ink,
+                        color = Pen.words,
                         fontSize = (timeSp * timeFit).sp,
                         fontFamily = K.Poppins,
                         fontWeight = FontWeight.SemiBold,
@@ -761,12 +624,12 @@ object KueCard {
                     // The alarm clock.
                     Spacer(Modifier.width(4.dp))
                     Column(Modifier.width(alarmW), horizontalAlignment = Alignment.CenterHorizontally) {
-                        KueSettings.Icon(ALARM, alarmIcon, if (alarm != null) K.Accent else K.Ink, 1.8f)
+                        KueSettings.Icon(ALARM, alarmIcon, if (alarm != null) Pen.sign else Pen.words, 1.8f)
                         if (alarm != null)
                             for (part in alarm.split(' ')) {
                                 Text(
                                     part,
-                                    color = K.Accent,
+                                    color = Pen.sign,
                                     fontSize = alarmSp.sp,
                                     fontFamily = K.Poppins,
                                     fontWeight = FontWeight.Bold,
@@ -779,7 +642,7 @@ object KueCard {
                 }
                 Text(
                     SimpleDateFormat("EEE d MMMM", Locale.UK).format(now),
-                    color = K.KueBlue,
+                    color = Pen.cue,
                     fontSize = (dateSp * dateFit).sp,
                     fontFamily = K.Poppins,
                     maxLines = 1,
@@ -868,12 +731,12 @@ object KueCard {
             Panels.WEATHER -> WeatherAcross()
             Panels.TIME -> Clock(Modifier.fillMaxWidth(), now, room, beside, context, bell = way == 0)
             Panels.PLAYING -> NowPlaying(context)
-            Panels.STATUS -> StatusLine(minute)
+            Panels.STATUS -> PhoneSigns.Line(minute)
             Panels.COUNTDOWN ->
                 Words(
                     Phone.countdowns.firstOrNull()?.let { countdown(it) } ?: "No countdown set",
                     15,
-                    K.Ink,
+                    Pen.words,
                     centre = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -897,9 +760,9 @@ object KueCard {
                 },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                KueSettings.Icon(KueSettings.Icons.MUSIC, 22.dp, K.Accent, 2f)
+                KueSettings.Icon(KueSettings.Icons.MUSIC, 22.dp, Pen.sign, 2f)
                 Spacer(Modifier.width(10.dp))
-                Words("Nothing playing", 15, K.Soft)
+                Words("Nothing playing", 15, Pen.soft)
             }
             return
         }
@@ -916,14 +779,14 @@ object KueCard {
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
                     )
-                else KueSettings.Icon(KueSettings.Icons.MUSIC, 22.dp, K.Soft, 2f)
+                else KueSettings.Icon(KueSettings.Icons.MUSIC, 22.dp, Pen.soft, 2f)
             }
             Column(
                 Modifier.weight(1f).padding(horizontal = 10.dp).cardTap("Open the player") { Media.openApp(context) }
             ) {
                 Text(
                     Media.title,
-                    color = K.Ink,
+                    color = Pen.words,
                     fontSize = 15.sp,
                     fontFamily = K.Poppins,
                     fontWeight = FontWeight.Bold,
@@ -933,7 +796,7 @@ object KueCard {
                 if (Media.artist.isNotEmpty())
                     Text(
                         Media.artist,
-                        color = K.Soft,
+                        color = Pen.soft,
                         fontSize = 13.sp,
                         fontFamily = K.Poppins,
                         maxLines = 1,
@@ -1001,7 +864,7 @@ object KueCard {
                 Spacer(Modifier.width(8.dp))
                 Text(
                     AppPanels.name(key).substringAfter(": "),
-                    color = K.Ink,
+                    color = Pen.words,
                     fontSize = 15.sp,
                     fontFamily = K.Poppins,
                     fontWeight = FontWeight.Bold,
@@ -1019,9 +882,9 @@ object KueCard {
                             "Update " + app.name + " for this panel"
                         else "Not on this phone",
                         13,
-                        K.Soft,
+                        Pen.soft,
                     )
-                list.isEmpty() -> Words("Nothing to show yet", 13, K.Soft)
+                list.isEmpty() -> Words("Nothing to show yet", 13, Pen.soft)
                 else -> {
                     var i = 0
                     while (i < list.size) {
@@ -1045,7 +908,7 @@ object KueCard {
                                     ) {
                                         Text(
                                             b.text,
-                                            color = K.Accent,
+                                            color = Pen.sign,
                                             fontSize = 15.sp,
                                             fontFamily = K.Poppins,
                                             fontWeight = FontWeight.SemiBold,
@@ -1063,7 +926,7 @@ object KueCard {
                             "title" ->
                                 Text(
                                     r.text,
-                                    color = K.Ink,
+                                    color = Pen.words,
                                     fontSize = 17.sp,
                                     fontFamily = K.Poppins,
                                     fontWeight = FontWeight.SemiBold,
@@ -1075,7 +938,7 @@ object KueCard {
                                 Row(tapMod, verticalAlignment = Alignment.Bottom) {
                                     Text(
                                         r.text,
-                                        color = K.Ink,
+                                        color = Pen.words,
                                         fontSize = 24.sp,
                                         fontFamily = K.Poppins,
                                         fontWeight = FontWeight.Bold,
@@ -1086,7 +949,7 @@ object KueCard {
                                         Spacer(Modifier.width(6.dp))
                                         Text(
                                             r.detail,
-                                            color = K.Soft,
+                                            color = Pen.soft,
                                             fontSize = 13.sp,
                                             fontFamily = K.Poppins,
                                             maxLines = 1,
@@ -1101,7 +964,7 @@ object KueCard {
                                 ) {
                                     Text(
                                         r.text,
-                                        color = K.Ink,
+                                        color = Pen.words,
                                         fontSize = 15.sp,
                                         fontFamily = K.Poppins,
                                         maxLines = 1,
@@ -1112,7 +975,7 @@ object KueCard {
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             r.detail,
-                                            color = K.KueBlue,
+                                            color = Pen.cue,
                                             fontSize = 13.sp,
                                             fontFamily = K.Poppins,
                                             maxLines = 1,
@@ -1124,106 +987,6 @@ object KueCard {
                         i++
                     }
                 }
-            }
-        }
-    }
-
-    /**
-     * Search and the camera on their own line, named and in Kue yellow, so they are seen, in one bar with a line
-     * between each.
-     */
-    @Composable
-    private fun Tools(context: Context, tall: Modifier = Modifier.height(BAR_DP.dp), bar: Boolean = Phone.searchBar) {
-        if (bar) {
-            SearchBar(context, tall)
-            return
-        }
-        // The same corners as the boxes over and under it.
-        Row(
-            Modifier.fillMaxWidth().then(tall).pill(RoundedCornerShape(16.dp)).padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LineAction(KueSettings.Icons.SEARCH, "Search", Modifier.weight(1f)) {
-                Drawer.searchFirst = true
-                Drawer.webFirst = true
-                Nav.drawer = true
-            }
-            Upright(Modifier.padding(vertical = 6.dp))
-            LineAction(CAMERA, "Camera", Modifier.weight(1.05f)) { openCamera(context) }
-            // The phone's own settings from the home page.
-            Upright(Modifier.padding(vertical = 6.dp))
-            LineAction(KueSettings.Icons.GEAR, "Settings", Modifier.weight(1.1f)) { Nav.sheet = Sheet.SettingsPick }
-        }
-    }
-
-    /** What the bar looks like as one [bar] or as three buttons, for choosing between them. */
-    @Composable
-    fun BarPicture(bar: Boolean) {
-        val context = LocalContext.current
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val by = maxWidth.value / 330f
-            Box(
-                Modifier.requiredWidth(330.dp).graphicsLayer {
-                    scaleX = by
-                    scaleY = by
-                }
-            ) {
-                Tools(context, Modifier.height(BAR_DP.dp), bar)
-            }
-        }
-    }
-
-    /** How much of the search bar's right-hand end the camera and Settings each take, in dp. */
-    const val BAR_END = 48
-
-    /** How tall the bar starts, in dp, and the most it can be pulled to. */
-    const val BAR_DP = 44
-    const val BAR_MOST = 64
-
-    /**
-     * The bar with most of it for Search, the chosen search engine's own page a tap away, and the camera and Settings
-     * as signs.
-     */
-    @Composable
-    private fun SearchBar(context: Context, tall: Modifier) {
-        Row(
-            Modifier.fillMaxWidth().then(tall).pill(RoundedCornerShape(16.dp)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                Modifier.weight(1f)
-                    .fillMaxHeight()
-                    .cardTap("Search") {
-                        Drawer.searchFirst = true
-                        Drawer.webFirst = true
-                        Nav.drawer = true
-                    }
-                    .padding(start = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                KueSettings.Icon(KueSettings.Icons.SEARCH, 22.dp, K.Accent, 2.2f)
-                Spacer(Modifier.width(10.dp))
-                Text("Search", color = K.Soft, fontSize = 15.sp, fontFamily = K.Poppins, maxLines = 1, softWrap = false)
-            }
-            val engine = Search.ENGINES[Phone.searchEngine].first
-            Box(
-                Modifier.width(BAR_END.dp).fillMaxHeight().cardTap("Open $engine") { Search.openEngine(context) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Words(engine.take(1), 20, K.Accent, bold = true)
-            }
-            Upright(Modifier.padding(vertical = 6.dp))
-            Box(
-                Modifier.width(BAR_END.dp).fillMaxHeight().cardTap("Camera") { openCamera(context) },
-                contentAlignment = Alignment.Center,
-            ) {
-                KueSettings.Icon(CAMERA, 24.dp, K.Accent, 2.2f)
-            }
-            Box(
-                Modifier.width(BAR_END.dp).fillMaxHeight().cardTap("Settings") { Nav.sheet = Sheet.SettingsPick },
-                contentAlignment = Alignment.Center,
-            ) {
-                KueSettings.Icon(KueSettings.Icons.GEAR, 23.dp, K.Accent, 2.2f)
             }
         }
     }
@@ -1258,17 +1021,15 @@ object KueCard {
         }
         // The rows know where their icons are on the screen; a picture of them mustn't.
         if (key == Panels.ROWS && still) {
-            Panel(Modifier.fillMaxSize(), style, inBox, 0.dp) { RowsPicture() }
+            Panel(Modifier.fillMaxSize(), style, inBox, 0.dp) { RowsView.Picture() }
             return
         }
         // The bar fills the place it has, so what is pulled is the bar itself, with no room of its own round it.
         if (key == Panels.TOOLS) {
-            LaunchedEffect(Unit) { onContentHeight(BAR_DP) }
+            LaunchedEffect(Unit) { onContentHeight(Bar.DP) }
+            val most = if (inBox) Dp.Unspecified else Bar.most(Store.layout.barFor(id)).dp
             Box(hold.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Tools(
-                    context,
-                    if (inBox) Modifier.fillMaxHeight() else Modifier.heightIn(max = BAR_MOST.dp).fillMaxHeight(),
-                )
+                Box(Modifier.heightIn(max = most).fillMaxSize()) { Bar.Show(id, style, inBox, still) }
             }
             return
         }
@@ -1290,7 +1051,7 @@ object KueCard {
             LaunchedEffect(natural) { onContentHeight(natural) }
             Panel(hold.fillMaxSize(), style, inBox, if (key == Panels.ROWS) 0.dp else 12.dp) {
                 when (key) {
-                    Panels.ROWS -> Rows()
+                    Panels.ROWS -> RowsView.Rows()
                     Panels.APPS -> AppsBox.Panel(id)
                     else -> Dial.Panel(context, id, fit = true)
                 }
@@ -1369,8 +1130,9 @@ object KueCard {
         if (People.idOf(key) != null) {
             val who = People.who(key)
             val scope = rememberCoroutineScope()
+            // Its corners are the photo's; the box behind that has the usual ones.
             Box(
-                with(Styles) { Modifier.fillMaxSize().dressed(style.copy(shape = 0), button = true, inBox = inBox) }
+                with(Styles) { Modifier.fillMaxSize().dressed(style.copy(shape = 0), Wear.SMALL, inBox) }
                     .then(
                         if (still) Modifier
                         else Modifier.cardTap("Call " + Panels.name(key)) { People.tapped(context, who, scope) }
@@ -1378,30 +1140,31 @@ object KueCard {
                     .padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                People.Face(who, style)
+                Styles.Inked(style, Wear.SMALL, inBox) { People.Face(who, style) }
             }
             return
         }
         val reading = Health.kind(Panels.reading(key))
         if (reading != null) {
             Box(
-                with(Styles) { Modifier.fillMaxSize().dressed(style, button = true, inBox = inBox) }.padding(4.dp),
+                with(Styles) { Modifier.fillMaxSize().dressed(style, Wear.SMALL, inBox) }.padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Reading(reading, style, !still)
+                Styles.Inked(style, Wear.SMALL, inBox) { Reading(reading, style, !still) }
             }
             return
         }
         // Listening as the phone is opened shows on the Voice button itself; a tap then stops it.
         val hears = key == Voice.KEY && Voice.waitingFor
         val docked = Store.layout.widgets.any { it.widgetId == id && it.page == Layout.DOCK_PAGE }
-        // The torch is filled in while it is lit.
-        val worn = if (Functions.lit(key)) style.copy(look = 2) else style
+        // The torch is filled in while it is lit, in white when it is yellow already.
+        val lights = if (style.fill == Paint.YELLOW || style.fill == Paint.ALL[0].first) 0xFFFFFFFF else Paint.YELLOW
+        val worn = if (Functions.lit(key)) style.copy(fill = lights, solid = 100, ink = 0L, text = 0L) else style
         val waiting = Functions.waiting(key)
         Box(
             with(Styles) {
                     Modifier.fillMaxSize()
-                        .dressed(worn, button = true, inBox = inBox)
+                        .dressed(worn, Wear.SMALL, inBox)
                         .then(if (hears) Modifier.blinking(worn) else Modifier)
                 }
                 .then(
@@ -1417,14 +1180,16 @@ object KueCard {
                 .padding(4.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (key == Panels.BATTERY) Styles.BatteryFace(style)
-            else
-                Styles.ButtonFace(
-                    signOf(key),
-                    if (hears) "Listening" else Panels.name(key),
-                    worn,
-                    if (docked) Store.layout.dockWords() else emptyList(),
-                )
+            Styles.Inked(worn, Wear.SMALL, inBox) {
+                if (key == Panels.BATTERY) Styles.BatteryFace(style)
+                else
+                    Styles.ButtonFace(
+                        style.sign.ifEmpty { Functions.iconOf(key) },
+                        if (hears) "Listening" else Panels.name(key),
+                        worn,
+                        if (docked) Store.layout.dockWords() else emptyList(),
+                    )
+            }
         }
         // Missed calls, messages: a circle in its corner, bigger on a bigger button.
         if (waiting > 0) {
@@ -1443,31 +1208,22 @@ object KueCard {
         }
     }
 
-    /** Only the sign of small one [key], [size] big: for a picture of where it is. */
+    /** Only the sign of small one [key], [size] big: for a picture of where it is, or on a bar. */
     @Composable
     fun Sign(key: String, s: PanelStyle, size: Dp) {
         val k = Health.kind(Panels.reading(key))
-        val own = s.copy(look = 0)
+        val chosen = Paint.of(s.ink)
         when {
-            k?.key == "steps" -> WeatherPics.Footprints(size, Styles.signColour(own, k.colour))
-            k != null -> KueSettings.Icon(k.icon, size, Styles.signColour(own, k.colour), 2.2f, filled = k.filled)
-            key == Panels.BATTERY -> Styles.BatterySign(own, size)
-            People.idOf(key) != null -> KueSettings.Icon(PhoneIcons.CONTACT, size, K.Accent, 2f)
-            else -> KueSettings.Icon(signOf(key), size, Styles.signColour(own, K.Accent), 2f)
+            k?.key == "steps" -> WeatherPics.Footprints(size, chosen ?: Styles.signOr(k.colour))
+            k != null -> KueSettings.Icon(k.icon, size, chosen ?: Styles.signOr(k.colour), 2.2f, filled = k.filled)
+            key == Panels.BATTERY -> Styles.BatterySign(s, size)
+            People.idOf(key) != null -> KueSettings.Icon(PhoneIcons.CONTACT, size, Pen.sign, 2f)
+            else -> KueSettings.Icon(s.sign.ifEmpty { Functions.iconOf(key) }, size, chosen ?: Pen.sign, 2f)
         }
     }
 
-    /** What button [key] has drawn on it. */
-    private fun signOf(key: String): String =
-        when (key) {
-            Panels.SEARCH -> KueSettings.Icons.SEARCH
-            Panels.CAMERA -> CAMERA
-            Panels.SETTINGS -> KueSettings.Icons.GEAR
-            else -> Functions.icon(key) ?: KueSettings.Icons.GEAR
-        }
-
     /** Does what button [key] is for. */
-    private fun press(context: Context, key: String) {
+    internal fun press(context: Context, key: String) {
         when (key) {
             Panels.SEARCH -> {
                 Drawer.searchFirst = true
@@ -1490,41 +1246,29 @@ object KueCard {
         side: Dp = 12.dp,
         content: @Composable () -> Unit,
     ) {
-        val bare = inBox && style.look <= 1
+        val bare = inBox && !style.boxed(Wear.BOX, true)
         Box(
-            with(Styles) { modifier.fillMaxWidth().dressed(style, button = false, inBox = inBox) }
+            with(Styles) { modifier.fillMaxWidth().dressed(style, Wear.BOX, inBox) }
                 .padding(
                     horizontal = if (bare) 0.dp else side,
                     vertical = if (bare) 0.dp else if (side.value > 0f) 8.dp else 2.dp,
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            content()
+            Styles.Inked(style, Wear.BOX, inBox, content)
         }
     }
 
-    /** The line between two parts of a panel. */
-    private val LINE: Color
-        get() = K.Ink.copy(alpha = 0.14f)
-
     /** A thin upright line between two parts of a panel, faded at both ends. */
     @Composable
-    private fun Upright(modifier: Modifier = Modifier) {
+    internal fun Upright(modifier: Modifier = Modifier) {
+        val line = Pen.line
         Box(
             modifier
                 .padding(vertical = 4.dp)
                 .width(1.dp)
                 .fillMaxHeight()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.Transparent,
-                            LINE,
-                            LINE,
-                            Color.Transparent,
-                        )
-                    )
-                )
+                .background(Brush.verticalGradient(listOf(Color.Transparent, line, line, Color.Transparent)))
         )
     }
 
@@ -1539,462 +1283,6 @@ object KueCard {
     // The dock's size, so the card's rows match the dock under them.
     val iconDp: Int
         get() = Phone.dockIconDp
-
-    /** How many apps the Most used folder holds. */
-    const val MOST_USED = 12
-
-    /** The rows of apps and folders, in the box they have: they share out its height. */
-    @Composable
-    private fun Rows() {
-        DisposableEffect(Unit) {
-            onDispose { Drags.cardArea = Rect.Zero }
-        }
-        // Another row, or longer names in one: the page is shared out again, so they all show.
-        val need = rowsDp()
-        LaunchedEffect(need) { Store.update { it } }
-        Box(
-            // All of it takes a dropped app or folder; outlined only while one is dragged.
-            Modifier.fillMaxSize()
-                .then(
-                    if (Drags.now != null) Modifier.border(2.dp, K.Accent, RoundedCornerShape(16.dp)) else Modifier
-                )
-                .onGloballyPositioned { Drags.cardArea = it.boundsInRoot() }
-        ) {
-            AppRows(Modifier.fillMaxHeight())
-        }
-    }
-
-    /**
-     * The "Most used" folder: looks like their other folders and opens like one, but KuePhone fills it with the apps
-     * opened most. The apps stay in their own folders too.
-     */
-    @Composable
-    private fun MostUsedTile(modifier: Modifier, icon: Int, names: Int) {
-        // Counted again each time home is come back to, after the app just used.
-        val apps = remember(Nav.resumes, Apps.all, Phone.hidden) { Phone.mostUsed(MOST_USED) }
-        val like = Store.layout.home.filterIsInstance<FolderItem>().firstOrNull()
-        Column(
-            modifier
-                .clip(RoundedCornerShape(12.dp))
-                .cardTap("Most used apps") { Nav.sheet = Sheet.MostUsed }
-                .padding(vertical = 2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            FolderIcon(
-                FolderItem(
-                    "most-used",
-                    "Most used",
-                    apps,
-                    colour = like?.colour ?: 0L,
-                    look = (like?.look ?: 2).let { if (it == 3) 2 else it },
-                ),
-                icon.dp,
-            )
-            if (Phone.labels) {
-                Spacer(Modifier.height(2.dp))
-                Home.Label("Most used", names)
-            }
-        }
-    }
-
-    /**
-     * The apps and folders in the card, in rows that each swipe sideways, as the rows in KueSounds do. They are shared
-     * out over the rows in order.
-     */
-    @Composable
-    private fun AppRows(modifier: Modifier) {
-        val layout = Store.layout
-        val placed = layout.cardItems.mapNotNull { id -> layout.home.firstOrNull { it.id == id } }
-        val chosen = iconDp
-        BoxWithConstraints(modifier.fillMaxWidth()) {
-            // Five places to a row, in line with the dock's under them; fewer in a narrower box, and the rest swipe
-            // along.
-            val gap = Phone.widgetGapDp.toFloat()
-            val across = across(maxWidth.value)
-            val inset = (Home.iconsIn(maxWidth.value + gap, across, chosen) - gap / 2f).dp
-            val cellW = (maxWidth - inset * 2) / across
-            Column(
-                // At most two rows, so no scrolling up and down; each row swipes sideways.
-                Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                // Shown once there is something to put in it.
-                val mostUsed = Phone.mostUsedFolder && Phone.mostUsed(1).isNotEmpty()
-                if (placed.isEmpty() && !mostUsed) {
-                    Words(
-                        "Drag apps and folders in here",
-                        13,
-                        K.Soft,
-                        centre = true,
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                    )
-                    return@Column
-                }
-                val most = Phone.cardAppRows
-                // Five across, the dock's sizes and places; more in a row swipe along. The Most used folder takes the
-                // first place of the first row; the rest follow on as placed.
-                val extra = if (mostUsed) 1 else 0
-                // Any number in each row, sorted as chosen in Settings. Worked out again when home is come back to, not
-                // while an app is being opened, so nothing jumps under the finger.
-                val rows =
-                    remember(
-                        placed,
-                        Phone.cardOrder,
-                        Phone.cardFoldersAbove,
-                        most,
-                        extra,
-                        layout.cardSplit,
-                        Nav.resumes,
-                        Apps.all,
-                        Phone.hidden,
-                        Phone.renames,
-                    ) {
-                        CardRows.arrange(
-                            placed,
-                            Phone.cardOrder,
-                            Phone.cardFoldersAbove,
-                            most,
-                            extra,
-                            layout.cardSplit,
-                            rowFacts(),
-                        )
-                    }
-                SideEffect { shownRows = rows.map { r -> r.map { it.id } } }
-                // Icons always at the size chosen; the rows keep their own height and the card's top part gives way.
-                val icon = chosen
-                for (r in rows.indices) {
-                    val lead = if (r == 0) extra else 0
-                    val row = rows[r]
-                    // While one is dragged: the others with its place among them. Gone to the other row, it stays here
-                    // with no width, since the finger is still on it.
-                    val move = moving
-                    val places: List<Pair<Item, Place>> =
-                        remember(row, move) {
-                            val own = move?.let { m -> row.indexOfFirst { it.id == m.id } } ?: -1
-                            val one = move?.let { m -> rows.flatten().firstOrNull { it.id == m.id } }
-                            if (move == null || one == null) row.map { it to Place.HERE }
-                            else {
-                                val rest = row.filter { it.id != move.id }.map { it to Place.HERE }.toMutableList()
-                                if (move.row == r)
-                                    rest.add(
-                                        move.index.coerceIn(0, rest.size),
-                                        one to if (own >= 0) Place.HERE else Place.GAP,
-                                    )
-                                else if (own >= 0) rest.add(own.coerceAtMost(rest.size), one to Place.AWAY)
-                                rest
-                            }
-                        }
-                    if (row.isEmpty() && lead == 0) continue
-                    // A sideways swipe stays in its row: what the row doesn't use isn't passed on to the pages, so only
-                    // a deliberate swipe outside the rows turns the page. Back to the start after KuePhone is left and
-                    // come back to, or its page is swiped away and back.
-                    val state = rememberLazyListState()
-                    LaunchedEffect(Nav.resumes, Nav.page, Nav.homePresses) { state.scrollToItem(0) }
-                    // The one just let go here is brought into view (a row keeps showing what it showed, so one put
-                    // first would be just off its start).
-                    LaunchedEffect(reveal, row) {
-                        val at = row.indexOfFirst { it.id == reveal }
-                        if (at < 0) return@LaunchedEffect
-                        withFrameNanos {}
-                        val info = state.layoutInfo
-                        val there = info.visibleItemsInfo.firstOrNull { it.key == reveal }
-                        if (there == null || there.offset < 0 || there.offset + there.size > info.viewportEndOffset)
-                            state.animateScrollToItem(if (at == 0) 0 else at + lead)
-                        reveal = null
-                    }
-                    // While an app or folder is dragged over this row near either end, the row slides that way, so it
-                    // can be let go first or last.
-                    var rowArea by remember { mutableStateOf(Rect.Zero) }
-                    DisposableEffect(r, lead, state) {
-                        sliding[r] = state to lead
-                        onDispose {
-                            Drags.cardRows.remove(r)
-                            sliding.remove(r)
-                        }
-                    }
-                    val dragging = Drags.now != null
-                    val edgePx = with(LocalDensity.current) { 44.dp.toPx() }
-                    LaunchedEffect(dragging) {
-                        while (dragging) {
-                            val d = Drags.now ?: break
-                            val a = rowArea
-                            // For an app only the very end, as wide as a folder's side, so the last folder in view can
-                            // take it.
-                            val edge = if (d.item is AppItem) a.width / across * CardMove.SIDE else edgePx
-                            if (d.at.y in a.top..a.bottom) {
-                                if (d.at.x > a.right - edge && state.canScrollForward) state.dispatchRawDelta(14f)
-                                else if (d.at.x < a.left + edge && state.canScrollBackward) state.dispatchRawDelta(-14f)
-                            }
-                            if (r == 0) Drags.lookAtRows()
-                            delay(16)
-                        }
-                    }
-                    // One line for the names, so the rows sit close like the dock's ("squeeze"), or two for all of a
-                    // row with one too long for that.
-                    val named = (if (lead > 0) listOf("Most used") else emptyList()) + row.map { nameOf(it) }
-                    val names = if (Phone.labels && Home.twoLines("c$r", named, cellW)) 2 else 1
-                    val nameH =
-                        (if (names == 2) Home.twoSp().toFloat() else Phone.labelSp * 1.45f) *
-                            LocalDensity.current.fontScale
-                    // The row's ends fade out where an icon there is cut. With only whole ones showing nothing fades,
-                    // so the count on the last is as clear as the others.
-                    LazyRow(
-                        Modifier.fillMaxWidth()
-                            .padding(horizontal = inset)
-                            .nestedScroll(keepSideways)
-                            .onGloballyPositioned {
-                                rowArea = it.boundsInRoot()
-                                Drags.cardRows[r] = rowArea
-                            }
-                            .graphicsLayer {
-                                compositingStrategy = CompositingStrategy.Offscreen
-                            }
-                            .drawWithContent {
-                                drawContent()
-                                val edge = 12.dp.toPx()
-                                // Whether the one at an end is part in the row and part out of it; by a hair is only
-                                // rounding.
-                                val info = state.layoutInfo
-                                val hair = 3.dp.toPx()
-                                fun cut(size: Int, out: Int) = out > hair && size - out > hair
-                                val first = info.visibleItemsInfo.firstOrNull()
-                                val last = info.visibleItemsInfo.lastOrNull()
-                                if (last != null && cut(last.size, last.offset + last.size - info.viewportEndOffset))
-                                    drawRect(
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color.Black,
-                                                Color.Transparent,
-                                            ),
-                                            startX = size.width - edge,
-                                            endX = size.width,
-                                        ),
-                                        topLeft = Offset(size.width - edge, 0f),
-                                        size = Size(edge, size.height),
-                                        blendMode = BlendMode.DstIn,
-                                    )
-                                if (first != null && cut(first.size, info.viewportStartOffset - first.offset))
-                                    drawRect(
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color.Transparent,
-                                                Color.Black,
-                                            ),
-                                            startX = 0f,
-                                            endX = edge,
-                                        ),
-                                        size = Size(edge, size.height),
-                                        blendMode = BlendMode.DstIn,
-                                    )
-                            },
-                        state = state,
-                        // Room above each row for the count badges, which sit out on the icons' corners.
-                        // And under a second line, for the tails of its letters: the row is cut at its edges.
-                        contentPadding =
-                            PaddingValues(
-                                top = 10.dp,
-                                bottom = if (names == 2) Home.tails(LocalDensity.current.fontScale).dp else 0.dp,
-                            ),
-                    ) {
-                        if (lead > 0) item(key = "most-used") { MostUsedTile(Modifier.width(cellW), icon, names) }
-                        items(
-                            places.size,
-                            key = {
-                                places[it].let { (item, place) -> if (place == Place.GAP) GAP + item.id else item.id }
-                            },
-                        ) { i ->
-                            val (item, place) = places[i]
-                            // The others glide along while one is dragged; at any other time a row changes at once.
-                            val glide =
-                                Modifier.animateItem(
-                                    fadeInSpec = null,
-                                    fadeOutSpec = null,
-                                    placementSpec =
-                                        if (!dragging) null
-                                        else
-                                            spring(
-                                                stiffness = Spring.StiffnessMediumLow,
-                                                visibilityThreshold = IntOffset(1, 1),
-                                            ),
-                                )
-                            if (place == Place.GAP) {
-                                Held(item, glide.width(cellW), icon, names)
-                                return@items
-                            }
-                            DisposableEffect(item.id) {
-                                onDispose { Drags.cardCells.remove(item.id) }
-                            }
-                            Home.Cell(
-                                item,
-                                null,
-                                layout.home.indexOf(item),
-                                Phone.labels,
-                                glide
-                                    .then(
-                                        if (place == Place.AWAY) Modifier.graphicsLayer { alpha = 0f }.width(0.dp)
-                                        else Modifier.width(cellW)
-                                    )
-                                    .onGloballyPositioned { Drags.cardCells[item.id] = it.boundsInRoot() },
-                                iconDp = icon,
-                                fitHeight = (icon + 8f + nameH).dp,
-                                place = cellW,
-                                names = names,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /** How many places a row of them has in a box [wide] dp wide inside. */
-    private fun across(wide: Float): Int = (wide / (iconDp + 8f)).toInt().coerceIn(2, CardRows.ACROSS)
-
-    /** The first of each row as they are now, only to look at. */
-    @Composable
-    private fun RowsPicture() {
-        val home = Store.layout.home.associateBy { it.id }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val n = across(maxWidth.value)
-            Column(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-                shownRows.forEachIndexed { r, ids ->
-                    Row(Modifier.fillMaxWidth()) {
-                        val names = if ("c$r" in Phone.twoLined) 2 else 1
-                        val row = ids.take(n).mapNotNull { home[it] }
-                        for (item in row) Plain(item, Modifier.weight(1f), iconDp, names)
-                        if (row.size < n) Spacer(Modifier.weight((n - row.size).toFloat()))
-                    }
-                }
-            }
-        }
-    }
-
-    /** The place made for one dragged over from the other row: the same faint icon it leaves in its own. */
-    @Composable
-    private fun Held(item: Item, modifier: Modifier, icon: Int, names: Int) =
-        Plain(item, modifier.graphicsLayer { alpha = 0.25f }, icon, names)
-
-    /** An app or folder of the rows, its icon and its name. */
-    @Composable
-    private fun Plain(item: Item, modifier: Modifier, icon: Int, names: Int) {
-        Column(modifier.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (item is FolderItem) FolderIcon(item, icon.dp) else if (item is AppItem) AppIcon(item.key, icon.dp)
-            if (Phone.labels) {
-                Spacer(Modifier.height(2.dp))
-                Home.Label(nameOf(item), names)
-            }
-        }
-    }
-
-    private fun nameOf(item: Item): String = if (item is FolderItem) item.name else Apps.labelOf((item as AppItem).key)
-
-    /** What the rows are sorted by: how often, how lately, when put on, and the name. */
-    private fun rowFacts(): CardRows.Facts {
-        val lately = Phone.recent().withIndex().associate { (i, k) -> k to i }
-        return CardRows.Facts(
-            uses = { i -> i.keysIn().sumOf { Phone.usesOf(it) } },
-            recent = { i -> i.keysIn().minOfOrNull { lately[it] ?: Int.MAX_VALUE } ?: Int.MAX_VALUE },
-            installed = { i -> i.keysIn().maxOfOrNull { Apps.byKey[it]?.installedAt ?: 0L } ?: 0L },
-            label = { i -> if (i is FolderItem) i.name else Apps.labelOf((i as AppItem).key) },
-            fresh = { i -> i is AppItem && Apps.byKey[i.key]?.let { Phone.isNew(it) } == true },
-        )
-    }
-
-    /** Battery level (per cent) and whether it is charging. */
-    private fun batteryNow(context: Context): Pair<Int, Boolean> = runCatching {
-        val i = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-        val status = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        (level * 100 / scale.coerceAtLeast(1)) to
-            (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
-    }
-        .getOrDefault(-1 to false)
-
-    /** Wi-Fi and mobile signal (0 to 4, or -1 when not connected or not known) and whether Bluetooth is on. */
-    private data class Signals(val wifi: Int, val mobile: Int, val bluetooth: Boolean)
-
-    private fun signals(context: Context): Signals {
-        val wifi = runCatching {
-            val cm = context.getSystemService(ConnectivityManager::class.java)
-            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-            if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) -1
-            else {
-                val rssi = if (Build.VERSION.SDK_INT >= 29) caps.signalStrength else Int.MIN_VALUE
-                when {
-                    rssi == Int.MIN_VALUE -> 3
-                    rssi >= -55 -> 4
-                    rssi >= -66 -> 3
-                    rssi >= -77 -> 2
-                    rssi >= -88 -> 1
-                    else -> 0
-                }
-            }
-        }
-            .getOrDefault(-1)
-        val mobile = runCatching {
-            if (Build.VERSION.SDK_INT >= 28)
-                context.getSystemService(TelephonyManager::class.java).signalStrength?.level ?: -1
-            else -1
-        }
-            .getOrDefault(-1)
-        val bt = runCatching {
-            context.getSystemService(BluetoothManager::class.java).adapter?.isEnabled == true
-        }
-            .getOrDefault(false)
-        return Signals(wifi, mobile, bt)
-    }
-
-    @Composable
-    private fun StatusLine(minute: Int) {
-        val context = LocalContext.current
-        val sig = remember(minute, Nav.resumes) { signals(context) }
-        val (level, charging) = remember(minute, Nav.resumes) { batteryNow(context) }
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            // Apps with notifications, as their icons. Tap an app's icon: its newest notification opens (or the app).
-            // Tap the rest of the line: the phone's notifications come down. The icons take what room is left once the
-            // right-hand group (Bluetooth, Wi-Fi, signal, battery) has its own, so the battery never wraps.
-            val noted =
-                Dots.counts
-                    .filterValues { it > 0 }
-                    .keys
-                    .mapNotNull { pkg -> Apps.all.firstOrNull { it.pkg == pkg } }
-                    .take(7)
-            Row(
-                Modifier.weight(1f).clipToBounds(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                for (e in noted) Box(
-                    Modifier.clip(RoundedCornerShape(6.dp))
-                        .cardTap(e.label) {
-                            val note = Dots.notes[e.pkg]?.firstOrNull()
-                            if (note?.open != null) Dots.open(context, note) else Apps.open(context, e.key, null, null)
-                        }
-                        .padding(2.dp)
-                ) {
-                    AppIcon(e.key, 20.dp)
-                }
-                Spacer(Modifier.weight(1f).height(24.dp).cardTap("Notifications") { pullDownNotifications(context) })
-            }
-            if (sig.bluetooth) KueSettings.Icon(BLUETOOTH, 16.dp, K.Ink, 2f)
-            if (sig.wifi >= 0) Bars(sig.wifi, wifi = true)
-            if (sig.mobile >= 0) Bars(sig.mobile, wifi = false)
-            if (Phone.cardBattery && level >= 0)
-                Text(
-                    level.toString() + "%" + if (charging) " charging" else "",
-                    color = K.Ink,
-                    fontSize = 15.sp,
-                    fontFamily = K.Poppins,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-        }
-    }
 
     internal const val CAMERA = "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
 
@@ -2026,58 +1314,11 @@ object KueCard {
         Ui.say("No camera app found")
     }
 
-    private const val BLUETOOTH = "M7 7l10 10-5 4V3l5 4L7 17"
-    private const val WIFI = "M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"
-
-    /** Signal as four bars, the ones reached bright (Wi-Fi with its fan beside them). */
-    @Composable
-    private fun Bars(level: Int, wifi: Boolean) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-            if (wifi) {
-                KueSettings.Icon(WIFI, 15.dp, K.Ink, 2f)
-                Spacer(Modifier.width(2.dp))
-            }
-            for (b in 1..4) Box(
-                Modifier.size(width = 3.dp, height = (3 + b * 3).dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(if (b <= level) K.Ink else K.Ink.copy(alpha = 0.25f))
-            )
-        }
-    }
-
-    /**
-     * A swipe that moved a row stays in the row (what is left at the row's end isn't passed on, so the page doesn't
-     * half turn); a swipe on a row that can't move that way (all its apps showing, or already at its end) turns the
-     * page.
-     */
-    private val keepSideways =
-        object : NestedScrollConnection {
-            var rowMoved = false
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                if (consumed.x != 0f) rowMoved = true
-                return if (rowMoved) Offset(available.x, 0f) else Offset.Zero
-            }
-
-            override suspend fun onPostFling(
-                consumed: Velocity,
-                available: Velocity,
-            ): Velocity {
-                val kept = if (rowMoved) Velocity(available.x, 0f) else Velocity.Zero
-                rowMoved = false
-                return kept
-            }
-        }
-
     /**
      * A part of the card that does something when tapped. A press held past the hold time is the card's own hold (its
      * menu, or a drag), so it does nothing here: otherwise letting go of a hold would also open the clock or weather.
      */
-    private fun Modifier.cardTap(label: String, action: () -> Unit): Modifier = semantics {
+    internal fun Modifier.cardTap(label: String, action: () -> Unit): Modifier = semantics {
         role = Role.Button
         onClick(label) {
             action()
@@ -2096,30 +1337,6 @@ object KueCard {
     /** A map pin, in lines. */
     private const val PIN =
         "M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
-
-    /** One of the bar's three: a drawn icon in Kue yellow and its name in white. */
-    @Composable
-    private fun LineAction(path: String, label: String, modifier: Modifier, onTap: () -> Unit) {
-        Row(
-            modifier.fillMaxHeight().cardTap(label) { onTap() }.padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            KueSettings.Icon(path, 22.dp, K.Accent, 2.2f)
-            Spacer(Modifier.width(8.dp))
-            // Smaller if the phone's text is set large, never cut.
-            var fit by remember(label) { mutableFloatStateOf(1f) }
-            Text(
-                label,
-                color = K.Ink,
-                fontSize = (14.5f * fit).sp,
-                fontFamily = K.Poppins,
-                maxLines = 1,
-                softWrap = false,
-                onTextLayout = { if (it.didOverflowWidth && fit > 0.6f) fit -= 0.05f },
-            )
-        }
-    }
 
     /** The day an event falls on (an all-day one is stored at midnight UTC, so it is read in UTC). */
     private fun dayOf(e: Feed.Found): LocalDate =
@@ -2160,12 +1377,12 @@ object KueCard {
             // takes all the room the refresh and Details leave.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    KueSettings.Icon(PIN, 22.dp, K.Ink, 2f)
+                    KueSettings.Icon(PIN, 22.dp, Pen.words, 2f)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         w?.place
                             ?: if (Phone.weatherPlace.isEmpty()) "Here" else Phone.weatherPlace.substringBefore('|'),
-                        color = K.Ink,
+                        color = Pen.words,
                         fontSize = 15.sp,
                         fontFamily = K.Poppins,
                         fontWeight = FontWeight.Bold,
@@ -2183,7 +1400,7 @@ object KueCard {
                                 Box(
                                     Modifier.size(6.dp)
                                         .clip(CircleShape)
-                                        .background(if (i == at) K.Accent else K.Soft.copy(alpha = 0.5f))
+                                        .background(if (i == at) Pen.sign else Pen.soft.copy(alpha = 0.5f))
                                 )
                             }
                         }
@@ -2192,7 +1409,7 @@ object KueCard {
                 Spacer(Modifier.width(4.dp))
                 Text(
                     "Details ›",
-                    color = K.KueBlue,
+                    color = Pen.cue,
                     fontSize = 13.sp,
                     fontFamily = K.Poppins,
                     maxLines = 1,
@@ -2222,7 +1439,7 @@ object KueCard {
                     ) {
                         Text(
                             day.format(DateTimeFormatter.ofPattern("EEE", Locale.UK)).uppercase(Locale.UK),
-                            color = if (i == 0) K.Accent else K.Soft,
+                            color = if (i == 0) Pen.sign else Pen.soft,
                             fontSize = 12.sp,
                             fontFamily = K.Poppins,
                             maxLines = 1,
@@ -2234,7 +1451,7 @@ object KueCard {
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
                                     Math.round(wd.high).toString() + "°",
-                                    color = K.Ink,
+                                    color = Pen.words,
                                     fontSize = 15.sp,
                                     fontFamily = K.Poppins,
                                     fontWeight = FontWeight.Bold,
@@ -2244,7 +1461,7 @@ object KueCard {
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     Math.round(wd.low).toString() + "°",
-                                    color = K.Soft,
+                                    color = Pen.soft,
                                     fontSize = 12.sp,
                                     fontFamily = K.Poppins,
                                     maxLines = 1,
@@ -2307,12 +1524,12 @@ object KueCard {
                     },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(K.KueBlue))
+                Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Pen.cue))
                 Spacer(Modifier.width(10.dp))
                 AsManyAsFit(2, Modifier.weight(1f)) {
                     Text(
                         line1,
-                        color = K.Ink,
+                        color = Pen.words,
                         fontSize = 15.sp,
                         fontFamily = K.Poppins,
                         maxLines = 1,
@@ -2320,7 +1537,7 @@ object KueCard {
                     )
                     Text(
                         line2,
-                        color = K.Soft,
+                        color = Pen.soft,
                         fontSize = 13.sp,
                         fontFamily = K.Poppins,
                         maxLines = 1,
@@ -2328,7 +1545,7 @@ object KueCard {
                     )
                     for (e in rest) Text(
                         later(e),
-                        color = K.Soft,
+                        color = Pen.soft,
                         fontSize = 13.sp,
                         fontFamily = K.Poppins,
                         maxLines = 1,
@@ -2342,7 +1559,7 @@ object KueCard {
                 },
                 contentAlignment = Alignment.Center,
             ) {
-                KueSettings.Icon(REFRESH, 20.dp, K.Soft, 2f)
+                KueSettings.Icon(REFRESH, 20.dp, Pen.soft, 2f)
             }
         }
     }
@@ -2412,14 +1629,14 @@ object KueCard {
     @Composable
     private fun HourCell(h: Forecast.Hour, detail: Boolean = Phone.cardHourDetail) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            Words(if (Clocks.full) h.time.take(2) else Clocks.of(h.time), 12, K.Soft)
+            Words(if (Clocks.full) h.time.take(2) else Clocks.of(h.time), 12, Pen.soft)
             WeatherPics.Pic(describe(h.code, h.day).second, 18.dp)
-            Words(Math.round(h.temp).toString() + "°", 13, K.Ink, bold = true)
-            if (detail) Words(h.rain.toString() + "%", 12, if (h.rain >= 50) K.KueBlue else K.Soft)
+            Words(Math.round(h.temp).toString() + "°", 13, Pen.words, bold = true)
+            if (detail) Words(h.rain.toString() + "%", 12, if (h.rain >= 50) Pen.cue else Pen.soft)
             if (detail && h.wind >= 0)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Words(Math.round(h.wind).toString(), 12, K.Soft)
-                    Box(Modifier.rotate(h.windFrom + 180f)) { KueSettings.Icon(PhoneIcons.UP, 10.dp, K.Soft, 2.4f) }
+                    Words(Math.round(h.wind).toString(), 12, Pen.soft)
+                    Box(Modifier.rotate(h.windFrom + 180f)) { KueSettings.Icon(PhoneIcons.UP, 10.dp, Pen.soft, 2.4f) }
                 }
         }
     }

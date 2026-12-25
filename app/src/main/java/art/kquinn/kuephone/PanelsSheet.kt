@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.Image
@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -25,9 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -43,7 +48,12 @@ object PanelsSheet {
      */
     fun put(key: String, page: Int, with: Int? = null): Int {
         var id = 0
-        Store.update { l -> l.adding(key, page, Store.grid, Store.wide, with).let { id = it.second; it.first } }
+        Store.update { l ->
+            l.adding(key, page, Store.grid, Store.wide, with).let {
+                id = it.second
+                it.first
+            }
+        }
         // Quick dial grows when its people are chosen; the rest fit themselves to what they show.
         if (Store.layout.boxOf(id) == null && key != Panels.DIAL && key !in Panels.BUTTONS) Widgets.fitPending += id
         if (Panels.reading(key) != null) Host.askSteps()
@@ -96,15 +106,11 @@ object PanelsSheet {
             onBounds = { Arrange.under(it.top) },
             tall = 0.5f,
         ) {
-            val torch = remember { Functions.hasTorch(context) }
             Small(Panels.READINGS, here) { tap(it) }
             Small(
-                first() + (Functions.KEYS - first().toSet()).filter { torch || !Functions.isTorch(it) },
+                buttons(),
                 here,
-                more =
-                    listOf(
-                        Triple(PhoneIcons.CONTACT, "A person") { Nav.sheet = Sheet.People(false) },
-                    ),
+                more = listOf(Triple(PhoneIcons.CONTACT, "A person") { Nav.sheet = Sheet.People(false) }),
             ) {
                 tap(it)
             }
@@ -135,9 +141,17 @@ object PanelsSheet {
         }
     }
 
+    /** The buttons to choose from, the likeliest first; the torch only on a phone that has one. */
+    @Composable
+    internal fun buttons(): List<String> {
+        val context = LocalContext.current
+        val torch = remember { Functions.hasTorch(context) }
+        return first() + (Functions.KEYS - first().toSet()).filter { torch || !Functions.isTorch(it) }
+    }
+
     /** The small ones, four to a line, each as it looks in a box, ticked when it is on the page. */
     @Composable
-    private fun Small(
+    internal fun Small(
         keys: List<String>,
         here: Map<String, Int>,
         more: List<Triple<String, String, () -> Unit>> = emptyList(),
@@ -171,11 +185,22 @@ object PanelsSheet {
                                 ) {
                                     KueSettings.Icon(other.first, 26.dp, K.Accent)
                                 }
-                            if (on)
-                                Box(Modifier.matchParentSize().border(2.dp, K.Accent, RoundedCornerShape(12.dp)))
+                            if (on) Box(Modifier.matchParentSize().border(2.dp, K.Accent, RoundedCornerShape(12.dp)))
                         }
-                        val under = Modifier.padding(top = 2.dp)
-                        Words(name, 12, if (on) K.Accent else K.Soft, centre = true, modifier = under)
+                        // Smaller where a word of it is wider than its place, never split.
+                        val long = name.split(' ').maxOf { Styles.wide(it) }
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                            val by = (maxWidth.value / (12f * LocalDensity.current.fontScale * long)).coerceAtMost(1f)
+                            Text(
+                                name,
+                                Modifier.fillMaxWidth(),
+                                color = if (on) K.Accent else K.Soft,
+                                fontSize = (12f * by).sp,
+                                fontFamily = K.Poppins,
+                                lineHeight = (12 * 1.3f).sp,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -197,14 +222,17 @@ object PanelsSheet {
         val tall = Panels.usualIn(key).h + if (bar) 0f else BOX_Y * 2
         Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             Box(Modifier.fillMaxWidth().height(tall.dp)) {
-                KueCard.Standalone(key, 300, Modifier, still = true, style = PanelStyle(look = if (bar) 0 else 2))
+                val style = if (bar) PanelStyle() else PanelStyle(fill = Paint.LIGHTER)
+                KueCard.Standalone(key, 300, Modifier, still = true, style = style)
                 // Over it, so a tap adds it and doesn't press what is in the picture.
                 Box(
-                    Modifier.matchParentSize().clip(RoundedCornerShape(16.dp)).clickable(
-                        role = Role.Button,
-                        onClickLabel = "Add " + Panels.name(key),
-                        onClick = onTap,
-                    )
+                    Modifier.matchParentSize()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = "Add " + Panels.name(key),
+                            onClick = onTap,
+                        )
                 )
             }
             Words(Panels.name(key), 12, K.Soft, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
@@ -220,11 +248,20 @@ object PanelsSheet {
             return
         }
         DisposableEffect(Unit) { onDispose { Arrange.under(0f) } }
-        Sheets.Frame("Rows of apps", { Sheets.Emblem(PhoneIcons.APPS) }, onBounds = { Arrange.under(it.top) }) {
+        Sheets.Frame(
+            "Rows of apps",
+            { Sheets.Emblem(PhoneIcons.APPS) },
+            onBounds = { Arrange.under(it.top) },
+            tall = 0.6f,
+        ) {
             KueSettings.Stepper("Rows", Phone.cardAppRows, 1, 2, look) { n ->
                 Phone.chooseCardAppRows(n)
-                Store.update { it.withHeight(KueCard.ID, Panels.startHeight(Panels.ROWS), Store.grid) }
+                Store.update { it.unpulled().withHeight(KueCard.ID, Panels.startHeight(Panels.ROWS), Store.grid) }
             }
+            val style = Store.layout.styleFor(KueCard.ID)
+            StyleCard.Icons(KueCard.ID, style)
+            Words("Names, as the icons get smaller", 13, K.Soft)
+            StyleCard.Names(KueCard.ID, style)
             KueSettings.Choices("Their order", CardRows.NAMES, Phone.cardOrder, look) { Phone.chooseCardOrder(it) }
             KueSettings.Toggle("Most used folder first", "", Phone.mostUsedFolder, look) {
                 Phone.chooseMostUsedFolder(it)

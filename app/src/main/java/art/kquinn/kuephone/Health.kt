@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -162,7 +162,11 @@ object Health {
     /** The ones on the home screen, in the order above. */
     val chosen: List<Kind>
         get() {
-            val on = Store.layout.panelWidgets.values.mapNotNull { Panels.reading(it) }
+            val l = Store.layout
+            val on =
+                (l.panelWidgets.values + l.bars.values.flatMap { b -> b.items.map { it.key } }).mapNotNull {
+                    Panels.reading(it)
+                }
             return ALL.filter { it.key in on }
         }
 
@@ -204,8 +208,9 @@ object Health {
 
     /**
      * The heart rate now, as KueHealth works it out too, so both say the same. What was on the watch's own [face] in
-     * the last 20 minutes; else the middle one of [all] in the newest hour there is, so one stray reading is never shown
-     * as now. By their own times, not their records', and one ahead of [now] hasn't happened, whichever app put it there.
+     * the last 20 minutes; else the middle one of [all] in the newest hour there is, so one stray reading is never
+     * shown as now. By their own times, not their records', and one ahead of [now] hasn't happened, whichever app put
+     * it there.
      */
     fun newest(all: List<Beat>, now: Instant, face: Beat? = null): Beat? {
         val been = (all + listOfNotNull(face)).filter { !it.at.isAfter(now.plusSeconds(60)) }

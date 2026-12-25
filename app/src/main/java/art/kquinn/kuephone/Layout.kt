@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import java.text.Normalizer
@@ -32,6 +32,8 @@ data class FolderItem(
     val cover: Boolean = false,
     val smart: String = "",
     val out: List<String> = emptyList(),
+    val edge: Long = 0L,
+    val shape: Int = 0,
 ) : Item()
 
 /** Where a new home screen page starts. Never drawn. */
@@ -155,9 +157,13 @@ data class Layout(
     val boxRows: Map<Int, Int> = emptyMap(),
     /** How each panel on its own is dressed, when changed ([PanelStyle]), by its widget number. */
     val panelStyles: Map<Int, PanelStyle> = emptyMap(),
+    /** What each bar of buttons has on it, when that isn't what it came with ([BarSet]), by its widget number. */
+    val bars: Map<Int, BarSet> = emptyMap(),
     /** The boxes with several things in them, by their widget number: what is in each, and where ([Tiles]). */
     val inside: Map<Int, Tiles> = emptyMap(),
-    /** Whether the small ones together in them have been made grids ([evened]): not in one kept by an earlier version. */
+    /**
+     * Whether the small ones together in them have been made grids ([evened]): not in one kept by an earlier version.
+     */
     val grids: Boolean = true,
     /**
      * The height of a row the widgets were last fitted to, in dp (0: not known), so they keep their share of the page
@@ -227,6 +233,8 @@ data class Layout(
                                     out =
                                         x.optJSONArray("out")?.let { o -> (0 until o.length()).map { o.getString(it) } }
                                             ?: emptyList(),
+                                    edge = x.optLong("e", 0L),
+                                    shape = x.optInt("sh", 0),
                                 )
                             }
                             else -> null
@@ -358,13 +366,13 @@ data class Layout(
                                     .toMap()
                             } ?: emptyMap(),
                         grids = o.optBoolean("grids", false),
-                        panelStyles =
-                            o.optJSONObject("styles")?.let { d ->
+                        bars =
+                            o.optJSONObject("bars")?.let { d ->
                                 d.keys()
                                     .asSequence()
                                     .mapNotNull { k ->
                                         k.toIntOrNull()?.let { id ->
-                                            d.optJSONObject(k)?.let { id to PanelStyle.fromJson(it) }
+                                            d.optJSONObject(k)?.let { id to BarSet.fromJson(it) }
                                         }
                                     }
                                     .toMap()
@@ -384,9 +392,24 @@ data class Layout(
                                     .toMap()
                             } ?: emptyMap(),
                     )
+                    .let { l -> l.copy(panelStyles = l.stylesFrom(o.optJSONObject("styles"))) }
                     .let { if (o.optInt("v", 1) < 2) it.barsAsDrawn() else it }
             }
                 .getOrNull()
+        }
+
+        /** How everything on it is dressed, read by what each is and whether it is in a box with others. */
+        private fun Layout.stylesFrom(o: JSONObject?): Map<Int, PanelStyle> {
+            if (o == null) return emptyMap()
+            val within = inside.values.flatMap { it.ids }.toSet()
+            return o.keys()
+                .asSequence()
+                .mapNotNull { k ->
+                    val id = k.toIntOrNull()
+                    val s = o.optJSONObject(k)
+                    if (id == null || s == null) null else id to PanelStyle.fromJson(s, small(id), id in within)
+                }
+                .toMap()
         }
 
         private fun itemJson(item: Item): JSONObject =
@@ -403,6 +426,8 @@ data class Layout(
                         .put("cv", item.cover)
                         .put("sm", item.smart)
                         .put("out", JSONArray(item.out))
+                        .put("e", item.edge)
+                        .put("sh", item.shape)
                 is PageBreak -> JSONObject().put("t", "page").put("id", item.id)
                 is Gap -> JSONObject().put("t", "gap").put("id", item.id)
             }
@@ -453,6 +478,7 @@ data class Layout(
             .put("in", JSONObject().also { o -> inside.forEach { (k, v) -> o.put(k.toString(), v.toJson()) } })
             .put("grids", grids)
             .put("styles", JSONObject().also { o -> panelStyles.forEach { (k, v) -> o.put(k.toString(), v.toJson()) } })
+            .put("bars", JSONObject().also { o -> bars.forEach { (k, v) -> o.put(k.toString(), v.toJson()) } })
             .put("dialn", JSONObject().also { o -> dialNext.forEach { (k, v) -> o.put(k.toString(), v) } })
             .put("dialp", JSONObject().also { o -> dialPhoto.forEach { (k, v) -> o.put(k.toString(), v) } })
             .put("home", JSONArray(home.map { itemJson(it) }))
@@ -1045,12 +1071,18 @@ object Alphabet {
 /** A Smart Folder remembers an app taken out of it, so it isn't put back by itself. */
 fun FolderItem.leaving(key: String): FolderItem = if (smart.isEmpty() || key in out) this else copy(out = out + key)
 
+/** Every folder in the fill, the border, the shape and the kind of picture that [like] has. */
+fun Layout.foldersLike(like: FolderItem): Layout =
+    (home + dock).filterIsInstance<FolderItem>().fold(this) { l, f ->
+        l.setFolder(f.id) { it.copy(colour = like.colour, edge = like.edge, shape = like.shape, look = like.look) }
+    }
+
 /** A new empty place's own id. */
 fun newGap(): String = "gap:" + UUID.randomUUID().toString().take(12)
 
 /**
- * A home screen kept by an earlier version, which drew the bars of Search, Camera and Settings [KueCard.BAR_DP] high in
- * the middle of whatever place they had. A bar fills its place, so the place is made as high as the bar looked.
+ * A home screen kept by an earlier version, which drew the bars of Search, Camera and Settings [Bar.DP] high in the
+ * middle of whatever place they had. A bar fills its place, so the place is made as high as the bar looked.
  */
 fun Layout.barsAsDrawn(): Layout =
     copy(
@@ -1060,9 +1092,7 @@ fun Layout.barsAsDrawn(): Layout =
                 else
                     it.copy(
                         heightDp =
-                            (KueCard.BAR_DP + if (it.page >= 0) Phone.gapUnderDp else 0).coerceAtLeast(
-                                Layout.WIDGET_MIN_DP
-                            )
+                            (Bar.DP + if (it.page >= 0) Phone.gapUnderDp else 0).coerceAtLeast(Layout.WIDGET_MIN_DP)
                     )
             }
     )

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.accessibilityservice.AccessibilityService
@@ -82,8 +82,11 @@ object Actions {
     }
 
     /** Does what the gesture [name] is set to do. */
-    fun run(context: Context, name: String) {
-        when (val a = Phone.gestures[name] ?: NOTHING) {
+    fun run(context: Context, name: String) = act(context, Phone.gestures[name] ?: NOTHING, name)
+
+    /** Does [a], for the gesture [name] or, with none, for a button. */
+    fun act(context: Context, a: Int, name: String = "") {
+        when (a) {
             NOTHING -> {}
             ALL_APPS -> Nav.drawer = true
             SEARCH -> {

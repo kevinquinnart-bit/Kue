@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -8,11 +8,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -76,28 +79,40 @@ object People {
         }
     }
 
-    /** The photo as big as the place allows with the first name under it; initials for someone with no photo. */
+    /**
+     * The photo as big as the place allows with the first name under it, or beside it where that was asked for;
+     * initials for someone with no photo.
+     */
     @Composable
     fun Face(w: Who?, s: PanelStyle) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // Very small, the photo alone; a name is worth keeping longer than a button's word.
-            val says = s.word && maxHeight.value >= 44f
-            val text = if (says) minOf(maxHeight.value * 0.17f, 20f).coerceAtLeast(10f) else 0f
+            val beside = s.asked && s.put == 1
+            val says = s.asked || s.word && maxHeight.value >= 44f
+            val most = if (beside) minOf(maxHeight.value * 0.3f, 24f) else minOf(maxHeight.value * 0.17f, 20f)
+            val text = if (says) (most * s.letters / 100f).coerceAtLeast(10f) else 0f
             val across = maxWidth.value
-            val size = minOf(maxWidth.value, maxHeight.value - (if (says) text * 1.5f + 2f else 0f)).coerceAtLeast(16f)
+            val room =
+                if (beside) minOf(across * 0.45f, maxHeight.value)
+                else minOf(across, maxHeight.value - (if (says) text * 1.5f + 2f else 0f))
+            val size = (room * minOf(s.size, 100) / 100f).coerceAtLeast(16f)
             val shape =
                 when (s.shape) {
                     0 -> RoundedCornerShape((size * 0.24f).dp)
                     2 -> RoundedCornerShape((size * 0.06f).dp)
+                    3 -> RoundedCornerShape((size * 0.36f).dp)
+                    4 -> RectangleShape
                     else -> CircleShape
                 }
+            val ring = Paint.of(s.ink)
             val name = w?.person?.name.orEmpty()
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val first = name.substringBefore(' ')
+            val picture: @Composable () -> Unit = {
                 Box(
                     Modifier.size(size.dp)
                         .clip(shape)
                         .background(K.KueBlue.copy(alpha = 0.25f))
-                        .then(if (s.colour >= 0) Modifier.border(2.dp, Styles.COLOURS[s.colour], shape) else Modifier),
+                        .then(if (ring != null) Modifier.border(2.dp, ring, shape) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (w?.photo != null)
@@ -111,28 +126,41 @@ object People {
                         with(Styles) { Label(Dial.initials(name), size * 0.36f, K.Ink, bold = true) }
                     else KueSettings.Icon(PhoneIcons.CONTACT, (size * 0.5f).dp, K.Soft)
                 }
-                if (says) {
-                    Spacer(Modifier.height(2.dp))
-                    val first = name.substringBefore(' ')
-                    with(Styles) {
-                        Label(
+            }
+            if (beside)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    picture()
+                    Spacer(Modifier.width(6.dp))
+                    Styles.Fitted(first, text, across - size - 6f, Pen.words)
+                }
+            else
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    picture()
+                    if (says) {
+                        Spacer(Modifier.height(2.dp))
+                        Styles.Label(
                             first,
                             minOf(text, across / (first.length.coerceAtLeast(1) * 0.62f)),
-                            if (s.look == 2) K.Dark else K.Ink,
+                            Pen.words,
                         )
                     }
                 }
-            }
         }
     }
 
     /**
-     * Someone to find and tap: [pick] gives what a tap on them does, or null to leave them out. The likeliest are
-     * first.
+     * Someone to find and tap: [pick] gives what a tap on them does, or null to leave them out, and [on] whether they
+     * are ticked. The likeliest are first.
      */
     @Composable
-    fun Finder(pick: (Long) -> (() -> Unit)?) {
+    fun Finder(on: (Long) -> Boolean = { false }, pick: (Long) -> (() -> Unit)?) {
         val context = LocalContext.current
+        if (!Contacts.allowed(context)) {
+            Sheets.LinkRow("Allow contacts", picture = { KueSettings.Icon(PhoneIcons.CONTACT, 26.dp, K.KueBlue) }) {
+                Host.askContacts()
+            }
+            return
+        }
         var typed by remember { mutableStateOf("") }
         val all by
             produceState<List<Contacts.Person>?>(null, Nav.resumes) {
@@ -151,7 +179,12 @@ object People {
             people
                 .filter { typed.isBlank() || it.name.contains(typed.trim(), ignoreCase = true) }
                 .sortedBy { p -> dial.indexOf(p.id).let { if (it < 0) Int.MAX_VALUE else it } }
-        for (p in found.take(40)) pick(p.id)?.let { go -> Tick(p.name, false, Modifier.fillMaxWidth()) { go() } }
+        for (p in found.take(40)) pick(p.id)?.let { go ->
+            Tick(p.name, on(p.id), Modifier.fillMaxWidth()) {
+                names[p.id] = p.name
+                go()
+            }
+        }
         if (found.size > 40) Words("Type a name to find others.", 13, K.Soft)
     }
 

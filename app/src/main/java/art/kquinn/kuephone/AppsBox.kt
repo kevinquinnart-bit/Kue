@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -90,11 +90,15 @@ object AppsBox {
             is Thing.App -> Apps.labelOf(t.key)
         }
 
-    /** How tall one row is: the icon, its name (on two lines, if it needs them) and a little room. */
-    private fun rowDp(): Float = KueCard.iconDp + 10f + (if (Phone.labels) Home.twoSp() * KueSettings.textScale else 0f)
+    /** How tall box [id] is with its rows, each its icons, their names on two lines and a little room. */
+    fun naturalFor(id: Int): Int {
+        val s = Store.layout.styleFor(id)
+        val name = if (Phone.labels && s.word) nameDp(2, s.nameBy(), KueSettings.textScale) else 0f
+        return (Store.layout.boxRowsFor(id) * (iconAt(s.size) + 10f + name) + 12f).toInt()
+    }
 
-    /** How tall box [id] is with its rows, for putting it on and for Reset. */
-    fun naturalFor(id: Int): Int = (Store.layout.boxRowsFor(id) * rowDp() + 12f).toInt()
+    /** How many to a row box [id] has as it comes, [wide] dp wide inside: as many as fit at their own size. */
+    fun usual(wide: Float, icon: Int): Int = (wide / (icon + 14f)).toInt().coerceAtLeast(3)
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
@@ -109,21 +113,30 @@ object AppsBox {
                 },
                 contentAlignment = Alignment.Center,
             ) {
-                Words("Tap to choose apps and folders", 15, K.KueBlue, centre = true)
+                Words("Tap to choose apps and folders", 15, Pen.cue, centre = true)
             }
             return
         }
         val rows = layout.boxRowsFor(id).coerceAtMost(things.size)
         val per = (things.size + rows - 1) / rows
+        val style = layout.styleFor(id)
+        val letters = LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // As many across as fit at the icons' own size, never squashed; the rest of a row swipes along.
-            val across = (maxWidth.value / (KueCard.iconDp + 14f)).toInt().coerceAtLeast(3)
+            // As big as they are asked to be, and smaller where that is more than the box is tall.
+            val named = Phone.labels && style.word
+            val room = maxHeight.value / rows
+            fun fits(n: Int) = iconAt(n) + 6f + (if (named) nameDp(1, style.nameBy(n), letters) else 0f) <= room
+            val size = (style.size downTo LEAST_SIZE).firstOrNull { fits(it) } ?: LEAST_SIZE
+            val by = style.nameBy(size)
+            // As many across as fit, or as were asked for; the rest of a row swipes along.
+            val most = usual(maxWidth.value, iconAt(size))
+            val (across, icon) = style.acrossIn(maxWidth.value, iconAt(size), most)
             val cellW = maxWidth / across
             // Two lines for the names when one is too long for one, where the box is tall enough.
             val two =
-                Phone.labels &&
-                    Home.twoLines("b$id", things.map { nameOf(it) }, cellW) &&
-                    maxHeight / rows >= (KueCard.iconDp + 6 + Home.twoSp() * LocalDensity.current.fontScale).dp
+                named &&
+                    Home.twoLines("b$id", things.map { nameOf(it) }, cellW, by) &&
+                    room >= icon + 6f + nameDp(2, by, letters)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
                 for (row in things.chunked(per)) {
                     LazyRow(Modifier.fillMaxWidth()) {
@@ -159,7 +172,8 @@ object AppsBox {
                             ) {
                                 when (t) {
                                     Thing.Most -> {
-                                        val apps = remember(Nav.resumes, Apps.all) { Phone.mostUsed(KueCard.MOST_USED) }
+                                        val apps =
+                                            remember(Nav.resumes, Apps.all) { Phone.mostUsed(RowsView.MOST_USED) }
                                         val like = Store.layout.home.filterIsInstance<FolderItem>().firstOrNull()
                                         FolderIcon(
                                             FolderItem(
@@ -168,16 +182,18 @@ object AppsBox {
                                                 apps,
                                                 colour = like?.colour ?: 0L,
                                                 look = (like?.look ?: 2).let { if (it == 3) 2 else it },
+                                                edge = like?.edge ?: 0L,
+                                                shape = like?.shape ?: 0,
                                             ),
-                                            KueCard.iconDp.dp,
+                                            icon.dp,
                                         )
                                     }
-                                    is Thing.Folder -> FolderIcon(t.f, KueCard.iconDp.dp)
-                                    is Thing.App -> AppIcon(t.key, KueCard.iconDp.dp)
+                                    is Thing.Folder -> FolderIcon(t.f, icon.dp)
+                                    is Thing.App -> AppIcon(t.key, icon.dp)
                                 }
-                                if (Phone.labels) {
+                                if (named) {
                                     Spacer(Modifier.height(2.dp))
-                                    Home.Label(label, if (two) 2 else 1)
+                                    Home.Label(label, if (two) 2 else 1, by, room = cellW)
                                 }
                             }
                         }

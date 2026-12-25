@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -319,11 +319,11 @@ object Dial {
             val roomH = if (fit && constraints.hasBoundedHeight) maxHeight.value else Float.NaN
             Column(if (fit) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
                 Row(Modifier.height(HEADER_DP.dp), verticalAlignment = Alignment.CenterVertically) {
-                    KueSettings.Icon(PHONE, 22.dp, K.Ink, 2f)
+                    KueSettings.Icon(PHONE, 22.dp, Pen.words, 2f)
                     Spacer(Modifier.width(10.dp))
                     Text(
                         "Quick dial",
-                        color = K.Ink,
+                        color = Pen.words,
                         fontSize = 15.sp,
                         fontFamily = K.Poppins,
                         fontWeight = FontWeight.Bold,
@@ -340,7 +340,7 @@ object Dial {
                     Words(
                         "Tap to allow contacts",
                         15,
-                        K.KueBlue,
+                        Pen.cue,
                         modifier =
                             Modifier.clip(RoundedCornerShape(12.dp))
                                 .clickable { Host.askContacts() }
@@ -593,7 +593,7 @@ object Dial {
                                 .clip(CircleShape)
                                 .then(
                                     if (cell.shown == null && cell.more == 0) Modifier
-                                    else Modifier.background(K.KueBlue.copy(alpha = 0.25f))
+                                    else Modifier.background(Pen.cue.copy(alpha = 0.25f))
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -601,13 +601,13 @@ object Dial {
                                 cell.more > 0 ->
                                     Text(
                                         "+" + cell.more,
-                                        color = K.Ink,
+                                        color = Pen.words,
                                         fontSize = (photo / 3).sp,
                                         fontFamily = K.Poppins,
                                         fontWeight = FontWeight.Bold,
                                     )
                                 cell.shown == null ->
-                                    KueSettings.Icon(KueSettings.Icons.PLUS, (photo / 2).dp, K.Accent, 2f)
+                                    KueSettings.Icon(KueSettings.Icons.PLUS, (photo / 2).dp, Pen.sign, 2f)
                                 cell.shown.photo != null ->
                                     Image(
                                         cell.shown.photo,
@@ -618,7 +618,7 @@ object Dial {
                                 else ->
                                     Text(
                                         initials(cell.shown.person.name),
-                                        color = K.Ink,
+                                        color = Pen.words,
                                         fontSize = (photo * 0.36f).sp,
                                         fontFamily = K.Poppins,
                                         fontWeight = FontWeight.Bold,
@@ -632,7 +632,7 @@ object Dial {
                                 cell.more > 0 -> "Everyone"
                                 else -> "Add"
                             },
-                            color = if (who == null) K.Accent else K.Ink,
+                            color = if (who == null) Pen.sign else Pen.words,
                             fontSize = nameSp.sp,
                             fontFamily = K.Poppins,
                             maxLines = 1,

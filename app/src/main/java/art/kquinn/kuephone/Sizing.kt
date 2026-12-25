@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.background
@@ -68,7 +68,8 @@ import kotlinx.coroutines.delay
  * one frame. Any edge or corner is pulled; two fingers anywhere on the screen pinch it, wider and taller each by its
  * own spread; one finger in the middle carries it, into a box, out of one or to another page. In a box, the line
  * between two things moves for just those two, a grid is one size throughout, and its foot makes the box taller. The
- * page makes way as it is pulled, so what is seen is what it will be. A tap on something else picks that; one on nothing finishes. In dp throughout.
+ * page makes way as it is pulled, so what is seen is what it will be. A tap on something else picks that; one on
+ * nothing finishes. In dp throughout.
  */
 object Sizing {
     /** The frame's top left from where the box sits, and its size, while it is being changed. */
@@ -181,16 +182,22 @@ object Sizing {
 
     private fun minPct(): Int = if (small()) 5 else Layout.WIDGET_MIN_PCT
 
-    /** A box is as tall as what is in it needs at least, and the rows of apps as tall as their icons and names do. */
-    private fun minH(): Float =
-        slot?.takeIf { tiles != null || it.widgetId == KueCard.ID }?.let { Store.layout.leastBox(it.widgetId).toFloat() }
-            ?: MIN_H
+    /**
+     * A box is as tall as what is in it needs at least. The rows of apps can be pulled in past that: their icons get
+     * smaller to fit, as far as they still can be told apart.
+     */
+    private fun minH(): Float {
+        val id = slot?.widgetId ?: return MIN_H
+        if (id == KueCard.ID) return maxOf(MIN_H, rowsFloor(Store.layout.styleFor(id)).toFloat())
+        return if (tiles != null) Store.layout.leastBox(id).toFloat() else MIN_H
+    }
 
-    /** The bar of Search, Camera and Settings is a bar however it is pulled. */
-    private fun maxH(): Float =
-        if (slot?.let { Store.layout.panelWidgets[it.widgetId] } == Panels.TOOLS)
-            maxOf(MIN_H, KueCard.BAR_MOST + if (onGrid) Phone.gapUnderDp.toFloat() else 0f)
-        else Float.MAX_VALUE
+    /** A bar of buttons is a bar however it is pulled. */
+    private fun maxH(): Float {
+        val id = slot?.widgetId
+        if (id == null || Store.layout.panelWidgets[id] != Panels.TOOLS) return Float.MAX_VALUE
+        return maxOf(MIN_H, Bar.most(Store.layout.barFor(id)) + if (onGrid) Phone.gapUnderDp.toFloat() else 0f)
+    }
 
     /** The room at the sides of the page has been pulled in by what is being sized. */
     private var widened = false
@@ -319,7 +326,9 @@ object Sizing {
         // Pulled to within a hair of the foot of the page, it goes to it.
         val foot = g.end(s.page) * g.rowDp
         val tall = if (foot - (y + height) < 14f) foot - y else height
-        val l = tiles?.let { t -> Store.layout.copy(inside = Store.layout.inside + (s.widgetId to t)) } ?: Store.layout
+        val l =
+            tiles?.let { t -> Store.layout.copy(inside = Store.layout.inside + (s.widgetId to t)) }
+                ?: if (s.widgetId == KueCard.ID) Store.layout.rowsPulled(tall) else Store.layout
         return l.fitPanel(s.widgetId, s.page, y, tall, col, cols, g, s.row * g.rowDp + sits, sized = true)
     }
 
@@ -365,6 +374,7 @@ object Sizing {
                     inside = tiles?.let { l.inside + (s.widgetId to it) } ?: l.inside,
                 )
                 .let { if (next.page == Layout.DOCK_PAGE) it.shareDock(s.widgetId).levelDock(s.widgetId) else it }
+                .let { if (s.widgetId == KueCard.ID) it.rowsPulled(next.heightDp.toFloat()) else it }
         }
         Store.layout.widgets.firstOrNull { it.widgetId == s.widgetId }?.let { begin(it, onGrid, room, sits) }
     }
@@ -394,7 +404,8 @@ object Sizing {
             touched = false
         }
         // With the layout locked it is only dressed: its choices put away, or a touch away from them, is the end of it.
-        if (Phone.layoutLocked && Styles.open != id) {
+        // And so with what isn't a thing on a page.
+        if ((Phone.layoutLocked || Styles.fixed(id)) && Styles.open != id) {
             LaunchedEffect(id) { if (Nav.resizing == id) Nav.resizing = null }
             return
         }
@@ -447,8 +458,7 @@ object Sizing {
                                 }
                                 if (!pinched && box != null) {
                                     // Wider by whichever line there is beside it, taller by its foot.
-                                    val by =
-                                        listOf(Side.RIGHT, Side.LEFT).firstOrNull { tiles?.lineBy(id, it) != null }
+                                    val by = listOf(Side.RIGHT, Side.LEFT).firstOrNull { tiles?.lineBy(id, it) != null }
                                     grip(by, Side.UNDER)
                                 }
                                 pinched = true
@@ -524,8 +534,11 @@ object Sizing {
         if (carrying != null) return
         // Out of the way of what is being changed: at the top when it sits low on the page.
         val low =
-            Drags.widgetCells[id]?.second?.let { it.center.y > LocalWindowInfo.current.containerSize.height * 0.55f } ==
-                true
+            id == Styles.DOCK ||
+                id == Styles.SEARCH && Phone.searchAtBottom ||
+                Drags.widgetCells[id]?.second?.let {
+                    it.center.y > LocalWindowInfo.current.containerSize.height * 0.55f
+                } == true
         DisposableEffect(id) { onDispose { Styles.open = null } }
         if (Styles.open == id) {
             val dp = LocalDensity.current.density
@@ -544,7 +557,7 @@ object Sizing {
                         .onSizeChanged { tall = it.height }
                         .then(with(KueMotion) { Modifier.arrives(top) })
                 ) {
-                    if (on) Grids.Choices(id) else Styles.Choices(id)
+                    if (on) Grids.Choices(id) else StyleCard.Show(id)
                 }
             }
             return
@@ -566,11 +579,11 @@ object Sizing {
             // Into the same box, beside it; one alone is a box from then on.
             if (key != null && key != Panels.ROWS && key != Panels.TOOLS && !docked)
                 Foot(KueSettings.Icons.PLUS, "Add") { Nav.sheet = Sheet.AddPanel(box ?: id) }
-            if (key != null)
-                Foot(KueSettings.Icons.LOOK, "Style") {
-                    Grids.done()
-                    Styles.open = id
-                }
+            if (key == Panels.TOOLS) Foot(PhoneIcons.APPS, "Buttons") { open(Sheet.BarEdit(id)) }
+            Foot(KueSettings.Icons.LOOK, "Style") {
+                Grids.done()
+                Styles.open = id
+            }
             when (key) {
                 Panels.APPS -> Foot(PhoneIcons.APPS, "Choose") { open(Sheet.BoxEdit(id)) }
                 Panels.ROWS -> Foot(PhoneIcons.APPS, "Rows") { open(Sheet.AppRows) }

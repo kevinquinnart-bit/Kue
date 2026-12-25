@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import java.util.Random
@@ -171,11 +171,12 @@ class BoxesTest {
     /** Out on the page and back in; its look goes with it, and taken off, everything of it goes. */
     @Test
     fun outAndIn() {
-        val l = old(Panels.BATTERY).made().let { m -> m.withStyle(m.id(Panels.BATTERY)) { it.copy(look = 2) } }
+        val l =
+            old(Panels.BATTERY).made().let { m -> m.withStyle(m.id(Panels.BATTERY)) { it.copy(fill = Paint.YELLOW) } }
         val id = l.id(Panels.BATTERY)
         val out = l.outOfBox(id, 20, 84, wide, g).fitPanel(id, 0, 400f, 84f, 2, 1, g)!!.made()
         assertNull(out.boxOf(id))
-        assertEquals(2, out.styleFor(id).look)
+        assertEquals(Paint.YELLOW, out.styleFor(id).fill)
         assertEquals(0, out.widgets.first { it.widgetId == id }.page)
         ok(out, close = false)
         val back = out.intoBox(id, out.id(Panels.TIME), out.fitIn(id, out.id(Panels.TIME), wide)!!, g, wide).made()
@@ -194,7 +195,9 @@ class BoxesTest {
         assertNull(l.fitIn(l.boxOf(id)!!, l.id(Panels.WEATHER), wide))
     }
 
-    /** One box with it all in: the time over the battery, a stack of five pulled every way beside them, and the rest. */
+    /**
+     * One box with it all in: the time over the battery, a stack of five pulled every way beside them, and the rest.
+     */
     private fun his(page: Int = 0): Layout {
         val kinds =
             listOf(Panels.TIME, Panels.BATTERY, "h:sleep", "h:steps", "h:distance", "h:heart", "h:calories") +
@@ -214,7 +217,11 @@ class BoxesTest {
             widgets = listOf(WidgetSlot(box, 470, 100, page, 0, 0)),
             panels = emptyList(),
             panelWidgets = id.entries.associate { (k, v) -> v to k } + (box to Panels.BOX),
-            panelStyles = mapOf(box to PanelStyle(look = 0, colour = 1), id.getValue(Panels.BATTERY) to PanelStyle(face = 3)),
+            panelStyles =
+                mapOf(
+                    box to PanelStyle(edge = 0xFF5CCEFF, wide = 1),
+                    id.getValue(Panels.BATTERY) to PanelStyle(face = 3),
+                ),
             inside = mapOf(box to Tiles.split(false, rest, listOf(211f, 100f, 48f, 74f))!!),
             pageCount = 2,
             gridded = true,
@@ -237,8 +244,12 @@ class BoxesTest {
         assertEquals(was.widgets, l.widgets)
         assertEquals(was.panelStyles, l.panelStyles)
         val p = l.sizes(l.id("h:sleep"))
-        for (k in listOf("h:steps", "h:distance", "h:heart", "h:calories"))
-            assertEquals(k, p.getValue("h:sleep").h, p.getValue(k).h, 0.1f)
+        for (k in listOf("h:steps", "h:distance", "h:heart", "h:calories")) assertEquals(
+            k,
+            p.getValue("h:sleep").h,
+            p.getValue(k).h,
+            0.1f,
+        )
         assertTrue("${p["h:calories"]}", p.getValue("h:calories").h > 34f)
         assertEquals(l, Layout.fromJson(l.toJson())!!.made())
         // Not again: from then on it is as it is left.
@@ -288,8 +299,10 @@ class BoxesTest {
             assertEquals("$across $q", across < 3, battery.y < time.foot && time.w < 200f)
             if (across > 2) assertEquals("$across $q", time.foot, six.minOf { q.getValue(it).y }, 9f)
             for (k in six) assertTrue("$across $k ${q[k]}", q.getValue(k).w >= 71f && q.getValue(k).h >= 35f)
-            for (k in listOf(Panels.WEATHER, Panels.DIARY))
-                assertTrue("$across $k ${q[k]}", q.getValue(k).h >= l.sizes(box).getValue(k).h - (if (across == 1) 60f else 3f))
+            for (k in listOf(Panels.WEATHER, Panels.DIARY)) assertTrue(
+                "$across $k ${q[k]}",
+                q.getValue(k).h >= l.sizes(box).getValue(k).h - (if (across == 1) 60f else 3f),
+            )
         }
         // One more goes in it, last; in eight places there is room for two.
         val m = l.inGrid(box, 4, true, g, wide).made()
@@ -327,9 +340,9 @@ class BoxesTest {
                     1 -> if (any.size > 4) l = l.removePanelWidget(id, wide, g)
                     2 ->
                         if (l.boxOf(id) != null)
-                            l.outOfBox(id, 100, 90, wide, g)
-                                .fitPanel(id, 0, r.nextFloat() * 600f, 90f, 0, 5, g)
-                                ?.let { l = it }
+                            l.outOfBox(id, 100, 90, wide, g).fitPanel(id, 0, r.nextFloat() * 600f, 90f, 0, 5, g)?.let {
+                                l = it
+                            }
                     3 -> {
                         val with = any[r.nextInt(any.size)]
                         val fit = l.fitIn(id, with, wide, r.nextFloat() * 336f, r.nextFloat() * 200f)

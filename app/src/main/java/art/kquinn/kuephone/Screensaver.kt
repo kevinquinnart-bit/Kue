@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -20,10 +20,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -46,11 +45,11 @@ import java.util.Locale
 
 /**
  * The clock shown on a resting phone. Android starts it, as its screen saver, on a phone left alone while it charges.
- * [size]: 0 large, 1 larger, 2 the hours over the minutes; [colour] one of [Styles.COLOURS].
+ * [size]: 0 large, 1 larger, 2 the hours over the minutes; [colour] is one of [StyleCard.Colours].
  */
 data class Saver(
     val size: Int = 1,
-    val colour: Int = 2,
+    val colour: Long = 0xFFFFFFFF,
     val date: Boolean = true,
     val alarm: Boolean = true,
     val battery: Boolean = false,
@@ -66,7 +65,8 @@ object Screensaver {
         prefs(context).let { p ->
             Saver(
                 p.getInt("size", 1).coerceIn(0, SIZES.size - 1),
-                p.getInt("colour", 2).coerceIn(0, Styles.COLOURS.size - 1),
+                p.getString("ink", null)?.toLongOrNull()
+                    ?: PanelStyle.OLD[p.getInt("colour", 2).coerceIn(0, PanelStyle.OLD.size - 1)],
                 p.getBoolean("date", true),
                 p.getBoolean("alarm", true),
                 p.getBoolean("battery", false),
@@ -78,7 +78,7 @@ object Screensaver {
         prefs(context)
             .edit()
             .putInt("size", s.size)
-            .putInt("colour", s.colour)
+            .putString("ink", s.colour.toString())
             .putBoolean("date", s.date)
             .putBoolean("alarm", s.alarm)
             .putBoolean("battery", s.battery)
@@ -152,21 +152,7 @@ object Screensaver {
                 K.Soft,
             )
             Styles.Chips(SIZES, s.size) { set(s.copy(size = it)) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Styles.COLOURS.forEachIndexed { i, c ->
-                    Box(
-                        Modifier.size(40.dp)
-                            .clip(CircleShape)
-                            .clickable(role = Role.RadioButton, onClickLabel = Styles.colourName(i)) {
-                                set(s.copy(colour = i))
-                            }
-                            .then(if (i == s.colour) Modifier.border(2.dp, K.Ink, CircleShape) else Modifier)
-                            .padding(8.dp)
-                            .clip(CircleShape)
-                            .background(c)
-                    )
-                }
-            }
+            StyleCard.Colours(s.colour, emptyList()) { set(s.copy(colour = it)) }
             KueSettings.Toggle("Date", "", s.date, K.look) { set(s.copy(date = it)) }
             KueSettings.Toggle("Next alarm", "", s.alarm, K.look) { set(s.copy(alarm = it)) }
             KueSettings.Toggle("Battery", "", s.battery, K.look) { set(s.copy(battery = it)) }
@@ -292,7 +278,8 @@ class RestClock(context: Context) : View(context) {
         if (w < 1f || h < 1f) return
         val now = Date()
         val minute = System.currentTimeMillis() / 60_000L
-        val main = Styles.COLOURS[saver.colour].toArgb()
+        // One too dark to be seen on black is grey.
+        val main = colourOf(saver.colour).let { if (it.luminance() < 0.03f) Color(0xFF8A94A6) else it }.toArgb()
         val soft = Color(0xFFB9C2D3).toArgb()
         val half = Clocks.half(now)
         val figures = Clocks.figures(now)

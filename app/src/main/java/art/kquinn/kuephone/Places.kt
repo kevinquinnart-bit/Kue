@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import kotlin.math.ceil
@@ -14,9 +14,7 @@ import kotlin.math.roundToInt
 /** How many rows and columns a home widget covers on grid [g]. */
 fun WidgetSlot.span(g: GridSize): Pair<Int, Int> {
     val rows =
-        ceil((heightDp + down - over) / g.rowDp.coerceAtLeast(1f) - 0.04f)
-            .toInt()
-            .coerceIn(1, g.rows.coerceAtLeast(1))
+        ceil((heightDp + down - over) / g.rowDp.coerceAtLeast(1f) - 0.04f).toInt().coerceIn(1, g.rows.coerceAtLeast(1))
     val cols = (widthPct * g.cols / 100f).roundToInt().coerceIn(1, g.cols.coerceAtLeast(1))
     return rows to cols
 }
@@ -36,9 +34,7 @@ private fun heightOf(rows: Int, g: GridSize): Int = (rows * g.rowDp).toInt()
 
 /** The fewest rows Kue panel [w] is made smaller to on grid [g] ([Panels.leastHeight]). */
 private fun Layout.leastRows(w: WidgetSlot, g: GridSize): Int =
-    ceil(leastBox(w.widgetId) / g.rowDp.coerceAtLeast(1f) - 0.04f)
-        .toInt()
-        .coerceAtLeast(1)
+    ceil(leastBox(w.widgetId) / g.rowDp.coerceAtLeast(1f) - 0.04f).toInt().coerceAtLeast(1)
 
 /**
  * Room for something [heightDp] tall and [cols] places (all of them, unless said) wide on page [page]: the widgets
@@ -76,8 +72,7 @@ private fun Layout.closeUp(page: Int, g: GridSize): Layout {
         val (rs, cs) = w.spanOn(g, page)
         var r = w.row
         while (r - 1 >= g.top(page) && occ.areaFree(page, r - 1, w.col, rs, cs)) r--
-        if (r != w.row)
-            l = l.copy(widgets = l.widgets.map { if (it.widgetId == id) it.onRows().copy(row = r) else it })
+        if (r != w.row) l = l.copy(widgets = l.widgets.map { if (it.widgetId == id) it.onRows().copy(row = r) else it })
     }
     return l
 }
@@ -502,7 +497,8 @@ fun Layout.cardHome(g: GridSize): Layout {
         .copy(
             widgets =
                 widgets.map {
-                    if (it.widgetId == KueCard.ID) it.copy(page = 0, row = top, col = 0, heightDp = full, widthPct = 100)
+                    if (it.widgetId == KueCard.ID)
+                        it.copy(page = 0, row = top, col = 0, heightDp = full, widthPct = 100)
                     else it
                 }
         )

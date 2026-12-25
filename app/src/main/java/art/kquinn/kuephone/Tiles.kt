@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import kotlin.math.abs
@@ -95,8 +95,7 @@ sealed class Tiles {
                 val out = LinkedHashMap<Int, Place>()
                 var at = 0f
                 sizes(if (across) w else h, gap).forEachIndexed { i, s ->
-                    out +=
-                        if (across) parts[i].places(s, h, gap, x + at, y) else parts[i].places(w, s, gap, x, y + at)
+                    out += if (across) parts[i].places(s, h, gap, x + at, y) else parts[i].places(w, s, gap, x, y + at)
                     at += s + gap
                 }
                 out
@@ -270,19 +269,21 @@ sealed class Tiles {
             val t = put(id, way).wideEnough(has.w, least)
             // In with others, all of them in the room those had while that will do, and else no lower than they were.
             val grid = if (way.side == null) t.at(t.pathTo(id)!!) as? Grid else null
-            val each =
-                grid?.let { g ->
-                    val old = at(way.path).ids.map { was.getValue(it) }
-                    val room = old.maxOf { it.foot } - old.minOf { it.y }
-                    maxOf((room + GAP) / g.rows.size - GAP, minOf(old.maxOf { it.h }, usual(id).h))
-                }
+            val each = grid?.let { g ->
+                val old = at(way.path).ids.map { was.getValue(it) }
+                val room = old.maxOf { it.foot } - old.minOf { it.y }
+                maxOf((room + GAP) / g.rows.size - GAP, minOf(old.maxOf { it.h }, usual(id).h))
+            }
             val (tall, h) =
                 t.asTall({ k ->
                     if (each != null && k in grid.all) each else if (k == id) usual(id).h else was.getValue(k).h
                 })
             return Fit(tall, h)
         }
-        if (among == null && small(id)) together(small)?.let { p -> return made(Way(p, null, at(p).ids.size)) }
+        if (among == null && small(id))
+            together(small)?.let { p ->
+                return made(Way(p, null, at(p).ids.size))
+            }
         fun cost(f: Fit): Float {
             var c = maxOf(0f, f.tall - has.h) / has.h.coerceAtLeast(1f)
             for ((k, p) in f.tiles.places(has.w, f.tall)) {
@@ -380,7 +381,8 @@ sealed class Tiles {
             // One by one, those next to each other are gathered into the first of them.
             if (last != null && last.first.ids.all(small) && t.ids.all(small))
                 out[out.lastIndex] =
-                    split(across, listOf(last.first, t), listOf(last.second.toFloat(), s.toFloat()))!! to last.second + s
+                    split(across, listOf(last.first, t), listOf(last.second.toFloat(), s.toFloat()))!! to
+                        last.second + s
             else out += t to s
         }
         return split(across, out.map { it.first.evened(small) }, out.map { it.second.toFloat() })!!
@@ -440,8 +442,7 @@ sealed class Tiles {
             is One,
             is Grid -> this
             is Split ->
-                if (across != wider)
-                    copy(parts = parts.map { if (id in it.ids) it.grown(id, by, size, wider) else it })
+                if (across != wider) copy(parts = parts.map { if (id in it.ids) it.grown(id, by, size, wider) else it })
                 else {
                     val s = sizes(size, GAP).toMutableList()
                     val i = parts.indexOfFirst { id in it.ids }
@@ -482,8 +483,9 @@ sealed class Tiles {
                     val at = p.getValue(line[0]).y - GAP / 2
                     out += Line(x, at, w, false, rows[r - 1].map { it.first } + line)
                 }
-                for ((a, b) in line.zipWithNext())
-                    p.getValue(b).let { out += Line(it.x - GAP / 2, it.y, it.h, true, listOf(a, b)) }
+                for ((a, b) in line.zipWithNext()) p.getValue(b).let {
+                    out += Line(it.x - GAP / 2, it.y, it.h, true, listOf(a, b))
+                }
             }
         }
         if (this !is Split) return out
@@ -506,10 +508,7 @@ sealed class Tiles {
             is One -> id
             is Grid -> JSONObject().put("g", across).put("i", JSONArray(all))
             is Split ->
-                JSONObject()
-                    .put("a", across)
-                    .put("p", JSONArray(parts.map { it.toJson() }))
-                    .put("s", JSONArray(shares))
+                JSONObject().put("a", across).put("p", JSONArray(parts.map { it.toJson() })).put("s", JSONArray(shares))
         }
 
     companion object {

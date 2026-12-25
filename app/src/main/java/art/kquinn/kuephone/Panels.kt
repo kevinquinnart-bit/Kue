@@ -1,7 +1,6 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
-import kotlin.math.ceil
 import org.json.JSONObject
 
 /**
@@ -91,7 +90,7 @@ object Panels {
             TIME -> "Time and date"
             HEALTH -> "Health"
             DIARY -> "Diary"
-            TOOLS -> "Search, Camera and Settings"
+            TOOLS -> "Bar of buttons"
             DIAL -> "Quick dial"
             SEARCH -> "Search"
             CAMERA -> "Camera"
@@ -285,7 +284,7 @@ fun Panels.startHeight(key: String): Int =
         Panels.APPS -> 190
         Panels.ROWS -> shelfDp().toInt() + 6
         Panels.BOX -> 190
-        Panels.TOOLS -> KueCard.BAR_DP + 6
+        Panels.TOOLS -> Bar.DP + 6
         in Panels.BUTTONS -> 84
         else -> 60
     }
@@ -299,8 +298,7 @@ fun Panels.leastHeight(key: String): Int =
         Panels.DIARY -> 64
         Panels.DIAL -> 150
         Panels.APPS -> 110
-        // Their icons keep their size, so just the room between them can go; the box has 2 dp over and under them.
-        Panels.ROWS -> ceil(rowsDp() + 4f + Phone.gapUnderDp).toInt()
+        Panels.ROWS -> rowsLeast(PanelStyle())
         Panels.BOX -> 110
         Panels.TOOLS -> Layout.WIDGET_MIN_DP
         in Panels.BUTTONS -> 48

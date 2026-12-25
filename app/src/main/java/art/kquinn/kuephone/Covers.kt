@@ -1,23 +1,18 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,9 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -38,35 +31,56 @@ import art.kquinn.kuephone.KueSettings.field
 import org.json.JSONObject
 
 /**
- * An app's cover. [sign]: a drawing, or empty for words; [words] what it says (empty: the app's name); [look] 0 the Kue
- * panel, 1 clear, 2 filled, 3 an outline; [colour] one of [Styles.COLOURS]; [shape] 0 rounded, 1 round, 2 square, 3
- * teardrop.
+ * An app's cover. [sign]: a drawing, or empty for words; [words] what it says (empty: the app's name). [fill], [edge]
+ * (its border, [wide] dp thick) and [ink], what it is written or drawn in, are colours by number ([Paint]); [shape] 0
+ * rounded, 1 round, 2 square, 3 teardrop.
  */
 data class AppCover(
     val sign: String = "",
     val words: String = "",
-    val look: Int = 0,
-    val colour: Int = 0,
+    val fill: Long = Paint.BOX,
+    val edge: Long = Paint.YELLOW,
+    val wide: Int = 1,
+    val ink: Long = Paint.OWN,
     val shape: Int = 0,
 ) {
     fun toJson(): JSONObject =
-        JSONObject().put("i", sign).put("t", words).put("l", look).put("c", colour).put("s", shape)
+        JSONObject()
+            .put("i", sign)
+            .put("t", words)
+            .put("fill", fill)
+            .put("edge", edge)
+            .put("wide", wide)
+            .put("ink", ink)
+            .put("s", shape)
 
     companion object {
-        fun fromJson(o: JSONObject): AppCover =
-            AppCover(
-                o.optString("i"),
-                o.optString("t"),
-                o.optInt("l").coerceIn(0, 3),
-                o.optInt("c").coerceIn(0, 6),
-                o.optInt("s").coerceIn(0, 3),
-            )
+        /**
+         * As kept by [toJson]. One from an earlier version, a look and a colour, is turned into what it looked like.
+         */
+        fun fromJson(o: JSONObject): AppCover {
+            val c = AppCover(o.optString("i"), o.optString("t"), shape = o.optInt("s").coerceIn(0, 3))
+            if (!o.has("l"))
+                return c.copy(
+                    fill = o.optLong("fill", c.fill),
+                    edge = o.optLong("edge", c.edge),
+                    wide = o.optInt("wide", c.wide).coerceIn(1, 4),
+                    ink = o.optLong("ink"),
+                )
+            val colour = PanelStyle.OLD[o.optInt("c").coerceIn(0, PanelStyle.OLD.size - 1)]
+            return when (o.optInt("l")) {
+                1 -> c.copy(fill = Paint.NONE, edge = Paint.NONE, ink = colour)
+                2 -> c.copy(fill = colour, edge = Paint.NONE)
+                3 -> c.copy(fill = Paint.NONE, edge = colour, wide = 2, ink = colour)
+                else -> c.copy(edge = colour, ink = colour)
+            }
+        }
     }
 }
 
 object Covers {
     /** The drawings to choose from: the phone's jobs, then a few more. */
-    private val signs: List<String> by lazy {
+    internal val signs: List<String> by lazy {
         (listOf(PhoneIcons.MESSAGE, PhoneIcons.CALL, PhoneIcons.CONTACT) +
                 Functions.KEYS.map { Functions.iconOf(it) } +
                 listOf(
@@ -94,28 +108,17 @@ object Covers {
                     else -> 1
                 }
             )
-        val colour = Styles.COLOURS[c.colour]
-        val ink = if (c.look == 2) K.Dark else colour
+        val fill = Paint.of(c.fill)
+        // One that is the fill's own colour couldn't be seen.
+        val ink =
+            Paint.of(c.ink).takeIf { c.ink != c.fill }
+                ?: if (fill != null && Paint.bright(c.fill)) Paint.against(fill) else K.Accent
+        val edge = Paint.of(c.edge)
+        val line =
+            if (edge != null && c.wide > 1 && size < 30.dp) Modifier.border(1.dp, edge, shape)
+            else Styles.edged(PanelStyle(edge = c.edge, wide = c.wide), shape)
         Box(
-            modifier
-                .size(size)
-                .clip(shape)
-                .then(
-                    when (c.look) {
-                        1 -> Modifier
-                        2 -> Modifier.background(colour)
-                        3 -> Modifier.border(if (size < 30.dp) 1.dp else 2.dp, colour, shape)
-                        else ->
-                            Modifier.background(K.Panel)
-                                .border(
-                                    1.dp,
-                                    Brush.verticalGradient(
-                                        listOf(colour.copy(alpha = 0.8f), colour.copy(alpha = 0.3f))
-                                    ),
-                                    shape,
-                                )
-                    }
-                ),
+            modifier.size(size).clip(shape).then(if (fill == null) Modifier else Modifier.background(fill)).then(line),
             contentAlignment = Alignment.Center,
         ) {
             if (c.sign.isNotEmpty()) KueSettings.Icon(c.sign, size * 0.56f, ink, 2f)
@@ -148,14 +151,20 @@ object Covers {
         }
     }
 
-    /** Choosing it, seen at once here and on the home screen. */
+    /** Choosing it, seen at once here and on the page, small above it. */
     @Composable
     fun Choose(key: String) {
         val now = Store.layout.covers[key]
         fun set(c: AppCover?) = Store.update {
             it.copy(covers = if (c == null) it.covers - key else it.covers + (key to c))
         }
-        Sheets.Frame(Apps.labelOf(key).ifEmpty { "App" } + " cover", { Sheets.Emblem(PhoneIcons.PALETTE) }) {
+        DisposableEffect(Unit) { onDispose { Arrange.under(0f) } }
+        Sheets.Frame(
+            Apps.labelOf(key).ifEmpty { "App" } + " cover",
+            { Sheets.Emblem(PhoneIcons.PALETTE) },
+            onBounds = { Arrange.under(it.top) },
+            tall = 0.6f,
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(key, 64.dp)
                 Spacer(Modifier.width(14.dp))
@@ -184,40 +193,17 @@ object Covers {
                         set(now.copy(words = typed.trim()))
                     }
                 }
-            } else
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (row in signs.chunked(7)) Row(Modifier.fillMaxWidth()) {
-                        for (i in row) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Box(
-                                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).clickable(
-                                    role = Role.RadioButton,
-                                    onClickLabel = "Sign",
-                                ) {
-                                    set(now.copy(sign = i))
-                                },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                KueSettings.Icon(i, 24.dp, if (i == now.sign) K.Accent else K.Ink)
-                            }
-                        }
-                        repeat(7 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            Styles.Chips(listOf("Panel", "Clear", "Filled", "Outline"), now.look) { set(now.copy(look = it)) }
-            Styles.Chips(listOf("Rounded", "Round", "Square", "Drop"), now.shape) { set(now.copy(shape = it)) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Styles.COLOURS.forEachIndexed { i, c ->
-                    Box(
-                        Modifier.size(40.dp)
-                            .clip(CircleShape)
-                            .clickable(role = Role.RadioButton, onClickLabel = "Colour") { set(now.copy(colour = i)) }
-                            .then(if (i == now.colour) Modifier.border(2.dp, K.Ink, CircleShape) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(Modifier.size(26.dp).clip(CircleShape).background(c))
-                    }
-                }
+            } else StyleCard.Drawings(signs[0], now.sign) { d -> set(now.copy(sign = d.ifEmpty { signs[0] })) }
+            KueSettings.GroupLabel("Fill", K.look)
+            StyleCard.Colours(now.fill, StyleCard.NO_FILL, "Fill") { c -> set(now.copy(fill = c)) }
+            KueSettings.GroupLabel("Border", K.look)
+            StyleCard.Colours(now.edge, listOf(Paint.NONE to "None"), "Border") { c ->
+                set(now.copy(edge = c, wide = 2))
             }
+            KueSettings.GroupLabel(if (now.sign.isEmpty()) "Words" else "Sign", K.look)
+            StyleCard.Colours(now.ink, StyleCard.OWN_INK, "Words") { c -> set(now.copy(ink = c)) }
+            KueSettings.GroupLabel("Shape", K.look)
+            Styles.Chips(listOf("Rounded", "Round", "Square", "Drop"), now.shape) { set(now.copy(shape = it)) }
         }
     }
 }

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -322,14 +322,7 @@ object SettingsPage {
                         { flip("app|Dock") },
                         note = Phone.dockColumns.toString() + " × " + Phone.dockRows,
                     ) {
-                        KueSettings.Choices(
-                            "Look",
-                            listOf("Kue dark", "Clear", "Wallpaper colour", "Lighter band"),
-                            Phone.dockStyle,
-                            look,
-                        ) {
-                            Phone.chooseDockStyle(it)
-                        }
+                        KueSettings.Go("Style", "", look) { Styles.dress(Styles.DOCK) }
                         KueSettings.Choices("Apps across", listOf("4", "5"), Phone.dockColumns - 4, look) {
                             Phone.chooseDockColumns(it + 4)
                         }
@@ -837,7 +830,8 @@ object SettingsPage {
         val context = LocalContext.current
         KueSettings.Toggle("Notification dots", "", Phone.dots, K.look) { Phone.chooseDots(it) }
         KueSettings.Choices("Dot style", listOf("Number", "Dot"), Phone.dotStyle, K.look) { Phone.chooseDotStyle(it) }
-        KueSettings.Choices("Dot colour", Phone.DOT_NAMES, Phone.dotColour, K.look) { Phone.chooseDotColour(it) }
+        Words("Dot colour", 15)
+        StyleCard.Colours(Phone.dotColour, emptyList(), "Dots") { Phone.chooseDotColour(it) }
         KueSettings.Go(
             "Dots off for",
             if (Phone.noDots.isEmpty()) "No apps" else Phone.noDots.size.toString() + " apps",

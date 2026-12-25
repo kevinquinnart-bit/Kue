@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.appwidget.AppWidgetProviderInfo
@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -153,23 +154,23 @@ object Home {
      */
     private fun Modifier.band(foot: Int): Modifier = drawBehind {
         if (Phone.dockStyle != 3 || dockTop.isNaN()) return@drawBehind
+        val worn = Styles.dockStyle()
         val top = dockTop - dotsH().toPx()
-        val round = 24.dp.toPx()
-        val hair = 1.dp.toPx()
+        val round = Styles.dockBend(worn).dp.toPx()
+        val hair = maxOf(worn.wide, 1).dp.toPx()
         // Its sides and foot are just off the screen.
         val at = Offset(-hair, top)
-        val whole = Size(size.width + 2 * hair, size.height + foot + round - top)
+        val whole = Size(size.width + 2 * hair, size.height + foot + round + hair - top)
         val bend = CornerRadius(round)
-        drawRoundRect(Styles.boxFill(), at, whole, bend)
+        drawRoundRect(Styles.shade(worn), at, whole, bend)
         translate(at.x, at.y) {
-            drawRoundRect(KueSettings.glow(K.look), size = whole, cornerRadius = bend)
-            drawRoundRect(
-                KueSettings.hairline(K.look),
-                Offset(hair / 2, hair / 2),
-                Size(whole.width - hair, whole.height - hair),
-                bend,
-                style = Stroke(hair),
-            )
+            if (worn.fill == Paint.BOX) drawRoundRect(KueSettings.glow(K.look), size = whole, cornerRadius = bend)
+            val from = Offset(hair / 2, hair / 2)
+            val line = Size(whole.width - hair, whole.height - hair)
+            val colour = Paint.of(worn.edge)
+            if (worn.edge == Paint.BOX)
+                drawRoundRect(KueSettings.hairline(K.look), from, line, bend, style = Stroke(hair))
+            else if (colour != null) drawRoundRect(colour, from, line, bend, style = Stroke(hair))
         }
     }
 
@@ -455,11 +456,18 @@ object Home {
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            // On the dock's band they are what can be seen on it.
+                            val band = Styles.dockStyle()
+                            val inks =
+                                if (Phone.dockStyle != 3 || !Paint.bright(band.fill) || band.solid < 50) null
+                                else Paint.of(band.fill)?.let { Inks.plain(it) }
                             for (i in 0 until total) {
                                 val on = i == pager.currentPage
                                 // Flat: the page showing is a short bar, and the home page's dot is blue when it isn't.
                                 val colour =
-                                    if (on) K.Accent else if (i == home) K.KueBlue else K.Ink.copy(alpha = 0.4f)
+                                    if (on) inks?.sign ?: K.Accent
+                                    else if (i == home && inks == null) K.KueBlue
+                                    else (inks?.words ?: K.Ink).copy(alpha = 0.4f)
                                 Box(
                                     Modifier.padding(horizontal = 4.dp)
                                         .size(if (on) 18.dp else 5.dp, 5.dp)
@@ -470,7 +478,7 @@ object Home {
                         }
                 }
             }
-            Dock(layout.dock)
+            Styles.Inked(Styles.dockStyle(), Wear.BOX) { Dock(layout.dock) }
         }
     }
 
@@ -640,32 +648,42 @@ object Home {
                         l.panelWidgets.none { (id, k) -> k == Panels.TOOLS && l.slotOf(id)?.page == 0 }
                 }
 
-    /** The search bar on page 1: opens search in All apps. */
+    /** The search bar on page 1: opens search in All apps. Held, it is dressed like any other bar. */
     @Composable
     fun SearchBar(barH: Dp = 48.dp) {
+        val worn = Store.layout.styleFor(Styles.SEARCH)
+        val shape = if (worn.shape == 0) RoundedCornerShape(24.dp) else Styles.shapeOf(worn)
         Row(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = (Phone.widgetGapDp / 2f).dp, vertical = 6.dp)
-                .height(barH)
-                .surface(K.look, RoundedCornerShape(24.dp), Styles.boxFill())
-                .clickable(role = Role.Button, onClickLabel = "Search") {
+            with(Styles) {
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = (Phone.widgetGapDp / 2f).dp, vertical = 6.dp)
+                        .height(barH)
+                        .dressed(worn, Wear.BAR, shape = shape)
+                }
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = "Search",
+                    onLongClickLabel = "Style",
+                    onLongClick = { Styles.dress(Styles.SEARCH) },
+                ) {
                     Drawer.searchFirst = true
                     Nav.drawer = true
                 }
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KueSettings.Icon(KueSettings.Icons.SEARCH, 20.dp, K.Soft)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "Search apps, contacts and the web",
-                color = K.Soft,
-                fontSize = 13.sp,
-                fontFamily = K.Poppins,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.weight(1f),
-            )
+            Styles.Inked(worn, Wear.BAR) {
+                KueSettings.Icon(KueSettings.Icons.SEARCH, 20.dp, LocalInks.current?.sign ?: Pen.soft)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Search apps, contacts and the web",
+                    color = Pen.soft,
+                    fontSize = 13.sp,
+                    fontFamily = K.Poppins,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 
@@ -886,7 +904,7 @@ object Home {
                 derivedStateOf {
                     val d = Drags.now
                     // In the card's rows the others move along instead, so the gap shows where it would land.
-                    if (d == null || d.item.id == id || KueCard.moving != null && Drags.cells[id] == null) false
+                    if (d == null || d.item.id == id || RowsView.moving != null && Drags.cells[id] == null) false
                     else (Drags.cells[id]?.bounds ?: Drags.cardCells[id])?.contains(d.at) == true
                 }
             }
@@ -988,18 +1006,16 @@ object Home {
         val pulls = tucked || hidesRowOf() || lines > 1
         // The height of its apps' rows, for when they are put away.
         val rowsTall = remember { HashMap<Int, Int>() }
-        // The dock's strip: Kue dark blue to start with; clear; or the wallpaper's own colour.
+        // A box of its own, unless it is on the band that runs to the edges of the screen ([band]).
+        val worn = Styles.dockStyle()
+        val seen = Phone.dockStyle != 3 && (worn.fill != Paint.NONE || worn.edge != Paint.NONE)
         val strip =
-            when (Phone.dockStyle) {
-                1,
-                3 -> Color.Transparent
-                2 ->
-                    if (Phone.wallColour != 0L) Color(Phone.wallColour.toInt()).copy(alpha = 0.75f)
-                    else K.Page.copy(alpha = Phone.panelAlpha)
-                // A box like those on the page; darker with boxes of its own in it, so they stand out.
-                else ->
-                    if (Store.layout.widgets.none { it.page == Layout.DOCK_PAGE }) Styles.boxFill()
-                    else K.Page.copy(alpha = Phone.panelAlpha)
+            when {
+                !seen -> Color.Transparent
+                // Darker with boxes of its own in it, so they stand out.
+                worn.fill == Paint.BOX && Store.layout.widgets.any { it.page == Layout.DOCK_PAGE } ->
+                    K.Page.copy(alpha = Phone.panelAlpha * worn.solid / 100f)
+                else -> Styles.shade(worn)
             }
         val across = Phone.dockColumns
         val iconDp = Phone.dockIconDp
@@ -1007,14 +1023,14 @@ object Home {
         // While something is dragged to the dock, both rows show so an app can be dropped into either.
         val dockWidgets = Store.layout.widgets.filter { it.page == Layout.DOCK_PAGE }
         // The strip's own edge is the same way in from the boxes in it all round, and its corners bend with theirs.
-        val framed = (Phone.dockStyle == 0 || Phone.dockStyle == 2) && dockWidgets.isNotEmpty()
+        val framed = seen && dockWidgets.isNotEmpty()
         val gap = Phone.widgetGapDp / 2f
         val room = if (framed) maxOf(if (pulls) 7f else 4f, gap) else 1f
         val side = (if (framed) room - gap else 0f).dp
         // Its own edges, or its boxes', on the same line down each side as the boxes on the page.
-        val edge = (Phone.sideDp + if (Phone.dockStyle == 0 || Phone.dockStyle == 2) gap else 0f).dp
+        val edge = (Phone.sideDp + if (seen) gap else 0f).dp
         val shape =
-            if (!framed) RoundedCornerShape(24.dp)
+            if (!framed || worn.shape != 0) RoundedCornerShape(Styles.dockBend(worn).dp)
             else {
                 val bends =
                     Store.layout
@@ -1075,10 +1091,14 @@ object Home {
                     // Its colour drawn in its shape without trimming to it, so a badge can stand up over the top edge.
                     .background(strip, shape)
                     .then(
-                        if (Phone.dockStyle == 1 || Phone.dockStyle == 3) Modifier
+                        if (!seen) Modifier
                         else
-                            Modifier.background(KueSettings.glow(K.look), shape)
-                                .border(1.dp, KueSettings.hairline(K.look), shape)
+                            Modifier.background(
+                                    KueSettings.glow(K.look),
+                                    shape,
+                                    if (worn.fill == Paint.BOX || worn.fill == Paint.WALL) 1f else 0f,
+                                )
+                                .then(Styles.edged(worn, shape))
                     )
                     // A small bar at its top edge when there is more of it to pull up or put away.
                     .drawWithContent {
@@ -1203,8 +1223,8 @@ object Home {
     /**
      * One app, shortcut or folder: its icon (with a count when it has notifications), its name under it, and tap, hold,
      * drag and swipe up. [zone] is null for All apps and folders, where it can't be dropped onto. [names]: how many
-     * lines its name has, the same as those beside it (0: as many as there is room for). [place]: how wide its place
-     * is, which its count keeps to.
+     * lines its name has, the same as those beside it (0: as many as there is room for), and [letters] how many times
+     * their usual size. [place]: how wide its place is, which its count keeps to.
      */
     @Composable
     fun Cell(
@@ -1222,14 +1242,15 @@ object Home {
         place: Dp? = fitWidth,
         spot: Spot? = null,
         names: Int = 0,
+        letters: Float = 1f,
     ) {
         val context = LocalContext.current
         val view = LocalView.current
         // In a cell of fixed height (a set number of rows): the name gets one line and the icon shrinks if it must, so
         // the name always shows in full height.
         val fontScale = LocalDensity.current.fontScale
-        val oneLine = Phone.labelSp * 1.45f * fontScale
-        val twoLines = twoSp() * fontScale
+        val oneLine = nameDp(1, letters, fontScale)
+        val twoLines = nameDp(2, letters, fontScale)
         val lines =
             when {
                 !labels -> 0
@@ -1268,7 +1289,7 @@ object Home {
                     val d = Drags.now
                     val b = Drags.cells[item.id]?.bounds
                     // In the card's rows the rows themselves say which folder it is.
-                    if (d != null && zone == null && inFolder == null && !fromDrawer && KueCard.into == item.id) true
+                    if (d != null && zone == null && inFolder == null && !fromDrawer && RowsView.into == item.id) true
                     else if (
                         d == null ||
                             zone == null ||
@@ -1469,7 +1490,8 @@ object Home {
             }
             if (labels) {
                 Spacer(Modifier.height(if (fitHeight != null) 2.dp else 4.dp))
-                Label(label, lines)
+                val own = if (zone == Zone.HOME) Paint.of(Store.layout.styleFor(Styles.PAGE).text) else null
+                Label(label, lines, letters, own, place)
             }
         }
     }
@@ -1479,8 +1501,11 @@ object Home {
         return Dots.countOf(pkg)
     }
 
-    /** How tall a name of two lines is, in sp: its lines close together, so a row grows no more than it has to. */
-    internal fun twoSp(): Int = 2 * (Phone.labelSp + 1)
+    /**
+     * How tall a name of two lines is, in sp, [by] times its usual size: its lines close together, so a row grows no
+     * more than it has to.
+     */
+    internal fun twoSp(by: Float = 1f): Float = 2 * (Phone.labelSp * by + 1f)
 
     /** The room under those for the tails of their letters, in dp, with letters [by] times as big as usual. */
     internal fun tails(by: Float): Float = 4f + (by - 1f).coerceAtLeast(0f) * 12f
@@ -1488,12 +1513,13 @@ object Home {
     /**
      * Whether any of [names], beside each other in places [room] wide, is too long for one line, so all of them have
      * two. [row] says which row it is: it is remembered, so the row starts as it was, before the apps' names are read.
+     * [by]: how many times their usual size they are.
      */
     @Composable
-    internal fun twoLines(row: String, names: List<String>, room: Dp): Boolean {
+    internal fun twoLines(row: String, names: List<String>, room: Dp, by: Float = 1f): Boolean {
         val measurer = rememberTextMeasurer(0)
         val density = LocalDensity.current
-        val size = Phone.labelSp
+        val size = Phone.labelSp * by
         val long =
             remember(names, room, density, size) {
                 val px = with(density) { (room - 4.dp).toPx() }
@@ -1507,12 +1533,23 @@ object Home {
         return long
     }
 
-    /** An icon's name: white with a soft shadow so it reads on any wallpaper, on one line or two. */
+    /**
+     * An icon's name, on one line or two: white with a soft shadow so it reads on any wallpaper, in what its box calls
+     * for, or in a colour of its [own]. [by]: how many times its usual size it is; [room]: how wide its place is.
+     */
     @Composable
-    fun Label(text: String, lines: Int = 2) {
-        // Every name the same size: the size chosen in Settings, and a name too long for its place ends in "…".
+    fun Label(text: String, lines: Int = 2, by: Float = 1f, own: Color? = null, room: Dp? = null) {
+        // Every name beside it the same size, and one too long for its place ends in "…". Only for a word that would be
+        // split are the letters made smaller, and for a very long one only in a narrow place: it takes a hyphen.
         val two = lines >= 2
-        val boxH = with(LocalDensity.current) { (if (two) twoSp().toFloat() else Phone.labelSp * 1.45f).sp.toDp() }
+        val usual = Phone.labelSp * by
+        val whole = if (room == null) emptyList() else text.split(' ').filter { room <= 60.dp || it.length < HYPHENED }
+        val word = (whole.map { Styles.wide(it) }.maxOrNull() ?: 0f) * usual * LocalDensity.current.fontScale
+        val size = if (word == 0f) usual else usual * ((room!!.value - 5f) / word).coerceIn(0.7f, 1f)
+        val boxH = with(LocalDensity.current) { (if (two) twoSp(by) else usual * 1.45f).sp.toDp() }
+        // Dark names with no shadow on the light theme.
+        val colour = own ?: LocalInks.current?.words ?: if (Phone.light) K.Ink else Color.White
+        val lit = colour.luminance() > 0.4f && !Pen.filled
         BasicText(
             text,
             // Two lines are measured at their own height: a hair short of it and the second would go.
@@ -1523,14 +1560,13 @@ object Home {
                     .padding(horizontal = 2.dp),
             style =
                 TextStyle(
-                    // Dark names with no shadow on the light theme.
-                    color = if (Phone.light) K.Ink else Color.White,
+                    color = colour,
                     fontFamily = K.Poppins,
                     fontWeight = FontWeight.Normal,
                     textAlign = TextAlign.Center,
-                    fontSize = Phone.labelSp.sp,
-                    lineHeight = (Phone.labelSp + if (two) 1 else 2).sp,
-                    shadow = if (Phone.light) null else Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1.5f), 5f),
+                    fontSize = size.sp,
+                    lineHeight = (size + if (two) 1 else 2).sp,
+                    shadow = if (lit) Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 1.5f), 5f) else null,
                     lineHeightStyle =
                         if (two)
                             LineHeightStyle(
@@ -1539,15 +1575,19 @@ object Home {
                             )
                         else null,
                     // Between words; only a word too long for the place itself is split, with a hyphen.
-                    hyphens = if (two && text.split(' ').any { it.length >= 10 }) Hyphens.Auto else Hyphens.Unspecified,
+                    hyphens =
+                        if (two && text.split(' ').any { it.length >= HYPHENED }) Hyphens.Auto else Hyphens.Unspecified,
                 ),
             maxLines = lines.coerceIn(1, 2),
             overflow = TextOverflow.Ellipsis,
         )
     }
 
+    /** How long a word is, in letters, to be split with a hyphen where it is too long for its place. */
+    private const val HYPHENED = 10
+
     /** The dots' colour as chosen (Kue yellow to start with). */
-    private fun dotColour(): Color = Color(Phone.DOT_COLOURS[Phone.dotColour].toInt())
+    private fun dotColour(): Color = Paint.of(Phone.dotColour) ?: K.Accent
 
     /** How many notifications an app has: a number in a small circle, or just a dot. */
     @Composable
@@ -1566,7 +1606,12 @@ object Home {
             BasicText(
                 if (count > 99) "99+" else count.toString(),
                 style =
-                    TextStyle(color = K.Dark, fontSize = 12.sp, fontFamily = K.Poppins, fontWeight = FontWeight.Bold),
+                    TextStyle(
+                        color = if (dotColour().luminance() > 0.2f) K.Dark else Color.White,
+                        fontSize = 12.sp,
+                        fontFamily = K.Poppins,
+                        fontWeight = FontWeight.Bold,
+                    ),
             )
         }
     }
@@ -1704,8 +1749,7 @@ object Home {
                             detectTapGestures(onLongPress = { Store.update { it.removePanelWidget(slot.widgetId) } })
                         }
                     )
-                else if (kind == Panels.BOX)
-                    BoxView.Show(slot.widgetId, slot, layout, BoxView.held(slot.widgetId))
+                else if (kind == Panels.BOX) BoxView.Show(slot.widgetId, slot, layout, BoxView.held(slot.widgetId))
                 else
                     KueCard.Standalone(
                         kind,
@@ -1747,9 +1791,24 @@ object Home {
                     }
                 }
             } else {
-                WidgetView(slot.widgetId, info, widthDp, slot.heightDp, drags = !Phone.layoutLocked) {
-                    if (Phone.layoutLocked) Nav.sheet = Sheet.WidgetMenu(slot.widgetId)
-                    else Nav.resizing = slot.widgetId
+                val worn = layout.styleFor(slot.widgetId)
+                val boxed = worn.boxed(Wear.BOX, false)
+                // Clear of its border, and of its corners when there is a box behind it.
+                val room = if (!boxed) 0 else maxOf(worn.wide, 1) + if (worn.fill == Paint.NONE) 0 else 4
+                Box(
+                    if (!boxed && worn.shape == 0) Modifier.fillMaxSize()
+                    else with(Styles) { Modifier.fillMaxSize().dressed(worn, Wear.BOX) }.padding(room.dp)
+                ) {
+                    WidgetView(
+                        slot.widgetId,
+                        info,
+                        widthDp - room * 2,
+                        slot.heightDp - room * 2,
+                        drags = !Phone.layoutLocked,
+                    ) {
+                        if (Phone.layoutLocked) Nav.sheet = Sheet.WidgetMenu(slot.widgetId)
+                        else Nav.resizing = slot.widgetId
+                    }
                 }
             }
             // While an app or folder is being dragged every other app's widget shows its outline and name, so a widget

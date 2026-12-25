@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -94,23 +94,21 @@ object Steps {
 
     /** Asks KueHealth, when it is on this phone; null when it isn't (or is an older one). Call off the main thread. */
     fun fromKueHealth(context: Context): Shared? = runCatching {
-        context.contentResolver
-            .query(TODAY, null, null, null, null)
-            ?.use { c ->
-                val pieces = ArrayList<Piece>()
-                while (c.moveToNext()) pieces +=
-                    Piece(
-                        Consensus.PHONE_PLAY,
-                        Instant.ofEpochMilli(c.getLong(0)),
-                        Instant.ofEpochMilli(c.getLong(1)),
-                        c.getLong(2),
-                    )
-                face =
-                    c.extras
-                        ?.takeIf { it.getLong("faceAt") > 0 }
-                        ?.let { Health.Beat(Instant.ofEpochMilli(it.getLong("faceAt")), it.getLong("face"), "watch") }
-                Shared(c.extras?.getBoolean("together", true) ?: true, pieces)
-            }
+        context.contentResolver.query(TODAY, null, null, null, null)?.use { c ->
+            val pieces = ArrayList<Piece>()
+            while (c.moveToNext()) pieces +=
+                Piece(
+                    Consensus.PHONE_PLAY,
+                    Instant.ofEpochMilli(c.getLong(0)),
+                    Instant.ofEpochMilli(c.getLong(1)),
+                    c.getLong(2),
+                )
+            face =
+                c.extras
+                    ?.takeIf { it.getLong("faceAt") > 0 }
+                    ?.let { Health.Beat(Instant.ofEpochMilli(it.getLong("faceAt")), it.getLong("face"), "watch") }
+            Shared(c.extras?.getBoolean("together", true) ?: true, pieces)
+        }
     }
         .onFailure { Report.note("steps from KueHealth: " + it.message) }
         .getOrNull()
