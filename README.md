@@ -16,7 +16,7 @@ Went through its pages.
 
 ## [KuePhone](kuephone)
 
-Stopped part way through its pages.
+Stopped part way through its pages. Builds for a real iPhone.
 
 
 
