@@ -8,6 +8,8 @@ saved = ['Saved', 'Mark', 'Book', 'Account', 'Where', 'Clip', 'List', 'LibraryDa
          'Stored', 'Show', 'Episode', 'Result', 'Entry', 'Track', 'Folder', 'AlbumFacts', 'BetterHome', 'Part', 'Rule']
 skip = ['KueSoundsApp', 'KueWidget', 'KueWidgets', 'CastServer']
 plist = {
+    # Radio stations that still send their sound the old, open way.
+    'NSAppTransportSecurity': {'NSAllowsArbitraryLoads': True},
     'NSMicrophoneUsageDescription': 'To name the song playing around you, and to hear what you ask for.',
     'NSAppleMusicUsageDescription': 'To play music that is on this iPhone.',
     'CFBundleURLTypes': [

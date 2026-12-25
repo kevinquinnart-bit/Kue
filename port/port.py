@@ -150,7 +150,11 @@ def gone(*starts):
     """An edit: each statement that starts so goes: a call, with the block after it and any "if" it starts with."""
     def go(text):
         for s in starts:
-            at = text.find(s)
+            if hasattr(s, 'search'):
+                m = s.search(text)
+                at = m.start() if m else -1
+            else:
+                at = text.find(s)
             if at < 0:
                 sys.exit(f'nothing starts {s!r}')
             i = at

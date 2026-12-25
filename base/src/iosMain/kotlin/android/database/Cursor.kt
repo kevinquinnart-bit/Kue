@@ -93,7 +93,7 @@ open class MatrixCursor(override val columnNames: Array<String>, size: Int = 16)
         fun add(name: String, value: Any?): RowBuilder = apply { row[getColumnIndex(name)] = value }
     }
 
-    var extras: Bundle? = null
+    override var extras: Bundle? = null
 }
 
 object DatabaseUtils {

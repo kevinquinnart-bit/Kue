@@ -11,6 +11,7 @@ plist = {
     'NSMicrophoneUsageDescription': 'To search by voice.',
     'NSSpeechRecognitionUsageDescription': 'To turn what you say into a search.',
     'NSPhotoLibraryUsageDescription': 'To play the videos on this iPhone.',
+    'NSLocalNetworkUsageDescription': 'To find KueTV on your TV and keep the two in step.',
     'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationLandscapeLeft',
                                          'UIInterfaceOrientationLandscapeRight'],
 }
@@ -59,6 +60,19 @@ edits = {
     ],
     'MainActivity.kt': [
         without('startActivityForResult', 'startIntentSenderForResult'),
+    ],
+    'MainScreen.kt': [
+        gone(re.compile(r'FocusRow\(\s*"DNS server"'), re.compile(r'FocusRow\(\s*"Make missing subtitles"'),
+             re.compile(r'FocusRow\(\s*"Picture to suit what\'s on"'), re.compile(r'FocusRow\(\s*"Make the TV open KueTV"'),
+             'if (guide) {'),
+        ('below = "VLC can\'t pause or record"', 'below = "Standard uses VLC only for what an iPhone can\'t play"'),
+    ],
+    'SettingsPlan.kt': [
+        ('            Page(VPN, KueSettings.Icons.PRIVACY),\n', ''),
+    ],
+    'SettingsIndex.kt': [
+        (re.compile(r'            Entry\("(?:This TV|VPN)", .*?\),\n'), ''),
+        (re.compile(r'            Entry\("[^"]*", "[^"]*", "(?:DNS server|Picture to suit what\'s on|Match the TV to the movie|Make the TV open KueTV)"\),\n'), ''),
     ],
     'Neighbours.kt': [
         ('            if (over != null) runCatching { over.bindSocket(socket) }\n', ''),
