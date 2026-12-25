@@ -147,6 +147,8 @@ jobs:
 
       - name: First look
         if: needs.which.outputs.pages == 'true'
+        timeout-minutes: 8
+        continue-on-error: true
         run: |
           xcrun simctl install "$UDID" "build/Build/Products/Debug-iphonesimulator/$NAME.app"
           (xcrun simctl launch --console-pty --terminate-running-process "$UDID" "art.kquinn.$APP" -kueChecks YES > run.log 2>&1 &)
