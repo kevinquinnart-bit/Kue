@@ -1,3 +1,6 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (299.604 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:165: error: -[Checks.Checks testPages] : failed - step 9: no "Radio" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:165: error: -[Checks.Checks testPages] : failed - step 12: no "Podcasts" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:165: error: -[Checks.Checks testPages] : failed - step 15: no "Relax" on the page
+Test Case '-[Checks.Checks testPages]' failed (292.283 seconds).
+** TEST EXECUTE FAILED **
