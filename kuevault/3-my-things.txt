@@ -1,30 +1,13 @@
   KueVault
-* KueVault
-  KueVault
-* Settings
-  Nothing connected yet
-  Choose a section to give it a place
-* Photos, Pick a place
-  Photos
-  Pick a place
-* Music, Pick a place
-  Music
-  Pick a place
-* Films, Pick a place
-  Films
-  Pick a place
-* Documents, Pick a place
-  Documents
-  Pick a place
-* My things, Pick a place
   My things
-  Pick a place
-* Backups, Pick a place
-  Backups
-  Pick a place
-* Mail, Pick a place
-  Mail
-  Pick a place
+  Each thing you own with its receipt, warranty and manual, all in one place.
+  Choose where the papers live
+  Receipts, warranties, manuals and photos go into one of your places, in a folder called My things.
+* Choose a place
+  Choose a place
+* Add a thing
+  Add a thing
+  Nothing here yet. Tap Add a thing: scan a receipt, photograph the label, or bring in your Amazon orders.
 * Hub
   Hub
 * My things

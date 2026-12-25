@@ -1,4 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:182: error: -[Checks.Checks testPages] : failed - step 6: no "Add a thing" on the page
-Test Case '-[Checks.Checks testPages]' failed (246.655 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (185.782 seconds).
+** TEST EXECUTE SUCCEEDED **

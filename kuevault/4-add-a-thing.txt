@@ -1,35 +1,17 @@
   KueVault
-* KueVault
-  KueVault
-* Settings
-  Nothing connected yet
-  Choose a section to give it a place
-* Photos, Pick a place
-  Photos
-  Pick a place
-* Music, Pick a place
-  Music
-  Pick a place
-* Films, Pick a place
-  Films
-  Pick a place
-* Documents, Pick a place
-  Documents
-  Pick a place
-* My things, Pick a place
-  My things
-  Pick a place
-* Backups, Pick a place
-  Backups
-  Pick a place
-* Mail, Pick a place
-  Mail
-  Pick a place
-* Hub
-  Hub
-* My things
-  My things
-* Search
-  Search
-* Places
-  Places
+  Add a thing
+  Choose where the papers live first, so the receipt or photo can be kept.
+* Choose a place
+  Choose a place
+  Scan the receipt or invoice
+  The camera finds the page and flattens it. KueVault reads the make, model, shop, date, price and warranty off it.
+  Photograph the label or box
+  The label with the model and serial number, or the barcode on the box.
+  From a file or email
+  A PDF or picture on the phone. For an email: in Mail tap the arrow, Print, then the share button, and choose KueVault. O
+* From your Amazon orders, In Amazon: Account › Data and privacy › Request your data, then choose Your Orders. Amazon emai
+  From your Amazon orders
+  In Amazon: Account › Data and privacy › Request your data, then choose Your Orders. Amazon emails a link to a zip file; 
+* Type it in, Name, make and model, and when and where it was bought.
+  Type it in
+  Name, make and model, and when and where it was bought.

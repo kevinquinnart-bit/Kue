@@ -13,9 +13,9 @@
 * Look and feel, Text size 3 of 5
   Look and feel
   Text size 3 of 5
-* Notifications, Warranty reminders: off
+* Notifications, Warranty reminders: on
   Notifications
-  Warranty reminders: off
+  Warranty reminders: on
 * Backup and sync, Kept by the iPhone's own backup
   Backup and sync
   Kept by the iPhone's own backup

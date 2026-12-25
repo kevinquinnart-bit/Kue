@@ -1,2 +1,2 @@
-2026-12-25 17:46:41.673 KueVault[16587:54583] KueBack: listening on UIWindow
-2026-12-25 17:46:41.844 KueVault[16587:54583] KuePage: drawn Hub
+2026-12-25 18:20:44.192 KueVault[24030:72670] KueBack: listening on UIWindow
+art.kquinn.kuevault: 24030
