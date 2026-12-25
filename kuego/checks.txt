@@ -1,0 +1,4 @@
+Test Case '-[Checks.Checks testPages]' started.
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:85: error: -[Checks.Checks testPages] : Failed to determine hittability of "About this map" Button: Activation point invalid and no suggested hit points based on element frame
+Test Case '-[Checks.Checks testPages]' failed (386.476 seconds).
+** TEST EXECUTE FAILED **

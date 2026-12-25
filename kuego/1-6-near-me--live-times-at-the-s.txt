@@ -1,0 +1,16 @@
+  KueGo'
+  KueGo'
+* Look again'
+  Near me'
+  Map', value: Zoom 14x.
+* Compass', value: north
+* About this map'
+* All'
+  All'
+* Buses'
+  Buses'
+* Tube and trains'
+  Tube and trains'
+  KueGo needs your location to find stops near you. Allow it, or turn location on.'
+  KueGo'
+  KueGo'

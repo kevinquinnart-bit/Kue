@@ -1,0 +1,10 @@
+  KueGo'
+  KueGo'
+* Where you are'
+  Map'
+  Map', value: Zoom 14x.
+* Compass', value: north
+* About this map'
+  Hold a spot on the map to go there.'
+  KueGo'
+  KueGo'
