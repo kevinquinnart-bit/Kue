@@ -30,6 +30,8 @@ WORDS = [
     ("Android's own backup", "The iPhone's own backup"),
     ("by The iPhone's own backup", "by the iPhone's own backup"),
     ("in The iPhone's own backup", "in the iPhone's own backup"),
+    # Android's code doesn't say that a missing piece of JSON is nothing at all; here it has to be said.
+    (re.compile(r'(\["[^"]*"\]|\.get\("[^"]*"\))(\.(?:as(?:String|Int|Long|Double|Float|Boolean|Json\w+)|isJson\w+)\b)'), r'\1!!\2'),
 ]
 
 

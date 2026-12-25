@@ -70,6 +70,9 @@ object ActivityResultContracts {
 
     class StartIntentSenderForResult : ActivityResultContract<IntentSenderRequest, ActivityResult>() {
         override fun run(input: IntentSenderRequest, done: (ActivityResult) -> Unit) {
+            input.intentSender.ask?.let {
+                return it(done)
+            }
             input.intentSender.run()
             done(ActivityResult(Activity.RESULT_OK, null))
         }

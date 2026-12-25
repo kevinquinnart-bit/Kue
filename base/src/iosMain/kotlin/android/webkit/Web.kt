@@ -1,0 +1,272 @@
+// v2026.12.25
+package android.webkit
+
+import android.content.Context
+import android.net.Uri
+import android.view.View
+import com.google.gson.JsonPrimitive
+import kotlinx.cinterop.cValue
+import kue.base.Base64Text
+import kue.base.Phone
+import kue.base.Res
+import platform.Foundation.NSJSONSerialization
+import platform.Foundation.NSNumber
+import platform.Foundation.NSString
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLRequest
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.create
+import platform.Foundation.setValue
+import platform.UIKit.UIColor
+import platform.UIKit.UIView
+import platform.WebKit.WKNavigation
+import platform.WebKit.WKNavigationAction
+import platform.WebKit.WKNavigationActionPolicy
+import platform.WebKit.WKNavigationDelegateProtocol
+import platform.WebKit.WKNavigationTypeLinkActivated
+import platform.WebKit.WKScriptMessage
+import platform.WebKit.WKScriptMessageHandlerProtocol
+import platform.WebKit.WKUserContentController
+import platform.WebKit.WKUserScript
+import platform.WebKit.WKUserScriptInjectionTime
+import platform.WebKit.WKWebView
+import platform.WebKit.WKWebViewConfiguration
+import platform.darwin.NSObject
+
+@Retention(AnnotationRetention.SOURCE) annotation class JavascriptInterface
+
+fun interface ValueCallback<T> {
+    fun onReceiveValue(value: T)
+}
+
+/** What a page's own script may call: one word of the app's, and what it does with what it is given. */
+class PageDoor(val word: String, val told: (List<String>) -> Unit)
+
+class WebResourceRequest internal constructor(val url: Uri, val isForMainFrame: Boolean, val hasGesture: Boolean)
+
+open class WebViewClient {
+    open fun onPageStarted(view: WebView, url: String?, icon: Any?) {}
+
+    open fun onPageFinished(view: WebView, url: String?) {}
+
+    open fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = false
+}
+
+open class WebChromeClient {
+    open fun onProgressChanged(view: WebView, progress: Int) {}
+}
+
+class WebSettings internal constructor() {
+    var javaScriptEnabled = false
+    var allowFileAccess = true
+    var allowFileAccessFromFileURLs = false
+    var allowUniversalAccessFromFileURLs = false
+    var builtInZoomControls = false
+    var displayZoomControls = false
+    var loadWithOverviewMode = false
+    var useWideViewPort = false
+    var blockNetworkImage = false
+    var blockNetworkLoads = false
+    var domStorageEnabled = false
+    var textZoom = 100
+    var userAgentString: String? = null
+    var cacheMode = 0
+    var mediaPlaybackRequiresUserGesture = true
+    var defaultTextEncodingName = "utf-8"
+    var mixedContentMode = 0
+
+    fun setSupportZoom(on: Boolean) {}
+}
+
+/** A web page, shown by the iPhone's own web view. */
+open class WebView(context: Context) : View(context) {
+    private val door = Door()
+    private val way = WKWebViewConfiguration()
+    private val web: WKWebView
+    private val ears = Ears()
+    val settings = WebSettings()
+    var webViewClient = WebViewClient()
+    var webChromeClient: WebChromeClient? = null
+
+    override val native: UIView
+        get() = web
+
+    /** The address asked for last, as it was asked, until the page goes somewhere else by itself. */
+    var url: String? = null
+        private set
+
+    val title: String?
+        get() = web.title
+
+    val scrollY: Int
+        get() = 0
+
+    init {
+        way.userContentController.addScriptMessageHandler(door, "kue")
+        way.preferences.setValue(true, "allowFileAccessFromFileURLs")
+        web = WKWebView(cValue<platform.CoreGraphics.CGRect>(), way)
+        web.navigationDelegate = ears
+        web.opaque = false
+        web.backgroundColor = UIColor.clearColor
+        web.scrollView.backgroundColor = UIColor.clearColor
+    }
+
+    fun loadUrl(address: String) {
+        url = address
+        if (address == "about:blank") {
+            web.loadHTMLString("", null)
+            return
+        }
+        val at = NSURL.URLWithString(address) ?: return
+        if (!at.fileURL) {
+            web.loadRequest(NSURLRequest(at))
+            return
+        }
+        // A book's page reads its pictures from the folders beside it.
+        val room = NSURL.fileURLWithPath(Phone.app.cacheDir.path)
+        val inside = at.path?.startsWith(Phone.app.cacheDir.path) == true
+        web.loadFileURL(at, if (inside) room else at.URLByDeletingLastPathComponent ?: at)
+    }
+
+    fun loadUrl(address: String, headers: Map<String, String>) = loadUrl(address)
+
+    fun loadData(html: String, kind: String?, encoding: String?) = loadDataWithBaseURL(null, html, kind, encoding, null)
+
+    fun loadDataWithBaseURL(base: String?, html: String, kind: String?, encoding: String?, history: String?) {
+        url = base ?: "about:blank"
+        val head = StringBuilder()
+        if (!Regex("(?i)<meta[^>]+viewport").containsMatchIn(html))
+            head.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+        if (settings.blockNetworkLoads)
+            head.append(
+                "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline' data:; " +
+                    "img-src data: cid:; font-src data:\">"
+            )
+        val at = Regex("(?i)<head[^>]*>").find(html)?.range?.last
+        val whole =
+            if (at == null) head.toString() + html else html.substring(0, at + 1) + head + html.substring(at + 1)
+        web.loadHTMLString(own(whole), base?.let { NSURL.URLWithString(it) })
+    }
+
+    /** The app's own fonts, which a page here can't reach by an address, are written into it. */
+    private fun own(text: String): String =
+        Regex("file:///android_res/font/(\\w+)\\.ttf").replace(text) { m ->
+            val id =
+                Res.fonts.entries.firstOrNull { it.value == m.groupValues[1] + ".ttf" }?.key ?: return@replace m.value
+            "data:font/ttf;base64," + Base64Text.encode(Res.font(id), false, true)
+        }
+
+    fun evaluateJavascript(script: String, then: ValueCallback<String>?) {
+        web.evaluateJavaScript(own(script)) { out, _ -> then?.onReceiveValue(json(out)) }
+    }
+
+    private fun json(what: Any?): String =
+        when (what) {
+            null -> "null"
+            is String -> JsonPrimitive(what).toString()
+            is Boolean -> what.toString()
+            is Number -> what.toString().removeSuffix(".0")
+            is NSNumber -> what.stringValue
+            is Map<*, *>,
+            is List<*> ->
+                NSJSONSerialization.dataWithJSONObject(what, 0u, null)?.let {
+                    NSString.create(it, NSUTF8StringEncoding)?.toString()
+                } ?: "null"
+            else -> JsonPrimitive(what.toString()).toString()
+        }
+
+    /** The page's script can call [name].word(...) for the word this door has. */
+    fun addJavascriptInterface(on: PageDoor, name: String) {
+        door.ways["$name.${on.word}"] = on.told
+        val script =
+            "window.$name=window.$name||{};window.$name.${on.word}=function(){window.webkit.messageHandlers.kue.postMessage(" +
+                "['$name.${on.word}'].concat(Array.prototype.map.call(arguments,String)))};"
+        way.userContentController.addUserScript(
+            WKUserScript(script, WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart, true)
+        )
+    }
+
+    fun setBackgroundColor(colour: Int) {
+        val c =
+            UIColor(
+                red = ((colour shr 16) and 255) / 255.0,
+                green = ((colour shr 8) and 255) / 255.0,
+                blue = (colour and 255) / 255.0,
+                alpha = (colour ushr 24) / 255.0,
+            )
+        web.backgroundColor = c
+        web.scrollView.backgroundColor = c
+    }
+
+    fun canGoBack(): Boolean = web.canGoBack
+
+    fun goBack() {
+        web.goBack()
+    }
+
+    fun reload() {
+        web.reload()
+    }
+
+    fun stopLoading() = web.stopLoading()
+
+    fun onPause() {}
+
+    fun onResume() {}
+
+    fun clearCache(all: Boolean) {}
+
+    fun clearHistory() {}
+
+    fun destroy() {
+        web.stopLoading()
+        web.navigationDelegate = null
+        way.userContentController.removeScriptMessageHandlerForName("kue")
+    }
+
+    private class Door : NSObject(), WKScriptMessageHandlerProtocol {
+        val ways = HashMap<String, (List<String>) -> Unit>()
+
+        override fun userContentController(
+            userContentController: WKUserContentController,
+            didReceiveScriptMessage: WKScriptMessage,
+        ) {
+            val said = (didReceiveScriptMessage.body as? List<*>)?.map { it.toString() } ?: return
+            ways[said.firstOrNull()]?.invoke(said.drop(1))
+        }
+    }
+
+    private inner class Ears : NSObject(), WKNavigationDelegateProtocol {
+        override fun webView(
+            webView: WKWebView,
+            decidePolicyForNavigationAction: WKNavigationAction,
+            decisionHandler: (WKNavigationActionPolicy) -> Unit,
+        ) {
+            val to = decidePolicyForNavigationAction.request.URL?.absoluteString ?: ""
+            val tapped = decidePolicyForNavigationAction.navigationType == WKNavigationTypeLinkActivated
+            val main = decidePolicyForNavigationAction.targetFrame?.mainFrame ?: true
+            val taken =
+                tapped &&
+                    webViewClient.shouldOverrideUrlLoading(this@WebView, WebResourceRequest(Uri.parse(to), main, true))
+            if (tapped && !taken && main) url = to
+            decisionHandler(
+                if (taken) WKNavigationActionPolicy.WKNavigationActionPolicyCancel
+                else WKNavigationActionPolicy.WKNavigationActionPolicyAllow
+            )
+        }
+
+        override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
+            webViewClient.onPageFinished(this@WebView, url)
+        }
+    }
+}
+
+object CookieManager {
+    fun getInstance(): CookieManager = this
+
+    fun setAcceptCookie(on: Boolean) {}
+
+    fun getCookie(url: String): String? = null
+
+    fun flush() {}
+}

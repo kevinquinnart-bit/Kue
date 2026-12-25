@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.Parcelable
 import android.os.SystemClock
 import android.view.Window
+import androidx.activity.result.ActivityResult
 import java.lang.Runnable
 import java.lang.System
 import kue.base.Doors
@@ -202,8 +203,11 @@ internal constructor(
 
     fun cancel() {}
 
+    /** Set when what it opens has an answer to hand back. */
+    var asks: (((ActivityResult) -> Unit) -> Unit)? = null
+
     val intentSender: IntentSender
-        get() = IntentSender { send() }
+        get() = IntentSender(asks) { send() }
 
     /** The same thing to do, whatever goes with it. */
     internal val key: String

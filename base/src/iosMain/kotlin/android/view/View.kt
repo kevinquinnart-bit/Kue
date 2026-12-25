@@ -8,9 +8,14 @@ import kue.base.Phone
 import platform.UIKit.UIImpactFeedbackGenerator
 import platform.UIKit.UIImpactFeedbackStyle
 import platform.UIKit.UISelectionFeedbackGenerator
+import platform.UIKit.UIView
 
 /** A part of the screen: which one the caller stands on, its buzz, and keeping the screen on. */
 open class View(open val context: Context) {
+    /** The phone's own view behind this one, for the few kinds that have one. */
+    open val native: UIView?
+        get() = null
+
     val rootView: View
         get() = this
 

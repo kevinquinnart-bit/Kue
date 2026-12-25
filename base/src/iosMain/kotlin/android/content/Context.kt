@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.os.PersistableBundle
+import androidx.activity.result.ActivityResult
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -407,7 +408,11 @@ object ContentUris {
     fun parseId(uri: Uri): Long = uri.lastPathSegment?.toLongOrNull() ?: -1
 }
 
-class IntentSender internal constructor(internal val run: () -> Unit)
+class IntentSender(
+    /** For a page that has an answer of its own to hand back. */
+    val ask: (((ActivityResult) -> Unit) -> Unit)? = null,
+    internal val run: () -> Unit,
+)
 
 interface DialogInterface {
     fun dismiss()

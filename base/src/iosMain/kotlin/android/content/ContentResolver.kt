@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import java.io.File
@@ -39,6 +40,9 @@ open class ContentResolver {
         }
 
     open fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): Cursor? {
+        DocumentsContract.inside(uri, columns)?.let {
+            return it
+        }
         val f = Picked.file(uri) ?: return null
         val names = columns ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         return MatrixCursor(names).apply {
