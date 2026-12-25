@@ -10,7 +10,7 @@ Stopped part way through its pages. Builds for a real iPhone.
 
 ## [KueTV](kuetv)
 
-Stopped part way through its pages.
+Stopped part way through its pages. Builds for a real iPhone.
 
 <img src="kuetv/1-start.png" width="24%" alt="KueTV">
 
