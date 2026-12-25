@@ -217,6 +217,9 @@ open class ZipEntry(val name: String) {
     var crc: Long = -1
     var time: Long = -1
     var method: Int = DEFLATED
+    var flags: Int = 0
+    var stamp: Int = 0
+    var extra: ByteArray? = null
     var comment: String? = null
     internal var at = 0L
 
@@ -388,9 +391,12 @@ class ZipFile(private val file: File) : Closeable {
             val x = b.two(at + 30)
             val c = b.two(at + 32)
             val e = ZipEntry(b.decodeToString(at + 46, at + 46 + n))
+            e.flags = b.two(at + 8)
             e.method = b.two(at + 10)
+            e.stamp = b.two(at + 12)
             e.time = ZipEntry.time(b.two(at + 14), b.two(at + 12))
             e.crc = b.four(at + 16)
+            e.extra = b.copyOfRange(at + 46 + n, at + 46 + n + x)
             e.compressedSize = b.four(at + 20)
             e.size = b.four(at + 24)
             e.at = b.four(at + 42)
@@ -434,28 +440,33 @@ class ZipFile(private val file: File) : Closeable {
 
     fun getEntry(name: String): ZipEntry? = all[name] ?: all["$name/"]
 
-    fun getInputStream(entry: ZipEntry): InputStream {
+    fun getInputStream(entry: ZipEntry): InputStream =
+        if (entry.method == ZipEntry.DEFLATED) InflaterInputStream(bare(entry), -15) else bare(entry)
+
+    /** A file's bytes as the zip keeps them: squeezed, and locked when it is. */
+    fun bare(entry: ZipEntry): InputStream {
         val source = RandomAccessFile(file, "r")
         val head = ByteArray(30)
         source.seek(entry.at)
         source.readFully(head)
         source.seek(entry.at + 30 + head.two(26) + head.two(28))
         var left = entry.compressedSize
-        val bare =
-            object : InputStream() {
-                override fun read(): Int = if (left <= 0) -1 else source.read().also { left-- }
+        return object : InputStream() {
+            override fun read(): Int = if (left <= 0) -1 else source.read().also { left-- }
 
-                override fun read(into: ByteArray, at: Int, count: Int): Int {
-                    if (left <= 0) return -1
-                    val n = source.read(into, at, minOf(count.toLong(), left).toInt())
-                    if (n > 0) left -= n
-                    return n
-                }
-
-                override fun close() = source.close()
+            override fun read(into: ByteArray, at: Int, count: Int): Int {
+                if (left <= 0) return -1
+                val n = source.read(into, at, minOf(count.toLong(), left).toInt())
+                if (n > 0) left -= n
+                return n
             }
-        return if (entry.method == ZipEntry.DEFLATED) InflaterInputStream(bare, -15) else bare
+
+            override fun close() = source.close()
+        }
     }
+
+    /** What is squeezed in a zip, opened out again. */
+    fun open(squeezed: InputStream): InputStream = InflaterInputStream(squeezed, -15)
 
     override fun close() = raw.close()
 }

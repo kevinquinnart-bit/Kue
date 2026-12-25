@@ -31,6 +31,7 @@ WORDS = [
     ("by The iPhone's own backup", "by the iPhone's own backup"),
     ("in The iPhone's own backup", "in the iPhone's own backup"),
     ("so The iPhone's own backup", "so the iPhone's own backup"),
+    (re.compile(r'java\.lang\.Long\.bitCount\(([^()]*)\)'), r'(\1).countOneBits()'),
     ("Fingerprint, face or your phone's PIN", "Face ID, Touch ID or your passcode"),
     ("Lock with fingerprint, face or PIN", "Lock with Face ID, Touch ID or passcode"),
     ("Your phone's own PIN always works too.", "Your passcode always works too."),
@@ -121,6 +122,24 @@ def locked(text):
             text = text[:start] + ' synchronized(this) {' + text[start:n] + ' }' + text[n:]
 
 
+def lists(text):
+    """A list kept as JSON is asked for as a row of its kind on Android, and as a list of it here."""
+    at = 0
+    while True:
+        m = re.compile(r'\.fromJson\(').search(text, at)
+        if not m:
+            return text
+        at = m.end()
+        end = closing(text, at - 1)
+        inside = text[at:end]
+        k = re.search(r',\s*Array<(\w+)>::class\.java,?\s*$', inside)
+        if k:
+            new = f'.fromJson<List<{k.group(1)}>>(' + inside[:k.start()] + f', typeTokenOf<List<{k.group(1)}>>().type)'
+            text = text[:m.start()] + new + text[end + 1:]
+        elif re.match(r'\s*\.\w', text[end + 1:]):
+            text = text[:end + 1] + '!!' + text[end + 1:]
+
+
 def typed(text):
     """object : TypeToken<X>() {} becomes typeTokenOf<X>()."""
     while True:
@@ -175,7 +194,7 @@ def ported(text, app, said, name):
     text = re.sub(r'@(?:file:)?Jvm\w+(?:\([^)]*\))?[ \t]*\n?', '', text)
     text = re.sub(r'@Throws\([^)]*\)\s*', '', text)
     if 'com.google.gson' in text:
-        text = pieces(text)
+        text = lists(pieces(text))
     text = locked(text)
     text = typed(text)
     text = saved(text, said['saved'])

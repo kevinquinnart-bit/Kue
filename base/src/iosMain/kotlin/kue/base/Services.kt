@@ -13,6 +13,7 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.telephony.TelephonyManager
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import java.lang.Class
@@ -32,6 +33,7 @@ object Services {
             VibratorManager::class to { VibratorManager() },
             BatteryManager::class to { BatteryManager() },
             KeyguardManager::class to { KeyguardManager() },
+            TelephonyManager::class to { TelephonyManager() },
         )
     val names =
         hashMapOf<String, KClass<*>>(

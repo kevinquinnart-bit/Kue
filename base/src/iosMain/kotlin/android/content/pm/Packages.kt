@@ -6,9 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import kue.base.Phone
 
-class ApplicationInfo {
-    val packageName: String
-        get() = Phone.id
+class ApplicationInfo(val packageName: String = Phone.id) {
 
     val nativeLibraryDir: String?
         get() = null
@@ -64,6 +62,9 @@ object PackageManager {
     /** Other makers' apps by the name Android has for them, and the address each answers to on an iPhone. */
     val known = HashMap<String, String>()
 
+    /** The names of other apps the phone has told of, by their addresses. */
+    val labels = HashMap<String, String>()
+
     /** A Kue app's own address: art.kquinn.kuecar answers to kuecar:// */
     fun getLaunchIntentForPackage(pkg: String): Intent? {
         if (pkg == Phone.id) return Intent(Intent.ACTION_MAIN).setPackage(pkg)
@@ -75,9 +76,9 @@ object PackageManager {
         if (pkg == Phone.id) PackageInfo() else throw NameNotFoundException(pkg)
 
     fun getApplicationInfo(pkg: String, flags: Int): ApplicationInfo =
-        if (pkg == Phone.id) ApplicationInfo() else throw NameNotFoundException(pkg)
+        if (pkg == Phone.id || pkg in labels) ApplicationInfo(pkg) else throw NameNotFoundException(pkg)
 
-    fun getApplicationLabel(info: ApplicationInfo): CharSequence = Phone.name
+    fun getApplicationLabel(info: ApplicationInfo): CharSequence = labels[info.packageName] ?: Phone.name
 
     fun hasSystemFeature(name: String): Boolean = name == FEATURE_CAMERA_FLASH || name == FEATURE_CAMERA_ANY
 

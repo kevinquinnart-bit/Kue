@@ -1,0 +1,9 @@
+{
+  "plist": {
+    "NSHealthShareUsageDescription": "To show your steps, sleep, heart rate and other readings.",
+    "NSHealthUpdateUsageDescription": "To keep what is read from your watch with your other readings.",
+    "NSMotionUsageDescription": "To count your steps with this phone."
+  },
+  "frameworks": ["HealthKit", "CoreMotion"],
+  "entitlements": {"com.apple.developer.healthkit": true}
+}

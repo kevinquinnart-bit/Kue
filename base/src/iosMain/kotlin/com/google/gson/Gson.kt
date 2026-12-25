@@ -71,17 +71,33 @@ class Gson internal constructor(private val nulls: Boolean, private val pretty: 
 
     fun <T : Any> fromJson(from: Reader, kind: Class<T>): T? = fromJson(JsonParser.parseReader(from), kind)
 
+    /** Words, numbers, lists and maps of them, for what is asked for as no kind in particular. */
+    private fun loose(what: JsonElement?): Any? =
+        when {
+            what == null || what.isJsonNull -> null
+            what.isJsonObject -> what.asJsonObject.entrySet().associate { (k, v) -> k to loose(v) }
+            what.isJsonArray -> what.asJsonArray.map { loose(it) }
+            else ->
+                what.asJsonPrimitive.let {
+                    if (it.isBoolean) it.asBoolean else if (it.isNumber) it.asDouble else it.asString
+                }
+        }
+
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> fromJson(what: JsonElement?, kind: Class<T>): T? =
-        read(
-            what,
-            if (
-                kind.kotlin == JsonObject::class || kind.kotlin == JsonElement::class || kind.kotlin == JsonArray::class
+        if (kind.kotlin == Map::class || kind.kotlin == List::class || kind.kotlin == Any::class) loose(what) as T?
+        else
+            read(
+                what,
+                if (
+                    kind.kotlin == JsonObject::class ||
+                        kind.kotlin == JsonElement::class ||
+                        kind.kotlin == JsonArray::class
+                )
+                    null
+                else own(kind),
             )
-                null
-            else own(kind),
-        )
-            as T?
+                as T?
 
     @Suppress("UNCHECKED_CAST")
     fun <T> fromJson(text: String?, type: Type): T =

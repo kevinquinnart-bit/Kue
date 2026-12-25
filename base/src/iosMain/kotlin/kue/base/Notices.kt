@@ -19,6 +19,8 @@ import platform.UserNotifications.UNAuthorizationStatusEphemeral
 import platform.UserNotifications.UNAuthorizationStatusProvisional
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotification
+import platform.UserNotifications.UNNotificationAction
+import platform.UserNotifications.UNNotificationCategory
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
 import platform.UserNotifications.UNNotificationPresentationOptionSound
@@ -55,6 +57,7 @@ object Notices {
     fun start() {
         allowed = prefs.getBoolean("allowed", false)
         centre.delegate = Taps
+        tell(prefs.getStringSet("buttons", emptySet()).orEmpty())
         look {}
     }
 
@@ -101,12 +104,48 @@ object Notices {
             val c = channel(n.channelId)
             val quiet = n.silent || c != null && (c.quiet || c.importance < NotificationManager.IMPORTANCE_DEFAULT)
             if (!quiet) setSound(UNNotificationSound.defaultSound)
-            setUserInfo(n.contentIntent?.let { pack(it.intent) } ?: emptyMap<Any?, Any?>())
+            val info = HashMap<Any?, Any?>()
+            n.contentIntent?.let { info += pack(it.intent) }
+            if (n.actions.isNotEmpty()) {
+                setCategoryIdentifier(buttons(n.actions.map { it.title.toString() }))
+                n.actions.forEachIndexed { i, a ->
+                    a.actionIntent?.let { info["button.$i"] = pack(it.intent) }
+                }
+            }
+            setUserInfo(info)
         }
+
+    /** The buttons a notice can have are told to the phone beforehand, by name, and kept for the next start. */
+    private fun buttons(titles: List<String>): String {
+        val name = titles.joinToString("|")
+        val known = prefs.getStringSet("buttons", emptySet()).orEmpty()
+        if (name !in known) {
+            prefs.edit().putStringSet("buttons", known + name).apply()
+            tell(known + name)
+        }
+        return name
+    }
+
+    private fun tell(sets: Set<String>) =
+        centre.setNotificationCategories(
+            sets
+                .map { set ->
+                    UNNotificationCategory.categoryWithIdentifier(
+                        set,
+                        set.split('|').mapIndexed { i, t ->
+                            UNNotificationAction.actionWithIdentifier(i.toString(), t, 0u)
+                        },
+                        emptyList<String>(),
+                        0u,
+                    )
+                }
+                .toSet()
+        )
 
     /** What a tap opens, in words and numbers the phone can keep: the address, the action and the plain extras. */
     private fun pack(intent: Intent): Map<Any?, Any?> {
         val out = HashMap<Any?, Any?>()
+        intent.kind?.let { out["kind"] = it.simpleName }
         intent.action?.let { out["action"] = it }
         intent.data?.let { out["data"] = it.toString() }
         intent.type?.let { out["type"] = it }
@@ -214,7 +253,17 @@ object Notices {
         ) {
             val request = didReceiveNotificationResponse.notification.request
             val name = request.identifier
-            val held = up.firstOrNull { name(it.tag, it.id) == name }?.notification?.contentIntent
+            val shown = up.firstOrNull { name(it.tag, it.id) == name }?.notification
+            val held = shown?.contentIntent
+            val button = didReceiveNotificationResponse.actionIdentifier
+            if (button.toIntOrNull() != null) {
+                val info = request.content.userInfo["button.$button"] as? Map<Any?, *>
+                val kind = Kinds.receivers.keys.firstOrNull { it.simpleName == info?.get("kind") }
+                if (info != null && kind != null) Kinds.receivers[kind]?.invoke()?.onReceive(Phone.app, unpack(info))
+                else shown?.actions?.getOrNull(button.toInt())?.actionIntent?.send()
+                up.removeAll { name(it.tag, it.id) == name }
+                return withCompletionHandler()
+            }
             up.removeAll { name(it.tag, it.id) == name }
             if (held != null && held.how != PendingIntent.Kind.ACTIVITY) held.send()
             else Doors.hand(held?.intent ?: unpack(request.content.userInfo))

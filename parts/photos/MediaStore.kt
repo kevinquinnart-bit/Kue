@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.PendingIntent
 import android.content.ContentResolver
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.result.ActivityResult
 import kue.base.Phone
@@ -42,6 +43,12 @@ object MediaStore {
 
             fun getContentUri(volume: String): Uri = EXTERNAL_CONTENT_URI
         }
+
+        object Thumbnails {
+            const val MINI_KIND = 1
+
+            fun getThumbnail(from: ContentResolver, id: Long, kind: Int, how: Any?): Bitmap? = null
+        }
     }
 
     object Video {
@@ -55,6 +62,12 @@ object MediaStore {
             val EXTERNAL_CONTENT_URI: Uri = Uri.parse("content://media/external/video/media")
 
             fun getContentUri(volume: String): Uri = EXTERNAL_CONTENT_URI
+        }
+
+        object Thumbnails {
+            const val MINI_KIND = 1
+
+            fun getThumbnail(from: ContentResolver, id: Long, kind: Int, how: Any?): Bitmap? = null
         }
     }
 

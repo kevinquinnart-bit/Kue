@@ -30,6 +30,7 @@ import kue.base.readText
 import kue.base.synchronized
 import kue.base.writeText
 import platform.CoreGraphics.CGSizeMake
+import platform.Foundation.NSArray
 import platform.Foundation.NSDate
 import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
@@ -294,13 +295,16 @@ object PhotoShelf {
         return drawn.CGImage?.let { BitmapFactory.drawn(it) }
     }
 
+    /** A list as the iPhone's own kind of list. */
+    @Suppress("CAST_NEVER_SUCCEEDS") private fun row(of: List<*>): NSArray = of as NSArray
+
     /** Asks for a change to the photos; the iPhone asks the person itself about anything taken away. */
     fun change(what: () -> Unit, done: (Boolean) -> Unit) =
         PHPhotoLibrary.sharedPhotoLibrary().performChanges(what) { yes, _ -> Phone.onMain { done(yes) } }
 
     fun delete(uris: List<Uri>, done: (Boolean) -> Unit) {
         val assets = uris.mapNotNull { id(it)?.let(::asset) }
-        change({ PHAssetChangeRequest.deleteAssets(assets) }, done)
+        change({ PHAssetChangeRequest.deleteAssets(row(assets)) }, done)
     }
 
     fun favourite(uris: List<Uri>, on: Boolean, done: (Boolean) -> Unit) {
@@ -352,7 +356,8 @@ object PhotoShelf {
                     val made = new.placeholderForCreatedAsset
                     word = made?.localIdentifier
                     if (inside != null && made != null)
-                        PHAssetCollectionChangeRequest.changeRequestForAssetCollection(inside)?.addAssets(listOf(made))
+                        PHAssetCollectionChangeRequest.changeRequestForAssetCollection(inside)
+                            ?.addAssets(row(listOf(made)))
                 }) { yes, error ->
                     done(if (yes) null else error?.localizedDescription ?: "the phone wouldn't take it")
                 }
