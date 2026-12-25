@@ -12,7 +12,7 @@ import json, os, re, shutil, sys
 import drawings
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHARED_SKIP = {'Updates.kt', 'KueUpdate.kt', 'UpdateOffer.kt', 'KuePanelProvider.kt', 'KuePanels.kt'}
+SHARED_SKIP = {'Updates.kt', 'KueUpdate.kt', 'UpdateOffer.kt', 'KuePanelProvider.kt'}
 IMPORTS = {
     'androidx.compose.ui.text.font.Font': 'kue.base.Font',
     'androidx.compose.ui.window.Dialog': 'kue.base.Dialog',

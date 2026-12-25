@@ -6,11 +6,6 @@ on:
   push:
     branches: [ios]
     paths: ['**.kt', '**.kts', '**.py', 'gradle.properties', 'apps/ready.txt', '.github/workflows/check.yml']
-  workflow_dispatch:
-    inputs:
-      apps:
-        description: Which apps, with spaces between (empty for all that are ready)
-        default: ''
 
 permissions:
   contents: read
@@ -28,8 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: list
         run: |
-          A='${{ inputs.apps }}'
-          echo "apps=$(echo ${A:-$(cat apps/ready.txt)} | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
+          echo "apps=$(echo $(cat apps/ready.txt) | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
 
   check:
     needs: which

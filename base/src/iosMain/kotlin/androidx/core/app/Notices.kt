@@ -10,6 +10,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import java.lang.Class
 import kue.base.Notices
 
 class NotificationCompat private constructor() {

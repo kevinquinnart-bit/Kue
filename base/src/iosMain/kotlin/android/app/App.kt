@@ -11,6 +11,7 @@ import android.os.Parcelable
 import android.os.SystemClock
 import android.view.Window
 import java.lang.Runnable
+import java.lang.System
 import kue.base.Doors
 import kue.base.Phone
 

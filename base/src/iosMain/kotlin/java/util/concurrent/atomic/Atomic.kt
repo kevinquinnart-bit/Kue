@@ -5,7 +5,6 @@ import kotlin.concurrent.atomics.AtomicBoolean as Flag
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong as Long64
 import kotlin.concurrent.atomics.AtomicReference as Ref
-import kotlin.concurrent.atomics.fetchAndAdd
 
 class AtomicBoolean(now: Boolean = false) {
     private val v = Flag(now)

@@ -1,6 +1,7 @@
 // v2026.12.25
 package kue.base
 
+import java.lang.Character
 import java.math.BigDecimal
 import java.util.Locale
 import kotlin.math.abs

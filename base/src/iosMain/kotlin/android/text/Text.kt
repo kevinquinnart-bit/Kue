@@ -1,6 +1,8 @@
 // v2026.12.25
 package android.text
 
+import java.lang.Character
+
 object TextUtils {
     fun isEmpty(text: CharSequence?): Boolean = text.isNullOrEmpty()
 

@@ -7,10 +7,12 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.lang.Class
 import java.lang.Runnable
+import java.lang.Thread
 import kue.base.Phone
 import kue.base.synchronized
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSThread
+import platform.Foundation.lowPowerModeEnabled
 import platform.UIKit.UIDevice
 import platform.UIKit.UIImpactFeedbackGenerator
 import platform.UIKit.UIImpactFeedbackStyle

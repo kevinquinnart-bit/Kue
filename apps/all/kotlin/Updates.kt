@@ -28,3 +28,6 @@ object Updates {
 
 /** An iPhone puts the app's own icon on every notice, and a tap opens the app. */
 fun NotificationCompat.Builder.kueLook(context: Context): NotificationCompat.Builder = this
+
+/** One row of a panel: its kind, its words, a detail at the end, and what a tap does. */
+data class PanelRow(val kind: String, val text: String, val detail: String = "", val action: String = "")

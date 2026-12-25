@@ -4,21 +4,13 @@
 # app for a real iPhone is built too, unsigned.
 name: iPhone apps
 
+# It runs when run.json changes: which apps, on which kind of Mac, and whether the one for a real iPhone is built as well.
+# An Intel Mac (macos-26-intel) starts at once; an Apple-chip one (macos-26, macos-15) builds with the newest Compose, but
+# there is often a long wait for one.
 on:
-  workflow_dispatch:
-    inputs:
-      apps:
-        description: Which apps, with spaces between (empty for all that are ready)
-        default: ''
-      mac:
-        description: Which kind of Mac. Apple-chip ones build with the newest Compose, but there is often a long wait.
-        default: macos-26-intel
-        type: choice
-        options: [macos-26-intel, macos-26, macos-15]
-      device:
-        description: Build the app for a real iPhone as well
-        default: true
-        type: boolean
+  push:
+    branches: [ios]
+    paths: ['run.json']
 
 permissions:
   contents: write
@@ -28,16 +20,23 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       apps: ${{ steps.list.outputs.apps }}
+      mac: ${{ steps.list.outputs.mac }}
+      device: ${{ steps.list.outputs.device }}
     steps:
       - uses: actions/checkout@v4
       - id: list
         run: |
-          A='${{ inputs.apps }}'
-          echo "apps=$(echo ${A:-$(cat apps/ready.txt)} | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
+          A=$(jq -r .apps run.json)
+          [ "$A" = all ] && A=$(cat apps/ready.txt)
+          {
+            echo "apps=$(echo $A | jq -Rc 'split(" ")')"
+            echo "mac=$(jq -r .mac run.json)"
+            echo "device=$(jq -r .device run.json)"
+          } >> "$GITHUB_OUTPUT"
 
   app:
     needs: which
-    runs-on: ${{ inputs.mac }}
+    runs-on: ${{ needs.which.outputs.mac }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -63,8 +62,8 @@ jobs:
             ~/.konan
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: iphone-${{ inputs.mac }}-${{ hashFiles('gradle.properties', '**/*.gradle.kts') }}
-          restore-keys: iphone-${{ inputs.mac }}-
+          key: iphone-${{ needs.which.outputs.mac }}-${{ hashFiles('gradle.properties', '**/*.gradle.kts') }}
+          restore-keys: iphone-${{ needs.which.outputs.mac }}-
 
       - name: Tools
         run: |
@@ -155,7 +154,7 @@ jobs:
         run: (cd build/Build/Products/Debug-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/$NAME-simulator.zip" "$NAME.app")
 
       - name: Build the app for a real iPhone, unsigned
-        if: inputs.device && !cancelled()
+        if: needs.which.outputs.device == 'true' && !cancelled()
         run: |
           set -o pipefail
           ./gradlew :entry:linkReleaseFrameworkIosArm64 "-Papp=$APP" --console=plain 2>&1 | grep -vE "^(> Task|w:|Download)" | tail -60

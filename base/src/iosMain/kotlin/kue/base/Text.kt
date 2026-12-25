@@ -3,6 +3,7 @@ package kue.base
 
 import java.io.InputStream
 import java.io.Reader
+import java.lang.Character
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.nio.charset.Charset
