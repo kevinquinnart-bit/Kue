@@ -182,6 +182,7 @@ jobs:
           xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate "process == '$NAME' OR (process == 'tccd' AND eventMessage CONTAINS 'art.kquinn')" \
             2>/dev/null | grep -vE "canOpenURL|CFNetwork|boringssl" > phone.log || true
           echo "--- the phone's log"; grep -iE "error|denied|deny|fault|entitle|kTCC|usage" phone.log | cut -c1-260 | awk '!s[substr($0,40)]++' | tail -50 || true
+          grep -A45 "KuePage: back" phone.log | cut -c1-220 | head -120 || true
           grep -E "KueBack|KueStopped|KueReport|Kue[A-Z][a-z]+: |Calendars: " phone.log | grep -v "xctest" | cut -c1-240 | tail -60 || true
           echo "--- the app's own code, by how often it was found at work"
           grep -ohE "kfun:(art|kue|android|androidx.activity|java)[^(]*" stuck-*.txt | sort | uniq -c | sort -rn | head -25 || true

@@ -28,6 +28,7 @@ edits = {
          "This iPhone has no voice to read with. One can be added in Settings, under Accessibility, Read and Speak."),
     ],
     'ThingsUi.kt': [
+        ('Title("My things") { go(Screen.Hub) }', 'Title("My things") { android.util.Log.i("KuePage", "back from title " + Throwable().stackTraceToString().take(4000)); go(Screen.Hub) }'),
         ('else i.getParcelableExtra(Intent.EXTRA_STREAM)', 'else i.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri'),
         ("This phone's scanner isn't available (it needs Google Play services). Take a photo instead.",
          "This iPhone's scanner isn't available. Take a photo instead."),
@@ -38,8 +39,7 @@ edits = {
         ('        LaunchedEffect(Incoming.count) {',
          '        androidx.compose.runtime.SideEffect { android.util.Log.i("KuePage", "drawn $screen") }\n'
          '        LaunchedEffect(Incoming.count) {'),
-        ('KueMotion.Fold(screen in tabs) { Nav(screen) { screen = it } }',
-         'KueMotion.Fold(screen in tabs) { Nav(screen) { android.util.Log.i("KuePage", "pressed $it, was $screen, same ${it == screen} hub ${it == Screen.Hub} ${tabs}"); screen = it; android.util.Log.i("KuePage", "now $screen") } }'),
+        ('        BackHandler(enabled = screen != Screen.Hub) {\n', '        BackHandler(enabled = screen != Screen.Hub) {\n            android.util.Log.i("KuePage", "back handler " + Throwable().stackTraceToString().take(2500))\n'),
         ("When you set up the new phone and restore from your Google account, then put KueVault on, it's all there.",
          "Set up the new iPhone from your iCloud backup and KueVault comes back with it all there."),
     ],
