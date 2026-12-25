@@ -1,4 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:131: error: -[Checks.Checks testPages] : Failed to get matching snapshot: Lost connection to the application (pid 29754). (Underlying Error: Couldn’t communicate with a helper application. Try your operation again. If that fails, quit and relaunch the application and try again. The connection to service created from an endpoint was invalidated: Failed to check-in, peer may have been unloaded: mach_error=10000003.)
-Test Case '-[Checks.Checks testPages]' failed (118.561 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (255.565 seconds).
+** TEST EXECUTE SUCCEEDED **

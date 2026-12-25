@@ -64,9 +64,9 @@ Went through its pages. Builds for a real iPhone.
 
 ## [KueTools](kuetools)
 
-Stopped part way through its pages. Builds for a real iPhone.
+Went through its pages. Builds for a real iPhone.
 
-<img src="kuetools/1-start.png" width="24%" alt="KueTools"> <img src="kuetools/1-2-settings.png" width="24%" alt="KueTools"> <img src="kuetools/1-3-calculator--sums--with-what-.png" width="24%" alt="KueTools"> <img src="kuetools/1-4-spirit-level--flat-on-its-ba.png" width="24%" alt="KueTools">
+<img src="kuetools/1-start.png" width="24%" alt="KueTools"> <img src="kuetools/1-3-calculator--sums--with-what-.png" width="24%" alt="KueTools"> <img src="kuetools/1-5-sound-meter--how-loud-it-is-.png" width="24%" alt="KueTools"> <img src="kuetools/1-7-torch--the-camera-light--or-.png" width="24%" alt="KueTools">
 
 ## [KueGo](kuego)
 
