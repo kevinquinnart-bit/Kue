@@ -119,7 +119,7 @@ object Apps {
             One("com.apple.mobilenotes", "Notes", "mobilenotes://", NOTE, Categories.ROLE_PDF),
             One("com.apple.reminders", "Reminders", "x-apple-reminderkit://", LIST, Categories.ROLE_CALENDAR),
             One("com.apple.DocumentsApp", "Files", "shareddocuments://", PhoneIcons.FOLDER, Categories.ROLE_FILES),
-            One("com.apple.Health", "Health", "x-apple-health://", GroupIcons.HEALTH, Categories.ROLE_FITNESS),
+            One("com.apple.Health", "Health", "x-apple-health://", GroupIcons.HEALTH, Categories.ROLE_FITNESS, true),
             One("com.apple.Passbook", "Wallet", "shoebox://", WALLET, Categories.ROLE_FILES),
             One("com.apple.mobiletimer", "Clock", "clock-alarm://", CLOCK, Categories.ROLE_CALCULATOR),
             One("com.apple.weather", "Weather", "weather://", SUN, Categories.ROLE_WEATHER),
@@ -281,8 +281,9 @@ object Apps {
 
     fun pinShortcut(context: Context, s: ShortcutInfo) {}
 
+    /** The first in the list above that does it, so the phone comes before FaceTime. */
     private fun byRole(vararg role: String): AppEntry? = role.firstNotNullOfOrNull { r ->
-        all.firstOrNull { r in it.roles }
+        known.firstNotNullOfOrNull { o -> byKey[keyOf(o.pkg)]?.takeIf { r in it.roles } }
     }
 
     private val categories =

@@ -93,10 +93,27 @@ final class PageController: UIViewController, UIGestureRecognizerDelegate {
         page.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(page.view)
         page.didMove(toParent: self)
+        let told = #selector(shown(_:))
+        NotificationCenter.default.addObserver(self, selector: told, name: UIWindow.didBecomeVisibleNotification, object: nil)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        listen(view.window)
+    }
+
+    @objc private func shown(_ note: Notification) { listen(note.object as? UIWindow) }
+
+    /// Each window hears the swipe for itself: a pop-up or a page over this one is not in this page's own view.
+    private func listen(_ window: UIWindow?) {
+        guard let window, let mine = view.window, window.windowScene === mine.windowScene else { return }
+        let kind = String(describing: type(of: window))
+        if kind.contains("Keyboard") || kind.contains("TextEffects") { return }
+        if window.gestureRecognizers?.contains(where: { $0.delegate === self }) == true { return }
         let swipe = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swiped))
         swipe.edges = .left
         swipe.delegate = self
-        view.addGestureRecognizer(swipe)
+        window.addGestureRecognizer(swipe)
     }
 
     override var childForStatusBarStyle: UIViewController? { nil }
@@ -117,6 +134,6 @@ final class PageController: UIViewController, UIGestureRecognizerDelegate {
 
     @objc private func swiped(_ gesture: UIScreenEdgePanGestureRecognizer) {
         guard gesture.state == .ended else { return }
-        if gesture.translation(in: view).x > 60 || gesture.velocity(in: view).x > 400 { _ = Kue.shared.swipedBack() }
+        if gesture.translation(in: gesture.view).x > 60 || gesture.velocity(in: gesture.view).x > 400 { _ = Kue.shared.swipedBack() }
     }
 }

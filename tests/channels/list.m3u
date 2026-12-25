@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 group-title="Tests",Test card
+https://raw.githubusercontent.com/kevinquinnart-bit/Kue/ios/tests/channels/card.ts
+#EXTINF:-1 group-title="Tests",Bip bop
+https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8

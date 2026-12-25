@@ -4,7 +4,7 @@
   {"wait": 5},
   {"shot": "2-add-your-sounds"},
   {"back": true},
-  {"wait": 2},
+  {"wait": 2, "gone": "Where is your music?"},
   {"tap": "Start listening", "maybe": true},
   {"wait": 3},
   {"shot": "3-home"},

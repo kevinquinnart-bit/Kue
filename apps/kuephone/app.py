@@ -4,10 +4,11 @@ page = 0xFF0B1020
 parts = ['health', 'calendar', 'place', 'speech', 'microphone', 'senses', 'photos', 'lock', 'people', 'phone']
 skip = ['Apps', 'Contacts', 'Dots', 'Gone', 'IconLook', 'InCall', 'Messages', 'Screensaver', 'Sim', 'Spam', 'Texts',
         'Widgets', 'KueUpdate']
-queries = ['mobilenotes', 'x-apple-reminderkit', 'shareddocuments', 'x-apple-health', 'shoebox', 'clock-alarm', 'weather',
+queries = ['mobilenotes', 'x-apple-reminderkit', 'shareddocuments', 'shoebox', 'clock-alarm', 'weather',
            'videos', 'ibooks', 'whatsapp', 'fb-messenger', 'tg', 'sgnl', 'fb', 'instagram', 'twitter', 'tiktok',
            'snapchat', 'linkedin', 'youtube', 'spotify', 'nflx', 'aiv', 'waze', 'googlegmail', 'googlechrome',
-           'googledrive', 'ms-outlook', 'msteams', 'zoomus', 'uber', 'com.amazon.mobile.shopping']
+           'googledrive', 'ms-outlook', 'msteams', 'zoomus', 'uber', 'com.amazon.mobile.shopping', 'ebay', 'paypal',
+           'googlephotos']
 plist = {
     'NSContactsUsageDescription': 'To find the people you ring and text. Nothing is copied or sent anywhere.',
     'NSMicrophoneUsageDescription': 'To hear who you want to ring.',
@@ -24,6 +25,16 @@ edits = {
         (re.compile(r'            NOTIFICATIONS ->\n.*?(?=            OPEN_APP ->)', re.S),
          '            NOTIFICATIONS, QUICK_SETTINGS, LOCK, RECENTS, SCREENSHOT, POWER -> access(a, a)\n'),
     ] + drop('android.accessibilityservice.AccessibilityService', 'android.view.accessibility.AccessibilityEvent'),
+    'Feed.kt': [
+        # An iPhone tells no app how long another was open, and lets none show another's widgets.
+        ('listOf("widgets", "calendar", "todo", "notes", "frequent", "screentime", "recent", "countdowns", "battery")',
+         'listOf("calendar", "todo", "notes", "frequent", "recent", "countdowns", "battery")'),
+        ('            "widgets" to "Widgets",\n', ''),
+        ('            "screentime" to "Screen time",\n', ''),
+        ('                        "widgets" -> WidgetsCard()\n', ''),
+        ('                        "screentime" -> ScreenTimeCard()\n', ''),
+        without('WidgetsCard', 'ScreenTimeCard'),
+    ],
     'Dialler.kt': [
         without('Recent', 'grouped', 'mayRead', 'recents', 'forget', 'looked', 'whenWas', 'Recents', 'Details', 'Choices',
                 'phoneApps', 'DiallerActivity', 'voicemail', 'system', 'asking', 'become', 'ROLE', 'CallingApp'),

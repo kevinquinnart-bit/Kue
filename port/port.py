@@ -599,7 +599,9 @@ def project(app, said, out, kept):
         said['queries'] += more.get('queries', [])
         said['fetched'].update(more.get('fetched', {}))
     plist.update(said['plist'])
-    plist['LSApplicationQueriesSchemes'] = others + ['tel', 'sms', 'mailto', 'comgooglemaps', 'itms-apps'] + said['queries']
+    plist['LSApplicationQueriesSchemes'] = others + ['tel', 'sms', 'mailto', 'comgooglemaps'] + said['queries']
+    if len(plist['LSApplicationQueriesSchemes']) > 50:
+        sys.exit(f'{app}: an iPhone lets an app ask after 50 others at most')
     json.dump(said['fetched'], open(os.path.join(out, 'fetched.json'), 'w'))
     # The Swift code's own ways in, called as the app opens.
     open(os.path.join(out, 'Doors.swift'), 'w', encoding='utf-8').write(
