@@ -7,7 +7,7 @@ plugins {
 kotlin {
     (if (property("x64") == "true") listOf(iosX64()) else listOf(iosArm64(), iosSimulatorArm64())).forEach {
         it.binaries.framework {
-            baseName = "Kue"
+            baseName = "KueCode"
             isStatic = true
             binaryOption("bundleId", "art.kquinn.kue.code")
         }

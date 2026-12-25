@@ -1,0 +1,195 @@
+# v2026.12.25
+# Builds the apps for the iPhone on one of GitHub's Macs, free because this project is public, runs each on a simulated
+# iPhone, goes through its pages and keeps a picture of each on the ios-report branch. No Apple account is needed: the
+# app for a real iPhone is built too, unsigned.
+name: iPhone apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: Which apps, with spaces between (empty for all that are ready)
+        default: ''
+      mac:
+        description: Which kind of Mac. Apple-chip ones build with the newest Compose, but there is often a long wait.
+        default: macos-26-intel
+        type: choice
+        options: [macos-26-intel, macos-26, macos-15]
+      device:
+        description: Build the app for a real iPhone as well
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  which:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          A='${{ inputs.apps }}'
+          echo "apps=$(echo ${A:-$(cat apps/ready.txt)} | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
+
+  app:
+    needs: which
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        app: ${{ fromJSON(needs.which.outputs.apps) }}
+    env:
+      APP: ${{ matrix.app }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.app == 'kuetv' && 'main' || matrix.app }}
+          path: source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.konan
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: iphone-${{ inputs.mac }}-${{ hashFiles('gradle.properties', '**/*.gradle.kts') }}
+          restore-keys: iphone-${{ inputs.mac }}-
+
+      - name: Tools
+        run: |
+          xcodebuild -version
+          gh release download -R yonaskolb/XcodeGen -p xcodegen.zip -D "$RUNNER_TEMP" && unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP" &&
+            echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH" || brew install xcodegen
+          # An Intel Mac's simulated iPhone needs the last Compose that was made for it.
+          if [ "$(uname -m)" = x86_64 ]; then
+            echo "OLDER=-Px64=true -Pcompose=1.10.3 -Pmaterial3=1.10.0-alpha05 -Plifecycle=2.10.0" >> "$GITHUB_ENV"
+            echo "KIND=IosX64" >> "$GITHUB_ENV"
+          else
+            echo "KIND=IosSimulatorArm64" >> "$GITHUB_ENV"
+          fi
+          mkdir -p "report/$APP"
+
+      - name: Ready the code
+        run: |
+          python3 port/port.py "$APP" source
+          echo "NAME=$(python3 -c "import json;print(json.load(open('made/$APP/project.json'))['name'])")" >> "$GITHUB_ENV"
+          (cd "made/$APP" && xcodegen generate --spec project.json)
+
+      - name: Build the code
+        run: |
+          set -o pipefail
+          ./gradlew ":entry:linkDebugFramework$KIND" "-Papp=$APP" $OLDER --console=plain 2>&1 | tee code.log | grep -vE "^(> Task|w:|Download)" | tail -150
+
+      - name: Build the app for the simulator
+        run: |
+          xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build-for-testing > build.log 2>&1 || true
+          grep -E "error:|TEST BUILD|Undefined|ld: " build.log | sort -u | head -60
+          grep -q "TEST BUILD SUCCEEDED" build.log
+
+      - name: Start a simulated iPhone
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys,re
+          d=json.load(sys.stdin)["devices"]
+          best=None
+          for rt,devs in d.items():
+              if "iOS" not in rt: continue
+              v=tuple(int(x) for x in re.findall(r"\d+", rt.split("iOS")[-1])[:2])
+              for x in devs:
+                  if re.fullmatch(r"iPhone \d+( Pro)?", x["name"]):
+                      k=(v,x["name"])
+                      if best is None or k>best[0]: best=(k,x["udid"])
+          print(best[1])')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b | tail -1
+          xcrun simctl status_bar "$UDID" override --time 09:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+
+      - name: First look
+        run: |
+          xcrun simctl install "$UDID" "build/Build/Products/Debug-iphonesimulator/$NAME.app"
+          (xcrun simctl launch --console-pty --terminate-running-process "$UDID" "art.kquinn.$APP" -kueChecks YES > run.log 2>&1 &)
+          sleep 25
+          xcrun simctl io "$UDID" screenshot "report/$APP/first.png" || true
+          xcrun simctl terminate "$UDID" "art.kquinn.$APP" || true
+          head -c 6000 run.log
+          cp run.log "report/$APP/run.txt"
+
+      - name: Through the pages
+        run: |
+          xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -destination "id=$UDID" \
+            -derivedDataPath build -resultBundlePath checks.xcresult CODE_SIGNING_ALLOWED=NO test-without-building > checks.log 2>&1 || true
+          grep -E "error:|Test Case|TEST EXECUTE" checks.log | tail -40 | tee "report/$APP/checks.txt" || true
+          xcrun xcresulttool export attachments --path checks.xcresult --output-path shots > /dev/null 2>&1 || true
+          python3 - <<'E'
+          import json, os, re, shutil
+          app = os.environ['APP']
+          m = 'shots/manifest.json'
+          if os.path.exists(m):
+              for t in json.load(open(m)):
+                  for a in t.get('attachments', []):
+                      name = re.sub(r'_\d+_[0-9A-F-]{36}.*$', '', a.get('suggestedHumanReadableName', a['exportedFileName']))
+                      name = re.sub(r'\.png$', '', name)
+                      if a['exportedFileName'].endswith('.png'):
+                          shutil.copy('shots/' + a['exportedFileName'], f'report/{app}/{name}.png')
+          E
+          for f in report/$APP/*.png; do sips -Z 1100 "$f" > /dev/null; done
+          ls "report/$APP"
+          for f in ~/Library/Logs/DiagnosticReports/$NAME*.ips; do [ -f "$f" ] && head -c 12000 "$f" > "report/$APP/crash.txt" && break; done || true
+
+      - name: Pack the app for a simulator
+        if: success()
+        run: (cd build/Build/Products/Debug-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/$NAME-simulator.zip" "$NAME.app")
+
+      - name: Build the app for a real iPhone, unsigned
+        if: inputs.device && !cancelled()
+        run: |
+          set -o pipefail
+          ./gradlew :entry:linkReleaseFrameworkIosArm64 "-Papp=$APP" --console=plain 2>&1 | grep -vE "^(> Task|w:|Download)" | tail -60
+          xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -configuration Release -sdk iphoneos \
+            -derivedDataPath device CODE_SIGNING_ALLOWED=NO build > device.log 2>&1 || true
+          grep -E "error:|BUILD (FAILED|SUCC)" device.log | sort -u | head -20
+          grep -q "BUILD SUCCEEDED" device.log
+          mkdir -p Payload && cp -R "device/Build/Products/Release-iphoneos/$NAME.app" Payload/ && zip -qry "$NAME.ipa" Payload
+          du -h "$NAME.ipa" | cut -f1 > "report/$APP/device.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.app }}
+          path: |
+            *.ipa
+            *-simulator.zip
+            code.log
+            build.log
+            checks.log
+            run.log
+          if-no-files-found: ignore
+
+      - name: Keep the pictures
+        if: always()
+        run: |
+          [ -n "$(ls "report/$APP" 2>/dev/null)" ] || exit 0
+          for turn in 1 2 3 4 5; do
+            rm -rf page
+            git clone -q --depth 1 -b ios-report "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" page || {
+              rm -rf page && git init -q page && cd page && git checkout -q -b ios-report
+              git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" && cd ..; }
+            (cd page && git config user.name Kue && git config user.email kue@kue.invalid
+             git rev-parse -q --verify HEAD > /dev/null || git commit -q --allow-empty -m "Pictures of the iPhone apps, a fresh start"
+             rm -rf "$APP" && cp -R "../report/$APP" . && git add -A && git commit -qm "$NAME on a simulated iPhone" && git push -q origin ios-report) && exit 0
+            sleep $((turn * 7))
+          done

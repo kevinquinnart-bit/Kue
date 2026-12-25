@@ -1,0 +1,131 @@
+// v2026.12.25
+import XCTest
+
+/// Opens the app on a simulated iPhone, goes through the steps in steps.json and keeps a picture of each page.
+final class Checks: XCTestCase {
+    private struct Step: Decodable {
+        var tap: String?
+        var hold: String?
+        var type: String?
+        var into: String?
+        var swipe: String?
+        var shot: String?
+        var wait: Double?
+        var see: String?
+        var back: Bool?
+        var home: Bool?
+        var link: String?
+        var maybe: Bool?
+        var key: String?
+    }
+
+    private let app = XCUIApplication()
+    private let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    override func setUp() {
+        continueAfterFailure = true
+    }
+
+    func testPages() throws {
+        let file = Bundle(for: Self.self).url(forResource: "steps", withExtension: "json")!
+        let steps = try JSONDecoder().decode([Step].self, from: Data(contentsOf: file))
+        app.launchArguments = ["-kueChecks", "YES"]
+        app.launch()
+        sleep(4)
+        allow()
+        for (i, s) in steps.enumerated() { run(s, i) }
+        XCTAssertEqual(app.state, .runningForeground, "the app stopped")
+    }
+
+    /// Says yes to anything the phone asks.
+    private func allow() {
+        for _ in 0..<4 {
+            let yes = ["Allow", "Allow While Using App", "OK", "Allow Full Access", "Allow Access to All Photos", "Continue"]
+                .map { phone.buttons[$0] }
+                .first { $0.waitForExistence(timeout: 0.6) }
+            guard let yes else { return }
+            yes.tap()
+            sleep(1)
+        }
+    }
+
+    private func find(_ name: String, _ wait: Double = 6) -> XCUIElement? {
+        let exact = NSPredicate(format: "label == %@ OR identifier == %@ OR value == %@", name, name, name)
+        let near = NSPredicate(format: "label CONTAINS %@", name)
+        let end = Date().addingTimeInterval(wait)
+        repeat {
+            for want in [exact, near] {
+                let all = app.descendants(matching: .any).matching(want).allElementsBoundByIndex
+                if let one = all.last(where: { $0.isHittable }) { return one }
+            }
+            usleep(300_000)
+        } while Date() < end
+        return nil
+    }
+
+    private func keep(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    private func run(_ s: Step, _ i: Int) {
+        let maybe = s.maybe ?? false
+        func missing(_ what: String) {
+            if maybe { return }
+            keep("missing-\(i)")
+            XCTFail("step \(i): no \"\(what)\" on the page")
+        }
+        if let name = s.tap {
+            if let e = find(name, maybe ? 2 : 6) { e.tap() } else { missing(name) }
+            usleep(900_000)
+        }
+        if let name = s.hold {
+            if let e = find(name) { e.press(forDuration: 0.9) } else { missing(name) }
+            usleep(900_000)
+        }
+        if let text = s.type {
+            if let name = s.into {
+                if let e = find(name) { e.tap() } else { missing(name) }
+                usleep(700_000)
+            }
+            app.typeText(text)
+            usleep(500_000)
+        }
+        if let k = s.key {
+            let b = app.keyboards.buttons[k]
+            if b.waitForExistence(timeout: 2) { b.tap() }
+            usleep(500_000)
+        }
+        if let way = s.swipe {
+            switch way {
+            case "up": app.swipeUp()
+            case "down": app.swipeDown()
+            case "left": app.swipeLeft()
+            default: app.swipeRight()
+            }
+            usleep(900_000)
+        }
+        if s.back == true {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+            usleep(900_000)
+        }
+        if s.home == true {
+            XCUIDevice.shared.press(.home)
+            sleep(2)
+            keep("home-\(i)")
+            app.activate()
+            sleep(2)
+        }
+        if let link = s.link {
+            XCUIDevice.shared.system.open(URL(string: link)!)
+            sleep(2)
+        }
+        if let n = s.wait { usleep(UInt32(n * 1_000_000)) }
+        allow()
+        if let name = s.see, find(name) == nil { missing(name) }
+        if let name = s.shot { keep(name) }
+    }
+}

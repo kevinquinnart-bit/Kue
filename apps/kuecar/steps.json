@@ -1,0 +1,8 @@
+[
+  {"shot": "1-cars"},
+  {"tap": "Add a car"},
+  {"shot": "2-add-a-car"},
+  {"back": true},
+  {"tap": "Settings"},
+  {"shot": "3-settings"}
+]

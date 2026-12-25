@@ -1,9 +1,11 @@
 // v2026.12.25
 pluginManagement {
     repositories {
-        gradlePluginPortal()
-        mavenCentral()
         google()
+        // Google's copy of Maven Central, first: the original turns a busy builder away.
+        maven("https://maven-central.storage-download.googleapis.com/maven2")
+        mavenCentral()
+        gradlePluginPortal()
     }
     val compose: String by settings
     plugins {
@@ -13,8 +15,9 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
-        mavenCentral()
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2")
+        mavenCentral()
     }
 }
 

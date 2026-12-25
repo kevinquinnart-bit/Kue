@@ -1,0 +1,113 @@
+// v2026.12.25
+import BackgroundTasks
+import KueCode
+import UIKit
+
+/// The iPhone's side of every Kue app: it opens the app's page and passes on what the phone says.
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    private static let work = (Bundle.main.bundleIdentifier ?? "") + ".work"
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.work, using: .main) { task in
+            var over = false
+            let end = { (done: Bool) in
+                if !over { task.setTaskCompleted(success: done) }
+                over = true
+            }
+            task.expirationHandler = { end(false) }
+            Kue.shared.wake()
+            Kue.shared.work { DispatchQueue.main.async { end(true) } }
+            Self.plan()
+        }
+        return true
+    }
+
+    /// Asks the phone for a moment to work once the next work is due.
+    static func plan() {
+        let wait = Kue.shared.nextWork()
+        guard wait >= 0 else { return }
+        let ask = BGAppRefreshTaskRequest(identifier: work)
+        ask.earliestBeginDate = Date(timeIntervalSinceNow: max(wait, 900))
+        try? BGTaskScheduler.shared.submit(ask)
+    }
+}
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+    private var cover: UIView?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: scene)
+        window.backgroundColor = UIColor(named: "Page")
+        window.rootViewController = PageController()
+        window.makeKeyAndVisible()
+        self.window = window
+        open(options.urlContexts)
+    }
+
+    func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+        open(contexts)
+    }
+
+    private func open(_ contexts: Set<UIOpenURLContext>) {
+        for c in contexts { Kue.shared.link(address: c.url.absoluteString) }
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        cover?.removeFromSuperview()
+        cover = nil
+        Kue.shared.forward()
+    }
+
+    /// The app switcher shows a picture of the page: a private one is covered first.
+    func sceneWillResignActive(_ scene: UIScene) {
+        guard Kue.shared.hides(), let window, cover == nil else { return }
+        let over = UIView(frame: window.bounds)
+        over.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        over.backgroundColor = UIColor(named: "Page")
+        window.addSubview(over)
+        cover = over
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        Kue.shared.back()
+        AppDelegate.plan()
+    }
+}
+
+/// Holds the app's page, and hears a swipe in from the left edge as "back".
+final class PageController: UIViewController, UIGestureRecognizerDelegate {
+    private let page = Kue.shared.page()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(named: "Page")
+        addChild(page)
+        page.view.frame = view.bounds
+        page.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(page.view)
+        page.didMove(toParent: self)
+        let swipe = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swiped))
+        swipe.edges = .left
+        swipe.delegate = self
+        view.addGestureRecognizer(swipe)
+    }
+
+    override var childForStatusBarStyle: UIViewController? { nil }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent
+    }
+
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool { Kue.shared.canGoBack() }
+
+    @objc private func swiped(_ gesture: UIScreenEdgePanGestureRecognizer) {
+        guard gesture.state == .ended else { return }
+        if gesture.translation(in: view).x > 60 || gesture.velocity(in: view).x > 400 { _ = Kue.shared.swipedBack() }
+    }
+}

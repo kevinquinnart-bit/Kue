@@ -47,10 +47,18 @@ object Host {
     var ready = false
         private set
 
-    fun open(app: Application, activity: ComponentActivity, page: Long, light: Boolean): UIViewController {
-        Phone.app = app
-        Phone.activity = activity
+    /** Gets the app itself going, with no page yet: for the moments the phone gives it while it is closed. */
+    fun wake(app: () -> Application, activity: () -> ComponentActivity) {
+        if (Phone.activity != null) return
+        Phone.app = app()
         Way.start()
+        Notices.start()
+        Phone.app.onCreate()
+        Phone.activity = activity().also { it.move(Lifecycle.Event.ON_CREATE) }
+    }
+
+    fun page(page: Long, light: Boolean): UIViewController {
+        val activity = Phone.activity!!
         val background = Color(page)
         val view = View(activity)
         val controller =
@@ -87,9 +95,6 @@ object Host {
         controller.overrideUserInterfaceStyle =
             if (light) UIUserInterfaceStyle.UIUserInterfaceStyleLight else UIUserInterfaceStyle.UIUserInterfaceStyleDark
         Phone.page = controller
-        Notices.start()
-        app.onCreate()
-        activity.move(Lifecycle.Event.ON_CREATE)
         return controller
     }
 

@@ -275,10 +275,15 @@ import kue.drawn.*
 import platform.UIKit.UIViewController
 
 object App {{
-    fun open(): UIViewController {{
+    fun wake() {{
         {(chr(10) + '        ').join(setup)}
         {(chr(10) + '        ').join(kinds + said['background'])}
-        return Host.open({pkg + '.' + first if first else 'Application'}(), {pkg}.{said['activity']}(), 0x{said['page']:X}, {str(said['light']).lower()})
+        Host.wake({{ {pkg + '.' + first if first else 'Application'}() }}, {{ {pkg}.{said['activity']}() }})
+    }}
+
+    fun open(): UIViewController {{
+        wake()
+        return Host.page(0x{said['page']:X}, {str(said['light']).lower()})
     }}
 }}
 '''
@@ -327,7 +332,7 @@ def project(app, said, out, kept):
                     'FRAMEWORK_SEARCH_PATHS': ['$(inherited)', '$(SRCROOT)/../../entry/build/bin/$(KUE_TARGET)/$(KUE_KIND)Framework'],
                     'KUE_TARGET[sdk=iphoneos*]': 'iosArm64', 'KUE_TARGET[sdk=iphonesimulator*][arch=arm64]': 'iosSimulatorArm64',
                     'KUE_TARGET[sdk=iphonesimulator*][arch=x86_64]': 'iosX64',
-                    'OTHER_LDFLAGS': ['$(inherited)', '-framework', 'Kue', '-lsqlite3', '-lz'] + sum((['-framework', f] for f in said['frameworks']), [])},
+                    'OTHER_LDFLAGS': ['$(inherited)', '-framework', 'KueCode', '-lsqlite3', '-lz'] + sum((['-framework', f] for f in said['frameworks']), [])},
                     'configs': {'Debug': {'KUE_KIND': 'debug'}, 'Release': {'KUE_KIND': 'release'}}},
                 **({'entitlements': {'path': said['name'] + '.entitlements', 'properties': said['entitlements']}} if said['entitlements'] else {}),
             },

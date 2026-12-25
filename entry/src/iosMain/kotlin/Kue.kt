@@ -7,6 +7,8 @@ import platform.UIKit.UIViewController
 object Kue {
     fun page(): UIViewController = App.open()
 
+    fun wake() = App.wake()
+
     fun forward() = Host.forward()
 
     fun back() = Host.back()
