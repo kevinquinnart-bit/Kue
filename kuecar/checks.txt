@@ -1,4 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:78: error: -[Checks.Checks testPages] : failed - step 4: no "Settings" on the page
-Test Case '-[Checks.Checks testPages]' failed (176.205 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (351.902 seconds).
+** TEST EXECUTE SUCCEEDED **
