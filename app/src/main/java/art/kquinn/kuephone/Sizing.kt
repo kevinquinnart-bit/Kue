@@ -341,9 +341,11 @@ object Sizing {
         val s = slot ?: return
         val g = Store.grid
         val fits = made()
+        val was = Store.layout
         shown = null
         if (fits != null && g != null) {
             Store.update { fits }
+            Where.pushed(was)
             val now = Store.layout.widgets.firstOrNull { it.widgetId == s.widgetId } ?: return
             begin(now, onGrid, room, Store.layout.drawnOn(now.page, g)[now.widgetId]?.sits ?: 0f)
             return
@@ -376,6 +378,7 @@ object Sizing {
                 .let { if (next.page == Layout.DOCK_PAGE) it.shareDock(s.widgetId).levelDock(s.widgetId) else it }
                 .let { if (s.widgetId == KueCard.ID) it.rowsPulled(next.heightDp.toFloat()) else it }
         }
+        Where.pushed(was)
         Store.layout.widgets.firstOrNull { it.widgetId == s.widgetId }?.let { begin(it, onGrid, room, sits) }
     }
 

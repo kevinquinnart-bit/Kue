@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.appwidget.AppWidgetHost
@@ -15,6 +15,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.geometry.Offset
 import java.lang.ref.WeakReference
 import kotlin.math.abs
 
@@ -154,6 +155,8 @@ class KueWidgetView(context: Context) : AppWidgetHostView(context) {
     private var downY = 0f
     private var held = false
     private var dragging = false
+    /** Pulled with the layout locked, and told so. */
+    private var stuck = false
     private var childrenTold = false
     private val hold = Runnable {
         held = true
@@ -174,6 +177,7 @@ class KueWidgetView(context: Context) : AppWidgetHostView(context) {
             MotionEvent.ACTION_DOWN -> {
                 held = false
                 dragging = false
+                stuck = false
                 childrenTold = false
                 downX = ev.x
                 downY = ev.y
@@ -197,10 +201,11 @@ class KueWidgetView(context: Context) : AppWidgetHostView(context) {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {
                     val start = onDragStart
-                    if (!dragging && start != null && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop)) {
-                        dragging = true
+                    if (!dragging && !stuck && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop)) {
+                        dragging = start != null
                         val (x, y) = onScreen(ev)
-                        start(x - (ev.x - downX), y - (ev.y - downY))
+                        val from = Offset(x - (ev.x - downX), y - (ev.y - downY))
+                        if (start != null) start(from.x, from.y) else stuck = LayoutLock.pulled(from)
                     }
                     if (dragging) {
                         val (x, y) = onScreen(ev)
@@ -208,7 +213,7 @@ class KueWidgetView(context: Context) : AppWidgetHostView(context) {
                     }
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (dragging) onDrop?.invoke() else onHold?.invoke()
+                    if (dragging) onDrop?.invoke() else if (!stuck) onHold?.invoke()
                     dragging = false
                     held = false
                 }

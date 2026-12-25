@@ -107,7 +107,9 @@ import art.kquinn.kuephone.KueSettings.surface
 import java.lang.ref.WeakReference
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 /**
  * The home screen. Every page is one grid; each app, folder and widget keeps its own page, row and column. Pages (swipe
@@ -312,7 +314,12 @@ object Home {
                     val want = Nav.goToPage ?: return@LaunchedEffect
                     val target = if (want < 0) 0 else want + feed
                     if (target < total) {
-                        turnTo(target)
+                        try {
+                            turnTo(target)
+                        } catch (e: CancellationException) {
+                            // A finger took the page on the way: it is where that has it, and this is done with.
+                            if (!isActive) throw e
+                        }
                         Nav.goToPage = null
                     }
                 }
@@ -1399,6 +1406,7 @@ object Home {
                         }
                     },
                     onHold = {
+                        Report.note("held: " + (if (item is FolderItem) "folder " else "app ") + (Where.words(item.id) ?: ""))
                         Nav.sheet =
                             when (item) {
                                 is AppItem -> Sheet.AppMenu(item.key, inFolder, fromDrawer)

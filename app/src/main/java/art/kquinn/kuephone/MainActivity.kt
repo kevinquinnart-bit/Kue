@@ -583,6 +583,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { Backups.daily(applicationContext) }
             Dashboard.look(applicationContext)
+            Lost.look(applicationContext)
         }
     }
 

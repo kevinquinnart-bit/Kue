@@ -85,7 +85,7 @@ object Report {
             "\n"
     }
 
-    /** The apps in no folder, and how the card's rows stand. */
+    /** The apps in no folder, where each folder is, and how the dock and the rows of apps stand. */
     private fun folderLine(): String {
         val none = Categories.unfiled(Store.layout, Apps.facts())
         return "In no folder (" +
@@ -93,6 +93,22 @@ object Report {
             ")" +
             (if (none.isEmpty()) ""
             else ": " + none.take(40).joinToString(", ") { Apps.byKey[it.first]?.label ?: it.first }) +
+            "\n" +
+            "Folders: " +
+            Where.folders() +
+            "\n" +
+            "Layout " +
+            (if (Phone.layoutLocked) "locked" else "not locked") +
+            ", dock " +
+            Phone.dockRows +
+            " rows of " +
+            Phone.dockColumns +
+            (if (Phone.dockExpand) ", second put away" else "") +
+            (if (Phone.dockFolded) ", pulled down" else "") +
+            (if (Nav.dockOpen) ", open" else "") +
+            (if (Phone.onePage) ", one page only" else "") +
+            (if (Drags.now != null || Drags.widget != null) ", something being dragged" else "") +
+            (if (Pick.on) ", " + Pick.ids.size + " ticked" else "") +
             "\n" +
             "Rows of apps: " +
             CardRows.NAMES[Phone.cardOrder] +

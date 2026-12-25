@@ -1325,6 +1325,7 @@ object Store {
 
     private fun readLost() {
         withDashboard = if (layout.hasCard()) null else Layout.fromJson(prefs?.getString(lost(), null))
+        Lost.read(prefs)
     }
 
     fun init(context: Context) {
@@ -1359,6 +1360,7 @@ object Store {
             e?.remove(lost())
         }
         e?.apply()
+        Lost.changed(was, next)
     }
 
     /** Another home screen in place of this one: a profile's, a backup's, or a new one. */
@@ -1368,11 +1370,12 @@ object Store {
         readLost()
     }
 
-    /** Starting afresh: no dashboard from before to put back. */
+    /** Starting afresh: no dashboard or folder from before to put back. */
     fun forget() {
         val p = prefs ?: return
         p.edit().also { e -> p.all.keys.filter { it.startsWith("lost:") }.forEach { e.remove(it) } }.apply()
         withDashboard = null
+        Lost.forget()
     }
 
     private fun fitted(l: Layout): Layout {

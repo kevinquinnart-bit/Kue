@@ -153,6 +153,9 @@ sealed class Sheet {
 
     data class PickFolder(val key: String) : Sheet()
 
+    /** A folder that has gone, and was still there on [day], to put back or not. */
+    data class FoldersBack(val day: String) : Sheet()
+
     /** Which folder the button [widgetId], on a page or in the dock, is to go in. */
     data class ButtonFolder(val widgetId: Int) : Sheet()
 
@@ -351,8 +354,10 @@ data class CellPlace(
  * One icon being dragged: what it is, whether it came out of All apps (or out of the open folder [folderId]), and where
  * the finger is (on the screen).
  */
-class Drag(val item: Item, val fromDrawer: Boolean, start: Offset, val folderId: String? = null) {
+class Drag(val item: Item, val fromDrawer: Boolean, val start: Offset, val folderId: String? = null) {
     var at by mutableStateOf(start)
+    /** The finger has been further than a little way from where it picked it up. */
+    var away = false
 }
 
 /**
@@ -688,6 +693,7 @@ object Drags {
         if (made != null) {
             val was = layout.boxOf(w.widgetId)
             Store.update { made }
+            Where.pushed(layout)
             val into = Store.layout.boxOf(w.widgetId)
             Report.note(
                 "let go: " +
@@ -767,7 +773,10 @@ object Drags {
     }
 
     fun move(at: Offset) {
-        now?.at = at
+        now?.let {
+            it.at = at
+            if ((at - it.start).getDistance() > (cells[it.item.id]?.bounds?.width ?: 0f) * CardMove.SIDE) it.away = true
+        }
         lookAtDock(at)
         lookAtRows()
     }
@@ -829,6 +838,17 @@ object Drags {
             }
     }
 
+    /**
+     * A finger has come down with none on the screen before it: the touch is nobody's yet, and nothing is being dragged,
+     * whatever became of the last one.
+     */
+    fun fresh() {
+        taken = null
+        if (now == null && widget == null && RowsView.moving == null && RowsView.into == null) return
+        Report.note("something was still being dragged with no finger on the screen: let go of")
+        cancel()
+    }
+
     fun cancel() {
         if (now != null)
             Report.note(
@@ -847,7 +867,36 @@ object Drags {
     private fun intoDock(id: String, at: Int, newItem: Item?) {
         val next = Store.layout.placeInDock(id, at, newItem, Phone.dockMax)
         if (next == Store.layout) Ui.say("The dock is full. Take one out first, or add a second row in Settings.")
-        else Store.update { next }
+        else {
+            Store.update { next }
+            Where.inDock(id)
+        }
+    }
+
+    /**
+     * Where in the rows of apps a finger at [at] is, on them or nearest to them, with [group] being moved: the row (null
+     * with one long row), and what comes next there (null: it is at the end).
+     */
+    internal fun inRows(at: Offset, group: Collection<String>): Pair<Int?, String?> {
+        val shown = RowsView.shownRows
+        val hit = cardCells.entries.firstOrNull { it.key !in group && it.value.contains(at) }
+        val side = hit?.value?.let { (at.x - it.left) / it.width.coerceAtLeast(1f) } ?: 0f
+        val row =
+            shown.indexOfFirst { hit != null && hit.key in it }.takeIf { it >= 0 }
+                ?: cardRows.entries.minByOrNull { abs(it.value.center.y - at.y) }?.key
+        val there = row?.let { shown.getOrNull(it) }.orEmpty()
+        val next =
+            when {
+                // Not on one: before the next one along, so over the Most used folder it goes first; past the last, the
+                // end.
+                hit == null ->
+                    there
+                        .filter { it !in group }
+                        .firstOrNull { k -> cardCells[k]?.let { it.width > 0f && it.center.x > at.x } == true }
+                side > 0.5f -> there.drop(there.indexOf(hit.key) + 1).firstOrNull { it !in group }
+                else -> hit.key
+            }
+        return row.takeIf { shown.size > 1 } to next
     }
 
     /**
@@ -1001,30 +1050,9 @@ object Drags {
                 RowsView.reveal = id
                 return
             }
-            val hit = cardCells.entries.firstOrNull { it.key !in group && it.value.contains(at) }
-            val side = hit?.value?.let { (at.x - it.left) / it.width.coerceAtLeast(1f) } ?: 0f
-            val row =
-                shown.indexOfFirst { hit != null && hit.key in it }.takeIf { it >= 0 }
-                    ?: cardRows.entries.minByOrNull { abs(it.value.center.y - at.y) }?.key
-            val before =
-                when {
-                    // Not on one: before the next one along, so over the Most used folder it goes first; past the last,
-                    // the end.
-                    hit == null ->
-                        row?.let { r -> shown.getOrNull(r) }
-                            .orEmpty()
-                            .filter { it !in group }
-                            .firstOrNull { k -> cardCells[k]?.let { it.width > 0f && it.center.x > at.x } == true }
-                    side > 0.5f ->
-                        row?.let { r ->
-                            shown.getOrNull(r)?.let { l -> l.drop(l.indexOf(hit.key) + 1).firstOrNull { it !in group } }
-                        }
-                    else -> hit.key
-                }
+            val (row, before) = inRows(at, group)
             Store.update { l ->
-                group.fold(l) { acc, g ->
-                    acc.intoCard(g, if (g == id) newItem else null, before, row.takeIf { shown.size > 1 })
-                }
+                group.fold(l) { acc, g -> acc.intoCard(g, if (g == id) newItem else null, before, row) }
             }
             RowsView.reveal = id
             if (!inCard && Phone.cardOrder != CardRows.OWN)
@@ -1046,12 +1074,17 @@ object Drags {
                     val next = Store.layout.moveGroup(group, Zone.DOCK, spot?.index ?: Int.MAX_VALUE, Phone.dockMax)
                     if (next == Store.layout) Ui.say("The dock hasn't room for all " + group.size)
                     Store.update { next }
+                    Where.inDock(group.last())
                 }
                 homeArea.contains(at) && g != null -> Store.update { it.moveGroupTo(group, Spot(Nav.page, 0, 0), g) }
             }
+            Where.together(group)
             Pick.done()
             return
         }
+        // Put down where it was picked up in the dock, whose second row has come up under the finger: nothing moves.
+        val docked = Store.layout.dock.any { it.id == id }
+        if (docked && !d.fromDrawer && !d.away) return
         val hit = cells.entries.firstOrNull { onShowingPage(it.value) && it.value.bounds.contains(at) }
         if (hit != null) {
             val (targetId, place) = hit
@@ -1081,9 +1114,8 @@ object Drags {
             }
             val index = place.index + if (at.x > b.center.x) 1 else 0
             if (place.zone == Zone.HOME) {
-                // Onto the edge of an app or folder: they swap places (from the dock or All apps, the one there moves
-                // to the nearest free place on the page).
-                if (place.spot != null && g != null) Store.update { it.moveTo(id, place.spot, g, newItem) }
+                // Onto the edge of an app or folder: they change places.
+                if (place.spot != null) Where.change(d.item, targetId, place.spot, at)
                 return
             }
             // Beside something in the dock: in at that place; where it came from is left empty, so nothing shifts.
@@ -1091,19 +1123,21 @@ object Drags {
             return
         }
         when {
-            dockArea.contains(at) -> {
-                val dock = Store.layout.dock
-                intoDock(id, dock.indexOfFirst { it is Gap }.takeIf { it >= 0 } ?: dock.size, newItem)
-            }
-            // Let go on a page but not on a place (on the search bar): from All apps or the dock it goes to the first
-            // free place on that page; from the home screen it stays where it was.
-            homeArea.contains(at) && newItem != null ||
-                homeArea.contains(at) && Store.layout.where(id)?.first == Zone.DOCK -> {
-                val g = Store.grid ?: return
-                val free = Store.layout.occupancy(g).firstFree(Nav.page) ?: Spot(Nav.page, g.rows - 1, g.cols - 1)
-                Store.update { it.moveTo(id, free, g, newItem) }
-            }
+            // In the dock but on no place there: its first empty one; what is in the dock already stays where it was.
+            dockArea.contains(at) ->
+                if (!docked) {
+                    val dock = Store.layout.dock
+                    intoDock(id, dock.indexOfFirst { it is Gap }.takeIf { it >= 0 } ?: dock.size, newItem)
+                }
+            // On a page but on no place (a box): from anywhere else it comes to this page; what is here stays.
+            homeArea.contains(at) && !here(id) -> Where.put(d.item, at)
         }
+    }
+
+    /** Whether the icon [id] is on the page showing, in its rows of apps or in a place of its own. */
+    private fun here(id: String): Boolean {
+        val l = Store.layout
+        return if (id in l.cardItems) cardShowing() else !Nav.onFeed && l.spots[id]?.page == Nav.page
     }
 }
 
@@ -1206,6 +1240,8 @@ fun Modifier.holdAndDrag(
                 if (Phone.buzz) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 fun onScreen(p: Offset): Offset = where[0]?.takeIf { it.isAttached }?.localToRoot(p) ?: p
                 var moved = false
+                // Pulled with the layout locked, and told so.
+                var stuck = false
                 var total = Offset.Zero
                 var lifted = false
                 try {
@@ -1220,10 +1256,11 @@ fun Modifier.holdAndDrag(
                         }
                         total += c.positionChange()
                         c.consume()
-                        if (!moved && start != null && total.getDistance() > slop) {
-                            moved = true
+                        if (!moved && !stuck && total.getDistance() > slop) {
                             // From where it was picked up, so it stays under the finger just there.
-                            start?.invoke(onScreen(c.position - total))
+                            val from = onScreen(c.position - total)
+                            moved = start != null
+                            if (moved) start?.invoke(from) else stuck = LayoutLock.pulled(from)
                         }
                         if (moved) drag(onScreen(c.position))
                     }
@@ -1236,7 +1273,7 @@ fun Modifier.holdAndDrag(
                 when {
                     moved && lifted -> drop()
                     moved -> Drags.cancel()
-                    lifted -> hold()
+                    lifted && !stuck -> hold()
                 }
             }
         }
@@ -1347,10 +1384,9 @@ object Ui {
         CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * KueSettings.textScale)) {
             Box(
                 Modifier.fillMaxSize().pointerInput(Unit) {
-                    // A new touch is nobody's yet.
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        Drags.taken = null
+                        Drags.fresh()
                     }
                 }
             ) {
@@ -1382,6 +1418,7 @@ object Ui {
                 Gaps.Bar()
                 Sizing.Layer()
                 Drawer.Panel()
+                LayoutLock.Bar()
                 KueMotion.Rise(Nav.settings, { Nav.settings = false }, Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().background(K.Page)) {
                         // Words in Settings can be held to select and copy. Not on the home screen, where a hold moves

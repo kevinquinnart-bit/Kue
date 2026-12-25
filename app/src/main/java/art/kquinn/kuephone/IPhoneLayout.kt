@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -209,7 +209,8 @@ object IPhoneLayout {
         }
         if (o.has("background")) Phone.chooseBackground(o.getInt("background"))
         if (o.has("iconStep")) Phone.chooseIconStep(o.getInt("iconStep"))
-        if (o.has("locked")) Phone.chooseLayoutLocked(o.getBoolean("locked"))
+        // The Simple home screen locks it; one kept before that was kept with the rest was not locked.
+        Phone.chooseLayoutLocked(o.optBoolean("locked", false))
         if (o.has("textStep")) KueSettings.chooseTextStep(o.getInt("textStep"))
     }
 }

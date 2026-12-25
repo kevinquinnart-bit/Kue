@@ -331,9 +331,9 @@ fun Layout.occupancy(g: GridSize, leaveOut: Set<String> = emptySet()): Occupancy
 }
 
 /**
- * Puts the app or folder [id] (or [newItem], dragged out of All apps) exactly at [to]. Something already there swaps
- * into the place the dragged one came from on the home screen; from the dock or All apps, it goes to the nearest free
- * place on its page instead. Out of the dock, the dock keeps an empty place.
+ * Puts the app or folder [id] (or [newItem], dragged out of All apps) exactly at [to]. Something already there goes to
+ * the place the dragged one came from on that page; from anywhere else, to the nearest free place on its page, or with
+ * none there the place on the other page that was left. Out of the dock, the dock closes up.
  */
 fun Layout.moveTo(id: String, to: Spot, g: GridSize, newItem: Item? = null): Layout {
     val from = where(id)
@@ -351,7 +351,9 @@ fun Layout.moveTo(id: String, to: Spot, g: GridSize, newItem: Item? = null): Lay
     sp[moving.id] = to
     val hint = HashMap<String, Int>()
     if (occupant != null) {
-        if (old != null) sp[occupant] = old
+        val next =
+            if (old?.page == to.page) old else l.occupancy(g).nearestFree(to.page, to.row, to.col) ?: old
+        if (next != null) sp[occupant] = next
         else {
             sp.remove(occupant)
             hint[occupant] = to.page

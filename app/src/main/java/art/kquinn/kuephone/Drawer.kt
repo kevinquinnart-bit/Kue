@@ -155,6 +155,18 @@ object Drawer {
             val visible = remember(all, Phone.hidden) { all.filter { it.key !in Phone.hidden } }
             val results =
                 remember(all, typed) { if (typed.isEmpty()) emptyList() else Alphabet.search(all, typed) { it.label } }
+            // Folders by their names, each with where it is.
+            val folders =
+                remember(Store.layout, typed) {
+                    if (typed.length < 2) emptyList()
+                    else
+                        Alphabet.search(
+                            (Store.layout.dock + Store.layout.home).filterIsInstance<FolderItem>(),
+                            typed,
+                        ) {
+                            it.name
+                        }
+                }
             val mode = Phone.drawerMode
             val groups =
                 remember(visible, mode) {
@@ -514,6 +526,9 @@ object Drawer {
                             items(results.size, key = { "r" + results[it].key }) { i ->
                                 App(results[i].key, i, list, iconDp, found = true) { close() }
                             }
+                            for (f in folders) item(span = { GridItemSpan(maxLineSpan) }, key = "fo" + f.id) {
+                                Folder(f, close)
+                            }
                             for ((e, sc) in shortcutsFound) item(
                                 span = { GridItemSpan(maxLineSpan) },
                                 key = "sc" + e.key + sc.id,
@@ -592,7 +607,7 @@ object Drawer {
                                         IconButton(PhoneIcons.UP, "Put in the search box") { query = sug }
                                     }
                                 }
-                            if (results.isEmpty() && !webFirst)
+                            if (results.isEmpty() && folders.isEmpty() && !webFirst)
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "none") {
                                     Words(
                                         "No app called that.",
@@ -811,6 +826,29 @@ object Drawer {
                         Uri.parse("geo:0,0?q=" + Uri.encode(a.place)),
                     )
                 )
+        }
+    }
+
+    /** A folder found by its name, with where it is under it. A tap goes there and opens it. */
+    @Composable
+    private fun Folder(f: FolderItem, close: () -> Unit) {
+        Row(
+            Modifier.across()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClickLabel = "Open " + f.name) {
+                    close()
+                    Where.show(f.id)
+                    Nav.sheet = Sheet.FolderView(f.id)
+                }
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FolderIcon(f, 32.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Words(f.name, 15)
+                Words("Folder " + (Where.words(f.id) ?: ""), 12, K.Soft)
+            }
         }
     }
 

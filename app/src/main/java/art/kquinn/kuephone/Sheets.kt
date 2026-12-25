@@ -192,6 +192,7 @@ object Sheets {
                         is Sheet.DialAll -> Dial.All(s.id)
                         is Sheet.DialRemove -> Dial.Remove(s.id, s.person, s.name)
                         is Sheet.BoxEdit -> AppsBox.Edit(s.id)
+                        is Sheet.FoldersBack -> Lost.Ask(s.day)
                         is Sheet.BarEdit -> Bar.Edit(s.id)
                         Sheet.DockMenu -> DockSheets.Menu()
                         Sheet.DockAdd -> DockSheets.Add()
@@ -381,7 +382,7 @@ object Sheets {
         val locked = Phone.layoutLocked
         val folder = layout.folderOf(s.key)
         val appId = AppItem(s.key).id
-        val at = whereIs(appId) ?: folder?.let { "in " + it.name }
+        val at = Where.words(appId) ?: folder?.let { "in " + it.name }
         Frame(
             Apps.labelOf(s.key),
             { AppIcon(s.key, 40.dp) },
@@ -481,7 +482,7 @@ object Sheets {
             if (entry != null) {
                 KueSettings.Toggle(
                     "Lock this app",
-                    "",
+                    "Asks for your fingerprint",
                     s.key in Phone.locked,
                     look,
                     KueSettings.Icons.LOCK,
@@ -526,10 +527,12 @@ object Sheets {
                     }
             }
             // Taken away: off this place only, gone from everywhere (a website or shortcut), or off the phone.
-            if (onHome && canGo(appId))
+            if (onHome && canGo(appId)) {
+                if (!s.fromDrawer) OutOfDock(AppItem(s.key))
                 KueSettings.Do("Remove from " + placeName(appId), look, KueSettings.Icons.CROSS) {
                     takeOff(appId, Apps.labelOf(s.key))
                 }
+            }
             if (entry == null && !locked)
                 KueSettings.Do("Delete", look, KueSettings.Icons.BIN, bad = true) {
                     Nav.sheet = Sheet.DeletePin(s.key)
@@ -580,18 +583,6 @@ object Sheets {
         }
     }
 
-    /** Where the icon [id] is, in words that follow a name, or null when it has no place of its own. */
-    private fun whereIs(id: String): String? {
-        val l = Store.layout
-        return when {
-            id in l.cardItems -> "in your rows of apps"
-            l.dock.any { it.id == id } -> "in the dock"
-            l.spots[id] != null -> "on page " + (l.spots[id]!!.page + 1)
-            l.where(id) != null -> "on the home screen"
-            else -> null
-        }
-    }
-
     /** The place the icon [id] would be taken off, in words. */
     private fun placeName(id: String): String =
         when {
@@ -606,6 +597,17 @@ object Sheets {
         val there = id in Store.layout.cardItems
         KueSettings.Toggle("In the rows of apps", "", there, K.look, KueSettings.Icons.KUE) { on ->
             Store.update { if (on) it.intoCard(id) else it.outOfCard(id) }
+            Where.show(id)
+        }
+    }
+
+    /** In the menu of [item] while it is in the dock: out of it, onto the page showing. */
+    @Composable
+    private fun OutOfDock(item: Item) {
+        if (Store.layout.dock.none { it.id == item.id }) return
+        KueSettings.Do("Move to the page", K.look, KueSettings.Icons.OPEN) {
+            Nav.sheet = null
+            Where.put(item)
         }
     }
 
@@ -617,7 +619,7 @@ object Sheets {
     private fun LockRow() {
         val was = remember { Phone.layoutLocked }
         if (was)
-            KueSettings.Toggle("Lock the layout", "", Phone.layoutLocked, K.look, KueSettings.Icons.LOCK) {
+            KueSettings.Toggle("Lock the layout", LayoutLock.note, Phone.layoutLocked, K.look, KueSettings.Icons.LOCK) {
                 Phone.chooseLayoutLocked(it)
             }
     }
@@ -631,9 +633,10 @@ object Sheets {
      */
     private fun takeOff(id: String, name: String) {
         val was = Store.layout
+        val how = if (was.folder(id) == null) "removed" else "deleted"
         Store.update { it.remove(id) }
         Nav.sheet = null
-        KueCard.offerUndo("$name removed", was, clearOfDock = was.dock.any { it.id == id })
+        KueCard.offerUndo("$name $how", was, clearOfDock = was.dock.any { it.id == id })
     }
 
     /** Asked before a website or shortcut is deleted from everywhere. */
@@ -802,7 +805,7 @@ object Sheets {
         Frame(
             folder.name,
             { FolderIcon(folder, 40.dp) },
-            listOfNotNull(folder.holding(), whereIs(id)).joinToString(", "),
+            listOfNotNull(folder.holding(), Where.words(id)).joinToString(", "),
         ) {
             LockRow()
             KueSettings.Go("Apps and buttons", folder.apps.size.toString(), look, KueSettings.Icons.PLUS) {
@@ -815,10 +818,12 @@ object Sheets {
                     Nav.sheet = Sheet.FileApp(apps[0], apps.drop(1))
                 }
             if (!locked) InRows(id)
-            if (canGo(id))
-                KueSettings.Do("Remove from " + placeName(id), look, KueSettings.Icons.CROSS) {
+            if (canGo(id)) {
+                OutOfDock(folder)
+                KueSettings.Do("Delete folder, keep its apps", look, KueSettings.Icons.BIN, bad = true) {
                     takeOff(id, folder.name)
                 }
+            }
         }
     }
 
@@ -915,7 +920,11 @@ object Sheets {
             )
             val locked = Phone.layoutLocked
             if (Dashboard.gone) KueSettings.Do(Dashboard.putsBack, look, PhoneIcons.UNDO) { Dashboard.putBack() }
-            KueSettings.Toggle("Lock the layout", "", locked, look, KueSettings.Icons.LOCK) {
+            // With the page it was on, when that can still be put back.
+            Lost.folders.firstOrNull()?.takeIf { Pages.putBackNumber == null }?.let { f ->
+                KueSettings.Do("Put back " + f.name, look, PhoneIcons.UNDO) { Lost.putBack(f) }
+            }
+            KueSettings.Toggle("Lock the layout", LayoutLock.note, locked, look, KueSettings.Icons.LOCK) {
                 Phone.chooseLayoutLocked(it)
             }
             if (!locked) {

@@ -166,7 +166,10 @@ object BoxView {
         Modifier.holdAndDrag(
             key = "panel$id",
             onTap = {},
-            onHold = { if (Phone.layoutLocked) Nav.sheet = Sheet.WidgetMenu(id) else Nav.resizing = id },
+            onHold = {
+                Report.note("held: " + (Store.layout.panelWidgets[id] ?: "a widget"))
+                if (Phone.layoutLocked) Nav.sheet = Sheet.WidgetMenu(id) else Nav.resizing = id
+            },
             onDragStart = if (Phone.layoutLocked) null else { at -> Drags.startWidget(id, at) },
             onDrag = { Drags.moveWidget(it) },
             onDrop = { Drags.dropWidget() },

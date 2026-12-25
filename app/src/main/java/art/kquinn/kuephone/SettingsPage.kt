@@ -264,7 +264,7 @@ object SettingsPage {
                         KueSettings.Toggle("Space at the sides", "", Phone.sideDp > 0f, look) {
                             Phone.choosePadding(it)
                         }
-                        KueSettings.Toggle("Lock the layout", "", Phone.layoutLocked, look) {
+                        KueSettings.Toggle("Lock the layout", LayoutLock.note, Phone.layoutLocked, look) {
                             Phone.chooseLayoutLocked(it)
                         }
                         KueSettings.Go("Sort my apps into folders", "", look) { Nav.sheet = Sheet.SortAsk }
