@@ -1,4 +1,4 @@
-<!-- v2026.12.24 -->
+<!-- v2026.12.25 -->
 # KueMoney
 
 The Kue family's money app for Android.
@@ -17,13 +17,16 @@ The Kue family's money app for Android.
 - **Credit**: scores as read from Experian, ClearScore or Credit Karma, with history; cards and loans with interest,
   limit used and time to clear; links to free eligibility checks and free debt advice. KueMoney isn't a lender or
   broker and is paid nothing for links.
+- **Joint budget** (in Settings): lines and payments marked Shared, or with a partner's name, kept in step with the
+  partner's phone, which opens them as a web page. Spending, cards, loans and scores are never part of it.
 - **Deals**: discount code searches for the shops you use most, and a price watch checked daily, with a notice when
   a price drops. Share a product page to KueMoney to watch it.
 
 Security: an optional lock (fingerprint, face or the phone's PIN); everything kept on the phone, sealed with
 AES-256-GCM under a key in the phone's Keystore; an optional block on screenshots and Recent apps; a backup file
-locked with a password of your own. No KueMoney server and no bank login. It goes online only to check for a newer
-KueMoney and to fetch watched product pages.
+locked with a password of your own. No account and no bank login. It goes online only to check for a newer KueMoney, to
+fetch watched product pages and, when a joint budget is shared, to keep it in an online store, locked on the phone with
+a password before it is sent.
 
 Every push to the `kuemoney` branch builds the app and publishes it as `KueMoney.apk` on the `kuemoney` download:
 https://github.com/kevinquinnart-bit/Kue/releases/download/kuemoney/KueMoney.apk

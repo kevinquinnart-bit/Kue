@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuemoney
 
 import android.Manifest
@@ -170,7 +170,7 @@ object SettingsPage {
                     { toggle("account") },
                 ) {
                     KueSettings.Note(
-                        "KueMoney needs no account and no bank login. What you type, and spending you bring in, stays on this phone, locked.",
+                        "KueMoney needs no account and no bank login. What you type, and spending you bring in, stays on this phone, locked. Only a joint budget you choose to share leaves it.",
                         look,
                     )
                 }
@@ -271,7 +271,7 @@ object SettingsPage {
                         { flip("app|Joint budget") },
                     ) {
                         KueSettings.Note(
-                            "Share budget lines marked Shared, or with your partner's name, with their phone. On an iPhone it opens as a web page they can put on the Home Screen. Locked with a password only you two know; your spending, cards and scores stay on this phone.",
+                            "Share budget lines and payments marked Shared, or with your partner's name, with their phone. On an iPhone it opens as a web page they can put on the Home Screen. Locked with a password only you two know; your spending, cards, loans and scores stay on this phone.",
                             look,
                         )
                         if (!JointSync.ready())
@@ -473,7 +473,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "There is no KueMoney server and no bank connection. Everything is kept on this phone, locked with a key held in the phone's own secure storage. KueMoney goes online only to check for a newer KueMoney and to fetch the pages of items on your price watch. Discount code searches open in your browser.",
+                        "There is no account and no bank connection. Everything is kept on this phone, locked with a key held in the phone's own secure storage. KueMoney goes online only to check for a newer KueMoney, to fetch the pages of items on your price watch and, if you share a joint budget, to keep it in a locked online store. Discount code searches open in your browser.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }

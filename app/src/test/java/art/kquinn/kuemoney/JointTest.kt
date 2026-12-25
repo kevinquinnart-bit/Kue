@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuemoney
 
 import org.junit.Assert.assertEquals
@@ -48,5 +48,33 @@ class JointTest {
         assertEquals(3500L, l.pence)
         assertEquals("thames water", l.match)
         assertEquals(now - 5, l.changed)
+    }
+
+    @Test
+    fun onlyJointPaymentsAreShown() {
+        val payments =
+            listOf(
+                Payment("1", "Streaming", 1099),
+                Payment("2", "Music", 1000, who = "Sam"),
+                Payment("3", "Club", 1500, who = "Me"),
+                Payment("4", "Old one", 500, stopped = true),
+            )
+        assertEquals(listOf("Streaming", "Music"), Joint.fixed(payments, "Sam").map { it.name })
+        assertEquals(listOf("Streaming"), Joint.fixed(payments, "").map { it.name })
+    }
+
+    @Test
+    fun aLineNoLongerSharedIsTakenBack() {
+        val now = 1_000_000_000_000L
+        val kept = listOf("1", "2", "3").map { SharedLine(it, "Utilities", "Water", 3000, changed = now - 50) }
+        val mine = listOf(Line("1", who = "Me", changed = now - 10), Line("2", who = "Sam", changed = now - 10))
+        val back = Joint.takenBack(mine, kept, "Sam")
+        assertEquals(listOf(SharedLine("1", changed = now - 10, gone = true)), back)
+        assertTrue(Joint.merge(back, kept, now).first { it.id == "1" }.gone)
+        // Changed since on the other phone: it still goes.
+        val later = kept.map { it.copy(pence = 9900, changed = now) }
+        assertTrue(Joint.merge(Joint.takenBack(mine, later, "Sam"), later, now + 1).first { it.id == "1" }.gone)
+        // Once it is gone there is nothing more to say, so nothing is sent again.
+        assertTrue(Joint.takenBack(mine, back, "Sam").isEmpty())
     }
 }

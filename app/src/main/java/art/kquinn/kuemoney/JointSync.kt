@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -218,18 +218,27 @@ object JointSync {
             withContext(Dispatchers.Main) {
                 val mine = Books.lines.filter { Joint.isJoint(it.who, partner) }.map { Joint.shared(it, now) }
                 val gone = Books.choices.gone.map { (gid, t) -> SharedLine(id = gid, changed = t, gone = true) }
-                val all = Joint.merge(mine + gone, remoteLines, now)
+                val back = Joint.takenBack(Books.lines.toList(), remoteLines, partner)
+                val all = Joint.merge(mine + gone + back, remoteLines, now)
                 // Apply what the other phone changed.
                 var changed = false
                 for (s in all) {
                     val i = Books.lines.indexOfFirst { it.id == s.id }
-                    if (s.gone) {
+                    val old = Books.lines.getOrNull(i)
+                    if (old != null && !Joint.isJoint(old.who, partner)) {
+                        // Not part of the joint budget any more: only its time is kept in step, so that it is the newer
+                        // one if it is shared again.
+                        if (old.changed < s.changed) {
+                            Books.lines[i] = old.copy(changed = s.changed)
+                            changed = true
+                        }
+                    } else if (s.gone) {
                         if (i >= 0) {
                             Books.lines.removeAt(i)
                             changed = true
                         }
-                    } else if (i < 0 || Books.lines[i].changed < s.changed) {
-                        val l = Joint.toLine(s, Books.lines.getOrNull(i))
+                    } else if (old == null || old.changed < s.changed) {
+                        val l = Joint.toLine(s, old)
                         if (i >= 0) Books.lines[i] = l
                         else Books.lines.add(l.copy(checked = LocalDate.now().toString()))
                         changed = true
@@ -239,13 +248,7 @@ object JointSync {
                 all
             }
 
-        // Rows she can see but not change: joint payments, and cards and loans.
-        val fixed =
-            withContext(Dispatchers.Main) {
-                Budget.rows(emptyList(), Money.payments.toList(), Books.debts.toList())
-                    .filter { Joint.isJoint(it.who, partner) }
-                    .map { FixedRow(it.section, it.name, it.monthly, it.who) }
-            }
+        val fixed = withContext(Dispatchers.Main) { Joint.fixed(Money.payments.toList(), partner) }
         val doc = JointDoc(1, merged, fixed, partner, now)
         if (stamp != null && merged == remoteLines && fixed == remote.fixed && partner == remote.partner) return true
 

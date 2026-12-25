@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -126,7 +126,11 @@ object Books {
         save()
     }
 
-    fun putLine(x: Line) = put(lines, x.copy(changed = System.currentTimeMillis()), { it.id == x.id }, { saveLines() })
+    /** Saves a line. It always counts as later than the copy it was made from, even if a phone's clock is wrong. */
+    fun putLine(x: Line) {
+        val now = maxOf(System.currentTimeMillis(), x.changed + 1)
+        put(lines, x.copy(changed = now), { it.id == x.id }, { saveLines() })
+    }
 
     fun removeLine(id: String) {
         lines.removeAll { it.id == id }

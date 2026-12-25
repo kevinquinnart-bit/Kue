@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuemoney
 
 import java.security.SecureRandom
@@ -24,7 +24,7 @@ data class SharedLine(
     val by: String = "phone",
 )
 
-/** A row the partner sees but changes on this phone only: a payment, or a card or loan's monthly payment. */
+/** A payment the partner sees but can't change. */
 data class FixedRow(val section: String = "", val name: String = "", val monthly: Long = 0, val who: String = "")
 
 /** What the store holds once unlocked. [partner]: the partner's name as used in "Belongs to". */
@@ -80,6 +80,25 @@ object Joint {
     /** Whether a budget line is part of the joint budget: shared, or the partner's. */
     fun isJoint(who: String, partner: String): Boolean =
         who.isBlank() || (partner.isNotBlank() && who.trim().equals(partner.trim(), ignoreCase = true))
+
+    /** The payments that are part of the joint budget. Cards and loans never are: they stay on this phone. */
+    fun fixed(payments: List<Payment>, partner: String): List<FixedRow> =
+        Budget.rows(emptyList(), payments, emptyList())
+            .filter { isJoint(it.who, partner) }
+            .map { FixedRow(it.section, it.name, it.monthly, it.who) }
+
+    /**
+     * Lines the store still has from when they were shared, and that belong to someone else now. Each is marked
+     * removed, later than anything done to it there, so it goes from the partner's page.
+     */
+    fun takenBack(lines: List<Line>, remote: List<SharedLine>, partner: String): List<SharedLine> {
+        val own = lines.filter { !isJoint(it.who, partner) }.associateBy { it.id }
+        return remote
+            .filter { !it.gone }
+            .mapNotNull { r ->
+                own[r.id]?.let { SharedLine(id = r.id, changed = maxOf(it.changed, r.changed + 1), gone = true) }
+            }
+    }
 
     /**
      * Both sides put together: for each line the latest change wins; on a tie, a removal wins. Old removals are
