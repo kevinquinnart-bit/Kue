@@ -1,6 +1,3 @@
-  KueGo'
-  KueGo'
-  To'
-  A place, street, postcode or station'
-  KueGo'
-  KueGo'
+  KueGo
+  To
+  A place, street, postcode or station

@@ -1,33 +1,30 @@
-  KueGo'
-  KueGo'
-* KueGo'
-  KueGo'
-* Settings'
-* Where to?'
-  Where to?'
-* 20 of 20 lines with problems'
-  20 of 20 lines with problems'
-  GET AROUND'
-* Plan a journey, Transport, walk, drive or cycle'
-  Plan a journey'
-  Transport, walk, drive or cycle'
-* Near me, Live times at the stops round you'
-  Near me'
-  Live times at the stops round you'
-* Map, Where you are, and hold a spot to go there'
-  Map'
-  Where you are, and hold a spot to go there'
-* Line status, Tube, Overground, Elizabeth line, DLR, tram'
-  Line status'
-  Tube, Overground, Elizabeth line, DLR, tram'
-* Cabs, Uber, Bolt, FREE NOW, Addison Lee, Gett'
-  Cabs'
-  Uber, Bolt, FREE NOW, Addison Lee, Gett'
-* Coaches, National Express, Megabus, FlixBus'
-  Coaches'
-  National Express, Megabus, FlixBus'
-* Line maps, Tube, rail and bus routes, with or without signal'
-  Line maps'
-  Tube, rail and bus routes, with or without signal'
-  KueGo'
-  KueGo'
+  KueGo
+* KueGo
+  KueGo
+* Settings
+* Where to?
+  Where to?
+* 20 of 20 lines with problems
+  20 of 20 lines with problems
+  GET AROUND
+* Plan a journey, Transport, walk, drive or cycle
+  Plan a journey
+  Transport, walk, drive or cycle
+* Near me, Live times at the stops round you
+  Near me
+  Live times at the stops round you
+* Map, Where you are, and hold a spot to go there
+  Map
+  Where you are, and hold a spot to go there
+* Line status, Tube, Overground, Elizabeth line, DLR, tram
+  Line status
+  Tube, Overground, Elizabeth line, DLR, tram
+* Cabs, Uber, Bolt, FREE NOW, Addison Lee, Gett
+  Cabs
+  Uber, Bolt, FREE NOW, Addison Lee, Gett
+* Coaches, National Express, Megabus, FlixBus
+  Coaches
+  National Express, Megabus, FlixBus
+* Line maps, Tube, rail and bus routes, with or without signal
+  Line maps
+  Tube, rail and bus routes, with or without signal

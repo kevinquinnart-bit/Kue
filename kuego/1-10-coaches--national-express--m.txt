@@ -1,0 +1,19 @@
+  KueGo
+  Coaches
+  To (town or city)
+  Your journey is copied, ready to paste. Times and tickets are in each company's app.
+  COACHES
+* National Express, Coaches across Britain. Not on this phone yet
+  National Express
+  Coaches across Britain. Not on this phone yet
+* Megabus, Low-cost coaches. Not on this phone yet
+  Megabus
+  Low-cost coaches. Not on this phone yet
+* FlixBus, Coaches across Britain and Europe. Not on this phone yet
+  FlixBus
+  Coaches across Britain and Europe. Not on this phone yet
+  TRAINS BEYOND LONDON
+* National Rail, Train times beyond London. Not on this phone yet
+  National Rail
+  Train times beyond London. Not on this phone yet
+  Trains, Tube, buses and trams in and around London are in Plan a journey.

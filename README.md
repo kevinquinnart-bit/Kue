@@ -70,9 +70,9 @@ Went through its pages. Builds for a real iPhone.
 
 ## [KueGo](kuego)
 
-Stopped part way through its pages. Builds for a real iPhone.
+Went through its pages. Builds for a real iPhone.
 
-<img src="kuego/1-start.png" width="24%" alt="KueGo"> <img src="kuego/1-2-settings.png" width="24%" alt="KueGo"> <img src="kuego/1-3-where-to-.png" width="24%" alt="KueGo"> <img src="kuego/1-4-20-of-20-lines-with-problems.png" width="24%" alt="KueGo">
+<img src="kuego/1-start.png" width="24%" alt="KueGo"> <img src="kuego/1-3-where-to-.png" width="24%" alt="KueGo"> <img src="kuego/1-5-plan-a-journey--transport--w.png" width="24%" alt="KueGo"> <img src="kuego/1-7-map--where-you-are--and-hold.png" width="24%" alt="KueGo">
 
 ## [KueDiary](kuediary)
 
