@@ -1,7 +1,7 @@
-2026-12-25 10:13:12.908 KueTV[18620:60159] KueReport: 25 Dec 10:13:12  App: opened, version 1.0.0; the TV has been on for 22 min
-2026-12-25 10:13:12.911 KueTV[18620:60159] KueReport: 25 Dec 10:13:12  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
-2026-12-25 10:13:12.919 KueTV[18620:61029] KueReport: 25 Dec 10:13:12  Storage: free on the TV 124.8 GB; KueTV: Lists, guides and settings 0 MB
-2026-12-25 10:13:13.542 KueTV[18620:60159] KueReport: 25 Dec 10:13:13  Aerial: an iPhone has no aerial
-2026-12-25 10:13:13.544 KueTV[18620:60159] KueReport: 25 Dec 10:13:13  Free channels: 0 channels in all, from 0 lists and the add-ons
-2026-12-25 10:13:16.806 KueTV[18620:60159] KueReport: 25 Dec 10:13:16  Sync: on: answering the other device
-2026-12-25 10:13:16.845 KueTV[18620:61028] KueReport: 25 Dec 10:13:16  Slow: the screen was stuck for 3932 ms; at the time: (nothing given)
+2026-12-25 11:37:55.530 KueTV[24080:74939] KueReport: 25 Dec 11:37:55  App: opened, version 1.0.0; the TV has been on for 28 min
+2026-12-25 11:37:55.532 KueTV[24080:74939] KueReport: 25 Dec 11:37:55  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
+2026-12-25 11:37:55.540 KueTV[24080:75054] KueReport: 25 Dec 11:37:55  Storage: free on the TV 125.4 GB; KueTV: Lists, guides and settings 0 MB
+2026-12-25 11:37:56.198 KueTV[24080:74939] KueReport: 25 Dec 11:37:56  Free channels: 0 channels in all, from 0 lists and the add-ons
+2026-12-25 11:37:56.199 KueTV[24080:74939] KueReport: 25 Dec 11:37:56  Aerial: an iPhone has no aerial
+2026-12-25 11:37:59.196 KueTV[24080:74939] KueReport: 25 Dec 11:37:59  Sync: on: answering the other device
+2026-12-25 11:37:59.199 KueTV[24080:75053] KueReport: 25 Dec 11:37:59  Slow: the screen was stuck for 3667 ms; at the time: (nothing given)

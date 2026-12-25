@@ -1,3 +1,4 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (155.140 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:197: error: -[Checks.Checks testPages] : Failed to synthesize event: Neither element nor any descendant has keyboard focus. Event dispatch snapshot: Application, pid: 30923, label: 'KueTV'
+Test Case '-[Checks.Checks testPages]' failed (138.047 seconds).
+** TEST EXECUTE FAILED **

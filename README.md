@@ -10,9 +10,9 @@ Stopped part way through its pages. Builds for a real iPhone.
 
 ## [KueTV](kuetv)
 
-Went through its pages.
+Stopped part way through its pages.
 
-<img src="kuetv/1-start.png" width="24%" alt="KueTV"> <img src="kuetv/1-1-save.png" width="24%" alt="KueTV"> <img src="kuetv/1-2-use-without-a-provider.png" width="24%" alt="KueTV"> <img src="kuetv/2-settings.png" width="24%" alt="KueTV">
+<img src="kuetv/1-start.png" width="24%" alt="KueTV">
 
 ## [KuePhone](kuephone)
 
