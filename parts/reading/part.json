@@ -1,0 +1,4 @@
+{
+  "plist": {"NSCameraUsageDescription": "To scan papers and take photos of your things."},
+  "frameworks": ["Vision", "VisionKit", "PDFKit"]
+}

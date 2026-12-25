@@ -1,0 +1,7 @@
+{
+  "plist": {
+    "NSMicrophoneUsageDescription": "To hear what you say when you tap the microphone.",
+    "NSSpeechRecognitionUsageDescription": "To turn what you say into words."
+  },
+  "frameworks": ["Speech"]
+}

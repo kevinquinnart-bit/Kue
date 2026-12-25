@@ -383,6 +383,8 @@ class ContentValues(size: Int = 8) {
 
     fun putNull(name: String) = keep(name, null)
 
+    fun get(name: String): Any? = all[name]
+
     fun getAsString(name: String): String? = all[name]?.toString()
 
     fun getAsLong(name: String): Long? = (all[name] as? Number)?.toLong()
