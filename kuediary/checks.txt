@@ -1,3 +1,4 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (255.488 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:56: error: -[Checks.Checks testPages] : Failed to resolve query: Unable to perform work on main run loop, process main thread busy for 30.0s
+Test Case '-[Checks.Checks testPages]' failed (185.398 seconds).
+** TEST EXECUTE FAILED **
