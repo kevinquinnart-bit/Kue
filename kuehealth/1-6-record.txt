@@ -1,0 +1,27 @@
+  KueHealth
+* KueHealth
+  KueHealth
+* Settings
+  APPOINTMENTS
+* Add an appointment
+  Add an appointment
+  MEDICINES
+* Add a medicine
+  Add a medicine
+  YOUR CARE
+* GP, prescriptions, private cover, Contacts and official pages
+  GP, prescriptions, private cover
+  Contacts and official pages
+  TEST RESULTS
+* Add a test result
+  Add a test result
+  FOR THE DOCTOR
+* Summary to share, Your last 30 days, medicines and results on one page
+  Summary to share
+  Your last 30 days, medicines and results on one page
+* Today
+  Today
+* Readings
+  Readings
+* Record
+  Record
