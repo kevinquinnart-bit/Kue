@@ -321,15 +321,15 @@ def main():
     kinds = []
     for n, t in files.items():
         where = re.search(r'(?m)^package (.*)$', t).group(1)
-        for m in re.finditer(r'(?m)^( *)(?:internal |private )?class (\w+)[^{\n]*?(?:\n[^{\n]*)*?\)?\s*:\s*(BroadcastReceiver|Service|CoroutineWorker|Worker)\(', t):
+        for m in re.finditer(r'(?m)^( *)(?:internal |private )?class (\w+)[^{\n]*?(?:\n[^{\n]*)*?\)?\s*:\s*(BroadcastReceiver|AppWidgetProvider|Service|MediaLibraryService|MediaSessionService|CoroutineWorker|Worker)\(', t):
             inside = ''
             if m.group(1):
                 outer = [o for o in re.finditer(r'(?m)^(?:internal )?(?:object|class) (\w+)', t[:m.start()])]
                 inside = outer[-1].group(1) + '.'
             full = f'{where}.{inside}{m.group(2)}'
-            if m.group(3) == 'BroadcastReceiver':
+            if m.group(3) in ('BroadcastReceiver', 'AppWidgetProvider'):
                 kinds.append(f'Kinds.receivers[{full}::class] = {{ {full}() }}')
-            elif m.group(3) == 'Service':
+            elif m.group(3).endswith('Service'):
                 kinds.append(f'Kinds.services[{full}::class] = {{ {full}() }}')
             else:
                 kinds.append(f'Kinds.workers[{full}::class] = {{ c, p -> {full}(c, p) }}')

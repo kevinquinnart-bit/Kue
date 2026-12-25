@@ -47,9 +47,29 @@ import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSURL
 import platform.Foundation.timeIntervalSince1970
 
+/** A file read from anywhere, a piece at a time. */
+abstract class MediaDataSource : Closeable {
+    abstract fun getSize(): Long
+
+    /** Fills [buffer]: how many bytes came, or -1 at the end. */
+    abstract fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int
+}
+
 /** What a song or video file says of itself. */
 class MediaMetadataRetriever : Closeable {
     private var asset: AVURLAsset? = null
+    private var said: Details? = null
+
+    /** The details of a file that isn't on the phone, read out of only the parts of it that hold them. */
+    interface Details {
+        val picture: ByteArray?
+
+        fun words(key: Int): String?
+    }
+
+    fun setDataSource(source: MediaDataSource) {
+        said = reader?.invoke(source) ?: throw IllegalArgumentException("nothing can be read from it")
+    }
 
     fun setDataSource(path: String) = open(NSURL.fileURLWithPath(path))
 
@@ -81,7 +101,9 @@ class MediaMetadataRetriever : Closeable {
             width.toInt() to height.toInt()
         }
 
-    fun extractMetadata(key: Int): String? =
+    fun extractMetadata(key: Int): String? = said?.words(key) ?: if (said != null) null else own(key)
+
+    private fun own(key: Int): String? =
         when (key) {
             METADATA_KEY_TITLE -> words(AVMetadataCommonIdentifierTitle)
             METADATA_KEY_ARTIST -> words(AVMetadataCommonIdentifierArtist)
@@ -129,7 +151,7 @@ class MediaMetadataRetriever : Closeable {
     }
 
     val embeddedPicture: ByteArray?
-        get() = item(AVMetadataCommonIdentifierArtwork)?.dataValue?.toBytes()
+        get() = said?.picture ?: item(AVMetadataCommonIdentifierArtwork)?.dataValue?.toBytes()
 
     /** The picture at [at] millionths of a second in. */
     fun getFrameAtTime(at: Long = 0): Bitmap? {
@@ -140,11 +162,14 @@ class MediaMetadataRetriever : Closeable {
 
     fun release() {
         asset = null
+        said = null
     }
 
     override fun close() = release()
 
     companion object {
+        /** How a file elsewhere is read, for the apps that have a part for it. */
+        var reader: ((MediaDataSource) -> Details)? = null
         const val METADATA_KEY_CD_TRACK_NUMBER = 0
         const val METADATA_KEY_ALBUM = 1
         const val METADATA_KEY_ARTIST = 2
@@ -158,5 +183,6 @@ class MediaMetadataRetriever : Closeable {
         const val METADATA_KEY_DISC_NUMBER = 14
         const val METADATA_KEY_VIDEO_WIDTH = 18
         const val METADATA_KEY_VIDEO_HEIGHT = 19
+        const val METADATA_KEY_BITRATE = 20
     }
 }

@@ -633,6 +633,10 @@ interface Call {
     fun cancel()
 
     fun isCanceled(): Boolean
+
+    interface Factory {
+        fun newCall(request: Request): Call
+    }
 }
 
 class ConnectionPool(most: Int = 5, keep: Long = 5, unit: TimeUnit = TimeUnit.MINUTES) {
@@ -648,7 +652,7 @@ class Dispatcher {
     fun cancelAll() {}
 }
 
-class OkHttpClient internal constructor(private val b: Builder) {
+class OkHttpClient internal constructor(private val b: Builder) : Call.Factory {
     constructor() : this(Builder())
 
     val dispatcher: Dispatcher
@@ -670,7 +674,7 @@ class OkHttpClient internal constructor(private val b: Builder) {
 
     fun newBuilder(): Builder = Builder(b)
 
-    fun newCall(request: Request): Call = One(request)
+    override fun newCall(request: Request): Call = One(request)
 
     private inner class One(private val request: Request) : Call {
         private var task: NSURLSessionDataTask? = null

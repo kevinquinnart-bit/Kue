@@ -2,6 +2,7 @@
 package com.google.gson.stream
 
 import com.google.gson.JsonPrimitive
+import com.google.gson.Strictness
 import java.io.Closeable
 import java.io.EOFException
 import java.io.IOException
@@ -26,6 +27,13 @@ enum class JsonToken {
 /** JSON read piece by piece, for files too long to hold whole. */
 class JsonReader(private val from: Reader) : Closeable {
     var isLenient: Boolean = false
+
+    var strictness: Strictness
+        get() = if (isLenient) Strictness.LENIENT else Strictness.LEGACY_STRICT
+        set(to) {
+            isLenient = to == Strictness.LENIENT
+        }
+
     private val room = CharArray(16 * 1024)
     private var at = 0
     private var end = 0

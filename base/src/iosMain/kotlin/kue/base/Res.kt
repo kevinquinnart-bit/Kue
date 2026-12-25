@@ -16,7 +16,7 @@ object Res {
     val pictures = HashMap<Int, String>()
     private val made = HashMap<Int, ImageVector>()
 
-    private fun inside(path: String) = File((NSBundle.mainBundle.resourcePath ?: "") + "/" + path)
+    internal fun inside(path: String) = File((NSBundle.mainBundle.resourcePath ?: "") + "/" + path)
 
     fun vector(id: Int): ImageVector? = made[id] ?: vectors[id]?.invoke()?.also { made[id] = it }
 

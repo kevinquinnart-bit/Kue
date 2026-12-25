@@ -1,6 +1,7 @@
 // v2026.12.25
 package kue.base
 
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.app.NotificationManager
@@ -8,7 +9,9 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
+import android.media.AudioManager
 import android.net.ConnectivityManager
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.Vibrator
@@ -34,6 +37,9 @@ object Services {
             BatteryManager::class to { BatteryManager() },
             KeyguardManager::class to { KeyguardManager() },
             TelephonyManager::class to { TelephonyManager() },
+            ActivityManager::class to { ActivityManager() },
+            AudioManager::class to { AudioManager() },
+            WifiManager::class to { WifiManager() },
         )
     val names =
         hashMapOf<String, KClass<*>>(
@@ -44,6 +50,9 @@ object Services {
             Context.POWER_SERVICE to PowerManager::class,
             Context.VIBRATOR_SERVICE to Vibrator::class,
             Context.BATTERY_SERVICE to BatteryManager::class,
+            Context.ACTIVITY_SERVICE to ActivityManager::class,
+            Context.AUDIO_SERVICE to AudioManager::class,
+            Context.WIFI_SERVICE to WifiManager::class,
         )
     private val made = HashMap<KClass<*>, Any>()
 

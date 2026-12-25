@@ -149,6 +149,7 @@ abstract class Context {
         const val LOCATION_SERVICE = "location"
         const val NOTIFICATION_SERVICE = "notification"
         const val CONNECTIVITY_SERVICE = "connectivity"
+        const val ACTIVITY_SERVICE = "activity"
         const val AUDIO_SERVICE = "audio"
         const val POWER_SERVICE = "power"
         const val VIBRATOR_SERVICE = "vibrator"

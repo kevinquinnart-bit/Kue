@@ -9,6 +9,7 @@ import kotlinx.cinterop.cValue
 import kue.base.Base64Text
 import kue.base.Phone
 import kue.base.Res
+import platform.Foundation.NSError
 import platform.Foundation.NSJSONSerialization
 import platform.Foundation.NSNumber
 import platform.Foundation.NSString
@@ -44,16 +45,50 @@ class PageDoor(val word: String, val told: (List<String>) -> Unit)
 
 class WebResourceRequest internal constructor(val url: Uri, val isForMainFrame: Boolean, val hasGesture: Boolean)
 
+class WebResourceError internal constructor(val errorCode: Int, val description: CharSequence)
+
+class WebResourceResponse internal constructor(val statusCode: Int, val mimeType: String?)
+
+class RenderProcessGoneDetail internal constructor(private val crashed: Boolean) {
+    fun didCrash(): Boolean = crashed
+}
+
+class ConsoleMessage internal constructor(private val words: String, private val level: MessageLevel) {
+    enum class MessageLevel {
+        TIP,
+        LOG,
+        WARNING,
+        ERROR,
+        DEBUG,
+    }
+
+    fun message(): String = words
+
+    fun messageLevel(): MessageLevel = level
+
+    fun lineNumber(): Int = 0
+
+    fun sourceId(): String = ""
+}
+
 open class WebViewClient {
     open fun onPageStarted(view: WebView, url: String?, icon: Any?) {}
 
     open fun onPageFinished(view: WebView, url: String?) {}
 
     open fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = false
+
+    open fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {}
+
+    open fun onReceivedHttpError(view: WebView, request: WebResourceRequest, answer: WebResourceResponse) {}
+
+    open fun onRenderProcessGone(view: WebView, how: RenderProcessGoneDetail): Boolean = false
 }
 
 open class WebChromeClient {
     open fun onProgressChanged(view: WebView, progress: Int) {}
+
+    open fun onConsoleMessage(message: ConsoleMessage): Boolean = false
 }
 
 class WebSettings internal constructor() {
@@ -257,6 +292,16 @@ open class WebView(context: Context) : View(context) {
 
         override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
             webViewClient.onPageFinished(this@WebView, url)
+        }
+
+        override fun webView(webView: WKWebView, didFailProvisionalNavigation: WKNavigation?, withError: NSError) {
+            val asked = WebResourceRequest(Uri.parse(url.orEmpty()), true, false)
+            val why = WebResourceError(withError.code.toInt(), withError.localizedDescription)
+            webViewClient.onReceivedError(this@WebView, asked, why)
+        }
+
+        override fun webViewWebContentProcessDidTerminate(webView: WKWebView) {
+            webViewClient.onRenderProcessGone(this@WebView, RenderProcessGoneDetail(true))
         }
     }
 }

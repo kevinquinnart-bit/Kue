@@ -171,6 +171,12 @@ object Doors {
         return intent.component
     }
 
+    /** The service of this name, started if it isn't running. */
+    fun started(name: String): Service? {
+        val kind = Kinds.services.keys.firstOrNull { it.qualifiedName == name } ?: return null
+        return running.getOrPut(kind) { Kinds.services.getValue(kind)().also { it.onCreate() } }
+    }
+
     fun stop(intent: Intent): Boolean {
         val s = running[intent.kind?.kotlin ?: return false] ?: return false
         stop(s)

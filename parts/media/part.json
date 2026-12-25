@@ -1,0 +1,4 @@
+{
+  "plist": {"UIBackgroundModes": ["audio"]},
+  "frameworks": ["AVFoundation", "AVKit", "MediaPlayer", "AudioToolbox"]
+}

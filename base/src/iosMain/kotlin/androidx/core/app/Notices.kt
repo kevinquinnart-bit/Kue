@@ -6,6 +6,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Service
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -213,6 +214,15 @@ class NotificationManagerCompat private constructor(private val manager: Notific
 
         fun getEnabledListenerPackages(context: Context): Set<String> = emptySet()
     }
+}
+
+object ServiceCompat {
+    const val STOP_FOREGROUND_REMOVE = 1
+
+    fun startForeground(service: Service, id: Int, notice: Notification, kind: Int) =
+        service.startForeground(id, notice, kind)
+
+    fun stopForeground(service: Service, how: Int) = service.stopForeground(how)
 }
 
 object ActivityCompat {
