@@ -235,6 +235,6 @@ jobs:
               git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" && cd ..; }
             (cd page && git config user.name Kue && git config user.email kue@kue.invalid
              git rev-parse -q --verify HEAD > /dev/null || git commit -q --allow-empty -m "Pictures of the iPhone apps, a fresh start"
-             [ -f "../report/$APP/checks.txt" ] && rm -rf "$APP"; mkdir -p "$APP" && cp -R "../report/$APP/." "$APP/" && git add -A && git commit -qm "$NAME on a simulated iPhone" && git push -q origin ios-report) && exit 0
+             [ -f "../report/$APP/checks.txt" ] && find "$APP" -type f ! -name device.txt -delete 2>/dev/null; mkdir -p "$APP" && cp -R "../report/$APP/." "$APP/" && python3 ../port/pictures.py . && git add -A && git commit -qm "$NAME on a simulated iPhone" && git push -q origin ios-report) && exit 0
             sleep $((turn * 7))
           done
