@@ -13,6 +13,23 @@ plist = {
     ],
     'LSSupportsOpeningDocumentsInPlace': True,
 }
+
+
+def headed(text):
+    """A page's way back is named: set after the brackets, it lands on what stands at the header's end and is done at once."""
+    at = 0
+    while True:
+        m = re.compile(r'\bTitle\((.*)\) \{').search(text, at)
+        if not m:
+            return text
+        end, deep = m.end(), 1
+        while deep:
+            deep += {'{': 1, '}': -1}.get(text[end], 0)
+            end += 1
+        text = text[:m.start()] + f'Title({m.group(1)}, onBack = {{' + text[m.end():end] + ')' + text[end:]
+        at = m.end()
+
+
 edits = {
     'Mail.kt': [
         ('c.getString(c.getColumnIndexOrThrow("path")),', 'c.getString(c.getColumnIndexOrThrow("path"))!!,'),
@@ -28,7 +45,7 @@ edits = {
          "This iPhone has no voice to read with. One can be added in Settings, under Accessibility, Read and Speak."),
     ],
     'ThingsUi.kt': [
-        ('Title("My things") { go(Screen.Hub) }', 'Title("My things") { android.util.Log.i("KuePage", "back from title " + Throwable().stackTraceToString().take(4000)); go(Screen.Hub) }'),
+        headed,
         ('else i.getParcelableExtra(Intent.EXTRA_STREAM)', 'else i.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri'),
         ("This phone's scanner isn't available (it needs Google Play services). Take a photo instead.",
          "This iPhone's scanner isn't available. Take a photo instead."),
@@ -36,10 +53,6 @@ edits = {
          'For an email: in Mail tap the arrow, Print, then the share button, and choose KueVault. Or save it to Files and pick it here.'),
     ],
     'Ui.kt': [
-        ('        LaunchedEffect(Incoming.count) {',
-         '        androidx.compose.runtime.SideEffect { android.util.Log.i("KuePage", "drawn $screen") }\n'
-         '        LaunchedEffect(Incoming.count) {'),
-        ('        BackHandler(enabled = screen != Screen.Hub) {\n', '        BackHandler(enabled = screen != Screen.Hub) {\n            android.util.Log.i("KuePage", "back handler " + Throwable().stackTraceToString().take(2500))\n'),
         ("When you set up the new phone and restore from your Google account, then put KueVault on, it's all there.",
          "Set up the new iPhone from your iCloud backup and KueVault comes back with it all there."),
     ],
