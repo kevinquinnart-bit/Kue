@@ -4,6 +4,8 @@
   {"tap": "Allow"},
   {"wait": 25},
   {"shot": "2-asked"},
+  {"tap": "Allow", "maybe": true},
+  {"wait": 40},
   {"wait": 5},
   {"shot": "3-today"},
   {"tap": "Readings"},

@@ -191,11 +191,13 @@ final class Checks: XCTestCase {
         }
         if let text = s.type {
             if let name = s.into {
-                if let e = find(name) { e.tap() } else { missing(name) }
-                usleep(700_000)
+                for _ in 0..<3 {
+                    if let e = find(name) { e.tap() } else { missing(name) }
+                    if app.keyboards.firstMatch.waitForExistence(timeout: 12) { break }
+                }
             }
             lesson()
-            app.typeText(text)
+            if app.keyboards.count > 0 { app.typeText(text) } else { missing("a keyboard for " + text) }
             usleep(500_000)
         }
         if let k = s.key {

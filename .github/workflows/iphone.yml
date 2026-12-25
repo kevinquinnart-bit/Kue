@@ -143,6 +143,8 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b | tail -1
           xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+          # Apple Health is slow to answer an app the first time on a phone that has just been made.
+          [ "$APP" = kuehealth ] && xcrun simctl launch "$UDID" com.apple.Health && sleep 60 || true
           xcrun simctl status_bar "$UDID" override --time 09:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 
       - name: First look
