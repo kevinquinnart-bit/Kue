@@ -1,12 +1,9 @@
-  KueHome'
-  KueHome'
-* KueHome'
-  KueHome'
-* Settings'
-  Bluetooth is off'
-* Turn on'
-  Turn on'
-  No lights yet'
-  Plug your lights in and close the remote app on any phone nearby, then find them.'
-  KueHome'
-  KueHome'
+  KueHome
+* KueHome
+  KueHome
+* Settings
+  Bluetooth is off
+* Turn on
+  Turn on
+  No lights yet
+  Plug your lights in and close the remote app on any phone nearby, then find them.
