@@ -174,7 +174,8 @@ open class WebView(context: Context) : View(context) {
             head.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
         if (settings.blockNetworkLoads)
             head.append(
-                "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline' data:; " +
+                "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
+                    "style-src 'unsafe-inline' data:; " +
                     "img-src data: cid:; font-src data:\">"
             )
         val at = Regex("(?i)<head[^>]*>").find(html)?.range?.last
@@ -214,7 +215,8 @@ open class WebView(context: Context) : View(context) {
     fun addJavascriptInterface(on: PageDoor, name: String) {
         door.ways["$name.${on.word}"] = on.told
         val script =
-            "window.$name=window.$name||{};window.$name.${on.word}=function(){window.webkit.messageHandlers.kue.postMessage(" +
+            "window.$name=window.$name||{};" +
+                "window.$name.${on.word}=function(){window.webkit.messageHandlers.kue.postMessage(" +
                 "['$name.${on.word}'].concat(Array.prototype.map.call(arguments,String)))};"
         way.userContentController.addUserScript(
             WKUserScript(script, WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart, true)

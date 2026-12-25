@@ -16,6 +16,7 @@ import platform.AVFAudio.AVAudioSessionPortHeadphones
 import platform.AVFAudio.AVAudioSessionPortUSBAudio
 import platform.AVFAudio.AVAudioSessionRouteChangeNotification
 import platform.AVFAudio.currentRoute
+import platform.AVFAudio.otherAudioPlaying
 import platform.AVFAudio.outputVolume
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue

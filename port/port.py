@@ -46,7 +46,7 @@ def settings(app):
                 frameworks=[], entitlements={}, files=[], swift=[], packages=[])
     path = os.path.join(HERE, 'apps', app, 'app.py')
     if os.path.exists(path):
-        exec(compile(open(path, encoding='utf-8').read(), path, 'exec'), {}, said)
+        exec(compile(open(path, encoding='utf-8').read(), path, 'exec'), said)
     return said
 
 

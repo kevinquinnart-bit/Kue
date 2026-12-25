@@ -54,6 +54,11 @@ object Notices {
     /** Names of planned notices that aren't shown while the app is open, as it does by itself what they ask for. */
     val hushed = HashSet<String>()
 
+    /**
+     * A kind of notice with a sound of its own: the kind, and a file of up to 30 seconds in the app's Library/Sounds.
+     */
+    val sounds = HashMap<String, String>()
+
     fun start() {
         allowed = prefs.getBoolean("allowed", false)
         centre.delegate = taps
@@ -103,7 +108,10 @@ object Notices {
             n.group?.let { setThreadIdentifier(it) }
             val c = channel(n.channelId)
             val quiet = n.silent || c != null && (c.quiet || c.importance < NotificationManager.IMPORTANCE_DEFAULT)
-            if (!quiet) setSound(UNNotificationSound.defaultSound)
+            if (!quiet)
+                setSound(
+                    sounds[n.channelId]?.let { UNNotificationSound.soundNamed(it) } ?: UNNotificationSound.defaultSound
+                )
             val info = HashMap<Any?, Any?>()
             n.contentIntent?.let { info += pack(it.intent) }
             if (n.actions.isNotEmpty()) {
