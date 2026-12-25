@@ -11,6 +11,10 @@ interface AudioRendererEventListener
 
 interface AudioSink {
     val shapes: List<AudioProcessor>
+
+    companion object {
+        const val CURRENT_POSITION_NOT_SET = Long.MIN_VALUE
+    }
 }
 
 class DefaultAudioSink private constructor(override val shapes: List<AudioProcessor>) : AudioSink {

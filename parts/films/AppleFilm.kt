@@ -27,11 +27,13 @@ import platform.AVFoundation.AVPlayerTimeControlStatusPlaying
 import platform.AVFoundation.AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
 import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.CMTimeRangeValue
+import platform.AVFoundation.asset
 import platform.AVFoundation.currentMediaSelection
 import platform.AVFoundation.currentTime
 import platform.AVFoundation.duration
 import platform.AVFoundation.loadedTimeRanges
 import platform.AVFoundation.mediaSelectionGroupForMediaCharacteristic
+import platform.AVFoundation.mediaType
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.presentationSize

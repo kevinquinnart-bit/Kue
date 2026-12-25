@@ -75,6 +75,8 @@ object PackageManager {
         return if (door != null && Phone.canOpen(door)) Intent(Intent.ACTION_VIEW, Uri.parse(door)) else null
     }
 
+    fun getLeanbackLaunchIntentForPackage(pkg: String): Intent? = null
+
     fun getPackageInfo(pkg: String, flags: Int): PackageInfo =
         if (pkg == Phone.id) PackageInfo() else throw NameNotFoundException(pkg)
 

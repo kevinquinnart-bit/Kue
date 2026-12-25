@@ -210,6 +210,8 @@ class ConnectivityManager internal constructor() {
 
         open fun onLost(network: Network) {}
 
+        open fun onUnavailable() {}
+
         open fun onCapabilitiesChanged(network: Network, now: NetworkCapabilities) {}
     }
 }

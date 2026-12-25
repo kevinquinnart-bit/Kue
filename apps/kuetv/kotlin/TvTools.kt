@@ -36,6 +36,29 @@ object Launcher {
     fun openAppstore(context: Context): Boolean = false
 }
 
+/** Setting a TV up from here goes through a door only Android opens. */
+object TvStart {
+    fun stepsOnTv(fire: Boolean): List<String> = emptyList()
+
+    fun revealDeveloper(fire: Boolean): String = ""
+
+    val stepsOnPhone: List<String> = emptyList()
+
+    fun fromPhone(context: Context, say: (String) -> Unit): String = "An iPhone can't do this."
+
+    fun onTv(context: Context, say: (String) -> Unit): String = "An iPhone can't do this."
+}
+
+object TvHome {
+    fun isOn(context: Context): Boolean = false
+
+    fun switchedOff(context: Context): Boolean = false
+
+    fun repairIfBroken(context: Context) {}
+
+    fun set(context: Context, tv: String, on: Boolean, say: (String) -> Unit): String = "An iPhone can't do this."
+}
+
 /** Fetching for a TV over a phone's own connection is between Android devices. */
 object PhoneLink {
     const val NAME = ""

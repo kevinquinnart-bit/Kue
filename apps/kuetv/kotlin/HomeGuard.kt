@@ -9,7 +9,7 @@ object HomeGuard {
     const val APPSTORE = ""
     val running: Any? = null
     var inFront = false
-    val pausedUntil = 0L
+    var pausedUntil = 0L
 
     fun opensWithTv(context: Context): Boolean = false
 

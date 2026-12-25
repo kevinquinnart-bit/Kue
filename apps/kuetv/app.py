@@ -3,7 +3,7 @@ name = 'KueTV'
 page = 0xFF0B1020
 parts = ['google', 'media', 'films', 'pictures', 'speech', 'microphone', 'photos']
 application = 'KueApp'
-skip = ['HomeGuard', 'Vpn', 'VpnPage', 'Torrents', 'TorrentPart', 'Dlna', 'AutoSubs', 'Vlc', 'Picture', 'PhoneLink', 'Relay']
+skip = ['HomeGuard', 'Vpn', 'VpnPage', 'Torrents', 'TorrentPart', 'Dlna', 'AutoSubs', 'Vlc', 'Picture', 'PhoneLink', 'Relay', 'TvStart']
 given = ['DRIVE_CLIENT_ID', 'DRIVE_CLIENT_SECRET']
 saved = []
 background = ['art.kquinn.kuetv.PlayerEngine.ready(kue.base.Phone.app)']
@@ -68,7 +68,9 @@ edits = {
     ],
     'PhoneSetup.kt': [
         instead('besideVpn', '        internal fun besideVpn(): Network? = null'),
+        instead('activeAddress', '        private fun activeAddress(): String? = null'),
         without('beside', 'has', 'addressOn'),
+        ('!it.isLoopback && !it.name.startsWith("tun")', 'it.name.startsWith("en")'),
     ],
     'PhoneShare.kt': [
         ('resolver.openAssetFileDescriptor(item.uri, "r")?.use { it.length }', 'resolver.openFileDescriptor(item.uri, "r")?.use { it.statSize }'),
