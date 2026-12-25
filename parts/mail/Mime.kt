@@ -379,9 +379,7 @@ class MimeMessage private constructor(all: ByteArray) : Message() {
             when {
                 zone.startsWith("+") || zone.startsWith("-") ->
                     zone.drop(1).toInt().let { it / 100 * 60 + it % 100 } * if (zone[0] == '-') -1 else 1
-                else ->
-                    else -> ZONES[zone] ?: 0
-                        ?: 0
+                else -> ZONES[zone] ?: 0
             }
         val at = LocalDateTime.of(year, month, d.toInt(), h.toInt(), min.toInt(), minOf(s.ifEmpty { "0" }.toInt(), 59))
         Date((at.toEpochSecond(ZoneOffset.UTC) - off * 60L) * 1000)
