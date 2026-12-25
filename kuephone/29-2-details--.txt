@@ -1,0 +1,11 @@
+  KuePhone
+* Weather, Allow location, or pick a place
+  Weather
+  Allow location, or pick a place
+* Pick a place
+* Close
+  Voice
+  Phone
+  Messages
+  Internet
+  Photos

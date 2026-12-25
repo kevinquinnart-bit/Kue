@@ -1,0 +1,17 @@
+  KuePhone
+* You're all set, A few things worth knowing:, Swipe up for all your apps., Hold an empty space to add things or change ro
+  You're all set
+  A few things worth knowing:
+  Swipe up for all your apps.
+  Hold an empty space to add things or change rows and sizes.
+  Hold an app or folder to move it, or to change it.
+  Pinch in to see all your pages.
+  Run this again from Settings › KuePhone › Set up again.
+* Back
+* Start using KuePhone
+  Start using KuePhone
+  Voice
+  Phone
+  Messages
+  Internet
+  Photos

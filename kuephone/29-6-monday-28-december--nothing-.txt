@@ -1,0 +1,12 @@
+  KuePhone
+* Monday 28 December, Nothing on, Open diary
+  Monday 28 December
+  Nothing on
+* Open diary
+  Open diary
+* Close
+  Voice
+  Phone
+  Messages
+  Internet
+  Photos

@@ -1,0 +1,12 @@
+  KuePhone
+* Weather places, Swipe the weather sideways to move between these., Where the phone is
+  Weather places
+  Swipe the weather sideways to move between these.
+* Where the phone is
+  Where the phone is
+* Close
+  Voice
+  Phone
+  Messages
+  Internet
+  Photos
