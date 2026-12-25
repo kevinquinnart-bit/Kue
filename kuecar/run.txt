@@ -1,2 +1,1 @@
-2026-12-25 15:43:25.891 KueCar[15581:51053] KueBack: listening on UIWindow
-art.kquinn.kuecar: 15581
+2026-12-25 16:40:39.284 KueCar[22689:70179] KueBack: listening on UIWindow

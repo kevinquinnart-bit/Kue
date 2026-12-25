@@ -1,0 +1,29 @@
+  KueCar
+  The blue one
+  AB12 CDE
+  Make and model not known
+  DUE
+* MOT, Not set
+  MOT
+  Not set
+* Tax, Not set
+  Tax
+  Not set
+* Insurance, Not set
+  Insurance
+  Not set
+* Service, Not set
+  Service
+  Not set
+  MOT HISTORY
+  Add DVSA's keys in Settings › Account to see every MOT.
+  SERVICES
+* Add a service
+  Add a service
+  FUEL
+* Add a fill-up
+  Add a fill-up
+  COSTS
+  This year £0.00 · last year £0.00 · in all £0.00
+  THIS CAR
+  Name

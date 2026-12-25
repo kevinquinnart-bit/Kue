@@ -1,0 +1,73 @@
+  KueCar
+  dismiss popup
+  dismiss popup
+* Cancel
+  Pick a day
+* Done
+* Month
+* Previous Month
+* Next Month
+* Show year picker
+  December 2026
+* Tuesday, December 1
+  1
+* Wednesday, December 2
+  2
+* Thursday, December 3
+  3
+* Friday, December 4
+  4
+* Saturday, December 5
+  5
+* Sunday, December 6
+  6
+* Monday, December 7
+  7
+* Tuesday, December 8
+  8
+* Wednesday, December 9
+  9
+* Thursday, December 10
+  10
+* Friday, December 11
+  11
+* Saturday, December 12
+  12
+* Sunday, December 13
+  13
+* Monday, December 14
+  14
+* Tuesday, December 15
+  15
+* Wednesday, December 16
+  16
+* Thursday, December 17
+  17
+* Friday, December 18
+  18
+* Saturday, December 19
+  19
+* Sunday, December 20
+  20
+* Monday, December 21
+  21
+* Tuesday, December 22
+  22
+* Wednesday, December 23
+  23
+* Thursday, December 24
+  24
+* Today, Friday, December 25
+  25
+* Saturday, December 26
+  26
+* Sunday, December 27
+  27
+* Monday, December 28
+  28
+* Tuesday, December 29
+  29
+* Wednesday, December 30
+  30
+* Thursday, December 31
+  31

@@ -1,0 +1,28 @@
+  KueCar
+  Settings
+* Account, DVSA keys not added
+  Account
+  DVSA keys not added
+* KueCar, 1 car
+  KueCar
+  1 car
+* Reminders
+  Reminders
+* Look and feel, Text size 3 of 5
+  Look and feel
+  Text size 3 of 5
+* Notifications, Notices: on
+  Notifications
+  Notices: on
+* Backup and sync, Kept by the iPhone's own backup
+  Backup and sync
+  Kept by the iPhone's own backup
+* Privacy and storage, Nothing leaves this phone
+  Privacy and storage
+  Nothing leaves this phone
+* Your Kue apps, 0 of 12 on this phone
+  Your Kue apps
+  0 of 12 on this phone
+* Help and about, Version 1.0.0
+  Help and about
+  Version 1.0.0
