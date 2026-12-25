@@ -178,7 +178,7 @@ jobs:
           xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate "process == '$NAME' OR (process == 'tccd' AND eventMessage CONTAINS 'art.kquinn')" \
             2>/dev/null | grep -vE "canOpenURL|CFNetwork|boringssl" > phone.log || true
           echo "--- the phone's log"; grep -iE "error|denied|deny|fault|entitle|kTCC|usage" phone.log | cut -c1-260 | awk '!s[substr($0,40)]++' | tail -50 || true
-          grep "KueBack" phone.log | cut -c1-200 | tail -30 || true
+          grep -E "KueBack|KueReport|Kue[A-Z][a-z]+: |Calendars: " phone.log | grep -v "xctest" | cut -c1-240 | tail -60 || true
           grep -q "Test Case.*passed" "report/$APP/checks.txt" || {
             echo "--- the check"; grep -v "^$" checks.log | cut -c1-400 | tail -70
             for f in $(ls stuck-*.txt | tail -4); do echo "--- $f"; sed -n '/Call graph/,/^    [0-9]* Thread_[0-9]*: /p' "$f" | sed -E 's/^[ +!:|]+//' | cut -c1-170 | head -220; done; }
