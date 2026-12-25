@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import kue.base.readBytes
 import kue.base.toNSData
 import platform.Foundation.NSData
 import platform.Vision.VNImageRequestHandler

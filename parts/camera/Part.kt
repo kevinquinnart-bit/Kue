@@ -6,6 +6,7 @@ import java.io.File
 import kue.base.Cameras
 import kue.base.Phone
 import kue.base.toBytes
+import kue.base.writeBytes
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageJPEGRepresentation
 import platform.UIKit.UIImagePickerController

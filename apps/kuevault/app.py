@@ -28,6 +28,7 @@ edits = {
          "This iPhone has no voice to read with. One can be added in Settings, under Accessibility, Read and Speak."),
     ],
     'ThingsUi.kt': [
+        ('else i.getParcelableExtra(Intent.EXTRA_STREAM)', 'else i.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri'),
         ("This phone's scanner isn't available (it needs Google Play services). Take a photo instead.",
          "This iPhone's scanner isn't available. Take a photo instead."),
         ('For an email: in Gmail tap the three dots, Print, then Save as PDF, and pick that PDF here. Or share it straight to KueVault.',

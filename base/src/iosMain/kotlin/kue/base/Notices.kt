@@ -56,7 +56,7 @@ object Notices {
 
     fun start() {
         allowed = prefs.getBoolean("allowed", false)
-        centre.delegate = Taps
+        centre.delegate = taps
         tell(prefs.getStringSet("buttons", emptySet()).orEmpty())
         look {}
     }
@@ -231,7 +231,9 @@ object Notices {
         centre.removeAllDeliveredNotifications()
     }
 
-    private object Taps : NSObject(), UNUserNotificationCenterDelegateProtocol {
+    private val taps = Taps()
+
+    private class Taps : NSObject(), UNUserNotificationCenterDelegateProtocol {
         override fun userNotificationCenter(
             center: UNUserNotificationCenter,
             willPresentNotification: UNNotification,

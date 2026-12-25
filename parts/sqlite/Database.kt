@@ -167,7 +167,7 @@ class SQLiteDatabase internal constructor(private var db: COpaquePointer?, val p
         val names = row.keySet().toList()
         execSQL(
             "UPDATE $table SET " + names.joinToString(", ") { "$it=?" } + (where?.let { " WHERE $it" } ?: ""),
-            Array<Any?>(names.size) { row.get(names[it]) } + with.orEmpty(),
+            (names.map { row.get(it) } + with.orEmpty()).toTypedArray(),
         )
         Lite.changed(db)
     }

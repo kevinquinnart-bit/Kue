@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kue.base.Phone
 import kue.base.nowMillis
 import kue.base.toBytes
+import kue.base.writeBytes
 import platform.Foundation.NSError
 import platform.PDFKit.PDFDocument
 import platform.PDFKit.PDFPage

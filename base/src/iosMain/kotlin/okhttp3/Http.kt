@@ -665,7 +665,7 @@ class OkHttpClient internal constructor(private val b: Builder) {
         c.HTTPCookieStorage = null
         val line = NSOperationQueue()
         line.maxConcurrentOperationCount = 1
-        NSURLSession.sessionWithConfiguration(c, Ears, line)
+        NSURLSession.sessionWithConfiguration(c, ears, line)
     }
 
     fun newBuilder(): Builder = Builder(b)
@@ -724,7 +724,7 @@ class OkHttpClient internal constructor(private val b: Builder) {
             }
             val t = session.dataTaskWithRequest(r)
             val flow = Flow(t, b.follow)
-            Ears.hear(t, flow)
+            ears.hear(t, flow)
             task = t
             t.resume()
             val said = flow.head()
@@ -904,7 +904,9 @@ private class Flow(private val task: NSURLSessionTask, val follow: Boolean) : In
     }
 }
 
-private object Ears : NSObject(), NSURLSessionDataDelegateProtocol {
+private val ears = Ears()
+
+private class Ears : NSObject(), NSURLSessionDataDelegateProtocol {
     private val flows = ConcurrentHashMap<NSURLSessionTask, Flow>()
 
     fun hear(task: NSURLSessionTask, flow: Flow) {

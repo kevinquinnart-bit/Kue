@@ -4,6 +4,7 @@ package com.tom_roush.pdfbox.pdmodel
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import kue.base.inputStream
 import platform.Foundation.NSURL
 import platform.PDFKit.PDFDocument
 

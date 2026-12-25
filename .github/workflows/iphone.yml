@@ -56,7 +56,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: kept
         with:
           path: |
             ~/.konan
@@ -88,6 +89,17 @@ jobs:
           set -o pipefail
           ./gradlew ":entry:linkDebugFramework$KIND" "-Papp=$APP" --console=plain > code.log 2>&1 && tail -5 code.log || {
             grep -vE "^[[:space:]]+at |^w: " code.log | grep -E "^e: |rror|xception|went wrong|FAILED" -A4 | head -160; exit 1; }
+
+      # What was fetched and made ready is kept even when the code itself has a fault in it, as that is most of the wait.
+      - uses: actions/cache/save@v4
+        if: always() && steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: |
+            ~/.konan
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: ${{ steps.kept.outputs.cache-primary-key }}
 
       - name: Build the app for the simulator
         run: |

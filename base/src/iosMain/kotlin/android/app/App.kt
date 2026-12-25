@@ -4,6 +4,7 @@ package android.app
 import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.IBinder
@@ -14,6 +15,7 @@ import androidx.activity.result.ActivityResult
 import java.lang.Runnable
 import java.lang.System
 import kue.base.Doors
+import kue.base.Permissions
 import kue.base.Phone
 
 open class Application : Context() {
@@ -68,6 +70,20 @@ open class Activity : Context() {
 
     val isChangingConfigurations: Boolean
         get() = false
+
+    fun requestPermissions(names: Array<String>, code: Int) =
+        Permissions.ask(names.toList()) { said ->
+            val all = said.keys.toTypedArray()
+            onRequestPermissionsResult(
+                code,
+                all,
+                IntArray(all.size) {
+                    if (said[all[it]] == true) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
+                },
+            )
+        }
+
+    open fun onRequestPermissionsResult(code: Int, names: Array<String>, said: IntArray) {}
 
     var isFinishing: Boolean = false
         private set
