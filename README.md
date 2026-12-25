@@ -58,7 +58,7 @@ Went through its pages. Builds for a real iPhone.
 
 ## [KueHealth](kuehealth)
 
-Stopped part way through its pages.
+Stopped part way through its pages. Builds for a real iPhone.
 
 <img src="kuehealth/1-start.png" width="24%" alt="KueHealth"> <img src="kuehealth/1-2-settings.png" width="24%" alt="KueHealth"> <img src="kuehealth/1-3-allow.png" width="24%" alt="KueHealth">
 
