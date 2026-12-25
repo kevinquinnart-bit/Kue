@@ -1,0 +1,8 @@
+  KueTools'
+  KueTools'
+  Sound meter'
+  The sound meter needs the microphone. Nothing is recorded or kept.'
+* Allow the microphone'
+  Allow the microphone'
+  KueTools'
+  KueTools'
