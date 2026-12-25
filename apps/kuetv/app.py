@@ -6,7 +6,6 @@ application = 'KueApp'
 skip = ['HomeGuard', 'Vpn', 'VpnPage', 'Torrents', 'TorrentPart', 'Dlna', 'AutoSubs', 'Vlc', 'Picture', 'PhoneLink', 'Relay', 'TvStart']
 given = ['DRIVE_CLIENT_ID', 'DRIVE_CLIENT_SECRET']
 saved = []
-background = ['art.kquinn.kuetv.PlayerEngine.ready(kue.base.Phone.app)']
 plist = {
     'NSMicrophoneUsageDescription': 'To search by voice.',
     'NSSpeechRecognitionUsageDescription': 'To turn what you say into a search.',
@@ -52,6 +51,7 @@ edits = {
              'androidx.media3.extractor.DefaultExtractorsFactory', 'androidx.media3.extractor.ts.TsExtractor',
              'androidx.media3.datasource.okhttp.OkHttpDataSource', 'okhttp3.Dns', 'okhttp3.dnsoverhttps.DnsOverHttps', 'java.net.InetAddress'),
     'KueApp.kt': [
+        ('        super.onCreate()\n', '        super.onCreate()\n        PlayerEngine.ready(this)\n'),
         ('class KueApp : ICSOpenVPNApplication() {', 'class KueApp : Application() {'),
         ('import de.blinkt.openvpn.core.ICSOpenVPNApplication\n', ''),
         (re.compile(r'\n        // Posters and photos in memory:.*?\n        \}\n(?=    \})', re.S), '\n'),
