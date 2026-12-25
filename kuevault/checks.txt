@@ -1,4 +1,4 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:58: error: -[Checks.Checks testPages] : Failed to resolve query: Timed out while evaluating UI query.
-Test Case '-[Checks.Checks testPages]' failed (136.314 seconds).
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:47: error: -[Checks.Checks testPages] : Failed to resolve query: Timed out while evaluating UI query.
+Test Case '-[Checks.Checks testPages]' failed (257.970 seconds).
 ** TEST EXECUTE FAILED **
