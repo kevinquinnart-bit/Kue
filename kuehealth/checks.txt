@@ -1,3 +1,4 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (211.825 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:63: error: -[Checks.Checks testPages] : Failed to tap "Allow" Button: No matches found for Element at index 1 from input {(
+Test Case '-[Checks.Checks testPages]' failed (95.554 seconds).
+** TEST EXECUTE FAILED **

@@ -1,2 +1,2 @@
-2026-12-25 12:35:43.021 KueHealth[13582:47658] KueBack: listening on UIWindow
-art.kquinn.kuehealth: 13582
+2026-12-25 13:16:41.403 KueHealth[19483:64105] KueBack: listening on UIWindow
+art.kquinn.kuehealth: 19483
