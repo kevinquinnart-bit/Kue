@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -112,6 +112,8 @@ dependencies {
     // The home screen layout is saved as JSON; on a computer (the tests) Android's own copy isn't there.
     testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
+    // The phone's own secure connections, on a computer: for the tests of pairing with Wireless debugging.
+    testImplementation("org.conscrypt:conscrypt-openjdk-uber:2.5.2")
     // A stand-in phone for the start-up test.
     testImplementation("org.robolectric:robolectric:4.16")
 }

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.annotation.SuppressLint
@@ -83,6 +83,8 @@ object InCall {
         var verdict by mutableStateOf<Spam.Verdict?>(null)
         var since by mutableLongStateOf(0L)
         var ended by mutableStateOf("")
+        /** Whether the contacts have been looked in for them. */
+        var looked = false
         /** What is left to send once the other end is ready: an extension, a PIN. */
         var more by mutableStateOf<String?>(null)
         val name: String
@@ -296,6 +298,7 @@ object InCall {
                 centre = true,
                 modifier = Modifier.padding(top = 10.dp),
             )
+            Recording(o)
             o.more?.let { m ->
                 Button("Send $m", main = true) {
                     o.call?.postDialContinue(true)
@@ -369,6 +372,12 @@ object InCall {
                         }
                     else if (other == null)
                         Small(KueSettings.Icons.PLUS, "Add call", false) { Dialler.open(context, tab = 1) }
+                    if (Ear.can && o.state == Call.STATE_ACTIVE && remember(o) { Ear.paired(context) }) {
+                        val on = CallTape.job?.let { it.one === o && it.phase != CallTape.Phase.FAILED } == true
+                        Small(RECORD, if (on) "Recording" else "Record", on, if (on) "Stop recording" else "Record") {
+                            CallTape.tapped(context, o)
+                        }
+                    }
                     if (o.who == null && !o.number.isNullOrBlank())
                         Small(Spam.SHIELD, "Block", false) {
                             Spam.block(context, o.number!!, true)
@@ -381,6 +390,34 @@ object InCall {
             end(o)
         }
         Spacer(Modifier.height(8.dp))
+    }
+
+    /** A disc in a ring. */
+    private const val RECORD = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"
+
+    /** Whether this call is being recorded, always in sight; or why not. */
+    @Composable
+    private fun Recording(o: One) {
+        val j = CallTape.job?.takeIf { it.one === o } ?: return
+        Row(
+            Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (j.phase == CallTape.Phase.ON) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(K.CallRed))
+                Spacer(Modifier.size(8.dp))
+            }
+            Words(
+                when (j.phase) {
+                    CallTape.Phase.STARTING -> "Starting to record"
+                    CallTape.Phase.ON -> "Recording"
+                    CallTape.Phase.FAILED -> "Not recording: " + j.why.replaceFirstChar { it.lowercase() }
+                },
+                15,
+                if (j.phase == CallTape.Phase.FAILED) K.Bad else K.Ink,
+                centre = true,
+            )
+        }
     }
 
     private val ROUTES =
@@ -432,7 +469,7 @@ object InCall {
     }
 
     @Composable
-    private fun Small(icon: String, word: String, lit: Boolean, onTap: () -> Unit) {
+    private fun Small(icon: String, word: String, lit: Boolean, does: String = word, onTap: () -> Unit) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.size(width = 96.dp, height = 84.dp),
@@ -441,7 +478,7 @@ object InCall {
                 Modifier.size(56.dp)
                     .clip(CircleShape)
                     .background(if (lit) K.Accent else K.Raised)
-                    .clickable(role = Role.Button, onClickLabel = word, onClick = onTap),
+                    .clickable(role = Role.Button, onClickLabel = does, onClick = onTap),
                 contentAlignment = Alignment.Center,
             ) {
                 KueSettings.Icon(icon, 24.dp, if (lit) K.Dark else K.Ink, 2f)
@@ -488,11 +525,13 @@ class CallLine : InCallService() {
         super.onCreate()
         Boot.start(this)
         InCall.line = this
+        Ear.follow(this)
     }
 
     override fun onDestroy() {
         InCall.line = null
         InCall.calls.clear()
+        CallTape.follow(this)
         quiet()
         super.onDestroy()
     }
@@ -505,6 +544,7 @@ class CallLine : InCallService() {
         val hidden = call.details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
         val number = if (hidden) null else call.details.handle?.schemeSpecificPart
         o.number = number
+        CallTape.ready(this)
         thread {
             val who = number?.let { Spam.look(this, it) }
             val v =
@@ -512,7 +552,9 @@ class CallLine : InCallService() {
                 else Spam.last?.takeIf { it.first == number }?.second ?: Spam.judge(Spam.facts(this, number))
             Handler(mainLooper).post {
                 o.who = who
+                o.looked = true
                 if (o.ringing) o.verdict = v
+                CallTape.follow(this)
                 tell()
             }
         }
@@ -522,6 +564,7 @@ class CallLine : InCallService() {
     override fun onCallRemoved(call: Call) {
         call.unregisterCallback(listen)
         val o = InCall.calls.firstOrNull { it.call === call } ?: return
+        CallTape.follow(this)
         // How it ended stays on the screen for a moment.
         Handler(mainLooper)
             .postDelayed(
@@ -560,7 +603,7 @@ class CallLine : InCallService() {
                             ?: "The call didn't go through"
                     else -> "Call ended"
                 }
-        if (s == Call.STATE_ACTIVE && !CallActivity.up) tell()
+        CallTape.follow(this)
         tell()
     }
 

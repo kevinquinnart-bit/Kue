@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -150,7 +150,11 @@ object Dialler {
             .onFailure { Report.note("calling app: " + it.message) }
     }
 
-    fun open(context: Context, number: String = "", tab: Int? = null) {
+    /** The recent calls show only the ones with a recording. */
+    internal var recorded by mutableStateOf(false)
+
+    fun open(context: Context, number: String = "", tab: Int? = null, recorded: Boolean = false) {
+        if (recorded) this.recorded = true
         val i = Intent(context, DiallerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (number.isNotEmpty()) i.data = Uri.fromParts("tel", number, null)
         if (tab != null) i.putExtra("tab", tab)
@@ -230,6 +234,8 @@ object Dialler {
         val date: Long,
         val secs: Long,
         val hidden: Boolean,
+        /** When each of them was. */
+        val dates: List<Long> = listOf(date),
     ) {
         val missed
             get() = type == CallLog.Calls.MISSED_TYPE
@@ -241,7 +247,7 @@ object Dialler {
         for (r in all) {
             val l = out.lastOrNull()
             if (l != null && l.number == r.number && l.missed == r.missed && !l.hidden)
-                out[out.size - 1] = l.copy(ids = l.ids + r.ids)
+                out[out.size - 1] = l.copy(ids = l.ids + r.ids, dates = l.dates + r.dates)
             else out += r
         }
         return out
@@ -478,13 +484,36 @@ object Dialler {
             }
             return
         }
+        val tapes by
+            produceState(emptyList<Tape>(), seen, CallTape.changes, CallTape.job) {
+                value =
+                    withContext(Dispatchers.IO) {
+                        Tapes.rescue(context)
+                        Tapes.all(context)
+                    }
+            }
+        DisposableEffect(Unit) { onDispose { TapePlayer.stop() } }
         val list = (all ?: return).filter { !missed || it.missed }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = EDGES) {
             item(key = "ways") {
                 Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KueSettings.MainChip("All", !missed, K.look) { missed = false }
-                    KueSettings.MainChip("Missed", missed, K.look) { missed = true }
+                    KueSettings.MainChip("All", !missed && !recorded, K.look) {
+                        missed = false
+                        recorded = false
+                    }
+                    KueSettings.MainChip("Missed", missed && !recorded, K.look) {
+                        missed = true
+                        recorded = false
+                    }
+                    if (tapes.isNotEmpty() || recorded)
+                        KueSettings.MainChip("Recorded", recorded, K.look) { recorded = true }
                 }
+            }
+            if (recorded) {
+                if (tapes.isEmpty())
+                    item { Words("No recordings yet", 15, K.Soft, modifier = Modifier.padding(vertical = 16.dp)) }
+                items(tapes, key = { it.file.name }) { Taped(it) }
+                return@LazyColumn
             }
             if (list.isEmpty())
                 item {
@@ -537,6 +566,11 @@ object Dialler {
                                     if (r.missed || bad) K.Bad else K.Good,
                                     2.4f,
                                 )
+                                // It has a recording.
+                                if (r.dates.any { d -> Tapes.of(tapes, d, r.number).isNotEmpty() }) {
+                                    Spacer(Modifier.width(6.dp))
+                                    KueSettings.Icon(KueSettings.Icons.MIC, 13.dp, K.Accent, 2.2f)
+                                }
                                 Spacer(Modifier.width(4.dp))
                                 Words(
                                     when (r.type) {
@@ -553,7 +587,7 @@ object Dialler {
                         if (!r.hidden)
                             Round(PhoneIcons.CALL, "Call " + (r.name ?: r.number)) { ring(context, r.number) }
                     }
-                    KueMotion.Fold(lit) { Details(r) }
+                    KueMotion.Fold(lit) { Details(r, tapes) }
                 }
             }
             if (list.isNotEmpty() && !missed)
@@ -588,10 +622,29 @@ object Dialler {
         }
     }
 
+    /** One recording by itself: who it was with, and when. */
     @Composable
-    private fun Details(r: Recent) {
+    private fun Taped(t: Tape) {
+        val context = LocalContext.current
+        val who by
+            produceState(if (t.number.isEmpty()) "Number hidden" else shown(context, t.number), t.number) {
+                if (t.number.isNotEmpty())
+                    withContext(Dispatchers.IO) { Spam.nameOf(context, t.number) }?.let { value = it }
+            }
+        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+            Words(who, 15, K.Ink, bold = true)
+            val at = whenWas(t.at).replaceFirst("Yesterday", "yesterday")
+            Words((if (t.out) "You rang, " else "They rang, ") + at, 13, K.Soft)
+            TapePlayer.Row(t, who, Modifier.padding(top = 6.dp))
+        }
+    }
+
+    @Composable
+    private fun Details(r: Recent, tapes: List<Tape>) {
         val context = LocalContext.current
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 8.dp)) {
+            for (t in r.dates.flatMap { Tapes.of(tapes, it, r.number) }.distinct())
+                TapePlayer.Row(t, r.name ?: r.number, Modifier.padding(end = 12.dp, bottom = 6.dp))
             if (r.secs > 0)
                 Words(
                     "Talked for " + InCall.clock(r.secs),
@@ -920,6 +973,10 @@ object Dialler {
             }
             KueSettings.Go("Open the dialler", "", K.look) { open(context) }
         }
+        if (Phone.dialler && Ear.can)
+            KueSettings.Go("Record calls", remember(CallTape.changes, Ear.now) { CallTape.standing(context) }, K.look) {
+                Nav.sheet = Sheet.CallTape
+            }
         KueSettings.Go(
             "Spam calls",
             if (remember(seen, Nav.resumes) { Spam.working(context) })

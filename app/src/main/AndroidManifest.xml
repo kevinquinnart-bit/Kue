@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.24 -->
+<!-- v2026.12.25 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -28,6 +28,11 @@
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
+    <!-- Recording calls: once paired with the phone's own Wireless debugging, to switch that on for a moment after the
+         phone has restarted. Android gives this only over that pairing. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -184,6 +189,8 @@
             </intent-filter>
         </service>
         <receiver android:name=".CallAct" android:exported="false" />
+        <!-- The six digits typed once in KuePhone's notification, to set up recording calls. -->
+        <receiver android:name=".EarCode" android:exported="false" />
         <activity
             android:name=".TextsActivity"
             android:exported="false"

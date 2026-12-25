@@ -162,6 +162,8 @@ object Sheets {
                                 if (Phone.texts) KueSettings.Go("Open messages", "", K.look) { Texts.open(ctx) }
                             }
                         Sheet.SpamCalls -> Frame("Spam calls", { Emblem(Spam.SHIELD) }) { Spam.Settings() }
+                        Sheet.CallTape ->
+                            Frame("Record calls", { Emblem(KueSettings.Icons.MIC) }) { CallTape.Settings() }
                         Sheet.Sos -> Sos.Settings()
                         Sheet.Sim -> Sim.Show()
                         Sheet.HiddenApps -> More.HiddenApps()
@@ -461,9 +463,10 @@ object Sheets {
                     }
             KueSettings.Quick(quick, look)
             LockRow()
-            if (!locked)
+            // With the layout locked it opens the folder; else it is where to change it.
+            if (!locked || folder != null)
                 KueSettings.Go("Folder", folder?.name ?: "None", look, PhoneIcons.FOLDER) {
-                    Nav.sheet = Sheet.PickFolder(s.key)
+                    Nav.sheet = if (locked) Sheet.FolderView(folder!!.id) else Sheet.PickFolder(s.key)
                 }
             if (s.folderId != null && !locked)
                 KueSettings.Do("Take out of " + (folder?.name ?: "the folder"), look, KueSettings.Icons.OPEN) {

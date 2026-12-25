@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.24 -->
+<!-- v2026.12.25 -->
 <!-- KuePhone for Google Play: the store puts updates on, so KuePhone doesn't. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" />
     <application>
         <activity android:name=".DiallerActivity" tools:node="remove" />
         <activity android:name=".CallActivity" tools:node="remove" />
@@ -17,6 +18,7 @@
         <service android:name=".CallLine" tools:node="remove" />
         <service android:name=".SpamCheck" tools:node="remove" />
         <receiver android:name=".CallAct" tools:node="remove" />
+        <receiver android:name=".EarCode" tools:node="remove" />
         <receiver android:name=".UpdateReceiver" tools:node="remove" />
     </application>
 </manifest>

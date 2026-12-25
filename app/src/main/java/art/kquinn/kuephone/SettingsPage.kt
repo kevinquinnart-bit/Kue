@@ -57,6 +57,7 @@ object SettingsPage {
             KueSettings.Place("look", "Look and feel", "Wallpaper", "Wallpaper"),
             KueSettings.Place("look", "Look and feel", null, "Screensaver"),
             KueSettings.Place("app", "KuePhone", null, "Voice"),
+            KueSettings.Place("app", "KuePhone", null, "Calls and messages"),
             KueSettings.Place("app", "KuePhone", null, "SOS"),
             KueSettings.Place("app", "KuePhone", null, "SIM card"),
             KueSettings.Place("app", "KuePhone", "Home screen", "Widgets"),

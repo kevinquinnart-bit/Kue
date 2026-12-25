@@ -183,6 +183,9 @@ sealed class Sheet {
 
     data object SpamCalls : Sheet()
 
+    /** Recording calls: setting it up, one step at a time, and how it is done. */
+    data object CallTape : Sheet()
+
     /** SOS: who is rung, and what is sent. */
     data object Sos : Sheet()
 

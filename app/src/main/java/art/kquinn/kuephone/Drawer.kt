@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.content.ClipData
@@ -512,7 +512,7 @@ object Drawer {
                                     }
                                 }
                             items(results.size, key = { "r" + results[it].key }) { i ->
-                                App(results[i].key, i, list, iconDp) { close() }
+                                App(results[i].key, i, list, iconDp, found = true) { close() }
                             }
                             for ((e, sc) in shortcutsFound) item(
                                 span = { GridItemSpan(maxLineSpan) },
@@ -857,9 +857,29 @@ object Drawer {
 
     /** One app in All apps: an icon with its name under it, or (in the list layout) a row with the name beside it. */
     @Composable
-    private fun App(key: String, index: Int, list: Boolean, iconDp: Int, close: () -> Unit) {
+    private fun App(
+        key: String,
+        index: Int,
+        list: Boolean,
+        iconDp: Int,
+        found: Boolean = false,
+        close: () -> Unit,
+    ) {
+        // Found by searching: which folder it is in as well.
+        val folder = if (found) Store.layout.folderOf(key)?.name else null
         if (!list) {
-            Home.Cell(AppItem(key), null, index, labels = true, fromDrawer = true, onOpened = close, iconDp = iconDp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Home.Cell(
+                    AppItem(key),
+                    null,
+                    index,
+                    labels = true,
+                    fromDrawer = true,
+                    onOpened = close,
+                    iconDp = iconDp,
+                )
+                if (folder != null) Words(folder, 12, K.Soft, centre = true)
+            }
             return
         }
         val context = LocalContext.current
@@ -888,7 +908,10 @@ object Drawer {
         ) {
             AppIcon(key, iconDp.dp)
             Spacer(Modifier.width(14.dp))
-            Words(Apps.labelOf(key), 15, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Words(Apps.labelOf(key), 15)
+                if (folder != null) Words(folder, 12, K.Soft)
+            }
             Apps.byKey[key]?.takeIf { Phone.isNew(it) }
                 ?.let {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(K.KueBlue))

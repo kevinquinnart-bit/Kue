@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -364,6 +364,10 @@ class MainActivity : ComponentActivity() {
                 p.edit().putBoolean("fitAll1", true).apply()
             }
         }
+        // Calls that record by themselves: what hears them is started again after the phone has been off.
+        Ear.follow(this)
+        if (savedInstanceState == null && intent?.getBooleanExtra(CallTape.OPEN, false) == true)
+            Nav.sheet = Sheet.CallTape
         Widgets.init(this)
         Host.addWidget = ::addWidget
         Host.chooseHome = ::chooseHome
@@ -526,6 +530,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         val alreadyHome = hasWindowFocus() && !Nav.anythingOpen
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra(CallTape.OPEN, false)) Nav.sheet = Sheet.CallTape
         wokenAt = if (intent.action == Intent.ACTION_ASSIST) SystemClock.elapsedRealtime() else 0L
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             Nav.home()
