@@ -3,7 +3,7 @@ import re
 
 name = 'KuePhotos'
 saved = ['PlaceKind', 'Place', 'Kept']
-parts = ['pictures', 'photos', 'place', 'google']
+parts = ['pictures', 'photos', 'place', 'google', 'film', 'homeshare']
 plist = {
     'KueGoogleScopes': 'https://www.googleapis.com/auth/drive.file',
     'NSLocalNetworkUsageDescription': "To keep your archive on your home computer.",

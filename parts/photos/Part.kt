@@ -21,6 +21,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kue.base.Doors
+import kue.base.Films
 import kue.base.Permissions
 import kue.base.Phone
 import kue.base.nowMillis
@@ -65,6 +66,7 @@ import platform.Photos.PHImageRequestOptions
 import platform.Photos.PHImageRequestOptionsDeliveryModeHighQualityFormat
 import platform.Photos.PHImageRequestOptionsResizeModeFast
 import platform.Photos.PHPhotoLibrary
+import platform.Photos.PHVideoRequestOptions
 import platform.UniformTypeIdentifiers.UTType
 import platform.darwin.DISPATCH_TIME_FOREVER
 import platform.darwin.dispatch_semaphore_create
@@ -452,6 +454,14 @@ class PhotoResolver : ContentResolver() {
 
 fun photos() {
     ContentResolver.phone = PhotoResolver()
+    Films.way = { uri, done ->
+        val asset = if (uri.authority == "media") PhotoShelf.id(uri)?.let { PhotoShelf.asset(it) } else null
+        if (asset != null) {
+            val how = PHVideoRequestOptions().apply { networkAccessAllowed = true }
+            PHImageManager.defaultManager().requestPlayerItemForVideo(asset, how) { item, _ -> done(item) }
+        }
+        asset != null
+    }
     val whole =
         Permissions.Way({ PhotoShelf.all }, { PhotoShelf.refused }) { done -> PhotoShelf.ask { done(PhotoShelf.all) } }
     Permissions.ways["android.permission.READ_MEDIA_IMAGES"] = whole
