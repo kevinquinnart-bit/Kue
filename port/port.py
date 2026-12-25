@@ -153,14 +153,28 @@ def typed(text):
 
 def saved(text, names):
     """The kinds of thing kept as JSON are marked so that they can be."""
-    marked = False
     for n in names:
-        def mark(m):
-            nonlocal marked
-            marked = True
-            return m.group(1) + '@kotlinx.serialization.Serializable ' + m.group(2)
-        text = re.sub(r'(?m)^(\s*)((?:private |internal |public )?(?:data |enum )?class ' + n + r'\b)', mark, text, count=1)
+        for m in re.finditer(r'(?m)^(\s*)((?:private |internal |public )?(?:data |enum )?class ' + n + r'\b)', text):
+            # One of the same name made from something it doesn't keep isn't the one that is kept as JSON.
+            made = re.match(r'\s*\(', text[m.end():])
+            inside = text[m.end() + made.end():closing(text, m.end() + made.end() - 1)] if made else ''
+            if inside.strip() and not re.search(r'\bva[lr] ', inside):
+                continue
+            text = text[:m.start(2)] + '@kotlinx.serialization.Serializable ' + text[m.start(2):]
+            break
     return text
+
+
+def unsaid(files, names):
+    """Kinds of thing inside the ones kept as JSON that apps/APP/app.py forgot to name."""
+    code = '\n'.join(files.values())
+    own = {m.group(2) for m in re.finditer(r'\b(data |enum )?class (\w+)', code) if m.group(1) != 'enum '}
+    out = set()
+    for m in re.finditer(r'@kotlinx\.serialization\.Serializable (?:\w+ )*?class \w+\s*\(', code):
+        inside = code[m.end():closing(code, m.end() - 1)]
+        for v in re.finditer(r'\bva[lr] \w+\s*:\s*([\w<>,?. ]+)', inside):
+            out |= {w for w in re.findall(r'[A-Z]\w+', v.group(1)) if w in own and w not in names}
+    return out
 
 
 def pieces(text):
@@ -208,6 +222,8 @@ def ported(text, app, said, name):
             line = 'import ' + to + ('' if to.endswith('*') else m.group(2) or '')
         lines.append(line)
     text = '\n'.join(lines)
+    if 'typeTokenOf<' in text and 'com.google.gson.reflect.*' not in text:
+        text = text.replace('import com.google.gson.', 'import com.google.gson.reflect.*\nimport com.google.gson.', 1)
     return reaching(text, app + '/' + name)
 
 
@@ -239,6 +255,9 @@ def main():
     if unknown:
         sys.exit(f'{app}: edits for files that are not there: {unknown}')
     files = {n: ported(t, app, said, n) for n, t in files.items()}
+    left = unsaid(files, said['saved'])
+    if left:
+        sys.exit(f'{app}: kept as JSON but not named in saved: {sorted(left)}')
     # The replacements for every app and then the app's own, whose files win.
     for where in ('all', app):
         folder = os.path.join(HERE, 'apps', where, 'kotlin')

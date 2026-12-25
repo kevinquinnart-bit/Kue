@@ -4,7 +4,7 @@ import re
 name = 'KueHealth'
 parts = ['health', 'bluetooth', 'calendar', 'lockedzip']
 saved = ['Entry', 'Appointment', 'TestResult', 'Medicine', 'Kept', 'Period', 'DayNote', 'Women', 'Carer', 'PastDay', 'PastNight',
-         'PastFrom']
+         'PastFrom', 'Spot']
 skip = ['StepsProvider']
 plist = {
     'NSBluetoothAlwaysUsageDescription': 'To read your watch.',
@@ -21,6 +21,10 @@ everywhere = [
     ('Health Connect', 'Apple Health'),
 ]
 edits = {
+    'Past.kt': [
+        ('inside += c.getString(0) to name', 'inside += c.getString(0)!! to name'),
+        ('DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))', 'DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)!!)'),
+    ],
     'Health.kt': [
         (re.compile(r'(    fun openSettings\(context: Context\) \{\n).*?\n    \}\n', re.S), r'\1        if (!kue.base.Phone.open("x-apple-health://")) told = "Couldn\'t open Apple Health."\n    }\n'),
     ],

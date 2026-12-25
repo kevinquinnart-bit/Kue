@@ -2,7 +2,6 @@
 package java.lang
 
 import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.native.concurrent.ThreadLocal
 import kotlin.random.Random
@@ -111,9 +110,11 @@ class Runtime private constructor() {
 object Math {
     const val PI = kotlin.math.PI
 
-    fun round(x: Float): Int = floor(x + 0.5f).toInt()
+    fun round(x: Float): Int = kotlin.math.floor(x + 0.5f).toInt()
 
-    fun round(x: Double): Long = floor(x + 0.5).toLong()
+    fun round(x: Double): Long = kotlin.math.floor(x + 0.5).toLong()
+
+    fun rint(x: Double): Double = kotlin.math.round(x)
 
     fun max(a: Int, b: Int): Int = maxOf(a, b)
 
@@ -149,7 +150,7 @@ object Math {
 
     fun ceil(x: Double): Double = kotlin.math.ceil(x)
 
-    fun floor(x: Double): Double = floor(x)
+    fun floor(x: Double): Double = kotlin.math.floor(x)
 
     fun toRadians(x: Double): Double = x / 180.0 * PI
 

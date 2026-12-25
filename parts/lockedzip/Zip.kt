@@ -3,7 +3,6 @@ package net.lingala.zip4j
 
 import java.io.Closeable
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
@@ -13,9 +12,8 @@ import javax.crypto.Mac
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
+import net.lingala.zip4j.exception.ZipException
 import net.lingala.zip4j.model.FileHeader
-
-class ZipException(message: String) : IOException(message)
 
 /** A zip whose files may be locked with a password, by the older lock or the newer. */
 class ZipFile(file: File) : Closeable {
@@ -59,7 +57,8 @@ private class Summed(private val from: InputStream, private val sum: Long) : Inp
 
     override fun read(into: ByteArray, at: Int, count: Int): Int {
         val n = from.read(into, at, count)
-        if (n > 0) seen.update(into, at, n) else if (n < 0 && seen.value != sum) throw ZipException("Wrong Password")
+        if (n > 0) seen.update(into, at, n)
+        else if (n < 0 && seen.value != sum) throw ZipException("Wrong Password", ZipException.Type.WRONG_PASSWORD)
         return n
     }
 
@@ -77,7 +76,7 @@ private class Older(private val from: InputStream, password: CharArray, of: ZipE
         var last = 0
         repeat(12) { last = read() }
         val right = if (of.flags and 8 != 0) of.stamp shr 8 else (of.crc shr 24).toInt()
-        if (last != right and 0xFF) throw ZipException("Wrong Password")
+        if (last != right and 0xFF) throw ZipException("Wrong Password", ZipException.Type.WRONG_PASSWORD)
     }
 
     private fun mix(sum: Int, with: Int): Int = (sum ushr 8) xor TABLE[(sum xor with) and 0xFF]
@@ -138,7 +137,8 @@ private class Newer(private val from: InputStream, password: CharArray, strength
             SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")
                 .generateSecret(PBEKeySpec(password, salt, 1000, (length * 2 + 2) * 8))
                 .encoded
-        if (check[0] != keys[length * 2] || check[1] != keys[length * 2 + 1]) throw ZipException("Wrong Password")
+        if (check[0] != keys[length * 2] || check[1] != keys[length * 2 + 1])
+            throw ZipException("Wrong Password", ZipException.Type.WRONG_PASSWORD)
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keys.copyOf(length), "AES"))
         seal.init(SecretKeySpec(keys.copyOfRange(length, length * 2), "HmacSHA1"))
         left = size - salt.size - 2 - 10
@@ -180,7 +180,8 @@ private class Newer(private val from: InputStream, password: CharArray, strength
                 checked = true
                 val said = full(10)
                 val sum = seal.doFinal()
-                if (said.indices.any { said[it] != sum[it] }) throw ZipException("damaged")
+                if (said.indices.any { said[it] != sum[it] })
+                    throw ZipException("damaged", ZipException.Type.CHECKSUM_MISMATCH)
             }
             return -1
         }
