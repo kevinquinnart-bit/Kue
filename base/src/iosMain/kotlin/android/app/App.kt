@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.Parcelable
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.Window
 import androidx.activity.result.ActivityResult
 import java.lang.Runnable
@@ -99,8 +100,6 @@ open class Activity : Context() {
     open fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {}
 
     open fun dispatchKeyEvent(event: KeyEvent): Boolean = false
-
-    protected open fun onUserLeaveHint() {}
 
     val application: Application
         get() = Phone.app
