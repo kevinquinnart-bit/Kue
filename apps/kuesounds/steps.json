@@ -1,8 +1,22 @@
 [
   {"shot": "1-start"},
-  {"explore": 10},
-  {"tap": "Settings", "maybe": true},
-  {"shot": "2-settings"},
-  {"swipe": "up"},
-  {"shot": "3-settings-more"}
+  {"tap": "Add your sounds"},
+  {"wait": 5},
+  {"shot": "2-add-your-sounds"},
+  {"back": true},
+  {"wait": 2},
+  {"tap": "Start listening", "maybe": true},
+  {"wait": 3},
+  {"shot": "3-home"},
+  {"tap": "Radio"},
+  {"wait": 8},
+  {"shot": "4-radio"},
+  {"tap": "Podcasts"},
+  {"wait": 5},
+  {"shot": "5-podcasts"},
+  {"tap": "Relax"},
+  {"wait": 6},
+  {"shot": "6-relax"},
+  {"home": true},
+  {"shot": "7-back"}
 ]

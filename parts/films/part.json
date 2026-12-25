@@ -9,7 +9,7 @@
   "fetched": {
     "MobileVLCKit": {
       "from": "https://download.videolan.org/pub/cocoapods/prod/MobileVLCKit-3.7.0-591b8996-f9020c4d.tar.xz",
-      "sha256": ""
+      "sha256": "fc510b8ab5b3adf2b415c4b42ab0f8035f6c14688036dfdb77985826f3b8ba6b"
     }
   }
 }
