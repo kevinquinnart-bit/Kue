@@ -30,7 +30,7 @@ Went through its pages. Builds for a real iPhone.
 
 Stopped part way through its pages. Builds for a real iPhone.
 
-<img src="kuevault/1-hub.png" width="24%" alt="KueVault"> <img src="kuevault/5-search.png" width="24%" alt="KueVault"> <img src="kuevault/6-connect.png" width="24%" alt="KueVault"> <img src="kuevault/8-settings.png" width="24%" alt="KueVault">
+<img src="kuevault/1-hub.png" width="24%" alt="KueVault"> <img src="kuevault/5-search.png" width="24%" alt="KueVault">
 
 ## [KueHome](kuehome)
 

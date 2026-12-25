@@ -1,4 +1,5 @@
 Test Case '-[Checks.Checks testPages]' started.
 /Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:182: error: -[Checks.Checks testPages] : failed - step 6: no "Add a thing" on the page
-Test Case '-[Checks.Checks testPages]' failed (199.056 seconds).
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:47: error: -[Checks.Checks testPages] : Failed to resolve query: Lost connection to the application (pid 14077). (Underlying Error: Couldn’t communicate with a helper application. Try your operation again. If that fails, quit and relaunch the application and try again. The connection to service created from an endpoint was invalidated: Failed to check-in, peer may have been unloaded: mach_error=10000003.)
+Test Case '-[Checks.Checks testPages]' failed (238.801 seconds).
 ** TEST EXECUTE FAILED **
