@@ -1,0 +1,35 @@
+  KueVault
+* KueVault
+  KueVault
+* Settings
+  Nothing connected yet
+  Choose a section to give it a place
+* Photos, Pick a place
+  Photos
+  Pick a place
+* Music, Pick a place
+  Music
+  Pick a place
+* Films, Pick a place
+  Films
+  Pick a place
+* Documents, Pick a place
+  Documents
+  Pick a place
+* My things, Pick a place
+  My things
+  Pick a place
+* Backups, Pick a place
+  Backups
+  Pick a place
+* Mail, Pick a place
+  Mail
+  Pick a place
+* Hub
+  Hub
+* My things
+  My things
+* Search
+  Search
+* Places
+  Places
