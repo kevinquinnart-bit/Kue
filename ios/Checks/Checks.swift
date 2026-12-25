@@ -58,10 +58,13 @@ final class Checks: XCTestCase {
         guard let every = all.allElementsBoundByIndex.last(where: { there($0) }) else { return }
         keep("health-asks")
         every.tap()
-        sleep(1)
-        let yes = app.navigationBars.buttons["Allow"]
-        if yes.exists { yes.tap() } else { app.buttons.matching(identifier: "Allow").allElementsBoundByIndex.last?.tap() }
-        sleep(3)
+        sleep(2)
+        // The lowest of that name: the page's own "Allow" is behind it.
+        let yes = page().filter { $0.elementType == .button && $0.label == "Allow" }.max { $0.frame.midY < $1.frame.midY }
+        if let f = yes?.frame {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
+        }
+        sleep(4)
     }
 
     /// Whether it can be tapped. One with no place on the page is never asked: that alone would fail the check.
