@@ -1,7 +1,7 @@
 // v2026.12.25
 package android.content.pm
 
-class ActivityInfo {
+class ActivityInfo(val packageName: String = "") {
     companion object {
         const val SCREEN_ORIENTATION_UNSPECIFIED = -1
         const val SCREEN_ORIENTATION_LANDSCAPE = 0

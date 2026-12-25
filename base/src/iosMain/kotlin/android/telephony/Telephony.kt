@@ -14,4 +14,10 @@ class TelephonyManager {
 
     val simOperatorName: String
         get() = ""
+
+    /** An iPhone shows its signal at the top of its screen and tells no app of it. */
+    val signalStrength: SignalStrength?
+        get() = null
 }
+
+class SignalStrength internal constructor(val level: Int)

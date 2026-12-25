@@ -17,6 +17,8 @@ class TimeRangeFilter private constructor(private val from: Any, private val to:
     internal fun locals(): Pair<LocalDateTime, LocalDateTime> = local(from) to local(to)
 
     companion object {
+        fun after(from: Instant): TimeRangeFilter = TimeRangeFilter(from, Instant.now())
+
         fun between(from: Instant, to: Instant): TimeRangeFilter = TimeRangeFilter(from, to)
 
         fun between(from: LocalDateTime, to: LocalDateTime): TimeRangeFilter = TimeRangeFilter(from, to)

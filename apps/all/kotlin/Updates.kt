@@ -17,6 +17,10 @@ object Updates {
 
     fun installIfReady(context: Context) {}
 
+    fun mayInstall(context: Context): Boolean = true
+
+    fun openInstallPermission(context: Context): Boolean = true
+
     fun mayReopen(context: Context): Boolean = true
 
     fun openReopenPermission(context: Context): Boolean = true

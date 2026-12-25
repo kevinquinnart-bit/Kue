@@ -9,6 +9,7 @@ import androidx.health.connect.client.aggregate.AggregationResultGroupedByDurati
 import androidx.health.connect.client.aggregate.AggregationResultGroupedByPeriod
 import androidx.health.connect.client.records.Kept
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
@@ -16,6 +17,7 @@ import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.response.ReadRecordsResponse
 import java.io.IOException
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.coroutines.resume
@@ -49,6 +51,22 @@ class HealthConnectClient private constructor() {
         return sums(asked.metrics, from, to)
     }
 
+    /** The time asleep in [nights], without the times awake in between. */
+    private fun slept(nights: List<SleepSessionRecord>): Duration {
+        var ms = 0L
+        for (n in nights) {
+            val asleep =
+                n.stages.filter {
+                    it.stage != SleepSessionRecord.STAGE_TYPE_AWAKE &&
+                        it.stage != SleepSessionRecord.STAGE_TYPE_OUT_OF_BED
+                }
+            ms +=
+                if (n.stages.isEmpty()) n.endTime.toEpochMilli() - n.startTime.toEpochMilli()
+                else asleep.sumOf { it.endTime.toEpochMilli() - it.startTime.toEpochMilli() }
+        }
+        return Duration.ofMillis(ms)
+    }
+
     private suspend fun sums(
         of: Set<AggregateMetric<*>>,
         from: Long,
@@ -57,6 +75,12 @@ class HealthConnectClient private constructor() {
         val got = HashMap<String, Any>()
         val origins = HashSet<DataOrigin>()
         for (m in of) {
+            if (m.name == SleepSessionRecord.SLEPT) {
+                val nights = Kept.read(SleepSessionRecord::class, from, to, false, 0)
+                if (nights.isNotEmpty()) got[m.name] = slept(nights)
+                nights.forEach { origins += it.metadata.dataOrigin }
+                continue
+            }
             val s = HealthDoor.sums(HealthDoor.quantity(m.kind), from, to, m.how) ?: continue
             m.take(s)?.let { got[m.name] = it }
             s.sources.orEmpty().filterIsInstance<platform.HealthKit.HKSource>().forEach {

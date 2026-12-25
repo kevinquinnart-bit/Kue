@@ -59,6 +59,8 @@ open class Application : Context() {
 
 /** The app's one page of the phone. */
 open class Activity : Context() {
+    fun hasWindowFocus(): Boolean = true
+
     var intent: Intent = Intent(Intent.ACTION_MAIN)
 
     fun setIntent(to: Intent) {
@@ -223,6 +225,9 @@ internal constructor(
     internal val intent: Intent,
     internal val context: Context,
 ) : Parcelable {
+    val creatorPackage: String
+        get() = context.packageName
+
     internal enum class Kind {
         ACTIVITY,
         BROADCAST,

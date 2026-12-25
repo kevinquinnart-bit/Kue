@@ -193,6 +193,9 @@ open class Intent() : Parcelable {
         const val ACTION_DATE_CHANGED = "android.intent.action.DATE_CHANGED"
         const val ACTION_TIMEZONE_CHANGED = "android.intent.action.TIMEZONE_CHANGED"
         const val ACTION_BATTERY_CHANGED = "android.intent.action.BATTERY_CHANGED"
+        const val ACTION_POWER_USAGE_SUMMARY = "android.intent.action.POWER_USAGE_SUMMARY"
+        const val ACTION_SET_WALLPAPER = "android.intent.action.SET_WALLPAPER"
+        const val ACTION_VOICE_COMMAND = "android.intent.action.VOICE_COMMAND"
         const val ACTION_TIME_TICK = "android.intent.action.TIME_TICK"
         const val CATEGORY_DEFAULT = "android.intent.category.DEFAULT"
         const val CATEGORY_LAUNCHER = "android.intent.category.LAUNCHER"
@@ -200,6 +203,16 @@ open class Intent() : Parcelable {
         const val CATEGORY_BROWSABLE = "android.intent.category.BROWSABLE"
         const val CATEGORY_OPENABLE = "android.intent.category.OPENABLE"
         const val CATEGORY_LEANBACK_LAUNCHER = "android.intent.category.LEANBACK_LAUNCHER"
+        const val CATEGORY_APP_BROWSER = "android.intent.category.APP_BROWSER"
+        const val CATEGORY_APP_CALCULATOR = "android.intent.category.APP_CALCULATOR"
+        const val CATEGORY_APP_CALENDAR = "android.intent.category.APP_CALENDAR"
+        const val CATEGORY_APP_CONTACTS = "android.intent.category.APP_CONTACTS"
+        const val CATEGORY_APP_EMAIL = "android.intent.category.APP_EMAIL"
+        const val CATEGORY_APP_GALLERY = "android.intent.category.APP_GALLERY"
+        const val CATEGORY_APP_MAPS = "android.intent.category.APP_MAPS"
+        const val CATEGORY_APP_MARKET = "android.intent.category.APP_MARKET"
+        const val CATEGORY_APP_MESSAGING = "android.intent.category.APP_MESSAGING"
+        const val CATEGORY_APP_MUSIC = "android.intent.category.APP_MUSIC"
         const val EXTRA_TEXT = "android.intent.extra.TEXT"
         const val EXTRA_HTML_TEXT = "android.intent.extra.HTML_TEXT"
         const val EXTRA_SUBJECT = "android.intent.extra.SUBJECT"
@@ -226,6 +239,8 @@ open class Intent() : Parcelable {
         const val FLAG_GRANT_PERSISTABLE_URI_PERMISSION = 64
         const val FLAG_GRANT_PREFIX_URI_PERMISSION = 128
         const val FLAG_RECEIVER_FOREGROUND = 0x10000000
+
+        fun makeMainSelectorActivity(action: String, category: String): Intent = Intent(action).addCategory(category)
 
         fun createChooser(of: Intent, title: CharSequence?): Intent = Intent(ACTION_CHOOSER).putExtra(EXTRA_INTENT, of)
     }

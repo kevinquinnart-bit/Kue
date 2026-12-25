@@ -115,6 +115,10 @@ edits = {
         ('                when (Phone.background) {\n', '                Wall.Behind()\n                when (Phone.background) {\n'),
     ],
     'SettingsPage.kt': [
+        ('        var accessOn by rememberSaveable { mutableStateOf(KueAccess.enabled(context)) }\n', ''),
+        ('            accessOn = KueAccess.enabled(context)\n', ''),
+        ('PrivacyCentre(dotsAllowed, accessOn)', 'PrivacyCentre()'),
+        ('PrivacyCentre(dotsAllowed: Boolean, accessOn: Boolean)', 'PrivacyCentre()'),
         gone('if (!Nav.isHome) Button("Make KuePhone your home screen"', 'KueSettings.Go("Phone settings"', 'KueSettings.Go("SIM card"',
              'KueSettings.Toggle("Turn with the phone"', 'KueSettings.Go("Add a widget"',
              'KueSettings.Toggle("Look up apps it can\'t place"', 'KueSettings.Go("Screensaver"', 'KueSettings.Go("Choose a wallpaper"',
@@ -129,7 +133,7 @@ edits = {
         (re.compile(r'                    "Update notice: " \+\n                        \(if \(allowed\) "on" else "off"\) \+\n.*?\n(?=                    open == "notices")', re.S),
          '                    if (allowed) "Notices: on" else "Notices: off",\n'),
         ('KueSettings.Toggle("Update notice"', 'KueSettings.Toggle("Notices"'),
-        ('(if (Nav.isHome) "Your home screen" else "Not your home screen yet") +\n                        " · " +\n                        ', ''),
+        ('(if (Nav.isHome) "Your home screen" else "Not your home screen yet") +\n                        " · " +\n                        (Store.grid?.cols ?: Phone.columns) +', '(Store.grid?.cols ?: Phone.columns).toString() +'),
         (re.compile(r'            KueSettings\.Place\("(?:app|look|notices)", "[^"]*", (?:null|"[^"]*"), "(?:Make KuePhone your home screen|Screensaver|SIM card|Widgets|Lock the screen|Icon pack|Dot style|Notification dots|Update notice)"\),\n'), ''),
         ('KuePhone needs no sign-in. Your home screen stays on this phone.', 'KuePhone needs no sign-in. Your page stays on this phone.'),
         ('Hold an empty place on the home screen for widgets, wallpaper, pages and settings.', 'Hold an empty place for pages, rows and sizes, and settings.'),
@@ -148,6 +152,23 @@ edits = {
     ],
     'Panels.kt': [
         ('CAMERA, SETTINGS, PLAYING, BATTERY)', 'CAMERA, SETTINGS, BATTERY)'),
+    ],
+    'Calls.kt': [
+        # The other apps that ring leave nothing in an iPhone's contacts to ring by.
+        instead('ways', '    fun ways(context: Context, person: Long? = null): List<Way> = emptyList()'),
+        instead('ring', '    fun ring(context: Context, w: Way) {}'),
+        instead('apps', '    fun apps(): List<AppEntry> = emptyList()'),
+    ],
+    'AppPanels.kt': [
+        ('c.getString(c.getColumnIndexOrThrow("id"))', 'c.getString(c.getColumnIndexOrThrow("id")).orEmpty()'),
+        ('c.getString(c.getColumnIndexOrThrow("name"))', 'c.getString(c.getColumnIndexOrThrow("name")).orEmpty()'),
+    ],
+    'PhoneSigns.kt': [
+        (re.compile(r'        val bt = runCatching \{.*?\n(?=        return Signals)', re.S), '        val bt = false\n'),
+        ('import android.bluetooth.BluetoothManager\n', ''),
+    ],
+    'PanelStyles.kt': [
+        ('override fun onReceive(c: Context?, i: Intent?)', 'override fun onReceive(c: Context, i: Intent)'),
     ],
     'Setup.kt': [
         ('listOf("hello", "home", "look", "allow", "done")', 'listOf("hello", "look", "allow", "done")'),

@@ -13,6 +13,8 @@ import kue.parts.PhotoShelf
 
 /** The phone's photos and videos by the names Android's list of them goes by. */
 object MediaStore {
+    const val INTENT_ACTION_STILL_IMAGE_CAMERA = "android.media.action.STILL_IMAGE_CAMERA"
+    const val ACTION_IMAGE_CAPTURE = "android.media.action.IMAGE_CAPTURE"
     const val VOLUME_EXTERNAL_PRIMARY = "external_primary"
     const val VOLUME_EXTERNAL = "external"
     const val QUERY_ARG_MATCH_TRASHED = "android:query-arg-match-trashed"

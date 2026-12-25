@@ -19,6 +19,8 @@ open class View(open val context: Context) {
     val rootView: View
         get() = this
 
+    fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {}
+
     var isFocusable = false
     var isFocusableInTouchMode = false
 

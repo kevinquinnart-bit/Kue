@@ -10,10 +10,12 @@ import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Percentage
 import androidx.health.connect.client.units.Pressure
 import androidx.health.connect.client.units.Volume
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.math.roundToLong
 import kue.parts.HealthDoor
+import platform.HealthKit.HKQuantityTypeIdentifierActiveEnergyBurned
 import platform.HealthKit.HKQuantityTypeIdentifierDistanceWalkingRunning
 import platform.HealthKit.HKQuantityTypeIdentifierHeartRate
 import platform.HealthKit.HKQuantityTypeIdentifierRestingHeartRate
@@ -71,7 +73,18 @@ class ActiveCaloriesBurnedRecord(
     val endZoneOffset: ZoneOffset?,
     val energy: Energy,
     override val metadata: Metadata,
-) : Record
+) : Record {
+    companion object {
+        val ACTIVE_CALORIES_TOTAL =
+            AggregateMetric(
+                "active",
+                HKQuantityTypeIdentifierActiveEnergyBurned,
+                HKStatisticsOptionCumulativeSum,
+            ) { s ->
+                s.sumQuantity()?.doubleValueForUnit(HKUnit.unitFromString("kcal"))?.let { Energy.kilocalories(it) }
+            }
+    }
+}
 
 class TotalCaloriesBurnedRecord(
     val startTime: Instant,
@@ -175,6 +188,10 @@ class SleepSessionRecord(
         const val STAGE_TYPE_LIGHT = 4
         const val STAGE_TYPE_DEEP = 5
         const val STAGE_TYPE_REM = 6
+
+        /** Added up from the nights themselves, as the iPhone keeps no sum of them. */
+        internal const val SLEPT = "slept"
+        val SLEEP_DURATION_TOTAL = AggregateMetric<Duration>(SLEPT, null, HKStatisticsOptionCumulativeSum) { null }
     }
 }
 

@@ -195,7 +195,9 @@ object Doors {
 
     fun listen(receiver: BroadcastReceiver?, filter: IntentFilter): Intent? {
         if (receiver != null) listening += receiver to filter
-        return null
+        if (Intent.ACTION_BATTERY_CHANGED !in filter.actions) return null
+        if (receiver != null) Battery.watch()
+        return Battery.now()
     }
 
     fun hush(receiver: BroadcastReceiver) {

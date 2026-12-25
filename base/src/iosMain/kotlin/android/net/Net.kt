@@ -236,6 +236,9 @@ class NetworkRequest {
 class NetworkCapabilities internal constructor(private val kinds: Set<Int>, internal val metered: Boolean) {
     fun hasTransport(kind: Int): Boolean = kind in kinds
 
+    val signalStrength: Int
+        get() = Int.MIN_VALUE
+
     fun hasCapability(which: Int): Boolean = which != NET_CAPABILITY_NOT_METERED || !metered
 
     companion object {

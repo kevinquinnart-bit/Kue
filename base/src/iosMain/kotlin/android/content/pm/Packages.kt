@@ -43,7 +43,10 @@ class ServiceInfo {
     }
 }
 
-class ResolveInfo
+/** The app that answers a question put to every app, of which an iPhone tells nothing. */
+class ResolveInfo {
+    val activityInfo = ActivityInfo()
+}
 
 /** The other apps on the phone, as far as an iPhone says: whether one that has an address of its own is there. */
 object PackageManager {

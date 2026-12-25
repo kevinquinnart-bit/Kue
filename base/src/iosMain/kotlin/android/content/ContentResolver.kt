@@ -1,6 +1,7 @@
 // v2026.12.25
 package android.content
 
+import android.accounts.Account
 import android.database.ContentObserver
 import android.database.Cursor
 import android.database.MatrixCursor
@@ -128,6 +129,16 @@ open class ContentResolver {
         val shelves = ArrayList<(Uri, Array<String>?, Array<String>?) -> Cursor?>()
 
         const val SCHEME_CONTENT = "content"
+        const val SYNC_EXTRAS_MANUAL = "force"
+        const val SYNC_EXTRAS_EXPEDITED = "expedited"
+
+        /** The iPhone fetches its accounts by itself. */
+        fun requestSync(of: Account, what: String, how: Bundle) {}
+
+        fun getMasterSyncAutomatically(): Boolean = true
+
+        fun getSyncAutomatically(of: Account, what: String): Boolean = true
+
         const val SCHEME_FILE = "file"
         const val QUERY_ARG_SQL_SELECTION = "android:query-arg-sql-selection"
         const val QUERY_ARG_SQL_SELECTION_ARGS = "android:query-arg-sql-selection-args"

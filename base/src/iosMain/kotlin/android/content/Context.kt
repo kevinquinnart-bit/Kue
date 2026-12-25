@@ -409,6 +409,8 @@ object ContentUris {
     fun withAppendedId(uri: Uri, id: Long): Uri = Uri.withAppendedPath(uri, id.toString())
 
     fun parseId(uri: Uri): Long = uri.lastPathSegment?.toLongOrNull() ?: -1
+
+    fun appendId(to: Uri.Builder, id: Long): Uri.Builder = to.appendPath(id.toString())
 }
 
 class IntentSender(

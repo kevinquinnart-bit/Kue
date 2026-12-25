@@ -17,6 +17,9 @@ interface Cursor : Closeable {
 
     fun value(column: Int): Any?
 
+    val extras: Bundle?
+        get() = null
+
     fun moveToPosition(to: Int): Boolean {
         position = to.coerceIn(-1, count)
         return position in 0 until count

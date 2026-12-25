@@ -477,10 +477,18 @@ class BatteryManager internal constructor() {
         return (UIDevice.currentDevice.batteryLevel * 100).toInt()
     }
 
+    /** An iPhone doesn't say how long is left. */
+    fun computeChargeTimeRemaining(): Long = -1
+
     companion object {
         const val BATTERY_PROPERTY_CAPACITY = 4
         const val EXTRA_LEVEL = "level"
         const val EXTRA_SCALE = "scale"
+        const val EXTRA_STATUS = "status"
+        const val BATTERY_STATUS_UNKNOWN = 1
+        const val BATTERY_STATUS_CHARGING = 2
+        const val BATTERY_STATUS_DISCHARGING = 3
+        const val BATTERY_STATUS_FULL = 5
     }
 }
 
