@@ -59,11 +59,8 @@ final class Checks: XCTestCase {
         keep("health-asks")
         every.tap()
         sleep(2)
-        // The lowest of that name: the page's own "Allow" is behind it.
-        let yes = page().filter { $0.elementType == .button && $0.label == "Allow" }.max { $0.frame.midY < $1.frame.midY }
-        if let f = yes?.frame {
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
-        }
+        // Health's page is not the app's own, so its button is pressed by where it stands.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.855)).tap()
         sleep(4)
     }
 
