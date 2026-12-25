@@ -1,0 +1,8 @@
+{
+  "plist": {
+    "NSPhotoLibraryUsageDescription": "To show your photos and videos.",
+    "NSPhotoLibraryAddUsageDescription": "To put photos and videos on your phone.",
+    "PHPhotoLibraryPreventAutomaticLimitedAccessAlert": true
+  },
+  "frameworks": ["Photos", "PhotosUI", "QuickLook"]
+}

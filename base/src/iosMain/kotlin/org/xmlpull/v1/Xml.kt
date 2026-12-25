@@ -53,17 +53,17 @@ class XmlPullParser {
 
     private fun look(): Int = take().also { held = it }
 
-    val name: String?
-        get() = if (eventType == START_TAG) tag?.name else if (eventType == END_TAG) shut else null
+    val name: String
+        get() = (if (eventType == START_TAG) tag?.name else if (eventType == END_TAG) shut else null).orEmpty()
 
     val namespace: String
         get() = ""
 
     val prefix: String?
-        get() = name?.substringBefore(':', "")?.ifEmpty { null }
+        get() = name.substringBefore(':', "").ifEmpty { null }
 
-    val text: String?
-        get() = if (eventType == TEXT) said else null
+    val text: String
+        get() = if (eventType == TEXT) said.orEmpty() else ""
 
     val isWhitespace: Boolean
         get() = said.isNullOrBlank()

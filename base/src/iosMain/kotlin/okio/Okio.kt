@@ -2,11 +2,13 @@
 package okio
 
 import java.io.BufferedReader
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
+import java.io.SequenceInputStream
 
 /** Where a request's body is written to. */
 interface BufferedSink {
@@ -53,6 +55,8 @@ class Buffer : BufferedSink {
     fun readByteArray(): ByteArray = held.toByteArray().also { held.reset() }
 
     fun readUtf8(): String = readByteArray().decodeToString()
+
+    fun clone(): Buffer = Buffer().write(held.toByteArray())
 }
 
 open class Source internal constructor(internal val stream: InputStream) : Closeable {
@@ -60,17 +64,41 @@ open class Source internal constructor(internal val stream: InputStream) : Close
 }
 
 class BufferedSource internal constructor(from: InputStream) : Source(from) {
-    private val lines by lazy { BufferedReader(InputStreamReader(from)) }
+    /** What has been read ahead and not yet taken. */
+    private var ahead = ByteArray(0)
+    private val lines by lazy { BufferedReader(InputStreamReader(inputStream())) }
 
-    fun readUtf8(): String = stream.readAllBytes().decodeToString()
+    /** Reads ahead until [count] bytes are waiting; false when there are fewer. */
+    fun request(count: Long): Boolean {
+        val room = ByteArray(64 * 1024)
+        val out = ByteArrayOutputStream().apply { write(ahead) }
+        while (out.size() < count) {
+            val n = stream.read(room, 0, room.size)
+            if (n < 0) break
+            out.write(room, 0, n)
+        }
+        ahead = out.toByteArray()
+        return ahead.size >= count
+    }
 
-    fun readByteArray(): ByteArray = stream.readAllBytes()
+    /** What has been read ahead, as a copy to look through. */
+    val buffer: Buffer
+        get() = Buffer().write(ahead)
+
+    private fun taken(): ByteArray = ahead.also { ahead = ByteArray(0) }
+
+    fun readUtf8(): String = readByteArray().decodeToString()
+
+    fun readByteArray(): ByteArray = taken() + stream.readAllBytes()
 
     fun readUtf8Line(): String? = lines.readLine()
 
-    fun exhausted(): Boolean = stream.available() == 0
+    fun exhausted(): Boolean = ahead.isEmpty() && !request(1)
 
-    fun inputStream(): InputStream = stream
+    fun inputStream(): InputStream {
+        val first = taken()
+        return if (first.isEmpty()) stream else SequenceInputStream(ByteArrayInputStream(first), stream)
+    }
 }
 
 fun InputStream.source(): Source = Source(this)

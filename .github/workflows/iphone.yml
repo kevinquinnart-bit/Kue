@@ -70,9 +70,7 @@ jobs:
           xcodebuild -version
           gh release download -R yonaskolb/XcodeGen -p xcodegen.zip -D "$RUNNER_TEMP" && unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP" &&
             echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH" || brew install xcodegen
-          # An Intel Mac's simulated iPhone needs the last Compose that was made for it.
           if [ "$(uname -m)" = x86_64 ]; then
-            echo "OLDER=-Px64=true -Pcompose=1.10.3 -Pmaterial3=1.10.0-alpha05 -Plifecycle=2.10.0" >> "$GITHUB_ENV"
             echo "KIND=IosX64" >> "$GITHUB_ENV"
           else
             echo "KIND=IosSimulatorArm64" >> "$GITHUB_ENV"
@@ -88,7 +86,8 @@ jobs:
       - name: Build the code
         run: |
           set -o pipefail
-          ./gradlew ":entry:linkDebugFramework$KIND" "-Papp=$APP" $OLDER --console=plain 2>&1 | tee code.log | grep -vE "^(> Task|w:|Download)" | tail -150
+          ./gradlew ":entry:linkDebugFramework$KIND" "-Papp=$APP" --console=plain > code.log 2>&1 && tail -5 code.log || {
+            grep -vE "^[[:space:]]+at |^w: " code.log | grep -E "^e: |rror|xception|went wrong|FAILED" -A4 | head -160; exit 1; }
 
       - name: Build the app for the simulator
         run: |

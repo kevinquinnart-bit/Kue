@@ -48,6 +48,8 @@ fun String(bytes: ByteArray, charset: Charset = Charsets.UTF_8): String = charse
 fun String(bytes: ByteArray, at: Int, count: Int, charset: Charset = Charsets.UTF_8): String =
     charset.decode(bytes.copyOfRange(at, at + count))
 
+fun charset(name: String): Charset = Charset.forName(name)
+
 fun String(letters: CharArray): String = letters.concatToString()
 
 fun String(letters: CharArray, at: Int, count: Int): String = letters.concatToString(at, at + count)

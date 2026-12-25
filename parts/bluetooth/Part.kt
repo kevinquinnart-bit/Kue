@@ -9,8 +9,6 @@ import android.content.Context
 import java.util.UUID
 import kotlin.concurrent.Volatile
 import kotlinx.cinterop.ObjCSignatureOverride
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.usePinned
 import kue.base.Doors
 import kue.base.Permissions
 import kue.base.Phone
@@ -27,22 +25,11 @@ import platform.CoreBluetooth.CBManagerStatePoweredOn
 import platform.CoreBluetooth.CBManagerStateUnknown
 import platform.CoreBluetooth.CBPeripheral
 import platform.CoreBluetooth.CBUUID
-import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSNumber
 import platform.Foundation.NSThread
-import platform.Foundation.create
 import platform.darwin.NSObject
 import platform.darwin.dispatch_queue_create
-import platform.posix.memcpy
-
-internal fun NSData.bytes(): ByteArray =
-    ByteArray(length.toInt()).also { out ->
-        if (out.isNotEmpty()) out.usePinned { memcpy(it.addressOf(0), bytes, length) }
-    }
-
-internal fun ByteArray.data(): NSData =
-    if (isEmpty()) NSData() else usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }
 
 /** A part's own name in full: the iPhone shortens the well-known ones to four letters. */
 internal fun CBUUID.whole(): UUID {

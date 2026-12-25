@@ -57,7 +57,7 @@ object PhoneCalendar {
             val made = EKCalendar.calendarForEntityType(EKEntityType.EKEntityTypeEvent, store)
             made.title = NAME
             made.source = place
-            made.CGColor = UIColor(0.0, 0.675, 0.757, 1.0).CGColor
+            made.CGColor = UIColor(red = 0.0, green = 0.675, blue = 0.757, alpha = 1.0).CGColor
             if (!store.saveCalendar(made, true, null)) continue
             prefs(context).edit().putString("id", made.calendarIdentifier).remove("copies").apply()
             return made

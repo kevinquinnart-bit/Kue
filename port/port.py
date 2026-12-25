@@ -189,10 +189,15 @@ def ported(text, app, said, name):
             line = 'import ' + to + ('' if to.endswith('*') else m.group(2) or '')
         lines.append(line)
     text = '\n'.join(lines)
+    return reaching(text, app + '/' + name)
+
+
+def reaching(text, name):
+    """Android's code reaches some things without asking for them by name; here they are asked for."""
     more = ['java.lang.*', 'kotlin.concurrent.Volatile', 'kotlinx.coroutines.IO', 'kue.base.*']
     head = re.search(r'(?m)^package .*$', text)
     if not head:
-        sys.exit(f'{app}/{name}: no package')
+        sys.exit(f'{name}: no package')
     return text[:head.end()] + '\n\n' + '\n'.join('import ' + i for i in more) + text[head.end():]
 
 
@@ -209,7 +214,7 @@ def main():
     root = os.path.join(main_, 'java', 'art', 'kquinn', app)
     for folder, _, names in os.walk(root):
         for n in names:
-            if n.endswith('.kt') and n not in SHARED_SKIP | set(said['skip']):
+            if n.endswith('.kt') and n not in SHARED_SKIP | {k + '.kt' for k in said['skip']}:
                 files[os.path.relpath(os.path.join(folder, n), root)] = open(os.path.join(folder, n), encoding='utf-8').read()
     unknown = set(said['edits']) - set(files)
     if unknown:
@@ -221,7 +226,7 @@ def main():
         if os.path.isdir(folder):
             for n in sorted(os.listdir(folder)):
                 t = open(os.path.join(folder, n), encoding='utf-8').read()
-                files[n] = t.replace('art.kquinn.kueapp', pkg).replace('KueApp_', said['name'])
+                files[n] = reaching(t.replace('art.kquinn.kueapp', pkg), n)
     for p in said['parts']:
         folder = os.path.join(HERE, 'parts', p)
         for n in sorted(n for n in os.listdir(folder) if n.endswith('.kt')):

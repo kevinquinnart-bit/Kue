@@ -10,11 +10,9 @@ plugins {
 val made = rootProject.layout.projectDirectory.dir("made/" + property("app"))
 
 kotlin {
-    if (property("x64") == "true") iosX64()
-    else {
-        iosArm64()
-        iosSimulatorArm64()
-    }
+    iosArm64()
+    iosSimulatorArm64()
+    iosX64()
     compilerOptions { suppressWarnings = true }
     sourceSets {
         all {

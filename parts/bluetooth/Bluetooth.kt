@@ -6,9 +6,9 @@ import android.content.Context
 import java.util.UUID
 import kotlinx.cinterop.ObjCSignatureOverride
 import kue.base.synchronized
+import kue.base.toBytes
+import kue.base.toNSData
 import kue.parts.BluetoothDoor
-import kue.parts.bytes
-import kue.parts.data
 import kue.parts.whole
 import platform.CoreBluetooth.CBCharacteristic
 import platform.CoreBluetooth.CBCharacteristicWriteWithResponse
@@ -244,7 +244,7 @@ class BluetoothGatt internal constructor(val device: BluetoothDevice, internal v
                 error: NSError?,
             ) {
                 val c = mine(didUpdateValueForCharacteristic)
-                val bytes = didUpdateValueForCharacteristic.value?.bytes() ?: ByteArray(0)
+                val bytes = didUpdateValueForCharacteristic.value?.toBytes() ?: ByteArray(0)
                 c.value = bytes
                 val asked = synchronized(reading) { reading.remove(c.uuid) }
                 if (asked) heard.onCharacteristicRead(this@BluetoothGatt, c, bytes, status(error))
@@ -304,11 +304,11 @@ class BluetoothGatt internal constructor(val device: BluetoothDevice, internal v
     fun writeCharacteristic(c: BluetoothGattCharacteristic, value: ByteArray, how: Int): Int {
         if (!up) return FAILED
         if (how != BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
-            self.writeValue(value.data(), c.self, CBCharacteristicWriteWithResponse)
+            self.writeValue(value.toNSData(), c.self, CBCharacteristicWriteWithResponse)
             return GATT_SUCCESS
         }
         if (!self.canSendWriteWithoutResponse) return BUSY
-        self.writeValue(value.data(), c.self, CBCharacteristicWriteWithoutResponse)
+        self.writeValue(value.toNSData(), c.self, CBCharacteristicWriteWithoutResponse)
         heard.onCharacteristicWrite(this, c, GATT_SUCCESS)
         return GATT_SUCCESS
     }

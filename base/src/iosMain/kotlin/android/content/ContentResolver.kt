@@ -3,17 +3,22 @@ package android.content
 
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.util.Size
 import android.webkit.MimeTypeMap
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kue.base.Picked
@@ -30,6 +35,24 @@ open class ContentResolver {
             file(uri),
             if ("w" in mode) ParcelFileDescriptor.MODE_READ_WRITE else ParcelFileDescriptor.MODE_READ_ONLY,
         )
+
+    /** A small picture of the file, at least as big as [side] where the picture is. */
+    open fun loadThumbnail(uri: Uri, side: Size, stop: CancellationSignal?): Bitmap {
+        val f = file(uri)
+        val seen = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, seen)
+        if (seen.outWidth <= 0)
+            return MediaMetadataRetriever().use {
+                it.setDataSource(f.path)
+                it.getFrameAtTime() ?: throw IOException("no picture")
+            }
+        val how = BitmapFactory.Options()
+        while (
+            seen.outWidth / (how.inSampleSize * 2) >= side.width &&
+                seen.outHeight / (how.inSampleSize * 2) >= side.height
+        ) how.inSampleSize *= 2
+        return BitmapFactory.decodeFile(f.path, how) ?: throw IOException("no picture")
+    }
 
     private fun file(uri: Uri): File = Picked.file(uri) ?: throw FileNotFoundException("No content provider: $uri")
 
