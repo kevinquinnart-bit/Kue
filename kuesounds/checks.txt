@@ -1,6 +1,7 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:165: error: -[Checks.Checks testPages] : failed - step 9: no "Radio" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:165: error: -[Checks.Checks testPages] : failed - step 12: no "Podcasts" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:165: error: -[Checks.Checks testPages] : failed - step 15: no "Relax" on the page
-Test Case '-[Checks.Checks testPages]' failed (292.283 seconds).
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:181: error: -[Checks.Checks testPages] : failed - step 9: no "Radio" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:181: error: -[Checks.Checks testPages] : failed - step 12: no "Podcasts" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:181: error: -[Checks.Checks testPages] : failed - step 15: no "Relax" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:106: error: -[Checks.Checks testPages] : Failed to get screenshot: Timed out while requesting screenshot.
+Test Case '-[Checks.Checks testPages]' failed (236.211 seconds).
 ** TEST EXECUTE FAILED **

@@ -1,12 +1,9 @@
-  KueSounds'
-  KueSounds'
-  KueSounds'
-  Listen'
-  Experience'
-  Discover'
-* Start listening'
-  Start listening'
-* Add your sounds'
-  Add your sounds'
-  KueSounds'
-  KueSounds'
+  KueSounds
+  KueSounds
+  Listen
+  Experience
+  Discover
+* Start listening
+  Start listening
+* Add your sounds
+  Add your sounds
