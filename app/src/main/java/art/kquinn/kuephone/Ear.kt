@@ -9,6 +9,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -19,9 +20,12 @@ import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
+import android.service.quicksettings.TileService
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -110,17 +114,24 @@ object Ear {
 
     private val lock = Any()
 
-    /** Has it running, starting it if it has to: empty when it is, else why not. Never on the main thread. */
-    fun ensure(c: Context): String {
+    /**
+     * Has it running, starting it if it has to: empty when it is, else why not. [byHand]: the person asked for it, so
+     * Android may ask them something. Never on the main thread.
+     */
+    fun ensure(c: Context, byHand: Boolean = false): String {
         if (!can) return "Needs Android 12 or newer"
         synchronized(lock) {
+            lookedAt = SystemClock.elapsedRealtime()
             val v = running(c)
-            if (v == CallEar.VERSION) return done(Now.READY, "")
+            if (v == CallEar.VERSION) {
+                if (paired(c)) lasting(c, null)
+                return done(Now.READY, "")
+            }
             if (!paired(c)) return done(Now.NOT_SET, "Not set up")
-            if (!onWifi(c)) return done(Now.WAITING, "Waiting for Wi-Fi")
+            if (wifi(c) == null) return done(Now.WAITING, "Waiting for Wi-Fi")
             now = Now.STARTING
             return try {
-                start(c)
+                start(c, byHand)
                 done(Now.READY, "")
             } catch (e: Adb.NotPaired) {
                 prefs(c).edit().putBoolean("paired", false).apply()
@@ -144,40 +155,154 @@ object Ear {
     private fun mayAsk(c: Context) =
         c.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
-    private fun wireless(c: Context): Boolean = Settings.Global.getInt(c.contentResolver, "adb_wifi_enabled", 0) == 1
+    private const val WIRELESS = "adb_wifi_enabled"
+
+    /** Whether one of the phone's debugging switches is on; null where it can't be told: Android 17 says off to all. */
+    private fun switch(c: Context, name: String): Boolean? =
+        if (Settings.Global.getInt(c.contentResolver, name, 0) == 1) true
+        else if (Build.VERSION.SDK_INT < 37) false else null
+
+    /** Whether Wireless debugging is on now; null when that can't be told. */
+    fun wireless(c: Context): Boolean? = switch(c, WIRELESS)
+
+    /** The same for Developer options. */
+    fun developer(c: Context): Boolean? = switch(c, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED)
 
     private fun wireless(c: Context, on: Boolean) =
-        runCatching { Settings.Global.putInt(c.contentResolver, "adb_wifi_enabled", if (on) 1 else 0) }
+        runCatching { Settings.Global.putInt(c.contentResolver, WIRELESS, if (on) 1 else 0) }
 
-    private fun start(c: Context) {
-        val was = wireless(c)
+    /** The Wi-Fi Android wouldn't have Wireless debugging on without asking about, so it isn't asked at every call. */
+    @Volatile private var refused: Network? = null
+
+    /** When the pairing was made, by the phone's own clock since it started. */
+    @Volatile private var pairedAt = -1L
+
+    /** Android writes a new pairing down a moment after it is made: asked sooner, it doesn't know it yet. */
+    private fun shell(c: Context, port: Int): Adb.Shell {
+        for (n in 1..12) {
+            try {
+                return Adb.Shell(port, key(c))
+            } catch (e: Adb.NotPaired) {
+                if (pairedAt < 0 || SystemClock.elapsedRealtime() - pairedAt > 30_000) throw e
+                Thread.sleep(800)
+            }
+        }
+        throw Adb.NotPaired()
+    }
+
+    private fun start(c: Context, byHand: Boolean) {
+        val was = wireless(c) ?: (Find.connect(c, 4_000) != null)
+        val net = wifi(c)
+        var asked = false
         if (!was) {
             if (!mayAsk(c)) throw Told("Switch on Wireless debugging")
+            if (!byHand && net == refused) throw Told(TRUST)
             wireless(c, true)
+            Thread.sleep(1_000)
+            // Android puts it straight back off on a Wi-Fi it hasn't been told to trust, and asks.
+            asked = wireless(c) == false
+            if (asked) note(c, "Android is asking about this Wi-Fi", "$TRUST. Recording calls needs it.")
         }
         val p = prefs(c)
         try {
-            val port = Find.connect(c, 20_000) ?: throw Told("Wireless debugging didn't answer")
-            Adb.Shell(port, key(c)).use { sh ->
+            val port = Find.connect(c, if (asked) 45_000 else 20_000)
+            refused = if (port == null && !was) net else null
+            if (port == null && !was && wireless(c) == false) asked = true
+            if (port == null) throw Told(if (asked) TRUST else "Wireless debugging didn't answer")
+            if (asked) c.getSystemService(NotificationManager::class.java).cancel(NOTE)
+            shell(c, port).use { sh ->
                 begin(c, sh)
                 if (!mayAsk(c)) {
                     // So it can switch Wireless debugging on for a moment by itself after the phone restarts.
                     val said = sh.run("pm grant ${c.packageName} android.permission.WRITE_SECURE_SETTINGS 2>&1")
                     if (said.isNotBlank()) Report.note("call listener, for restarts: " + said.trim().take(200))
                 }
+                lasting(c, sh)
+                if (switch(c, Settings.Global.ADB_ENABLED) == null)
+                    p.edit().putBoolean("usbOn", sh.run("settings get global adb_enabled").trim() == "1").apply()
             }
         } finally {
             if (!was && !p.getBoolean("leaveOn", false)) wireless(c, false)
         }
         if (was || p.getBoolean("leaveOn", false)) return
-        // On a few phones it goes when Wireless debugging does: there, that has to stay on.
+        // Android's shell ends with Wireless debugging unless USB debugging is on, and it with that: there, Wireless
+        // debugging has to stay on.
         Thread.sleep(2_500)
-        if (running(c) > 0) return
+        val outlives = running(c) > 0
+        if (!usb(c)) p.edit().putBoolean("outlives", outlives).apply()
+        if (outlives) return
         Report.note("call listener: ends with Wireless debugging, so that stays on")
         p.edit().putBoolean("leaveOn", true).apply()
         wireless(c, true)
         val port = Find.connect(c, 20_000) ?: throw Told("Wireless debugging didn't answer")
-        Adb.Shell(port, key(c)).use { begin(c, it) }
+        shell(c, port).use { begin(c, it) }
+    }
+
+    private const val TRUST = "Tick Always allow on this network, then Allow"
+
+    // Kept going
+
+    private const val LIMIT = "adb_allowed_connection_time"
+
+    /**
+     * Android forgets a paired device after seven days, used or not, so the pairing would have to be made every week.
+     * Its own switch for that is in Developer options (Disable adb authorisation timeout); this is the same, put back
+     * as it was by [forget].
+     */
+    private fun lasting(c: Context, sh: Adb.Shell?) {
+        val p = prefs(c)
+        if (p.contains("limit")) return
+        val was = Settings.Global.getString(c.contentResolver, LIMIT)
+        if (was != "0") {
+            if (mayAsk(c)) runCatching { Settings.Global.putLong(c.contentResolver, LIMIT, 0L) }
+            else if (sh != null) sh.run("settings put global $LIMIT 0")
+            if (Settings.Global.getString(c.contentResolver, LIMIT) != "0") {
+                if (sh != null) Report.note("call listener: the pairing keeps Android's seven days")
+                return
+            }
+        }
+        p.edit().putString("limit", was.orEmpty()).apply()
+    }
+
+    private fun usb(c: Context): Boolean =
+        switch(c, Settings.Global.ADB_ENABLED) ?: prefs(c).getBoolean("usbOn", false)
+
+    /**
+     * Whether it goes on when Wireless debugging goes off, as that does by itself away from this Wi-Fi: it does while
+     * USB debugging is on as well.
+     */
+    fun stays(c: Context): Boolean = usb(c) || prefs(c).getBoolean("outlives", false)
+
+    /** USB debugging on, so it goes on away from Wi-Fi. False where KuePhone isn't let: the person does it then. */
+    fun stay(c: Context): Boolean {
+        if (!mayAsk(c)) return false
+        val p = prefs(c)
+        if (runCatching { Settings.Global.putInt(c.contentResolver, Settings.Global.ADB_ENABLED, 1) }.isFailure)
+            return false
+        val left = p.getBoolean("leaveOn", false)
+        p.edit().putBoolean("usb", true).putBoolean("usbOn", true).putBoolean("leaveOn", false).apply()
+        thread {
+            // Android's shell can start afresh for it.
+            Thread.sleep(3_000)
+            if (left) wireless(c, false)
+            Thread.sleep(2_000)
+            ensure(c, true)
+        }
+        return true
+    }
+
+    private var lookedAt = 0L
+
+    /**
+     * KuePhone is in front again. Android's page with the digits closes when it is left, so any typed now would be
+     * wrong; and what hears the calls is looked at now and then, and started again when it has ended.
+     */
+    fun back(context: Context) {
+        val c = context.applicationContext
+        if (at == At.CODE) hunt(c)
+        if (now != Now.READY || SystemClock.elapsedRealtime() - lookedAt < 600_000) return
+        lookedAt = SystemClock.elapsedRealtime()
+        thread { if (CallTape.wanted(c) && running(c) == 0) ensure(c) }
     }
 
     /** Starts the listener over the shell [sh], let go of so it stays when that closes. */
@@ -217,10 +342,10 @@ object Ear {
 
     // By itself
 
-    private fun onWifi(c: Context): Boolean {
+    private fun wifi(c: Context): Network? {
         val cm = c.getSystemService(ConnectivityManager::class.java)
         @Suppress("DEPRECATION")
-        return cm.allNetworks.any { n ->
+        return cm.allNetworks.firstOrNull { n ->
             cm.getNetworkCapabilities(n)?.let {
                 it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
                     !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
@@ -255,7 +380,15 @@ object Ear {
                 )
         }
             .onFailure { Report.note("call listener, Wi-Fi: " + it.message) }
-        thread { ensure(c) }
+        thread { if (ensure(c).isEmpty()) sayOut(c) }
+    }
+
+    /** Once: that it stops away from this Wi-Fi unless one more thing is on. */
+    private fun sayOut(c: Context): Boolean {
+        if (stays(c) || prefs(c).getBoolean("out", false)) return false
+        prefs(c).edit().putBoolean("out", true).apply()
+        note(c, "One more tap", "So calls record when you are out as well", to = CallTape.settings(c))
+        return true
     }
 
     /** Looks at how it stands, for the settings. */
@@ -274,18 +407,34 @@ object Ear {
                 it.way.read()
             }
         }
-        prefs(c).edit().clear().apply()
+        val p = prefs(c)
+        // What was switched on for it goes back to how it was.
+        if (mayAsk(c))
+            runCatching {
+                val limit = p.getString("limit", null)
+                if (limit != null && limit != "0")
+                    Settings.Global.putString(c.contentResolver, LIMIT, limit.ifEmpty { null })
+                if (p.getBoolean("leaveOn", false)) wireless(c, false)
+                if (p.getBoolean("usb", false))
+                    Settings.Global.putInt(c.contentResolver, Settings.Global.ADB_ENABLED, 0)
+            }
+        p.edit().clear().apply()
         done(Now.NOT_SET, "")
     }
 
     // Finding Wireless debugging on this phone
+
+    /** The tests' own phone, in place of looking for one. */
+    internal var instead: (() -> Int?)? = null
 
     private object Find {
         const val PAIR = "_adb-tls-pairing._tcp"
         const val CONNECT = "_adb-tls-connect._tcp"
 
         /** The port it is at, looked for up to [wait]. */
-        fun connect(c: Context, wait: Long): Int? {
+        fun connect(c: Context, wait: Long): Int? = instead?.invoke() ?: look(c, wait)
+
+        private fun look(c: Context, wait: Long): Int? {
             fun known(): Int? =
                 runCatching {
                     ProcessBuilder("getprop", "service.adb.tls.port").start().inputStream.readBytes().decodeToString()
@@ -311,8 +460,14 @@ object Ear {
     }
 
     /** The ports of this phone's own [kind] of service, as they are found; other phones on the Wi-Fi are left out. */
-    private class Search(c: Context, kind: String, val found: (Int) -> Unit = {}) : Closeable {
+    private class Search(
+        c: Context,
+        kind: String,
+        val lost: (Int) -> Unit = {},
+        val found: (Int) -> Unit = {},
+    ) : Closeable {
         val ports: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+        private val names = ConcurrentHashMap<String, Int>()
         private val nsd = c.getSystemService(NsdManager::class.java)
         private val left = ArrayDeque<NsdServiceInfo>()
         private var asking = false
@@ -324,7 +479,11 @@ object Ear {
                     next()
                 }
 
-                override fun onServiceLost(s: NsdServiceInfo) = Unit
+                override fun onServiceLost(s: NsdServiceInfo) {
+                    val port = names.remove(s.serviceName) ?: return
+                    ports -= port
+                    lost(port)
+                }
 
                 override fun onDiscoveryStarted(t: String) = Unit
 
@@ -366,7 +525,10 @@ object Ear {
                                 }
                             }
                                 .getOrDefault(false)
-                            if (mine && ports.add(s.port)) found(s.port)
+                            if (mine) {
+                                s.serviceName?.let { names[it] = s.port }
+                                if (ports.add(s.port)) found(s.port)
+                            }
                             over()
                         }
 
@@ -386,35 +548,121 @@ object Ear {
 
     private const val NOTE = 7004
     private const val CODE = "code"
+    private const val AT = ":settings:fragment_args_key"
 
-    /** Whether KuePhone is looking for Android's pairing page. */
-    var pairing by mutableStateOf(false)
+    /**
+     * Android's own Wireless debugging page, by the way its Quick settings tile goes there when it is held. Null where
+     * the phone's settings have no such tile.
+     */
+    internal fun tilePage(c: Context): Intent? = runCatching {
+        val pm = c.packageManager
+        val pkg =
+            pm.resolveActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS), 0)!!.activityInfo.packageName
+        val tile =
+            pm.getPackageInfo(pkg, PackageManager.GET_SERVICES or PackageManager.MATCH_DISABLED_COMPONENTS)
+                .services
+                .orEmpty()
+                .first { "WirelessDebugging" in it.name }
+        Intent(TileService.ACTION_QS_TILE_PREFERENCES)
+            .setPackage(pkg)
+            .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(pkg, tile.name))
+            .takeIf { pm.resolveActivity(it, PackageManager.MATCH_DEFAULT_ONLY) != null }
+    }
+        .getOrNull()
+
+    /** Developer options, with its line [at] picked out where the phone does that. */
+    internal fun optionsPage(at: String): Intent =
+        Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+            .putExtra(AT, at)
+            .putExtra(":settings:show_fragment_args", Bundle().apply { putString(AT, at) })
+
+    /** Opened from its start each time, not as it was left. */
+    private fun Intent.fresh() = addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+    private const val LINE = "toggle_adb_wireless"
+
+    /** Opens Android's Wireless debugging page, or Developer options where there is no way straight to it. */
+    fun openPage(c: Context): Boolean {
+        val tile = tilePage(c)
+        if (tile != null && runCatching { c.startActivity(tile.fresh()) }.isSuccess) {
+            Report.note("pairing: Wireless debugging opened")
+            return true
+        }
+        Report.note("pairing: Developer options opened" + if (tile == null) ", no way straight there" else "")
+        return runCatching { c.startActivity(optionsPage(LINE).fresh()) }.isSuccess
+    }
+
+    /** How far the pairing has got. */
+    enum class At {
+        NOWHERE,
+        /** Android's page with the digits isn't open yet. */
+        LOOKING,
+        /** It is, and they can be typed. */
+        CODE,
+        /** They have been. */
+        WORKING,
+    }
+
+    var at by mutableStateOf(At.NOWHERE)
         private set
 
     @SuppressLint("StaticFieldLeak") private var search: Search? = null
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
     /**
-     * Looks for Android's pairing page for ten minutes. Its digits are typed in KuePhone's notification, since the page
-     * closes itself when another app is opened.
+     * Looks for Android's page with the digits for ten minutes. They are typed in KuePhone's notification, since that
+     * page closes itself when another app is opened: so nothing about the notification opens KuePhone until it is done.
      */
-    fun listenForPairing(context: Context) {
+    fun hunt(context: Context, title: String = "Waiting for the 6 digits", loud: Boolean = false) {
         val c = context.applicationContext
         search?.close()
-        pairing = true
-        note(c, "Set up call recording", "Now tap Pair device with pairing code", 0)
+        at = At.LOOKING
+        val page =
+            PendingIntent.getActivity(
+                c,
+                NOTE,
+                (tilePage(c) ?: optionsPage(LINE)).fresh(),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        note(c, title, "In Wireless debugging, tap Pair device with pairing code", to = page, quiet = !loud)
         search =
-            Search(c, Find.PAIR) { port ->
-                note(c, "Type the 6 digits here", "They are on the screen now, under Wi-Fi pairing code", port)
+            Search(
+                c,
+                Find.PAIR,
+                lost = { port -> main.post { if (at == At.CODE && port == showing) hunt(c) } },
+            ) { port ->
+                main.post {
+                    if (at == At.LOOKING || at == At.CODE) {
+                        Report.note("pairing: the page with the digits is open")
+                        ask(c, port)
+                    }
+                }
             }
         main.removeCallbacksAndMessages(null)
         main.postDelayed({ stopPairing(c, clear = true) }, 600_000)
     }
 
-    fun stopPairing(c: Context, clear: Boolean) {
+    /** Where the page now open takes its digits, and when they were last asked for. */
+    private var showing = 0
+    private var askedAt = 0L
+
+    /** Asks for the digits, for whichever page of them is at [port]. */
+    internal fun ask(c: Context, port: Int, title: String = "Type the 6 digits here") {
+        showing = port
+        askedAt = SystemClock.elapsedRealtime()
+        at = At.CODE
+        note(c, title, "Leave the page with the code open", port = port)
+    }
+
+    /** Shown again after a tap beside the button; not over and over, on a phone that does that tap by itself. */
+    internal fun again(c: Context, port: Int) {
+        if (SystemClock.elapsedRealtime() - askedAt > 1_000) ask(c, port)
+    }
+
+    private fun stopPairing(c: Context, clear: Boolean) {
         search?.close()
         search = null
-        pairing = false
+        at = At.NOWHERE
         main.removeCallbacksAndMessages(null)
         if (clear) c.getSystemService(NotificationManager::class.java).cancel(NOTE)
     }
@@ -424,77 +672,87 @@ object Ear {
         val c = context.applicationContext
         val code = text.filter { it.isDigit() }
         if (code.length != 6) {
-            note(c, "It needs all 6 digits", "They are on the screen, under Wi-Fi pairing code", port)
+            ask(c, port, "It needs all 6 digits")
             return
         }
-        note(c, "Setting up…", "", 0)
+        at = At.WORKING
+        note(c, "Setting up…", "", quiet = true)
         thread {
-            val k = key(c)
-            val wrong = runCatching { Adb.pair(port, code, k) }.exceptionOrNull()
+            val wrong = runCatching { Adb.pair(port, code, key(c)) }.exceptionOrNull()
             if (wrong != null) {
-                Report.note("pairing: $wrong")
-                note(
-                    c,
-                    "That didn't work",
-                    if (wrong is Adb.WrongCode) "Close the code, tap Pair device with pairing code again"
-                    else "Tap Pair device with pairing code again, for new digits",
-                    0,
-                )
-                // Its next page has a new port, which is looked for from the start.
-                main.post { listenAgain(c) }
+                Report.note("pairing: $wrong" + (wrong.cause?.let { ", $it" } ?: ""))
+                main.post { hunt(c, "Those digits didn't work. Try new ones", loud = true) }
                 return@thread
             }
             Report.note("paired with Wireless debugging")
+            pairedAt = SystemClock.elapsedRealtime()
             prefs(c).edit().putBoolean("paired", true).apply()
             CallTape.want(c, true)
-            val why = ensure(c)
+            val why = ensure(c, true)
             main.post {
                 stopPairing(c, clear = false)
                 follow(c)
             }
-            if (why.isEmpty()) note(c, "Call recording is on", "Your calls record by themselves from now on", 0)
-            else note(c, "Paired, but not started yet", why, 0)
+            val to = CallTape.settings(c)
+            when {
+                why.isNotEmpty() -> note(c, "Paired, but not started yet", why, to = to)
+                sayOut(c) -> {}
+                else -> note(c, "Call recording is on", "Your calls record by themselves from now on", to = to)
+            }
         }
     }
 
-    private fun listenAgain(c: Context) {
-        search?.close()
-        search =
-            Search(c, Find.PAIR) { port ->
-                note(c, "Type the new 6 digits here", "They are on the screen now, under Wi-Fi pairing code", port)
-            }
-    }
-
-    /** The notification; with [port], it has the place to type. */
+    /**
+     * The notification. A tap on it goes [to] somewhere, if anywhere. With [port], it is for typing the digits: it
+     * stays in sight until that is done, and a tap on the rest of it only shows it again.
+     */
     @SuppressLint("MissingPermission")
-    private fun note(c: Context, title: String, text: String, port: Int) {
+    private fun note(
+        c: Context,
+        title: String,
+        text: String,
+        port: Int = 0,
+        to: PendingIntent? = null,
+        quiet: Boolean = false,
+    ) {
         val nm = c.getSystemService(NotificationManager::class.java)
+        val channel = if (quiet) "callear_quiet" else "callear"
         nm.createNotificationChannel(
-            NotificationChannel("callear", "Setting up call recording", NotificationManager.IMPORTANCE_HIGH).apply {
-                setSound(null, null)
-            }
+            NotificationChannel(
+                    channel,
+                    if (quiet) "Setting up call recording, in the background" else "Setting up call recording",
+                    if (quiet) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_HIGH,
+                )
+                .apply { setSound(null, null) }
         )
         val b =
-            Notification.Builder(c, "callear")
+            Notification.Builder(c, channel)
                 .setSmallIcon(android.R.drawable.stat_sys_phone_call)
                 .setColor(0xFFFFD23F.toInt())
                 .setContentTitle(title)
                 .setContentText(text)
-                .setContentIntent(CallTape.settings(c))
-                .setAutoCancel(true)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setContentIntent(to)
+                .setAutoCancel(port == 0)
         if (port > 0) {
-            val reply =
+            fun act(what: String, how: Int) =
                 PendingIntent.getBroadcast(
                     c,
                     port,
-                    Intent(c, EarCode::class.java).putExtra("port", port),
-                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    Intent(c, EarCode::class.java).setAction(what).putExtra("port", port),
+                    how or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
-            b.addAction(
-                Notification.Action.Builder(null, "Type the 6 digits", reply)
-                    .addRemoteInput(RemoteInput.Builder(CODE).setLabel("6 digits").build())
-                    .build()
-            )
+            val again = act(EarCode.SHOW, PendingIntent.FLAG_IMMUTABLE)
+            val type = act(EarCode.TYPED, PendingIntent.FLAG_MUTABLE)
+            b.setContentIntent(again)
+                // What keeps it on the screen.
+                .setFullScreenIntent(again, true)
+                .setTimeoutAfter(300_000)
+                .addAction(
+                    Notification.Action.Builder(null, "Type the 6 digits", type)
+                        .addRemoteInput(RemoteInput.Builder(CODE).setLabel("6 digits").build())
+                        .build()
+                )
         }
         runCatching { nm.notify(NOTE, b.build()) }.onFailure { Report.note("pairing notice: " + it.message) }
     }
@@ -506,6 +764,12 @@ object Ear {
 class EarCode : BroadcastReceiver() {
     override fun onReceive(context: Context, i: Intent) {
         Boot.start(context)
-        Ear.typed(context, Ear.codeIn(i), i.getIntExtra("port", 0))
+        val port = i.getIntExtra("port", 0)
+        if (i.action == SHOW) Ear.again(context.applicationContext, port) else Ear.typed(context, Ear.codeIn(i), port)
+    }
+
+    companion object {
+        const val SHOW = "show"
+        const val TYPED = "typed"
     }
 }

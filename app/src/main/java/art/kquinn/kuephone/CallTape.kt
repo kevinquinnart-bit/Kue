@@ -405,70 +405,99 @@ object CallTape {
                         PackageManager.PERMISSION_GRANTED
             }
         val developer =
-            remember(Nav.resumes) {
-                android.provider.Settings.Global.getInt(
-                    c.contentResolver,
-                    android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
-                    0,
-                ) == 1
-            }
+            remember(Nav.resumes, changes) { Ear.developer(c) ?: prefs(c).getBoolean("developer", false) }
         val paired = remember(Ear.now, changes, Nav.resumes) { Ear.paired(c) }
-        fun open(what: String, at: String = "") =
-            runCatching {
-                c.startActivity(
-                    Intent(what).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(":settings:fragment_args_key", at)
-                )
-            }
-                .onFailure { Ui.say("That page wouldn't open: look in the phone's settings") }
+        val stays = remember(Ear.now, changes, Nav.resumes) { Ear.stays(c) }
+        val of = if (stays) 4 else 5
+        fun lost(opened: Boolean) {
+            if (!opened) Ui.say("That page wouldn't open: look in the phone's settings")
+        }
         when {
             !main -> {
-                Step(1, "Make KuePhone your calling app", "It can only record calls it shows.", "Do it") {
+                Step(1, of, "Make KuePhone your calling app", "It can only record calls it shows.", "Do it") {
                     Dialler.become(c)
                 }
             }
-            paired -> Ready()
+            paired && !stays && !remember(changes) { prefs(c).getBoolean("homeOnly", false) } -> {
+                Step(
+                    5,
+                    of,
+                    "Keep it on when you go out",
+                    "Away from this Wi-Fi, Android stops it unless USB debugging is on too.",
+                    "Switch it on",
+                ) {
+                    if (!Ear.stay(c)) lost(runCatching { c.startActivity(Ear.optionsPage("enable_adb")) }.isSuccess)
+                    changes++
+                }
+                Button("Not now") {
+                    prefs(c).edit().putBoolean("homeOnly", true).apply()
+                    changes++
+                }
+            }
+            paired -> Ready(stays)
             !notices -> {
-                Step(2, "Allow notifications", "You type a code in one, once.", "Allow") { Host.askNotices() }
+                Step(2, of, "Allow notifications", "You type a code in one, once.", "Allow") { Host.askNotices() }
             }
             !developer -> {
                 Step(
                     3,
+                    of,
                     "Switch on Developer options",
                     "In About phone, tap Build number 7 times. Then come back here.",
                     "Open About phone",
                 ) {
-                    open(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS)
+                    val about = Intent(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS)
+                    lost(runCatching { c.startActivity(about.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess)
                 }
+                // Where Android won't say whether they are.
+                if (remember(Nav.resumes) { Ear.developer(c) } == null)
+                    Button("They are on") {
+                        prefs(c).edit().putBoolean("developer", true).apply()
+                        changes++
+                    }
             }
+            Ear.at == Ear.At.WORKING -> Working("Setting up")
             else -> {
-                Step(
-                    4,
-                    "Pair with your phone",
-                    "1. Switch on Wireless debugging. Tick Always allow on this network, then tap its name.\n" +
-                        "2. Tap Pair device with pairing code.\n" +
-                        "3. Pull down your notifications and type the 6 digits in KuePhone's.",
-                    if (Ear.pairing) "Open it again" else "Start",
-                ) {
-                    Ear.listenForPairing(c)
-                    open(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, "toggle_adb_wireless")
-                }
-                KueSettings.Note("You need to be on Wi-Fi. This is done once.", look)
+                val waits = Ear.at != Ear.At.NOWHERE
+                val on = remember(Nav.resumes, Ear.at) { Ear.wireless(c) } == true
+                val steps =
+                    listOfNotNull(
+                        "Switch on Wireless debugging and tick Always allow on this network.".takeIf { !on },
+                        "Tap Pair device with pairing code.",
+                        "Type the 6 digits in the box KuePhone puts at the top of the screen.",
+                    )
                 if (Ear.trouble.isNotEmpty() && Ear.now == Ear.Now.NOT_SET && Ear.trouble != "Not set up")
                     KueSettings.Note(Ear.trouble, look)
+                Step(
+                    4,
+                    of,
+                    if (waits) "Waiting for the 6 digits" else "Pair with your phone",
+                    (if (on) "Wireless debugging is on. On its page:\n" else "On the page that opens:\n") +
+                        steps.withIndex().joinToString("\n") { (n, s) -> (n + 1).toString() + ". " + s },
+                    if (waits) "Open the page" else "Start",
+                ) {
+                    Ear.hunt(c)
+                    lost(Ear.openPage(c))
+                }
+                KueSettings.Note(
+                    "If a long list opens instead, scroll down to Wireless debugging and tap the words, not the " +
+                        "switch. You need to be on Wi-Fi. This is done once.",
+                    look,
+                )
             }
         }
     }
 
     @Composable
-    private fun Step(n: Int, what: String, how: String, button: String, onTap: () -> Unit) {
-        Words("Step $n of 4", 13, K.Soft)
+    private fun Step(n: Int, of: Int, what: String, how: String, button: String, onTap: () -> Unit) {
+        Words("Step $n of $of", 13, K.Soft)
         Words(what, 17, K.Ink, bold = true)
         KueSettings.Note(how, K.look)
         Button(button, main = true, onClick = onTap)
     }
 
     @Composable
-    private fun Ready() {
+    private fun Ready(stays: Boolean) {
         val c = LocalContext.current
         val look = K.look
         val p = remember(changes) { prefs(c) }
@@ -476,7 +505,7 @@ object CallTape {
             want(c, it)
             if (it) {
                 Ear.follow(c)
-                thread { Ear.ensure(c) }
+                thread { Ear.ensure(c, true) }
             }
         }
         KueSettings.Choices(
@@ -503,9 +532,14 @@ object CallTape {
             Ear.Now.STARTING -> KueSettings.Fact("Now", "Starting…", look)
             else ->
                 KueSettings.Go("Now", Ear.trouble.ifEmpty { "Not running" } + ". Try again", look) {
-                    thread { Ear.ensure(c) }
+                    thread { Ear.ensure(c, true) }
                 }
         }
+        if (!stays)
+            KueSettings.Go("When you are out", "Doesn't record", look) {
+                prefs(c).edit().putBoolean("homeOnly", false).apply()
+                changes++
+            }
         // For a phone where the first way that seems to work leaves the other person out.
         KueSettings.Choices(
             "Can't hear one side?",

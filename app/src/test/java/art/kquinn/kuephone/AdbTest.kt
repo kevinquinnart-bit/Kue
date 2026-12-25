@@ -2,12 +2,13 @@
 package art.kquinn.kuephone
 
 import java.io.DataInputStream
+import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Base64
-import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
@@ -22,19 +23,7 @@ import org.junit.Test
 
 /** KuePhone's end of Wireless debugging against another end made here from Android's own description of it. */
 class AdbTest {
-    @Before
-    fun onAComputer() {
-        Adb.tls = { k -> Adb.init(SSLContext.getInstance("TLSv1.3", Conscrypt.newProvider()), k) }
-        Adb.export = { s -> Conscrypt.exportKeyingMaterial(s, Adb.LABEL, null, 64) }
-    }
-
-    private fun accepted(s: java.net.Socket, key: Adb.Key): SSLSocket =
-        (Adb.tls(key).socketFactory.createSocket(s, "127.0.0.1", s.port, true) as SSLSocket).apply {
-            useClientMode = false
-            needClientAuth = true
-            enabledProtocols = arrayOf("TLSv1.3")
-            startHandshake()
-        }
+    @Before fun onAComputer() = FakePhone.onAComputer()
 
     @Test
     fun theKey() {
@@ -61,40 +50,9 @@ class AdbTest {
 
     /** One pairing with [code] at the phone's end and [typed] at KuePhone's: the key the phone was given. */
     private fun paired(code: String, typed: String): String? {
-        val got = AtomicReference<String?>()
-        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { door ->
-            val t = thread {
-                runCatching {
-                    door.accept().use { p ->
-                        val s = accepted(p, Adb.Key.made())
-                        val way = DataInputStream(s.inputStream)
-                        fun read(): ByteArray {
-                            way.readShort()
-                            return ByteArray(way.readInt()).also { way.readFully(it) }
-                        }
-
-                        fun send(kind: Byte, b: ByteArray) {
-                            s.outputStream.write(
-                                byteArrayOf(1, kind) + ByteBuffer.allocate(4).putInt(b.size).array() + b
-                            )
-                            s.outputStream.flush()
-                        }
-                        val me = Spake(false, code.toByteArray() + Adb.export(s))
-                        send(0, me.message)
-                        val box = Adb.Box(me.secret(read()))
-                        val info = box.open(read())
-                        got.set(String(info, 1, info.size - 1).trimEnd('\u0000'))
-                        send(1, box.shut(ByteArray(8192).also { it[0] = 1 }))
-                    }
-                }
-            }
-            try {
-                Adb.pair(door.localPort, typed, KEY)
-            } finally {
-                t.join(5_000)
-            }
-        }
-        return got.get()
+        var got: String? = null
+        FakePhone.pairing(code, { got = it }) { Adb.pair(it, typed, KEY) }
+        return got
     }
 
     @Test
@@ -105,48 +63,7 @@ class AdbTest {
         assertThrows(Adb.WrongCode::class.java) { paired("048213", "048214") }
     }
 
-    /** The phone's end of a shell: what it was asked to run comes back in two pieces, or it knows no such key. */
-    private fun phone(known: Boolean, use: (Int) -> Unit) {
-        fun put(o: java.io.OutputStream, what: String, a: Int, b: Int, d: ByteArray = ByteArray(0)) {
-            val w = ByteBuffer.wrap(what.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).getInt()
-            val h = ByteBuffer.allocate(24 + d.size).order(ByteOrder.LITTLE_ENDIAN)
-            h.putInt(w).putInt(a).putInt(b).putInt(d.size).putInt(0).putInt(w.inv()).put(d)
-            o.write(h.array())
-            o.flush()
-        }
-
-        fun get(i: DataInputStream): Triple<String, Int, ByteArray> {
-            val h = ByteArray(24).also { i.readFully(it) }
-            val b = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN)
-            return Triple(String(h, 0, 4), b.getInt(4), ByteArray(b.getInt(12)).also { i.readFully(it) })
-        }
-        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { door ->
-            thread {
-                runCatching {
-                    door.accept().use { p ->
-                        assertEquals("CNXN", get(DataInputStream(p.inputStream)).first)
-                        put(p.outputStream, "STLS", 0x01000000, 0)
-                        assertEquals("STLS", get(DataInputStream(p.inputStream)).first)
-                        val s = accepted(p, Adb.Key.made())
-                        if (!known) return@use
-                        val i = DataInputStream(s.inputStream)
-                        put(s.outputStream, "CNXN", 0x01000001, 4096, "device::".toByteArray())
-                        while (true) {
-                            val (_, id, d) = get(i)
-                            put(s.outputStream, "OKAY", 9, id)
-                            put(s.outputStream, "WRTE", 9, id, d.copyOf(3))
-                            assertEquals("OKAY", get(i).first)
-                            put(s.outputStream, "WRTE", 9, id, d.copyOfRange(3, d.size))
-                            assertEquals("OKAY", get(i).first)
-                            put(s.outputStream, "CLSE", 9, id)
-                            assertEquals("CLSE", get(i).first)
-                        }
-                    }
-                }
-            }
-            use(door.localPort)
-        }
-    }
+    private fun phone(known: Boolean, use: (Int) -> Unit) = FakePhone.shell({ known }, { it }, use)
 
     @Test
     fun runsWhatItIsAsked() = phone(known = true) { port ->
@@ -169,5 +86,109 @@ class AdbTest {
 
     private companion object {
         val KEY = Adb.Key.made()
+    }
+}
+
+/** The phone's end of Wireless debugging. */
+internal object FakePhone {
+    /** A computer's secure lines, in place of the phone's own. */
+    fun onAComputer() {
+        Adb.tls = { k -> Adb.init(SSLContext.getInstance("TLSv1.3", Conscrypt.newProvider()), k) }
+        Adb.export = { s -> Conscrypt.exportKeyingMaterial(s, Adb.LABEL, null, 64) }
+    }
+
+    private fun accepted(s: Socket, key: Adb.Key): SSLSocket =
+        (Adb.tls(key).socketFactory.createSocket(s, "127.0.0.1", s.port, true) as SSLSocket).apply {
+            useClientMode = false
+            needClientAuth = true
+            enabledProtocols = arrayOf("TLSv1.3")
+            startHandshake()
+        }
+
+    /** Its page with the digits [code] open while [use] runs, given where it is; [given] gets the key it is sent. */
+    fun pairing(code: String, given: (String) -> Unit, use: (Int) -> Unit) {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { door ->
+            val t = thread {
+                runCatching {
+                    door.accept().use { p ->
+                        val s = accepted(p, Adb.Key.made())
+                        val way = DataInputStream(s.inputStream)
+                        fun read(): ByteArray {
+                            way.readShort()
+                            return ByteArray(way.readInt()).also { way.readFully(it) }
+                        }
+
+                        fun send(kind: Byte, b: ByteArray) {
+                            s.outputStream.write(
+                                byteArrayOf(1, kind) + ByteBuffer.allocate(4).putInt(b.size).array() + b
+                            )
+                            s.outputStream.flush()
+                        }
+                        val me = Spake(false, code.toByteArray() + Adb.export(s))
+                        send(0, me.message)
+                        val box = Adb.Box(me.secret(read()))
+                        val info = box.open(read())
+                        given(String(info, 1, info.size - 1).trimEnd('\u0000'))
+                        send(1, box.shut(ByteArray(8192).also { it[0] = 1 }))
+                    }
+                }
+            }
+            try {
+                use(door.localPort)
+            } finally {
+                t.join(5_000)
+            }
+        }
+    }
+
+    /**
+     * Its shell, there while [use] runs: whoever comes is let in when [knows] says so then, and each thing asked of it
+     * is answered by [run], in two pieces.
+     */
+    fun shell(knows: () -> Boolean, run: (String) -> String, use: (Int) -> Unit) {
+        fun put(o: OutputStream, what: String, a: Int, b: Int, d: ByteArray = ByteArray(0)) {
+            val w = ByteBuffer.wrap(what.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).getInt()
+            val h = ByteBuffer.allocate(24 + d.size).order(ByteOrder.LITTLE_ENDIAN)
+            h.putInt(w).putInt(a).putInt(b).putInt(d.size).putInt(0).putInt(w.inv()).put(d)
+            o.write(h.array())
+            o.flush()
+        }
+
+        fun get(i: DataInputStream): Triple<String, Int, ByteArray> {
+            val h = ByteArray(24).also { i.readFully(it) }
+            val b = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN)
+            return Triple(String(h, 0, 4), b.getInt(4), ByteArray(b.getInt(12)).also { i.readFully(it) })
+        }
+
+        fun serve(p: Socket) {
+            assertEquals("CNXN", get(DataInputStream(p.inputStream)).first)
+            put(p.outputStream, "STLS", 0x01000000, 0)
+            assertEquals("STLS", get(DataInputStream(p.inputStream)).first)
+            val s = accepted(p, Adb.Key.made())
+            if (!knows()) return
+            val i = DataInputStream(s.inputStream)
+            put(s.outputStream, "CNXN", 0x01000001, 4096, "device::".toByteArray())
+            while (true) {
+                val (_, id, d) = get(i)
+                val said = run(d.decodeToString()).toByteArray()
+                val half = said.size / 2
+                put(s.outputStream, "OKAY", 9, id)
+                for (part in listOf(said.copyOf(half), said.copyOfRange(half, said.size))) {
+                    if (part.isEmpty()) continue
+                    put(s.outputStream, "WRTE", 9, id, part)
+                    assertEquals("OKAY", get(i).first)
+                }
+                put(s.outputStream, "CLSE", 9, id)
+                assertEquals("CLSE", get(i).first)
+            }
+        }
+        ServerSocket(0, 5, InetAddress.getLoopbackAddress()).use { door ->
+            thread {
+                runCatching {
+                    while (true) door.accept().let { p -> thread { runCatching { p.use { serve(it) } } } }
+                }
+            }
+            use(door.localPort)
+        }
     }
 }

@@ -549,6 +549,7 @@ class MainActivity : ComponentActivity() {
         Dialler.seen++
         Voice.back()
         Sos.back()
+        Ear.back(this)
         inFront = true
         greet()
         Clocks.look(this)
