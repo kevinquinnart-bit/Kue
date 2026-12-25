@@ -12,6 +12,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        openDoors()
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.work, using: .main) { task in
             var over = false
             let end = { (done: Bool) in

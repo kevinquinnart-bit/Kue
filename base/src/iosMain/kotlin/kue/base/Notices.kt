@@ -49,6 +49,9 @@ object Notices {
     var refused: Boolean = false
         private set
 
+    /** Names of planned notices that aren't shown while the app is open, as it does by itself what they ask for. */
+    val hushed = HashSet<String>()
+
     fun start() {
         allowed = prefs.getBoolean("allowed", false)
         centre.delegate = Taps
@@ -195,6 +198,8 @@ object Notices {
             willPresentNotification: UNNotification,
             withCompletionHandler: (UNNotificationPresentationOptions) -> Unit,
         ) {
+            val name = willPresentNotification.request.identifier
+            if (hushed.any { name.startsWith("plan.$it") }) return withCompletionHandler(0u)
             withCompletionHandler(
                 UNNotificationPresentationOptionBanner or
                     UNNotificationPresentationOptionList or

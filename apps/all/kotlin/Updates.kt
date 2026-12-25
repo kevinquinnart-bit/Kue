@@ -31,3 +31,15 @@ fun NotificationCompat.Builder.kueLook(context: Context): NotificationCompat.Bui
 
 /** One row of a panel: its kind, its words, a detail at the end, and what a tap does. */
 data class PanelRow(val kind: String, val text: String, val detail: String = "", val action: String = "")
+
+/** The word an intent from another Kue app carries when it asks for a page. */
+object KuePanelProvider {
+    const val OPEN = "art.kquinn.kue.OPEN"
+}
+
+/** Opening again after an update is Android's to do, so there is no leave to ask for it here. */
+object Reopen {
+    fun mayAsk(context: Context): Boolean = false
+
+    fun catchUp(context: Context) {}
+}

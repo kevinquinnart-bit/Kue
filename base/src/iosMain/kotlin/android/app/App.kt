@@ -57,6 +57,11 @@ open class Application : Context() {
 /** The app's one page of the phone. */
 open class Activity : Context() {
     var intent: Intent = Intent(Intent.ACTION_MAIN)
+
+    fun setIntent(to: Intent) {
+        intent = to
+    }
+
     val window: Window = Window()
     var title: CharSequence = ""
     var requestedOrientation: Int = -1

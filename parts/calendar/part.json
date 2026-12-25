@@ -1,0 +1,7 @@
+{
+  "plist": {
+    "NSCalendarsUsageDescription": "To show what is in your calendar and put things in it when you ask.",
+    "NSCalendarsFullAccessUsageDescription": "To show what is in your calendar and put things in it when you ask."
+  },
+  "frameworks": ["EventKit", "EventKitUI"]
+}

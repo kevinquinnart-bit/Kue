@@ -8,6 +8,7 @@ import java.io.FileOutputStream
 import java.lang.Class
 import java.lang.Runnable
 import java.lang.Thread
+import java.util.UUID
 import kue.base.Phone
 import kue.base.synchronized
 import platform.Foundation.NSProcessInfo
@@ -494,3 +495,11 @@ object Debug {
 class SystemProperties
 
 class RemoteException(message: String? = null) : Exception(message)
+
+class ParcelUuid(val uuid: UUID) {
+    override fun equals(other: Any?): Boolean = other is ParcelUuid && other.uuid == uuid
+
+    override fun hashCode(): Int = uuid.hashCode()
+
+    override fun toString(): String = uuid.toString()
+}

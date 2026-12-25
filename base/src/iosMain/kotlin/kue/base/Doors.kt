@@ -73,6 +73,7 @@ object Doors {
             "file",
             "content" -> look(at)
             "geo" -> maps(at)
+            "google.navigation" -> guide(at)
             "market" -> throw ActivityNotFoundException("no such shop here")
             "tel",
             "mailto",
@@ -100,6 +101,22 @@ object Doors {
         val where = at.schemeSpecificPart.substringBefore('?')
         val asked = at.toString().substringAfter("q=", "").substringBefore('&')
         go("https://maps.apple.com/?ll=$where" + if (asked.isEmpty()) "" else "&q=$asked")
+    }
+
+    /** Google Maps' spoken guidance, in its app when it is there. */
+    private fun guide(at: Uri) {
+        val said = at.toString()
+        val to = said.substringAfter("q=").substringBefore('&')
+        val how =
+            when (said.substringAfter("mode=", "d").take(1)) {
+                "w" -> "walking"
+                "b" -> "bicycling"
+                else -> "driving"
+            }
+        go(
+            if (Phone.canOpen("comgooglemaps://")) "comgooglemaps://?daddr=$to&directionsmode=$how"
+            else "https://www.google.com/maps/dir/?api=1&destination=$to&travelmode=$how&dir_action=navigate"
+        )
     }
 
     private var looking: Any? = null

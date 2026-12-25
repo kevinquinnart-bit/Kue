@@ -30,8 +30,11 @@ WORDS = [
     ("Android's own backup", "The iPhone's own backup"),
     ("by The iPhone's own backup", "by the iPhone's own backup"),
     ("in The iPhone's own backup", "in the iPhone's own backup"),
-    # Android's code doesn't say that a missing piece of JSON is nothing at all; here it has to be said.
-    (re.compile(r'(\["[^"]*"\]|\.get\("[^"]*"\))(\.(?:as(?:String|Int|Long|Double|Float|Boolean|Json\w+)|isJson\w+)\b)'), r'\1!!\2'),
+    ("so The iPhone's own backup", "so the iPhone's own backup"),
+    ("Fingerprint, face or your phone's PIN", "Face ID, Touch ID or your passcode"),
+    ("Lock with fingerprint, face or PIN", "Lock with Face ID, Touch ID or passcode"),
+    ("Your phone's own PIN always works too.", "Your passcode always works too."),
+    ("Set up a fingerprint, face or screen lock on the phone first", "Set a passcode on the iPhone first"),
 ]
 
 
@@ -39,7 +42,7 @@ def settings(app):
     """What apps/APP/app.py says about the app."""
     said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], parts=[], plist={}, colour='#0E1626',
                 activity='MainActivity', application=None, everywhere=[], keep=[], background=[], schemes=[], queries=[],
-                frameworks=[], libraries=[], entitlements={}, files=[])
+                frameworks=[], entitlements={}, files=[], swift=[], packages=[])
     path = os.path.join(HERE, 'apps', app, 'app.py')
     if os.path.exists(path):
         exec(compile(open(path, encoding='utf-8').read(), path, 'exec'), {}, said)
@@ -141,6 +144,25 @@ def saved(text, names):
     return text
 
 
+def pieces(text):
+    """Android's code doesn't say that a missing piece of JSON is nothing at all; here it has to be said."""
+    text = re.sub(r'(\["[^"]*"\]|\.get\((?:"[^"]*"|\w+)\))(\s*\.(?:as(?:String|Int|Long|Double|Float|Boolean|Json\w+)|isJson\w+)\b)', r'\1!!\2', text)
+    text = re.sub(r'(\((?:\w+\.get\("[^"]*"\)(?: \?: )?)+\))(\.as\w+)', r'\1!!\2', text)
+    got = r'\.getAsJson(?:Array|Object|Primitive)\((?:"[^"]*"|\w+)\)'
+    text = re.sub('(' + got + r')(?=\s*\.\w|\[)', r'\1!!', text)
+    text = re.sub(r'(\bfor \([^\n]*?\bin [^\n]*?' + got + r')(?=\) )', r'\1!!', text)
+    # One kept under a name is there for good unless the lines after it ask whether it is.
+    out, at = [], 0
+    for m in re.finditer(r'(?m)^( *)va[lr] (\w+) = [^\n]*?' + got + r'$', text):
+        name, end = m.group(2), re.compile(r'(?m)^ {0,' + str(max(len(m.group(1)) - 1, 0)) + r'}\S').search(text, m.end())
+        after = text[m.end():end.start() if end else len(text)]
+        if re.match(r'\s*\?', after) or re.search(r'\b' + name + r'(\?\.| [!=]= null| \?:|\.orEmpty)', after):
+            continue
+        out.append(text[at:m.end()] + '!!')
+        at = m.end()
+    return ''.join(out) + text[at:]
+
+
 def ported(text, app, said, name):
     for old, new in said['edits'].get(name, []) + said['everywhere'] + WORDS:
         if hasattr(old, 'sub'):
@@ -152,6 +174,8 @@ def ported(text, app, said, name):
             sys.exit(f'{app}/{name}: nothing to change for {old!r}')
     text = re.sub(r'@(?:file:)?Jvm\w+(?:\([^)]*\))?[ \t]*\n?', '', text)
     text = re.sub(r'@Throws\([^)]*\)\s*', '', text)
+    if 'com.google.gson' in text:
+        text = pieces(text)
     text = locked(text)
     text = typed(text)
     text = saved(text, said['saved'])
@@ -302,7 +326,6 @@ def project(app, said, out, kept):
         'CFBundleShortVersionString': '$(MARKETING_VERSION)',
         'CFBundleVersion': '$(CURRENT_PROJECT_VERSION)',
         'CFBundleURLTypes': [{'CFBundleURLName': 'art.kquinn.' + app, 'CFBundleURLSchemes': [app]}],
-        'LSApplicationQueriesSchemes': others + ['tel', 'sms', 'mailto', 'comgooglemaps'] + said['queries'],
         'CADisableMinimumFrameDurationOnPhone': True,
         'ITSAppUsesNonExemptEncryption': False,
         'UILaunchScreen': {'UIColorName': 'Page'},
@@ -321,18 +344,27 @@ def project(app, said, out, kept):
             plist[k] = plist.get(k, []) + v if isinstance(v, list) else v
         said['frameworks'] += more.get('frameworks', [])
         said['entitlements'] = {**more.get('entitlements', {}), **said['entitlements']}
-        said['packages'] = said.get('packages', []) + more.get('packages', [])
+        said['packages'] += more.get('packages', [])
+        said['files'] += ['../../parts/' + p + '/' + f for f in more.get('files', [])]
+        said['swift'] += more.get('swift', [])
+        said['queries'] += more.get('queries', [])
     plist.update(said['plist'])
+    plist['LSApplicationQueriesSchemes'] = others + ['tel', 'sms', 'mailto', 'comgooglemaps', 'itms-apps'] + said['queries']
+    # The Swift code's own ways in, called as the app opens.
+    open(os.path.join(out, 'Doors.swift'), 'w', encoding='utf-8').write(
+        'func openDoors() {\n' + ''.join('    ' + d + '()\n' for d in said['swift']) + '}\n')
     spec = {
         'name': said['name'],
         'options': {'bundleIdPrefix': 'art.kquinn', 'deploymentTarget': {'iOS': '16.0'}, 'createIntermediateGroups': True},
         'settings': {'base': {
             'SWIFT_VERSION': '5.0', 'MARKETING_VERSION': '1.0.0', 'CURRENT_PROJECT_VERSION': '1', 'TARGETED_DEVICE_FAMILY': '1,2',
             'ENABLE_USER_SCRIPT_SANDBOXING': 'NO', 'CODE_SIGN_STYLE': 'Automatic', 'DEVELOPMENT_TEAM': ''}},
+        **({'packages': {k['name']: {'url': k['url'], 'from': k['from']} for k in said['packages']}} if said['packages'] else {}),
         'targets': {
             said['name']: {
                 'type': 'application', 'platform': 'iOS',
-                'sources': [{'path': '../../ios/App'}, {'path': 'Assets.xcassets'}]
+                'dependencies': [{'package': k['name'], 'product': k['product']} for k in said['packages']],
+                'sources': [{'path': '../../ios/App'}, {'path': 'Assets.xcassets'}, {'path': 'Doors.swift'}]
                            + ([{'path': 'files/' + f, 'type': 'folder', 'buildPhase': 'resources'} for f in sorted(os.listdir(kept))] if os.path.isdir(kept) else [])
                            + [{'path': '../../apps/' + app + '/' + f} for f in said['files']],
                 'info': {'path': 'Info.plist', 'properties': plist},

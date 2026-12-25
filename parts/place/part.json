@@ -1,0 +1,4 @@
+{
+  "plist": {"NSLocationWhenInUseUsageDescription": "To find what is near you."},
+  "frameworks": ["CoreLocation"]
+}

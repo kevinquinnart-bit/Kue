@@ -61,12 +61,14 @@ object PackageManager {
 
     open class NameNotFoundException(name: String? = null) : Exception(name)
 
+    /** Other makers' apps by the name Android has for them, and the address each answers to on an iPhone. */
+    val known = HashMap<String, String>()
+
     /** A Kue app's own address: art.kquinn.kuecar answers to kuecar:// */
     fun getLaunchIntentForPackage(pkg: String): Intent? {
         if (pkg == Phone.id) return Intent(Intent.ACTION_MAIN).setPackage(pkg)
-        if (!pkg.startsWith("art.kquinn.")) return null
-        val door = Uri.parse(pkg.removePrefix("art.kquinn.") + "://")
-        return if (Phone.canOpen(door.toString())) Intent(Intent.ACTION_VIEW, door) else null
+        val door = known[pkg] ?: if (pkg.startsWith("art.kquinn.")) pkg.removePrefix("art.kquinn.") + "://" else null
+        return if (door != null && Phone.canOpen(door)) Intent(Intent.ACTION_VIEW, Uri.parse(door)) else null
     }
 
     fun getPackageInfo(pkg: String, flags: Int): PackageInfo =

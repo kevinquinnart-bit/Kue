@@ -1,0 +1,185 @@
+// v2026.12.25
+package android.location
+
+import android.content.Context
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.Looper
+import java.util.Locale
+import java.util.concurrent.Executor
+import java.util.function.Consumer
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlinx.cinterop.useContents
+import kue.base.Phone
+import kue.base.nowMillis
+import kue.parts.PlaceDoor
+import platform.CoreLocation.CLGeocoder
+import platform.CoreLocation.CLLocation
+import platform.CoreLocation.CLLocationManager
+import platform.CoreLocation.CLPlacemark
+import platform.Foundation.NSLocale
+import platform.Foundation.NSThread
+import platform.Foundation.timeIntervalSince1970
+import platform.darwin.DISPATCH_TIME_NOW
+import platform.darwin.NSEC_PER_SEC
+import platform.darwin.dispatch_semaphore_create
+import platform.darwin.dispatch_semaphore_signal
+import platform.darwin.dispatch_semaphore_wait
+import platform.darwin.dispatch_time
+
+class Location(val provider: String?) {
+    var latitude = 0.0
+    var longitude = 0.0
+    var time = 0L
+    var accuracy = 0f
+    var altitude = 0.0
+    var bearing = 0f
+    var speed = 0f
+
+    fun hasAccuracy(): Boolean = accuracy > 0f
+
+    fun distanceTo(to: Location): Float =
+        FloatArray(1).also { distanceBetween(latitude, longitude, to.latitude, to.longitude, it) }[0]
+
+    companion object {
+        /** Metres between two places, into the first of [into]. */
+        fun distanceBetween(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, into: FloatArray) {
+            val turn = PI / 180
+            val up = sin((toLat - fromLat) * turn / 2)
+            val across = sin((toLon - fromLon) * turn / 2)
+            val a = up * up + cos(fromLat * turn) * cos(toLat * turn) * across * across
+            into[0] = (2 * 6_371_000 * atan2(sqrt(a), sqrt(1 - a))).toFloat()
+        }
+
+        internal fun of(at: CLLocation, provider: String): Location =
+            Location(provider).apply {
+                at.coordinate.useContents {
+                    this@apply.latitude = latitude
+                    this@apply.longitude = longitude
+                }
+                time = (at.timestamp.timeIntervalSince1970 * 1000).toLong()
+                accuracy = at.horizontalAccuracy.toFloat()
+                altitude = at.altitude
+                bearing = at.course.toFloat()
+                speed = at.speed.toFloat()
+            }
+    }
+}
+
+fun interface LocationListener {
+    fun onLocationChanged(location: Location)
+
+    fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
+
+    fun onProviderEnabled(p: String) {}
+
+    fun onProviderDisabled(p: String) {}
+}
+
+class LocationManager {
+    fun getProviders(on: Boolean): List<String> = listOf(GPS_PROVIDER)
+
+    fun isProviderEnabled(which: String): Boolean = which == GPS_PROVIDER && CLLocationManager.locationServicesEnabled()
+
+    fun getLastKnownLocation(which: String): Location? = PlaceDoor.last()?.let { Location.of(it, which) }
+
+    fun getCurrentLocation(which: String, cancel: CancellationSignal?, on: Executor, done: Consumer<Location?>) {
+        val who = Any()
+        val from = nowMillis()
+        cancel?.setOnCancelListener { PlaceDoor.hush(who) }
+        PlaceDoor.listen(who) { at ->
+            // The first told may be an old one the iPhone had kept.
+            if (at.timestamp.timeIntervalSince1970 * 1000 < from - 30_000) return@listen
+            PlaceDoor.hush(who)
+            on.execute { done.accept(Location.of(at, which)) }
+        }
+    }
+
+    fun requestLocationUpdates(which: String, every: Long, metres: Float, heard: LocationListener, on: Looper? = null) =
+        PlaceDoor.listen(heard) { heard.onLocationChanged(Location.of(it, which)) }
+
+    fun requestSingleUpdate(which: String, heard: LocationListener, on: Looper?) =
+        PlaceDoor.listen(heard) {
+            PlaceDoor.hush(heard)
+            heard.onLocationChanged(Location.of(it, which))
+        }
+
+    fun removeUpdates(heard: LocationListener) = PlaceDoor.hush(heard)
+
+    companion object {
+        const val GPS_PROVIDER = "gps"
+        const val NETWORK_PROVIDER = "network"
+        const val PASSIVE_PROVIDER = "passive"
+        const val FUSED_PROVIDER = "fused"
+    }
+}
+
+/** A place's names. */
+class Address
+internal constructor(
+    val subLocality: String?,
+    val locality: String?,
+    val subAdminArea: String?,
+    val adminArea: String?,
+    val countryName: String?,
+    val postalCode: String?,
+    val thoroughfare: String?,
+    val subThoroughfare: String?,
+    val latitude: Double,
+    val longitude: Double,
+) {
+    fun getAddressLine(n: Int): String? {
+        val street = listOfNotNull(subThoroughfare, thoroughfare).joinToString(" ")
+        return listOf(street, locality ?: subLocality, postalCode, countryName)
+            .filter { !it.isNullOrBlank() }
+            .joinToString(", ")
+            .ifEmpty { null }
+    }
+}
+
+class Geocoder(context: Context, private val words: Locale = Locale.getDefault()) {
+    private fun ask(how: (CLGeocoder, (List<*>?) -> Unit) -> Unit): List<Address> {
+        // The answer comes on the page's own line of work, so it can't be waited for there.
+        if (NSThread.isMainThread) return emptyList()
+        val gate = dispatch_semaphore_create(0)
+        var got: List<*> = emptyList<Any>()
+        Phone.onMain {
+            how(CLGeocoder()) {
+                got = it.orEmpty()
+                dispatch_semaphore_signal(gate)
+            }
+        }
+        dispatch_semaphore_wait(gate, dispatch_time(DISPATCH_TIME_NOW, 10L * NSEC_PER_SEC.toLong()))
+        return got.filterIsInstance<CLPlacemark>().map { p ->
+            val at = p.location?.coordinate?.useContents { latitude to longitude }
+            Address(
+                p.subLocality,
+                p.locality,
+                p.subAdministrativeArea,
+                p.administrativeArea,
+                p.country,
+                p.postalCode,
+                p.thoroughfare,
+                p.subThoroughfare,
+                at?.first ?: 0.0,
+                at?.second ?: 0.0,
+            )
+        }
+    }
+
+    fun getFromLocation(lat: Double, lon: Double, most: Int): List<Address>? = ask { by, done ->
+        by.reverseGeocodeLocation(CLLocation(lat, lon), NSLocale(words.toLanguageTag())) { all, _ -> done(all) }
+    }
+
+    fun getFromLocationName(name: String, most: Int): List<Address>? = ask { by, done ->
+        by.geocodeAddressString(name) { all, _ -> done(all) }
+    }
+
+    companion object {
+        fun isPresent(): Boolean = true
+    }
+}

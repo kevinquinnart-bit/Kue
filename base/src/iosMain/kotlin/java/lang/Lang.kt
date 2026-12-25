@@ -32,7 +32,7 @@ open class LinkageError(message: String? = null) : Error(message)
 open class ReflectiveOperationException(message: String? = null) : kotlin.Exception(message)
 
 /** A kind of thing, by name: enough for intents, services and saved data. */
-class Class<T : Any>(val kotlin: KClass<T>) {
+class Class<T>(val kotlin: KClass<*>) {
     val simpleName: String
         get() = kotlin.simpleName ?: ""
 

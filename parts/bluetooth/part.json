@@ -1,0 +1,4 @@
+{
+  "plist": {"NSBluetoothAlwaysUsageDescription": "To find and talk to your things over Bluetooth."},
+  "frameworks": ["CoreBluetooth"]
+}

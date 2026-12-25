@@ -149,9 +149,9 @@ fun String.byteInputStream(charset: Charset = Charsets.UTF_8): ByteArrayInputStr
 
 fun String.reader(): StringReader = StringReader(this)
 
-fun Reader.buffered(): BufferedReader = this as? BufferedReader ?: BufferedReader(this)
+fun Reader.buffered(size: Int = 0): BufferedReader = this as? BufferedReader ?: BufferedReader(this)
 
-fun Writer.buffered(): BufferedWriter = this as? BufferedWriter ?: BufferedWriter(this)
+fun Writer.buffered(size: Int = 0): BufferedWriter = this as? BufferedWriter ?: BufferedWriter(this)
 
 fun Reader.readText(): String {
     val out = StringBuilder()

@@ -17,7 +17,9 @@ class SecretKeySpec(private val key: ByteArray, override val algorithm: String) 
     override fun hashCode(): Int = key.contentHashCode()
 }
 
-class GCMParameterSpec(val tLen: Int, val iV: ByteArray) : AlgorithmParameterSpec
+class GCMParameterSpec(val tLen: Int, val iV: ByteArray) : AlgorithmParameterSpec {
+    constructor(tLen: Int, src: ByteArray, from: Int, len: Int) : this(tLen, src.copyOfRange(from, from + len))
+}
 
 class IvParameterSpec(val iV: ByteArray) : AlgorithmParameterSpec
 

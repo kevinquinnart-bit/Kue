@@ -46,7 +46,9 @@ open class AEADBadTagException(message: String? = null) : BadPaddingException(me
 
 open class IllegalBlockSizeException(message: String? = null) : GeneralSecurityException(message)
 
-interface SecretKey : Key
+interface SecretKey : Key {
+    override val encoded: ByteArray
+}
 
 private fun aes(how: UInt, options: UInt, key: ByteArray, iv: ByteArray?, bytes: ByteArray): ByteArray {
     val out = ByteArray(bytes.size + 16)

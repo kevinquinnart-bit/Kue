@@ -1,6 +1,7 @@
 // v2026.12.25
 import kue.app.App
 import kue.base.Host
+import kue.base.Swift
 import platform.UIKit.UIViewController
 
 /** What the iPhone tells the app, and what it asks of it. */
@@ -26,4 +27,10 @@ object Kue {
     fun hides(): Boolean = Host.hides
 
     fun ready(): Boolean = Host.ready
+
+    /** Lets the app ask Swift for something, by name. */
+    fun door(name: String, to: (List<Any?>) -> Any?) = Swift.door(name, to)
+
+    /** Tells the app of something that happened on Swift's side. */
+    fun tell(name: String, what: List<Any?>) = Swift.tell(name, what)
 }
