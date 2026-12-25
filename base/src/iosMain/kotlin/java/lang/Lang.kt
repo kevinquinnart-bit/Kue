@@ -6,6 +6,7 @@ import kotlin.math.pow
 import kotlin.native.concurrent.ThreadLocal
 import kotlin.random.Random
 import kotlin.reflect.KClass
+import kotlinx.cinterop.convert
 import kue.base.nowMillis
 import platform.Foundation.NSCondition
 import platform.Foundation.NSDate
@@ -262,7 +263,7 @@ open class Thread(private val task: Runnable?, var name: String) : Runnable {
             }
         }
         thread.setName(name)
-        thread.setStackSize(1024u * 1024u)
+        thread.setStackSize(ROOM.convert())
         thread.start()
     }
 
@@ -306,6 +307,9 @@ open class Thread(private val task: Runnable?, var name: String) : Runnable {
         fun getDefaultUncaughtExceptionHandler(): UncaughtExceptionHandler? = everywhere
     }
 }
+
+/** Room for each thread's own work. */
+private const val ROOM = 1024 * 1024
 
 @ThreadLocal private var now: Thread? = null
 
