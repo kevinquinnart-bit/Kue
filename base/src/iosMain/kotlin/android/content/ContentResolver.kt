@@ -1,6 +1,7 @@
 // v2026.12.25
 package android.content
 
+import android.database.ContentObserver
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.graphics.Bitmap
@@ -66,6 +67,11 @@ open class ContentResolver {
         DocumentsContract.inside(uri, columns)?.let {
             return it
         }
+        shelves
+            .firstNotNullOfOrNull { it(uri, columns, args) }
+            ?.let {
+                return it
+            }
         val f = Picked.file(uri) ?: return null
         val names = columns ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         return MatrixCursor(names).apply {
@@ -101,13 +107,26 @@ open class ContentResolver {
     open val persistedUriPermissions: List<UriPermission>
         get() = Picked.kept().map { UriPermission(it) }
 
-    fun registerContentObserver(uri: Uri, all: Boolean, told: Any?) {}
+    fun registerContentObserver(uri: Uri, all: Boolean, told: ContentObserver) {
+        watching += uri.toString() to told
+    }
 
-    fun unregisterContentObserver(told: Any?) {}
+    fun unregisterContentObserver(told: ContentObserver) {
+        watching.removeAll { it.second === told }
+    }
 
-    fun notifyChange(uri: Uri, told: Any?) {}
+    fun notifyChange(uri: Uri, by: ContentObserver?) {
+        val at = uri.toString()
+        for ((of, told) in watching.toList()) if (told !== by && (at.startsWith(of) || of.startsWith(at)))
+            told.tell(uri)
+    }
 
     companion object {
+        private val watching = ArrayList<Pair<String, ContentObserver>>()
+
+        /** What a part of the base answers by an address and the columns wanted; the first that has it is used. */
+        val shelves = ArrayList<(Uri, Array<String>?, Array<String>?) -> Cursor?>()
+
         const val SCHEME_CONTENT = "content"
         const val SCHEME_FILE = "file"
         const val QUERY_ARG_SQL_SELECTION = "android:query-arg-sql-selection"

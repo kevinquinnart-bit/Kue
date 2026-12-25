@@ -147,6 +147,7 @@ fun calendar() {
     val way = Permissions.Way({ Calendars.allowed }, { Calendars.refused }, { Calendars.ask(it) })
     Permissions.ways["android.permission.READ_CALENDAR"] = way
     Permissions.ways["android.permission.WRITE_CALENDAR"] = way
+    CalendarShelf.open()
     Doors.more += { i ->
         val mine = i.action == Intent.ACTION_INSERT && i.data == CalendarContract.Events.CONTENT_URI
         if (mine) {

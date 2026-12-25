@@ -10,7 +10,7 @@ import android.os.UserHandle
 /** One thing an app offers from its icon. An iPhone keeps those to itself. */
 class ShortcutInfo internal constructor(val id: String, val `package`: String, val shortLabel: CharSequence?) {
     val longLabel: CharSequence? = shortLabel
-    val userHandle = UserHandle()
+    val userHandle = UserHandle
 }
 
 class LauncherApps {

@@ -71,6 +71,12 @@ object Phone {
     fun canOpen(address: String): Boolean =
         NSURL.URLWithString(address)?.let { UIApplication.sharedApplication.canOpenURL(it) } ?: false
 
+    /** [heard] is told whether anything took it. */
+    fun open(address: String, heard: (Boolean) -> Unit) {
+        val url = NSURL.URLWithString(address) ?: return heard(false)
+        onMain { UIApplication.sharedApplication.openURL(url, emptyMap<Any?, Any>()) { went -> heard(went) } }
+    }
+
     fun open(address: String): Boolean {
         val url = NSURL.URLWithString(address) ?: return false
         onMain { UIApplication.sharedApplication.openURL(url, emptyMap<Any?, Any>(), null) }

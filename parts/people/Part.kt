@@ -2,6 +2,7 @@
 package kue.parts
 
 import kue.base.Permissions
+import kue.base.Phone
 import kue.base.toBytes
 import platform.Contacts.CNAuthorizationStatusAuthorized
 import platform.Contacts.CNAuthorizationStatusDenied
@@ -17,7 +18,18 @@ import platform.Contacts.CNContactStore
 import platform.Contacts.CNContactThumbnailImageDataKey
 import platform.Contacts.CNEntityType
 import platform.Contacts.CNLabeledValue
+import platform.Contacts.CNMutableContact
 import platform.Contacts.CNPhoneNumber
+import platform.ContactsUI.CNContactPickerDelegateProtocol
+import platform.ContactsUI.CNContactPickerViewController
+import platform.ContactsUI.CNContactViewController
+import platform.ContactsUI.CNContactViewControllerDelegateProtocol
+import platform.UIKit.UIAction
+import platform.UIKit.UIBarButtonItem
+import platform.UIKit.UIBarButtonSystemItem
+import platform.UIKit.UINavigationController
+import platform.UIKit.navigationItem
+import platform.darwin.NSObject
 
 /** The people in the iPhone's contacts. */
 fun people() {
@@ -94,6 +106,72 @@ object PhoneBook {
         val c = store.unifiedContactWithIdentifier(key, listOf(CNContactThumbnailImageDataKey), null) ?: return null
         return c.thumbnailImageData?.toBytes()
     }
+
+    /** The person's own page, as the Contacts app shows it. */
+    fun show(id: Long) {
+        val key = person(id)?.key ?: return
+        val all = listOf(CNContactViewController.descriptorForRequiredKeys())
+        val c = store.unifiedContactWithIdentifier(key, all, null) ?: return
+        val page = CNContactViewController.viewControllerForContact(c)
+        page.contactStore = store
+        put(page)
+    }
+
+    /** The page for somebody new, with [number] in it. */
+    fun add(number: String) {
+        val c = CNMutableContact()
+        c.setPhoneNumbers(
+            listOf(CNLabeledValue.labeledValueWithLabel(null, CNPhoneNumber.phoneNumberWithStringValue(number)))
+        )
+        val page = CNContactViewController.viewControllerForNewContact(c)
+        page.contactStore = store
+        page.delegate = closes
+        Phone.present(UINavigationController(page))
+    }
+
+    private fun put(page: CNContactViewController) {
+        val room = UINavigationController(page)
+        page.navigationItem.leftBarButtonItem =
+            UIBarButtonItem(
+                UIBarButtonSystemItem.UIBarButtonSystemItemDone,
+                UIAction.actionWithHandler { room.dismissViewControllerAnimated(true, null) },
+            )
+        Phone.present(room)
+    }
+
+    private class Closes : NSObject(), CNContactViewControllerDelegateProtocol {
+        override fun contactViewController(
+            viewController: CNContactViewController,
+            didCompleteWithContact: CNContact?,
+        ) {
+            again()
+            viewController.dismissViewControllerAnimated(true, null)
+        }
+    }
+
+    private val closes by lazy { Closes() }
+
+    /** The page to pick one person from; [done] hears who. */
+    fun pick(done: (Long) -> Unit) {
+        val page = CNContactPickerViewController()
+        val hears = Picks(done)
+        picking = hears
+        page.delegate = hears
+        Phone.present(page)
+    }
+
+    private class Picks(private val done: (Long) -> Unit) : NSObject(), CNContactPickerDelegateProtocol {
+        override fun contactPicker(picker: CNContactPickerViewController, didSelectContact: CNContact) {
+            picking = null
+            done(number(didSelectContact.identifier))
+        }
+
+        override fun contactPickerDidCancel(picker: CNContactPickerViewController) {
+            picking = null
+        }
+    }
+
+    private var picking: Picks? = null
 
     private const val SOME = 4
 }

@@ -12,7 +12,7 @@ import android.view.View
 /** Other apps' boxes for a home screen, which an iPhone shows only on its own. */
 class AppWidgetProviderInfo internal constructor() {
     val provider = ComponentName("", "")
-    val profile = UserHandle()
+    val profile = UserHandle
     val configure: ComponentName? = null
     val widgetFeatures = 0
     val minWidth = 0

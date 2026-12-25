@@ -80,12 +80,24 @@ final class Checks: XCTestCase {
         add(b)
     }
 
+    /// The page's buttons, without the keyboard's own.
     private func offered() -> [String] {
+        let keys = Set(app.keyboards.buttons.allElementsBoundByIndex.map(\.label) + ["Emoji", "Dictate", "Continue"])
         var names: [String] = []
-        for b in app.buttons.allElementsBoundByIndex where b.isHittable && !b.label.isEmpty && !names.contains(b.label) {
+        for b in app.buttons.allElementsBoundByIndex
+        where b.isHittable && !b.label.isEmpty && !names.contains(b.label) && !keys.contains(b.label) {
             names.append(b.label)
         }
         return names
+    }
+
+    /// The phone's own lesson on sliding over its keyboard, which covers it the first time.
+    private func lesson() {
+        let on = app.buttons["Continue"]
+        if app.keyboards.count > 0 || on.exists, on.waitForExistence(timeout: 1) {
+            on.tap()
+            usleep(800_000)
+        }
     }
 
     /// Opens each thing the page offers in turn, keeps a picture of it and comes back.
@@ -135,6 +147,7 @@ final class Checks: XCTestCase {
                 if let e = find(name) { e.tap() } else { missing(name) }
                 usleep(700_000)
             }
+            lesson()
             app.typeText(text)
             usleep(500_000)
         }

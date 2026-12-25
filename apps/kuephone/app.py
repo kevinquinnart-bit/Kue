@@ -1,4 +1,115 @@
 # v2026.12.25
 name = 'KuePhone'
 page = 0xFF0B1020
-parts = ['google', 'speech', 'microphone', 'people', 'phone', 'photos', 'pictures']
+parts = ['health', 'calendar', 'place', 'speech', 'microphone', 'senses', 'photos', 'lock', 'people', 'phone']
+skip = ['Apps', 'Contacts', 'Dots', 'Gone', 'IconLook', 'InCall', 'Messages', 'Screensaver', 'Sim', 'Spam', 'Texts',
+        'Widgets', 'KueUpdate']
+queries = ['mobilenotes', 'x-apple-reminderkit', 'shareddocuments', 'x-apple-health', 'shoebox', 'clock-alarm', 'weather',
+           'videos', 'ibooks', 'whatsapp', 'fb-messenger', 'tg', 'sgnl', 'fb', 'instagram', 'twitter', 'tiktok',
+           'snapchat', 'linkedin', 'youtube', 'spotify', 'nflx', 'aiv', 'waze', 'googlegmail', 'googlechrome',
+           'googledrive', 'ms-outlook', 'msteams', 'zoomus', 'uber', 'com.amazon.mobile.shopping']
+plist = {
+    'NSContactsUsageDescription': 'To find the people you ring and text. Nothing is copied or sent anywhere.',
+    'NSMicrophoneUsageDescription': 'To hear who you want to ring.',
+    'NSSpeechRecognitionUsageDescription': 'To turn what you say into words.',
+    'NSLocationWhenInUseUsageDescription': 'For the weather where you are, and to tell your people where you are in an SOS.',
+}
+edits = {
+    'Actions.kt': [
+        without('pullDownQuickSettings', 'KueAccess'),
+        instead('needsAccess', '    fun needsAccess(action: Int) = false'),
+        instead('openAccessibility', '    fun openAccessibility(context: Context) {}'),
+        instead('access', '    private fun access(global: Int, action: Int) = Ui.say("An iPhone keeps that to itself")'),
+        (re.compile(r'            NOTIFICATIONS ->\n.*?(?=            OPEN_APP ->)', re.S),
+         '            NOTIFICATIONS, QUICK_SETTINGS, LOCK, RECENTS, SCREENSHOT, POWER -> access(a, a)\n'),
+    ] + drop('android.accessibilityservice.AccessibilityService', 'android.view.accessibility.AccessibilityEvent'),
+    'Dialler.kt': [
+        without('Recent', 'grouped', 'mayRead', 'recents', 'forget', 'looked', 'whenWas', 'Recents', 'Details', 'Choices',
+                'phoneApps', 'DiallerActivity', 'voicemail', 'system', 'asking', 'become', 'ROLE', 'CallingApp'),
+        instead('on', '    const val on = true'),
+        instead('sync', '    fun sync(context: Context) {}'),
+        instead('main', '    fun main(context: Context): Boolean = true'),
+        instead('open', '    var showing by mutableStateOf(false)\n\n'
+                '    fun open(context: Context, number: String = "", to: Int? = null) {\n'
+                '        if (number.isNotEmpty()) typed = number.filter { it.isDigit() || it in "+*#," }\n'
+                '        tab = to ?: if (number.isNotEmpty()) 1 else tab\n'
+                '        seen++\n'
+                '        showing = true\n'
+                '    }\n\n'
+                '    /** Over the home screen while it is open. */\n'
+                '    @Composable\n'
+                '    fun Show() =\n'
+                '        KueMotion.Rise(showing, { showing = false }, Modifier.fillMaxSize()) {\n'
+                '            BackHandler(enabled = showing) { showing = false }\n'
+                '            Page { showing = false }\n'
+                '        }'),
+        instead('ring', '    /** Rings [number]. The iPhone asks first. */\n'
+                '    fun ring(context: Context, number: String) {\n'
+                '        if (number.isNotBlank()) Contacts.call(context, number.trim())\n'
+                '    }'),
+        instead('TABS', '    private val TABS = listOf("Contacts" to PhoneIcons.CONTACT, "Keypad" to PhoneIcons.APPS)'),
+        instead('add', '    private fun add(context: Context, number: String) = kue.parts.PhoneBook.add(number)'),
+        instead('Allow', '    private fun Allow(what: String, vararg p: String) {\n'
+                '        Sheets.LinkRow(what, picture = { KueSettings.Icon(KueSettings.Icons.PRIVACY, 24.dp, K.KueBlue) }) { Host.askContacts() }\n'
+                '    }'),
+        instead('everyone', '    internal fun everyone(context: Context): List<Entry> =\n'
+                '        kue.parts.PhoneBook.all().flatMap { p -> p.numbers.map { Entry(p.id, p.name, it, false) } }'),
+        (re.compile(r'                            if \(tab < 2\) CallingApp\(\)\n'), ''),
+        (re.compile(r'                                    0 -> Recents\(\)\n                                    1 -> People\(\)\n                                    2 -> Keypad\(\)\n                                    else ->.*?\n                                        \}\n', re.S),
+         '                                    0 -> People()\n                                    else -> Keypad()\n'),
+        ('BackHandler(enabled = tab == 2 &&', 'BackHandler(enabled = tab == 1 &&'),
+        (re.compile(r'        val last by\n            produceState\("", seen\) \{.*?\n            \}\n(?=        val tone)', re.S), '        val last = ""\n'),
+        ("                            '1' -> voicemail(context)\n", ''),
+        ("                        '1' -> \"voicemail\"\n", ''),
+    ] + drop('android.provider.CallLog', 'android.telecom.TelecomManager', 'android.app.role.RoleManager', 'androidx.activity.SystemBarStyle'),
+    'Pins.kt': [
+        without('PinActivity', 'remember'),
+        (re.compile(r'        val um = context\.getSystemService\(UserManager::class\.java\)\n        val user = .*?(?=    \}\n\})', re.S), ''),
+    ] + drop('android.content.pm.LauncherApps', 'android.content.pm.ShortcutInfo', 'android.os.UserManager',
+             'android.appwidget.AppWidgetManager'),
+    'MainActivity.kt': [
+        ('class MainActivity : ComponentActivity() {', 'class MainActivity : androidx.fragment.app.FragmentActivity() {'),
+        without('pendingWidget', 'pendingFor', 'askHome', 'bindWidget', 'pickContact', 'appsChanged', 'locked', 'onSaveInstanceState',
+                'openHomeSettings', 'addWidget', 'configure', 'place', 'onActivityResult', 'tidyFolders'),
+        instead('chooseHome', '    private fun chooseHome() {}'),
+        instead('readWallpaperColour', '    private fun readWallpaperColour() {}'),
+        instead('unlock', '''    private fun unlock(title: String, then: () -> Unit) {
+        val by = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (BiometricManager.from(this).canAuthenticate(by) != BiometricManager.BIOMETRIC_SUCCESS) {
+            then()
+            return
+        }
+        val heard =
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = then()
+            }
+        BiometricPrompt(this, mainExecutor, heard)
+            .authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(by).build())
+    }'''),
+        ('        pendingWidget = savedInstanceState?.getInt("pendingWidget", -1) ?: -1\n        pendingFor = savedInstanceState?.getString("pendingFor")\n', ''),
+        (re.compile(r'        enableEdgeToEdge\(\n.*?\n        \)\n', re.S), '        enableEdgeToEdge()\n'),
+        ('        Host.addWidget = ::addWidget\n', ''),
+        (re.compile(r'        Host\.pickContact = \{ runCatching.*?\n'),
+         '        Host.pickContact = {\n            kue.parts.PhoneBook.pick { id -> Store.update { it.copy(dial = (it.dial + id).distinct()) } }\n        }\n'),
+        ('        Host.switchLauncher = ::openHomeSettings\n', ''),
+        (re.compile(r'        runCatching \{\n            getSystemService\(LauncherApps::class\.java\)\.registerCallback\(.*?\n        \}\n'), ''),
+        ('        runCatching { getSystemService(LauncherApps::class.java).unregisterCallback(appsChanged) }\n', ''),
+        ('            tidyFolders()\n', ''),
+        (re.compile(r'        // Once: a starter folder still called "Folder".*?(?=        // Once: every widget already on)', re.S), ''),
+        ('import android.hardware.biometrics.BiometricManager\n', 'import androidx.biometric.BiometricManager\n'),
+        ('import android.hardware.biometrics.BiometricPrompt\n', 'import androidx.biometric.BiometricPrompt\n'),
+        ('if (!inFront || locked()) return', 'if (!inFront) return'),
+        ('                        if (!locked()) {\n                            opening.unlocked()\n                            greet()\n                        }\n',
+         '                        greet()\n'),
+    ] + drop('android.content.pm.LauncherApps', 'android.os.UserManager', 'android.app.WallpaperManager', 'androidx.activity.SystemBarStyle',
+             'android.telecom.TelecomManager', 'android.app.role.RoleManager', 'android.os.CancellationSignal'),
+    'Root.kt': [
+        instead('isDefaultHome', '/** It is always the home screen here: an iPhone keeps its own, and this one is opened from it. */\n'
+                'fun isDefaultHome(context: Context): Boolean = true'),
+        instead('pullDownNotifications', 'fun pullDownNotifications(context: Context) {}'),
+        ('    val context = LocalContext.current\n    val px = with(LocalDensity.current) { size.roundToPx() }\n    val known = Apps.byKey[key]\n',
+         '    if (Apps.drawn(key)) {\n        Apps.Picture(key, size, modifier)\n        return\n    }\n'
+         '    val context = LocalContext.current\n    val px = with(LocalDensity.current) { size.roundToPx() }\n    val known = Apps.byKey[key]\n'),
+        ('                Setup.Show()\n', '                Dialler.Show()\n                Setup.Show()\n'),
+    ],
+}
