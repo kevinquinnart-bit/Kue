@@ -386,7 +386,7 @@ def ported(text, app, said, name):
     text = re.sub(r'@(?:file:)?Jvm\w+(?:\([^)]*\))?[ \t]*\n?', '', text)
     text = re.sub(r'@Throws\([^)]*\)\s*', '', text)
     if 'com.google.gson' in text:
-        text = lists(pieces(text))
+        text = sure(lists(pieces(text)))
     text = locked(text)
     text = typed(text)
     if '@JavascriptInterface' in text:
@@ -417,6 +417,25 @@ def reaching(text, name):
     if not head:
         sys.exit(f'{name}: no package')
     return text[:head.end()] + '\n\n' + '\n'.join('import ' + i for i in more) + text[head.end():]
+
+
+def sure(text):
+    """What is read from JSON by its Type may be nothing at all. Android's code stops there with a fault it catches, and
+    so it does here: !! wherever the code doesn't look after nothing itself."""
+    out, at = '', 0
+    for m in re.finditer(r'\.fromJson(?:<[^()]*?>)?\(', text):
+        end = closing(text, m.end() - 1)
+        inside, after = text[m.end():end], text[end + 1:].lstrip()
+        if inside.rstrip(' ,\n').endswith('::class.java') or after.startswith(('?', '!!')):
+            continue
+        if not re.search(r'type(?:TokenOf<.*>\(\)\.type)?[ ,\n]*$', inside, re.S):
+            continue
+        before = text[text.rfind('\n', 0, text.rfind('gson', 0, m.start())) - 80:m.start()]
+        if re.search(r': [\w<>, ]+\? =\s*\w+$', before):
+            continue
+        out += text[at:end + 1] + '!!'
+        at = end + 1
+    return out + text[at:]
 
 
 def based():

@@ -100,16 +100,16 @@ class Gson internal constructor(private val nulls: Boolean, private val pretty: 
                 as T?
 
     @Suppress("UNCHECKED_CAST")
-    fun <T> fromJson(text: String?, type: Type): T =
-        (if (text == null) null else read(JsonParser.parseString(text), way(type))) as T
+    fun <T> fromJson(text: String?, type: Type): T? =
+        (if (text == null) null else read(JsonParser.parseString(text), way(type))) as T?
 
     @Suppress("UNCHECKED_CAST")
-    fun <T> fromJson(from: Reader, type: Type): T = read(JsonParser.parseReader(from), way(type)) as T
+    fun <T> fromJson(from: Reader, type: Type): T? = read(JsonParser.parseReader(from), way(type)) as T?
 
-    @Suppress("UNCHECKED_CAST") fun <T> fromJson(what: JsonElement?, type: Type): T = read(what, way(type)) as T
+    @Suppress("UNCHECKED_CAST") fun <T> fromJson(what: JsonElement?, type: Type): T? = read(what, way(type)) as T?
 
     @Suppress("UNCHECKED_CAST")
-    fun <T> fromJson(from: JsonReader, type: Type): T = read(JsonParser.parseReader(from), way(type)) as T
+    fun <T> fromJson(from: JsonReader, type: Type): T? = read(JsonParser.parseReader(from), way(type)) as T?
 
     private fun own(kind: Class<*>): KSerializer<out Any?> =
         when (kind.kotlin) {
