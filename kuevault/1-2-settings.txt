@@ -1,32 +1,29 @@
-  KueVault'
-  KueVault'
-  Settings'
-* Account, Nothing connected yet'
-  Account'
-  Nothing connected yet'
-* KueVault, Make films smaller first'
-  KueVault'
-  Make films smaller first'
-  Make films smaller first'
+  KueVault
+  Settings
+* Account, Nothing connected yet
+  Account
+  Nothing connected yet
+* KueVault, Make films smaller first
+  KueVault
+  Make films smaller first
+  Make films smaller first
   KueVault Shrink, on your Windows PC, makes films about half the size before they go in, looking the same and still playi
-* Copy the PC download link'
-  Copy the PC download link'
-* Look and feel, Text size 3 of 5'
-  Look and feel'
-  Text size 3 of 5'
-* Notifications, Warranty reminders: on'
-  Notifications'
-  Warranty reminders: on'
-* Backup and sync, Kept by the iPhone's own backup'
-  Backup and sync'
-  Kept by the iPhone's own backup'
-* Privacy and storage, No KueVault server'
-  Privacy and storage'
-  No KueVault server'
-* Your Kue apps, 0 of 12 on this phone'
-  Your Kue apps'
-  0 of 12 on this phone'
-* Help and about'
-  Help and about'
-  KueVault'
-  KueVault'
+* Copy the PC download link
+  Copy the PC download link
+* Look and feel, Text size 3 of 5
+  Look and feel
+  Text size 3 of 5
+* Notifications, Warranty reminders: on
+  Notifications
+  Warranty reminders: on
+* Backup and sync, Kept by the iPhone's own backup
+  Backup and sync
+  Kept by the iPhone's own backup
+* Privacy and storage, No KueVault server
+  Privacy and storage
+  No KueVault server
+* Your Kue apps, 0 of 12 on this phone
+  Your Kue apps
+  0 of 12 on this phone
+* Help and about
+  Help and about
