@@ -9,6 +9,10 @@ saved = ['Price', 'Payment', 'Income', 'Allowance', 'Txn', 'Score', 'Debt', 'Pri
 skip = ['NoticeListener']
 background = ['Host.leaving += { art.kquinn.kuemoney.Reminders.schedule(kue.base.Phone.app) }']
 edits = {
+    'SpendingPage.kt': [
+        ("Two ways, both without a bank login: a download (CSV) from your bank's website or app, or KueMoney reading your bank apps' notifications as they come. Either way it stays on this phone.",
+         "No bank login needed: a download (CSV) from your bank's website or app, or add things by hand. Either way it stays on this phone."),
+    ],
     'SettingsPage.kt': [
         ('"Hide in recent apps and screenshots"', '"Hide in the app switcher"'),
         ('"KueMoney\'s pages show blank in Recent apps, and screenshots of it are blocked."', '"KueMoney\'s pages are covered over when you swipe up to see your open apps."'),
