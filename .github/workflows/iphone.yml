@@ -40,7 +40,7 @@ jobs:
   app:
     needs: which
     runs-on: ${{ needs.which.outputs.mac }}
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       max-parallel: 5
@@ -204,6 +204,10 @@ jobs:
         if: needs.which.outputs.pages == 'true' && success()
         run: (cd build/Build/Products/Debug-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/$NAME-simulator.zip" "$NAME.app")
 
+      - name: Keep the pictures
+        if: always()
+        run: bash port/keep.sh
+
       - name: Build the app for a real iPhone, unsigned
         if: needs.which.outputs.device == 'true' && !cancelled()
         run: |
@@ -231,17 +235,6 @@ jobs:
             run.log
           if-no-files-found: ignore
 
-      - name: Keep the pictures
-        if: always()
-        run: |
-          [ -n "$(ls "report/$APP" 2>/dev/null)" ] || exit 0
-          for turn in 1 2 3 4 5; do
-            rm -rf page
-            git clone -q --depth 1 -b ios-report "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" page || {
-              rm -rf page && git init -q page && cd page && git checkout -q -b ios-report
-              git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" && cd ..; }
-            (cd page && git config user.name Kue && git config user.email kue@kue.invalid
-             git rev-parse -q --verify HEAD > /dev/null || git commit -q --allow-empty -m "Pictures of the iPhone apps, a fresh start"
-             [ -f "../report/$APP/checks.txt" ] && find "$APP" -type f ! -name device.txt -delete 2>/dev/null; mkdir -p "$APP" && cp -R "../report/$APP/." "$APP/" && python3 ../port/pictures.py . && git add -A && git commit -qm "$NAME on a simulated iPhone" && git push -q origin ios-report) && exit 0
-            sleep $((turn * 7))
-          done
+      - name: Keep the word that it builds for a real iPhone
+        if: needs.which.outputs.device == 'true' && success()
+        run: bash port/keep.sh
