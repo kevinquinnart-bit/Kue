@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuevault
 
 import android.Manifest
@@ -275,7 +275,7 @@ object ThingsUi {
         val soon = Things.all.filter { Things.cover(it) == Cover.ENDING_SOON }
         val home = Vault.homeOf(Section.THINGS)
         Column(Modifier.fillMaxSize()) {
-            Title("My things") { go(Screen.Hub) }
+            Title("My things", onBack = { go(Screen.Hub) })
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Words("Each thing you own with its receipt, warranty and manual, all in one place.", 13, K.Soft)
                 if (home == null) {
@@ -405,7 +405,7 @@ object ThingsUi {
                 }
             }
         Column(Modifier.fillMaxSize()) {
-            Title("Add a thing") { go(Screen.Things) }
+            Title("Add a thing", onBack = { go(Screen.Things) })
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -507,7 +507,7 @@ object ThingsUi {
                     (query.isBlank() || Library.plain(o.name).contains(Library.plain(query)))
             }
         Column(Modifier.fillMaxSize()) {
-            Title("Amazon orders") { go(Screen.AddThing) }
+            Title("Amazon orders", onBack = { go(Screen.AddThing) })
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Words("Tick the things you want to keep a file for.", 13, K.Soft)
                 Ui.Field("", query, "Search your orders") { query = it }
@@ -604,9 +604,13 @@ object ThingsUi {
         var saying by remember { mutableStateOf("") }
         val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         Column(Modifier.fillMaxSize()) {
-            Title(if (screen.isNew) "New thing" else "Change details", form = true) {
-                go(if (screen.isNew) Screen.Things else Screen.ThingView(d.id))
-            }
+            Title(
+                if (screen.isNew) "New thing" else "Change details",
+                onBack = {
+                    go(if (screen.isNew) Screen.Things else Screen.ThingView(d.id))
+                },
+                form = true,
+            )
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (screen.brought != null)
@@ -737,7 +741,7 @@ object ThingsUi {
             }
         }
         Column(Modifier.fillMaxSize()) {
-            Title(t.title) { go(Screen.Things) }
+            Title(t.title, onBack = { go(Screen.Things) })
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(
@@ -951,10 +955,13 @@ object ThingsUi {
                 if (r.resultCode == Activity.RESULT_OK && !said.isNullOrBlank()) ask(said)
             }
         Column(Modifier.fillMaxSize()) {
-            Title(if (thingId == null) "Ask your manuals" else "Ask the manual") {
-                Speaker.stop()
-                go(thingId?.let { Screen.ThingView(it) } ?: Screen.Things)
-            }
+            Title(
+                if (thingId == null) "Ask your manuals" else "Ask the manual",
+                onBack = {
+                    Speaker.stop()
+                    go(thingId?.let { Screen.ThingView(it) } ?: Screen.Things)
+                },
+            )
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Words(
                     if (thingId == null)
@@ -1087,10 +1094,13 @@ object ThingsUi {
                 else -> listOf(Work.textFile(context, Incoming.text))
             }
         Column(Modifier.fillMaxSize()) {
-            Title("Shared with KueVault") {
-                done()
-                go(Screen.Hub)
-            }
+            Title(
+                "Shared with KueVault",
+                onBack = {
+                    done()
+                    go(Screen.Hub)
+                },
+            )
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
