@@ -1,0 +1,71 @@
+# v2026.12.25
+# Whether each app's code builds for the iPhone: quick, on an ordinary machine, with no Mac and no simulated iPhone.
+name: Check the code for iPhone
+
+on:
+  push:
+    branches: [ios]
+    paths: ['**.kt', '**.kts', '**.py', 'gradle.properties', 'apps/ready.txt', '.github/workflows/check.yml']
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: Which apps, with spaces between (empty for all that are ready)
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  which:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          A='${{ inputs.apps }}'
+          echo "apps=$(echo ${A:-$(cat apps/ready.txt)} | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: which
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.which.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.app == 'kuetv' && 'main' || matrix.app }}
+          path: source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.konan
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: check-${{ hashFiles('gradle.properties', '**/*.gradle.kts') }}
+          restore-keys: check-
+      - name: Ready the code
+        run: python3 port/port.py ${{ matrix.app }} source
+      - name: Build the code
+        run: |
+          set -o pipefail
+          ./gradlew :app:compileKotlinIosSimulatorArm64 -Papp=${{ matrix.app }} --console=plain 2>&1 | tee all.log | grep -vE "^(> Task|w:|Download)" | head -400
+      - name: What is wrong
+        if: failure()
+        run: |
+          grep -E "^e: " all.log | sed -E 's#file://[^ ]*/kotlin/##' | sort -u > errors.txt || true
+          wc -l errors.txt
+          cut -c1-260 errors.txt

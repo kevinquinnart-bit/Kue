@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+# v2026.12.25
+"""port.py APP SOURCE
+
+Makes a Kue app's own code ready to build for the iPhone. APP is the app's short name (kuecar) and SOURCE a copy of its
+branch. The result goes in made/APP: the code, its drawings, fonts and files, and the Xcode project's settings.
+
+The app's code is used as it is. What an iPhone does another way is replaced by the files in apps/all and apps/APP, and
+the few lines that name something only Android has are changed by the rules here and by the edits in apps/APP/app.py.
+"""
+import json, os, re, shutil, sys
+import drawings
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHARED_SKIP = {'Updates.kt', 'KueUpdate.kt', 'UpdateOffer.kt', 'KuePanelProvider.kt', 'KuePanels.kt'}
+IMPORTS = {
+    'androidx.compose.ui.text.font.Font': 'kue.base.Font',
+    'androidx.compose.ui.window.Dialog': 'kue.base.Dialog',
+    'androidx.compose.ui.window.Popup': 'kue.base.Popup',
+    'kotlin.concurrent.thread': 'kue.base.thread',
+    'kotlin.io.use': None,
+    'com.google.gson.reflect.TypeToken': 'com.google.gson.reflect.*',
+    'androidx.lifecycle.lifecycleScope': 'androidx.lifecycle.lifecycleScope',
+}
+
+
+# Words that name Android, in every app.
+WORDS = [
+    ('"Android " +', '"iOS " +'),
+    ("Android's own backup", "The iPhone's own backup"),
+    ("by The iPhone's own backup", "by the iPhone's own backup"),
+    ("in The iPhone's own backup", "in the iPhone's own backup"),
+]
+
+
+def settings(app):
+    """What apps/APP/app.py says about the app."""
+    said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], parts=[], plist={}, colour='#0E1626',
+                activity='MainActivity', application=None, everywhere=[], keep=[], background=[], schemes=[], queries=[],
+                frameworks=[], libraries=[], entitlements={}, files=[])
+    path = os.path.join(HERE, 'apps', app, 'app.py')
+    if os.path.exists(path):
+        exec(compile(open(path, encoding='utf-8').read(), path, 'exec'), {}, said)
+    return said
+
+
+def closing(text, at):
+    """Where the bracket opened at AT closes, passing over words in quotes and notes."""
+    pairs = {'(': ')', '{': '}', '[': ']', '<': '>'}
+    left, right = text[at], pairs[text[at]]
+    deep, i = 0, at
+    while i < len(text):
+        c = text[i]
+        if text.startswith('"""', i):
+            i = text.index('"""', i + 3) + 3
+            continue
+        if c == '"':
+            i += 1
+            while text[i] != '"':
+                if text[i] == '\\':
+                    i += 1
+                elif text.startswith('${', i):
+                    i = closing(text, i + 1)
+                i += 1
+        elif c == "'":
+            i += 2 if text[i + 1] == '\\' else 1
+            while text[i] != "'":
+                i += 1
+        elif text.startswith('//', i):
+            i = text.index('\n', i)
+        elif text.startswith('/*', i):
+            i = text.index('*/', i) + 1
+        elif c == left:
+            deep += 1
+        elif c == right:
+            deep -= 1
+            if deep == 0:
+                return i
+        i += 1
+    raise ValueError('no close')
+
+
+def locked(text):
+    """@Synchronized: the whole of the function inside a lock on what it belongs to."""
+    while True:
+        m = re.search(r'@Synchronized\s+', text)
+        if not m:
+            return text
+        text = text[:m.start()] + text[m.end():]
+        i = text.index('fun ', m.start())
+        i = text.index('(', i)
+        i = closing(text, i) + 1
+        while text[i] not in '={':
+            i = closing(text, i) + 1 if text[i] in '(<' else i + 1
+        if text[i] == '{':
+            end = closing(text, i)
+            text = text[:i + 1] + ' synchronized(this) {' + text[i + 1:end] + '} ' + text[end:]
+        else:
+            # An expression runs to the next line that starts something new at its own depth.
+            start = i + 1
+            line = text.rindex('\n', 0, m.start()) + 1
+            depth = len(text[line:]) - len(text[line:].lstrip(' '))
+            j = start
+            while True:
+                n = text.find('\n', j)
+                if n < 0:
+                    n = len(text)
+                    break
+                rest = text[n + 1:]
+                gap = len(rest) - len(rest.lstrip(' '))
+                if rest.startswith('\n') or rest.lstrip(' ').startswith('}') and gap <= depth or gap <= depth and rest.strip():
+                    body = text[start:n]
+                    if body.count('{') == body.count('}') and body.count('(') == body.count(')') and body.strip():
+                        break
+                j = n + 1
+            text = text[:start] + ' synchronized(this) {' + text[start:n] + ' }' + text[n:]
+
+
+def typed(text):
+    """object : TypeToken<X>() {} becomes typeTokenOf<X>()."""
+    while True:
+        m = re.search(r'object\s*:\s*TypeToken<', text)
+        if not m:
+            return text
+        end = closing(text, m.end() - 1)
+        rest = re.match(r'\s*\(\)\s*\{\s*\}', text[end + 1:])
+        text = text[:m.start()] + 'typeTokenOf<' + text[m.end():end + 1] + '()' + text[end + 1 + rest.end():]
+
+
+def saved(text, names):
+    """The kinds of thing kept as JSON are marked so that they can be."""
+    marked = False
+    for n in names:
+        def mark(m):
+            nonlocal marked
+            marked = True
+            return m.group(1) + '@kotlinx.serialization.Serializable ' + m.group(2)
+        text = re.sub(r'(?m)^(\s*)((?:private |internal |public )?(?:data |enum )?class ' + n + r'\b)', mark, text, count=1)
+    return text
+
+
+def ported(text, app, said, name):
+    for old, new in said['edits'].get(name, []) + said['everywhere'] + WORDS:
+        if hasattr(old, 'sub'):
+            text, n = old.subn(new, text)
+        else:
+            n = text.count(old)
+            text = text.replace(old, new)
+        if n == 0 and (old, new) not in said['everywhere'] + WORDS:
+            sys.exit(f'{app}/{name}: nothing to change for {old!r}')
+    text = re.sub(r'@(?:file:)?Jvm\w+(?:\([^)]*\))?[ \t]*\n?', '', text)
+    text = re.sub(r'@Throws\([^)]*\)\s*', '', text)
+    text = locked(text)
+    text = typed(text)
+    text = saved(text, said['saved'])
+    lines = []
+    for line in text.split('\n'):
+        m = re.match(r'import ([\w.]+)( as \w+)?$', line)
+        if m and m.group(1) in IMPORTS:
+            to = IMPORTS[m.group(1)]
+            if to is None:
+                continue
+            line = 'import ' + to + ('' if to.endswith('*') else m.group(2) or '')
+        lines.append(line)
+    text = '\n'.join(lines)
+    more = ['java.lang.*', 'kotlin.concurrent.Volatile', 'kotlinx.coroutines.IO', 'kue.base.*']
+    head = re.search(r'(?m)^package .*$', text)
+    if not head:
+        sys.exit(f'{app}/{name}: no package')
+    return text[:head.end()] + '\n\n' + '\n'.join('import ' + i for i in more) + text[head.end():]
+
+
+def main():
+    app, source = sys.argv[1:3]
+    said = settings(app)
+    out = os.path.join(HERE, 'made', app)
+    shutil.rmtree(out, ignore_errors=True)
+    code = os.path.join(out, 'kotlin')
+    os.makedirs(code)
+    main_ = os.path.join(source, 'app', 'src', 'main')
+    pkg = 'art.kquinn.' + app
+    files = {}
+    root = os.path.join(main_, 'java', 'art', 'kquinn', app)
+    for folder, _, names in os.walk(root):
+        for n in names:
+            if n.endswith('.kt') and n not in SHARED_SKIP | set(said['skip']):
+                files[os.path.relpath(os.path.join(folder, n), root)] = open(os.path.join(folder, n), encoding='utf-8').read()
+    unknown = set(said['edits']) - set(files)
+    if unknown:
+        sys.exit(f'{app}: edits for files that are not there: {unknown}')
+    files = {n: ported(t, app, said, n) for n, t in files.items()}
+    # The replacements for every app and then the app's own, whose files win.
+    for where in ('all', app):
+        folder = os.path.join(HERE, 'apps', where, 'kotlin')
+        if os.path.isdir(folder):
+            for n in sorted(os.listdir(folder)):
+                t = open(os.path.join(folder, n), encoding='utf-8').read()
+                files[n] = t.replace('art.kquinn.kueapp', pkg).replace('KueApp_', said['name'])
+    for p in said['parts']:
+        folder = os.path.join(HERE, 'parts', p)
+        for n in sorted(os.listdir(folder)):
+            files['part-' + p + '-' + n] = open(os.path.join(folder, n), encoding='utf-8').read().replace('art.kquinn.kueapp', pkg)
+    for n, t in files.items():
+        to = os.path.join(code, n)
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        open(to, 'w', encoding='utf-8').write(t)
+
+    # Drawings, fonts, words and files, and the numbers the code calls them by
+    res = os.path.join(main_, 'res')
+    kept = os.path.join(out, 'files')
+    ids, setup, drawn = {}, [], []
+    number = 1
+    for kind, folder in (('drawable', 'drawable'), ('drawable', 'drawable-nodpi'), ('font', 'font'), ('raw', 'raw')):
+        path = os.path.join(res, folder)
+        for n in sorted(os.listdir(path)) if os.path.isdir(path) else []:
+            stem, end = os.path.splitext(n)
+            ids.setdefault(kind, {})[stem] = number
+            if kind == 'drawable' and end == '.xml':
+                made = drawings.kotlin(os.path.join(path, n), stem)
+                if made:
+                    drawn.append(made)
+                    setup.append(f'Res.vectors[{number}] = ::{stem}')
+            elif kind == 'drawable':
+                os.makedirs(os.path.join(kept, 'pictures'), exist_ok=True)
+                shutil.copy(os.path.join(path, n), os.path.join(kept, 'pictures', n))
+                setup.append(f'Res.pictures[{number}] = "{n}"')
+            else:
+                to = 'fonts' if kind == 'font' else 'raw'
+                os.makedirs(os.path.join(kept, to), exist_ok=True)
+                shutil.copy(os.path.join(path, n), os.path.join(kept, to, n))
+                setup.append(f'Res.{to if to == "fonts" else "raws"}[{number}] = "{n}"')
+            number += 1
+    words = open(os.path.join(res, 'values', 'strings.xml'), encoding='utf-8').read()
+    for m in re.finditer(r'<string name="(\w+)"[^>]*>(.*?)</string>', words, re.S):
+        ids.setdefault('string', {})[m.group(1)] = number
+        text = m.group(2).replace('&amp;', '&').replace("\\'", "'").replace('&lt;', '<').replace('&gt;', '>')
+        setup.append(f'Res.strings[{number}] = ' + json.dumps(text, ensure_ascii=False).replace('$', '\\$'))
+        number += 1
+    if os.path.isdir(os.path.join(main_, 'assets')):
+        shutil.copytree(os.path.join(main_, 'assets'), os.path.join(kept, 'assets'))
+    r = ['package ' + pkg, '', 'object R {']
+    for kind, names in ids.items():
+        r += ['    object ' + kind + ' {'] + [f'        const val {n} = {i}' for n, i in names.items()] + ['    }']
+    r += ['}', '', 'object BuildConfig {', '    val VERSION_NAME: String', '        get() = kue.base.Phone.version', '',
+          '    val VERSION_CODE: Int', '        get() = kue.base.Phone.build', '', '    const val STORE = true',
+          '    const val DEBUG = false', f'    const val APPLICATION_ID = "{pkg}"', '}', '']
+    open(os.path.join(code, 'R.kt'), 'w', encoding='utf-8').write('\n'.join(r))
+    open(os.path.join(code, 'Drawings.kt'), 'w', encoding='utf-8').write(drawings.HEAD + '\n\n'.join(drawn) + '\n')
+
+    # The page the iPhone opens, and how to make each of the app's receivers, services and workers
+    allcode = '\n'.join(files.values())
+    kinds = []
+    for n, t in files.items():
+        where = re.search(r'(?m)^package (.*)$', t).group(1)
+        for m in re.finditer(r'(?m)^( *)(?:internal |private )?class (\w+)[^{\n]*?(?:\n[^{\n]*)*?\)?\s*:\s*(BroadcastReceiver|Service|CoroutineWorker|Worker)\(', t):
+            inside = ''
+            if m.group(1):
+                outer = [o for o in re.finditer(r'(?m)^(?:internal )?(?:object|class) (\w+)', t[:m.start()])]
+                inside = outer[-1].group(1) + '.'
+            full = f'{where}.{inside}{m.group(2)}'
+            if m.group(3) == 'BroadcastReceiver':
+                kinds.append(f'Kinds.receivers[{full}::class] = {{ {full}() }}')
+            elif m.group(3) == 'Service':
+                kinds.append(f'Kinds.services[{full}::class] = {{ {full}() }}')
+            else:
+                kinds.append(f'Kinds.workers[{full}::class] = {{ c, p -> {full}(c, p) }}')
+    first = said['application']
+    entry = f'''package kue.app
+
+import android.app.Application
+import kue.base.Host
+import kue.base.Kinds
+import kue.base.Res
+import kue.drawn.*
+import platform.UIKit.UIViewController
+
+object App {{
+    fun open(): UIViewController {{
+        {(chr(10) + '        ').join(setup)}
+        {(chr(10) + '        ').join(kinds + said['background'])}
+        return Host.open({pkg + '.' + first if first else 'Application'}(), {pkg}.{said['activity']}(), 0x{said['page']:X}, {str(said['light']).lower()})
+    }}
+}}
+'''
+    open(os.path.join(code, 'App.kt'), 'w', encoding='utf-8').write(entry)
+    project(app, said, out, kept)
+    print(f'{app}: {len(files)} files, {sum(t.count(chr(10)) for t in files.values())} lines')
+
+
+def project(app, said, out, kept):
+    """The settings XcodeGen makes the Xcode project from."""
+    others = [a for a in 'kuetv kuesounds kuevault kuephotos kuephone kuehome kuecar kuebooks kuemoney kuehealth kuetools kuediary kuego'.split() if a != app]
+    plist = {
+        'CFBundleDisplayName': said['name'],
+        'CFBundleShortVersionString': '$(MARKETING_VERSION)',
+        'CFBundleVersion': '$(CURRENT_PROJECT_VERSION)',
+        'CFBundleURLTypes': [{'CFBundleURLName': 'art.kquinn.' + app, 'CFBundleURLSchemes': [app]}],
+        'LSApplicationQueriesSchemes': others + ['tel', 'sms', 'mailto', 'comgooglemaps'] + said['queries'],
+        'CADisableMinimumFrameDurationOnPhone': True,
+        'ITSAppUsesNonExemptEncryption': False,
+        'UILaunchScreen': {'UIColorName': 'Page'},
+        'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait'],
+        'UISupportedInterfaceOrientations~ipad': ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationPortraitUpsideDown',
+                                                  'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight'],
+        'UIApplicationSceneManifest': {'UIApplicationSupportsMultipleScenes': False, 'UISceneConfigurations': {
+            'UIWindowSceneSessionRoleApplication': [{'UISceneConfigurationName': 'Main', 'UISceneDelegateClassName': '$(PRODUCT_MODULE_NAME).SceneDelegate'}]}},
+        'BGTaskSchedulerPermittedIdentifiers': ['art.kquinn.' + app + '.work'],
+        'UIBackgroundModes': ['fetch'],
+        'UIUserInterfaceStyle': 'Light' if said['light'] else 'Dark',
+    }
+    plist.update(said['plist'])
+    spec = {
+        'name': said['name'],
+        'options': {'bundleIdPrefix': 'art.kquinn', 'deploymentTarget': {'iOS': '16.0'}, 'createIntermediateGroups': True},
+        'settings': {'base': {
+            'SWIFT_VERSION': '5.0', 'MARKETING_VERSION': '1.0.0', 'CURRENT_PROJECT_VERSION': '1', 'TARGETED_DEVICE_FAMILY': '1,2',
+            'ENABLE_USER_SCRIPT_SANDBOXING': 'NO', 'CODE_SIGN_STYLE': 'Automatic', 'DEVELOPMENT_TEAM': ''}},
+        'targets': {
+            said['name']: {
+                'type': 'application', 'platform': 'iOS',
+                'sources': [{'path': '../../ios/App'}, {'path': 'Assets.xcassets'}]
+                           + ([{'path': 'files/' + f, 'type': 'folder', 'buildPhase': 'resources'} for f in sorted(os.listdir(kept))] if os.path.isdir(kept) else [])
+                           + [{'path': '../../apps/' + app + '/' + f} for f in said['files']],
+                'info': {'path': 'Info.plist', 'properties': plist},
+                'settings': {'base': {
+                    'PRODUCT_BUNDLE_IDENTIFIER': 'art.kquinn.' + app, 'ASSETCATALOG_COMPILER_APPICON_NAME': 'AppIcon',
+                    'FRAMEWORK_SEARCH_PATHS': ['$(inherited)', '$(SRCROOT)/../../entry/build/bin/$(KUE_TARGET)/$(KUE_KIND)Framework'],
+                    'KUE_TARGET[sdk=iphoneos*]': 'iosArm64', 'KUE_TARGET[sdk=iphonesimulator*][arch=arm64]': 'iosSimulatorArm64',
+                    'KUE_TARGET[sdk=iphonesimulator*][arch=x86_64]': 'iosX64',
+                    'OTHER_LDFLAGS': ['$(inherited)', '-framework', 'Kue', '-lsqlite3', '-lz'] + sum((['-framework', f] for f in said['frameworks']), [])},
+                    'configs': {'Debug': {'KUE_KIND': 'debug'}, 'Release': {'KUE_KIND': 'release'}}},
+                **({'entitlements': {'path': said['name'] + '.entitlements', 'properties': said['entitlements']}} if said['entitlements'] else {}),
+            },
+            'Checks': {
+                'type': 'bundle.ui-testing', 'platform': 'iOS', 'sources': [{'path': '../../ios/Checks'}, {'path': '../../apps/' + app + '/steps.json', 'buildPhase': 'resources'}],
+                'dependencies': [{'target': said['name']}],
+                'settings': {'base': {'PRODUCT_BUNDLE_IDENTIFIER': 'art.kquinn.' + app + '.checks', 'GENERATE_INFOPLIST_FILE': 'YES', 'TEST_TARGET_NAME': said['name']}},
+            },
+        },
+        'schemes': {said['name']: {'build': {'targets': {said['name']: 'all', 'Checks': ['test']}}, 'run': {'config': 'Debug'},
+                                   'test': {'config': 'Debug', 'targets': ['Checks']}, 'archive': {'config': 'Release'}}},
+    }
+    json.dump(spec, open(os.path.join(out, 'project.json'), 'w'), indent=1)
+    sets = os.path.join(out, 'Assets.xcassets')
+    info = {'info': {'author': 'xcode', 'version': 1}}
+    os.makedirs(os.path.join(sets, 'AppIcon.appiconset'))
+    os.makedirs(os.path.join(sets, 'Page.colorset'))
+    json.dump(info, open(os.path.join(sets, 'Contents.json'), 'w'))
+    shutil.copy(os.path.join(HERE, 'apps', app, 'icon.png'), os.path.join(sets, 'AppIcon.appiconset', 'icon.png'))
+    json.dump({'images': [{'filename': 'icon.png', 'idiom': 'universal', 'platform': 'ios', 'size': '1024x1024'}], **info},
+              open(os.path.join(sets, 'AppIcon.appiconset', 'Contents.json'), 'w'))
+    c = said['page']
+    json.dump({'colors': [{'idiom': 'universal', 'color': {'color-space': 'srgb', 'components': {
+        'red': f'0x{(c >> 16) & 255:02X}', 'green': f'0x{(c >> 8) & 255:02X}', 'blue': f'0x{c & 255:02X}', 'alpha': '1.000'}}}], **info},
+              open(os.path.join(sets, 'Page.colorset', 'Contents.json'), 'w'))
+
+
+if __name__ == '__main__':
+    main()
