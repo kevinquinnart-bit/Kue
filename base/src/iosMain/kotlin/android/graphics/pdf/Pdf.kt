@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import java.io.Closeable
 import java.io.IOException
+import java.lang.SecurityException
 import kotlin.math.PI
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert

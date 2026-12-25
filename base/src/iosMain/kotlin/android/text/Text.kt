@@ -63,15 +63,16 @@ object Html {
             .replace(Regex("(?i)<li[^>]*>"), "• ")
             .replace(Regex("(?i)</li>"), "\n")
             .replace(Regex("<[^>]*>"), "")
-            .replace(Regex("&(#x?[0-9a-fA-F]+|\\w+);")) { m ->
-                val n = m.groupValues[1]
-                if (n.startsWith("#")) {
-                    val code =
-                        if (n.startsWith("#x") || n.startsWith("#X")) n.drop(2).toIntOrNull(16)
-                        else n.drop(1).toIntOrNull()
-                    if (code == null) m.value else Character.toChars(code).concatToString()
-                } else named[n] ?: m.value
-            }
+            .let { signs(it) }
+
+    /** Signs written by name or number (&amp;, &#8217;) as themselves. */
+    internal fun signs(text: String): String =
+        text.replace(Regex("&(#[xX]?[0-9a-fA-F]+|\\w+);")) { m ->
+            val n = m.groupValues[1]
+            if (!n.startsWith("#")) return@replace named[n] ?: m.value
+            val code = if (n[1] == 'x' || n[1] == 'X') n.drop(2).toIntOrNull(16) else n.drop(1).toIntOrNull()
+            if (code == null) m.value else Character.toChars(code).concatToString()
+        }
 
     fun escapeHtml(text: CharSequence): String = TextUtils.htmlEncode(text.toString())
 }

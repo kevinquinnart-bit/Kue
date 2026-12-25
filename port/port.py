@@ -200,7 +200,7 @@ def main():
                 files[n] = t.replace('art.kquinn.kueapp', pkg).replace('KueApp_', said['name'])
     for p in said['parts']:
         folder = os.path.join(HERE, 'parts', p)
-        for n in sorted(os.listdir(folder)):
+        for n in sorted(n for n in os.listdir(folder) if n.endswith('.kt')):
             files['part-' + p + '-' + n] = open(os.path.join(folder, n), encoding='utf-8').read().replace('art.kquinn.kueapp', pkg)
     for n, t in files.items():
         to = os.path.join(code, n)
@@ -279,7 +279,7 @@ import platform.UIKit.UIViewController
 object App {{
     fun wake() {{
         {(chr(10) + '        ').join(setup)}
-        {(chr(10) + '        ').join(kinds + said['background'])}
+        {(chr(10) + '        ').join(kinds + ['kue.parts.' + p + '()' for p in said['parts']] + said['background'])}
         Host.wake({{ {pkg + '.' + first if first else 'Application'}() }}, {{ {pkg}.{said['activity']}() }})
     }}
 
@@ -315,6 +315,13 @@ def project(app, said, out, kept):
         'UIBackgroundModes': ['fetch'],
         'UIUserInterfaceStyle': 'Light' if said['light'] else 'Dark',
     }
+    for p in said['parts']:
+        more = json.load(open(os.path.join(HERE, 'parts', p, 'part.json'), encoding='utf-8'))
+        for k, v in more.get('plist', {}).items():
+            plist[k] = plist.get(k, []) + v if isinstance(v, list) else v
+        said['frameworks'] += more.get('frameworks', [])
+        said['entitlements'] = {**more.get('entitlements', {}), **said['entitlements']}
+        said['packages'] = said.get('packages', []) + more.get('packages', [])
     plist.update(said['plist'])
     spec = {
         'name': said['name'],

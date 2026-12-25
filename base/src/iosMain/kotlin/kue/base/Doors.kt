@@ -26,7 +26,7 @@ import platform.darwin.NSObject
  * Where an intent goes on an iPhone: another app by its address, the share sheet, the app's settings, or the app
  * itself.
  */
-internal object Doors {
+object Doors {
     /** Ways a part of the base adds: the first that says it has taken an intent ends the search. */
     val more = ArrayList<(Intent) -> Boolean>()
 

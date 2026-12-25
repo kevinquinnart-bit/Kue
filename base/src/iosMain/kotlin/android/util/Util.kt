@@ -2,8 +2,10 @@
 package android.util
 
 import java.util.TreeMap
+import kotlinx.cinterop.useContents
 import kue.base.Base64Text
 import kue.base.Phone
+import org.xmlpull.v1.XmlPullParser
 import platform.Foundation.NSLog
 import platform.UIKit.UIScreen
 
@@ -60,9 +62,35 @@ class DisplayMetrics {
     val widthPixels: Int = (Phone.width() * density).toInt()
     val heightPixels: Int = (Phone.height() * density).toInt()
 
-    /** An iPhone's points are 163 to the inch on nearly all of them, 154 on some. */
-    val xdpi: Float = 163f * density
-    val ydpi: Float = 163f * density
+    /** The dots to an inch of this very screen, as its makers give them, counted in the dots the app draws in. */
+    val ydpi: Float =
+        UIScreen.mainScreen.let { s ->
+            val tall = s.nativeBounds.useContents { size.height.toInt() }
+            val fine =
+                when (tall) {
+                    1136,
+                    1334,
+                    1792,
+                    2266 -> 326f
+                    1920,
+                    2208 -> 401f
+                    2340 -> 476f
+                    2436,
+                    2688,
+                    2778 -> 458f
+                    2048,
+                    2160,
+                    2224,
+                    2360,
+                    2388,
+                    2420,
+                    2732,
+                    2752 -> 264f
+                    else -> 460f
+                }
+            fine * (s.scale / s.nativeScale).toFloat()
+        }
+    val xdpi: Float = ydpi
 }
 
 open class LruCache<K : Any, V : Any>(private val most: Int) {
@@ -116,4 +144,8 @@ object TypedValue {
     const val COMPLEX_UNIT_SP = 2
 
     fun applyDimension(unit: Int, value: Float, metrics: DisplayMetrics): Float = value * metrics.density
+}
+
+object Xml {
+    fun newPullParser(): XmlPullParser = XmlPullParser()
 }
