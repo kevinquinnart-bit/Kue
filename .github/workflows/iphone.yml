@@ -4,7 +4,8 @@
 # app for a real iPhone is built too, unsigned.
 name: iPhone apps
 
-# It runs when run.json changes: which apps, on which kind of Mac, and whether the one for a real iPhone is built as well.
+# It runs when run.json changes: which apps, on which kind of Mac, whether the one for a real iPhone is built as well
+# (device), and whether the simulated iPhone is gone through (pages, yes unless it says false).
 # An Intel Mac (macos-26-intel) starts at once; an Apple-chip one (macos-26, macos-15) builds with the newest Compose, but
 # there is often a long wait for one.
 on:
@@ -22,6 +23,7 @@ jobs:
       apps: ${{ steps.list.outputs.apps }}
       mac: ${{ steps.list.outputs.mac }}
       device: ${{ steps.list.outputs.device }}
+      pages: ${{ steps.list.outputs.pages }}
     steps:
       - uses: actions/checkout@v4
       - id: list
@@ -32,6 +34,7 @@ jobs:
             echo "apps=$(echo $A | jq -Rc 'split(" ")')"
             echo "mac=$(jq -r .mac run.json)"
             echo "device=$(jq -r .device run.json)"
+            echo "pages=$(jq -r '.pages != false' run.json)"
           } >> "$GITHUB_OUTPUT"
 
   app:
@@ -94,6 +97,7 @@ jobs:
           (cd "made/$APP" && xcodegen generate --spec project.json)
 
       - name: Build the code
+        if: needs.which.outputs.pages == 'true'
         run: |
           set -o pipefail
           ./gradlew ":entry:linkDebugFramework$KIND" "-Papp=$APP" --console=plain > code.log 2>&1 && tail -5 code.log || {
@@ -111,6 +115,7 @@ jobs:
           key: ${{ steps.kept.outputs.cache-primary-key }}
 
       - name: Build the app for the simulator
+        if: needs.which.outputs.pages == 'true'
         run: |
           xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -configuration Debug \
             -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" \
@@ -119,6 +124,7 @@ jobs:
           grep -q "TEST BUILD SUCCEEDED" build.log
 
       - name: Start a simulated iPhone
+        if: needs.which.outputs.pages == 'true'
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json,sys,re
@@ -139,6 +145,7 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time 09:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 
       - name: First look
+        if: needs.which.outputs.pages == 'true'
         run: |
           xcrun simctl install "$UDID" "build/Build/Products/Debug-iphonesimulator/$NAME.app"
           (xcrun simctl launch --console-pty --terminate-running-process "$UDID" "art.kquinn.$APP" -kueChecks YES > run.log 2>&1 &)
@@ -149,6 +156,7 @@ jobs:
           cp run.log "report/$APP/run.txt"
 
       - name: Through the pages
+        if: needs.which.outputs.pages == 'true'
         run: |
           xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -destination "id=$UDID" \
             -derivedDataPath build -resultBundlePath checks.xcresult CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- test-without-building > checks.log 2>&1 || true
@@ -177,14 +185,15 @@ jobs:
           for f in ~/Library/Logs/DiagnosticReports/$NAME*.ips; do [ -f "$f" ] && head -c 12000 "$f" > "report/$APP/crash.txt" && break; done || true
 
       - name: Pack the app for a simulator
-        if: success()
+        if: needs.which.outputs.pages == 'true' && success()
         run: (cd build/Build/Products/Debug-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/$NAME-simulator.zip" "$NAME.app")
 
       - name: Build the app for a real iPhone, unsigned
         if: needs.which.outputs.device == 'true' && !cancelled()
         run: |
           set -o pipefail
-          ./gradlew :entry:linkReleaseFrameworkIosArm64 "-Papp=$APP" --console=plain 2>&1 | grep -vE "^(> Task|w:|Download)" | tail -60
+          ./gradlew :entry:linkReleaseFrameworkIosArm64 "-Papp=$APP" --console=plain > device-code.log 2>&1 || {
+            grep -vE "^[[:space:]]+at |^w: |^$" device-code.log | cut -c1-600 | tail -80; exit 1; }
           xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -configuration Release -sdk iphoneos \
             -derivedDataPath device CODE_SIGNING_ALLOWED=NO build > device.log 2>&1 || true
           grep -E "error:|BUILD (FAILED|SUCC)" device.log | sort -u | head -20
@@ -217,6 +226,6 @@ jobs:
               git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" && cd ..; }
             (cd page && git config user.name Kue && git config user.email kue@kue.invalid
              git rev-parse -q --verify HEAD > /dev/null || git commit -q --allow-empty -m "Pictures of the iPhone apps, a fresh start"
-             rm -rf "$APP" && cp -R "../report/$APP" . && git add -A && git commit -qm "$NAME on a simulated iPhone" && git push -q origin ios-report) && exit 0
+             [ -f "../report/$APP/checks.txt" ] && rm -rf "$APP"; mkdir -p "$APP" && cp -R "../report/$APP/." "$APP/" && git add -A && git commit -qm "$NAME on a simulated iPhone" && git push -q origin ios-report) && exit 0
             sleep $((turn * 7))
           done
