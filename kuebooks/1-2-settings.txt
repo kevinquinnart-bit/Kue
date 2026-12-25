@@ -1,34 +1,31 @@
-  KueBooks'
-  KueBooks'
-  Settings'
-* Account, No Google account'
-  Account'
-  No Google account'
-* KueBooks, 0 books'
-  KueBooks'
-  0 books'
-* Phone space, 0 MB of Drive books'
-  Phone space'
-  0 MB of Drive books'
-* Where books come from'
-  Where books come from'
-* Look and feel, Text size 3 of 5'
-  Look and feel'
-  Text size 3 of 5'
-* Notifications, Notices: off'
-  Notifications'
-  Notices: off'
-* Backup and sync, Kept by the iPhone's own backup'
-  Backup and sync'
-  Kept by the iPhone's own backup'
-* Privacy and storage, Nothing leaves this phone'
-  Privacy and storage'
-  Nothing leaves this phone'
-* Your Kue apps, 0 of 12 on this phone'
-  Your Kue apps'
-  0 of 12 on this phone'
-* Help and about, Version 1.0.0'
-  Help and about'
-  Version 1.0.0'
-  KueBooks'
-  KueBooks'
+  KueBooks
+  Settings
+* Account, No Google account
+  Account
+  No Google account
+* KueBooks, 0 books
+  KueBooks
+  0 books
+* Phone space, 0 MB of Drive books
+  Phone space
+  0 MB of Drive books
+* Where books come from
+  Where books come from
+* Look and feel, Text size 3 of 5
+  Look and feel
+  Text size 3 of 5
+* Notifications, None sent
+  Notifications
+  None sent
+* Backup and sync, Kept by the iPhone's own backup
+  Backup and sync
+  Kept by the iPhone's own backup
+* Privacy and storage, Nothing leaves this phone
+  Privacy and storage
+  Nothing leaves this phone
+* Your Kue apps, 0 of 12 on this phone
+  Your Kue apps
+  0 of 12 on this phone
+* Help and about, Version 1.0.0
+  Help and about
+  Version 1.0.0

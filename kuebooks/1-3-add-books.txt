@@ -1,16 +1,13 @@
-  KueBooks'
-  KueBooks'
-  Add books'
-  THIS PHONE'
-* Pick books'
-  Pick books'
-* A whole folder'
-  A whole folder'
-  GOOGLE DRIVE'
-* Add a Google account'
-  Add a Google account'
+  KueBooks
+  Add books
+  THIS PHONE
+* Pick books
+  Pick books
+* A whole folder
+  A whole folder
+  GOOGLE DRIVE
+* Add a Google account
+  Add a Google account
   Ebooks and comics anywhere in the Drive. PDFs and text in folders named for books, or anywhere in an account named for b
-  AUDIOBOOKS'
-  Audiobooks play in KueSounds.'
-  KueBooks'
-  KueBooks'
+  AUDIOBOOKS
+  Audiobooks play in KueSounds.

@@ -1,11 +1,8 @@
-  KueBooks'
-  KueBooks'
-* KueBooks'
-  KueBooks'
-* Settings'
-  No books yet'
-  Ebooks, PDFs and comics from this phone or your Google Drive.'
-* Add books'
-  Add books'
-  KueBooks'
-  KueBooks'
+  KueBooks
+* KueBooks
+  KueBooks
+* Settings
+  No books yet
+  Ebooks, PDFs and comics from this phone or your Google Drive.
+* Add books
+  Add books
