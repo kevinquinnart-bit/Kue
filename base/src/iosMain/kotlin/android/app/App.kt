@@ -306,6 +306,8 @@ class AlarmManager internal constructor() {
     class AlarmClockInfo(val triggerTime: Long, val showIntent: PendingIntent?)
 
     companion object {
+        const val ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED =
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
         const val RTC_WAKEUP = 0
         const val RTC = 1
         const val ELAPSED_REALTIME_WAKEUP = 2
