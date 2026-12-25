@@ -1,4 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:85: error: -[Checks.Checks testPages] : Failed to resolve query: Application art.kquinn.kuetv is not running
-Test Case '-[Checks.Checks testPages]' failed (82.542 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (155.140 seconds).
+** TEST EXECUTE SUCCEEDED **

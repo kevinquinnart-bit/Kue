@@ -1,50 +1,7 @@
-Function doesn't have or inherit @Throws annotation and thus exception isn't propagated from Kotlin to Objective-C/Swift as NSError.
-It is considered unexpected and unhandled instead. Program will be terminated.
-Uncaught Kotlin exception: kotlin.UninitializedPropertyAccessException: lateinit property app has not been initialized
-    at 0   KueTV.debug.dylib                   0x10898758d        kfun:kotlin.Throwable#<init>(kotlin.String?){} + 93 
-    at 1   KueTV.debug.dylib                   0x108986369        kfun:kotlin.Exception#<init>(kotlin.String?){} + 89 
-    at 2   KueTV.debug.dylib                   0x1089864f9        kfun:kotlin.RuntimeException#<init>(kotlin.String?){} + 89 
-    at 3   KueTV.debug.dylib                   0x108986ed9        kfun:kotlin.UninitializedPropertyAccessException#<init>(kotlin.String?){} + 89 
-    at 4   KueTV.debug.dylib                   0x108a267f5        kfun:kotlin.internal#throwUninitializedPropertyAccessException(kotlin.String){}kotlin.Nothing + 469 
-    at 5   KueTV.debug.dylib                   0x107c90ec4        kfun:kue.base.Phone#<get-app>(){}android.app.Application + 196 
-    at 6   KueTV.debug.dylib                   0x107dcefa1        kfun:kue.app.App#wake(){} + 5729 
-    at 7   KueTV.debug.dylib                   0x107dcf069        kfun:kue.app.App#open(){}platform.UIKit.UIViewController + 105 
-    at 8   KueTV.debug.dylib                   0x108813617        kfun:Kue#page(){}platform.UIKit.UIViewController + 103 
-    at 9   KueTV.debug.dylib                   0x1088249ce        objc2kotlin_kfun:Kue#page(){}platform.UIKit.UIViewController + 142 
-    at 10  KueTV.debug.dylib                   0x107b7a1e7        $s5KueTV14PageControllerC7nibName6bundleACSSSg_So8NSBundleCSgtcfc + 183 (/Users/runner/work/Kue/Kue/ios/App/App.swift:86:35)
-    at 11  KueTV.debug.dylib                   0x107b7a3b7        $s5KueTV14PageControllerC7nibName6bundleACSSSg_So8NSBundleCSgtcfcTo + 151 
-    at 12  KueTV.debug.dylib                   0x107b7a6f2        $sSo16UIViewControllerCABycfcTO + 18 
-    at 13  KueTV.debug.dylib                   0x107b77bae        $sSo16UIViewControllerCABycfC + 30 (/Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk/usr/include/objc/NSObject.h:<unknown>)
-    at 14  KueTV.debug.dylib                   0x107b778dd        $s5KueTV13SceneDelegateC5scene_13willConnectTo7optionsySo7UISceneC_So0J7SessionCSo0J17ConnectionOptionsCtF + 445 (/Users/runner/work/Kue/Kue/ios/App/App.swift:48:37)
-    at 15  KueTV.debug.dylib                   0x107b77fd8        $s5KueTV13SceneDelegateC5scene_13willConnectTo7optionsySo7UISceneC_So0J7SessionCSo0J17ConnectionOptionsCtFTo + 88 
-    at 16  UIKitCore                           0x7ff80850cec4     +[UIScene _sceneForFBSScene:create:withSession:connectionOptions:] + 1360 
-    at 17  UIKitCore                           0x7ff8095fbf9a     -[UIApplication _connectUISceneFromFBSScene:transitionContext:] + 1562 
-    at 18  UIKitCore                           0x7ff8095fc402     -[UIApplication workspace:didCreateScene:withTransitionContext:completion:] + 429 
-    at 19  UIKitCore                           0x7ff808e32a8d     -[UIApplicationSceneClientAgent scene:didInitializeWithEvent:completion:] + 349 
-    at 20  FrontBoardServices                  0x7ff80bb42c02     __95-[FBSScene _callOutQueue_didCreateWithTransitionContext:alternativeCreationCallout:completion:]_block_invoke + 406 
-    at 21  FrontBoardServices                  0x7ff80bb432a3     -[FBSScene _callOutQueue_maybeCoalesceClientSettingsUpdates:] + 115 
-    at 22  FrontBoardServices                  0x7ff80bb429f2     -[FBSScene _callOutQueue_didCreateWithTransitionContext:alternativeCreationCallout:completion:] + 537 
-    at 23  FrontBoardServices                  0x7ff80bbc8ff2     __93-[FBSWorkspaceScenesClient _callOutQueue_sendDidCreateForScene:transitionContext:completion:]_block_invoke.541 + 277 
-    at 24  FrontBoardServices                  0x7ff80bb53ae7     -[FBSWorkspace _calloutQueue_executeCalloutFromSource:withBlock:] + 201 
-    at 25  FrontBoardServices                  0x7ff80bb7934e     -[FBSWorkspaceScenesClient _callOutQueue_sendDidCreateForScene:transitionContext:completion:] + 570 
-    at 26  FrontBoardServices                  0x7ff80bb7aee3     __92-[FBSWorkspaceScenesClient createSceneWithIdentity:parameters:transitionContext:completion:]_block_invoke.431 + 243 
-    at 27  FrontBoardServices                  0x7ff80bb53ae7     -[FBSWorkspace _calloutQueue_executeCalloutFromSource:withBlock:] + 201 
-    at 28  libdispatch.dylib                   0x7ff80288b3a8     _dispatch_client_callout + 5 
-    at 29  libdispatch.dylib                   0x7ff802875d6b     _dispatch_block_invoke_direct + 472 
-    at 30  BoardServices                       0x7ff80b50cfb8     __BSSERVICEMAINRUNLOOPQUEUE_IS_CALLING_OUT_TO_A_BLOCK__ + 29 
-    at 31  BoardServices                       0x7ff80b50bc0e     BSServiceMainRunLoopSourceHandler + 191 
-    at 32  CoreFoundation                      0x7ff802b2689c     __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__ + 16 
-    at 33  CoreFoundation                      0x7ff802b267de     __CFRunLoopDoSource0 + 156 
-    at 34  CoreFoundation                      0x7ff802b2602c     __CFRunLoopDoSources0 + 310 
-    at 35  CoreFoundation                      0x7ff802b25132     __CFRunLoopRun + 919 
-    at 36  CoreFoundation                      0x7ff802b20089     _CFRunLoopRunSpecificWithOptions + 495 
-    at 37  GraphicsServices                    0x7ff81762b90b     GSEventRunModal + 93 
-    at 38  UIKitCore                           0x7ff8095fa1b4     -[UIApplication _run] + 841 
-    at 39  UIKitCore                           0x7ff809efe6b3     UIApplicationMain + 119 
-    at 40  UIKitCore                           0x7ff8083521d6     block_destroy_helper.15 + 5686 
-    at 41  KueTV.debug.dylib                   0x107b77367        $sSo21UIApplicationDelegateP5UIKitE4mainyyFZ + 119 
-    at 42  KueTV.debug.dylib                   0x107b772db        $s5KueTV11AppDelegateC5$mainyyFZ + 27 
-    at 43  KueTV.debug.dylib                   0x107b7a617        __debug_main_executable_dylib_entry_point + 23 (/Users/runner/work/Kue/Kue/ios/App/App.swift:<unknown>)
-    at 44  dyld                                0x1009ccd4c        0x0 + 4305243468 
-    at 45  ???                                 0x102b721d7        0x0 + 4340523479 
-art.kquinn.kuetv: 19698
+2026-12-25 10:13:12.908 KueTV[18620:60159] KueReport: 25 Dec 10:13:12  App: opened, version 1.0.0; the TV has been on for 22 min
+2026-12-25 10:13:12.911 KueTV[18620:60159] KueReport: 25 Dec 10:13:12  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
+2026-12-25 10:13:12.919 KueTV[18620:61029] KueReport: 25 Dec 10:13:12  Storage: free on the TV 124.8 GB; KueTV: Lists, guides and settings 0 MB
+2026-12-25 10:13:13.542 KueTV[18620:60159] KueReport: 25 Dec 10:13:13  Aerial: an iPhone has no aerial
+2026-12-25 10:13:13.544 KueTV[18620:60159] KueReport: 25 Dec 10:13:13  Free channels: 0 channels in all, from 0 lists and the add-ons
+2026-12-25 10:13:16.806 KueTV[18620:60159] KueReport: 25 Dec 10:13:16  Sync: on: answering the other device
+2026-12-25 10:13:16.845 KueTV[18620:61028] KueReport: 25 Dec 10:13:16  Slow: the screen was stuck for 3932 ms; at the time: (nothing given)
