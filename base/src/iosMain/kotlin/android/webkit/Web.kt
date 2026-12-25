@@ -212,6 +212,8 @@ open class WebView(context: Context) : View(context) {
         }
 
     /** The page's script can call [name].word(...) for the word this door has. */
+    fun addJavascriptInterface(on: List<PageDoor>, name: String) = on.forEach { addJavascriptInterface(it, name) }
+
     fun addJavascriptInterface(on: PageDoor, name: String) {
         door.ways["$name.${on.word}"] = on.told
         val script =

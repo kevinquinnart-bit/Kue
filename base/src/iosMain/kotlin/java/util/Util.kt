@@ -30,6 +30,33 @@ typealias HashMap<K, V> = kotlin.collections.HashMap<K, V>
 
 typealias LinkedHashMap<K, V> = kotlin.collections.LinkedHashMap<K, V>
 
+/** A map that can let go of its oldest as it grows: the one put in longest ago, or with [byUse] the one asked for. */
+open class ForgettingMap<K, V>(
+    size: Int = 16,
+    load: Float = 0.75f,
+    private val byUse: Boolean = false,
+    private val held: kotlin.collections.LinkedHashMap<K, V> = kotlin.collections.LinkedHashMap(),
+) : MutableMap<K, V> by held {
+    protected open fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?): Boolean = false
+
+    override fun get(key: K): V? {
+        val v = held[key]
+        if (byUse && v != null) {
+            held.remove(key)
+            held[key] = v
+        }
+        return v
+    }
+
+    override fun put(key: K, value: V): V? {
+        val was = if (byUse) held.remove(key) else held[key]
+        held[key] = value
+        val first = held.entries.first()
+        if (removeEldestEntry(first)) held.remove(first.key)
+        return was
+    }
+}
+
 typealias HashSet<T> = kotlin.collections.HashSet<T>
 
 typealias LinkedHashSet<T> = kotlin.collections.LinkedHashSet<T>
@@ -198,24 +225,10 @@ class UUID(val mostSignificantBits: Long, val leastSignificantBits: Long) : Comp
     }
 }
 
-open class Random(private val dice: Dice = Dice.Default) {
+open class Random(private val dice: Dice = Dice.Default) : Dice() {
     constructor(seed: Long) : this(Dice(seed))
 
-    fun nextInt(): Int = dice.nextInt()
-
-    open fun nextInt(end: Int): Int = dice.nextInt(end)
-
-    fun nextLong(): Long = dice.nextLong()
-
-    fun nextDouble(): Double = dice.nextDouble()
-
-    fun nextFloat(): Float = dice.nextFloat()
-
-    fun nextBoolean(): Boolean = dice.nextBoolean()
-
-    open fun nextBytes(into: ByteArray) {
-        dice.nextBytes(into)
-    }
+    override fun nextBits(bitCount: Int): Int = dice.nextBits(bitCount)
 }
 
 class TimeZone internal constructor(internal val zone: ZoneId) {
@@ -400,7 +413,26 @@ open class Calendar internal constructor(private var zone: ZoneId) {
     }
 }
 
+/** Things handed out one at a time. */
+class Enumeration<T> internal constructor(private val all: Collection<T>) {
+    private val left = all.iterator()
+
+    fun hasMoreElements(): Boolean = left.hasNext()
+
+    fun nextElement(): T = left.next()
+
+    fun toList(): List<T> = all.toList()
+
+    fun asSequence(): Sequence<T> = all.asSequence()
+
+    operator fun iterator(): Iterator<T> = left
+}
+
 object Collections {
+    fun <T> enumeration(all: Collection<T>): Enumeration<T> = Enumeration(all)
+
+    fun <T> list(all: Enumeration<T>): ArrayList<T> = ArrayList(all.toList())
+
     fun <T> emptyList(): List<T> = listOf()
 
     fun <T> synchronizedSet(of: MutableSet<T>): MutableSet<T> = Guarded.OfSet(of)

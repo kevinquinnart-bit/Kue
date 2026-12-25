@@ -80,6 +80,7 @@ class MediaMetadata private constructor(b: Builder) {
     val artworkUri: Uri? = b.artworkUri
     val artworkData: ByteArray? = b.artworkData
     val trackNumber: Int? = b.trackNumber
+    val totalTrackCount: Int? = b.totalTrackCount
     val discNumber: Int? = b.discNumber
     val recordingYear: Int? = b.recordingYear
     val durationMs: Long? = b.durationMs
@@ -105,6 +106,7 @@ class MediaMetadata private constructor(b: Builder) {
         internal var artworkUri: Uri? = null
         internal var artworkData: ByteArray? = null
         internal var trackNumber: Int? = null
+        internal var totalTrackCount: Int? = null
         internal var discNumber: Int? = null
         internal var recordingYear: Int? = null
         internal var durationMs: Long? = null
@@ -128,6 +130,7 @@ class MediaMetadata private constructor(b: Builder) {
             artworkUri = m.artworkUri
             artworkData = m.artworkData
             trackNumber = m.trackNumber
+            totalTrackCount = m.totalTrackCount
             discNumber = m.discNumber
             recordingYear = m.recordingYear
             durationMs = m.durationMs
@@ -164,6 +167,8 @@ class MediaMetadata private constructor(b: Builder) {
         fun setArtworkData(to: ByteArray?, kind: Int?): Builder = apply { artworkData = to }
 
         fun setTrackNumber(to: Int?): Builder = apply { trackNumber = to }
+
+        fun setTotalTrackCount(to: Int?): Builder = apply { totalTrackCount = to }
 
         fun setDiscNumber(to: Int?): Builder = apply { discNumber = to }
 

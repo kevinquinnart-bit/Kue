@@ -64,6 +64,9 @@ class URI(private val text: String) {
     val port: Int
         get() = rawAuthority?.let { Regex(":(\\d+)$").find(it)?.groupValues?.get(1)?.toIntOrNull() } ?: -1
 
+    val rawUserInfo: String?
+        get() = rawAuthority?.takeIf { '@' in it }?.substringBeforeLast('@')
+
     val userInfo: String?
         get() = rawAuthority?.let { if ('@' in it) unpercent(it.substringBeforeLast('@'), false) else null }
 

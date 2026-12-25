@@ -1,0 +1,5 @@
+{
+  "plist": {
+    "NSMicrophoneUsageDescription": "To measure how loud it is. Nothing is recorded or kept."
+  }
+}

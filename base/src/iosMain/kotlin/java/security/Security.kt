@@ -17,6 +17,7 @@ import platform.CoreCrypto.CC_SHA1
 import platform.CoreCrypto.CC_SHA256
 import platform.CoreCrypto.CC_SHA384
 import platform.CoreCrypto.CC_SHA512
+import platform.posix.arc4random
 import platform.posix.arc4random_buf
 
 open class GeneralSecurityException(message: String? = null, cause: Throwable? = null) : Exception(message, cause)
@@ -92,11 +93,12 @@ class MessageDigest private constructor(val algorithm: String, private val size:
 
 /** Chance from the phone itself. */
 class SecureRandom : Random() {
-    override fun nextBytes(into: ByteArray) {
-        if (into.isNotEmpty()) into.usePinned { arc4random_buf(it.addressOf(0), into.size.convert()) }
-    }
+    override fun nextBits(bitCount: Int): Int = if (bitCount <= 0) 0 else (arc4random() shr (32 - bitCount)).toInt()
 
-    override fun nextInt(end: Int): Int = platform.posix.arc4random_uniform(end.toUInt()).toInt()
+    override fun nextBytes(array: ByteArray): ByteArray {
+        if (array.isNotEmpty()) array.usePinned { arc4random_buf(it.addressOf(0), array.size.convert()) }
+        return array
+    }
 }
 
 /** Keys kept in the phone's own key store. */

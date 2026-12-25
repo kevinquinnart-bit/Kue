@@ -427,6 +427,10 @@ interface Player {
 
     fun seekForward() = seekTo((currentPosition + 15_000).coerceAtMost(duration.coerceAtLeast(0)))
 
+    fun setPlaybackParameters(to: PlaybackParameters) {
+        playbackParameters = to
+    }
+
     fun setPlaybackSpeed(to: Float) {
         playbackParameters = playbackParameters.withSpeed(to)
     }

@@ -92,6 +92,8 @@ object System {
     }
 }
 
+typealias Void = androidx.activity.result.contract.Void
+
 class Runtime private constructor() {
     fun availableProcessors(): Int = NSProcessInfo.processInfo.activeProcessorCount.toInt()
 
@@ -100,6 +102,8 @@ class Runtime private constructor() {
     fun totalMemory(): Long = maxMemory()
 
     fun freeMemory(): Long = maxMemory() / 2
+
+    fun exit(code: Int) = System.exit(code)
 
     companion object {
         private val one = Runtime()

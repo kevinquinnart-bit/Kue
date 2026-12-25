@@ -181,6 +181,10 @@ abstract class Service : Context() {
 
     open fun onDestroy() {}
 
+    open fun onTimeout(id: Int) {}
+
+    open fun onTimeout(id: Int, kind: Int) {}
+
     abstract fun onBind(intent: Intent?): IBinder?
 
     fun startForeground(id: Int, notice: Notification) {}

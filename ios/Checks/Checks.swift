@@ -17,6 +17,7 @@ final class Checks: XCTestCase {
         var link: String?
         var maybe: Bool?
         var key: String?
+        var explore: Int?
     }
 
     private let app = XCUIApplication()
@@ -63,11 +64,55 @@ final class Checks: XCTestCase {
         return nil
     }
 
+    /// A picture of the page, and the words on it that VoiceOver would read.
     private func keep(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         a.name = name
         a.lifetime = .keepAlways
         add(a)
+        let words = app.debugDescription.components(separatedBy: "\n").compactMap { line -> String? in
+            guard let at = line.range(of: "label: '") else { return nil }
+            return (line.contains("Button") ? "* " : "  ") + line[at.upperBound...].prefix(120)
+        }
+        let b = XCTAttachment(string: words.joined(separator: "\n"))
+        b.name = name
+        b.lifetime = .keepAlways
+        add(b)
+    }
+
+    private func offered() -> [String] {
+        var names: [String] = []
+        for b in app.buttons.allElementsBoundByIndex where b.isHittable && !b.label.isEmpty && !names.contains(b.label) {
+            names.append(b.label)
+        }
+        return names
+    }
+
+    /// Opens each thing the page offers in turn, keeps a picture of it and comes back.
+    private func explore(_ most: Int, _ i: Int) {
+        let names = offered()
+        for (n, name) in names.prefix(most).enumerated() {
+            guard let e = find(name, 3) else { continue }
+            e.tap()
+            usleep(1_500_000)
+            allow()
+            let short = name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }
+            keep("\(i)-\(n + 1)-" + String(short.prefix(28)))
+            if app.state != .runningForeground { app.activate() }
+            goBack()
+            if offered() != names {
+                app.terminate()
+                app.launch()
+                sleep(3)
+                allow()
+            }
+        }
+    }
+
+    private func goBack() {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        usleep(900_000)
     }
 
     private func run(_ s: Step, _ i: Int) {
@@ -107,11 +152,8 @@ final class Checks: XCTestCase {
             }
             usleep(900_000)
         }
-        if s.back == true {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
-            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
-            usleep(900_000)
-        }
+        if s.back == true { goBack() }
+        if let most = s.explore { explore(most, i) }
         if s.home == true {
             XCUIDevice.shared.press(.home)
             sleep(2)

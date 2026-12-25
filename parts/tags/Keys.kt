@@ -140,6 +140,7 @@ class Tag internal constructor(private val kind: Kind) {
 
 class TagOptionSingleton private constructor() {
     var isAndroid = false
+    var isId3v2PaddingWillShorten = false
 
     companion object {
         private val one = TagOptionSingleton()

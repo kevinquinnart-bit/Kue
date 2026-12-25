@@ -32,6 +32,9 @@ WORDS = [
     ("in The iPhone's own backup", "in the iPhone's own backup"),
     ("so The iPhone's own backup", "so the iPhone's own backup"),
     (re.compile(r'java\.lang\.Long\.bitCount\(([^()]*)\)'), r'(\1).countOneBits()'),
+    (re.compile(r'java\.lang\.Long\.toString\((.+?), (\d+)\)'), r'(\1).toString(\2)'),
+    (re.compile(r'\.getParcelableExtra<(\w+)>\(([^()]*)\)'), r'.getParcelableExtra(\2, \1::class.java)'),
+    ('object : LinkedHashMap<', 'object : java.util.ForgettingMap<'),
     ("Fingerprint, face or your phone's PIN", "Face ID, Touch ID or your passcode"),
     ("Lock with fingerprint, face or PIN", "Lock with Face ID, Touch ID or passcode"),
     ("Your phone's own PIN always works too.", "Your passcode always works too."),
@@ -186,7 +189,7 @@ def pieces(text):
     text = re.sub(r'(\bfor \([^\n]*?\bin [^\n]*?' + got + r')(?=\) )', r'\1!!', text)
     # One kept under a name is there for good unless the lines after it ask whether it is.
     out, at = [], 0
-    for m in re.finditer(r'(?m)^( *)va[lr] (\w+) = [^\n]*?' + got + r'$', text):
+    for m in re.finditer(r'(?m)^( *)va[lr] (\w+) = [^\n]*?(?:' + got + r'|\.get\("[^"]*"\))$', text):
         name, end = m.group(2), re.compile(r'(?m)^ {0,' + str(max(len(m.group(1)) - 1, 0)) + r'}\S').search(text, m.end())
         after = text[m.end():end.start() if end else len(text)]
         if re.match(r'\s*\?', after) or re.search(r'\b' + name + r'(\?\.| [!=]= null| \?:|\.orEmpty)', after):
@@ -194,6 +197,31 @@ def pieces(text):
         out.append(text[at:m.end()] + '!!')
         at = m.end()
     return ''.join(out) + text[at:]
+
+
+def doors(text):
+    """What a page's own script may call: an object with a few marked functions becomes a door for each by name."""
+    kinds = {'String': '.orEmpty()', 'String?': '', 'Float': '?.toFloatOrNull() ?: 0f', 'Double': '?.toDoubleOrNull() ?: 0.0',
+             'Int': '?.toDoubleOrNull()?.toInt() ?: 0', 'Long': '?.toDoubleOrNull()?.toLong() ?: 0L', 'Boolean': ' == "true"'}
+    at = 0
+    while True:
+        m = re.compile(r'addJavascriptInterface\(\s*(object\s*\{)').search(text, at)
+        if not m:
+            return text.replace('import android.webkit.JavascriptInterface\n', '')
+        start = m.end() - 1
+        end = closing(text, start)
+        inside, out, i = text[start + 1:end], [], 0
+        while True:
+            f = re.compile(r'@JavascriptInterface\s+fun (\w+)\(([^()]*)\)\s*\{').search(inside, i)
+            if not f:
+                break
+            stop = closing(inside, f.end() - 1)
+            given = [a.strip().split(': ') for a in f.group(2).split(',') if a.strip()]
+            lines = ''.join(f'val {n} = said.getOrNull({k}){kinds[t]}\n' for k, (n, t) in enumerate(given))
+            out.append('android.webkit.PageDoor("' + f.group(1) + '") { said ->\n' + lines + inside[f.end():stop] + '}')
+            i = stop + 1
+        text = text[:m.start(1)] + 'listOf(' + ',\n'.join(out) + ')' + text[end + 1:]
+        at = m.end()
 
 
 def ported(text, app, said, name):
@@ -211,7 +239,12 @@ def ported(text, app, said, name):
         text = lists(pieces(text))
     text = locked(text)
     text = typed(text)
+    if '@JavascriptInterface' in text:
+        text = doors(text)
     text = saved(text, said['saved'])
+    # A drawn button has no words on it for VoiceOver to read, so its name is said here.
+    text = re.sub(r'\.clickable\(((?:[^()]|\([^()]*\))*?)onClickLabel = (label|"Settings")(?=[,)])',
+                  r'.named(\2).clickable(\1onClickLabel = \2', text)
     lines = []
     for line in text.split('\n'):
         m = re.match(r'import ([\w.]+)( as \w+)?$', line)

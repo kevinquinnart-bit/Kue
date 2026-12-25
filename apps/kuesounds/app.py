@@ -2,7 +2,8 @@
 import re
 
 name = 'KueSounds'
-parts = ['google', 'media', 'sounds', 'convert', 'tags', 'speech', 'homeshare', 'dropbox', 'spotify', 'airplay']
+parts = ['google', 'media', 'sounds', 'convert', 'tags', 'speech', 'microphone', 'homeshare', 'dropbox', 'spotify', 'airplay',
+         'pictures']
 saved = ['Saved', 'Mark', 'Book', 'Account', 'Where', 'Clip', 'List', 'LibraryData', 'Named', 'Found', 'Station', 'Seen',
          'Stored', 'Show', 'Episode', 'Result', 'Entry', 'Track', 'Folder', 'AlbumFacts', 'BetterHome', 'Part', 'Rule']
 skip = ['KueSoundsApp', 'KueWidget', 'KueWidgets', 'CastServer']
@@ -17,6 +18,8 @@ plist = {
          'LSItemContentTypes': ['org.idpf.epub-container', 'com.apple.m4a-audio', 'public.mp3', 'com.adobe.pdf']},
     ],
     'LSSupportsOpeningDocumentsInPlace': True,
+    # What is recorded from the radio shows in the Files app.
+    'UIFileSharingEnabled': True,
 }
 
 
@@ -26,6 +29,9 @@ def cut(start, end):
 
 
 edits = {
+    'AiSort.kt': [
+        ('        e.get("message").asString', '        e!!.get("message").asString'),
+    ],
     'Alarm.kt': [
         ('        am.cancel(fireIntent(c))\n', '        am.cancel(fireIntent(c))\n        WakeNotice.plan(c)\n'),
         ('        if (canRing(c)) runCatching { am.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent(c)), pi) }\n',
@@ -45,6 +51,23 @@ edits = {
         ("With Android Auto, KueSounds' music, playlists and books are on the car's own screen too.",
          "The car's own buttons play, pause and skip, and its screen shows what is playing."),
     ],
+    'Backup.kt': [
+        ('.removeSuffix(".xml")', '.removeSuffix(".txt")'),
+        (cut('        val launch = context.packageManager', '    }\n\n    private fun find('), '        kue.base.Fresh.start("KueSounds")\n'),
+    ],
+    'Books.kt': [
+        ('val s = gson.fromJson(file().readText(), Saved::class.java)', 'val s = gson.fromJson(file().readText(), Saved::class.java)!!'),
+        (cut('                        app.contentResolver\n                            .openFileDescriptor(Uri.parse(src), "r")', '                    else ->\n                        RandomAccessFile('),
+         '                        RandomAccessFile(File(Uri.parse(src).path.orEmpty()), "r").use { f ->\n'
+         '                            val read = { at: Long, n: Int ->\n'
+         '                                val a = ByteArray(n)\n'
+         '                                f.seek(at)\n'
+         '                                val got = f.read(a)\n'
+         '                                if (got <= 0) null else a.copyOf(got)\n'
+         '                            }\n'
+         '                            m4bChapters(read, f.length())\n'
+         '                        }\n'),
+    ],
     'BookUi.kt': [
         (' · get it on Google Play', ' · get it on the App Store'),
     ],
@@ -59,6 +82,20 @@ edits = {
         (re.compile(r'\n/\*\*\n \* Hears what the phone is playing.*', re.S), '\n'),
         (re.compile(r'import android\.media\.(AudioPlaybackCaptureConfiguration|projection\.\w+)\n'), ''),
     ],
+    # The App Store brings new versions.
+    'HomeUi.kt': [
+        (cut('    val offer = Updates.offer\n', '    val status = Scanner.status'), ''),
+    ],
+    # An iPhone's ringtone is the person's to choose.
+    'Lyrics.kt': [
+        (re.compile(r'\n/\*\*\n \* Set as ringtone: .*', re.S), '\n'),
+        ('import android.provider.MediaStore\n', ''),
+    ],
+    'MainActivity.kt': [
+        (cut('        if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {',
+             '        if (intent?.action == "art.kquinn.kuesounds.VOICE") {'), ''),
+        ('import android.provider.MediaStore\n', ''),
+    ],
     'NameSongUi.kt': [
         (cut('        val shareSound =', '        val start = '), ''),
         ('            else runCatching { shareSound.launch(CaptureService.question(context)) }\n', ''),
@@ -66,6 +103,17 @@ edits = {
              '                }\n                if (refused)'), ''),
         ("KueSounds needs the microphone for this. Allow it in the phone's Settings › Apps › KueSounds › Permissions.",
          'KueSounds needs the microphone for this. Allow it in Settings › Apps › KueSounds.'),
+    ],
+    'PopUpsUi.kt': [
+        ('        "ring" -> RingtoneBox(t, onClose)\n', ''),
+        ('                    SheetLine("Set as ringtone", n++, since, icon = KueSettings.Icons.RING) { doing = "ring" }\n', ''),
+        (cut('/** Set as ringtone: asked first', '/**\n * Which file a delete is about'), ''),
+    ],
+    'Online.kt': [
+        (re.compile(r'if \(Build\.VERSION\.SDK_INT >= 29\) \{\s*val values =.*?\} else \{', re.S), 'run {'),
+        ('app.getExternalFilesDir(Environment.DIRECTORY_MUSIC)', 'app.getExternalFilesDir(null)'),
+        ('"KueSounds\' music folder"', '"Files › KueSounds › KueSounds Recordings"'),
+        ('import android.provider.MediaStore\n', ''),
     ],
     # An iPhone app can open things in Spotify, not steer it.
     'OnlineUi.kt': [
@@ -83,6 +131,7 @@ edits = {
     'PlayerUi.kt': [
         ('"Cast to a speaker or TV"', '"AirPlay to a speaker or TV"'),
         ('Words("Cast", 12', 'Words("AirPlay", 12'),
+        (cut('                        line("Set as ringtone"', '                        val kept = sheetSong.id in Offline.saved'), ''),
     ],
     'PodcastsUi.kt': [
         ('"Cast to a speaker or TV"', '"AirPlay to a speaker or TV"'),

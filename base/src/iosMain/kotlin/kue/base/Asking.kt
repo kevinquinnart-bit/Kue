@@ -2,6 +2,7 @@
 package kue.base
 
 import android.net.Uri
+import androidx.lifecycle.Lifecycle
 import platform.AuthenticationServices.ASPresentationAnchor
 import platform.AuthenticationServices.ASWebAuthenticationPresentationContextProvidingProtocol
 import platform.AuthenticationServices.ASWebAuthenticationSession
@@ -24,6 +25,12 @@ object SignInPage {
         session.presentationContextProvider = anchor
         held = session to anchor
         session.start()
+    }
+
+    /** For an app that looks for its answer as it comes to the front, which a page over it doesn't make it do. */
+    fun returned() = Phone.onMain {
+        Phone.activity?.move(Lifecycle.Event.ON_PAUSE)
+        Phone.activity?.move(Lifecycle.Event.ON_RESUME)
     }
 
     private class Anchor : NSObject(), ASWebAuthenticationPresentationContextProvidingProtocol {

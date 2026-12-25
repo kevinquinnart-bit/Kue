@@ -152,9 +152,10 @@ jobs:
               for t in json.load(open(m)):
                   for a in t.get('attachments', []):
                       name = re.sub(r'_\d+_[0-9A-F-]{36}.*$', '', a.get('suggestedHumanReadableName', a['exportedFileName']))
-                      name = re.sub(r'\.png$', '', name)
-                      if a['exportedFileName'].endswith('.png'):
-                          shutil.copy('shots/' + a['exportedFileName'], f'report/{app}/{name}.png')
+                      name = re.sub(r'\.(png|txt)$', '', name)
+                      end = os.path.splitext(a['exportedFileName'])[1]
+                      if end in ('.png', '.txt'):
+                          shutil.copy('shots/' + a['exportedFileName'], f'report/{app}/{name}{end}')
           E
           for f in report/$APP/*.png; do sips -Z 1100 "$f" > /dev/null; done
           ls "report/$APP"

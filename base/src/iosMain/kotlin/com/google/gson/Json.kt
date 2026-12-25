@@ -291,7 +291,8 @@ class JsonObject : JsonElement() {
 }
 
 object JsonParser {
-    fun parseString(text: String): JsonElement = parseReader(StringReader(text))
+    fun parseString(text: String?): JsonElement =
+        parseReader(StringReader(text ?: throw JsonSyntaxException("nothing to read")))
 
     fun parseReader(from: Reader): JsonElement {
         val r = JsonReader(from)

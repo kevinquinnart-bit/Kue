@@ -2,6 +2,7 @@
 package kue.base
 
 import java.io.InputStream
+import java.io.PrintWriter
 import java.io.Reader
 import java.lang.Character
 import java.math.BigDecimal
@@ -26,6 +27,9 @@ object Charsets {
     val UTF_16BE = Charset.forName("UTF-16BE")
     val UTF_16LE = Charset.forName("UTF-16LE")
 }
+
+/** Where an error came from, line by line. */
+fun Throwable.printStackTrace(to: PrintWriter) = to.write(stackTraceToString())
 
 fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
 

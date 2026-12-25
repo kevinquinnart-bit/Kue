@@ -1,8 +1,15 @@
 [
   {"shot": "1-cars"},
   {"tap": "Add a car"},
+  {"type": "AB12 CDE", "into": "AB12 CDE"},
+  {"type": "The blue one", "into": "The blue one"},
   {"shot": "2-add-a-car"},
-  {"back": true},
-  {"tap": "Settings"},
-  {"shot": "3-settings"}
+  {"tap": "Add this car"},
+  {"wait": 2},
+  {"shot": "3-a-car"},
+  {"explore": 8},
+  {"tap": "Settings", "maybe": true},
+  {"shot": "4-settings"},
+  {"swipe": "up"},
+  {"shot": "5-settings-more"}
 ]

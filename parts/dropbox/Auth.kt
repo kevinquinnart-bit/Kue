@@ -4,13 +4,11 @@ package com.dropbox.core.android
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
-import androidx.lifecycle.Lifecycle
 import com.dropbox.core.DbxRequestConfig
 import com.dropbox.core.oauth.DbxCredential
 import java.lang.Thread
 import java.security.MessageDigest
 import java.security.SecureRandom
-import kue.base.Phone
 import kue.base.SignInPage
 
 object Auth {
@@ -46,7 +44,7 @@ object Auth {
             Thread {
                 val answer = to?.getQueryParameter("code")
                 if (answer != null) got = runCatching { swap(answer, secret, back, key) }.getOrNull()
-                Phone.onMain { returned() }
+                SignInPage.returned()
             }
                 .start()
         }
@@ -67,12 +65,6 @@ object Auth {
             o["refresh_token"]?.asString,
             key,
         )
-    }
-
-    /** The app looks for its answer when it comes to the front, which the page over it doesn't make it do. */
-    private fun returned() {
-        Phone.activity?.move(Lifecycle.Event.ON_PAUSE)
-        Phone.activity?.move(Lifecycle.Event.ON_RESUME)
     }
 
     fun getDbxCredential(): DbxCredential? = got

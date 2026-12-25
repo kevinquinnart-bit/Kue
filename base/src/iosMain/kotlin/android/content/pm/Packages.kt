@@ -11,6 +11,9 @@ class ApplicationInfo(val packageName: String = Phone.id) {
     val nativeLibraryDir: String?
         get() = null
 
+    val dataDir: String
+        get() = Phone.app.dataDir.path
+
     val sourceDir: String
         get() = ""
 

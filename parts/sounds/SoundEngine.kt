@@ -29,6 +29,7 @@ import platform.AVFAudio.AVAudioPCMBuffer
 import platform.AVFAudio.AVAudioPlayerNode
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioUnitTimePitch
+import platform.AVFAudio.sampleRate
 import platform.AVFAudio.setActive
 import platform.Foundation.NSCondition
 import platform.Foundation.NSDate

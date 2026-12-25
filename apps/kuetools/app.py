@@ -1,3 +1,3 @@
 # v2026.12.25
 name = 'KueTools'
-parts = ['senses']
+parts = ['senses', 'microphone']

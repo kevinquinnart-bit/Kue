@@ -314,4 +314,5 @@ abstract class MediaLibraryService : MediaSessionService() {
 
 object DefaultMediaNotificationProvider {
     const val DEFAULT_NOTIFICATION_ID = 1001
+    const val DEFAULT_CHANNEL_ID = "default_channel_id"
 }

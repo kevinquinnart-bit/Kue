@@ -1,1 +1,8 @@
-[{"shot": "1-start"}]
+[
+  {"shot": "1-start"},
+  {"explore": 10},
+  {"tap": "Settings", "maybe": true},
+  {"shot": "2-settings"},
+  {"swipe": "up"},
+  {"shot": "3-settings-more"}
+]
