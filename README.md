@@ -54,7 +54,7 @@ Went through its pages. Builds for a real iPhone.
 
 Went through its pages. Builds for a real iPhone.
 
-<img src="kuemoney/1-start.png" width="24%" alt="KueMoney"> <img src="kuemoney/1-4-payments.png" width="24%" alt="KueMoney"> <img src="kuemoney/1-6-credit.png" width="24%" alt="KueMoney"> <img src="kuemoney/1-8-money-in.png" width="24%" alt="KueMoney">
+<img src="kuemoney/1-start.png" width="24%" alt="KueMoney"> <img src="kuemoney/1-2-settings.png" width="24%" alt="KueMoney"> <img src="kuemoney/1-3-money-in.png" width="24%" alt="KueMoney"> <img src="kuemoney/3-settings-more.png" width="24%" alt="KueMoney">
 
 ## [KueHealth](kuehealth)
 

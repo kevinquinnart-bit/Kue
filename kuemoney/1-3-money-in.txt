@@ -1,0 +1,54 @@
+  KueMoney
+* KueMoney
+  KueMoney
+* Settings
+  Left each month
+  £0.00
+  Money in
+  £0.00
+  Money out
+  £0.00
+  KEEP IT UP TO DATE
+  Start below: tap the usual items in each section to add what you have, and add anything else of your own.
+* Money in
+  Money in
+* Housing and debts
+  Housing and debts
+* + Mortgage
+  + Mortgage
+* + Rent
+  + Rent
+* + Car finance
+  + Car finance
+* + Personal loan
+  + Personal loan
+* + Loan from family or friends
+  + Loan from family or friends
+* + Ground rent or service charge
+  + Ground rent or service charge
+* + Credit card or loan
+  + Credit card or loan
+* + Something else
+  + Something else
+* Utilities
+  Utilities
+* + Gas and electricity
+  + Gas and electricity
+* + Water
+  + Water
+* + Council tax
+  + Council tax
+* + Broadband and landline
+  + Broadband and landline
+  WAYS TO SAVE
+  Fill in your budget, or bring in your spending, and ideas to save will show here.
+* Budget
+  Budget
+* Payments
+  Payments
+* Spending
+  Spending
+* Credit
+  Credit
+* Deals
+  Deals
