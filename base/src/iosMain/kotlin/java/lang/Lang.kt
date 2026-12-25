@@ -2,6 +2,7 @@
 package java.lang
 
 import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.native.concurrent.ThreadLocal
 import kotlin.random.Random
@@ -152,6 +153,26 @@ object Math {
     fun sin(x: Double): Double = kotlin.math.sin(x)
 
     fun cos(x: Double): Double = kotlin.math.cos(x)
+
+    fun tan(x: Double): Double = kotlin.math.tan(x)
+
+    fun asin(x: Double): Double = kotlin.math.asin(x)
+
+    fun acos(x: Double): Double = kotlin.math.acos(x)
+
+    fun atan(x: Double): Double = kotlin.math.atan(x)
+
+    fun atan2(y: Double, x: Double): Double = kotlin.math.atan2(y, x)
+
+    fun hypot(x: Double, y: Double): Double = kotlin.math.hypot(x, y)
+
+    fun tanh(x: Double): Double = kotlin.math.tanh(x)
+
+    fun exp(x: Double): Double = kotlin.math.exp(x)
+
+    fun log(x: Double): Double = ln(x)
+
+    fun log10(x: Double): Double = kotlin.math.log10(x)
 
     fun ceil(x: Double): Double = kotlin.math.ceil(x)
 

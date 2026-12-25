@@ -1,0 +1,4 @@
+{
+  "plist": {"NSAppleMusicUsageDescription": "To show what the iPhone is playing, and to pause it or go on to the next."},
+  "frameworks": ["MediaPlayer"]
+}

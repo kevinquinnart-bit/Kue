@@ -1,0 +1,99 @@
+// v2026.12.25
+package kue.parts
+
+import kue.base.Permissions
+import kue.base.toBytes
+import platform.Contacts.CNAuthorizationStatusAuthorized
+import platform.Contacts.CNAuthorizationStatusDenied
+import platform.Contacts.CNAuthorizationStatusRestricted
+import platform.Contacts.CNContact
+import platform.Contacts.CNContactFamilyNameKey
+import platform.Contacts.CNContactFetchRequest
+import platform.Contacts.CNContactGivenNameKey
+import platform.Contacts.CNContactIdentifierKey
+import platform.Contacts.CNContactOrganizationNameKey
+import platform.Contacts.CNContactPhoneNumbersKey
+import platform.Contacts.CNContactStore
+import platform.Contacts.CNContactThumbnailImageDataKey
+import platform.Contacts.CNEntityType
+import platform.Contacts.CNLabeledValue
+import platform.Contacts.CNPhoneNumber
+
+/** The people in the iPhone's contacts. */
+fun people() {
+    Permissions.ways["android.permission.READ_CONTACTS"] =
+        Permissions.Way({ PhoneBook.allowed }, { PhoneBook.refused }, { done -> PhoneBook.ask(done) })
+}
+
+object PhoneBook {
+    /** [id] stands for the iPhone's own long name for the person, which is made of letters. */
+    class One(val id: Long, val name: String, val numbers: List<String>, internal val key: String)
+
+    private val store by lazy { CNContactStore() }
+    private var held: List<One>? = null
+
+    private fun state() = CNContactStore.authorizationStatusForEntityType(CNEntityType.CNEntityTypeContacts)
+
+    /** Allowed for everybody, or for the few people picked, which newer iPhones offer. */
+    val allowed: Boolean
+        get() = state().let { it == CNAuthorizationStatusAuthorized || it.toInt() == SOME }
+
+    val refused: Boolean
+        get() = state().let { it == CNAuthorizationStatusDenied || it == CNAuthorizationStatusRestricted }
+
+    fun ask(done: (Boolean) -> Unit) =
+        store.requestAccessForEntityType(CNEntityType.CNEntityTypeContacts) { yes, _ ->
+            held = null
+            done(yes)
+        }
+
+    /** Everyone, A to Z. Off the main thread. Read once, and again after [again]. */
+    fun all(): List<One> {
+        held?.let {
+            return it
+        }
+        if (!allowed) return emptyList()
+        val out = ArrayList<One>()
+        val want =
+            CNContactFetchRequest(
+                keysToFetch =
+                    listOf(
+                        CNContactIdentifierKey,
+                        CNContactGivenNameKey,
+                        CNContactFamilyNameKey,
+                        CNContactOrganizationNameKey,
+                        CNContactPhoneNumbersKey,
+                    )
+            )
+        store.enumerateContactsWithFetchRequest(want, null) { c, _ -> if (c != null) out += one(c) }
+        return out.filter { it.name.isNotEmpty() }.sortedBy { it.name.lowercase() }.also { held = it }
+    }
+
+    fun again() {
+        held = null
+    }
+
+    private fun one(c: CNContact): One {
+        val name = (c.givenName.trim() + " " + c.familyName.trim()).trim().ifEmpty { c.organizationName.trim() }
+        val numbers =
+            c.phoneNumbers.mapNotNull { ((it as? CNLabeledValue)?.value as? CNPhoneNumber)?.stringValue?.trim() }
+        return One(number(c.identifier), name, numbers.filter { it.isNotEmpty() }, c.identifier)
+    }
+
+    /** The same letters always come to the same number, so what is kept by number still means the same person. */
+    private fun number(of: String): Long {
+        var n = -0x340d631b7bdddcdbL
+        for (ch in of) n = (n xor ch.code.toLong()) * 0x100000001b3L
+        return n and Long.MAX_VALUE
+    }
+
+    fun person(id: Long): One? = all().firstOrNull { it.id == id }
+
+    fun photo(id: Long): ByteArray? {
+        val key = person(id)?.key ?: return null
+        val c = store.unifiedContactWithIdentifier(key, listOf(CNContactThumbnailImageDataKey), null) ?: return null
+        return c.thumbnailImageData?.toBytes()
+    }
+
+    private const val SOME = 4
+}

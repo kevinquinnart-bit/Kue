@@ -210,6 +210,8 @@ class HttpUrl private constructor(private val text: String) {
 
         fun String.toHttpUrlOrNull(): HttpUrl? = runCatching { toHttpUrl() }.getOrNull()
 
+        fun defaultPort(scheme: String): Int = if (scheme == "https") 443 else if (scheme == "http") 80 else -1
+
         /** Spaces and letters outside plain English are written the web's way; what is already so is left. */
         private fun clean(text: String): String {
             val out = StringBuilder()

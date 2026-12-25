@@ -1,0 +1,55 @@
+// v2026.12.25
+package art.kquinn.kuetv
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.runtime.Composable
+
+/** The other apps on a TV, its settings and its tools. An iPhone keeps all of them to itself. */
+object DeviceApps {
+    class App(val packageName: String, val name: String, val picture: Bitmap?)
+
+    fun list(context: Context, square: Boolean = false): List<App> = emptyList()
+
+    fun matching(apps: List<App>, typed: String): List<App> = apps
+}
+
+object Launcher {
+    const val AMAZON_STORE = ""
+
+    class TvSetting(val label: String, val icon: String, val below: String)
+
+    fun isHome(context: Context): Boolean = false
+
+    fun tvSettings(context: Context): List<TvSetting> = emptyList()
+
+    fun tvTools(context: Context): List<DeviceApps.App> = emptyList()
+
+    fun open(context: Context, setting: TvSetting): Boolean = false
+
+    fun openTvSettings(context: Context, developer: Boolean = false): Boolean = false
+
+    fun openTvTool(context: Context, name: String): Boolean = false
+
+    fun openLeavingHome(context: Context, pkg: String): Boolean = false
+
+    fun openAppstore(context: Context): Boolean = false
+}
+
+/** Fetching for a TV over a phone's own connection is between Android devices. */
+object PhoneLink {
+    const val NAME = ""
+    const val playersOnly = false
+    val changes = 0
+    val turn = Any()
+
+    fun resume(context: Context) {}
+
+    fun knock() {}
+
+    fun raised(context: Context): Boolean = false
+
+    fun asked(context: Context, from: String, said: Map<String, String>): String? = null
+}
+
+@Composable internal fun PhoneLinkQuestion() {}

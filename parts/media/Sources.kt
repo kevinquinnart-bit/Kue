@@ -61,7 +61,9 @@ interface DataSource {
 }
 
 interface HttpDataSource : DataSource {
-    interface Factory : DataSource.Factory
+    interface Factory : DataSource.Factory {
+        fun setDefaultRequestProperties(to: Map<String, String>): Factory
+    }
 
     open class HttpDataSourceException(message: String?, cause: Throwable?, val reason: Int = 0) :
         IOException(message, cause)
@@ -133,7 +135,7 @@ class DefaultHttpDataSource private constructor() {
 
         fun setUserAgent(to: String?): Factory = apply { to?.let { headers = headers + ("User-Agent" to it) } }
 
-        fun setDefaultRequestProperties(to: Map<String, String>): Factory = apply { headers = headers + to }
+        override fun setDefaultRequestProperties(to: Map<String, String>): Factory = apply { headers = headers + to }
 
         fun setAllowCrossProtocolRedirects(to: Boolean): Factory = this
 

@@ -7,7 +7,9 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.lang.Class
 import java.lang.Runnable
+import java.lang.Runtime
 import java.lang.Thread
+import java.util.Locale
 import java.util.UUID
 import kue.base.Phone
 import kue.base.synchronized
@@ -484,12 +486,28 @@ class BatteryManager internal constructor() {
 
 object UserHandle
 
+/** The languages the phone is set to, the first one first. */
+class LocaleList internal constructor(private val all: List<Locale>) {
+    operator fun get(i: Int): Locale = all[i]
+
+    fun size(): Int = all.size
+
+    fun isEmpty(): Boolean = all.isEmpty()
+
+    companion object {
+        fun getDefault(): LocaleList = LocaleList(listOf(Locale.getDefault()))
+    }
+}
+
 object StrictMode {
     fun setVmPolicy(to: Any?) {}
 }
 
 object Debug {
     fun isDebuggerConnected(): Boolean = false
+
+    /** An iPhone keeps one count for everything an app holds. */
+    fun getNativeHeapAllocatedSize(): Long = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
 }
 
 class SystemProperties

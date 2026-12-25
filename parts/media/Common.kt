@@ -35,6 +35,9 @@ object C {
     const val ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND = 1024
     const val VIDEO_SCALING_MODE_SCALE_TO_FIT = 1
     const val VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING = 2
+    const val RESULT_END_OF_INPUT = -1
+    const val RESULT_NOTHING_READ = -3
+    const val LANGUAGE_UNDETERMINED = "und"
     const val CONTENT_TYPE_DASH = 0
     const val CONTENT_TYPE_SS = 1
     const val CONTENT_TYPE_HLS = 2

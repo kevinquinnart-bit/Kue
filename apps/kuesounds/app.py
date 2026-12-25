@@ -23,10 +23,6 @@ plist = {
 }
 
 
-def cut(start, end):
-    """Everything from START up to END, which stays."""
-    return re.compile(re.escape(start) + '.*?(?=' + re.escape(end) + ')', re.S)
-
 
 edits = {
     'AiSort.kt': [

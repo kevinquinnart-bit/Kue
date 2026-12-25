@@ -12,7 +12,7 @@ class OkHttpDataSource private constructor() {
 
         fun setUserAgent(to: String?): Factory = apply { to?.let { headers = headers + ("User-Agent" to it) } }
 
-        fun setDefaultRequestProperties(to: Map<String, String>): Factory = apply { headers = headers + to }
+        override fun setDefaultRequestProperties(to: Map<String, String>): Factory = apply { headers = headers + to }
 
         override fun createDataSource(): DataSource = WebSource(way)
 

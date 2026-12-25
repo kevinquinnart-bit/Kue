@@ -1,6 +1,7 @@
 // v2026.12.25
 package android.content.res
 
+import android.os.LocaleList
 import android.util.DisplayMetrics
 import java.io.File
 import java.io.FileInputStream
@@ -28,6 +29,9 @@ data class Configuration(
 
     val locale: Locale
         get() = Locale.getDefault()
+
+    val locales: LocaleList
+        get() = LocaleList.getDefault()
 
     companion object {
         const val ORIENTATION_PORTRAIT = 1

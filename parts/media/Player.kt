@@ -273,6 +273,9 @@ open class TrackSelectionParameters internal constructor(b: Builder) {
 
         fun setMaxVideoBitrate(to: Int): Builder = apply { bitrate = to }
 
+        /** The iPhone brings the sound down to as many speakers as it has. */
+        fun setMaxAudioChannelCount(to: Int): Builder = this
+
         fun setForceHighestSupportedBitrate(to: Boolean): Builder = this
 
         fun setForceLowestBitrate(to: Boolean): Builder = this
@@ -495,6 +498,8 @@ interface Player {
         fun onVideoSizeChanged(videoSize: VideoSize) {}
 
         fun onRenderedFirstFrame() {}
+
+        fun onSurfaceSizeChanged(width: Int, height: Int) {}
 
         fun onCues(cueGroup: CueGroup) {}
     }

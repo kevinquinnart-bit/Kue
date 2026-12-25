@@ -67,7 +67,7 @@ class NotificationCompat private constructor() {
         }
     }
 
-    class Builder(val context: Context, private val channel: String) {
+    open class Builder(val context: Context, private val channel: String) {
         private val n = Notification()
         private val actions = ArrayList<Notification.Action>()
         private var style: Style? = null

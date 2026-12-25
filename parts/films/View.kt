@@ -4,8 +4,15 @@ package androidx.media3.ui
 import android.content.Context
 import android.view.View
 import androidx.media3.common.Player
+import androidx.media3.common.text.Cue
+import kotlinx.cinterop.useContents
 import kue.parts.media.LinedPlayer
+import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.CGSizeMake
+import platform.UIKit.NSTextAlignmentCenter
 import platform.UIKit.UIColor
+import platform.UIKit.UIFont
+import platform.UIKit.UILabel
 import platform.UIKit.UIView
 import platform.UIKit.UIViewAutoresizingFlexibleHeight
 import platform.UIKit.UIViewAutoresizingFlexibleWidth
@@ -30,7 +37,7 @@ class PlayerView(context: Context) : View(context) {
     override val native: UIView
         get() = room
 
-    val subtitleView: SubtitleView? = SubtitleView()
+    val subtitleView: SubtitleView? = SubtitleView(room)
 
     var player: Player? = null
         set(to) {
@@ -91,8 +98,33 @@ class CaptionStyleCompat(
     }
 }
 
-/** The subtitles' own settings. VLC and the iPhone's player draw them on the picture themselves. */
-class SubtitleView {
+/** The subtitles. VLC and the iPhone's player draw a film's own on the picture themselves; words made here go here. */
+class SubtitleView internal constructor(private val on: UIView) {
+    private var words: UILabel? = null
+
+    fun setCues(to: List<Cue>?) {
+        val text = to.orEmpty().mapNotNull { it.text?.toString() }.joinToString("\n").trim()
+        val label = words ?: if (text.isEmpty()) return else label()
+        label.text = text
+        label.hidden = text.isEmpty()
+        val (wide, high) = on.bounds.useContents { size.width to size.height }
+        val room = label.sizeThatFits(CGSizeMake(wide * 0.9, high))
+        val (w, h) = room.useContents { width + 16 to height + 8 }
+        label.setFrame(CGRectMake((wide - w) / 2, high * 0.94 - h, w, h))
+        on.bringSubviewToFront(label)
+    }
+
+    private fun label(): UILabel =
+        UILabel().also {
+            it.numberOfLines = 0
+            it.textAlignment = NSTextAlignmentCenter
+            it.textColor = UIColor.whiteColor
+            it.font = UIFont.systemFontOfSize(18.0)
+            it.backgroundColor = UIColor.blackColor.colorWithAlphaComponent(0.6)
+            on.addSubview(it)
+            words = it
+        }
+
     fun setStyle(to: CaptionStyleCompat) {}
 
     fun setFractionalTextSize(to: Float) {}

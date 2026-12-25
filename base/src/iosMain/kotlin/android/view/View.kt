@@ -19,6 +19,9 @@ open class View(open val context: Context) {
     val rootView: View
         get() = this
 
+    var isFocusable = false
+    var isFocusableInTouchMode = false
+
     var keepScreenOn: Boolean
         get() = Phone.awake(this)
         set(on) = Phone.keepAwake(this, on)

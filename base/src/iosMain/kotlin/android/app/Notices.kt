@@ -1,10 +1,12 @@
 // v2026.12.25
 package android.app
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Parcelable
+import androidx.core.app.NotificationCompat
 import kue.base.Notices
 
 /** A notice, as it will show. */
@@ -31,6 +33,8 @@ class Notification : Parcelable {
     var `when`: Long = 0
 
     class Action(val title: CharSequence, val actionIntent: PendingIntent?)
+
+    class Builder(context: Context, channel: String) : NotificationCompat.Builder(context, channel)
 
     companion object {
         const val EXTRA_TITLE = "android.title"

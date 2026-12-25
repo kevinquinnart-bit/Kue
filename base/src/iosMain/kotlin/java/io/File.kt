@@ -346,10 +346,12 @@ class RandomAccessFile(file: File, mode: String) : Closeable {
         return if (n == 0) -1 else n
     }
 
-    fun readFully(into: ByteArray) {
+    fun readFully(into: ByteArray) = readFully(into, 0, into.size)
+
+    fun readFully(into: ByteArray, at: Int, count: Int) {
         var n = 0
-        while (n < into.size) {
-            val got = read(into, n, into.size - n)
+        while (n < count) {
+            val got = read(into, at + n, count - n)
             if (got < 0) throw EOFException()
             n += got
         }

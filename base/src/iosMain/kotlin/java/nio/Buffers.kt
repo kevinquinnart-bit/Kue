@@ -102,16 +102,16 @@ class ByteBuffer internal constructor(private val room: ByteArray, private val f
 
     private fun byte(i: Int) = room[i].toInt() and 0xFF
 
-    private fun short(i: Int): Short =
+    private fun shortAt(i: Int): Short =
         (if (little) byte(i) or (byte(i + 1) shl 8) else (byte(i) shl 8) or byte(i + 1)).toShort()
 
-    private fun int(i: Int): Int =
+    private fun intAt(i: Int): Int =
         if (little) byte(i) or (byte(i + 1) shl 8) or (byte(i + 2) shl 16) or (byte(i + 3) shl 24)
         else (byte(i) shl 24) or (byte(i + 1) shl 16) or (byte(i + 2) shl 8) or byte(i + 3)
 
-    private fun long(i: Int): Long {
-        val a = int(i).toLong() and 0xFFFFFFFFL
-        val b = int(i + 4).toLong() and 0xFFFFFFFFL
+    private fun longAt(i: Int): Long {
+        val a = intAt(i).toLong() and 0xFFFFFFFFL
+        val b = intAt(i + 4).toLong() and 0xFFFFFFFFL
         return if (little) a or (b shl 32) else (a shl 32) or b
     }
 
@@ -155,9 +155,9 @@ class ByteBuffer internal constructor(private val room: ByteArray, private val f
         other.room.copyInto(room, give(n), i, i + n)
     }
 
-    fun getShort(): Short = short(take(2))
+    fun getShort(): Short = shortAt(take(2))
 
-    fun getShort(i: Int): Short = short(from + i)
+    fun getShort(i: Int): Short = shortAt(from + i)
 
     fun putShort(v: Short): ByteBuffer = apply { short(give(2), v.toInt()) }
 
@@ -165,17 +165,17 @@ class ByteBuffer internal constructor(private val room: ByteArray, private val f
 
     fun getChar(): Char = getShort().toInt().toChar()
 
-    fun getInt(): Int = int(take(4))
+    fun getInt(): Int = intAt(take(4))
 
-    fun getInt(i: Int): Int = int(from + i)
+    fun getInt(i: Int): Int = intAt(from + i)
 
     fun putInt(v: Int): ByteBuffer = apply { int(give(4), v) }
 
     fun putInt(i: Int, v: Int): ByteBuffer = apply { int(from + i, v) }
 
-    fun getLong(): Long = long(take(8))
+    fun getLong(): Long = longAt(take(8))
 
-    fun getLong(i: Int): Long = long(from + i)
+    fun getLong(i: Int): Long = longAt(from + i)
 
     fun putLong(v: Long): ByteBuffer = apply { long(give(8), v) }
 
@@ -192,6 +192,18 @@ class ByteBuffer internal constructor(private val room: ByteArray, private val f
     fun getDouble(): Double = Double.fromBits(getLong())
 
     fun putDouble(v: Double): ByteBuffer = putLong(v.toRawBits())
+
+    val short: Short
+        get() = getShort()
+
+    val int: Int
+        get() = getInt()
+
+    val long: Long
+        get() = getLong()
+
+    val float: Float
+        get() = getFloat()
 
     /** The same bytes, with places of its own. */
     fun duplicate(): ByteBuffer =

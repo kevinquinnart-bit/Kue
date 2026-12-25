@@ -33,6 +33,7 @@ class ActivityManager {
 }
 
 class ApplicationExitInfo private constructor() {
+    val processName = ""
     val reason = REASON_UNKNOWN
     val status = 0
     val timestamp = 0L

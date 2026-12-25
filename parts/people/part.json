@@ -1,0 +1,4 @@
+{
+  "plist": {"NSContactsUsageDescription": "To find the people you ring and text. Nothing is copied or sent anywhere."},
+  "frameworks": ["Contacts"]
+}

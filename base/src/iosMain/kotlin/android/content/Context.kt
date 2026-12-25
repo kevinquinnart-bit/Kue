@@ -107,7 +107,7 @@ abstract class Context {
 
     open fun startActivity(intent: Intent) = Doors.open(this, intent)
 
-    fun startActivity(intent: Intent, options: Bundle?) = startActivity(intent)
+    open fun startActivity(intent: Intent, options: Bundle?) = startActivity(intent)
 
     fun startService(intent: Intent): ComponentName? = Doors.service(this, intent)
 

@@ -42,11 +42,97 @@ WORDS = [
 ]
 
 
+def cut(start, end):
+    """An edit: everything from START up to END, which stays, goes."""
+    return re.compile(re.escape(start) + '.*?(?=' + re.escape(end) + ')', re.S)
+
+
+def drop(*names):
+    """Edits: the lines that ask for these by their whole names go."""
+    return [(re.compile(r'import ' + re.escape(n) + r'\n'), '') for n in names]
+
+
+def reach(text, at):
+    """Where the function, object or class whose line starts at AT ends."""
+    gap = len(text[at:]) - len(text[at:].lstrip(' '))
+    i = at + gap
+    while True:
+        c = text[i]
+        if c in '(<[' and (c != '<' or re.match(r'<[\w ,:<>?.*]+>', text[i:])):
+            i = closing(text, i) + 1
+        elif c == '{':
+            return text.index('\n', closing(text, i)) + 1
+        elif c == '=' or c == '\n':
+            break
+        else:
+            i += 1
+    # An expression: it runs on over the lines set deeper than its own, and those that only close or carry it on.
+    i = text.index('\n', i) + 1
+    while i < len(text):
+        end = text.find('\n', i)
+        end = len(text) if end < 0 else end
+        line = text[i:end]
+        deep = len(line) - len(line.lstrip(' '))
+        if not line.strip() or deep < gap or deep == gap and line.strip()[0] not in '.?)}]':
+            break
+        i = end + 1
+    return i
+
+
+def start(text, at):
+    """The start of the line at AT, or of the notes and marks that stand over it."""
+    at = text.rindex('\n', 0, at) + 1
+    while True:
+        above = text.rfind('\n', 0, at - 1) + 1
+        line = text[above:at].strip()
+        if line.startswith('@') or line.startswith('//'):
+            at = above
+        elif line.endswith('*/'):
+            at = text.rindex('\n', 0, text.rindex('/*', 0, at)) + 1
+        else:
+            return at
+
+
+def named(text, name):
+    """Where the line of the object, class, function or value called NAME starts: the outermost, when there are more.
+    "Inside.name" looks in the object or class called Inside alone."""
+    low, high = 0, len(text)
+    if '.' in name:
+        inside, name = name.split('.')
+        low = named(text, inside)
+        high = reach(text, low)
+    kinds = r'(?:(?:internal|private|data|override|suspend|open|const|lateinit|inline|abstract) )*(?:object|class|interface|fun|val|var)'
+    all = list(re.finditer(r'(?m)^( *)' + kinds + r'\s+(?:[\w.<>?]+\.)?' + re.escape(name) + r'\b', text))
+    all = [m for m in all if low <= m.start() < high]
+    if not all:
+        sys.exit(f'nothing called {name}')
+    return min(all, key=lambda m: len(m.group(1))).start()
+
+
+def without(*names):
+    """An edit: the objects, classes and functions of these names go, with their notes."""
+    def go(text):
+        for n in names:
+            at = named(text, n)
+            text = text[:start(text, at + 1)] + text[reach(text, at):].lstrip('\n')
+        return text
+    return go
+
+
+def instead(name, new):
+    """An edit: the object, class or function of this name is NEW instead; its notes stay."""
+    def go(text):
+        at = named(text, name)
+        return text[:at] + new.strip('\n') + '\n' + text[reach(text, at):]
+    return go
+
+
 def settings(app):
     """What apps/APP/app.py says about the app."""
     said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], parts=[], plist={}, colour='#0E1626',
                 activity='MainActivity', application=None, everywhere=[], keep=[], background=[], schemes=[], queries=[],
-                frameworks=[], entitlements={}, files=[], swift=[], packages=[], fetched={})
+                frameworks=[], entitlements={}, files=[], swift=[], packages=[], fetched={}, given=[],
+                cut=cut, drop=drop, without=without, instead=instead, re=re)
     path = os.path.join(HERE, 'apps', app, 'app.py')
     if os.path.exists(path):
         exec(compile(open(path, encoding='utf-8').read(), path, 'exec'), said)
@@ -225,7 +311,11 @@ def doors(text):
 
 
 def ported(text, app, said, name):
-    for old, new in said['edits'].get(name, []) + said['everywhere'] + WORDS:
+    for one in said['edits'].get(name, []) + said['everywhere'] + WORDS:
+        if callable(one):
+            text = one(text)
+            continue
+        old, new = one
         if hasattr(old, 'sub'):
             text, n = old.subn(new, text)
         else:
@@ -345,7 +435,8 @@ def main():
         r += ['    object ' + kind + ' {'] + [f'        const val {n} = {i}' for n, i in names.items()] + ['    }']
     r += ['}', '', 'object BuildConfig {', '    val VERSION_NAME: String', '        get() = kue.base.Phone.version', '',
           '    val VERSION_CODE: Int', '        get() = kue.base.Phone.build', '', '    const val STORE = true',
-          '    const val DEBUG = false', f'    const val APPLICATION_ID = "{pkg}"', '}', '']
+          '    const val DEBUG = false', f'    const val APPLICATION_ID = "{pkg}"']
+    r += [f'    const val {n} = ""' for n in said['given']] + ['}', '']
     open(os.path.join(code, 'R.kt'), 'w', encoding='utf-8').write('\n'.join(r))
     open(os.path.join(code, 'Drawings.kt'), 'w', encoding='utf-8').write(drawings.HEAD + '\n\n'.join(drawn) + '\n')
 

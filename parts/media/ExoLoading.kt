@@ -4,6 +4,8 @@ package androidx.media3.exoplayer
 /** How many pictures have been shown. */
 class DecoderCounters(val renderedOutputBufferCount: Int) {
     val droppedBufferCount = 0
+
+    fun ensureUpdated() {}
 }
 
 /** How much is held in hand while playing, which the iPhone's players settle for themselves. */
