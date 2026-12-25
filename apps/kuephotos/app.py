@@ -21,6 +21,13 @@ edits = {
          r'\1 Media.all.count { it.taken in from until to }'),
         ('import android.provider.MediaStore\n', ''),
     ],
+    'SettingsPage.kt': [
+        ('            KueSettings.Place("notices", "Notifications", null, "Update notice"),\n', ''),
+        ('"Update notice: " + if (allowed) "on" else "off"', '"None sent"'),
+        (re.compile(r'                    KueSettings\.Toggle\("Update notice", "Says when a new KuePhotos is on\.".*?\n                    \}\n', re.S),
+         '                    KueSettings.Note("KuePhotos sends no notices.", look)\n'),
+    ],
+    'Ui.kt': [gone('if (\n                    answers.isNotEmpty() &&')],
     'Pages.kt': [
         ('"Deleted photos stay here for 30 days, then go for good."',
          '"Your iPhone keeps deleted photos for 30 days in its own Photos app: Collections, then Recently Deleted."'),

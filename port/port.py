@@ -157,7 +157,8 @@ def gone(*starts):
             while text.startswith('if (', i):
                 i = closing(text, i + 3) + 1
                 i += len(text[i:]) - len(text[i:].lstrip())
-            i = closing(text, text.index('(', i)) + 1
+            if text[i] != '{':
+                i = closing(text, text.index('(', i)) + 1
             if re.match(r' *\{', text[i:]):
                 i = closing(text, text.index('{', i)) + 1
             begin = text.rindex('\n', 0, at) + 1
@@ -169,6 +170,17 @@ def gone(*starts):
             text = text[:begin] + text[i:].lstrip(' ').removeprefix('\n')
         return text
     return go
+
+
+def quiet(text):
+    """An app whose only notice is that a new one of it is on has none here: the App Store sees to that."""
+    text = re.sub(r', and when a new Kue\w+ is on\."', '."', text)
+    m = re.search(r'KueSettings\.Toggle\("Notices", "When a new (Kue\w+) is on\."', text)
+    if not m:
+        return text
+    end = closing(text, text.index('{', closing(text, text.index('(', m.start())))) + 1
+    text = text[:m.start()] + f'KueSettings.Note("{m.group(1)} sends no notices.", look)' + text[end:]
+    return text.replace('"Notices: " + if (allowed) "on" else "off"', '"None sent"')
 
 
 def settings(app):
@@ -355,7 +367,7 @@ def doors(text):
 
 
 def ported(text, app, said, name):
-    for one in said['edits'].get(name, []) + said['everywhere'] + WORDS:
+    for one in said['edits'].get(name, []) + said['everywhere'] + WORDS + [quiet]:
         if callable(one):
             text = one(text)
             continue

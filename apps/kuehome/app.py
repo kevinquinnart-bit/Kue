@@ -26,6 +26,9 @@ edits = {
         ('    override fun onStart() {\n', '    override fun onNewIntent(intent: android.content.Intent) {\n        super.onNewIntent(intent)\n        Soon.opened(this, intent)\n    }\n\n    override fun onStart() {\n'),
     ],
     'SettingsPage.kt': [
+        ('"Notifications", null, "Update notice")', '"Notifications", null, "Notices")'),
+        ('"Update notice: " + if', '"Notices: " + if'),
+        ('KueSettings.Toggle("Update notice", "Says when a new KueHome is on."', 'KueSettings.Toggle("Notices", "At your lights\' times, with KueHome closed."'),
         (re.compile(r'KueSettings\.Fact\("Exact times".*?\n(?=                    \}\n                \}\n\n *// 3\.)', re.S),
          'KueSettings.Note(Soon.WORDS, look)\n'),
         ('"Exact times"', '"With KueHome closed"'),
