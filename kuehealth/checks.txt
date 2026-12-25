@@ -1,4 +1,6 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:63: error: -[Checks.Checks testPages] : Failed to tap "Allow" Button: No matches found for Element at index 1 from input {(
-Test Case '-[Checks.Checks testPages]' failed (95.554 seconds).
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:185: error: -[Checks.Checks testPages] : failed - step 8: no "Readings" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:185: error: -[Checks.Checks testPages] : failed - step 16: no "Record" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:185: error: -[Checks.Checks testPages] : failed - step 19: no "Settings" on the page
+Test Case '-[Checks.Checks testPages]' failed (179.571 seconds).
 ** TEST EXECUTE FAILED **

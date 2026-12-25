@@ -60,7 +60,7 @@ Went through its pages. Builds for a real iPhone.
 
 Stopped part way through its pages. Builds for a real iPhone.
 
-<img src="kuehealth/health-asks.png" width="24%" alt="KueHealth"> <img src="kuehealth/1-start.png" width="24%" alt="KueHealth">
+<img src="kuehealth/health-asks.png" width="24%" alt="KueHealth"> <img src="kuehealth/1-start.png" width="24%" alt="KueHealth"> <img src="kuehealth/2-asked.png" width="24%" alt="KueHealth"> <img src="kuehealth/8-settings-more.png" width="24%" alt="KueHealth">
 
 ## [KueTools](kuetools)
 

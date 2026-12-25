@@ -1,0 +1,70 @@
+  KueHealth
+  Health Access
+  Health
+  “KueHealth” would like to access and update your Health data.
+
+  Turn Off All
+  Allow “KueHealth” to read
+  Active Energy
+  Flame
+  Active Energy
+  Active Energy
+  Blood Glucose
+  waveform.path.ecg.rectangle
+  Blood Glucose
+  Blood Glucose
+  Blood Oxygen
+  lungs.fill
+  Blood Oxygen
+  Blood Oxygen
+  Cardio Fitness
+  love
+  Cardio Fitness
+  Cardio Fitness
+  Heart Rate
+  love
+  Heart Rate
+  Heart Rate
+  Heart Rate Variability
+  love
+  Heart Rate Variability
+  Heart Rate Variability
+  Resting Heart Rate
+  love
+  Resting Heart Rate
+  Resting Heart Rate
+  Sleep
+  bedtime
+  Sleep
+  Sleep
+  Steps
+  Steps
+  Steps
+  Flame
+  Walking + Running Distance
+  Walking + Running Distance
+  Walking + Running Distance
+  Flame
+  Water
+  Water
+  Water
+  apple.slice
+  Weight
+  Weight
+  Weight
+  figure
+  Workouts
+  Workouts
+  Workouts
+  Flame
+  App Explanation: To show your steps, sleep, heart rate and other readings.
+  Vertical scroll bar, 3 pages
+  Horizontal scroll bar, 1 page
+  Allow “KueHealth” to read
+  Health
+  “KueHealth” would like to access and update your Health data.
+
+* Allow
+  Allow
+* Don’t Allow
+  Don’t Allow
