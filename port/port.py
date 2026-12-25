@@ -67,15 +67,34 @@ def reach(text, at):
         else:
             i += 1
     # An expression: it runs on over the lines set deeper than its own, and those that only close or carry it on.
-    i = text.index('\n', i) + 1
     while i < len(text):
-        end = text.find('\n', i)
-        end = len(text) if end < 0 else end
-        line = text[i:end]
-        deep = len(line) - len(line.lstrip(' '))
-        if not line.strip() or deep < gap or deep == gap and line.strip()[0] not in '.?)}]':
-            break
-        i = end + 1
+        c = text[i]
+        if c in '([{':
+            i = closing(text, i)
+        elif c == '"':
+            i = past(text, i)
+        elif text.startswith('//', i):
+            i = text.index('\n', i) - 1
+        elif c == '\n':
+            line = text[i + 1:text.find('\n', i + 1) if '\n' in text[i + 1:] else len(text)]
+            deep = len(line) - len(line.lstrip(' '))
+            if not line.strip() or deep < gap or deep == gap and line.strip()[0] not in '.?)}]':
+                return i + 1
+        i += 1
+    return i
+
+
+def past(text, at):
+    """The last mark of the words in quotes that start at AT."""
+    if text.startswith('"""', at):
+        return text.index('"""', at + 3) + 2
+    i = at + 1
+    while text[i] != '"':
+        if text[i] == '\\':
+            i += 1
+        elif text.startswith('${', i):
+            i = closing(text, i + 1)
+        i += 1
     return i
 
 
@@ -127,12 +146,37 @@ def instead(name, new):
     return go
 
 
+def gone(*starts):
+    """An edit: each statement that starts so goes: a call, with the block after it and any "if" it starts with."""
+    def go(text):
+        for s in starts:
+            at = text.find(s)
+            if at < 0:
+                sys.exit(f'nothing starts {s!r}')
+            i = at
+            while text.startswith('if (', i):
+                i = closing(text, i + 3) + 1
+                i += len(text[i:]) - len(text[i:].lstrip())
+            i = closing(text, text.index('(', i)) + 1
+            if re.match(r' *\{', text[i:]):
+                i = closing(text, text.index('{', i)) + 1
+            begin = text.rindex('\n', 0, at) + 1
+            if text[begin:at].strip():
+                sys.exit(f'not at the start of a line: {s!r}')
+            # Notes that stood over it go too.
+            while re.match(r' *//', text[text.rfind('\n', 0, begin - 1) + 1:begin]):
+                begin = text.rfind('\n', 0, begin - 1) + 1
+            text = text[:begin] + text[i:].lstrip(' ').removeprefix('\n')
+        return text
+    return go
+
+
 def settings(app):
     """What apps/APP/app.py says about the app."""
     said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], parts=[], plist={}, colour='#0E1626',
                 activity='MainActivity', application=None, everywhere=[], keep=[], background=[], schemes=[], queries=[],
                 frameworks=[], entitlements={}, files=[], swift=[], packages=[], fetched={}, given=[],
-                cut=cut, drop=drop, without=without, instead=instead, re=re)
+                cut=cut, drop=drop, without=without, instead=instead, gone=gone, re=re)
     path = os.path.join(HERE, 'apps', app, 'app.py')
     if os.path.exists(path):
         exec(compile(open(path, encoding='utf-8').read(), path, 'exec'), said)

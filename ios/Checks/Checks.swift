@@ -50,6 +50,12 @@ final class Checks: XCTestCase {
         }
     }
 
+    /// Whether it can be tapped. One with no place on the page is never asked: that alone would fail the check.
+    private func there(_ e: XCUIElement) -> Bool {
+        let f = e.frame
+        return f.width > 1 && f.height > 1 && app.frame.contains(CGPoint(x: f.midX, y: f.midY)) && e.isHittable
+    }
+
     private func find(_ name: String, _ wait: Double = 6) -> XCUIElement? {
         let exact = NSPredicate(format: "label == %@ OR identifier == %@ OR value == %@", name, name, name)
         let near = NSPredicate(format: "label CONTAINS %@", name)
@@ -57,7 +63,7 @@ final class Checks: XCTestCase {
         repeat {
             for want in [exact, near] {
                 let all = app.descendants(matching: .any).matching(want).allElementsBoundByIndex
-                if let one = all.last(where: { $0.isHittable }) { return one }
+                if let one = all.last(where: { there($0) }) { return one }
             }
             usleep(300_000)
         } while Date() < end
@@ -66,7 +72,15 @@ final class Checks: XCTestCase {
 
     /// A picture of the page, and the words on it that VoiceOver would read.
     private func keep(_ name: String) {
-        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        // Once the page has stopped moving: a Mac pretending to be an iPhone can take seconds over it.
+        var shot = XCUIScreen.main.screenshot()
+        for _ in 0..<8 {
+            usleep(800_000)
+            let next = XCUIScreen.main.screenshot()
+            if next.pngRepresentation == shot.pngRepresentation { break }
+            shot = next
+        }
+        let a = XCTAttachment(screenshot: shot)
         a.name = name
         a.lifetime = .keepAlways
         add(a)
@@ -82,11 +96,13 @@ final class Checks: XCTestCase {
 
     /// The page's buttons, without the keyboard's own.
     private func offered() -> [String] {
-        let keys = Set(app.keyboards.buttons.allElementsBoundByIndex.map(\.label) + ["Emoji", "Dictate", "Continue"])
+        let known = app.keyboards.buttons.allElementsBoundByIndex.map { $0.label }
+        let keys = Set(known + ["Emoji", "Dictate", "Continue", "About this map"])
         var names: [String] = []
-        for b in app.buttons.allElementsBoundByIndex
-        where b.isHittable && !b.label.isEmpty && !names.contains(b.label) && !keys.contains(b.label) {
-            names.append(b.label)
+        for b in app.buttons.allElementsBoundByIndex {
+            let name = b.label
+            if name.isEmpty || names.contains(name) || keys.contains(name) || !there(b) { continue }
+            names.append(name)
         }
         return names
     }

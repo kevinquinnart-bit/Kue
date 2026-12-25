@@ -7,10 +7,13 @@ import java.io.InputStream
 class WallpaperManager private constructor() {
     fun getWallpaperColors(which: Int): Any? = null
 
-    /** An iPhone's wallpaper is the person's own to change. */
-    fun setStream(from: InputStream) = throw UnsupportedOperationException("an iPhone doesn't let an app change it")
+    /** An iPhone's wallpaper is the person's own to change, so the picture goes to the app's own page. */
+    fun setStream(from: InputStream) {
+        takes?.invoke(from.readBytes())
+    }
 
     companion object {
+        var takes: ((ByteArray) -> Unit)? = null
         const val FLAG_SYSTEM = 1
 
         fun getInstance(context: Context): WallpaperManager = WallpaperManager()

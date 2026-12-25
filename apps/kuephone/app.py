@@ -20,6 +20,7 @@ edits = {
         instead('needsAccess', '    fun needsAccess(action: Int) = false'),
         instead('openAccessibility', '    fun openAccessibility(context: Context) {}'),
         instead('access', '    private fun access(global: Int, action: Int) = Ui.say("An iPhone keeps that to itself")'),
+        ('    val NAMES =\n', '    /** The ones an iPhone keeps to itself. */\n    val PHONES = setOf(NOTIFICATIONS, QUICK_SETTINGS, LOCK, RECENTS, SCREENSHOT, POWER)\n\n    val NAMES =\n'),
         (re.compile(r'            NOTIFICATIONS ->\n.*?(?=            OPEN_APP ->)', re.S),
          '            NOTIFICATIONS, QUICK_SETTINGS, LOCK, RECENTS, SCREENSHOT, POWER -> access(a, a)\n'),
     ] + drop('android.accessibilityservice.AccessibilityService', 'android.view.accessibility.AccessibilityEvent'),
@@ -88,7 +89,7 @@ edits = {
     }'''),
         ('        pendingWidget = savedInstanceState?.getInt("pendingWidget", -1) ?: -1\n        pendingFor = savedInstanceState?.getString("pendingFor")\n', ''),
         (re.compile(r'        enableEdgeToEdge\(\n.*?\n        \)\n', re.S), '        enableEdgeToEdge()\n'),
-        ('        Host.addWidget = ::addWidget\n', ''),
+        ('        Host.addWidget = ::addWidget\n', '        Wall.init(this)\n'),
         (re.compile(r'        Host\.pickContact = \{ runCatching.*?\n'),
          '        Host.pickContact = {\n            kue.parts.PhoneBook.pick { id -> Store.update { it.copy(dial = (it.dial + id).distinct()) } }\n        }\n'),
         ('        Host.switchLauncher = ::openHomeSettings\n', ''),
@@ -111,5 +112,65 @@ edits = {
          '    if (Apps.drawn(key)) {\n        Apps.Picture(key, size, modifier)\n        return\n    }\n'
          '    val context = LocalContext.current\n    val px = with(LocalDensity.current) { size.roundToPx() }\n    val known = Apps.byKey[key]\n'),
         ('                Setup.Show()\n', '                Dialler.Show()\n                Setup.Show()\n'),
+        ('                when (Phone.background) {\n', '                Wall.Behind()\n                when (Phone.background) {\n'),
+    ],
+    'SettingsPage.kt': [
+        gone('if (!Nav.isHome) Button("Make KuePhone your home screen"', 'KueSettings.Go("Phone settings"', 'KueSettings.Go("SIM card"',
+             'KueSettings.Toggle("Turn with the phone"', 'KueSettings.Go("Add a widget"',
+             'KueSettings.Toggle("Look up apps it can\'t place"', 'KueSettings.Go("Screensaver"', 'KueSettings.Go("Choose a wallpaper"',
+             'DotsSetting(dotsAllowed)', 'row("Notification access"', 'row("Notifications", "When a new KuePhone is on"', 'row("Usage access"',
+             'row("Accessibility"', 'row("Display over other apps"', 'row("Install updates"',
+             'KueSettings.Toggle("Hide notification words", "Says there is one, not what it says", Phone.hideWords, look)',
+             'Button("Switch to another home screen")'),
+        (re.compile(r'                        if \(!accessOn\) \{\n.*?\} else KueSettings\.Fact\("Accessibility", "On", look\)\n', re.S), ''),
+        ('                        KueSettings.Go("Set today\'s picture now", "", look) { Host.wallpaperNow() }\n',
+         '                        KueSettings.Go("Set today\'s picture now", "", look) { Host.wallpaperNow() }\n'
+         '                        KueSettings.Go("Choose a picture", "", look) { Wall.choose(context) }\n'),
+        (re.compile(r'                    "Update notice: " \+\n                        \(if \(allowed\) "on" else "off"\) \+\n.*?\n(?=                    open == "notices")', re.S),
+         '                    if (allowed) "Notices: on" else "Notices: off",\n'),
+        ('KueSettings.Toggle("Update notice"', 'KueSettings.Toggle("Notices"'),
+        ('(if (Nav.isHome) "Your home screen" else "Not your home screen yet") +\n                        " · " +\n                        ', ''),
+        (re.compile(r'            KueSettings\.Place\("(?:app|look|notices)", "[^"]*", (?:null|"[^"]*"), "(?:Make KuePhone your home screen|Screensaver|SIM card|Widgets|Lock the screen|Icon pack|Dot style|Notification dots|Update notice)"\),\n'), ''),
+        ('KuePhone needs no sign-in. Your home screen stays on this phone.', 'KuePhone needs no sign-in. Your page stays on this phone.'),
+        ('Hold an empty place on the home screen for widgets, wallpaper, pages and settings.', 'Hold an empty place for pages, rows and sizes, and settings.'),
+        (', wallpapers, app look-ups and updates. What you say to Voice goes to the phone\'s own speech service, which is Google\'s on most phones.',
+         ' and wallpapers. What you say to Voice goes to the iPhone\'s own speech service, which is Apple\'s.'),
+        ('To need your fingerprint, hold the app and tap Lock.', 'To need your face, finger or passcode, hold the app and tap Lock.'),
+    ],
+    'Functions.kt': [
+        # The buttons for what only the iPhone itself does.
+        ('            "fn_feed" to Kind("Feed", KueSettings.Icons.VIEW_PICTURES),\n        )',
+         '            "fn_feed" to Kind("Feed", KueSettings.Icons.VIEW_PICTURES),\n        )\n'
+         '            .filterKeys {\n'
+         '                it !in\n'
+         '                    setOf("fn_notes", "fn_quick", "fn_recents", "fn_lock", "fn_shot", "fn_power", "fn_wifi", "fn_bluetooth", Sim.KEY)\n'
+         '            }'),
+    ],
+    'Panels.kt': [
+        ('CAMERA, SETTINGS, PLAYING, BATTERY)', 'CAMERA, SETTINGS, BATTERY)'),
+    ],
+    'Setup.kt': [
+        ('listOf("hello", "home", "look", "allow", "done")', 'listOf("hello", "look", "allow", "done")'),
+        ('listOf("hello", "home", "look", "people", "done")', 'listOf("hello", "look", "people", "done")'),
+        (re.compile(r'            "home" -> \{\n.*?\n            \}\n', re.S), ''),
+        (re.compile(r'                    Allow\(\n                        "Calls",\n.*?\n                    \}\n', re.S), ''),
+        (re.compile(r'                        Allow\(\n                            "Big clock when charging",\n.*?\n                        \}\n', re.S), ''),
+        (re.compile(r'                        Allow\(\n                            "Notification dots",\n.*?\n                        \}\n', re.S), ''),
+        (re.compile(r'                        Allow\(\n                            "Update notices",\n.*?\n                        \}\n', re.S), ''),
+        ('"From Health Connect"', '"From Apple Health"'),
+        ('Calls, voice and clock', 'Contacts and voice'),
+    ],
+    'Sheets.kt': [
+        ('                    KueSettings.Act(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },\n', ''),
+        gone('if (shortcuts.isEmpty() && entry != null && !Nav.isHome)', 'KueSettings.Toggle(\n                    "Show its notifications"',
+             'KueSettings.Toggle(\n                    "Pop-up widget"'),
+        ('                val shutter = layout.shutters[s.key]\n', ''),
+        (re.compile(r'            if \(entry != null\)\n                quick \+=\n                    KueSettings\.Act\(KueSettings\.Icons\.INFO, "App info"\) \{.*?\n                    \}\n', re.S), ''),
+        ('asks for your fingerprint or screen lock', 'asks for your face, finger or passcode'),
+    ],
+    'SheetsMore.kt': [
+        ('            Actions.NAMES.forEachIndexed { a, words ->\n', '            Actions.NAMES.forEachIndexed { a, words ->\n                if (a in Actions.PHONES) return@forEachIndexed\n'),
+        (re.compile(r'                        Actions\.needsAccess\(a\) && !KueAccess\.enabled\(context\) -> "Needs KuePhone on in Accessibility"\n'), ''),
+        (re.compile(r'                        if \(Actions\.needsAccess\(a\) && !KueAccess\.enabled\(context\)\) \{\n.*?\n                        \}\n', re.S), ''),
     ],
 }
