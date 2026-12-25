@@ -18,10 +18,11 @@ data class AppItem(val key: String) : Item() {
 }
 
 /**
- * A folder: its own id, the name the person gave it, and its apps in order. [colour] is its background (0: the standard
- * dark), [look] how its icon is drawn (0: four apps, 1: nine apps, 2: the first app large), and [cover] makes a tap
- * open the first app while a swipe up opens the folder. A Smart Folder ([smart] the kind of app, such as "News") takes
- * new apps of that kind by itself; apps taken out of it are kept in [out] so they aren't put back.
+ * A folder: its own id, the name the person gave it, and its apps and buttons in order. [colour] is its background
+ * (0: the standard dark), [look] how its icon is drawn (0: four apps, 1: nine apps, 2: the first app large), and
+ * [cover] makes a tap open the first app while a swipe up opens the folder. A Smart Folder ([smart] the kind of app,
+ * such as "News") takes new apps of that kind by itself; apps taken out of it are kept in [out] so they aren't put
+ * back.
  */
 data class FolderItem(
     override val id: String,
@@ -656,11 +657,11 @@ data class Layout(
         return copy(home = home.toMutableList().also { it.add(if (at < 0) it.size else at + 1, item) })
     }
 
-    /** Opens the folder up: its apps go into the grid where the folder was. */
+    /** Opens the folder up: its apps go into the grid where the folder was. Its buttons are put somewhere after. */
     fun takeApart(folderId: String): Layout {
         val f = folder(folderId) ?: return this
         val (zone, at) = where(folderId) ?: return this
-        val apps = f.apps.filter { !hasIcon(it) }.map { AppItem(it) }
+        val apps = f.apps.filter { !hasIcon(it) && !isButton(it) }.map { AppItem(it) }
         if (zone == Zone.HOME) {
             val home = home.toMutableList()
             home.removeAt(at)
@@ -682,7 +683,7 @@ data class Layout(
             list.mapNotNull {
                 when (it) {
                     is AppItem -> if (it.key in installed) it else null
-                    is FolderItem -> it.copy(apps = it.apps.filter { k -> k in installed })
+                    is FolderItem -> it.copy(apps = it.apps.filter { k -> k in installed || isButton(k) })
                     is PageBreak -> it
                     is Gap -> it
                 }

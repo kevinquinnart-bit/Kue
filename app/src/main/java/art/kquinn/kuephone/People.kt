@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -68,6 +70,15 @@ object People {
                         .also { w -> w.person?.let { names[id] = it.name } }
             }
         return who
+    }
+
+    /** Rings the person behind [key], read first: from a folder, where only their icon is. */
+    fun ring(context: Context, key: String) {
+        val id = idOf(key) ?: return
+        MainScope().launch {
+            val who = withContext(Dispatchers.IO) { Who(Contacts.person(context, id), null) }
+            tapped(context, who, this)
+        }
     }
 
     fun tapped(context: Context, w: Who?, scope: CoroutineScope) {

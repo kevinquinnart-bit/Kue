@@ -502,9 +502,7 @@ object KueCard {
         Box(
             if (!tap) Modifier.fillMaxSize()
             else
-                Modifier.fillMaxSize().cardTap(k.name) {
-                    if (ask) Host.askSteps() else Health.show(context, k.key)
-                }
+                Modifier.fillMaxSize().cardTap(k.name) { openReading(context, k.key) }
         ) {
             Styles.SignFace(
                 value ?: "-",
@@ -1220,6 +1218,11 @@ object KueCard {
             People.idOf(key) != null -> KueSettings.Icon(PhoneIcons.CONTACT, size, Pen.sign, 2f)
             else -> KueSettings.Icon(s.sign.ifEmpty { Functions.iconOf(key) }, size, chosen ?: Pen.sign, 2f)
         }
+    }
+
+    /** Health reading [kind]'s own page, or first the yes to read it. */
+    internal fun openReading(context: Context, kind: String) {
+        if (!healthOk && Steps.available(context)) Host.askSteps() else Health.show(context, kind)
     }
 
     /** Does what button [key] is for. */

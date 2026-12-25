@@ -575,6 +575,7 @@ object Sizing {
             Nav.sheet = sheet
         }
         val docked = Store.layout.slotOf(id)?.page == Layout.DOCK_PAGE
+        val behind = Functions.behind(key)
         FootBar(top = under) {
             // Into the same box, beside it; one alone is a box from then on.
             if (key != null && key != Panels.ROWS && key != Panels.TOOLS && !docked)
@@ -592,10 +593,13 @@ object Sizing {
                 Panels.WEATHER -> Foot(PhoneIcons.PIN, "Place") { open(Sheet.WeatherPlace) }
                 Panels.DIARY -> Foot(KueSettings.Icons.CALENDAR, "Calendars") { open(Sheet.CardCalendars) }
                 null -> Foot(PhoneIcons.RESIZE, "Fit") { Home.fit(id) }
-                else -> Functions.behind(key)?.let { b -> Foot(b.icon, b.short) { open(b.sheet) } }
+                else -> behind?.let { b -> Foot(b.icon, b.short) { open(b.sheet) } }
             }
+            // One in a box with something of its own to choose has no room for this as well: it can be dragged there.
+            if (key != null && isButton(key) && (box == null || behind == null))
+                Foot(PhoneIcons.FOLDER, "Folder") { open(Sheet.ButtonFolder(id)) }
             if (Grids.can(id)) Foot(PhoneIcons.GRID, "Grid") { Grids.open(id) }
-            if (box != null) Foot(PhoneIcons.WIDGET, "Whole box") { Nav.resizing = box }
+            if (box != null) Foot(PhoneIcons.WIDGET, "Box") { Nav.resizing = box }
             Foot(KueSettings.Icons.BIN, "Remove") {
                 Nav.resizing = null
                 Sheets.takeOff(id, KueCard.titleOf(id, context))

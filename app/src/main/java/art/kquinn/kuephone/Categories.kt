@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 /**
@@ -1345,6 +1345,15 @@ object Categories {
                 dock = dock.map {
                     if (it.id == there.id) there.copy(apps = there.apps + list.map { a -> a.key }) else it
                 }
+        }
+        // Buttons in a folder stay in the one of that name, or keep theirs.
+        for (f in old.home.filterIsInstance<FolderItem>()) {
+            val buttons = f.apps.filter { isButton(it) }
+            if (buttons.isEmpty()) continue
+            val same = { i: Item -> i is FolderItem && i.name.trim().equals(f.name.trim(), true) }
+            val at = home.indexOfFirst(same)
+            if (at >= 0) home[at] = (home[at] as FolderItem).let { it.copy(apps = it.apps + buttons) }
+            else home += f.copy(apps = buttons)
         }
         // Web pages and shortcuts that were put on the home screen are kept, together, at the end.
         val shorts = shortcuts.filter { it !in inDock }.distinct()

@@ -170,7 +170,7 @@ object Covers {
                 Spacer(Modifier.width(14.dp))
                 Box(Modifier.weight(1f)) {
                     Styles.Chips(
-                        listOf("App's own", "Words", "Sign"),
+                        listOf(if (isButton(key)) "Its own" else "App's own", "Words", "Sign"),
                         if (now == null) 0 else if (now.sign.isEmpty()) 1 else 2,
                     ) { n ->
                         val c = now ?: AppCover()

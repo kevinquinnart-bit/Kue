@@ -1290,6 +1290,8 @@ object Home {
                     val b = Drags.cells[item.id]?.bounds
                     // In the card's rows the rows themselves say which folder it is.
                     if (d != null && zone == null && inFolder == null && !fromDrawer && RowsView.into == item.id) true
+                    // A button over a folder.
+                    else if (Drags.folder == item.id && inFolder == null && !fromDrawer) true
                     else if (
                         d == null ||
                             zone == null ||
@@ -1355,7 +1357,8 @@ object Home {
                 else -> null
             }
         // An icon with a count is drawn above its neighbours, so its count isn't hidden under the next icon.
-        val counted = Phone.dots && item.keysIn().any { countFor(it) > 0 }
+        val count = if (!Phone.dots) 0 else waitingIn(item.keysIn())
+        val counted = count > 0
         Column(
             modifier
                 // Counted icons above uncounted ones; of two counted, the left one on top.
@@ -1385,8 +1388,11 @@ object Home {
                             // Ticking several to move together: a tap ticks or unticks.
                             Pick.on && zone != null -> Pick.flip(item.id)
                             item is AppItem -> {
+                                // What a button opens can be a pop-up of its own, so the folder is put away first.
+                                val button = isButton(item.key)
+                                if (button) onOpened()
                                 Apps.open(context, item.key, view, r)
-                                onOpened()
+                                if (!button) onOpened()
                             }
                             cover != null -> Apps.open(context, cover.apps[0], view, r)
                             item is FolderItem -> Nav.sheet = Sheet.FolderView(item.id)
@@ -1439,7 +1445,6 @@ object Home {
                     is PageBreak,
                     is Gap -> {}
                 }
-                val count = if (!Phone.dots) 0 else item.keysIn().sumOf { countFor(it) }
                 // On the icon's own corner, only its edge touching it, and not so far up or out that the row above, the
                 // dock's edge or the end of its own row cuts it. On a page whose names have two lines the rows are
                 // close, so it stands no higher than its own row, clear of the names over it.
@@ -1494,6 +1499,18 @@ object Home {
                 Label(label, lines, letters, own, place)
             }
         }
+    }
+
+    /** How many are waiting in [keys]. What an app and a button that opens it both tell of counts once. */
+    @Composable
+    private fun waitingIn(keys: List<String>): Int {
+        val told = HashSet<String>()
+        var more = 0
+        for (k in keys) {
+            if (!isButton(k)) Apps.byKey[k]?.pkg?.let { told += it }
+            else key(k) { if (k == Voice.READ) more += Functions.waiting(k) else told += Functions.tells(k) }
+        }
+        return more + told.sumOf { Dots.countOf(it) }
     }
 
     internal fun countFor(key: String): Int {
@@ -1640,7 +1657,13 @@ object Home {
     private fun DockButtons(slots: List<WidgetSlot>, side: Dp) {
         val w = Drags.widget
         val order =
-            if (w == null || slots.size > DOCK_LINE || slots.none { it.widgetId == w.widgetId } || !Drags.inDock(w))
+            if (
+                w == null ||
+                    slots.size > DOCK_LINE ||
+                    slots.none { it.widgetId == w.widgetId } ||
+                    !Drags.inDock(w) ||
+                    Drags.folder != null
+            )
                 slots
             else Drags.inDockAt(w).widgets.filter { it.page == Layout.DOCK_PAGE }
         BoxWithConstraints(

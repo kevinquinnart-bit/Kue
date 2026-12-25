@@ -254,7 +254,7 @@ object Ear {
         if (p.contains("limit")) return
         val was = Settings.Global.getString(c.contentResolver, LIMIT)
         if (was != "0") {
-            if (mayAsk(c)) runCatching { Settings.Global.putLong(c.contentResolver, LIMIT, 0L) }
+            if (mayAsk(c)) runCatching { Settings.Global.putString(c.contentResolver, LIMIT, "0") }
             else if (sh != null) sh.run("settings put global $LIMIT 0")
             if (Settings.Global.getString(c.contentResolver, LIMIT) != "0") {
                 if (sh != null) Report.note("call listener: the pairing keeps Android's seven days")

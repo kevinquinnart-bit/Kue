@@ -256,8 +256,7 @@ object AppsBox {
             for (ref in folders) androidx.compose.runtime.key(ref) {
                 val n =
                     resolve(ref).let { t ->
-                        if (t is Thing.Folder) "  ·  " + t.f.apps.size + (if (t.f.apps.size == 1) " app" else " apps")
-                        else ""
+                        if (t is Thing.Folder) "  ·  " + t.f.holding() else ""
                     }
                 Tick(name(ref) + n, false, Modifier.fillMaxWidth()) { set(picked + ref) }
             }

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import android.app.ActivityOptions
@@ -263,14 +263,23 @@ object Apps {
         return bmp
     }
 
-    /** The name shown for [key]: the app's, website's or shortcut's, or the one the person gave it. */
-    fun labelOf(key: String): String = byKey[key]?.label ?: Phone.renamed(key) ?: Pins.label(key) ?: ""
+    /** The name shown for [key]: the app's, website's, shortcut's or button's, or the one the person gave it. */
+    fun labelOf(key: String): String =
+        byKey[key]?.label
+            ?: Phone.renamed(key)
+            ?: Pins.label(key)
+            // A button in a folder.
+            ?: if (isButton(key)) Panels.name(key) else ""
 
     /**
      * Opens the app (or web shortcut) [key]. A locked app asks for a fingerprint or the screen lock first. [view] and
      * [from] let the app grow out of its icon as it opens.
      */
     fun open(context: Context, key: String, view: View? = null, from: Rect? = null) {
+        if (isButton(key)) {
+            FolderButtons.press(context, key)
+            return
+        }
         val name = labelOf(key)
         val go = {
             Phone.opened(key)

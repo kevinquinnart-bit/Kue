@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -161,7 +162,7 @@ object More {
                     before = was to Store.layout
                 }
             // New apps going into their folder is one switch for the whole app, in Settings.
-            Button("Choose apps", icon = KueSettings.Icons.PLUS) {
+            Button("Apps and buttons", icon = KueSettings.Icons.PLUS) {
                 saveName()
                 Nav.sheet = Sheet.FolderPick(id)
             }
@@ -191,8 +192,10 @@ object More {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Button("Take apart", modifier = Modifier.weight(1f), icon = PhoneIcons.APART) {
                         saveName()
+                        val buttons = folder.apps.filter { isButton(it) }
                         Store.update { it.takeApart(id) }
                         Nav.sheet = null
+                        for (k in buttons) PanelsSheet.put(k, if (Nav.onFeed) Layout.FEED_PAGE else Nav.page)
                     }
                     Button("Select", modifier = Modifier.weight(1f), icon = KueSettings.Icons.TICK) {
                         saveName()
@@ -214,26 +217,33 @@ object More {
         }
         // Every tick is kept as it is made, no Save. The list keeps the order it opened with, so an app unticked stays
         // where it was.
-        val first = remember(id) { folder.apps }
+        val first = remember(id) { folder.apps.filter { !isButton(it) } }
         var picked by remember(id) { mutableStateOf(folder.apps) }
         var typed by remember { mutableStateOf("") }
-        val others = remember(Apps.all) { Apps.all.filter { it.key !in Phone.hidden && it.key !in first } }
-        Sheets.Frame("Apps in " + folder.name, { FolderIcon(folder, 40.dp) }) {
-            Words(picked.size.toString() + " ticked · each tick is kept straight away", 13, K.Soft)
-            Find(typed) { typed = it }
-            val shown =
-                (first.map { it to Apps.labelOf(it) } + others.map { it.key to it.label }).filter { (_, label) ->
-                    Alphabet.matches(label, typed)
-                }
-            for ((key, label) in shown) androidx.compose.runtime.key(key) {
-                val on = key in picked
-                Tick(label, on, picture = { AppIcon(key, 32.dp) }) {
-                    val next = if (on) picked - key else picked + key
-                    if (next.isEmpty())
-                        Ui.say("A folder keeps at least one app. To take the folder off, hold it and tap Remove.")
-                    else {
-                        picked = next
-                        Store.update { it.folderApps(id, next) }
+        var kind by remember { mutableIntStateOf(0) }
+        fun flip(key: String) {
+            val next = if (key in picked) picked - key else picked + key
+            if (next.isEmpty())
+                Ui.say("A folder keeps at least one thing. To take the folder off, hold it and tap Remove.")
+            else {
+                picked = next
+                Store.update { it.folderApps(id, next) }
+            }
+        }
+        Sheets.Frame("In " + folder.name, { FolderIcon(folder, 40.dp) }, folder.holding(), tall = 0.85f) {
+            Styles.Chips(listOf("Apps", "Buttons", "People", "Health"), kind) { kind = it }
+            val here = picked.associateWith { 0 }
+            when (kind) {
+                1 -> PanelsSheet.Small(PanelsSheet.buttons(), here) { flip(it) }
+                2 -> People.Finder(on = { People.key(it) in picked }) { who -> { flip(People.key(who)) } }
+                3 -> PanelsSheet.Small(Panels.READINGS, here) { flip(it) }
+                else -> {
+                    Find(typed) { typed = it }
+                    val others = remember(Apps.all) { Apps.all.filter { it.key !in Phone.hidden && it.key !in first } }
+                    val all = first.map { it to Apps.labelOf(it) } + others.map { it.key to it.label }
+                    val shown = all.filter { Alphabet.matches(it.second, typed) }
+                    for ((key, label) in shown) androidx.compose.runtime.key(key) {
+                        Tick(label, key in picked, picture = { AppIcon(key, 32.dp) }) { flip(key) }
                     }
                 }
             }
@@ -355,7 +365,7 @@ object More {
                     ChoiceRow(
                         f.name,
                         f.name.trim().equals(suggest, true),
-                        detail = f.apps.size.toString() + " apps",
+                        detail = f.holding(),
                         picture = { FolderIcon(f, 32.dp) },
                     ) {
                         put(f.name.trim())

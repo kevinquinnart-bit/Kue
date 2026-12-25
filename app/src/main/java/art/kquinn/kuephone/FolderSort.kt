@@ -1,13 +1,7 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import java.util.Locale
 
 /**
@@ -34,17 +28,5 @@ object FolderSort {
     fun now(folders: List<FolderItem>): List<FolderItem> = sorted(folders, Phone.folderSort) { Phone.usesOf(it) }
 
     /** The orders to pick from, one lit, along the top of the list. */
-    @OptIn(ExperimentalLayoutApi::class)
-    @Composable
-    fun Chips() {
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            WAYS.forEachIndexed { i, word ->
-                KueSettings.SubChip(word, Phone.folderSort == i, K.look) { Phone.chooseFolderSort(i) }
-            }
-        }
-    }
+    @Composable fun Chips() = Styles.Chips(WAYS, Phone.folderSort.coerceIn(WAYS.indices)) { Phone.chooseFolderSort(it) }
 }

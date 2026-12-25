@@ -153,6 +153,9 @@ sealed class Sheet {
 
     data class PickFolder(val key: String) : Sheet()
 
+    /** Which folder the button [widgetId], on a page or in the dock, is to go in. */
+    data class ButtonFolder(val widgetId: Int) : Sheet()
+
     /** Renaming an app ([key]) or a folder ([folderId]). */
     data class Rename(val key: String? = null, val folderId: String? = null) : Sheet()
 
@@ -415,6 +418,10 @@ object Drags {
     var shown by mutableStateOf<Layout?>(null)
         private set
 
+    /** The folder a button is held over, which it goes in if it is let go now. */
+    var folder by mutableStateOf<String?>(null)
+        private set
+
     /** What [shown] was worked out for, so it is only when where it would go changes. */
     private var aim: Any? = null
     private var aimIn: Layout? = null
@@ -578,10 +585,39 @@ object Drags {
         return if (land != null) l.place(id, land, g) else making()
     }
 
+    /**
+     * The folder [w] is over, when it is a button: anywhere on one in the dock, where its row takes nothing else of
+     * KuePhone's, and over the middle of one on a page or in the rows of apps, as with an app.
+     */
+    private fun folderUnder(w: WidgetDrag): String? {
+        val l = Store.layout
+        if (!l.small(w.widgetId)) return null
+        fun middle(b: Rect) = Rect(b.left + b.width * 0.2f, b.top, b.right - b.width * 0.2f, b.bottom - b.height * 0.2f)
+        return cells.entries
+            .firstOrNull { (id, p) ->
+                onShowingPage(p) &&
+                    l.folder(id) != null &&
+                    (if (p.zone == Zone.DOCK) p.bounds else middle(p.bounds)).contains(w.at)
+            }
+            ?.key
+            ?: if (!cardShowing()) null
+            else
+                cardCells.entries
+                    .firstOrNull { (id, b) -> l.folder(id) != null && middle(b).contains(w.at) }
+                    ?.key
+    }
+
     /** What the page shows for where [widget] is now. */
     fun look() {
         val w = widget ?: return
         val l = Store.layout
+        folder = folderUnder(w)
+        if (folder != null) {
+            aim = folder
+            aimIn = l
+            shown = null
+            return
+        }
         val on = into(w)
         val tall = l.widgets.firstOrNull { it.widgetId == w.widgetId }?.heightDp ?: 84
         val spot = if (on == null) spotUnder(w, tall) else null
@@ -624,9 +660,15 @@ object Drags {
         val w = widget ?: return
         look()
         val made = shown
+        val into = folder
         widget = null
         shown = null
+        folder = null
         aim = null
+        if (into != null) {
+            FolderButtons.put(w.widgetId, into)
+            return
+        }
         val at = w.at
         val layout = Store.layout
         val slot = layout.slotOf(w.widgetId) ?: return
@@ -796,6 +838,7 @@ object Drags {
         now = null
         widget = null
         shown = null
+        folder = null
         aim = null
         RowsView.stopMoving()
     }
@@ -905,6 +948,10 @@ object Drags {
                 return
             }
             Nav.sheet = null
+            if (isButton(key)) {
+                FolderButtons.takeOut(key, dock = dockArea.contains(at))
+                return
+            }
             // It gets its own icon and the folder keeps it, so every app has a folder. Take out, in the app's hold
             // menu, takes it out of the folder.
             val folder = Store.layout.folder(fid)?.name.orEmpty()
@@ -1497,7 +1544,19 @@ object Ui {
             Box(
                 Modifier.offset { IntOffset(w.topLeft.x.roundToInt(), w.topLeft.y.roundToInt()) }
                     .size(size)
-                    .graphicsLayer { alpha = 0.92f }
+                    .graphicsLayer {
+                        alpha = 0.92f
+                        // Over a folder it is small, by the finger, so the folder it goes in is seen.
+                        if (Drags.folder != null) {
+                            transformOrigin =
+                                TransformOrigin(
+                                    (w.at.x - w.topLeft.x) / w.box.width.coerceAtLeast(1f),
+                                    (w.at.y - w.topLeft.y) / w.box.height.coerceAtLeast(1f),
+                                )
+                            scaleX = 0.5f
+                            scaleY = 0.5f
+                        }
+                    }
                     .shadow(12.dp, RoundedCornerShape(16.dp))
                     .clip(RoundedCornerShape(16.dp))
                     .background(K.Raised)
@@ -1555,11 +1614,15 @@ object Ui {
     }
 }
 
-/** An app's (or a shortcut's) icon, read off the main thread and kept; a soft square until it is ready. */
+/** An app's (or a shortcut's or button's) icon, read off the main thread and kept; a soft square until it is ready. */
 @Composable
 fun AppIcon(key: String, size: Dp, modifier: Modifier = Modifier) {
     Store.layout.covers[key]?.let {
         Covers.Face(key, it, size, modifier)
+        return
+    }
+    if (isButton(key)) {
+        FolderButtons.Icon(key, size, modifier)
         return
     }
     val context = LocalContext.current

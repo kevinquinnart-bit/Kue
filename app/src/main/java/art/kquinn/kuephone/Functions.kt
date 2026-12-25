@@ -375,18 +375,23 @@ object Functions {
         }
     }
 
+    /** The apps whose notifications button [key] tells of, read again when they can have changed. */
+    @Composable
+    fun tells(key: String): List<String> {
+        if (key !in KEYS) return emptyList()
+        val context = LocalContext.current
+        return remember(key, Nav.resumes, Phone.aiApp, Apps.all) {
+            Dots.look(context)
+            appsOf(context, key)
+        }
+    }
+
     /** How many are waiting behind button [key]: missed calls, messages, emails. */
     @Composable
     fun waiting(key: String): Int {
         if (!Phone.dots || key !in KEYS) return 0
         if (key == Voice.READ) return Messages.waiting.size
-        val context = LocalContext.current
-        val pkgs =
-            remember(key, Nav.resumes, Phone.aiApp, Apps.all) {
-                Dots.look(context)
-                appsOf(context, key)
-            }
-        return pkgs.sumOf { Dots.countOf(it) }
+        return tells(key).sumOf { Dots.countOf(it) }
     }
 
     // The torch

@@ -143,6 +143,7 @@ object Sheets {
                         is Sheet.ShutterPicker -> WidgetPicker(s.key)
                         is Sheet.Shutter -> More.Shutter(s.key, s.widgetId)
                         is Sheet.PickFolder -> PickFolder(s.key)
+                        is Sheet.ButtonFolder -> FolderButtons.Choose(s.widgetId)
                         is Sheet.Rename -> Rename(s)
                         is Sheet.Gesture -> More.Gesture(s.name)
                         is Sheet.GestureApp -> More.GestureApp(s.name)
@@ -360,8 +361,11 @@ object Sheets {
     private fun AppMenu(s: Sheet.AppMenu) {
         val context = LocalContext.current
         val entry = Apps.byKey[s.key]
-        val pin = Pins.isPin(s.key)
-        if (entry == null && !pin) {
+        if (isButton(s.key)) {
+            ButtonMenu(s.key)
+            return
+        }
+        if (entry == null && !Pins.isPin(s.key)) {
             LaunchedEffect(Unit) { Nav.sheet = null }
             return
         }
@@ -540,6 +544,42 @@ object Sheets {
         }
     }
 
+    /** Button [key]'s menu, held in the folder it is in. */
+    @Composable
+    private fun ButtonMenu(key: String) {
+        val look = K.look
+        val folder = Store.layout.folderOf(key)
+        if (folder == null) {
+            LaunchedEffect(Unit) { Nav.sheet = null }
+            return
+        }
+        val name = Apps.labelOf(key)
+        Frame(name, { AppIcon(key, 40.dp) }, "In " + folder.name) {
+            KueSettings.Quick(
+                listOf(
+                    KueSettings.Act(KueSettings.Icons.EDIT, "Rename") { Nav.sheet = Sheet.Rename(key = key) },
+                    KueSettings.Act(PhoneIcons.PALETTE, "Cover") { Nav.sheet = Sheet.Cover(key) },
+                ),
+                look,
+            )
+            LockRow()
+            Functions.behind(key)?.let { b -> KueSettings.Go(b.name, b.now, look, b.icon) { Nav.sheet = b.sheet } }
+            if (!Phone.layoutLocked) {
+                KueSettings.Go("Folder", folder.name, look, PhoneIcons.FOLDER) { Nav.sheet = Sheet.PickFolder(key) }
+                val dock = FolderButtons.docked(folder.id)
+                KueSettings.Do("Move to " + if (dock) "the dock" else "the page", look, KueSettings.Icons.OPEN) {
+                    FolderButtons.takeOut(key, dock)
+                }
+            }
+            KueSettings.Do("Remove", look, KueSettings.Icons.CROSS) {
+                val was = Store.layout
+                Store.update { it.outOfFolders(key) }
+                Nav.sheet = null
+                KueCard.offerUndo("$name removed", was, clearOfDock = FolderButtons.docked(folder.id))
+            }
+        }
+    }
+
     /** Where the icon [id] is, in words that follow a name, or null when it has no place of its own. */
     private fun whereIs(id: String): String? {
         val l = Store.layout
@@ -699,8 +739,8 @@ object Sheets {
                 }
             } else grid(folder.apps)
             if (!Phone.layoutLocked)
-                Words("Hold and drag an app to move it. Drop it outside to put it on the home screen too.", 12, K.Soft)
-            Button("Choose its apps", icon = KueSettings.Icons.PLUS) { Nav.sheet = Sheet.FolderPick(id) }
+                Words("Hold and drag one to move it. Drop it outside to put it on the home screen.", 12, K.Soft)
+            Button("Add apps or buttons", icon = KueSettings.Icons.PLUS) { Nav.sheet = Sheet.FolderPick(id) }
         }
     }
 
@@ -758,17 +798,21 @@ object Sheets {
         }
         val locked = Phone.layoutLocked
         val look = K.look
-        val many = folder.apps.size.toString() + (if (folder.apps.size == 1) " app" else " apps")
-        Frame(folder.name, { FolderIcon(folder, 40.dp) }, listOfNotNull(many, whereIs(id)).joinToString(", ")) {
+        val apps = folder.apps.filter { !isButton(it) }
+        Frame(
+            folder.name,
+            { FolderIcon(folder, 40.dp) },
+            listOfNotNull(folder.holding(), whereIs(id)).joinToString(", "),
+        ) {
             LockRow()
-            KueSettings.Go("Choose its apps", folder.apps.size.toString(), look, KueSettings.Icons.PLUS) {
+            KueSettings.Go("Apps and buttons", folder.apps.size.toString(), look, KueSettings.Icons.PLUS) {
                 Nav.sheet = Sheet.FolderPick(id)
             }
             KueSettings.Go("Look and feel", "", look, PhoneIcons.PALETTE) { Nav.sheet = Sheet.FolderStyle(id) }
             // Misc only: go through its apps one at a time, choosing each one's folder.
-            if (!locked && folder.name.trim().equals(Categories.MISC, true) && folder.apps.isNotEmpty())
+            if (!locked && folder.name.trim().equals(Categories.MISC, true) && apps.isNotEmpty())
                 KueSettings.Go("Sort each app", "", look, PhoneIcons.SORT_FOLDERS) {
-                    Nav.sheet = Sheet.FileApp(folder.apps[0], folder.apps.drop(1))
+                    Nav.sheet = Sheet.FileApp(apps[0], apps.drop(1))
                 }
             if (!locked) InRows(id)
             if (canGo(id))
@@ -819,6 +863,10 @@ object Sheets {
             }
             // How it looks can be changed with the layout locked: nothing moves.
             KueSettings.Go("Style", "", look, PhoneIcons.PALETTE) { Styles.dress(widgetId) }
+            if (kind != null && isButton(kind) && (!locked || docked))
+                KueSettings.Go("Put in a folder", "", look, PhoneIcons.FOLDER) {
+                    Nav.sheet = Sheet.ButtonFolder(widgetId)
+                }
             // The dock can be full of these, with no empty place to hold.
             if (docked)
                 KueSettings.Go("Add more to the dock", "", look, KueSettings.Icons.PLUS) { Nav.sheet = Sheet.DockMenu }
@@ -1031,7 +1079,7 @@ object Sheets {
     private fun PickFolder(key: String) {
         val layout = Store.layout
         val folders = FolderSort.now((layout.home + layout.dock).filterIsInstance<FolderItem>())
-        val name = Apps.byKey[key]?.label ?: ""
+        val name = Apps.labelOf(key)
         Frame("Put $name in a folder", { Emblem(PhoneIcons.FOLDER) }) {
             if (folders.size > 1) FolderSort.Chips()
             for (f in folders) {
