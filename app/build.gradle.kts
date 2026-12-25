@@ -77,7 +77,6 @@ android {
         }
     }
 
-    testOptions { unitTests { isIncludeAndroidResources = true } }
     packaging {
         resources {
             excludes +=
@@ -121,11 +120,6 @@ dependencies {
     // The daily warranty check.
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.18.1")
-    testImplementation(platform("androidx.compose:compose-bom:2026.08.00"))
-    testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("androidx.test.ext:junit:1.2.1")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
     // A real mail server run inside the tests, so Mail's archive is checked against IMAP, not a stand-in.
     testImplementation("com.icegreen:greenmail:1.6.15") {
         exclude(group = "com.sun.mail")
