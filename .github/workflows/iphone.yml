@@ -98,6 +98,7 @@ jobs:
 
       - name: Build the code
         if: needs.which.outputs.pages == 'true'
+        timeout-minutes: 30
         run: |
           set -o pipefail
           ./gradlew ":entry:linkDebugFramework$KIND" "-Papp=$APP" --console=plain > code.log 2>&1 && tail -5 code.log || {
