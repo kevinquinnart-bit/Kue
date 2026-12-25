@@ -1,5 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:182: error: -[Checks.Checks testPages] : failed - step 13: no "Podcasts" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:182: error: -[Checks.Checks testPages] : failed - step 16: no "Relax" on the page
-Test Case '-[Checks.Checks testPages]' failed (534.834 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (439.659 seconds).
+** TEST EXECUTE SUCCEEDED **
