@@ -29,6 +29,7 @@ import platform.CoreCrypto.CCKeyDerivationPBKDF
 import platform.CoreCrypto.kCCAlgorithmAES
 import platform.CoreCrypto.kCCDecrypt
 import platform.CoreCrypto.kCCEncrypt
+import platform.CoreCrypto.kCCHmacAlgMD5
 import platform.CoreCrypto.kCCHmacAlgSHA1
 import platform.CoreCrypto.kCCHmacAlgSHA256
 import platform.CoreCrypto.kCCHmacAlgSHA512
@@ -313,7 +314,13 @@ class Mac private constructor(private val name: String, private val size: Int) {
         val all = held.toByteArray()
         held.reset()
         val out = ByteArray(size)
-        val way = if (size == 20) kCCHmacAlgSHA1 else if (size == 64) kCCHmacAlgSHA512 else kCCHmacAlgSHA256
+        val way =
+            when (size) {
+                16 -> kCCHmacAlgMD5
+                20 -> kCCHmacAlgSHA1
+                64 -> kCCHmacAlgSHA512
+                else -> kCCHmacAlgSHA256
+            }
         (if (key.isEmpty()) ByteArray(1) else key).usePinned { k ->
             (if (all.isEmpty()) ByteArray(1) else all).usePinned { i ->
                 out.usePinned { o ->
@@ -327,6 +334,7 @@ class Mac private constructor(private val name: String, private val size: Int) {
     companion object {
         fun getInstance(name: String): Mac =
             when (name.uppercase()) {
+                "HMACMD5" -> Mac(name, 16)
                 "HMACSHA1" -> Mac(name, 20)
                 "HMACSHA256" -> Mac(name, 32)
                 "HMACSHA512" -> Mac(name, 64)
