@@ -49,7 +49,7 @@ final class Checks: XCTestCase {
             yes.tap()
             sleep(2)
         }
-        health()
+        if page().contains(where: { $0.label == "Turn On All" }) { health() }
     }
 
     /// Health asks on a page of its own over the app: everything is turned on, then allowed.

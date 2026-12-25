@@ -164,7 +164,7 @@ jobs:
         if: needs.which.outputs.pages == 'true'
         run: |
           # What the app is doing every few seconds, to see afterwards where one that stopped answering was stuck.
-          (while sleep 8; do
+          (while sleep 20; do
              p=$(pgrep -f "$NAME.app/$NAME" | head -1)
              [ -n "$p" ] && sample "$p" 1 -file "stuck-$(date +%H%M%S).txt" > /dev/null 2>&1
            done) &
