@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- v2026.12.24 -->
+<!-- v2026.12.25 -->
 <html lang="en-GB">
 <head>
 <!-- KueMoney's budget on a web page: a budget started here, or a joint one shared from KueMoney on Android. -->
@@ -981,7 +981,7 @@ function fold(b) {
 }
 function openRow(key) {
   const [kind, id] = key.split(":");
-  if (kind === "fixed") return tell("This comes from Payments or Credit in KueMoney on Android. Change it there.");
+  if (kind === "fixed") return tell("This comes from Payments in KueMoney on Android. Change it there.");
   const r = rows().find(x => x.kind === "line" && x.id === id);
   if (r) edit(r.line);
 }
