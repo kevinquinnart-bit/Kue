@@ -3,6 +3,7 @@ package androidx.media3.datasource.cache
 
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.WebSource
 import java.io.File
 
 class LeastRecentlyUsedCacheEvictor(val most: Long)
@@ -32,6 +33,8 @@ class CacheDataSource private constructor() {
         fun setUpstreamDataSourceFactory(to: DataSource.Factory?): Factory = apply { base = to }
 
         fun setFlags(to: Int): Factory = this
+
+        override fun createDataSource(): DataSource = WebSource(way)
 
         override val way: DataSource.Way
             get() {

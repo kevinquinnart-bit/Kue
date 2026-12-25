@@ -1,0 +1,15 @@
+{
+  "plist": {
+    "NSAppTransportSecurity": {"NSAllowsArbitraryLoads": true, "NSAllowsLocalNetworking": true},
+    "NSLocalNetworkUsageDescription": "To play from, and share with, the other TVs and phones in your home."
+  },
+  "frameworks": ["AVKit", "AVFoundation", "CoreMedia"],
+  "swift": ["openFilms"],
+  "files": ["Films.swift"],
+  "fetched": {
+    "MobileVLCKit": {
+      "from": "https://download.videolan.org/pub/cocoapods/prod/MobileVLCKit-3.7.0-591b8996-f9020c4d.tar.xz",
+      "sha256": ""
+    }
+  }
+}

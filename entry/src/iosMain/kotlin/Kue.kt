@@ -1,6 +1,7 @@
 // v2026.12.25
 import kue.app.App
 import kue.base.Host
+import kue.base.Screen
 import kue.base.Swift
 import platform.UIKit.UIViewController
 
@@ -27,6 +28,9 @@ object Kue {
     fun hides(): Boolean = Host.hides
 
     fun ready(): Boolean = Host.ready
+
+    /** Whether the time and the line at the foot show, or a film has the whole screen. */
+    fun bars(): Boolean = Screen.barsShow
 
     /** Lets the app ask Swift for something, by name. */
     fun door(name: String, to: (List<Any?>) -> Any?) = Swift.door(name, to)

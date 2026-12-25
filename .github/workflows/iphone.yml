@@ -82,6 +82,15 @@ jobs:
         run: |
           python3 port/port.py "$APP" source
           echo "NAME=$(python3 -c "import json;print(json.load(open('made/$APP/project.json'))['name'])")" >> "$GITHUB_ENV"
+          # Ready-made libraries an app needs (VLC for films), from their makers' own sites and proved by their sums.
+          jq -r 'to_entries[] | [.key, .value.from, .value.sha256] | @tsv' "made/$APP/fetched.json" | while IFS=$'\t' read -r n from sum; do
+            curl -fsSL -o "$RUNNER_TEMP/$n.tar.xz" "$from"
+            got=$(shasum -a 256 "$RUNNER_TEMP/$n.tar.xz" | cut -d' ' -f1)
+            echo "$n: $got"
+            [ -z "$sum" ] || [ "$sum" = "$got" ] || { echo "::error::$n is not the one expected"; exit 1; }
+            mkdir -p "fetched/$n" && tar -xJf "$RUNNER_TEMP/$n.tar.xz" -C "fetched/$n"
+            mv "$(find "fetched/$n" -name "$n.xcframework" -maxdepth 4 | head -1)" fetched/
+          done
           (cd "made/$APP" && xcodegen generate --spec project.json)
 
       - name: Build the code

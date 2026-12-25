@@ -214,6 +214,10 @@ open class LinedPlayer(protected val engine: Engine) : Player, Told {
         if (isLoading != loadingWas) tell(Player.EVENT_IS_LOADING_CHANGED) { it.onIsLoadingChanged(isLoading) }
     }
 
+    /** The picture, for an engine that has one. */
+    val picture: Pictured?
+        get() = engine as? Pictured
+
     // The line
 
     private fun line(to: List<MediaItem>) {

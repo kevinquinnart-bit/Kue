@@ -94,6 +94,14 @@ open class Activity : Context() {
     val isInPictureInPictureMode: Boolean
         get() = false
 
+    fun enterPictureInPictureMode(how: PictureInPictureParams): Boolean = false
+
+    open fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {}
+
+    open fun dispatchKeyEvent(event: KeyEvent): Boolean = false
+
+    protected open fun onUserLeaveHint() {}
+
     val application: Application
         get() = Phone.app
 

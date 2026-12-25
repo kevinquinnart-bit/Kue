@@ -5,7 +5,11 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.Effect
+import androidx.media3.common.Format
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.metadata.MetadataOutput
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -32,6 +36,17 @@ interface ExoPlayer : Player {
     var skipSilenceEnabled: Boolean
     var pauseAtEndOfMediaItems: Boolean
     var preloadConfiguration: PreloadConfiguration
+
+    /** What is on: the picture's and the sound's own details, as far as they are known. */
+    val videoFormat: Format?
+    val audioFormat: Format?
+    val videoDecoderCounters: DecoderCounters?
+
+    fun setVideoEffects(to: List<Effect>)
+
+    fun addAnalyticsListener(to: AnalyticsListener)
+
+    fun removeAnalyticsListener(to: AnalyticsListener)
 
     fun setAudioSessionId(to: Int)
 
@@ -69,6 +84,8 @@ interface ExoPlayer : Player {
 
         fun setLooper(to: Looper): Builder = this
 
+        fun setLoadControl(to: LoadControl): Builder = this
+
         fun build(): ExoPlayer {
             val made =
                 renderers?.createRenderers(
@@ -101,6 +118,24 @@ private class Exo(engine: Engine) : LinedPlayer(engine), ExoPlayer {
         set(to) {
             stopsAtEnd = to
         }
+
+    private fun on(type: Int): Format? =
+        currentTracks.groups.firstOrNull { it.type == type && it.isSelected }?.getTrackFormat(0)
+
+    override val videoFormat: Format?
+        get() = on(C.TRACK_TYPE_VIDEO)
+
+    override val audioFormat: Format?
+        get() = on(C.TRACK_TYPE_AUDIO)
+
+    override val videoDecoderCounters: DecoderCounters?
+        get() = picture?.pictures?.takeIf { it > 0 }?.let { DecoderCounters(it) }
+
+    override fun setVideoEffects(to: List<Effect>) {}
+
+    override fun addAnalyticsListener(to: AnalyticsListener) {}
+
+    override fun removeAnalyticsListener(to: AnalyticsListener) {}
 
     override fun setAudioSessionId(to: Int) {
         audioSessionId = to

@@ -46,7 +46,7 @@ def settings(app):
     """What apps/APP/app.py says about the app."""
     said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], parts=[], plist={}, colour='#0E1626',
                 activity='MainActivity', application=None, everywhere=[], keep=[], background=[], schemes=[], queries=[],
-                frameworks=[], entitlements={}, files=[], swift=[], packages=[])
+                frameworks=[], entitlements={}, files=[], swift=[], packages=[], fetched={})
     path = os.path.join(HERE, 'apps', app, 'app.py')
     if os.path.exists(path):
         exec(compile(open(path, encoding='utf-8').read(), path, 'exec'), said)
@@ -424,8 +424,10 @@ def project(app, said, out, kept):
         said['files'] += ['../../parts/' + p + '/' + f for f in more.get('files', [])]
         said['swift'] += more.get('swift', [])
         said['queries'] += more.get('queries', [])
+        said['fetched'].update(more.get('fetched', {}))
     plist.update(said['plist'])
     plist['LSApplicationQueriesSchemes'] = others + ['tel', 'sms', 'mailto', 'comgooglemaps', 'itms-apps'] + said['queries']
+    json.dump(said['fetched'], open(os.path.join(out, 'fetched.json'), 'w'))
     # The Swift code's own ways in, called as the app opens.
     open(os.path.join(out, 'Doors.swift'), 'w', encoding='utf-8').write(
         'func openDoors() {\n' + ''.join('    ' + d + '()\n' for d in said['swift']) + '}\n')
@@ -439,7 +441,8 @@ def project(app, said, out, kept):
         'targets': {
             said['name']: {
                 'type': 'application', 'platform': 'iOS',
-                'dependencies': [{'package': k['name'], 'product': k['product']} for k in said['packages']],
+                'dependencies': [{'package': k['name'], 'product': k['product']} for k in said['packages']]
+                                + [{'framework': '../../fetched/' + n + '.xcframework', 'embed': True} for n in said['fetched']],
                 'sources': [{'path': '../../ios/App'}, {'path': 'Assets.xcassets'}, {'path': 'Doors.swift'}]
                            + ([{'path': 'files/' + f, 'type': 'folder', 'buildPhase': 'resources'} for f in sorted(os.listdir(kept))] if os.path.isdir(kept) else [])
                            + [{'path': '../../apps/' + app + '/' + f} for f in said['files']],

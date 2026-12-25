@@ -11,7 +11,7 @@ interface MediaSource {
     }
 }
 
-class DefaultMediaSourceFactory(private val from: DataSource.Factory) : MediaSource.Factory {
+class DefaultMediaSourceFactory(private val from: DataSource.Factory, by: Any? = null) : MediaSource.Factory {
     constructor(context: Context) : this(DefaultDataSource.Factory(context))
 
     override val way: DataSource.Way

@@ -86,6 +86,8 @@ class Window internal constructor() {
     val decorView: View
         get() = View(Phone.app)
 
+    val insetsController: WindowInsetsController? = WindowInsetsController()
+
     var statusBarColor: Int = 0
     var navigationBarColor: Int = 0
 

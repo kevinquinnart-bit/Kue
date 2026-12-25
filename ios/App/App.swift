@@ -101,6 +101,14 @@ final class PageController: UIViewController, UIGestureRecognizerDelegate {
 
     override var childForStatusBarStyle: UIViewController? { nil }
 
+    override var childForStatusBarHidden: UIViewController? { nil }
+
+    override var childForHomeIndicatorAutoHidden: UIViewController? { nil }
+
+    override var prefersStatusBarHidden: Bool { !Kue.shared.bars() }
+
+    override var prefersHomeIndicatorAutoHidden: Bool { !Kue.shared.bars() }
+
     override var preferredStatusBarStyle: UIStatusBarStyle {
         traitCollection.userInterfaceStyle == .dark ? .lightContent : .darkContent
     }
