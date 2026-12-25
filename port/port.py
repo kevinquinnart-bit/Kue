@@ -419,6 +419,25 @@ def reaching(text, name):
     return text[:head.end()] + '\n\n' + '\n'.join('import ' + i for i in more) + text[head.end():]
 
 
+def based():
+    """The base's own code, file by file."""
+    for folder, _, names in os.walk(os.path.join(HERE, 'base', 'src')):
+        for n in names:
+            if n.endswith('.kt'):
+                yield open(os.path.join(folder, n), encoding='utf-8').read()
+
+
+def declared(texts):
+    """Every class and object in [texts] that stands on its own, by its whole name."""
+    out = set()
+    for t in texts:
+        pkg = re.search(r'^package (\S+)', t, re.M)
+        if pkg:
+            kinds = re.findall(r'^(?:(?!private)[a-z]+ )*(?:class|object|interface) (\w+)', t, re.M)
+            out |= {pkg[1] + '.' + k for k in kinds}
+    return out
+
+
 def main():
     app, source = sys.argv[1:3]
     said = settings(app)
@@ -452,6 +471,9 @@ def main():
         folder = os.path.join(HERE, 'parts', p)
         for n in sorted(n for n in os.listdir(folder) if n.endswith('.kt')):
             files['part-' + p + '-' + n] = open(os.path.join(folder, n), encoding='utf-8').read().replace('art.kquinn.kueapp', pkg)
+    twice = declared(files.values()) & declared(based())
+    if twice:
+        sys.exit(f'{app}: in the base already, which only the Mac would find out: {sorted(twice)}')
     for n, t in files.items():
         to = os.path.join(code, n)
         os.makedirs(os.path.dirname(to), exist_ok=True)
