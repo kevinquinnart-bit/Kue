@@ -41,12 +41,11 @@ final class Checks: XCTestCase {
     /// Says yes to anything the phone asks.
     private func allow() {
         for _ in 0..<4 {
-            let yes = ["Allow", "Allow While Using App", "OK", "Allow Full Access", "Allow Access to All Photos", "Continue"]
-                .map { phone.buttons[$0] }
-                .first { $0.waitForExistence(timeout: 0.6) }
+            let words = ["Allow", "Allow While Using App", "OK", "Allow Full Access", "Allow Access to All Photos", "Continue"]
+            let yes = phone.buttons.matching(NSPredicate(format: "label IN %@", words)).allElementsBoundByIndex.last
             guard let yes else { return }
             yes.tap()
-            sleep(1)
+            sleep(2)
         }
     }
 
