@@ -3,6 +3,7 @@ package android.app
 
 import android.content.Context
 import java.io.InputStream
+import kue.base.readBytes
 
 class WallpaperManager private constructor() {
     fun getWallpaperColors(which: Int): Any? = null

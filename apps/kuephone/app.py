@@ -181,7 +181,23 @@ edits = {
         ('"From Health Connect"', '"From Apple Health"'),
         ('Calls, voice and clock', 'Contacts and voice'),
     ],
+    'Home.kt': [
+        gone('OverviewAction(PhoneIcons.WIDGET, "Add widgets")', 'OverviewAction(PhoneIcons.WALLPAPER, "Change wallpaper")'),
+    ],
+    'PanelsSheet.kt': [
+        gone('KueSettings.Go("Another app\'s widget"', 'if (!allowed || !Phone.dots)'),
+    ],
+    'Voice.kt': [
+        gone(re.compile(r'KueSettings\.Go\(\s*"Hold a button to talk"')),
+        instead('swiped', '    private fun swiped(context: Context): Boolean = false'),
+        instead('assistant', '    private fun assistant(context: Context) {}'),
+    ],
     'Sheets.kt': [
+        without('WidgetPicker', 'WidgetChoice'),
+        ('                        Sheet.WidgetPicker -> WidgetPicker(null)\n                        is Sheet.ShutterPicker -> WidgetPicker(s.key)\n',
+         '                        Sheet.WidgetPicker,\n                        is Sheet.ShutterPicker -> {}\n'),
+        ('                                Dialler.Choices()\n', ''),
+        gone('if (entry != null && !builtIn)'),
         ('                    KueSettings.Act(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },\n', ''),
         gone('if (shortcuts.isEmpty() && entry != null && !Nav.isHome)', 'KueSettings.Toggle(\n                    "Show its notifications"',
              'KueSettings.Toggle(\n                    "Pop-up widget"'),

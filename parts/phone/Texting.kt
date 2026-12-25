@@ -79,7 +79,9 @@ class SmsManager {
         parts: ArrayList<String>,
         sent: ArrayList<PendingIntent>?,
         got: ArrayList<PendingIntent>?,
-    ) = throw UnsupportedOperationException("an iPhone sends texts from its own page")
+    ) {
+        throw UnsupportedOperationException("an iPhone sends texts from its own page")
+    }
 
     companion object {
         fun getDefault(): SmsManager = SmsManager()

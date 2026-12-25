@@ -27,13 +27,20 @@ import platform.Speech.SFSpeechRecognizer
 
 object RecognizerIntent {
     const val ACTION_RECOGNIZE_SPEECH = "android.speech.action.RECOGNIZE_SPEECH"
+    const val EXTRA_BIASING_STRINGS = "android.speech.extra.BIASING_STRINGS"
     const val EXTRA_CALLING_PACKAGE = "calling_package"
+    const val EXTRA_ENABLE_FORMATTING = "android.speech.extra.ENABLE_FORMATTING"
     const val EXTRA_LANGUAGE = "android.speech.extra.LANGUAGE"
     const val EXTRA_LANGUAGE_MODEL = "android.speech.extra.LANGUAGE_MODEL"
     const val EXTRA_MAX_RESULTS = "android.speech.extra.MAX_RESULTS"
     const val EXTRA_PARTIAL_RESULTS = "android.speech.extra.PARTIAL_RESULTS"
     const val EXTRA_PROMPT = "android.speech.extra.PROMPT"
     const val EXTRA_RESULTS = "android.speech.extra.RESULTS"
+    const val EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS =
+        "android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS"
+    const val EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS =
+        "android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS"
+    const val FORMATTING_OPTIMIZE_QUALITY = "quality"
     const val LANGUAGE_MODEL_FREE_FORM = "free_form"
     const val LANGUAGE_MODEL_WEB_SEARCH = "web_search"
 }
@@ -59,7 +66,7 @@ interface RecognitionListener {
 }
 
 /** The iPhone's own listening: words as they are heard, ending by itself when the speaking stops. */
-class SpeechRecognizer private constructor() {
+class SpeechRecognizer private constructor(private val own: Boolean) {
     private val main = Handler(Looper.getMainLooper())
     private var told: RecognitionListener? = null
     private var engine: AVAudioEngine? = null
@@ -68,6 +75,8 @@ class SpeechRecognizer private constructor() {
     private var heard = ""
     /** Goes up by one with each go, so nothing from an old one is taken for the new. */
     private var go = 0
+    private var quiet = QUIET
+    private var names: List<String> = emptyList()
 
     fun setRecognitionListener(to: RecognitionListener?) {
         told = to
@@ -78,6 +87,8 @@ class SpeechRecognizer private constructor() {
         val mine = go
         Permissions.ask(listOf("android.permission.RECORD_AUDIO", LISTEN)) { said ->
             if (mine != go) return@ask
+            quiet = how.getLongExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, QUIET)
+            names = how.getStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS).orEmpty()
             if (said.values.all { it }) begin(how.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE) ?: "en-GB")
             else told?.onError(ERROR_INSUFFICIENT_PERMISSIONS)
         }
@@ -89,6 +100,8 @@ class SpeechRecognizer private constructor() {
         val mine = go
         val ask = SFSpeechAudioBufferRecognitionRequest()
         ask.shouldReportPartialResults = true
+        if (own) ask.requiresOnDeviceRecognition = true
+        if (names.isNotEmpty()) ask.contextualStrings = names.take(100)
         val s = AVAudioSession.sharedInstance()
         s.setCategory(
             AVAudioSessionCategoryRecord,
@@ -129,7 +142,7 @@ class SpeechRecognizer private constructor() {
             if (words != heard) {
                 heard = words
                 told?.onPartialResults(bundle(words))
-                wait(QUIET)
+                wait(quiet)
             }
         }
         if (last || wrong) finish()
@@ -210,7 +223,13 @@ class SpeechRecognizer private constructor() {
 
         fun isRecognitionAvailable(context: Context): Boolean = SFSpeechRecognizer(NSLocale("en-GB")).available
 
-        fun createSpeechRecognizer(context: Context): SpeechRecognizer = SpeechRecognizer()
+        fun createSpeechRecognizer(context: Context): SpeechRecognizer = SpeechRecognizer(false)
+
+        /** Whether the iPhone can do it all by itself, with nothing sent to Apple. */
+        fun isOnDeviceRecognitionAvailable(context: Context): Boolean =
+            SFSpeechRecognizer(NSLocale("en-GB")).supportsOnDeviceRecognition
+
+        fun createOnDeviceSpeechRecognizer(context: Context): SpeechRecognizer = SpeechRecognizer(true)
 
         /** From about -2, silence, to 10, as Android counts it. */
         private fun loudness(b: AVAudioPCMBuffer): Float {
