@@ -1,6 +1,3 @@
-  KueTools'
-  KueTools'
-  Compass'
-  This phone has no compass.'
-  KueTools'
-  KueTools'
+  KueTools
+  Compass
+  This phone has no compass.

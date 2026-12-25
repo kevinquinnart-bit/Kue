@@ -1,28 +1,25 @@
-  KueTools'
-  KueTools'
-* KueTools'
-  KueTools'
-* Settings'
-* Calculator, Sums, with what came before'
-  Calculator'
-  Sums, with what came before'
-* Spirit level, Flat on its back, or on an edge'
-  Spirit level'
-  Flat on its back, or on an edge'
-* Sound meter, How loud it is around you'
-  Sound meter'
-  How loud it is around you'
-* Compass, Which way you are facing'
-  Compass'
-  Which way you are facing'
-* Torch, The camera light, or the screen'
-  Torch'
-  The camera light, or the screen'
-* Converter, Length, weight, temperature and more'
-  Converter'
-  Length, weight, temperature and more'
-* Ruler, Centimetres and inches on the screen'
-  Ruler'
-  Centimetres and inches on the screen'
-  KueTools'
-  KueTools'
+  KueTools
+* KueTools
+  KueTools
+* Settings
+* Calculator, Sums, with what came before
+  Calculator
+  Sums, with what came before
+* Spirit level, Flat on its back, or on an edge
+  Spirit level
+  Flat on its back, or on an edge
+* Sound meter, How loud it is around you
+  Sound meter
+  How loud it is around you
+* Compass, Which way you are facing
+  Compass
+  Which way you are facing
+* Torch, The camera light, or the screen
+  Torch
+  The camera light, or the screen
+* Converter, Length, weight, temperature and more
+  Converter
+  Length, weight, temperature and more
+* Ruler, Centimetres and inches on the screen
+  Ruler
+  Centimetres and inches on the screen

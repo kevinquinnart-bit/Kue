@@ -1,6 +1,3 @@
-  KueTools'
-  KueTools'
-  Spirit level'
-  This phone has no motion sensor.'
-  KueTools'
-  KueTools'
+  KueTools
+  Spirit level
+  This phone has no motion sensor.
