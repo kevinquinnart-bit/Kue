@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import android.content.ComponentName
@@ -236,7 +236,13 @@ object Playing {
 
     private fun refresh(p: Player) {
         val item = p.currentMediaItem
+        val before = currentId
         currentId = item?.mediaId.orEmpty()
+        // Another episode has come on (Next, or picked from what is lined up): it is at the front of the queue now.
+        if (currentId != before && isPodcast && onQueue) {
+            val id = currentId.removePrefix("pod:")
+            if (Podcasts.line().firstOrNull() != id && !Podcasts.isPlayed(id)) Podcasts.playFirst(id)
+        }
         val m = p.mediaMetadata
         title = m.title?.toString().orEmpty()
         artist = m.artist?.toString().orEmpty()
@@ -361,6 +367,11 @@ object Playing {
         }
         val was = kindOf(id)
         if (was != kindOf(items.first().mediaId)) {
+            // The podcast queue is always kept, so it needs no copy.
+            if (was == "podcast" && onQueue) {
+                playInstead()
+                return "Playing now. Your podcasts are still in their Queue."
+            }
             val name =
                 when (was) {
                     "podcast" -> "Podcast queue"
@@ -393,16 +404,51 @@ object Playing {
     /** Puts songs in the queue, after the others you added (Add to queue). */
     fun addToQueue(list: List<Track>): String? = lineUp(list.map { item(it) }, false) { play(list, 0) }
 
-    /** Puts episodes straight after the one playing (Play next). */
-    fun playNextEpisodes(list: List<Podcasts.Episode>): String? {
-        Podcasts.addToLine(list.map { it.id }, front = true)
-        return lineUp(list.map { episodeItem(it) }, true) { playEpisodes(list, 0) }
+    /**
+     * The podcast queue is what is playing, so what comes on next is what is next in it. Not so for a playlist or a
+     * clip.
+     */
+    private var onQueue = true
+
+    /**
+     * Puts episodes in the podcast queue, or with [next] at its front. What is playing carries on; a podcast playlist
+     * that is playing has them after it too.
+     */
+    fun queueEpisodes(list: List<Podcasts.Episode>, next: Boolean = false) {
+        Podcasts.addToQueue(list.map { it.id }, next)
+        if (isPodcast && !onQueue) lineUp(list.map { episodeItem(it) }, next) {}
     }
 
-    /** Puts episodes in the queue, after the others you added (Add to queue). */
-    fun queueEpisodes(list: List<Podcasts.Episode>): String? {
-        Podcasts.addToLine(list.map { it.id })
-        return lineUp(list.map { episodeItem(it) }, false) { playEpisodes(list, 0) }
+    /** Plays [e] from where it was left, and the podcast queue after it. */
+    fun playEpisode(e: Podcasts.Episode) {
+        if (controller == null) return
+        Podcasts.playFirst(e.id)
+        playPodcasts()
+    }
+
+    /** Plays the podcast queue from its front. False when it is empty. */
+    fun playPodcasts(): Boolean {
+        val queued = Podcasts.queued()
+        if (queued.isEmpty()) return false
+        playEpisodes(queued, 0)
+        onQueue = true
+        return true
+    }
+
+    /** Lines up what is next in the podcast queue after the episode playing, when the queue has changed. */
+    fun followQueue() {
+        if (controller == null) return
+        clock.post {
+            val c = controller ?: return@post
+            val now = c.currentMediaItem?.mediaId.orEmpty()
+            if (!onQueue || !now.startsWith("pod:")) return@post
+            val next = Podcasts.queued().filter { "pod:" + it.id != now }
+            val from = c.currentMediaItemIndex + 1
+            val lined = (from until c.mediaItemCount).map { c.getMediaItemAt(it).mediaId }
+            if (lined == next.map { "pod:" + it.id }) return@post
+            if (lined.isNotEmpty()) c.removeMediaItems(from, c.mediaItemCount)
+            if (next.isNotEmpty()) c.addMediaItems(next.map { episodeItem(it) })
+        }
     }
 
     /**
@@ -455,9 +501,10 @@ object Playing {
             .build()
     }
 
-    /** Plays [list] from [start], each episode from where it was left, at the podcast speed. */
+    /** Plays [list] (a playlist) from [start], each episode from where it was left, at the podcast speed. */
     fun playEpisodes(list: List<Podcasts.Episode>, start: Int) {
         val c = controller ?: return
+        onQueue = false
         if (relaxRepeat >= 0) {
             c.repeatMode = relaxRepeat
             relaxRepeat = -1
@@ -489,6 +536,7 @@ object Playing {
             return
         }
         val place = Podcasts.position(e.id)
+        onQueue = false
         c.shuffleModeEnabled = false
         c.repeatMode = Player.REPEAT_MODE_OFF
         c.setMediaItems(listOf(episodeItem(e)), 0, startMs)
@@ -831,7 +879,10 @@ object Playing {
     /** Takes an item out of the line-up (not the one playing). */
     fun removeAt(index: Int) {
         val c = controller ?: return
-        if (index in 0 until c.mediaItemCount && index != c.currentMediaItemIndex) c.removeMediaItem(index)
+        if (index !in 0 until c.mediaItemCount || index == c.currentMediaItemIndex) return
+        val id = c.getMediaItemAt(index).mediaId
+        c.removeMediaItem(index)
+        if (isPodcast && onQueue) Podcasts.takeOffQueue(listOf(id.removePrefix("pod:")))
     }
 
     /**
@@ -859,6 +910,7 @@ object Playing {
                 }
             }
         if (items.isEmpty()) return false
+        onQueue = false
         if (relaxRepeat >= 0) {
             c.repeatMode = relaxRepeat
             relaxRepeat = -1
@@ -940,7 +992,14 @@ object Playing {
     /** Moves an item in the line-up from [from] to [to] (Up next, dragged). */
     fun move(from: Int, to: Int) {
         val c = controller ?: return
-        if (from in 0 until c.mediaItemCount && to in 0 until c.mediaItemCount && from != to) c.moveMediaItem(from, to)
+        if (from !in 0 until c.mediaItemCount || to !in 0 until c.mediaItemCount || from == to) return
+        c.moveMediaItem(from, to)
+        if (isPodcast && onQueue)
+            Podcasts.ownOrder(
+                (c.currentMediaItemIndex.coerceAtLeast(0) until c.mediaItemCount).map {
+                    c.getMediaItemAt(it).mediaId.removePrefix("pod:")
+                }
+            )
     }
 
     /** Stops and clears everything: the mini player goes. */
@@ -956,8 +1015,10 @@ object Playing {
         val c = controller ?: return
         val now = c.currentMediaItemIndex
         if (now < 0) return
-        if (now + 1 < c.mediaItemCount) c.removeMediaItems(now + 1, c.mediaItemCount)
+        val rest = (now + 1 until c.mediaItemCount).map { c.getMediaItemAt(it).mediaId.removePrefix("pod:") }
+        if (rest.isNotEmpty()) c.removeMediaItems(now + 1, c.mediaItemCount)
         if (now > 0) c.removeMediaItems(0, now)
+        if (isPodcast && onQueue) Podcasts.takeOffQueue(rest)
     }
 
     /** The songs lined up, in order, by their ids (for Save as a playlist). */

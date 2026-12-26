@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import android.widget.Toast
@@ -98,6 +98,7 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
     var landing by rememberSaveable { mutableStateOf(true) }
     val enter = { t: Tab ->
         trail.clear()
+        if (t == Tab.PODCASTS) PodUi.view = PodUi.SHOWS
         tab = t
         shownTab = t
         landing = false
@@ -263,16 +264,8 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
                         Tab.FOLDERS -> MoreIcons.FOLDER to "As they are in your Drive"
                         Tab.PODCASTS ->
                             KueSettings.Icons.PODCAST to
-                                remember(Podcasts.shows, Podcasts.episodes) {
-                                        Podcasts.shows.sumOf { Podcasts.unplayedCount(it.feed) }
-                                    }
-                                    .let { n ->
-                                        if (Podcasts.shows.isEmpty()) "Find a show"
-                                        else
-                                            nf(Podcasts.shows.size) +
-                                                " shows" +
-                                                if (n > 0) " · " + nf(n) + " new episodes" else ""
-                                    }
+                                remember(Podcasts.shows, Sync.entries) { Podcasts.followed().size }
+                                    .let { if (it == 0) "Find a show" else nf(it) + if (it == 1) " show" else " shows" }
                         Tab.RADIO -> KueSettings.Icons.RADIO to "Live stations"
                         Tab.SPOTIFY ->
                             KueSettings.Icons.MUSIC to if (SpotifyLink.connected) "Connected" else "Not linked yet"
@@ -289,7 +282,10 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
                     extra = {
                         // Search, how it is shown, picking and sorting, all in one ⋮ in the header. Parts with
                         // nothing else keep the search icon.
-                        if (tab in Views.defaults || sortsFor(tab) != null || shuffleHere != null || Playing.shuffle)
+                        if (tab == Tab.PODCASTS) PodUi.Menu(go) { searching = true }
+                        else if (
+                            tab in Views.defaults || sortsFor(tab) != null || shuffleHere != null || Playing.shuffle
+                        )
                             HeaderMenu(tab) { searching = true }
                         else TopIcon(KueSettings.Icons.SEARCH, "Search everything") { searching = true }
                         Spacer(Modifier.width(6.dp))
@@ -304,8 +300,8 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
                 Status(go)
             }
         }
-        // Pull down on a music list to look for new music. The spinner shows a moment; the look itself is shown in
-        // the line above.
+        // Pull down on a music list to look for new music, on Podcasts for new episodes. The spinner shows a moment;
+        // the look itself is shown in the line above.
         var pulled by remember { mutableStateOf(false) }
         LaunchedEffect(pulled) {
             if (pulled) {
@@ -316,8 +312,8 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
         val pullable =
             !landing &&
                 query.isBlank() &&
-                tab in listOf(Tab.ALBUMS, Tab.SONGS, Tab.ARTISTS, Tab.GENRES, Tab.COMPOSERS) &&
-                Scanner.data.tracks.isNotEmpty()
+                (tab in listOf(Tab.ALBUMS, Tab.SONGS, Tab.ARTISTS, Tab.GENRES, Tab.COMPOSERS) &&
+                    Scanner.data.tracks.isNotEmpty() || tab == Tab.PODCASTS && Podcasts.shows.isNotEmpty())
         val part: @Composable () -> Unit = {
             when {
                 landing && query.isBlank() -> Landing(go) { enter(it) }
@@ -385,7 +381,7 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
                 isRefreshing = pulled,
                 onRefresh = {
                     pulled = true
-                    if (!Scanner.running) Scanner.scan()
+                    if (tab == Tab.PODCASTS) Podcasts.lookForNew() else if (!Scanner.running) Scanner.scan()
                 },
                 modifier = Modifier.weight(1f).then(sideways),
             ) {
@@ -406,8 +402,7 @@ private fun Ui.Landing(go: (Screen) -> Unit, open: (Tab) -> Unit) {
     val songs = view.songs.size
     val lists = remember(Sync.entries) { Playlists.all().size }
     val favs = remember(Sync.entries) { Sync.favouriteIds().size }
-    val newEpisodes =
-        remember(Podcasts.shows, Podcasts.episodes) { Podcasts.shows.sumOf { Podcasts.unplayedCount(it.feed) } }
+    val newEpisodes = remember(Podcasts.episodes, Podcasts.touches) { Podcasts.queued().size }
     @Suppress("UNUSED_VARIABLE") val seenBooks = Books.changes
     val books = Books.books
     val music =
@@ -507,7 +502,7 @@ fun Ui.recentCards(
             "Podcast",
             Podcasts.lastHeard(e.id),
         ) {
-            Playing.playEpisodes(eps, eps.indexOf(e))
+            Playing.playEpisode(e)
             go(Screen.NowPlaying)
         }
     }

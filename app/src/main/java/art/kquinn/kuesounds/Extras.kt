@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -667,13 +667,7 @@ object ExtrasUi {
                 KueSettings.GroupLabel("Your playlists", look, Modifier.weight(1f))
                 Ui.MoreButton("Make a playlist") { go(Screen.SmartEdit("new:$kind")) }
             }
-            if (lists.isEmpty())
-                Ui.Words(
-                    if (kind == "books") "Tap the three dots to make one, such as Books to finish."
-                    else "Tap the three dots to make one, such as Top shows.",
-                    13,
-                    K.Soft,
-                )
+            if (lists.isEmpty()) Ui.Words("Tap the three dots to make one, such as Books to finish.", 13, K.Soft)
             for (l in lists) {
                 val pics by
                     produceState<kotlin.collections.List<Any>>(
@@ -702,7 +696,7 @@ object ExtrasUi {
         val songs =
             remember(l, Scanner.data) { if (l == null || l.kind != "songs") emptyList() else SmartLists.songs(l) }
         val eps =
-            remember(l, Podcasts.episodes, Podcasts.saved) {
+            remember(l, Podcasts.episodes, Podcasts.saved, Sync.entries) {
                 if (l == null || l.kind != "episodes") emptyList() else SmartLists.episodes(l)
             }
         val bks = remember(l, Books.books) { if (l == null || l.kind != "books") emptyList() else SmartLists.books(l) }
@@ -710,6 +704,10 @@ object ExtrasUi {
         Column(Modifier.fillMaxSize()) {
             Ui.PageTop(l?.name ?: "Smart playlist", if (l == null) "" else SmartLists.unit(l, n), back) {
                 Ui.IconCircle("Change the rules", 44.dp, icon = KueSettings.Icons.EDIT) { go(Screen.SmartEdit(id)) }
+            }
+            if (l != null && l.kind == "episodes") {
+                EpisodeUi.SmartEpisodes(SmartLists.words(l), eps, go)
+                return@Column
             }
             LazyColumn(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -720,28 +718,6 @@ object ExtrasUi {
                     return@LazyColumn
                 }
                 item { Ui.Words(SmartLists.words(l), 13, K.Soft, centre = true, modifier = Modifier.fillMaxWidth()) }
-                // Podcast episodes: play them in order, or one.
-                if (l.kind == "episodes") {
-                    if (eps.isNotEmpty())
-                        item {
-                            // Says what it does.
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Ui.Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) {
-                                    Playing.playEpisodes(eps, 0)
-                                    go(Screen.NowPlaying)
-                                }
-                                Ui.Words("One after another, without stopping", 12, K.Soft, centre = true)
-                            }
-                        }
-                    else item { Ui.Words("No episodes fit these rules yet.", 15, K.Soft) }
-                    // The same rows as everywhere else in Podcasts: picture, show, date, length, a play sign, and a
-                    // hold for the rest. These had only words.
-                    items(eps.size, key = { "ep:" + eps[it].id }) { i ->
-                        PodUi.EpisodeRow(eps[i], showName = true, list = eps, go = go)
-                    }
-                    item { Spacer(Modifier.height(90.dp)) }
-                    return@LazyColumn
-                }
                 // Books: each opens its page.
                 if (l.kind == "books") {
                     if (bks.isEmpty()) item { Ui.Words("No books fit these rules yet.", 15, K.Soft) }
@@ -1090,7 +1066,7 @@ object ExtrasUi {
                                             }
                                             book != null -> go(Screen.BookPage(book.id))
                                             ep != null -> {
-                                                Playing.playEpisodes(listOf(ep), 0)
+                                                Playing.playEpisode(ep)
                                                 go(Screen.NowPlaying)
                                             }
                                         }

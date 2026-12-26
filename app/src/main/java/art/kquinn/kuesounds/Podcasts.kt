@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import android.app.NotificationChannel
@@ -28,6 +28,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import okhttp3.Credentials
@@ -82,11 +83,15 @@ object Podcasts {
         private set
 
     /** Made-up shows for the screen pictures made in each build (ScreensTest); never used by the app itself. */
-    internal fun forPictures(list: List<Show>, eps: Map<String, List<Episode>>) {
+    internal fun forPictures(list: List<Show>, eps: Map<String, List<Episode>>, followedAt: Long = 0L) {
         shows = list
         episodes = eps
         for (s in list) Sync.put(PREFIX + "sub:" + s.feed, "1")
+        since = followedAt
     }
+
+    /** When the made-up shows were followed; 0 for the real ones. */
+    private var since = 0L
 
     var episodes by mutableStateOf<Map<String, List<Episode>>>(emptyMap())
         private set
@@ -243,9 +248,9 @@ object Podcasts {
 
     fun unfollow(feed: String) {
         Sync.put(PREFIX + "sub:" + feed, "")
-        // Its episodes leave Up next too.
+        // Its episodes leave the Queue too.
         val its = episodes[feed].orEmpty().map { it.id }.toSet()
-        if (its.isNotEmpty()) takeOffLine(its)
+        if (line().any { it in its }) keepLine(line().filter { it !in its })
     }
 
     private fun keep(show: Show, eps: List<Episode>) {
@@ -254,6 +259,11 @@ object Podcasts {
         runCatching { showsFile().writeText(gson.toJson(list)) }
         episodes = episodes + (show.feed to eps)
         runCatching { feedFile(show.feed).writeText(gson.toJson(eps)) }
+    }
+
+    /** [refresh], in the background. */
+    fun lookForNew() {
+        Thread({ runCatching { refresh() } }, "kuesounds-podcasts").start()
     }
 
     /** Reads every followed show's feed afresh; a show that can't be read keeps what was had. Off the main thread. */
@@ -274,8 +284,7 @@ object Podcasts {
                         // Episodes new since the last look (none counted the first time a show is read).
                         val fresh = if (before.isEmpty()) emptyList() else eps.filter { it.id !in before }
                         if (fresh.isNotEmpty()) {
-                            if (autoQueue(show.feed))
-                                addToLine(fresh.filter { !isPlayed(it.id) }.sortedBy { it.published }.map { it.id })
+                            if (autoQueue(show.feed)) join(fresh.filter { isNew(it) })
                             if (autoSave(show.feed)) fresh.take(3).forEach { save(it) }
                             if (tellNew(show.feed)) noticeNew(show, fresh)
                         }
@@ -432,7 +441,7 @@ object Podcasts {
         touches++
     }
 
-    /** New episodes of this show added to Up next as they come out: on unless turned off. */
+    /** New episodes of this show put in the Queue as they come out: on unless turned off. */
     fun autoQueue(feed: String): Boolean = Sync.get(PREFIX + "noq:" + feed) != "1"
 
     fun autoQueue(feed: String, on: Boolean) {
@@ -483,57 +492,203 @@ object Podcasts {
         }
     }
 
-    // The Inbox: new episodes of the last fortnight, not started, not played and not set aside, newest first. Each is
-    // either lined up to play, saved, or set aside.
-
-    fun inbox(): List<Episode> {
-        val followedFeeds = followed().map { it.feed }.toSet()
-        val since = System.currentTimeMillis() - 14L * 86_400_000
-        return episodes
-            .filterKeys { it in followedFeeds }
-            .values
-            .flatten()
-            .filter {
-                it.published >= since &&
-                    !isPlayed(it.id) &&
-                    position(it.id) == 0L &&
-                    Sync.get(PREFIX + "out:" + it.id) != "1"
-            }
-            .let { l ->
-                val queued = line().toSet()
-                l.filter { it.id !in queued }
-            }
-            .sortedByDescending { it.published }
-    }
-
-    fun setAside(id: String) {
-        Sync.put(PREFIX + "out:" + id, "1")
-        touches++
-    }
-
-    // Up next: the episodes waiting to be heard, in order, kept in step across devices. New episodes join the end, Play
-    // next puts them at the front, and an episode leaves when it is played or taken off.
+    // Where each episode is. Every episode is played or unplayed, and an unplayed one is either in the Queue, to play
+    // next, or in Unplayed. One that comes out after its show was followed goes in the Queue; those already out by then
+    // wait in Unplayed until they are added or marked as played.
 
     private const val LINE = PREFIX + "line"
+    private const val FIRST = PREFIX + "first"
+    private const val ORDER = PREFIX + "order"
+    private const val DAY = 86_400_000L
 
-    /** The ids in Up next, first to play first. */
+    /** The orders the Queue keeps itself in; [OWN] once it has been moved about by hand. */
+    const val OLDEST = ""
+    const val NEWEST = "new"
+    const val OWN = "own"
+
+    /** The followed shows' episodes, all of them. */
+    private fun mine(): List<Episode> {
+        val feeds = followed().map { it.feed }.toSet()
+        return episodes.filterKeys { it in feeds }.values.flatten()
+    }
+
+    /** When the show at [feed] was followed. */
+    private fun followedAt(feed: String): Long =
+        if (since > 0) since else Sync.entries[PREFIX + "sub:" + feed]?.at ?: 0L
+
+    /** Whether [e] came out after its show was followed (a day's grace, as shows date their episodes loosely). */
+    internal fun isNew(e: Episode): Boolean = e.published == 0L || e.published > followedAt(e.feed) - DAY
+
+    /** The ids in the Queue, first to play first. */
     fun line(): List<String> = Sync.get(LINE)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
 
+    /** The Queue: the episodes to hear next, first to play first. */
+    fun queued(): List<Episode> = line().mapNotNull { find(it) }.filter { !isPlayed(it.id) }
+
+    /** The followed shows' episodes still to hear that aren't in the Queue, newest first. */
+    fun unplayed(): List<Episode> {
+        val queued = line().toSet()
+        return mine().filter { it.id !in queued && !isPlayed(it.id) }.sortedByDescending { it.published }
+    }
+
+    /** For each followed show: how many of its episodes are in the Queue, and how many are unplayed in all. */
+    fun counts(): Map<String, Pair<Int, Int>> {
+        val queued = line().toSet()
+        return followed().associate { s ->
+            val left = episodes[s.feed].orEmpty().filter { !isPlayed(it.id) }
+            s.feed to (left.count { it.id in queued } to left.size)
+        }
+    }
+
+    fun order(): String = Sync.get(ORDER) ?: OLDEST
+
+    /** Puts the Queue in [order], with only the episode playing kept in front. */
+    fun order(order: String) {
+        Sync.putAll(mapOf(ORDER to order, FIRST to line().filter { isPlaying(it) }.joinToString("\n")))
+        keepLine(line())
+    }
+
+    private fun isPlaying(id: String) = Playing.currentId == "pod:$id"
+
+    /** Those put in front by hand (played, or Play next), which stay in front of the order. */
+    private fun first(): List<String> = Sync.get(FIRST)?.split('\n').orEmpty()
+
+    /** Keeps [ids] as the Queue, in its order, and what is lined up in the player with it. */
     private fun keepLine(ids: List<String>) {
-        Sync.put(LINE, ids.distinct().joinToString("\n"))
+        Sync.put(LINE, arrange(ids.distinct()).joinToString("\n"))
+        touches++
+        Playing.followQueue()
+    }
+
+    private fun arrange(ids: List<String>): List<String> {
+        val order = order()
+        if (order == OWN) return ids
+        val front = first().toSet()
+        val (ahead, rest) = ids.partition { it in front }
+        val out = { id: String -> find(id)?.published ?: 0L }
+        return ahead + if (order == NEWEST) rest.sortedByDescending(out) else rest.sortedBy(out)
+    }
+
+    /** Episodes just out join the Queue, but for any played or taken off it on another device. */
+    private fun join(list: List<Episode>) {
+        val ids =
+            list
+                .filter { !isPlayed(it.id) && Sync.get(PREFIX + "out:" + it.id) != "1" }
+                .sortedBy { it.published }
+                .map { it.id }
+        if (ids.isNotEmpty()) keepLine(line() + ids)
+    }
+
+    /**
+     * Adds episodes to the Queue by hand, each to its place in the order, or with [next] straight after the one
+     * playing. Played ones are to be heard again, so they count as unplayed.
+     */
+    fun addToQueue(ids: List<String>, next: Boolean = false) {
+        if (ids.isEmpty()) return
+        val these = ids.toSet()
+        val changes = HashMap<String, String>()
+        for (id in these) {
+            changes[PREFIX + "done:" + id] = ""
+            changes[PREFIX + "out:" + id] = ""
+        }
+        val rest = line().filter { it !in these }
+        val playing = rest.filter { isPlaying(it) }
+        if (next) changes[FIRST] = (playing + ids + first().filter { it in rest && it !in playing }).joinToString("\n")
+        Sync.putAll(changes)
+        keepLine(if (next) playing + ids + rest.filter { it !in playing } else rest + ids)
+    }
+
+    /** Puts [id] at the very front: it is about to play. */
+    fun playFirst(id: String) {
+        val rest = line().filter { it != id }
+        Sync.putAll(
+            mapOf(
+                PREFIX + "done:" + id to "",
+                PREFIX + "out:" + id to "",
+                FIRST to (listOf(id) + first().filter { it in rest }).joinToString("\n"),
+            )
+        )
+        keepLine(listOf(id) + rest)
+    }
+
+    /** Takes episodes off the Queue, back to Unplayed. */
+    fun takeOffQueue(ids: Collection<String>) {
+        val these = ids.toSet()
+        val now = line()
+        if (now.none { it in these }) return
+        Sync.putAll(these.associate { PREFIX + "out:" + it to "1" })
+        keepLine(now.filter { it !in these })
+    }
+
+    /** The Queue as it was dragged into, which is its order from then on. */
+    fun ownOrder(ids: List<String>) {
+        Sync.put(ORDER, OWN)
+        keepLine(ids)
+    }
+
+    /**
+     * Once only: puts the episodes already here in their places, as if each had been dealt with as it came out. Those
+     * being listened to go first, then every unplayed one out since its show was followed.
+     */
+    fun sortIn() {
+        val done = PREFIX + "sorted"
+        if (Sync.get(done) == "1" || followed().isEmpty()) return
+        val month = System.currentTimeMillis() - 30 * DAY
+        val started = inProgress().filter { lastHeard(it.id) > month }.take(5).map { it.id }
+        val since =
+            mine()
+                .filter {
+                    it.published > 0 &&
+                        isNew(it) &&
+                        autoQueue(it.feed) &&
+                        !isPlayed(it.id) &&
+                        Sync.get(PREFIX + "out:" + it.id) != "1"
+                }
+                .map { it.id }
+        Sync.putAll(mapOf(done to "1", FIRST to started.joinToString("\n")))
+        keepLine(started + line() + since)
+    }
+
+    /** How episodes were before a change, so it can be undone. */
+    class Was internal constructor(internal val values: Map<String, String>, internal val places: Map<String, Long>)
+
+    fun was(ids: Collection<String>): Was {
+        val keys = ids.flatMap { listOf("done:", "pos:", "out:").map { k -> PREFIX + k + it } } + LINE + FIRST + ORDER
+        return Was(keys.associateWith { Sync.get(it).orEmpty() }, ids.associateWith { position(it) })
+    }
+
+    fun putBack(was: Was) {
+        val edit = positions().edit()
+        for ((id, ms) in was.places) edit.putLong(id, ms)
+        edit.apply()
+        Sync.putAll(was.values)
+        touches++
+        Playing.followQueue()
+    }
+
+    /** Whether [list] ("unplayed", "downloads", a show's) is kept oldest first; newest first until changed. */
+    fun oldestFirst(list: String): Boolean = prefs().getBoolean("oldest.$list", false)
+
+    fun oldestFirst(list: String, on: Boolean) {
+        prefs().edit().putBoolean("oldest.$list", on).apply()
         touches++
     }
 
-    /** Adds episodes to Up next, at the end or (Play next) at the front; ones already there move. */
-    fun addToLine(ids: List<String>, front: Boolean = false) {
-        if (ids.isEmpty()) return
-        val rest = line().filter { it !in ids }
-        keepLine(if (front) ids + rest else rest + ids)
+    /** Whether an episode has been swiped yet: the lists say how until then. */
+    fun hasSwiped(): Boolean = prefs().getBoolean("hasSwiped", false)
+
+    fun hasSwiped(yes: Boolean) {
+        if (hasSwiped() == yes) return
+        prefs().edit().putBoolean("hasSwiped", yes).apply()
+        touches++
     }
 
-    fun takeOffLine(ids: Collection<String>) {
-        val now = line()
-        if (now.any { it in ids }) keepLine(now.filter { it !in ids })
+    /** Whether the shows are a list, not small pictures. */
+    fun showsAsList(): Boolean = prefs().getBoolean("showsAsList", false)
+
+    fun showsAsList(on: Boolean) {
+        prefs().edit().putBoolean("showsAsList", on).apply()
+        touches++
     }
 
     // Chapters and words ------------------------------------------------------------------------
@@ -967,7 +1122,18 @@ object Podcasts {
 
     // Listening --------------------------------------------------------------------------------
 
-    fun find(id: String): Episode? = episodes.values.firstNotNullOfOrNull { list -> list.firstOrNull { it.id == id } }
+    /** Every episode by its id, made afresh when the episodes change. */
+    private class Index(val of: Map<String, List<Episode>>, val byId: Map<String, Episode>)
+
+    @Volatile private var index: Index? = null
+
+    fun find(id: String): Episode? {
+        val now = episodes
+        val made =
+            index?.takeIf { it.of === now }
+                ?: Index(now, now.values.flatten().associateBy { it.id }).also { index = it }
+        return made.byId[id]
+    }
 
     fun showOf(e: Episode): Show? = shows.firstOrNull { it.feed == e.feed }
 
@@ -987,13 +1153,37 @@ object Podcasts {
 
     fun isPlayed(id: String): Boolean = Sync.get(PREFIX + "done:" + id) == "1"
 
-    fun setPlayed(id: String, played: Boolean) {
-        Sync.put(PREFIX + "done:" + id, if (played) "1" else "")
-        if (played) keepPosition(id, 0L, true)
-        if (played) takeOffLine(listOf(id))
+    fun setPlayed(id: String, played: Boolean) = setPlayed(listOf(id), played)
+
+    /**
+     * Marks episodes played or not. Played ones leave the Queue and start from the beginning if played again; their
+     * downloads go too, unless [tidy] is off (while it can still be undone).
+     */
+    fun setPlayed(ids: Collection<String>, played: Boolean, tidy: Boolean = true) {
+        if (ids.isEmpty()) return
+        val changes = HashMap<String, String>()
+        val places = positions().edit()
+        for (id in ids) {
+            changes[PREFIX + "done:" + id] = if (played) "1" else ""
+            if (played && position(id) > 0) {
+                places.putLong(id, 0L)
+                changes[PREFIX + "pos:" + id] = "0"
+            }
+        }
+        places.apply()
+        Sync.putAll(changes)
+        if (played) {
+            val these = ids.toSet()
+            val now = line()
+            if (now.any { it in these }) keepLine(now.filter { it !in these })
+        }
         touches++
-        // A finished episode saved on the phone is taken off it, when chosen in the settings.
-        if (played && autoRemove()) find(id)?.let { remove(it) }
+        if (played && tidy) tidyPlayed(ids)
+    }
+
+    /** Takes the downloads of those of [ids] that are played off the phone, when that is on. */
+    fun tidyPlayed(ids: Collection<String>) {
+        if (autoRemove()) for (id in ids) if (id in saved && isPlayed(id)) find(id)?.let { remove(it) }
     }
 
     fun speed(): Float = prefs().getFloat("speed", 1f)
@@ -1025,7 +1215,13 @@ object Podcasts {
         else "$m min"
     }
 
-    fun dateWords(ms: Long): String = if (ms == 0L) "" else SimpleDateFormat("d MMM yyyy", Locale.UK).format(Date(ms))
+    /** "19 Dec", with the year when it isn't this one. */
+    fun dateWords(ms: Long): String {
+        if (ms == 0L) return ""
+        val year = SimpleDateFormat("yyyy", Locale.UK)
+        val now = year.format(Date()) == year.format(Date(ms))
+        return SimpleDateFormat(if (now) "d MMM" else "d MMM yyyy", Locale.UK).format(Date(ms))
+    }
 
     /** Episodes started but not finished, the most recently listened first. */
     fun inProgress(): List<Episode> {
@@ -1098,9 +1294,6 @@ object Podcasts {
             .take(limit)
     }
 
-    fun unplayedCount(feed: String): Int =
-        episodes[feed].orEmpty().take(50).count { !isPlayed(it.id) && position(it.id) == 0L }
-
     // Saving on the phone ----------------------------------------------------------------------
 
     private fun ending(url: String): String =
@@ -1111,66 +1304,103 @@ object Podcasts {
             folder.listFiles()?.firstOrNull { it.nameWithoutExtension == e.id && !it.name.endsWith(".part") }
         else null
 
+    /** Downloads run two at a time; the rest wait their turn. */
+    private val savers = Executors.newFixedThreadPool(2)
+
+    /** Downloads called off while they waited or ran. */
+    private val calledOff = ConcurrentHashMap.newKeySet<String>()
+
+    /** How far each download has got: [WAITING] until its turn comes. */
+    const val WAITING = -1
+
+    @Synchronized
+    private fun progress(id: String, percent: Int?) {
+        saving = if (percent == null) saving - id else saving + (id to percent)
+    }
+
+    @Synchronized
+    private fun nowSaved(id: String, on: Boolean) {
+        saved = if (on) saved + id else saved - id
+    }
+
     /**
      * Downloads an episode to the phone. Asked for by hand ([share]), it is downloaded on your other devices too. Away
      * from Wi-Fi with Downloads only on Wi-Fi chosen, it waits and downloads once on Wi-Fi.
      */
-    fun save(e: Episode, share: Boolean = true) {
-        if (e.id in saved || e.id in saving) return
-        if (share) runCatching { Sync.put(PREFIX + "dl:" + e.id, "1") }
+    fun save(e: Episode, share: Boolean = true) = save(listOf(e), share)
+
+    /** The same for several. False when they wait for Wi-Fi. */
+    fun save(list: List<Episode>, share: Boolean = true): Boolean {
+        val todo = list.filter { it.id !in saved && it.id !in saving }
+        if (todo.isEmpty()) return true
+        if (share) runCatching { Sync.putAll(todo.associate { PREFIX + "dl:" + it.id to "1" }) }
         if (!KeepUp.mayDownload(app)) {
-            problem = "Waiting for Wi-Fi: \"" + e.title + "\" downloads when you're on Wi-Fi."
-            return
+            problem =
+                "Waiting for Wi-Fi: " +
+                    (if (todo.size == 1) "\"" + todo[0].title + "\" downloads" else "${todo.size} episodes download") +
+                    " when you're on Wi-Fi."
+            return false
         }
-        saving = saving + (e.id to 0)
-        Thread(
-                {
-                    val part = File(folder, e.id + ".part")
-                    try {
-                        val req = request(e.url, e.feed)
-                        http.newCall(req).execute().use { r ->
-                            if (!r.isSuccessful) throw IOException("HTTP " + r.code)
-                            val total = r.body.contentLength().takeIf { it > 0 } ?: e.bytes
-                            var got = 0L
-                            var shown = -1
-                            r.body.byteStream().use { input ->
-                                part.outputStream().use { out ->
-                                    val buf = ByteArray(64 * 1024)
-                                    while (true) {
-                                        val n = input.read(buf)
-                                        if (n < 0) break
-                                        out.write(buf, 0, n)
-                                        got += n
-                                        val pct = if (total > 0) (got * 100 / total).toInt().coerceIn(0, 99) else 0
-                                        if (pct != shown) {
-                                            shown = pct
-                                            saving = saving + (e.id to pct)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        val kept = File(folder, e.id + "." + ending(e.url))
-                        part.renameTo(kept)
-                        // Light downloads, when chosen: the pictures inside come out of the phone's copy; the sound
-                        // stays as it is.
-                        Shrink.withoutPictures(kept)
-                        saved = saved + e.id
-                    } catch (x: Exception) {
-                        part.delete()
-                        problem = "\"" + e.title + "\" couldn't be saved: " + (x.message ?: "the connection dropped")
-                    } finally {
-                        saving = saving - e.id
-                    }
-                },
-                "kuesounds-podcast-save",
-            )
-            .start()
+        for (e in todo) {
+            calledOff -= e.id
+            progress(e.id, WAITING)
+            savers.execute { fetch(e) }
+        }
+        return true
     }
 
+    private fun fetch(e: Episode) {
+        val part = File(folder, e.id + ".part")
+        try {
+            if (e.id in calledOff) return
+            progress(e.id, 0)
+            http.newCall(request(e.url, e.feed)).execute().use { r ->
+                if (!r.isSuccessful) throw IOException("HTTP " + r.code)
+                val total = r.body.contentLength().takeIf { it > 0 } ?: e.bytes
+                var got = 0L
+                var shown = -1
+                r.body.byteStream().use { input ->
+                    part.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        while (e.id !in calledOff) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            got += n
+                            val pct = if (total > 0) (got * 100 / total).toInt().coerceIn(0, 99) else 0
+                            if (pct != shown) {
+                                shown = pct
+                                progress(e.id, pct)
+                            }
+                        }
+                    }
+                }
+            }
+            if (e.id in calledOff) {
+                part.delete()
+                return
+            }
+            val kept = File(folder, e.id + "." + ending(e.url))
+            part.renameTo(kept)
+            // Light downloads, when chosen: the pictures inside come out of the phone's copy; the sound stays as it is.
+            Shrink.withoutPictures(kept)
+            nowSaved(e.id, true)
+        } catch (x: Exception) {
+            part.delete()
+            problem = "\"" + e.title + "\" couldn't be saved: " + (x.message ?: "the connection dropped")
+        } finally {
+            progress(e.id, null)
+        }
+    }
+
+    /** Takes a download off the phone, or calls it off if it hasn't finished. */
     fun remove(e: Episode, share: Boolean = true) {
         if (share && Sync.get(PREFIX + "dl:" + e.id) != null) runCatching { Sync.put(PREFIX + "dl:" + e.id, "") }
-        folder.listFiles()?.filter { it.nameWithoutExtension == e.id }?.forEach { it.delete() }
-        saved = saved - e.id
+        if (e.id in saving) calledOff += e.id
+        folder
+            .listFiles()
+            ?.filter { it.nameWithoutExtension == e.id && it.extension != "part" }
+            ?.forEach { it.delete() }
+        nowSaved(e.id, false)
     }
 }

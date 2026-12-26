@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -105,6 +105,17 @@ object Sync {
         set(key, value)
         // A new favourite, or a song added to a playlist kept on the phone, is saved to the phone too.
         if (key.startsWith("fav:") || key.startsWith("pl:")) runCatching { Offline.changed(key) }
+    }
+
+    /** Remembers several choices as one: the file is written once, so a whole show's episodes take a moment. */
+    fun putAll(values: Map<String, String>) {
+        if (!::app.isInitialized) return
+        val now = System.currentTimeMillis()
+        val changed = values.filter { (k, v) -> (entries[k]?.value ?: "") != v }
+        if (changed.isEmpty()) return
+        entries = entries + changed.mapValues { Entry(it.value, now) }
+        runCatching { localFile().writeText(gson.toJson(entries)) }
+        later(3000)
     }
 
     // Favourites ------------------------------------------------------------------------------

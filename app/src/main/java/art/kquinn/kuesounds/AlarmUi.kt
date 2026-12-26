@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -316,7 +316,7 @@ object CarUi {
                 val favs = Sync.favouriteIds()
                 val songs = Scanner.view.songs
                 val book = Books.inProgress().firstOrNull { it.audio }
-                val episodes = Podcasts.inProgress()
+                val queued = Podcasts.queued().isNotEmpty()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Tile("Favourites", KueSettings.Icons.STAR, Modifier.weight(1f)) {
                         songs
@@ -337,11 +337,11 @@ object CarUi {
                         if (book != null) Playing.playBook(book) else go(Screen.Books)
                     }
                     Tile(
-                        if (episodes.isNotEmpty()) "Carry on podcast" else "Podcasts",
+                        if (queued) "Carry on podcast" else "Podcasts",
                         KueSettings.Icons.PODCAST,
                         Modifier.weight(1f),
                     ) {
-                        if (episodes.isNotEmpty()) Playing.playEpisodes(episodes, 0) else go(Screen.Home)
+                        if (!Playing.playPodcasts()) go(Screen.Home)
                     }
                 }
                 Ui.Words(

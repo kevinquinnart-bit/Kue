@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import android.graphics.Bitmap
@@ -1253,7 +1253,7 @@ class ScreensTest : Pictures() {
         noPlaylists()
         SmartLists.save(SmartLists.List("s1", "most played - set pl", order = "mostPlayed"))
         SmartLists.save(SmartLists.List("s3", "podcasts playlist", order = "random", kind = "episodes"))
-        tapped("111-podcasts", listOf(Screen.Home), want = "tab:PODCASTS", settleMs = 400)
+        tapped("111-podcasts", listOf(Screen.Home), "Playlists", want = "tab:PODCASTS", settleMs = 400)
         compose.onNode(hasText("podcasts playlist"), useUnmergedTree = true).assertExists()
         Assert.assertTrue(
             compose.onAllNodes(hasText("most played - set pl"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import androidx.compose.animation.core.Animatable
@@ -784,11 +784,11 @@ object Front {
                 )
             "podcasts" ->
                 listOf(
-                    Triple("pod:shows", "Shows", KueSettings.Icons.PODCAST),
-                    Triple("pod:inbox", "Inbox", MoreIcons.BELL),
-                    Triple("pod:unplayed", "Unplayed", KueSettings.Icons.BOX),
-                    Triple("pod:upnext", "Queue", KueSettings.Icons.PLAYLIST),
-                    Triple("pod:downloaded", "On phone", KueSettings.Icons.PHONE),
+                    Triple("pod:" + PodUi.SHOWS, "Shows", KueSettings.Icons.PODCAST),
+                    Triple("pod:" + PodUi.QUEUE, "Queue", SongIcons.UP_NEXT),
+                    Triple("pod:" + PodUi.UNPLAYED, "Unplayed", MoreIcons.HEADPHONES),
+                    Triple("pod:" + PodUi.DOWNLOADS, "Downloads", MoreIcons.DOWNLOAD),
+                    Triple("pod:" + PodUi.PLAYLISTS, "Playlists", KueSettings.Icons.PLAYLIST),
                 )
             else -> emptyList()
         }
@@ -897,7 +897,7 @@ object Front {
                     },
                     KueSettings.Icons.PODCAST,
                 ) {
-                    Playing.playEpisodes(episodes, episodes.indexOf(e))
+                    Playing.playEpisode(e)
                 }
         }
         if (!Playing.active) {
@@ -938,7 +938,7 @@ object Front {
                     { 0f },
                     KueSettings.Icons.PODCAST,
                 ) {
-                    Playing.playEpisodes(listOf(fresh), 0)
+                    Playing.playEpisode(fresh)
                     go(Screen.NowPlaying)
                 }
         }

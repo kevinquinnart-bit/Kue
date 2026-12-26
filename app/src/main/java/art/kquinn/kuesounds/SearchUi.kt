@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import androidx.compose.foundation.clickable
@@ -117,7 +117,7 @@ internal fun Ui.searchElsewhere(query: String, genres: List<String>, go: (Screen
                 Glyph.PLAY,
                 "x:" + e.id,
             ) {
-                Playing.playEpisodes(listOf(e), 0)
+                Playing.playEpisode(e)
                 Playing.seekTo(line.startMs)
                 go(Screen.NowPlaying)
             }

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import android.content.ClipboardManager
@@ -86,7 +86,7 @@ object ListUi {
     private const val TOP = "M5 4h14M12 20V8.5M6.5 14l5.5-5.5 5.5 5.5"
 
     @Composable
-    private fun Field(hint: String, value: String, onChange: (String) -> Unit) {
+    internal fun Field(hint: String, value: String, onChange: (String) -> Unit) {
         Box(Modifier.field(Ui.look), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) Ui.Words(hint, 15, K.Soft)
             BasicTextField(
@@ -775,7 +775,7 @@ object ListUi {
     }
 
     @Composable
-    private fun NameBox(
+    internal fun NameBox(
         title: String,
         value: String,
         onChange: (String) -> Unit,

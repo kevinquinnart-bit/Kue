@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import android.speech.RecognizerIntent
@@ -271,6 +271,9 @@ sealed class Screen {
     data class EpisodePage(val id: String) : Screen()
 
     data class PlaylistPage(val id: String) : Screen()
+
+    /** A podcast playlist of your own. */
+    data class EpisodeListPage(val id: String) : Screen()
 
     /** YouTube's player. [tries]: found videos for a song, tried in turn when one can't play inside KueSounds. */
     data class YouTubePlayer(val url: String, val tries: List<String> = emptyList(), val name: String = "") : Screen()
@@ -882,6 +885,7 @@ object Ui {
                     is Screen.ShowPage -> PodUi.ShowPage(s.feed, back, go)
                     is Screen.EpisodePage -> PodUi.EpisodePage(s.id, back, go)
                     is Screen.PlaylistPage -> ListUi.Page(s.id, back, go)
+                    is Screen.EpisodeListPage -> EpisodeUi.ListPage(s.id, back, go)
                     is Screen.YouTubePlayer -> OnlineUi.YouTubePlayer(s.url, back, s.tries, s.name)
                     Screen.Books -> BookUi.Home(back, go)
                     is Screen.BookPage -> BookUi.Page(s.id, back, go)

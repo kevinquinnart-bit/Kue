@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import android.content.Intent
@@ -2062,9 +2062,11 @@ private fun Ui.UpNext(onPlayer: (() -> Unit)? = null, onClose: () -> Unit) {
                             // A playlist holds songs; a queue holds songs, episodes and books, in this order, from
                             // this one on.
                             Button("Playlist", modifier = Modifier.weight(1f)) {
-                                val ids = Playing.queueIds()
+                                val episodes = Playing.isPodcast
+                                val ids = if (episodes) Playing.queueForKeeping() else Playing.queueIds()
                                 if (name.isNotBlank() && ids.isNotEmpty()) {
-                                    Playlists.create(name.trim(), ids)
+                                    if (episodes) EpisodeLists.create(name, ids.map { it.removePrefix("pod:") })
+                                    else Playlists.create(name.trim(), ids)
                                     saving = false
                                     name = ""
                                 }
