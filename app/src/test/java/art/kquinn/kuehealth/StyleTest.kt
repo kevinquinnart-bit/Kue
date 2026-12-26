@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuehealth
 
 import java.io.File
@@ -91,8 +91,11 @@ class StyleTest {
     @Test
     fun theLogoIsTheAppsOwn() {
         val (logo, icon) = listOf("kue_mark", "kue_icon_back").map { File("src/main/res/drawable/$it.xml") }
-        if (logo.exists()) assertEquals(FRAME.find(icon.readText())?.value, FRAME.find(logo.readText())?.value)
+        if (logo.exists()) assertEquals(frame(icon), frame(logo))
     }
+
+    private fun frame(drawing: File) =
+        FRAME.findAll(drawing.readText()).map { it.value }.toList().also { assertTrue("$drawing", it.isNotEmpty()) }
 
     private companion object {
         val STEPS = setOf(12, 13, 15, 17, 20, 24, 32, 40, 56, 72, 88)
@@ -112,6 +115,6 @@ class StyleTest {
         val VERSION = Regex("""\bv\d{1,2}(?:\.\d+)*\b""")
         val XML_SIZE = Regex("""textSize="(\d+)sp""")
         val XML_CORNER = Regex("""radius="(\d+)dp""")
-        val FRAME = Regex("""fillColor="#\w+""")
+        val FRAME = Regex("""android:color="#\w+""")
     }
 }

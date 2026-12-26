@@ -79,7 +79,9 @@ class SumsTest {
         assertNull(Sums.averageSteps(listOf(Day(d, 0, 0.0))))
     }
 
-    /** The watch's face while it is recent, else the middle of the newest hour; never the day's lowest, nor one ahead. */
+    /**
+     * The watch's face while it is recent, else the middle of the newest hour; never the day's lowest, nor one ahead.
+     */
     @Test
     fun theHeartRateNow() {
         val now = Instant.parse("2026-12-24T21:45:00Z")
