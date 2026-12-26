@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,11 +34,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 /**
- * Apps and folders in a box of its own. A Kue panel like any other: put on any page from Add, as many as wanted, each
- * with its own apps and folders (by its widget number) and 1 or 2 rows. Icons are the Kue card's size; a row with more
- * than fit swipes sideways. Tap opens; hold gives the app's or folder's menu. Chosen from a tick list that saves as it
- * is ticked. A new box starts with the person's own folders ticked, the ones they use most first, with Most used
- * leading; Select all ticks every folder.
+ * A row of apps and folders in a box of its own. A Kue panel like any other: put on any page from Add, as many as
+ * wanted, each with its own apps and folders (by its widget number) and 1 or 2 rows. Icons are the Kue card's size; a
+ * row with more than fit swipes sideways. Tap opens; hold gives the app's or folder's menu. A new one starts with the
+ * apps used most, and what is in it is changed with the page in view.
  */
 object AppsBox {
     /**
@@ -80,8 +79,25 @@ object AppsBox {
             .filter { it.apps.isNotEmpty() }
             .sortedByDescending { f -> f.apps.sumOf { Phone.usesOf(it) } }
 
-    /** What a new box suggests: Most used, then the person's own folders by use, as many as two rows hold. */
-    private fun suggested(rows: Int): List<String> = (listOf(MOST) + ownFolders().map { "f:" + it.id }).take(5 * rows)
+    /** Box [id] as a new one starts: one row, of the apps used most, to be changed from there. */
+    fun start(id: Int) {
+        val apps = (Phone.mostUsed(ROW) + Apps.all.map { it.key }.filter { it !in Phone.hidden }).distinct().take(ROW)
+        Store.update { it.copy(boxes = it.boxes + (id to apps.map { k -> "a:$k" })) }
+        rows(id, 1)
+    }
+
+    /** Box [id] with [n] rows, as tall as they need. */
+    private fun rows(id: Int, n: Int) {
+        Store.update { it.copy(boxRows = it.boxRows + (id to n)) }
+        val tall = naturalFor(id) + 16
+        Store.update { l ->
+            l.widgets.firstOrNull { it.widgetId == id }?.let { w ->
+                l.withHeight(id, tall + if (w.page >= 0) Phone.gapUnderDp else 0, Store.grid)
+            } ?: l
+        }
+    }
+
+    private const val ROW = 5
 
     private fun nameOf(t: Thing): String =
         when (t) {
@@ -171,23 +187,7 @@ object AppsBox {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 when (t) {
-                                    Thing.Most -> {
-                                        val apps =
-                                            remember(Nav.resumes, Apps.all) { Phone.mostUsed(RowsView.MOST_USED) }
-                                        val like = Store.layout.home.filterIsInstance<FolderItem>().firstOrNull()
-                                        FolderIcon(
-                                            FolderItem(
-                                                "most-used",
-                                                "Most used",
-                                                apps,
-                                                colour = like?.colour ?: 0L,
-                                                look = (like?.look ?: 2).let { if (it == 3) 2 else it },
-                                                edge = like?.edge ?: 0L,
-                                                shape = like?.shape ?: 0,
-                                            ),
-                                            icon.dp,
-                                        )
-                                    }
+                                    Thing.Most -> FolderIcon(mostUsed(), icon.dp)
                                     is Thing.Folder -> FolderIcon(t.f, icon.dp)
                                     is Thing.App -> AppIcon(t.key, icon.dp)
                                 }
@@ -203,75 +203,99 @@ object AppsBox {
         }
     }
 
-    /** Choosing box [id]'s apps and folders and its rows; each tick is kept straight away. */
+    private enum class Tab(val word: String) {
+        APPS("Apps"),
+        FOLDERS("Folders"),
+        ROWS("Rows"),
+    }
+
+    /**
+     * What is in box [id], with the page seen small above, so each change shows on it at once: those in it in their
+     * order, held and dragged to change that and tapped to take one off; and everything there is to choose from.
+     */
     @Composable
     fun Edit(id: Int) {
-        val picked = Store.layout.boxFor(id)
+        if (Store.layout.panelWidgets[id] != Panels.APPS) {
+            LaunchedEffect(Unit) { Nav.sheet = null }
+            return
+        }
+        val picked = Store.layout.boxFor(id).filter { resolve(it) != null }
         val rows = Store.layout.boxRowsFor(id)
         var typed by remember { mutableStateOf("") }
-        val set = { l: List<String> -> Store.update { it.copy(boxes = it.boxes + (id to l.distinct())) } }
-        // A new box starts with the person's own folders ticked, the ones they use most first.
-        val fresh = remember(id) { picked.isEmpty() }
-        LaunchedEffect(id) { if (fresh) set(suggested(rows)) }
-        Sheets.Frame("Apps and folders", { Sheets.Emblem(PhoneIcons.APPS) }) {
-            Words(
-                when {
-                    picked.isEmpty() -> "Tick the folders and apps for this box."
-                    fresh ->
-                        "Your own folders are ticked, the ones you use most first. Untick any or tick more; it saves as you go."
-                    else -> picked.size.toString() + " in this box. The arrows change the order."
-                },
-                13,
-                K.Soft,
-            )
-            KueSettings.Choices("Rows", listOf("1 row", "2 rows"), rows - 1, K.look) { n ->
-                Store.update { it.copy(boxRows = it.boxRows + (id to n + 1)) }
-                Widgets.fitPending += id
+        var tab by remember { mutableStateOf(Tab.APPS) }
+        fun set(l: List<String>) = Store.update { it.copy(boxes = it.boxes + (id to l.distinct())) }
+        fun flip(ref: String) = set(if (ref in picked) picked - ref else picked + ref)
+        DisposableEffect(Unit) { onDispose { Arrange.under(0f) } }
+        LaunchedEffect(id) { Store.layout.slotOf(id)?.page?.let { if (it >= 0) Nav.goToPage = it } }
+        Sheets.Frame(
+            Panels.name(Panels.APPS),
+            { Sheets.Emblem(PhoneIcons.APPS) },
+            onBounds = { Arrange.under(it.top) },
+            tall = 0.56f,
+        ) {
+            if (picked.isEmpty()) Words("Tap what you want in it.", 13, K.Soft)
+            else {
+                IconGrid.Order(picked, { name(it) }, { Picture(it) }, onOrder = { set(it) }, onOff = { set(picked - it) })
+                Words("Hold and drag to change their order. Tap one to take it off.", 13, K.Soft)
             }
-            if (picked.isNotEmpty()) {
-                KueSettings.GroupLabel("In this box", K.look, Modifier.padding(top = 8.dp))
-                for ((i, ref) in picked.withIndex()) androidx.compose.runtime.key(ref) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Tick(name(ref), true, Modifier.weight(1f)) { set(picked - ref) }
-                        if (i > 0)
-                            IconButton(PhoneIcons.UP, "Move up") {
-                                set(picked.toMutableList().also { it.add(i - 1, it.removeAt(i)) })
-                            }
-                        if (i < picked.size - 1)
-                            IconButton(PhoneIcons.DOWN, "Move down") {
-                                set(picked.toMutableList().also { it.add(i + 1, it.removeAt(i)) })
-                            }
+            Styles.Chips(Tab.entries.map { it.word }, tab.ordinal) { tab = Tab.entries[it] }
+            when (tab) {
+                Tab.APPS -> {
+                    Find(typed) { typed = it }
+                    val look = typed.trim()
+                    val apps = Apps.all.filter { it.key !in Phone.hidden && Alphabet.has(it.label, look) }
+                    IconGrid.Choose(
+                        apps.take(LIST).map { "a:" + it.key to it.label },
+                        { it in picked },
+                        { Picture(it) },
+                    ) {
+                        flip(it)
                     }
+                    if (apps.size > LIST)
+                        Words((apps.size - LIST).toString() + " more. Type a name to find them.", 13, K.Soft)
+                }
+                Tab.FOLDERS -> {
+                    val all = listOf(MOST) + ownFolders().map { "f:" + it.id }
+                    IconGrid.Choose(all.map { it to name(it) }, { it in picked }, { Picture(it) }) { flip(it) }
+                    if (all.any { it !in picked })
+                        Button("Add them all", icon = KueSettings.Icons.PLUS) { set(picked + all) }
+                }
+                Tab.ROWS -> {
+                    KueSettings.Choices("Rows", listOf("1", "2"), rows - 1, K.look) { n ->
+                        rows(id, n + 1)
+                    }
+                    StyleCard.Icons(id, Store.layout.styleFor(id))
                 }
             }
-            // Every folder of this person's, the most used first, with Select all.
-            val all = listOf(MOST) + ownFolders().map { "f:" + it.id }
-            val folders = all.filter { it !in picked }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                KueSettings.GroupLabel("Your folders", K.look, Modifier.weight(1f))
-                if (folders.isNotEmpty())
-                    Button("Select all", icon = KueSettings.Icons.BOX_TICK) { set(picked + folders) }
-                else Button("Untick all", icon = KueSettings.Icons.BOX) { set(picked.filter { it !in all }) }
-            }
-            for (ref in folders) androidx.compose.runtime.key(ref) {
-                val n =
-                    resolve(ref).let { t ->
-                        if (t is Thing.Folder) "  ·  " + t.f.holding() else ""
-                    }
-                Tick(name(ref) + n, false, Modifier.fillMaxWidth()) { set(picked + ref) }
-            }
-            KueSettings.GroupLabel("Apps", K.look, Modifier.padding(top = 8.dp))
-            Find(typed) { typed = it }
-            val apps =
-                Apps.all.filter {
-                    "a:" + it.key !in picked &&
-                        it.key !in Phone.hidden &&
-                        Alphabet.has(it.label, typed)
-                }
-            for (e in apps.take(150)) androidx.compose.runtime.key(e.key) {
-                Tick(e.label, false, picture = { AppIcon(e.key, 32.dp) }) { set(picked + ("a:" + e.key)) }
-            }
-            if (apps.size > 150) Words((apps.size - 150).toString() + " more. Type a name to find them.", 13, K.Soft)
         }
+    }
+
+    private const val LIST = 150
+
+    /** [ref] as it is in the box. */
+    @Composable
+    private fun Picture(ref: String) {
+        when (val t = resolve(ref)) {
+            Thing.Most -> FolderIcon(mostUsed(), 44.dp)
+            is Thing.Folder -> FolderIcon(t.f, 44.dp)
+            is Thing.App -> AppIcon(t.key, 44.dp)
+            null -> {}
+        }
+    }
+
+    /** The Most used folder, looking like the other folders. */
+    @Composable
+    private fun mostUsed(): FolderItem {
+        val apps = remember(Nav.resumes, Apps.all) { Phone.mostUsed(RowsView.MOST_USED) }
+        val like = Store.layout.home.filterIsInstance<FolderItem>().firstOrNull()
+        return FolderItem(
+            "most-used",
+            "Most used",
+            apps,
+            colour = like?.colour ?: 0L,
+            look = (like?.look ?: 2).let { if (it == 3) 2 else it },
+            edge = like?.edge ?: 0L,
+            shape = like?.shape ?: 0,
+        )
     }
 }

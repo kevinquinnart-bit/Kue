@@ -1,6 +1,7 @@
 // v2026.12.26
 package art.kquinn.kuephone
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,10 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,8 +44,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Adding to the home screen, looking at it: the page is seen small above, everything there is to add is under it as it
- * really looks, and a tap puts it on the page there and then, or takes it off again. What was put on last has its frame
+ * Adding to the home screen, looking at it: the page is seen small above, everything there is to add is under it in its
+ * tab, as it really looks, and a tap puts it on the page there and then. What was put on last has its frame
  * when the sheet is put away, to be moved or sized straight off.
  */
 object PanelsSheet {
@@ -77,19 +82,27 @@ object PanelsSheet {
         listOf("fn_phone", "fn_messages", "fn_contacts", Panels.CAMERA) +
             listOf(Panels.BATTERY, Panels.SEARCH, Panels.SETTINGS, Voice.KEY, Voice.READ, Sos.KEY)
 
-    /** Into the box of [with] when set, else on the page showing. */
+    /** What there is to add, a tab for each sort. */
+    enum class Tab(internal val word: String) {
+        PANELS("Panels"),
+        APPS("Apps"),
+        BUTTONS("Buttons"),
+        PEOPLE("People"),
+        READINGS("Health"),
+        WIDGETS("Widgets"),
+    }
+
+    /** Into the box of [with] when set, else on the page showing; at [first] to start with. */
     @Composable
-    fun Add(with: Int?) {
+    fun Add(with: Int?, first: Tab = Tab.PANELS) {
         val context = LocalContext.current
-        val offers by
-            produceState(emptyList<AppPanels.Offer>()) {
-                value = withContext(Dispatchers.IO) { AppPanels.offers(context) }
-            }
-        val look = K.look
         val l = Store.layout
         val page = with?.let { l.slotOf(it)?.page } ?: if (Nav.onFeed) Layout.FEED_PAGE else Nav.page
         // On this page already, and where.
         val here = l.panelWidgets.filterKeys { l.slotOf(it)?.page == page }.entries.associate { it.value to it.key }
+        // An app by itself has its place on a page; in a box or on the feed they are in a row.
+        val tabs = Tab.entries.filter { with == null && (it != Tab.APPS || page >= 0) || it !in listOf(Tab.APPS, Tab.WIDGETS) }
+        var tab by remember { mutableStateOf(first.takeIf { it in tabs } ?: Tab.PANELS) }
         DisposableEffect(Unit) { onDispose { Arrange.under(0f) } }
         fun tap(key: String) {
             val on = here[key]
@@ -98,50 +111,228 @@ object PanelsSheet {
                 Store.update { it.removePanelWidget(on) }
                 return
             }
+            // One of these is enough on a page: it is shown where it is.
+            if (on != null && key !in MANY) {
+                Nav.resizing = on
+                Ui.say(Panels.name(key) + " is on this page already")
+                return
+            }
             val made = put(key, page, with)
             if (key == Panels.DIAL) Nav.sheet = Sheet.DialEdit(made)
-            if (key == Panels.APPS) Nav.sheet = Sheet.BoxEdit(made)
+            if (key == Panels.APPS) {
+                AppsBox.start(made)
+                Nav.sheet = Sheet.BoxEdit(made)
+            }
         }
         Sheets.Frame(
             if (with == null) "Add to this page" else "Add to this box",
             { Sheets.Emblem(KueSettings.Icons.PLUS) },
             onBounds = { Arrange.under(it.top) },
-            tall = 0.5f,
+            tall = 0.56f,
         ) {
-            Small(Panels.READINGS, here) { tap(it) }
-            Small(
-                buttons(),
-                here,
-                more = listOf(Triple(PhoneIcons.CONTACT, "A person") { Nav.sheet = Sheet.People(false) }),
-            ) {
-                tap(it)
+            Styles.Chips(tabs.map { it.word }, tabs.indexOf(tab)) { tab = tabs[it] }
+            Spacer(Modifier.height(2.dp))
+            when (tab) {
+                Tab.PANELS -> Whole(page, with, here) { tap(it) }
+                Tab.APPS -> AddApps(page)
+                Tab.BUTTONS -> {
+                    Small(buttons(), here) { tap(it) }
+                    // The circles on Phone and Messages need Android's yes, once.
+                    val allowed = remember(Nav.resumes) { Dots.allowed(context) }
+                    if (!allowed || !Phone.dots)
+                        Sheets.LinkRow("Show missed calls and new messages on them", picture = { Home.Badge(1) }) {
+                            Phone.chooseDots(true)
+                            if (!allowed) Dots.ask(context)
+                        }
+                }
+                Tab.PEOPLE -> People.Finder(on = { People.key(it) in here }) { who -> { tap(People.key(who)) } }
+                Tab.READINGS -> Small(Panels.READINGS, here) { tap(it) }
+                Tab.WIDGETS -> Sheets.WidgetList(null)
             }
-            for (k in listOf(Panels.TIME, Panels.WEATHER, Panels.DIARY, Panels.TOOLS, Panels.PLAYING)) Big(k) { tap(k) }
-            KueSettings.Do("Quick dial", look, PhoneIcons.CALL) { tap(Panels.DIAL) }
-            KueSettings.Do("Apps and folders", look, PhoneIcons.APPS) { tap(Panels.APPS) }
-            if (page >= 0 && !l.hasCard())
-                KueSettings.Do("Rows of apps that sort themselves", look, KueSettings.Icons.SORT) {
-                    if (Dashboard.gone) Dashboard.putBack()
-                    else {
-                        Store.update { it.withRows(page, Store.grid) }
-                        landed(KueCard.ID, page, Panels.name(Panels.ROWS))
-                    }
-                }
-            if (!Phone.statusBar) KueSettings.Do("Phone signs", look, KueSettings.Icons.WEB) { tap(Panels.STATUS) }
-            if (Phone.countdowns.isNotEmpty())
-                KueSettings.Do("Countdown", look, KueSettings.Icons.CALENDAR) { tap(Panels.COUNTDOWN) }
-            for (o in offers) Sheets.LinkRow(o.app + ": " + o.name, picture = { AppLogo(o.pkg) }) { tap(o.key) }
-            KueSettings.Go("Another app's widget", "", look, PhoneIcons.WIDGET) { Nav.sheet = Sheet.WidgetPicker }
-            KueSettings.Go("A website", "", look, KueSettings.Icons.WEB) { Nav.sheet = Sheet.AddWeb() }
-            // The circles on Phone and Messages need Android's yes, once.
-            val allowed = remember(Nav.resumes) { Dots.allowed(context) }
-            if (!allowed || !Phone.dots)
-                Sheets.LinkRow("Show missed calls and new messages on them", picture = { Home.Badge(1) }) {
-                    Phone.chooseDots(true)
-                    if (!allowed) Dots.ask(context)
-                }
         }
     }
+
+    /** What there can be more than one of on a page. */
+    private val MANY = setOf(Panels.APPS, Panels.DIAL, Panels.TOOLS)
+
+    /** The panels, two to a line, each as it looks: a row of apps and quick dial first. */
+    @Composable
+    private fun Whole(page: Int, with: Int?, here: Map<String, Int>, onTap: (String) -> Unit) {
+        val context = LocalContext.current
+        val offers by
+            produceState(emptyList<AppPanels.Offer>()) {
+                value = withContext(Dispatchers.IO) { AppPanels.offers(context) }
+            }
+        val rows = page >= 0 && with == null && !Store.layout.hasCard()
+        val all =
+            listOfNotNull(
+                Panels.ROWS.takeIf { rows },
+                Panels.APPS,
+                Panels.DIAL,
+                Panels.TIME,
+                Panels.WEATHER,
+                Panels.DIARY,
+                Panels.TOOLS,
+                Panels.PLAYING,
+                Panels.STATUS.takeIf { !Phone.statusBar },
+                Panels.COUNTDOWN.takeIf { Phone.countdowns.isNotEmpty() },
+            )
+        for (line in all.chunked(2)) Row(
+            Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (k in line) Tile(k, k in here, Modifier.weight(1f)) {
+                if (k != Panels.ROWS) onTap(k)
+                else if (Dashboard.gone) Dashboard.putBack()
+                else {
+                    Store.update { it.withRows(page, Store.grid) }
+                    landed(KueCard.ID, page, Panels.name(Panels.ROWS))
+                }
+            }
+            if (line.size == 1) Spacer(Modifier.weight(1f))
+        }
+        for (o in offers) Sheets.LinkRow(o.app + ": " + o.name, picture = { AppLogo(o.pkg) }) { onTap(o.key) }
+    }
+
+    /** Panel [key] drawn small, with its name. */
+    @Composable
+    private fun Tile(key: String, on: Boolean, modifier: Modifier, onTap: () -> Unit) {
+        val name = Panels.name(key)
+        Column(
+            modifier.clip(RoundedCornerShape(16.dp)).clickable(
+                role = Role.Button,
+                onClickLabel = "Add $name",
+                onClick = onTap,
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BoxWithConstraints(
+                Modifier.fillMaxWidth()
+                    .height(72.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(K.Raised.copy(alpha = 0.5f))
+                    .then(if (on) Modifier.border(2.dp, K.Accent, RoundedCornerShape(16.dp)) else Modifier)
+                    // Only a picture: what is in it isn't there to be pressed.
+                    .clearAndSetSemantics {},
+                contentAlignment = Alignment.Center,
+            ) {
+                val tall =
+                    when (key) {
+                        Panels.APPS -> 62f
+                        Panels.ROWS -> 124f
+                        Panels.DIAL -> 78f
+                        else -> Panels.usualIn(key).h + if (key == Panels.TOOLS) 0f else 8f
+                    }
+                val by = minOf((maxWidth.value - 16f) / WIDE, 60f / tall)
+                Box(
+                    Modifier.requiredSize(WIDE.dp, tall.dp).graphicsLayer {
+                        scaleX = by
+                        scaleY = by
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when (key) {
+                        Panels.APPS -> SomeApps(1)
+                        Panels.ROWS -> SomeApps(2)
+                        Panels.DIAL -> SomePeople()
+                        else ->
+                            KueCard.Standalone(
+                                key,
+                                WIDE.toInt(),
+                                Modifier,
+                                inBox = key != Panels.TOOLS,
+                                still = true,
+                                style = PanelStyle(),
+                            )
+                    }
+                }
+                // Over it, so a tap adds it and doesn't press what is in the picture.
+                Box(Modifier.matchParentSize().clickable(onClick = onTap))
+            }
+            Words(name, 13, if (on) K.Accent else K.Ink, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
+        }
+    }
+
+    /** How wide a panel is drawn before it is made small. */
+    private const val WIDE = 280f
+
+    /** The apps used most, in [rows], as a row of them looks. */
+    @Composable
+    private fun SomeApps(rows: Int) {
+        val apps =
+            remember(Apps.all) { (Phone.mostUsed(5 * rows) + Apps.all.map { it.key }).distinct().take(5 * rows) }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (line in apps.chunked(5)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (k in line) AppIcon(k, 46.dp)
+            }
+        }
+    }
+
+    /** Four round places for photos, as quick dial has them. */
+    @Composable
+    private fun SomePeople() {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(4) {
+                Box(
+                    Modifier.size(58.dp).clip(CircleShape).background(K.Raised).border(2.dp, K.Edge, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    KueSettings.Icon(PhoneIcons.CONTACT, 32.dp, K.Accent)
+                }
+            }
+        }
+    }
+
+    /** Apps to put on page [page] by themselves, or together in a new folder there; and a website. */
+    @Composable
+    private fun AddApps(page: Int) {
+        // What goes in the folder being made; null while none is.
+        var folder by remember { mutableStateOf<List<String>?>(null) }
+        var typed by remember { mutableStateOf("") }
+        val into = folder
+        BackHandler(enabled = into != null) { folder = null }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (into == null) {
+                Box(Modifier.weight(1f)) {
+                    Button("New folder", icon = PhoneIcons.FOLDER) { folder = emptyList() }
+                }
+                Button("A website", icon = KueSettings.Icons.WEB) { Nav.sheet = Sheet.AddWeb() }
+            } else {
+                Box(Modifier.weight(1f)) { Button("Back", icon = KueSettings.Icons.BACK) { folder = null } }
+                Button("Make the folder", main = into.isNotEmpty(), icon = PhoneIcons.FOLDER) {
+                    if (into.isEmpty()) Ui.say("Tap the apps to go in it first")
+                    else {
+                        val made = FolderItem(Store.newId(), "Folder", into)
+                        Where.put(made)
+                        Nav.sheet = Sheet.Rename(folderId = made.id)
+                    }
+                }
+            }
+        }
+        if (into != null) Words("Tap the apps to go in it.", 13, K.Soft)
+        Find(typed) { typed = it }
+        val look = typed.trim()
+        val apps = Apps.all.filter { it.key !in Phone.hidden && Alphabet.has(it.label, look) }
+        val l = Store.layout
+        fun on(k: String) = if (into != null) k in into else l.spots[AppItem(k).id]?.page == page
+        IconGrid.Choose(apps.take(MOST).map { it.key to it.label }, { on(it) }, { AppIcon(it, 44.dp) }) { k ->
+            val id = AppItem(k).id
+            when {
+                into != null -> folder = if (k in into) into - k else into + k
+                on(k) -> Store.update { it.remove(id) }
+                // Not out of where it was put, only told of.
+                id in l.cardItems || l.dock.any { it.id == id } -> Ui.say(Apps.labelOf(k) + " is " + Where.words(id))
+                else -> {
+                    val was = Where.words(id)
+                    Where.put(AppItem(k))
+                    if (was != null) Ui.say(Apps.labelOf(k) + " moved here. It was $was.")
+                }
+            }
+        }
+        if (apps.size > MOST) Words((apps.size - MOST).toString() + " more. Type a name to find them.", 13, K.Soft)
+    }
+
+    private const val MOST = 150
 
     /** The buttons to choose from, the likeliest first; the torch only on a phone that has one. */
     @Composable
@@ -215,30 +406,6 @@ object PanelsSheet {
     private fun Picture(key: String) {
         val style = PanelStyle(face = if (key == Panels.BATTERY) 3 else 0, word = Panels.reading(key) != null)
         KueCard.Standalone(key, 76, Modifier, inBox = true, still = true, style = style)
-    }
-
-    /** One of the big ones, as it looks across a page. */
-    @Composable
-    private fun Big(key: String, onTap: () -> Unit) {
-        val bar = key == Panels.TOOLS
-        val tall = Panels.usualIn(key).h + if (bar) 0f else BOX_Y * 2
-        Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-            Box(Modifier.fillMaxWidth().height(tall.dp)) {
-                val style = if (bar) PanelStyle() else PanelStyle(fill = Paint.LIGHTER)
-                KueCard.Standalone(key, 300, Modifier, still = true, style = style)
-                // Over it, so a tap adds it and doesn't press what is in the picture.
-                Box(
-                    Modifier.matchParentSize()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = "Add " + Panels.name(key),
-                            onClick = onTap,
-                        )
-                )
-            }
-            Words(Panels.name(key), 12, K.Soft, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
-        }
     }
 
     /** The rows of apps: how many, what is in them first, and their order. */

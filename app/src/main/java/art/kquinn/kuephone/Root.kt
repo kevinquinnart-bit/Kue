@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.app.role.RoleManager
@@ -120,7 +120,7 @@ sealed class Sheet {
     data object Tidy : Sheet()
 
     /** Adding to the page showing, or to the box of [with]. */
-    data class AddPanel(val with: Int? = null) : Sheet()
+    data class AddPanel(val with: Int? = null, val tab: PanelsSheet.Tab = PanelsSheet.Tab.PANELS) : Sheet()
 
     /** The plain buttons, to tick on or off in the dock. */
     data object Buttons : Sheet()

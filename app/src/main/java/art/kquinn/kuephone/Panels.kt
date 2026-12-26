@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import org.json.JSONObject
@@ -97,7 +97,7 @@ object Panels {
             SETTINGS -> "Settings"
             PLAYING -> "Now playing"
             BATTERY -> "Battery"
-            APPS -> "Apps and folders"
+            APPS -> "Row of apps"
             ROWS -> "Rows of apps"
             BOX -> "Dashboard"
             STATUS -> "Phone signs"

@@ -138,7 +138,7 @@ object Sheets {
                         Sheet.DashboardBack -> Dashboard.Ask()
                         Sheet.HomeMenu -> HomeMenu()
                         Sheet.Tidy -> Tidy()
-                        is Sheet.AddPanel -> PanelsSheet.Add(s.with)
+                        is Sheet.AddPanel -> PanelsSheet.Add(s.with, s.tab)
                         Sheet.WidgetPicker -> WidgetPicker(null)
                         is Sheet.ShutterPicker -> WidgetPicker(s.key)
                         is Sheet.Shutter -> More.Shutter(s.key, s.widgetId)
@@ -943,7 +943,9 @@ object Sheets {
             KueSettings.Quick(
                 listOf(
                     KueSettings.Act(KueSettings.Icons.PLUS, "Add") { Nav.sheet = Sheet.AddPanel() },
-                    KueSettings.Act(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },
+                    KueSettings.Act(PhoneIcons.WIDGET, "Widgets") {
+                        Nav.sheet = Sheet.AddPanel(tab = PanelsSheet.Tab.WIDGETS)
+                    },
                     // On the page itself, seen as it is chosen. What is the same everywhere is in Settings.
                     KueSettings.Act(PhoneIcons.PALETTE, "Look") { Styles.dress(Styles.PAGE) },
                     KueSettings.Act(KueSettings.Icons.GEAR, "Settings") {
@@ -1030,9 +1032,22 @@ object Sheets {
         }
     }
 
-    /** Every widget on the phone, by app: tap an app to see its widgets, tap a widget to put it on. */
     @Composable
     private fun WidgetPicker(forKey: String?) {
+        val feed = forKey == Feed.KEY
+        Frame(
+            if (forKey == null) "Add a widget"
+            else if (feed) "Add a widget to the feed" else Apps.labelOf(forKey) + " pop-up widget",
+            { if (forKey == null || feed) Emblem(PhoneIcons.WIDGET) else AppIcon(forKey, 40.dp) },
+            if (forKey == null || feed) "" else "Swipe up on its icon and this pops up.",
+        ) {
+            WidgetList(forKey)
+        }
+    }
+
+    /** Every widget on the phone, by app: tap an app to see its widgets, tap a widget to put it on. */
+    @Composable
+    internal fun WidgetList(forKey: String?) {
         val context = LocalContext.current
         val pkg = forKey?.let { Apps.byKey[it]?.pkg }
         val offers by
@@ -1043,12 +1058,7 @@ object Sheets {
             }
         var openApp by remember { mutableStateOf(pkg) }
         val feed = forKey == Feed.KEY
-        Frame(
-            if (forKey == null) "Add a widget"
-            else if (feed) "Add a widget to the feed" else Apps.labelOf(forKey) + " pop-up widget",
-            { if (forKey == null || feed) Emblem(PhoneIcons.WIDGET) else AppIcon(forKey, 40.dp) },
-            if (forKey == null || feed) "" else "Swipe up on its icon and this pops up.",
-        ) {
+        Column(Modifier.fillMaxWidth()) {
             val list = offers
             when {
                 list == null -> Working("Finding widgets")

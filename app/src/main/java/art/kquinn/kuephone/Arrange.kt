@@ -33,6 +33,7 @@ object Arrange {
             is Sheet.Arrange,
             is Sheet.AddPanel,
             is Sheet.BarEdit,
+            is Sheet.BoxEdit,
             is Sheet.FolderStyle,
             Sheet.AppRows -> true
             // An app held in All apps has that behind it, not the page.

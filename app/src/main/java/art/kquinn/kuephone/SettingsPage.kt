@@ -60,6 +60,9 @@ object SettingsPage {
             KueSettings.Place("app", "KuePhone", null, "Calls and messages"),
             KueSettings.Place("app", "KuePhone", null, "SOS"),
             KueSettings.Place("app", "KuePhone", null, "SIM card"),
+            KueSettings.Place("app", "KuePhone", "Home screen", "Add to the page"),
+            KueSettings.Place("app", "KuePhone", "Home screen", "Row of apps"),
+            KueSettings.Place("app", "KuePhone", "Home screen", "Quick dial"),
             KueSettings.Place("app", "KuePhone", "Home screen", "Widgets"),
             KueSettings.Place("app", "KuePhone", "Gestures", "Swipe down"),
             KueSettings.Place("app", "KuePhone", "Gestures", "Swipe up"),
@@ -208,6 +211,11 @@ object SettingsPage {
                         look,
                         { flip("app|Home screen") },
                     ) {
+                        // The same as holding a page and Add, with the page in view.
+                        KueSettings.Go("Add to the page", "", look) {
+                            Nav.settings = false
+                            Nav.sheet = Sheet.AddPanel()
+                        }
                         KueSettings.Choices(
                             "Search bar",
                             listOf("Off", "Top", "Bottom"),
@@ -243,7 +251,6 @@ object SettingsPage {
                             Phone.chooseRotation(it)
                             Host.applyWindow()
                         }
-                        KueSettings.Go("Add a widget", "", look) { Nav.sheet = Sheet.WidgetPicker }
                     }
                     KueSettings.Section(
                         "Layout",
