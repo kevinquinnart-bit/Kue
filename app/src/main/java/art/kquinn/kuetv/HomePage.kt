@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.26.3
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -75,7 +75,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -217,6 +216,7 @@ internal fun HomeScreen(
         // The top. Phone: the app's name and the time. TV, as on Freely: what the remote is on (or the channel last
         // watched) in big letters on the left, and the channel last watched still playing on the right.
         val last = LastLive.item
+        val rowSteps = remember { RowSteps() }
         val smallTv = remember(Choices.changes) { Choices.smallTv(context) }
         var hero by remember { mutableStateOf<HomeHero?>(null) }
         if (phone) {
@@ -312,9 +312,12 @@ internal fun HomeScreen(
             // All the tiles are drawn, so the one to land on can always take focus, even when it is off to the right.
             Row(
                 Modifier.fillMaxWidth()
+                    .onArrow(Key.DirectionDown) { rowSteps.enter() }
+                    .horizontalScroll(rememberScrollState())
+                    // Inside the scrolling, which is a group of its own: outside it, coming back up always landed on
+                    // the first tile instead of the one left.
                     .focusRestorer()
                     .focusGroup()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -935,8 +938,13 @@ internal fun HomeScreen(
                 },
             )
         if (phone) Column(verticalArrangement = blockSpacing) { rows.forEach { it() } }
-        else WholeRows(rows, Modifier.fillMaxWidth().weight(1f), peekBelow = 22.dp)
+        else WholeRows(rows, rowSteps, Modifier.fillMaxWidth().weight(1f), peekBelow = 22.dp)
     }
+}
+
+/** The way into Home's rows from the tiles above them. */
+private class RowSteps {
+    var enter: () -> Boolean = { false }
 }
 
 /** Whether an app on Home is being moved with the remote. */
@@ -952,7 +960,12 @@ internal object HomeMove {
  * below. It may run [peekBelow] into the space under the rows.
  */
 @Composable
-private fun WholeRows(rows: List<@Composable () -> Unit>, modifier: Modifier = Modifier, peekBelow: Dp = 0.dp) {
+private fun WholeRows(
+    rows: List<@Composable () -> Unit>,
+    steps: RowSteps,
+    modifier: Modifier = Modifier,
+    peekBelow: Dp = 0.dp,
+) {
     var focusedRow by remember { mutableIntStateOf(-1) }
     val top = remember { intArrayOf(0) }
     val density = LocalDensity.current
@@ -962,33 +975,31 @@ private fun WholeRows(rows: List<@Composable () -> Unit>, modifier: Modifier = M
     val least = with(density) { 24.dp.roundToPx() }
     // The row peeking in, and how much of it shows (in pixels).
     var peek by remember { mutableStateOf(-1 to 0f) }
-    val focusManager = LocalFocusManager.current
-    val scope = rememberCoroutineScope()
-    // Each row's height at the last layout: rows with nothing in them (0) are passed over going up.
-    val heightsSeen = remember { arrayOf(IntArray(0)) }
+    // ▲ ▼ go from row to row in their order. The rows that have moved up sit out of sight behind the section tiles, and
+    // by what was nearest the remote went from a row straight to the tiles, past those between.
+    val spots = remember(rows.size) { List(rows.size) { FocusRequester() } }
+    val go: (Int, FocusDirection) -> Boolean = { from, way ->
+        val by = if (way == FocusDirection.Up) -1 else 1
+        // Rows with nothing in them for the remote are passed over.
+        generateSequence(from) { it + by }.takeWhile { it in rows.indices }.any { spots[it].take() }
+    }
+    steps.enter = { go(top[0], FocusDirection.Down) }
     Layout(
         content = {
             rows.forEachIndexed { i, row ->
                 Box(
-                    Modifier.onFocusChanged { if (it.hasFocus) focusedRow = i }
-                        // Up from the top row shown: the rows above sit out of sight, where the remote went past them
-                        // to the section tiles. So the row above is put back in place first, then the remote moves up.
-                        .onPreviewKeyEvent { e ->
-                            // (Not while an app is being moved: then Up moves the app, not the remote.)
-                            if (e.key != Key.DirectionUp || i == 0 || i != top[0] || HomeMove.active)
-                                return@onPreviewKeyEvent false
-                            if (e.type == KeyEventType.KeyDown) {
-                                var above = i - 1
-                                while (above > 0 && heightsSeen[0].getOrElse(above) { 1 } == 0) above--
-                                focusedRow = above
-                                scope.launch {
-                                    withFrameNanos {}
-                                    withFrameNanos {}
-                                    focusManager.moveFocus(FocusDirection.Up)
-                                }
-                            }
-                            true
+                    Modifier.focusRequester(spots[i])
+                        .onFocusChanged { if (it.hasFocus) focusedRow = i }
+                        // (Not while an app is being moved: then the arrows move the app, not the remote.) From the last
+                        // row there is no further down; from the first, up is to the tiles, as usual.
+                        .onArrow(Key.DirectionDown) {
+                            if (!HomeMove.active) {
+                                go(i + 1, FocusDirection.Down)
+                                true
+                            } else false
                         }
+                        .onArrow(Key.DirectionUp) { !HomeMove.active && go(i - 1, FocusDirection.Up) }
+                        .focusGroup()
                         .graphicsLayer {
                             compositingStrategy = CompositingStrategy.Offscreen
                         }
@@ -1019,7 +1030,6 @@ private fun WholeRows(rows: List<@Composable () -> Unit>, modifier: Modifier = M
             it.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
         }
         val heights = placeables.map { if (it.height > 0) it.height + gap else 0 }
-        heightsSeen[0] = placeables.map { it.height }.toIntArray()
         val room = constraints.maxHeight
         val f = focusedRow
         var t = top[0].coerceIn(0, (placeables.size - 1).coerceAtLeast(0))

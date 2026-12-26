@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.26.3
 package art.kquinn.kuetv
 
 import androidx.compose.foundation.background
@@ -266,7 +266,7 @@ internal fun Pane.SearchPane(
                 var landed = false
                 for (n in 0 until 40) {
                     withFrameNanos {}
-                    if (runCatching { firstResult.requestFocus() }.isSuccess) {
+                    if (firstResult.take()) {
                         landed = true
                         break
                     }

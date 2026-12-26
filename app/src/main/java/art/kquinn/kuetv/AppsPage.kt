@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26.3
 package art.kquinn.kuetv
 
 import android.graphics.Bitmap
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -31,11 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -68,9 +72,13 @@ internal fun Pane.TvAppsPane() {
         Heading("Apps")
         val onPhone = LocalPhone.current
         val showAll = remember(Choices.changes) { Choices.appsAll(context) }
-        ChoiceRow("Show", listOf("TV apps", "All apps"), if (showAll) 1 else 0) { Choices.appsAll(context, it == 1) }
+        // ▼ into the apps is to the first of them, or the one the remote was last on.
+        val tiles = remember { FocusRequester() }
+        Box(Modifier.onArrow(Key.DirectionDown) { showAll && tiles.take() }) {
+            ChoiceRow("Show", listOf("TV apps", "All apps"), if (showAll) 1 else 0) { Choices.appsAll(context, it == 1) }
+        }
         if (showAll) {
-            AllApps(onPhone)
+            AllApps(onPhone, tiles)
             return@Column
         }
         val apps = found
@@ -86,10 +94,15 @@ internal fun Pane.TvAppsPane() {
         val aToZ = remember(Choices.changes) { Choices.appsAToZ(context) }
         val order =
             remember(apps, here, phone, aToZ) { TvAppList.order(here, { apps.getOrNull(it) != null }, phone, aToZ) }
-        ChoiceRow("Sort", listOf("Nearest", "A to Z"), if (aToZ) 1 else 0) { Choices.appsAToZ(context, it == 1) }
+        Box(Modifier.onArrow(Key.DirectionDown) { tiles.take() }) {
+            ChoiceRow("Sort", listOf("Nearest", "A to Z"), if (aToZ) 1 else 0) { Choices.appsAToZ(context, it == 1) }
+        }
+        val grid = rememberLazyGridState()
+        val steps = rememberGridSteps(grid, 6, order.size)
         LazyVerticalGrid(
             GridCells.Fixed(if (phone) 3 else 6),
-            Modifier.fillMaxSize().focusRestorer(),
+            Modifier.fillMaxSize().focusRequester(tiles).steps(steps).focusRestorer(),
+            state = grid,
             contentPadding = PaddingValues(8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -104,6 +117,7 @@ internal fun Pane.TvAppsPane() {
                         (if (installed != null) "Installed" else "Not installed") +
                             if (app.country == here) "" else " · " + app.country,
                     icon = installed?.icon,
+                    modifier = steps.spot(at, app.title),
                     onClick = {
                         val opened =
                             if (installed != null) TvAppsOnDevice.open(context, installed.packageName)
@@ -123,7 +137,7 @@ internal fun Pane.TvAppsPane() {
  * Every app on this device, A to Z, each opening with a press. A box to find one by name on a phone, which has many.
  */
 @Composable
-private fun AllApps(phone: Boolean) {
+private fun AllApps(phone: Boolean, tiles: FocusRequester) {
     val context = LocalContext.current
     val all by
         produceState<List<DeviceApps.App>?>(null, Resumes.count) {
@@ -140,9 +154,12 @@ private fun AllApps(phone: Boolean) {
     if (phone) Field("Find an app", typed) { typed = it }
     val shown = remember(apps, typed) { DeviceApps.matching(apps, typed) }
     if (shown.isEmpty()) Note("Nothing found.")
+    val grid = rememberLazyGridState()
+    val steps = rememberGridSteps(grid, 6, shown.size)
     LazyVerticalGrid(
         GridCells.Fixed(if (phone) 3 else 6),
-        Modifier.fillMaxSize().focusRestorer(),
+        Modifier.fillMaxSize().focusRequester(tiles).steps(steps).focusRestorer(),
+        state = grid,
         contentPadding = PaddingValues(8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -153,6 +170,7 @@ private fun AllApps(phone: Boolean) {
                 title = a.name,
                 line = "",
                 icon = a.picture,
+                modifier = steps.spot(at, a.packageName),
                 onClick = {
                     // Amazon's own apps can pass through Amazon's home screen as they open: it is let be for a moment.
                     val opened =
@@ -170,11 +188,18 @@ private fun AllApps(phone: Boolean) {
  * colour.
  */
 @Composable
-private fun TvAppTile(title: String, line: String, icon: Bitmap?, onClick: () -> Unit) {
+private fun TvAppTile(
+    title: String,
+    line: String,
+    icon: Bitmap?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
     Column(
-        Modifier.fillMaxWidth()
+        modifier
+            .fillMaxWidth()
             .heightIn(min = 132.dp * LocalTextScale.current.coerceAtLeast(1f))
             .clip(shape)
             .focusRing(focused, shape)

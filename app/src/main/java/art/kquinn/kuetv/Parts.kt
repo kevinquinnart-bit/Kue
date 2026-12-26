@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.26.3
 package art.kquinn.kuetv
 
 import android.os.SystemClock
@@ -61,7 +61,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -73,6 +75,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -86,6 +89,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -494,12 +498,26 @@ internal fun ChoiceRow(label: String, options: List<String>, chosen: Int, onPick
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(UiLang.tr(label), color = Ink, fontSize = if (phone) 17.sp else 18.sp)
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // ▲ or ▼ into the row lands on the one chosen, not on whichever is nearest.
+        val chosenSpot = remember { FocusRequester() }
+        Row(
+            Modifier.fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .focusProperties {
+                    onEnter = {
+                        if (requestedFocusDirection != FocusDirection.Left && requestedFocusDirection != FocusDirection.Right)
+                            chosenSpot.take()
+                    }
+                }
+                .focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             options.forEachIndexed { i, o ->
                 var focused by remember { mutableStateOf(false) }
                 val on = i == chosen
                 Box(
                     Modifier.weight(1f)
+                        .then(if (on) Modifier.focusRequester(chosenSpot) else Modifier)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(12.dp))
                         .focusRing(focused, RoundedCornerShape(12.dp))
@@ -1208,8 +1226,10 @@ internal object Folds {
 internal fun SettingsPanel(title: String, content: @Composable () -> Unit) {
     val phone = LocalPhone.current
     val shape = RoundedCornerShape(16.dp)
+    val spot = remember { FlowSpot() }
     Column(
-        Modifier.fillMaxWidth()
+        Modifier.flowSpot(spot)
+            .fillMaxWidth()
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Looks.nowCell.copy(alpha = 0.55f), Panel)))
             .border(1.dp, Soft.copy(alpha = 0.22f), shape)
@@ -1276,7 +1296,7 @@ internal fun Fold(
 
 /** Movies' and Series' strip about the poster the remote is on, with the small TV beside it. */
 @Composable
-internal fun StripWithTv(strip: @Composable () -> Unit) {
+internal fun StripWithTv(chips: FocusRequester? = null, strip: @Composable () -> Unit) {
     val tv = LocalSideTv.current
     if (tv == null || LocalPhone.current) {
         strip()
@@ -1285,7 +1305,9 @@ internal fun StripWithTv(strip: @Composable () -> Unit) {
     val tall = 138.dp * LocalTextScale.current
     Row(Modifier.fillMaxWidth().height(tall), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f)) { strip() }
-        tv(Modifier.fillMaxHeight().aspectRatio(16f / 9f))
+        // Back from the small TV to the chips it was reached from, not past them to the categories.
+        val back = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Key.DirectionRight else Key.DirectionLeft
+        tv(Modifier.fillMaxHeight().aspectRatio(16f / 9f).onArrow(back) { chips?.take() == true })
     }
 }
 

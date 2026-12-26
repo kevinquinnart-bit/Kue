@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26.3
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,8 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -340,14 +343,19 @@ internal fun holdHint() = if (LocalPhone.current) " · press and hold for favour
 
 /** Above the films or series: how they are sorted, and (films) whether those watched are hidden. OK changes each. */
 @Composable
-internal fun ListingChips(watchedToo: Boolean) {
+internal fun ListingChips(watchedToo: Boolean, focus: FocusRequester, onDown: () -> Boolean) {
     val context = LocalContext.current
     val sort = remember(Listing.changes) { Listing.sort(context) }
     val hide = remember(Listing.changes) { Listing.hideWatched(context) }
     // OK on Sort opens the list of ways to sort, to pick one.
     var choosing by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 8.dp),
+        Modifier.focusRequester(focus)
+            .onArrow(Key.DirectionDown, onDown)
+            .focusRestorer()
+            .focusGroup()
+            .fillMaxWidth()
+            .padding(start = 12.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         GuideChip("Sort: " + Listing.sorts[sort] + "  ▾", false) { choosing = true }

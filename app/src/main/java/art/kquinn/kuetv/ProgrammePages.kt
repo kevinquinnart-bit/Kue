@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.26.3
 package art.kquinn.kuetv
 
 import androidx.activity.compose.BackHandler
@@ -703,14 +703,16 @@ internal fun Pane.SeriesPane(
     }
     Column(fill()) {
         Heading((if (shown.size == 1) "1 series" else "${shown.size} series") + holdHint())
-        ListingChips(watchedToo = false)
+        val chips = remember { FocusRequester() }
+        val posters = remember { FocusRequester() }
+        ListingChips(watchedToo = false, chips) { posters.take() }
         // Until the remote is on a series in this list, the first one is told about, so the box is never empty.
         if (!LocalPhone.current)
             remember(shown, state.onShow) {
                     state.onShow?.takeIf { s -> shown.any { it.id == s.id } } ?: shown.firstOrNull()
                 }
                 .let { sh ->
-                    StripWithTv {
+                    StripWithTv(chips) {
                         AboutStrip(
                             sh?.name,
                             sh?.about,
@@ -722,16 +724,17 @@ internal fun Pane.SeriesPane(
                         )
                     }
                 }
+        val steps = rememberGridSteps(state.showGrid, 5, shown.size, chips)
         RowsToTop {
             LazyVerticalGrid(
                 columns = if (LocalPhone.current) GridCells.Adaptive(104.dp) else GridCells.Fixed(5),
                 state = state.showGrid,
-                modifier = Modifier.fillMaxSize().focusRestorer(),
+                modifier = Modifier.fillMaxSize().focusRequester(posters).steps(steps).focusRestorer(),
                 contentPadding = PaddingValues(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                items(shown, key = { it.id }) { show ->
+                itemsIndexed(shown, key = { _, it -> it.id }) { at, show ->
                     val key = "show:" + show.id
                     Poster(
                         show.name,
@@ -741,7 +744,9 @@ internal fun Pane.SeriesPane(
                             scope.launch { state.episodeList.scrollToItem(0) }
                             state.openShow = show
                         },
-                        if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
+                        steps
+                            .spot(at, show.id)
+                            .then(if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier),
                         favourite = Favourites.key(show) in favs,
                         onHold = { favourites.toggle(Favourites.key(show)) },
                         onFocus = { state.onShow = show },

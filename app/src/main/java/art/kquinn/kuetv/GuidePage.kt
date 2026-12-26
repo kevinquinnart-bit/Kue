@@ -1,12 +1,15 @@
-// v2026.12.26.2
+// v2026.12.26.3
 package art.kquinn.kuetv
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +29,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -39,7 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -458,6 +464,7 @@ private const val GRID_SPAN_MIN = 26 * 60
  * programme sets it to record (and again takes that off); on an earlier one plays it from catch-up, where the provider
  * keeps it. OK on a channel's name opens its own page. The programme the remote is on is described underneath.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Pane.GuideGrid(
     library: Library,
@@ -539,19 +546,37 @@ private fun Pane.GuideGrid(
                 time,
                 Modifier.weight(1f).fillMaxHeight(),
             )
-            PreviewPicture(onChannel, Modifier.width(GUIDE_PICTURE_WIDTH).testTag("guide picture"))
+            // ▼ from the bar along the top is to the days, never onto the picture.
+            val panels = LocalPanels.current
+            PreviewPicture(
+                onChannel,
+                Modifier.width(GUIDE_PICTURE_WIDTH)
+                    .focusProperties { canFocus = panels?.bar?.inside != true }
+                    .testTag("guide picture"),
+            )
         }
         Spacer(Modifier.height(8.dp))
         // Jump to now, and the days: yesterday (for catch-up) to six days ahead.
+        // Coming to them lands on the day shown.
+        val dayShown = remember { FocusRequester() }
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
+            Modifier.focusProperties {
+                    onEnter = { if (requestedFocusDirection != FocusDirection.Left) dayShown.take() }
+                }
+                .focusGroup()
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             GuideChip("Jump to now", false) {
                 day = 0
                 toNow++
             }
-            for (d in GUIDE_DAYS) GuideChip(dayName(opened, d), d == day) { day = d }
+            for (d in GUIDE_DAYS)
+                Box(if (d == day) Modifier.focusRequester(dayShown) else Modifier) {
+                    GuideChip(dayName(opened, d), d == day) { day = d }
+                }
         }
         Row {
             // The day at the left edge of the grid, as it moves sideways: Today, Tomorrow, or the day's name.
@@ -586,11 +611,20 @@ private fun Pane.GuideGrid(
                 }
             }
         }
+        val steps = remember(pick.channelList) { GuideSteps(pick.channelList) }
+        steps.ids = remember(rows) { rows.map { it.id } }
         LazyColumn(
             Modifier.weight(1f)
                 .fillMaxWidth()
                 .testTag("guide grid")
-                .movesPicked(picked, rows, pick.channelList, scope, moveTo),
+                .movesPicked(picked, rows, pick.channelList, scope, moveTo)
+                .onPreviewKeyEvent { e ->
+                    // What is on now, or on another day whatever is at the left of the guide.
+                    val left = start + (with(density) { strip.value.toDp() }.value / GRID_DP_PER_MIN * 60_000L).toLong()
+                    picked == null &&
+                        e.type == KeyEventType.KeyDown &&
+                        steps.press(e.key, if (day == 0) maxOf(left, System.currentTimeMillis()) else left)
+                },
             state = pick.channelList,
         ) {
             itemsIndexed(rows, key = { _, c -> c.id }) { _, channel ->
@@ -611,6 +645,7 @@ private fun Pane.GuideGrid(
                     }
                 Row(Modifier.fillMaxWidth().height(62.dp * scale)) {
                     val nameKey = "pick:" + channel.id
+                    val spot = steps.row(channel.id)
                     GridCell(
                         (if (picked == channel.id) "↕ "
                         else if (channel.versions.any { Favourites.key(it.channel, true) in favs }) "★ " else "") +
@@ -622,8 +657,10 @@ private fun Pane.GuideGrid(
                         {
                             about = null
                             onChannel = channel
+                            steps.landedOnName(channel.id)
                         },
-                        if (nameKey == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
+                        Modifier.focusRequester(spot.name)
+                            .then(if (nameKey == state.resumeKey) Modifier.focusRequester(resume) else Modifier),
                         logo = channel.logo,
                         tag = channel.place,
                         playing = isPlaying(channel) || picked == channel.id,
@@ -635,6 +672,7 @@ private fun Pane.GuideGrid(
                                 })
                             else null,
                     )
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides GuideStays) {
                     Box(Modifier.weight(1f).fillMaxHeight().horizontalScroll(strip)) {
                         Row(Modifier.width(total).fillMaxHeight()) {
                             val listing = guide?.filter { it.stopMs > start && it.startMs < end }
@@ -647,11 +685,19 @@ private fun Pane.GuideGrid(
                                         Modifier.padding(start = across(opened - start - 15 * 60_000L), top = 16.dp),
                                 )
                             } else {
-                                var at = start
+                                // Each programme with a place in the row, and from when to when it is drawn.
+                                val drawn = ArrayList<Triple<Programme, Long, Long>>()
+                                var upTo = start
                                 for (programme in listing) {
-                                    val from = maxOf(programme.startMs, at)
+                                    val from = maxOf(programme.startMs, upTo)
                                     val to = minOf(programme.stopMs, end)
                                     if (to <= from) continue
+                                    drawn += Triple(programme, from, to)
+                                    upTo = to
+                                }
+                                val cells = spot.show(drawn.map { it.second to it.third })
+                                var at = start
+                                drawn.forEachIndexed { n, (programme, from, to) ->
                                     if (from > at) Spacer(Modifier.width(across(from - at)))
                                     at = to
                                     val key = "cell:" + channel.id + ":" + programme.startMs
@@ -765,8 +811,13 @@ private fun Pane.GuideGrid(
                                         {
                                             about = channel.name to programme
                                             onChannel = channel
+                                            steps.landedOn(channel.id, cells[n])
                                         },
-                                        if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
+                                        Modifier.focusRequester(cells[n].focus)
+                                            .then(
+                                                if (key == state.resumeKey) Modifier.focusRequester(resume)
+                                                else Modifier
+                                            ),
                                         strip = strip,
                                         startsAt = with(density) { across(from - start).roundToPx() },
                                         onHold = if (onNow) nowMenu else null,
@@ -774,6 +825,7 @@ private fun Pane.GuideGrid(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
