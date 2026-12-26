@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuediary
 
 // KueDiary's own calendar on the phone, so KuePhone's card and every calendar app show the diary, with no Google
@@ -60,7 +60,7 @@ object PhoneCalendar {
                 put(CalendarContract.Calendars.ACCOUNT_TYPE, TYPE)
                 put(CalendarContract.Calendars.NAME, "KueDiary")
                 put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, "KueDiary")
-                put(CalendarContract.Calendars.CALENDAR_COLOR, 0xFF00ACC1.toInt())
+                put(CalendarContract.Calendars.CALENDAR_COLOR, 0xFF38B6F2.toInt())
                 put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER)
                 put(CalendarContract.Calendars.OWNER_ACCOUNT, ACCOUNT)
                 put(CalendarContract.Calendars.VISIBLE, 1)
