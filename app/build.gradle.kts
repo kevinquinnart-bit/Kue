@@ -77,6 +77,7 @@ android {
         }
     }
 
+    testOptions { unitTests { isIncludeAndroidResources = true } }
     packaging {
         resources {
             excludes +=
@@ -103,10 +104,18 @@ dependencies {
     // The saved lights, kept on this phone.
     implementation("com.google.code.gson:gson:2.13.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.74.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.74.0")
+    testImplementation(platform("androidx.compose:compose-bom:2026.08.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 // A failed check prints its own message in the build log, saying what was wrong.
 tasks.withType<Test>().configureEach {
+    if (!project.hasProperty("screens")) exclude("**/FrontPictures*") else { systemProperty("roborazzi.test.record", "true"); forkEvery = 1; ignoreFailures = true }
+    maxHeapSize = "3g"
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
