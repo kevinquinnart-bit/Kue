@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 import art.kquinn.kuephone.VoiceWords.Ask
@@ -57,6 +57,16 @@ class VoiceTest {
             )) assertEquals(s, Ask.Read, VoiceWords.parse(s))
         for (s in listOf("Stop", "cancel", "Never mind")) assertEquals(Ask.Stop, VoiceWords.parse(s))
         assertEquals(Ask.Nothing, VoiceWords.parse("  "))
+        // Said, or heard, a little differently.
+        for (s in listOf("Message John", "message to John", "massage John", "messages John", "Send John a message"))
+            assertEquals(s, Ask.Text("john"), VoiceWords.parse(s))
+        assertEquals(Ask.Text("john", VoiceWords.WHATSAPP), VoiceWords.parse("Send John a WhatsApp"))
+        assertEquals(Ask.Text(""), VoiceWords.parse("message"))
+        assertEquals(Ask.Call(""), VoiceWords.parse("call"))
+        assertEquals(Ask.Text("john"), VoiceWords.best(listOf("massive John", "message John")))
+        assertEquals(Ask.Call("john", clear = false), VoiceWords.best(listOf("John", "Joan")))
+        assertEquals("John, Mary and 2 others", VoiceWords.list(listOf("John", "Mary", "Alan", "Mum")))
+        assertEquals("John and Mary", VoiceWords.list(listOf("John", "Mary")))
         assertEquals("999000", VoiceWords.number((VoiceWords.parse("Call 999 000") as Ask.Call).name))
         for (s in
             listOf(
@@ -126,6 +136,8 @@ class VoiceTest {
         val did = ArrayList<String>()
         val known = HashMap<String, Long>()
         var waiting: List<Messages.Waiting>? = emptyList()
+        var new: List<Messages.Waiting> = emptyList()
+        val read = ArrayList<String>()
 
         override suspend fun say(words: String) {
             said += words
@@ -145,9 +157,9 @@ class VoiceTest {
             did += "dial $number"
         }
 
-        override suspend fun text(who: Who, words: String, by: String?): String {
+        override suspend fun text(who: Who, words: String, by: String?): VoiceTalk.Sent {
             did += "text ${who.name}: $words" + (by?.let { " by $it" } ?: "")
-            return "Sent."
+            return VoiceTalk.Sent("Sent.", true)
         }
 
         override fun sos(services: Boolean) {
@@ -155,6 +167,12 @@ class VoiceTest {
         }
 
         override fun messages() = waiting
+
+        override fun unheard() = new
+
+        override fun wasHeard(list: List<Messages.Waiting>) {
+            read += list.map { it.key }
+        }
 
         override fun answer(w: Messages.Waiting, words: String): Boolean {
             did += "answer ${w.from}: $words"
@@ -178,7 +196,10 @@ class VoiceTest {
     fun ringsWhoIsAskedFor() {
         val f = Fake("Sinead", "yes")
         val t = f.talk()
-        assertEquals(listOf("Who would you like to call?", "Call Sinead Byrne?", "Calling Sinead Byrne."), f.said)
+        assertEquals(
+            listOf("Who would you like to call or message?", "Call Sinead Byrne?", "Calling Sinead Byrne."),
+            f.said,
+        )
         assertEquals(listOf("call Sinead Byrne"), f.did)
         assertTrue(t.went)
         // The wrong Mary, then the right one; and no by name.
@@ -212,37 +233,100 @@ class VoiceTest {
                 Fake("text Martin", "yes", "I am home", "no", "stop"),
                 Fake("text Martin", "yes", "I am home", "", ""),
                 Fake("text Martin", "no", "cancel"),
+                Fake("no"),
             )) {
             f.talk()
             assertEquals(f.said.toString(), emptyList<String>(), f.did)
         }
     }
 
+    /** Stopped or told no, the screen goes there and then with nothing more said. */
+    @Test
+    fun clearsWhenStoppedOrToldNo() {
+        for ((f, last) in
+            listOf(
+                Fake("stop") to "Who would you like to call or message?",
+                Fake("no") to "Who would you like to call or message?",
+                Fake("Martin", "no") to "Call Martin Byrne?",
+                Fake("Martin", "stop") to "Call Martin Byrne?",
+                Fake("message Martin", "no") to "Would you like to message Martin Byrne?",
+                Fake("message Martin", "yes", "stop") to "Say your message to Martin.",
+                Fake("message Martin", "yes", "I am home", "no") to
+                    "Your message is: I am home. Would you like to send this message to Martin Byrne?",
+            )) {
+            val t = f.talk()
+            assertTrue(f.said.toString(), t.cleared)
+            assertEquals(last, f.said.last())
+            assertEquals(emptyList<String>(), f.did)
+        }
+        // Nothing heard at all: that is said, and then it goes.
+        val t = Fake("", "", "").talk()
+        assertTrue(t.went && !t.cleared)
+        assertTrue(Fake("Martin", "yes").talk().let { it.went && !it.cleared })
+    }
+
     @Test
     fun writesAndSends() {
-        val f = Fake("text Martin", "yes", "I am home now", "yes")
+        val f = Fake("message Martin", "yes", "I am home now", "yes")
         val t = f.talk()
         assertEquals(
             listOf(
-                "Who would you like to call?",
-                "Send a message to Martin Byrne?",
-                "What would you like to say to Martin?",
-                "To Martin Byrne: I am home now. Shall I send it?",
+                "Who would you like to call or message?",
+                "Would you like to message Martin Byrne?",
+                "Say your message to Martin.",
+                "Your message is: I am home now. Would you like to send this message to Martin Byrne?",
                 "Sent.",
             ),
             f.said,
         )
         assertEquals(listOf("text Martin Byrne: I am home now"), f.did)
-        assertTrue(!t.went)
-        // Said again after a no.
+        assertTrue(t.went)
+        // Only the one word, and then who.
+        assertEquals(
+            listOf("text Martin Byrne: Hello"),
+            Fake("message", "Martin", "yes", "hello", "yes").also { it.talk() }.did,
+        )
+        assertEquals(listOf("call Martin Byrne"), Fake("call", "Martin", "yes").also { it.talk() }.did)
+        // The words said again when they came out wrong.
         assertEquals(
             listOf("text Martin Byrne: Ring me"),
-            Fake("text Martin", "yes", "wring tea", "no", "ring me", "send it").also { it.talk() }.did,
+            Fake("text Martin", "yes", "wring tea", "change it", "ring me", "send it").also { it.talk() }.did,
         )
         assertEquals(
             listOf("text Martin Byrne: I'll be late"),
             Fake("yes", "yes").also { it.talk(VoiceWords.parse("Text Martin saying I'll be late")) }.did,
         )
+    }
+
+    private fun from(name: String, key: String, vararg said: String) =
+        Messages.Waiting(key, "com.whatsapp", name, null, said.map { name to it }, 1, null)
+
+    /** What has come in is offered first when Voice is tapped: who it is from, then read if it is wanted. */
+    @Test
+    fun offersWhatHasComeIn() {
+        val f = Fake("yes").apply { new = listOf(from("Martin Byrne", "m", "Are you in?")) }
+        val t = f.talk()
+        assertEquals(
+            listOf(
+                "You have a new message from Martin Byrne. Shall I read it?",
+                "Martin Byrne says: Are you in?",
+                "That's all your messages.",
+            ),
+            f.said,
+        )
+        assertEquals(listOf("m"), f.read)
+        assertTrue(t.went)
+        val two = listOf(from("Martin Byrne", "m", "Hi", "Are you in?"), from("Mum", "u", "Ring me"))
+        val no = Fake("no").apply { new = two }
+        assertTrue(no.talk().cleared)
+        assertEquals(listOf("You have 3 new messages from Martin Byrne and Mum. Shall I read them?"), no.said)
+        // Not offered again.
+        assertEquals(listOf("m", "u"), no.read)
+        // Something else asked for instead: they are still there to offer.
+        val call = Fake("call Mary Smith", "yes").apply { new = two }
+        call.talk()
+        assertEquals(listOf("call Mary Smith"), call.did)
+        assertEquals(emptyList<String>(), call.read)
     }
 
     @Test

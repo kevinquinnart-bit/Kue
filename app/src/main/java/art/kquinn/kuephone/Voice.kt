@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -224,18 +224,24 @@ object Voice {
         job = scope.launch {
             val sound = Sound(app).also { it.take() }
             try {
+                if (ask == null || ask == VoiceWords.Ask.Read) lookForMessages(app)
                 t.run(ask)
             } catch (e: Deaf) {
                 t.fail("I can't listen just now. Check the phone is on the internet.")
             } finally {
                 sound.give()
             }
-            // Rung or opened: the screen makes way. Else it stays, to try again.
-            if (t.went) {
-                delay(1500)
-                if (talk === t) talk = null
-            }
+            // Stopped or told no: the screen goes at once. Done: in a moment. Else it stays a while, to try again.
+            if (t.went && !t.cleared) delay(1500)
+            if ((t.went || t.cleared) && talk === t) talk = null
         }
+    }
+
+    /** What has come in, read afresh: the phone's notifications, connected again if need be, and its unread texts. */
+    private suspend fun lookForMessages(app: Context) {
+        Dots.wake(app)
+        if (Dots.allowed(app)) withTimeoutOrNull(1_500) { while (!Dots.connected) delay(50) }
+        Messages.texts = withContext(Dispatchers.IO) { Texts.unread(app) }
     }
 
     /** The phone's speech service wouldn't listen at all. */
@@ -412,6 +418,7 @@ object Voice {
                 val sound = Sound(app).also { it.take(raise = false) }
                 try {
                     Mouth.say(app, Messages.spoken(w), always = true)
+                    Messages.wasHeard(listOf(w))
                 } finally {
                     sound.give()
                 }
@@ -478,32 +485,51 @@ object Voice {
         // An emergency number is only ever rung by the phone's own app: this opens it with the number in.
         override fun dial(number: String) = Contacts.call(app, number)
 
-        override suspend fun text(who: VoiceWords.Who, words: String, by: String?): String {
+        override suspend fun text(who: VoiceWords.Who, words: String, by: String?): VoiceTalk.Sent {
+            val byWhatsapp = by == VoiceWords.WHATSAPP || by == null && whatsapp
+            // Their own message is waiting in WhatsApp: it is answered there, and goes by itself.
+            if (
+                byWhatsapp &&
+                    Messages.waiting
+                        .lastOrNull {
+                            it.pkg == VoiceWords.WHATSAPP &&
+                                it.group == null &&
+                                VoiceWords.plain(it.from) == VoiceWords.plain(who.name)
+                        }
+                        ?.answer
+                        ?.send(app, words) == true
+            )
+                return VoiceTalk.Sent("Sent.", true)
             val number =
                 withContext(Dispatchers.IO) { Contacts.person(app, who.id) }?.number
-                    ?: return who.name + " has no number."
-            if (
-                (by == VoiceWords.WHATSAPP || by == null && whatsapp) && Apps.all.any { it.pkg == VoiceWords.WHATSAPP }
-            ) {
+                    ?: return VoiceTalk.Sent(who.name + " has no number.", false)
+            if (byWhatsapp && Apps.all.any { it.pkg == VoiceWords.WHATSAPP }) {
                 val to = VoiceWords.world(whole(app, number))
                 val i =
                     Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$to?text=" + Uri.encode(words)))
                         .setPackage(VoiceWords.WHATSAPP)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 if (to != null && runCatching { app.startActivity(i) }.isSuccess)
-                    return "Your message is in WhatsApp. Tap the arrow to send it."
+                    return VoiceTalk.Sent("Your message is in WhatsApp. Tap the arrow to send it.", true)
             }
             if (!BuildConfig.STORE && has(app, Manifest.permission.SEND_SMS))
-                return if (sms(app, number, words)) "Sent." else "That didn't send."
+                return if (sms(app, number, words)) VoiceTalk.Sent("Sent.", true)
+                else VoiceTalk.Sent("That didn't send.", false)
             val i =
                 Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number)))
                     .putExtra("sms_body", words)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            return if (runCatching { app.startActivity(i) }.isSuccess) "Your message is ready. Tap send."
-            else "This phone has no app for texts."
+            return if (runCatching { app.startActivity(i) }.isSuccess)
+                VoiceTalk.Sent("Your message is ready. Tap send.", true)
+            else VoiceTalk.Sent("This phone has no app for texts.", false)
         }
 
-        override fun messages(): List<Messages.Waiting>? = if (Dots.allowed(app)) Messages.waiting else null
+        override fun messages(): List<Messages.Waiting>? =
+            Messages.all.ifEmpty { if (Dots.allowed(app)) emptyList() else null }
+
+        override fun unheard(): List<Messages.Waiting> = Messages.unheard()
+
+        override fun wasHeard(list: List<Messages.Waiting>) = Messages.wasHeard(list)
 
         override fun answer(w: Messages.Waiting, words: String): Boolean = w.answer?.send(app, words) == true
 
@@ -888,7 +914,7 @@ object Voice {
         // Left alone at the end, it goes by itself.
         LaunchedEffect(t, t.over) {
             if (t.over) {
-                delay(25_000)
+                delay(8_000)
                 if (talk === t) stop()
             }
         }
@@ -918,7 +944,7 @@ object Voice {
                         }
                         Words(
                             if (t.kind == VoiceTalk.Kind.YES_NO)
-                                (if (t.yesWord == "Send") "Send this to " + (who?.name ?: "them") + "?" else t.prompt)
+                                (if (t.retry) "Send this message to " + (who?.name ?: "them") + "?" else t.prompt)
                             else if (t.over) t.prompt else who?.name.orEmpty(),
                             20,
                             K.Ink,
@@ -954,7 +980,13 @@ object Voice {
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth().height(116.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     if (t.over) {
-                        if (!t.went) Round(KueSettings.Icons.MIC, "Speak", K.Accent, K.Dark) { again(context) }
+                        if (t.unseen)
+                            Round(KueSettings.Icons.NOTICES, "Allow", K.Accent, K.Dark) {
+                                stop()
+                                Dots.ask(context)
+                            }
+                        else if (!t.went && !t.cleared)
+                            Round(KueSettings.Icons.MIC, "Speak", K.Accent, K.Dark) { again(context) }
                     } else {
                         Round(
                             KueSettings.Icons.CROSS,
@@ -964,6 +996,8 @@ object Voice {
                         ) {
                             if (t.kind == VoiceTalk.Kind.DONE) stop() else t.no()
                         }
+                        if (t.kind == VoiceTalk.Kind.YES_NO && t.retry)
+                            Round(KueSettings.Icons.EDIT, "Change", K.Raised, K.Accent) { t.again() }
                         if (t.kind == VoiceTalk.Kind.YES_NO)
                             Round(KueSettings.Icons.TICK, t.yesWord, K.CallGreen, Color.White) { t.yes() }
                     }
@@ -1014,7 +1048,7 @@ object Voice {
         Column(
             Modifier.clip(RoundedCornerShape(24.dp))
                 .clickable(role = Role.Button, onClickLabel = word, onClick = onTap)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.size(80.dp).clip(CircleShape).background(colour), contentAlignment = Alignment.Center) {
@@ -1132,7 +1166,7 @@ object Voice {
                     Dots.ask(context)
                 }
             Part("What to say")
-            for (one in listOf("Call Mary", "Text Mary", "Read my messages", "Help")) Words(
+            for (one in listOf("Call Mary", "Message Mary", "Read my messages", "Help")) Words(
                 "\u201C$one\u201D",
                 15,
                 K.Ink,

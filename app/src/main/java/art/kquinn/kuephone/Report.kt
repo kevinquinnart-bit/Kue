@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -173,6 +173,8 @@ object Report {
                 " dp\n" +
                 "Next alarm clock: " +
                 KueCard.alarmLine(context) +
+                "\n" +
+                Messages.report(context) +
                 "\n" +
                 pageMap() +
                 miscLine() +

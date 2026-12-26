@@ -1,7 +1,8 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import java.text.Normalizer
+import java.util.Locale
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1033,6 +1034,15 @@ object Paging {
 
 /** The apps in All apps, grouped under their first letter (anything not A to Z under "#"), in A to Z order. */
 object Alphabet {
+    /** Small letters with no accents, so RTE finds RTÉ. */
+    fun plain(s: String): String =
+        Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").trim().lowercase(Locale.ROOT)
+
+    private val MARKS = Regex("\\p{Mn}+")
+
+    /** Whether [name] has what was [typed] anywhere in it, accents or none. */
+    fun has(name: String, typed: String): Boolean = plain(typed) in plain(name)
+
     fun letterOf(label: String): String {
         val c = label.trim().firstOrNull()?.uppercaseChar() ?: return "#"
         // Letters with accents go under their plain letter (É under E).
@@ -1041,7 +1051,7 @@ object Alphabet {
     }
 
     fun <T> group(items: List<T>, label: (T) -> String): List<Pair<String, List<T>>> {
-        val sorted = items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { label(it) })
+        val sorted = items.sortedBy { plain(label(it)) }
         val groups = sorted.groupBy { letterOf(label(it)) }
         return groups.keys.sortedWith(compareBy<String> { it == "#" }.thenBy { it }).map { it to groups.getValue(it) }
     }
@@ -1051,9 +1061,9 @@ object Alphabet {
      * containing it), the name containing it, or the first letters of the words ("bbc w" style: "bw").
      */
     fun matches(label: String, typed: String): Boolean {
-        val t = typed.trim().lowercase()
+        val t = plain(typed)
         if (t.isEmpty()) return true
-        val l = label.lowercase()
+        val l = plain(label)
         if (l.contains(t)) return true
         val initials = l.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.joinToString("") { it.take(1) }
         return t.length >= 2 && !t.contains(' ') && initials.startsWith(t)
@@ -1061,19 +1071,19 @@ object Alphabet {
 
     /** Best matches first: names starting with what was typed, then words starting with it, then the rest. */
     fun <T> search(items: List<T>, typed: String, label: (T) -> String): List<T> {
-        val t = typed.trim().lowercase()
+        val t = plain(typed)
         return items
             .filter { matches(label(it), t) }
             .sortedWith(
                 compareBy<T> {
-                        val l = label(it).lowercase()
+                        val l = plain(label(it))
                         when {
                             l.startsWith(t) -> 0
                             l.split(' ').any { w -> w.startsWith(t) } -> 1
                             else -> 2
                         }
                     }
-                    .thenBy(String.CASE_INSENSITIVE_ORDER) { label(it) }
+                    .thenBy { plain(label(it)) }
             )
     }
 }

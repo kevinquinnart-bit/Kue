@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.app.ActivityOptions
@@ -138,6 +138,18 @@ class Dots : NotificationListenerService() {
 
         fun allowed(context: Context): Boolean =
             NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+        /**
+         * Looks at the notifications again. After an update Android can leave a listener it allows unconnected, and the
+         * phone then seems to have none: it is asked to connect it.
+         */
+        fun wake(context: Context) {
+            val here = instance
+            if (here != null) here.refresh()
+            else if (allowed(context))
+                runCatching { requestRebind(ComponentName(context, Dots::class.java)) }
+                    .onFailure { Report.note("notifications: " + it.message) }
+        }
 
         /** Opens what the notification points to (the chat, the email). */
         fun open(context: Context, note: Note) {

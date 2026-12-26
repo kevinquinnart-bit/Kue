@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -266,7 +266,7 @@ object AppsBox {
                 Apps.all.filter {
                     "a:" + it.key !in picked &&
                         it.key !in Phone.hidden &&
-                        it.label.contains(typed.trim(), ignoreCase = true)
+                        Alphabet.has(it.label, typed)
                 }
             for (e in apps.take(150)) androidx.compose.runtime.key(e.key) {
                 Tick(e.label, false, picture = { AppIcon(e.key, 32.dp) }) { set(picked + ("a:" + e.key)) }

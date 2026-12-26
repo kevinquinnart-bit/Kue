@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -227,6 +227,42 @@ object Texts {
         out
     }
         .onFailure { Report.note("texts: " + it.message) }
+        .getOrDefault(emptyList())
+
+    /** Unread texts of the last day, by who they are from; empty when KuePhone may not read texts. */
+    fun unread(context: Context): List<Messages.Waiting> = runCatching {
+        if (!on || !may(context)) return emptyList()
+        val since = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        val out = LinkedHashMap<String, ArrayList<Pair<String, Long>>>()
+        context.contentResolver
+            .query(
+                Telephony.Sms.Inbox.CONTENT_URI,
+                arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+                Telephony.Sms.READ + "=0 AND " + Telephony.Sms.DATE + ">?",
+                arrayOf(since.toString()),
+                Telephony.Sms.DATE + " ASC",
+            )
+            ?.use { c ->
+                while (c.moveToNext()) {
+                    val from = c.getString(0)?.takeIf { it.isNotBlank() } ?: continue
+                    val words = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
+                    out.getOrPut(from) { ArrayList() } += words to c.getLong(2)
+                }
+            }
+        out.map { (number, said) ->
+            val name = Spam.look(context, number)?.second ?: Dialler.shown(context, number)
+            Messages.Waiting(
+                "sms:$number",
+                Messages.TEXT,
+                name,
+                null,
+                said.takeLast(6).map { name to it.first },
+                said.last().second,
+                null,
+            )
+        }
+    }
+        .onFailure { Report.note("unread texts: " + it.message) }
         .getOrDefault(emptyList())
 
     fun said(context: Context, thread: Long): List<Said> {

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 import org.junit.Assert.assertEquals
@@ -154,6 +154,11 @@ class LayoutTest {
         assertTrue(Alphabet.matches("BBC Weather", "weath"))
         assertTrue(Alphabet.matches("Google Maps", "gm"))
         assertFalse(Alphabet.matches("Google Maps", "x"))
+        // Accents or none, typed or in the name.
+        val rte = listOf("RTÉ Player", "RTE News", "Portal")
+        assertEquals(listOf("RTE News", "RTÉ Player"), Alphabet.search(rte, "rte") { it })
+        assertEquals(listOf("RTE News", "RTÉ Player"), Alphabet.search(rte, "rté") { it })
+        assertTrue(Alphabet.has("Siobhán", "siobhan"))
         assertEquals(listOf("Maps", "Google Maps"), Alphabet.search(listOf("Google Maps", "Maps"), "ma") { it })
     }
 

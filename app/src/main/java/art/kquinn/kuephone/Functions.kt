@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -391,6 +391,8 @@ object Functions {
     fun waiting(key: String): Int {
         if (!Phone.dots || key !in KEYS) return 0
         if (key == Voice.READ) return Messages.waiting.size
+        // What Voice will offer to read out when it is tapped.
+        if (key == Voice.KEY) return Messages.unheard().size
         return tells(key).sumOf { Dots.countOf(it) }
     }
 

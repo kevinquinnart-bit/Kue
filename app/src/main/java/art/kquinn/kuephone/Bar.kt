@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -605,10 +605,10 @@ object Bar {
         val look = typed.trim()
         val folders =
             (Store.layout.home + Store.layout.dock).filterIsInstance<FolderItem>().filter { it.apps.isNotEmpty() }
-        for (f in folders.filter { it.name.contains(look, ignoreCase = true) }) androidx.compose.runtime.key(f.id) {
+        for (f in folders.filter { Alphabet.has(it.name, look) }) androidx.compose.runtime.key(f.id) {
             Tick(f.name, FOLDER + f.id in bar, picture = { FolderIcon(f, 32.dp) }) { onTap(FOLDER + f.id) }
         }
-        val apps = Apps.all.filter { it.key !in Phone.hidden && it.label.contains(look, ignoreCase = true) }
+        val apps = Apps.all.filter { it.key !in Phone.hidden && Alphabet.has(it.label, look) }
         for (e in apps.take(LIST)) androidx.compose.runtime.key(e.key) {
             Tick(e.label, APP + e.key in bar, picture = { AppIcon(e.key, 32.dp) }) { onTap(APP + e.key) }
         }

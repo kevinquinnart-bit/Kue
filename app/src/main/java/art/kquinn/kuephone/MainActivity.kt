@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -542,6 +542,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         runCatching { Widgets.host.startListening() }.onFailure { Report.note("widgets couldn't start: " + it.message) }
         if (Dots.allowed(this)) Media.start(this)
+        if (!Dots.connected) Dots.wake(this)
     }
 
     override fun onResume() {

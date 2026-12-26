@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -997,7 +997,7 @@ object Dial {
             KueSettings.GroupLabel("Everyone else", K.look, Modifier.padding(top = 8.dp))
             Find(typed, "Find someone") { typed = it }
             val rest = all.filter {
-                it.id !in picked && (typed.isBlank() || it.name.contains(typed.trim(), ignoreCase = true))
+                it.id !in picked && (typed.isBlank() || Alphabet.has(it.name, typed))
             }
             if (rest.isEmpty())
                 Words(if (typed.isBlank()) "Everyone with a number is ticked." else "Nobody called that.", 13, K.Soft)

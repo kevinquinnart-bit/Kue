@@ -1,8 +1,7 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import androidx.compose.runtime.Composable
-import java.util.Locale
 
 /**
  * The order the list of folders is shown in when an app is put in one. Only the list is sorted; the folders stay where
@@ -15,7 +14,7 @@ object FolderSort {
      * [folders] in the order [way] (its place in [WAYS]); [uses] is how often an app has been opened. Ties go A to Z.
      */
     fun sorted(folders: List<FolderItem>, way: Int, uses: (String) -> Int): List<FolderItem> {
-        val byName = folders.sortedBy { it.name.trim().lowercase(Locale.ROOT) }
+        val byName = folders.sortedBy { Alphabet.plain(it.name) }
         return when (way) {
             1 -> byName.map { f -> f to f.apps.sumOf(uses) }.sortedByDescending { it.second }.map { it.first }
             2 -> byName.sortedByDescending { it.apps.size }
@@ -41,7 +40,7 @@ object FolderOrder {
 
     /** [keys] in order [way], by [label] and by how often each has been opened ([uses]); never opened ones go A to Z. */
     fun sorted(keys: List<String>, way: Int, label: (String) -> String, uses: (String) -> Int): List<String> {
-        val byName = compareBy(String.CASE_INSENSITIVE_ORDER, label)
+        val byName = compareBy<String> { Alphabet.plain(label(it)) }
         return when (way) {
             A_TO_Z -> keys.sortedWith(byName)
             MOST_USED -> keys.sortedWith(compareByDescending(uses).then(byName))

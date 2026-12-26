@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -188,7 +188,7 @@ object People {
             (l.panelWidgets.filterValues { it == Panels.DIAL }.keys.flatMap { l.dialFor(it) } + l.dialFor(0)).distinct()
         val found =
             people
-                .filter { typed.isBlank() || it.name.contains(typed.trim(), ignoreCase = true) }
+                .filter { typed.isBlank() || Alphabet.has(it.name, typed) }
                 .sortedBy { p -> dial.indexOf(p.id).let { if (it < 0) Int.MAX_VALUE else it } }
         for (p in found.take(40)) pick(p.id)?.let { go ->
             Tick(p.name, on(p.id), Modifier.fillMaxWidth()) {
@@ -239,7 +239,7 @@ object People {
                     .distinct()
             val found =
                 people
-                    .filter { typed.isBlank() || it.name.contains(typed.trim(), ignoreCase = true) }
+                    .filter { typed.isBlank() || Alphabet.has(it.name, typed) }
                     .sortedBy { p -> dial.indexOf(p.id).let { if (it < 0) Int.MAX_VALUE else it } }
             if (found.isEmpty()) Words("Nobody called that.", 13, K.Soft)
             for (p in found.take(MOST)) androidx.compose.runtime.key(p.id) {

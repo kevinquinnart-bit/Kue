@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.clickable
@@ -123,7 +123,7 @@ object DockSheets {
                 Apps.all.filter {
                     AppItem(it.key).id !in inDock &&
                         it.key !in Phone.hidden &&
-                        it.label.contains(typed.trim(), ignoreCase = true)
+                        Alphabet.has(it.label, typed)
                 }
             for (e in apps.take(150)) key(e.key) {
                 Row(

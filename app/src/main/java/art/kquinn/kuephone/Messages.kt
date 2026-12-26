@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.app.Notification
@@ -45,6 +45,44 @@ object Messages {
     var waiting by mutableStateOf<List<Waiting>>(emptyList())
         internal set
 
+    /** Unread texts of the last day with no notification, where KuePhone may read texts; looked up as Voice begins. */
+    var texts by mutableStateOf<List<Waiting>>(emptyList())
+        internal set
+
+    /** What of each conversation Voice has read out, or offered and been told no. */
+    private var heard by mutableStateOf<Map<String, List<Pair<String, String>>>>(emptyMap())
+
+    /** All there is to read out. A text with a notification is there once. */
+    val all: List<Waiting>
+        get() = (waiting + texts.filter { t -> waiting.none { it.from == t.from } }).sortedBy { it.time }
+
+    /** What Voice has not offered yet, each with only what is new in it. */
+    fun unheard(): List<Waiting> =
+        all.mapNotNull { w ->
+            added(heard[w.key], w.lines).takeIf { it.isNotEmpty() }?.let { w.copy(lines = it) }
+        }
+
+    fun wasHeard(list: List<Waiting>) {
+        val now = all.associate { it.key to it.lines }
+        heard = heard.filterKeys { it in now } + list.mapNotNull { w -> now[w.key]?.let { w.key to it } }
+    }
+
+    /** What became of each messaging app's notifications at the last look, for the problem report. */
+    private var took = ""
+
+    fun report(context: Context): String =
+        "Messages: " +
+            (if (!Dots.allowed(context)) "no notification access" else if (Dots.connected) "listening" else "not connected") +
+            ", " +
+            waiting.size +
+            " waiting, " +
+            unheard().size +
+            " not read out" +
+            took.ifEmpty { "; none from messaging apps" }
+
+    /** In place of an app for a text found in the phone's own store of them. */
+    const val TEXT = "sms"
+
     private val APPS =
         setOf(
             "com.whatsapp",
@@ -58,35 +96,69 @@ object Messages {
             "com.android.mms",
         )
 
+    private fun sms(context: Context): String? =
+        runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
+
+    private fun summary(sbn: StatusBarNotification): Boolean =
+        sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
+
+    /** One locked in KuePhone isn't read out to whoever is there. */
+    private fun locked(pkg: String): Boolean = Phone.locked.any { Apps.byKey[it]?.pkg == pkg }
+
+    /**
+     * From an app that has only its one notification for them all ("2 messages from 2 chats"): each line of it, a name
+     * and what they said. It can't be answered from there.
+     */
+    fun inAll(sbn: StatusBarNotification): List<Waiting> {
+        if (sbn.isOngoing || locked(sbn.packageName)) return emptyList()
+        val x = sbn.notification.extras ?: return emptyList()
+        val lines =
+            x.getCharSequenceArray(Notification.EXTRA_TEXT_LINES).orEmpty().mapNotNull { l ->
+                val s = l.toString()
+                val at = s.indexOf(": ")
+                if (at < 1 || at + 2 >= s.length) null else s.take(at).trim() to s.drop(at + 2).trim()
+            }
+        return lines
+            .groupBy { it.first }
+            .map { (from, said) ->
+                Waiting(sbn.key + "|" + from, sbn.packageName, from, null, said.takeLast(6), sbn.postTime, null)
+            }
+    }
+
     /** The waiting messages in one notification, or null when it isn't one of messages. */
     fun of(context: Context, sbn: StatusBarNotification): Waiting? {
         val n = sbn.notification
-        if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
-        val sms = runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
+        if (sbn.isOngoing || summary(sbn)) return null
+        val sms = sms(context)
         val style = runCatching {
             NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
         }
             .getOrNull()
         if (n.category == Notification.CATEGORY_MISSED_CALL || n.category == Notification.CATEGORY_CALL) return null
         if (sbn.packageName !in APPS && sbn.packageName != sms) return null
-        // One locked in KuePhone isn't read out to whoever is there.
-        if (Phone.locked.any { Apps.byKey[it]?.pkg == sbn.packageName }) return null
+        if (locked(sbn.packageName)) return null
         val title = n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val own = style?.user?.name?.toString()
+        // Some give nobody's name with anything said: then all of it is from who the notification is from.
+        val named = style?.messages.orEmpty().any { m -> m.person?.name.let { it != null && it.toString() != own } }
+        // The last word is the person's own: it has been answered.
+        if (named && style?.messages?.last()?.person?.name.let { it == null || it.toString() == own }) return null
         val group = style?.takeIf { it.isGroupConversation }?.conversationTitle?.toString()
         val lines =
             style
                 ?.messages
                 .orEmpty()
+                .filter { named }
                 .mapNotNull { m ->
                     // The person's own answers are in there too, from nobody.
                     val by = m.person?.name?.toString() ?: return@mapNotNull null
-                    if (by == style?.user?.name?.toString()) return@mapNotNull null
+                    if (by == own) return@mapNotNull null
                     by to
                         (m.text?.toString()?.takeIf { it.isNotBlank() }
                             ?: if (m.dataMimeType?.startsWith("image") == true) "A picture" else return@mapNotNull null)
                 }
                 .ifEmpty {
-                    if (style != null) return null
+                    if (named) return null
                     val text =
                         (n.extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)
                                 ?: n.extras?.getCharSequence(Notification.EXTRA_TEXT))
@@ -115,8 +187,23 @@ object Messages {
     private val told = HashMap<String, List<Pair<String, String>>>()
 
     fun look(context: Context, list: List<StatusBarNotification>) {
-        waiting = list.mapNotNull { runCatching { of(context, it) }.getOrNull() }.sortedBy { it.time }
+        val each = list.associateWith { runCatching { of(context, it) }.getOrNull() }
+        val sms = sms(context)
+        val ours = list.filter { it.packageName in APPS || it.packageName == sms }
+        val alone = ours.filter { s -> summary(s) && ours.none { it.packageName == s.packageName && !summary(it) } }
+        waiting = (each.values.filterNotNull() + alone.flatMap { inAll(it) }).sortedBy { it.time }
         told.keys.retainAll(waiting.map { it.key }.toSet())
+        took =
+            ours
+                .groupBy { it.packageName }
+                .map { (pkg, l) ->
+                    "; $pkg " +
+                        l.size +
+                        ", taken " +
+                        waiting.count { it.pkg == pkg } +
+                        (if (locked(pkg)) ", locked in KuePhone" else "")
+                }
+                .joinToString("")
     }
 
     /** What was there before KuePhone looked isn't new. */

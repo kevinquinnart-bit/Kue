@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 import java.text.Normalizer
@@ -48,12 +48,14 @@ object VoiceWords {
     private val GIVE = Regex("^give (.+?) (?:a |the )?(?:call|ring|bell|phone|phone call)$")
     private val TEXT =
         Regex(
-            "^(?:(?:send |write )(?:a |an )?(?:text|message|text message|whatsapp|whatsapp message)(?: message)?(?: to| for)?|write to|text|message|whatsapp)(?: |$)(.*)$"
+            "^(?:(?:send |write |do |leave )(?:a |an )?(?:text|message|text message|whatsapp|whatsapp message)(?: message)?(?: to| for)?|write to|(?:texts?|messages?|messaged|messaging|massage|whatsapp)(?: to| for)?)(?: |$)(.*)$"
         )
+    /** "Send John a message", as it is as often said. */
+    private val SEND = Regex("^(?:send|write|leave) (.+?) (?:a |an )(?:text|message|text message|whatsapp|whatsapp message)$")
     private val TELL = Regex("^(?:tell|let) (.+?) (?:that|know that|know|to say) (.+)$")
     private val READ =
         Regex(
-            "^(?:(?:read|play|hear|check|open)(?: me| out)*(?: my| the| any)*(?: new| last| latest)* ?(?:messages?|texts?|whatsapps?)?(?: out| to me| aloud)*|(?:do i have |have i got |have i |are there |is there )?(?:any|my|new)(?: new)? (?:messages?|texts?))$"
+            "^(?:messages|texts|(?:read|play|hear|check|open)(?: me| out)*(?: my| the| any)*(?: new| last| latest)* ?(?:messages?|texts?|whatsapps?|it|them|that)?(?: out| to me| aloud)*|(?:do i have |have i got |have i |are there |is there )?(?:any|my|new)(?: new)? (?:messages?|texts?))$"
         )
     private val STOP =
         setOf(
@@ -102,6 +104,25 @@ object VoiceWords {
             " (?:on|by|with|using|over|through|via|in) (?:the )?(whatsapp|whats app|phone|telephone|text|text message)$"
         )
 
+    /**
+     * What was asked for, of all the ways it may have been [heard]: the likeliest, unless that is only a name and
+     * another way of hearing it says what to do.
+     */
+    fun best(heard: List<String>): Ask {
+        val all = heard.map { parse(it) }
+        val first = all.firstOrNull() ?: return Ask.Nothing
+        if (first !is Ask.Call || first.clear) return first
+        return all.firstOrNull { it is Ask.Text || it is Ask.Read || it is Ask.Call && it.clear && it.name.isNotEmpty() }
+            ?: first
+    }
+
+    /** Only a no, and nobody's name. */
+    fun no(heard: String): Boolean = plain(heard) in setOf("no", "nope", "nah", "no no", "not now", "no im fine")
+
+    /** The words of a message are to be said again. */
+    fun again(heard: String): Boolean =
+        plain(heard).split(' ').any { it in setOf("change", "again", "wrong", "different", "edit", "redo", "repeat") }
+
     /** What was asked for; a name by itself is someone to ring (not [Ask.Call.clear]). */
     fun parse(heard: String): Ask {
         var s =
@@ -135,6 +156,9 @@ object VoiceWords {
         GIVE.matchEntire(s)?.let {
             return Ask.Call(it.groupValues[1], by)
         }
+        SEND.matchEntire(s)?.let {
+            return Ask.Text(it.groupValues[1], if ("whatsapp" in it.value) WHATSAPP else by)
+        }
         TEXT.matchEntire(s)?.let { m ->
             val rest = m.groupValues[1].trim()
             // "text Mary saying I'll be late"
@@ -158,6 +182,15 @@ object VoiceWords {
             return tidy(words.drop(i).joinToString(" "))
         return tidy(plainEnd)
     }
+
+    /** "John", "John and Mary", "John, Mary and 2 others". */
+    fun list(names: List<String>): String =
+        when {
+            names.size < 2 -> names.firstOrNull().orEmpty()
+            names.size == 2 -> names[0] + " and " + names[1]
+            names.size == 3 -> names[0] + ", " + names[1] + " and " + names[2]
+            else -> names[0] + ", " + names[1] + " and " + (names.size - 2) + " others"
+        }
 
     fun tidy(s: String): String = s.trim().replaceFirstChar { it.uppercase(Locale.UK) }
 
