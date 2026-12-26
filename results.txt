@@ -1,3 +1,3 @@
-<testsuite name="art.kquinn.kuesounds.LibraryScreensTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:32:19.885Z" hostname="runnervmee2he" time="38.662"
-<testsuite name="art.kquinn.kuesounds.PodcastScreensTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:33:05.293Z" hostname="runnervmee2he" time="22.256"
-<testsuite name="art.kquinn.kuesounds.ScreensTest" tests="145" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:33:30.962Z" hostname="runnervmee2he" time="102.639"
+<testsuite name="art.kquinn.kuesounds.LibraryScreensTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-26T08:51:22.602Z" hostname="runnervmee2he" time="39.168"
+<testsuite name="art.kquinn.kuesounds.PodcastScreensTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-26T08:52:09.039Z" hostname="runnervmee2he" time="23.611"
+<testsuite name="art.kquinn.kuesounds.ScreensTest" tests="145" skipped="0" failures="0" errors="0" timestamp="2026-12-26T08:52:36.477Z" hostname="runnervmee2he" time="106.442"

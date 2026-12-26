@@ -25,8 +25,8 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest
-> Task :app:mergeDebugAssets
 > Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugAssets
 > Task :app:processDebugResources
 
 > Task :app:mergeDebugUnitTestManifest
@@ -34,10 +34,10 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 	Element package#com.amazon.kindle at AndroidManifest.xml:62:9-53 duplicated with element declared at AndroidManifest.xml:55:9-53
 /home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:63:9-59 Warning:
 	Element package#com.audible.application at AndroidManifest.xml:63:9-59 duplicated with element declared at AndroidManifest.xml:54:9-59
-/home/runner/work/Kue/Kue/app/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest2868301765712011068.xml:75:9-53 Warning:
-	Element package#com.amazon.kindle at tempFile2ProcessTestManifest2868301765712011068.xml:75:9-53 duplicated with element declared at tempFile2ProcessTestManifest2868301765712011068.xml:68:9-53
-/home/runner/work/Kue/Kue/app/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest2868301765712011068.xml:76:9-59 Warning:
-	Element package#com.audible.application at tempFile2ProcessTestManifest2868301765712011068.xml:76:9-59 duplicated with element declared at tempFile2ProcessTestManifest2868301765712011068.xml:67:9-59
+/home/runner/work/Kue/Kue/app/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest9022690537865022147.xml:75:9-53 Warning:
+	Element package#com.amazon.kindle at tempFile2ProcessTestManifest9022690537865022147.xml:75:9-53 duplicated with element declared at tempFile2ProcessTestManifest9022690537865022147.xml:68:9-53
+/home/runner/work/Kue/Kue/app/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest9022690537865022147.xml:76:9-59 Warning:
+	Element package#com.audible.application at tempFile2ProcessTestManifest9022690537865022147.xml:76:9-59 duplicated with element declared at tempFile2ProcessTestManifest9022690537865022147.xml:67:9-59
 
 > Task :app:packageDebugUnitTestForUnitTest
 > Task :app:processDebugUnitTestManifest
@@ -45,8 +45,8 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:compileDebugKotlin
 > Task :app:compileDebugJavaWithJavac
 > Task :app:processDebugJavaRes
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 
 > Task :app:compileDebugUnitTestKotlin
 w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuesounds/Pictures.kt:51:29 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
@@ -57,10 +57,10 @@ w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuesounds/Scree
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798255790932.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798274920018.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/Kue/Kue/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 2m 19s
+BUILD SUCCESSFUL in 2m 33s
 31 actionable tasks: 31 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html

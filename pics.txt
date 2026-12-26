@@ -743,8 +743,8 @@ ScreensTest > podcastVeryLongNameShortPhone PASSED
 ScreensTest > spotifyImport STARTED
 
 ScreensTest > spotifyImport PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798255927658.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798275069477.json
 
-BUILD SUCCESSFUL in 3m 16s
+BUILD SUCCESSFUL in 3m 24s
 31 actionable tasks: 1 executed, 30 up-to-date
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
