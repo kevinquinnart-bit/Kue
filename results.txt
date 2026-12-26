@@ -1,2 +1,0 @@
-<testsuite name="art.kquinn.kuesounds.PodcastScreensTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:15:35.279Z" hostname="ip-10-0-143-156" time="22.976"
-<testsuite name="art.kquinn.kuesounds.ScreensTest" tests="61" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:16:00.678Z" hostname="ip-10-0-143-156" time="41.465"
