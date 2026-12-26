@@ -1,0 +1,56 @@
+== watching, plain
+start roots=1 view=null window=true mode=Touch on=Settings@1554,32
+down → roots=1 view=null window=true mode=Touch on=Settings@1554,32
+down → roots=1 view=null window=true mode=Touch on=Settings@1554,32
+left → roots=1 view=null window=true mode=Touch on=Search@1374,35
+left → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+ok → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+down → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+right → roots=1 view=null window=true mode=Touch on=Search@1377,35
+left → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+down → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+down → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+moveFocus(Down)=false → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+moveFocus(Down)=false → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+== live tv, plain
+start roots=1 view=null window=true mode=Touch on=Live TV@424,35
+down → roots=1 view=null window=true mode=Touch on=Live TV@424,35
+down → roots=1 view=null window=true mode=Touch on=Live TV@424,35
+left → roots=1 view=null window=true mode=Touch on=Home@260,35
+left → roots=1 view=null window=true mode=Touch on=Home@260,35
+ok → roots=1 view=null window=true mode=Touch on=nothing
+down → roots=1 view=null window=true mode=Touch on=nothing
+right → roots=1 view=null window=true mode=Touch on=nothing
+left → roots=1 view=null window=true mode=Touch on=nothing
+down → roots=1 view=null window=true mode=Touch on=nothing
+down → roots=1 view=null window=true mode=Touch on=nothing
+moveFocus(Down)=false → roots=1 view=null window=true mode=Touch on=nothing
+moveFocus(Down)=false → roots=1 view=null window=true mode=Touch on=nothing
+== first page, wrapped
+start roots=1 view=null window=true mode=Touch on=Settings@1554,32
+down → roots=1 view=null window=true mode=Touch on=Settings@1554,32
+down → roots=1 view=null window=true mode=Touch on=Settings@1554,32
+left → roots=1 view=null window=true mode=Touch on=Search@1374,35
+left → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+ok → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+down → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+right → roots=1 view=null window=true mode=Touch on=Search@1377,35
+left → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+down → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+down → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+moveFocus(Down)=false → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+moveFocus(Down)=false → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+== first page, plain
+start roots=1 view=null window=true mode=Touch on=Settings@1554,32
+down → roots=1 view=null window=true mode=Touch on=Settings@1554,32
+down → roots=1 view=null window=true mode=Touch on=Settings@1554,32
+left → roots=1 view=null window=true mode=Touch on=Search@1374,35
+left → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+ok → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+down → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+right → roots=1 view=null window=true mode=Touch on=Search@1377,35
+left → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+down → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+down → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+moveFocus(Down)=false → roots=1 view=null window=true mode=Touch on=TV apps@1165,35
+moveFocus(Down)=false → roots=1 view=null window=true mode=Touch on=TV apps@1165,35

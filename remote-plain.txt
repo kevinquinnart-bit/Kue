@@ -1,0 +1,56 @@
+== watching, plain
+start roots=1 view=null window=true mode=Keyboard on=Settings@913,32
+down → roots=1 view=null window=true mode=Keyboard on=Make missing subtitles/English · made on this device@670,324
+down → roots=1 view=null window=true mode=Keyboard on=Normal/Subtitle size@76,551
+left → roots=1 view=null window=true mode=Keyboard on=Normal/Subtitle size@76,551
+left → roots=1 view=null window=true mode=Keyboard on=Normal/Subtitle size@76,551
+ok → roots=1 view=null window=true mode=Keyboard on=Large/Subtitle size@76,551
+down → roots=1 view=null window=true mode=Keyboard on=Dark band/Subtitle background@76,767
+right → roots=1 view=null window=true mode=Keyboard on=Subtitle position/At the bottom@968,767
+left → roots=1 view=null window=true mode=Keyboard on=Dark band/Subtitle background@76,767
+down → roots=1 view=null window=true mode=Keyboard on=Home/When KueTV opens@76,848
+down → roots=1 view=null window=true mode=Keyboard on=Provider@108,981
+moveFocus(Down)=true → roots=1 view=null window=true mode=Keyboard on=Small TV while browsing@76,848
+moveFocus(Down)=true → roots=1 view=null window=true mode=Keyboard on=Surround sound@76,848
+== live tv, plain
+start roots=1 view=null window=true mode=Keyboard on=Live TV@227,37
+down → roots=1 view=null window=true mode=Keyboard on=BBC One@572,184
+down → roots=1 view=null window=true mode=Keyboard on=BBC One@572,184
+left → roots=1 view=null window=true mode=Keyboard on=All@64,313
+left → roots=1 view=null window=true mode=Keyboard on=All@64,313
+ok → roots=1 view=null window=true mode=Keyboard on=All@64,313
+down → roots=1 view=null window=true mode=Keyboard on=Favourites@64,404
+right → roots=1 view=null window=true mode=Keyboard on=Favourites@64,404
+left → roots=1 view=null window=true mode=Keyboard on=Favourites@64,404
+down → roots=1 view=null window=true mode=Keyboard on=Recently watched@64,495
+down → roots=1 view=null window=true mode=Keyboard on=Entertainment  ▸@64,586
+moveFocus(Down)=false → roots=1 view=null window=true mode=Keyboard on=Entertainment  ▸@64,586
+moveFocus(Down)=false → roots=1 view=null window=true mode=Keyboard on=Entertainment  ▸@64,586
+== first page, wrapped
+start roots=1 view=null window=true mode=Keyboard on=Settings@913,32
+down → roots=1 view=null window=true mode=Keyboard on=Search all settings@48,196
+down → roots=1 view=null window=true mode=Keyboard on=Channels and guide/Favourites · Categories@507,321
+left → roots=1 view=null window=true mode=Keyboard on=Watching/Subtitles on@51,321
+left → roots=1 view=null window=true mode=Keyboard on=Watching/Subtitles on@51,321
+ok → roots=1 view=null window=true mode=Keyboard on=Subtitles@76,324
+down → roots=1 view=null window=true mode=Keyboard on=Normal/Subtitle size@76,551
+right → roots=1 view=null window=true mode=Keyboard on=White/Subtitle colour@968,551
+left → roots=1 view=null window=true mode=Keyboard on=Normal/Subtitle size@76,551
+down → roots=1 view=null window=true mode=Keyboard on=Dark band/Subtitle background@76,767
+down → roots=1 view=null window=true mode=Keyboard on=Home/When KueTV opens@76,848
+moveFocus(Down)=true → roots=1 view=null window=true mode=Keyboard on=Provider@108,981
+moveFocus(Down)=true → roots=1 view=null window=true mode=Keyboard on=Small TV while browsing@76,848
+== first page, plain
+start roots=1 view=null window=true mode=Keyboard on=Settings@913,32
+down → roots=1 view=null window=true mode=Keyboard on=Search all settings@48,196
+down → roots=1 view=null window=true mode=Keyboard on=Channels and guide/Favourites · Categories@507,321
+left → roots=1 view=null window=true mode=Keyboard on=Watching/Subtitles on@51,321
+left → roots=1 view=null window=true mode=Keyboard on=Watching/Subtitles on@51,321
+ok → roots=1 view=null window=true mode=Keyboard on=Subtitles@76,324
+down → roots=1 view=null window=true mode=Keyboard on=Normal/Subtitle size@76,551
+right → roots=1 view=null window=true mode=Keyboard on=White/Subtitle colour@968,551
+left → roots=1 view=null window=true mode=Keyboard on=Normal/Subtitle size@76,551
+down → roots=1 view=null window=true mode=Keyboard on=Dark band/Subtitle background@76,767
+down → roots=1 view=null window=true mode=Keyboard on=Home/When KueTV opens@76,848
+moveFocus(Down)=true → roots=1 view=null window=true mode=Keyboard on=Provider@108,981
+moveFocus(Down)=true → roots=1 view=null window=true mode=Keyboard on=Small TV while browsing@76,848
