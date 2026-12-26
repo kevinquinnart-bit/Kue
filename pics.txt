@@ -46,12 +46,7 @@ PodcastScreensTest > playlists PASSED
 
 PodcastScreensTest > tickAndMark STARTED
 
-PodcastScreensTest > tickAndMark FAILED
-    java.lang.AssertionError
-        at org.junit.Assert.fail(Assert.java:87)
-        at org.junit.Assert.assertTrue(Assert.java:42)
-        at org.junit.Assert.assertTrue(Assert.java:53)
-        at art.kquinn.kuesounds.PodcastScreensTest.tickAndMark(PodcastScreensTest.kt:194)
+PodcastScreensTest > tickAndMark PASSED
 
 PodcastScreensTest > theQueueKeepsItsOwnOrder STARTED
 
@@ -99,18 +94,253 @@ PodcastScreensTest > showsSmall PASSED
 
 PodcastScreensTest > newOnesQueueOldOnesWait STARTED
 
-PodcastScreensTest > newOnesQueueOldOnesWait FAILED
-    java.lang.AssertionError: expected:<[1797476470703, 1797476530703, 1797476590703, 1797476650703, 1797476710703, 1797476770703, 1797476830703, 1797476890703, 1797476950703, 1797477010703, 1797477070703, 1797649270703, 1797649330703, 1797649390703, 1797649450703, 1797649510703, 1797649570703, 1797649630703, 1797649690703, 1797649750703, 1797649810703, 1797649870703, 1797822070703, 1797822130703, 1797822190703, 1797822250703, 1797822310703, 1797822370703, 1797822430703, 1797822490703, 1797822550703, 1797822610703, 1797822670703, 1797994870703, 1797994930703, 1797994990703, 1797995050703, 1797995110703, 1797995170703, 1797995230703, 1797995290703, 1797995350703, 1797995410703, 1797995470703, 1798167670703, 1798167730703, 1798167790703, 1798167850703, 1798167910703, 1798167970703, 1798168030703, 1798168090703, 1798168150703, 1798168210703]> but was:<[1797822610703, 1797476470703, 1797476530703, 1797476590703, 1797476650703, 1797476710703, 1797476770703, 1797476830703, 1797476890703, 1797476950703, 1797477010703, 1797477070703, 1797649270703, 1797649330703, 1797649390703, 1797649450703, 1797649510703, 1797649570703, 1797649630703, 1797649690703, 1797649750703, 1797649810703, 1797649870703, 1797822070703, 1797822130703, 1797822190703, 1797822250703, 1797822310703, 1797822370703, 1797822430703, 1797822490703, 1797822550703, 1797822670703, 1797994870703, 1797994930703, 1797994990703, 1797995050703, 1797995110703, 1797995170703, 1797995230703, 1797995290703, 1797995350703, 1797995410703, 1797995470703, 1798167670703, 1798167730703, 1798167790703, 1798167850703, 1798167910703, 1798167970703, 1798168030703, 1798168090703, 1798168150703, 1798168210703]>
-        at org.junit.Assert.fail(Assert.java:89)
-        at org.junit.Assert.failNotEquals(Assert.java:835)
-        at org.junit.Assert.assertEquals(Assert.java:120)
-        at org.junit.Assert.assertEquals(Assert.java:146)
-        at art.kquinn.kuesounds.PodcastScreensTest.newOnesQueueOldOnesWait(PodcastScreensTest.kt:104)
+PodcastScreensTest > newOnesQueueOldOnesWait PASSED
 
-15 tests completed, 2 failed
-There were failing tests. See the report at: file:///home/runner/work/Kue/Kue/app/build/reports/tests/testDebugUnitTest/index.html
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798254640211.json
+ScreensTest > markedSlowScroll STARTED
 
-BUILD SUCCESSFUL in 38s
+ScreensTest > markedSlowScroll PASSED
+
+ScreensTest > markedDelete STARTED
+
+ScreensTest > markedDelete PASSED
+
+ScreensTest > markedSmartSongs STARTED
+
+ScreensTest > markedSmartSongs PASSED
+
+ScreensTest > podcastsHead STARTED
+
+ScreensTest > podcastsHead PASSED
+
+ScreensTest > episode STARTED
+
+ScreensTest > episode PASSED
+
+ScreensTest > tapClip STARTED
+
+ScreensTest > tapClip PASSED
+
+ScreensTest > tapRate STARTED
+
+ScreensTest > tapRate PASSED
+
+ScreensTest > markedReadyMade STARTED
+
+ScreensTest > markedReadyMade PASSED
+
+ScreensTest > markedPlayer STARTED
+
+ScreensTest > markedPlayer PASSED
+
+ScreensTest > podcastShortPhoneMovesOn STARTED
+
+ScreensTest > podcastShortPhoneMovesOn PASSED
+
+ScreensTest > markedRecent STARTED
+
+ScreensTest > markedRecent PASSED
+
+ScreensTest > markedPodcastPlaylists STARTED
+
+ScreensTest > markedPodcastPlaylists PASSED
+
+ScreensTest > smartEpisodes STARTED
+
+ScreensTest > smartEpisodes PASSED
+
+ScreensTest > markedPlaylistsEmpty STARTED
+
+ScreensTest > markedPlaylistsEmpty PASSED
+
+ScreensTest > markedPlaylistsMixed STARTED
+
+ScreensTest > markedPlaylistsMixed PASSED
+
+ScreensTest > markedPlaylistPage STARTED
+
+ScreensTest > markedPlaylistPage PASSED
+
+ScreensTest > markedSmartEpisodes STARTED
+
+ScreensTest > markedSmartEpisodes PASSED
+
+ScreensTest > tapQuieter STARTED
+
+ScreensTest > tapQuieter PASSED
+
+ScreensTest > pullRecentByName STARTED
+
+ScreensTest > pullRecentByName PASSED
+
+ScreensTest > markedSoundtrack STARTED
+
+ScreensTest > markedSoundtrack PASSED
+
+ScreensTest > markedRemix STARTED
+
+ScreensTest > markedRemix PASSED
+
+ScreensTest > markedSound STARTED
+
+ScreensTest > markedSound PASSED
+
+ScreensTest > markedSwipe STARTED
+
+ScreensTest > markedSwipe PASSED
+
+ScreensTest > markedAlbumMenu STARTED
+
+ScreensTest > markedAlbumMenu PASSED
+
+ScreensTest > markedAlbumPage STARTED
+
+ScreensTest > markedAlbumPage PASSED
+
+ScreensTest > markedFixTiming STARTED
+
+ScreensTest > markedFixTiming PASSED
+
+ScreensTest > markedEpisode STARTED
+
+ScreensTest > markedEpisode PASSED
+
+ScreensTest > home STARTED
+
+ScreensTest > home PASSED
+
+ScreensTest > markedOneSong STARTED
+
+ScreensTest > markedOneSong PASSED
+
+ScreensTest > markedEq STARTED
+
+ScreensTest > markedEq PASSED
+
+ScreensTest > markedDeleteFromDevice STARTED
+
+ScreensTest > markedDeleteFromDevice PASSED
+
+ScreensTest > podcasts STARTED
+
+ScreensTest > podcasts PASSED
+
+ScreensTest > tapPlayerMenu STARTED
+
+ScreensTest > tapPlayerMenu PASSED
+
+ScreensTest > findPodcast STARTED
+
+ScreensTest > findPodcast PASSED
+
+ScreensTest > podcastPlayingShortPhone STARTED
+
+ScreensTest > podcastPlayingShortPhone PASSED
+
+ScreensTest > markedKaraoke STARTED
+
+ScreensTest > markedKaraoke PASSED
+
+ScreensTest > markedOneSongMenu STARTED
+
+ScreensTest > markedOneSongMenu PASSED
+
+ScreensTest > markedSettingsInMore STARTED
+
+ScreensTest > markedSettingsInMore PASSED
+
+ScreensTest > markedTurnedOver STARTED
+
+ScreensTest > markedTurnedOver PASSED
+
+ScreensTest > markedArtistPage STARTED
+
+ScreensTest > markedArtistPage PASSED
+
+ScreensTest > pullEpisodeByName STARTED
+
+ScreensTest > pullEpisodeByName PASSED
+
+ScreensTest > tapSleepMenu STARTED
+
+ScreensTest > tapSleepMenu PASSED
+
+ScreensTest > tapChapters STARTED
+
+ScreensTest > tapChapters PASSED
+
+ScreensTest > markedBook STARTED
+
+ScreensTest > markedBook PASSED
+
+ScreensTest > markedInfo STARTED
+
+ScreensTest > markedInfo PASSED
+
+ScreensTest > tapSearch STARTED
+
+ScreensTest > tapSearch PASSED
+
+ScreensTest > tapSongInfo STARTED
+
+ScreensTest > tapSongInfo PASSED
+
+ScreensTest > tapSongMenu STARTED
+
+ScreensTest > tapSongMenu PASSED
+
+ScreensTest > tapUpNext STARTED
+
+ScreensTest > tapUpNext PASSED
+
+ScreensTest > markedSingleCover STARTED
+
+ScreensTest > markedSingleCover PASSED
+
+ScreensTest > podcastPlaying STARTED
+
+ScreensTest > podcastPlaying PASSED
+
+ScreensTest > tapTagSong STARTED
+
+ScreensTest > tapTagSong PASSED
+
+ScreensTest > tapBookmark STARTED
+
+ScreensTest > tapBookmark PASSED
+
+ScreensTest > tapAlbumsMenu STARTED
+
+ScreensTest > tapAlbumsMenu PASSED
+
+ScreensTest > tapNowPlayingSound STARTED
+
+ScreensTest > tapNowPlayingSound PASSED
+
+ScreensTest > pullShowByName STARTED
+
+ScreensTest > pullShowByName PASSED
+
+ScreensTest > markedDeleteThenNext STARTED
+
+ScreensTest > markedDeleteThenNext PASSED
+
+ScreensTest > markedBookPlaylists STARTED
+
+ScreensTest > markedBookPlaylists PASSED
+
+ScreensTest > tapPodcastTags STARTED
+
+ScreensTest > tapPodcastTags PASSED
+
+ScreensTest > markedPlaylists STARTED
+
+ScreensTest > markedPlaylists PASSED
+
+ScreensTest > podcastVeryLongNameShortPhone STARTED
+
+ScreensTest > podcastVeryLongNameShortPhone PASSED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798254922687.json
+
+BUILD SUCCESSFUL in 1m 26s
 31 actionable tasks: 1 executed, 30 up-to-date
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html

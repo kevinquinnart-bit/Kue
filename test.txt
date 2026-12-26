@@ -9,8 +9,8 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:parseDebugLocalResources
 > Task :app:mapDebugSourceSetPaths
 > Task :app:checkDebugAarMetadata
-> Task :app:generateDebugRFile
 > Task :app:compileDebugNavigationResources
+> Task :app:generateDebugRFile
 > Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
@@ -26,21 +26,21 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest
 > Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
+> Task :app:processDebugResources
 
 > Task :app:mergeDebugUnitTestManifest
 /home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:62:9-53 Warning:
 	Element package#com.amazon.kindle at AndroidManifest.xml:62:9-53 duplicated with element declared at AndroidManifest.xml:55:9-53
 /home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:63:9-59 Warning:
 	Element package#com.audible.application at AndroidManifest.xml:63:9-59 duplicated with element declared at AndroidManifest.xml:54:9-59
-/home/runner/work/Kue/Kue/app/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17056226553614521723.xml:75:9-53 Warning:
-	Element package#com.amazon.kindle at tempFile2ProcessTestManifest17056226553614521723.xml:75:9-53 duplicated with element declared at tempFile2ProcessTestManifest17056226553614521723.xml:68:9-53
-/home/runner/work/Kue/Kue/app/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest17056226553614521723.xml:76:9-59 Warning:
-	Element package#com.audible.application at tempFile2ProcessTestManifest17056226553614521723.xml:76:9-59 duplicated with element declared at tempFile2ProcessTestManifest17056226553614521723.xml:67:9-59
+/home/runner/work/Kue/Kue/app/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest8137112457648835722.xml:75:9-53 Warning:
+	Element package#com.amazon.kindle at tempFile2ProcessTestManifest8137112457648835722.xml:75:9-53 duplicated with element declared at tempFile2ProcessTestManifest8137112457648835722.xml:68:9-53
+/home/runner/work/Kue/Kue/app/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest8137112457648835722.xml:76:9-59 Warning:
+	Element package#com.audible.application at tempFile2ProcessTestManifest8137112457648835722.xml:76:9-59 duplicated with element declared at tempFile2ProcessTestManifest8137112457648835722.xml:67:9-59
 
-> Task :app:processDebugUnitTestManifest
-> Task :app:processDebugManifestForPackage
-> Task :app:processDebugResources
 > Task :app:packageDebugUnitTestForUnitTest
+> Task :app:processDebugUnitTestManifest
 > Task :app:generateDebugUnitTestConfig
 > Task :app:compileDebugKotlin
 > Task :app:compileDebugJavaWithJavac
@@ -57,10 +57,10 @@ w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuesounds/Scree
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798254556403.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798254823164.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/Kue/Kue/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 1m 25s
+BUILD SUCCESSFUL in 1m 41s
 31 actionable tasks: 31 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
