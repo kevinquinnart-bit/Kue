@@ -408,6 +408,21 @@ object Phone {
 
     val DOCK_ICONS = 60..160
 
+    /** The icons in an open folder, in hundredths of how big they come: there is more room for them than on a page. */
+    var folderIconPct by mutableIntStateOf(100)
+        private set
+
+    val FOLDER_ICONS = 60..200
+
+    val folderIconDp: Int
+        get() = (maxOf(iconDp, 56) * folderIconPct / 100f).roundToInt()
+
+    /** Those icons as they are being pinched bigger or smaller; [keep] once they are let go. */
+    fun sizeFolderIcons(pct: Int, keep: Boolean = true) {
+        folderIconPct = pct.coerceIn(FOLDER_ICONS)
+        if (keep) save { putInt("folderIconPct", folderIconPct) }
+    }
+
     val dockIconDp: Int
         get() = (iconDp * dockIconPct / 100f).roundToInt()
 
@@ -566,6 +581,7 @@ object Phone {
         folderLikeIcons = p.getBoolean("folderLikeIcons", false)
         folderFull = p.getBoolean("folderFull", true)
         folderPages = p.getBoolean("folderPages", false)
+        folderIconPct = p.getInt("folderIconPct", 100).coerceIn(FOLDER_ICONS)
         // At most 5 across.
         dockColumns = p.getInt("dockColumns", 5).coerceIn(4, 5)
         dockRows = p.getInt("dockRows", 2).coerceIn(1, 2)

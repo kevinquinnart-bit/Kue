@@ -235,6 +235,8 @@ object Sheets {
          */
         menu: (() -> Unit)? = null,
         form: Boolean = false,
+        /** What touches anywhere on it do besides. */
+        touches: Modifier = Modifier,
         content: @Composable () -> Unit,
     ) {
         val page = KueMotion.page({ Nav.sheet = null }, form)
@@ -257,6 +259,7 @@ object Sheets {
                 .surface(K.look, shape, K.Sheet)
                 // Taps inside the sheet stay in it.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .then(touches)
                 .then(if (onBounds != null) Modifier.onGloballyPositioned { onBounds(it.boundsInRoot()) } else Modifier)
                 .then(if (full) Modifier.navigationBarsPadding().imePadding() else Modifier)
                 // A sheet the height of the screen starts below the clock and battery, so its bar and title are clear
@@ -695,8 +698,7 @@ object Sheets {
             LaunchedEffect(Unit) { Nav.sheet = null }
             return
         }
-        // One fewer across than the home screen, with room between.
-        val across = (minOf(Phone.columns, 5) - 1).coerceIn(3, 4)
+        val across = FolderIcons.across()
         // An app held near the top or bottom of the open folder moves the folder up or down under it, faster the nearer
         // the edge, so it can be put anywhere in a long folder.
         val scroll = rememberScrollState()
@@ -725,6 +727,7 @@ object Sheets {
             full = Phone.folderFull,
             scroll = scroll,
             menu = { Nav.sheet = Sheet.FolderMenu(id) },
+            touches = FolderIcons.pinched(),
         ) {
             @Composable
             fun grid(apps: List<String>) {
@@ -741,6 +744,8 @@ object Sheets {
                                     modifier = Modifier.weight(1f),
                                     inFolder = id,
                                     onOpened = { Nav.sheet = null },
+                                    iconDp = Phone.folderIconDp,
+                                    letters = FolderIcons.names,
                                 )
                             }
                             repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
@@ -766,8 +771,9 @@ object Sheets {
                 }
             } else grid(folder.apps)
             if (!Phone.layoutLocked)
-                Words("Hold and drag one to move it. Drop it outside to put it on the home screen.", 12, K.Soft)
+                Words("Hold and drag one to move it, or out to the home screen. Pinch to resize them.", 12, K.Soft)
             Button("Add apps or buttons", icon = KueSettings.Icons.PLUS) { Nav.sheet = Sheet.FolderPick(id) }
+            FolderIcons.Size()
         }
     }
 
@@ -781,10 +787,11 @@ object Sheets {
         val context = LocalContext.current
         // As it stood when opened, so nothing moves under the finger.
         val apps = remember { Phone.mostUsed(RowsView.MOST_USED) }
-        Frame("Most used", full = Phone.folderFull) {
+        val across = FolderIcons.across()
+        Frame("Most used", full = Phone.folderFull, touches = FolderIcons.pinched()) {
             if (apps.isEmpty()) Words("Fills itself as you open apps.", 13, K.Soft)
             Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                for (row in apps.chunked(4)) Row(Modifier.fillMaxWidth()) {
+                for (row in apps.chunked(across)) Row(Modifier.fillMaxWidth()) {
                     for (k in row) Column(
                         Modifier.weight(1f)
                             .clip(RoundedCornerShape(12.dp))
@@ -803,16 +810,17 @@ object Sheets {
                         val count = if (Phone.dots) Home.countFor(k) else 0
                         // Room round the icon for its count, which stands off the corner.
                         Box(Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp)) {
-                            AppIcon(k, Phone.iconDp.dp)
+                            AppIcon(k, Phone.folderIconDp.dp)
                             if (count > 0)
                                 Home.Badge(count, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-8).dp))
                         }
                         Spacer(Modifier.height(4.dp))
-                        Home.Label(Apps.labelOf(k), 2)
+                        Home.Label(Apps.labelOf(k), 2, FolderIcons.names)
                     }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            FolderIcons.Size()
         }
     }
 

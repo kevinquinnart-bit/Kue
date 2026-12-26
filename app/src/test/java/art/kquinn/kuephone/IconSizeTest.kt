@@ -58,6 +58,23 @@ class IconSizeTest {
     }
 
     @Test
+    fun `icons in a folder have a size of their own, with fewer to a line as they get bigger`() {
+        Phone.chooseIconStep(1)
+        Phone.sizeFolderIcons(100)
+        assertEquals(56, Phone.folderIconDp)
+        assertEquals(4, FolderIcons.fits(320, Phone.folderIconDp, 4))
+        Phone.sizeFolderIcons(150)
+        assertEquals(3, FolderIcons.fits(320, Phone.folderIconDp, 4))
+        Phone.sizeFolderIcons(900, keep = false)
+        assertEquals(Phone.FOLDER_ICONS.last, Phone.folderIconPct)
+        assertEquals(2, FolderIcons.fits(320, Phone.folderIconDp, 4))
+        assertEquals(40, Phone.iconDp)
+        Phone.init(app)
+        assertEquals(150, Phone.folderIconPct)
+        Phone.sizeFolderIcons(100)
+    }
+
+    @Test
     fun `icons that were smaller by the old switch stay so, once`() {
         saved.edit().putBoolean("dockIconSame", false).commit()
         repeat(2) { Phone.init(app) }

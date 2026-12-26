@@ -71,6 +71,7 @@ object SettingsPage {
             KueSettings.Place("look", "Look and feel", null, "Icon pack"),
             KueSettings.Place("look", "Look and feel", null, "Icon shape"),
             KueSettings.Place("app", "KuePhone", "Dock", "Dock"),
+            KueSettings.Place("app", "KuePhone", "Folders", "Icon size in folders"),
             KueSettings.Place("app", "KuePhone", "Layout", "Row spacing"),
             KueSettings.Place("app", "KuePhone", "Layout", "Lock the layout"),
             KueSettings.Place("app", "KuePhone", "Layout", "Sort my apps into folders"),
@@ -376,6 +377,7 @@ object SettingsPage {
                                 )
                             }
                         }
+                        FolderIcons.Steps("Icon size in folders")
                         KueSettings.Toggle("Open full screen", "", Phone.folderFull, look) {
                             Phone.chooseFolderFull(it)
                         }
