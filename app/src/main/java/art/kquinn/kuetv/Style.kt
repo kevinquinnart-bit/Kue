@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.26.3
 package art.kquinn.kuetv
 
 // A colour of its own for each part of KueTV, and how a page of settings is laid out.
@@ -227,7 +227,7 @@ internal fun LineFlow(content: @Composable () -> Unit) {
  * two (a TV, a phone on its side), so more of the page shows at once and a name is never far from its switch.
  */
 @Composable
-internal fun SectionFlow(gap: Dp, modifier: Modifier, content: @Composable () -> Unit) {
+internal fun SectionFlow(gap: Dp, modifier: Modifier, end: FlowEnd? = null, content: @Composable () -> Unit) {
     // Where the second column begins, kept while the sections stay the same: none jumps across as its words arrive,
     // unless a long list has arrived since and left one side far longer than it need be.
     val kept = remember { IntArray(2) }
@@ -246,6 +246,14 @@ internal fun SectionFlow(gap: Dp, modifier: Modifier, content: @Composable () ->
             kept[0] = put.size
             kept[1] = best
         }
+        joinUp(
+            parts.indices.mapNotNull { i ->
+                (parts[i].layoutId as? FlowSpot)
+                    ?.takeIf { put[i].height > 0 }
+                    ?.let { it to if (two && i >= kept[1]) 1 else 0 }
+            },
+            end,
+        )
         val tall = intArrayOf(0, 0)
         val places = put.mapIndexed { i, p ->
             val column = if (two && i >= kept[1]) 1 else 0

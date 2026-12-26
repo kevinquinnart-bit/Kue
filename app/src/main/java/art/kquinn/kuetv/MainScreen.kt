@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.26.3
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -58,6 +57,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -71,6 +71,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -247,7 +249,14 @@ private const val SMALL_TV_KEY = "smalltv"
  * as pictures at the end. The section shown is lit; coming up into the bar lands on it. OK opens one.
  */
 @Composable
-private fun TopBar(section: Section, focus: FocusRequester, bar: BarReach, onPick: (Section) -> Unit) {
+private fun TopBar(
+    section: Section,
+    focus: FocusRequester,
+    bar: BarReach,
+    /** ▼ from the bar: onto the first thing in the section, whichever name the remote is on. */
+    onDown: () -> Boolean,
+    onPick: (Section) -> Unit,
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // A tap on it (phone, or a touch screen) goes Home, as in every Kue app; the remote doesn't stop on it.
         KueLogo(26.dp, Modifier.pointerInput(Unit) { detectTapGestures { onPick(Section.HOME) } })
@@ -276,6 +285,7 @@ private fun TopBar(section: Section, focus: FocusRequester, bar: BarReach, onPic
             Row(
                 Modifier.focusProperties { onEnter = { runCatching { focus.requestFocus() } } }
                     .focusGroup()
+                    .onArrow(Key.DirectionDown, onDown)
                     .onFocusChanged { bar.inside = it.hasFocus }
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -338,6 +348,14 @@ private fun TopBar(section: Section, focus: FocusRequester, bar: BarReach, onPic
 private val BAR_NAME = 14.sp
 private val BAR_SIDE = 8.dp
 private val BAR_PICTURE = 20.dp
+
+/** Where a strip [wide] across, scrolled to [now], goes to show [from] to [to] of it; [now] when it does already. */
+internal fun stripScroll(now: Int, wide: Int, from: Int, to: Int): Int =
+    when {
+        from < now -> from.coerceAtLeast(0)
+        to > now + wide -> to - wide
+        else -> now
+    }
 
 /** When the top bar can take the remote: plain values, read at the moment the remote moves. */
 internal class BarReach {
@@ -568,6 +586,8 @@ internal fun MainScreen(
     val panels = remember { Panels() }
     val bar = remember { BarReach() }
     panels.bar = bar
+    // Settings' first page: its search, beside the page's name.
+    val settingsTop = remember { FocusRequester() }
     val resume = remember { FocusRequester() }
     // The section shown before this one; null until the screen has been shown once.
     val before = remember { arrayOfNulls<Section>(1) }
@@ -1453,7 +1473,11 @@ internal fun MainScreen(
                                 runCatching { resume.requestFocus() }
                             }
                             Heading((if (shown.size == 1) "1 movie" else "${shown.size} movies") + menuHint())
-                            ListingChips(watchedToo = true)
+                            // ▼ from the chips is to the posters and ▲ from the posters back, not to the small TV off
+                            // to the side; ▶ goes to that.
+                            val chips = remember { FocusRequester() }
+                            val posters = remember { FocusRequester() }
+                            ListingChips(watchedToo = true, chips) { posters.take() }
                             // Until the remote is on a film in this list, the first one is told about, so the box is
                             // never empty.
                             val onFilm =
@@ -1475,7 +1499,7 @@ internal fun MainScreen(
                                                 }
                                                 .also { state.filmAbout[onFilm.id] = it }
                                     }
-                                StripWithTv {
+                                StripWithTv(chips) {
                                     AboutStrip(
                                         onFilm?.name,
                                         about,
@@ -1488,17 +1512,19 @@ internal fun MainScreen(
                                     )
                                 }
                             }
+                            val steps = rememberGridSteps(state.filmGrid, 5, shown.size, chips)
                             RowsToTop {
                                 LazyVerticalGrid(
                                     columns =
                                         if (LocalPhone.current) GridCells.Adaptive(104.dp) else GridCells.Fixed(5),
                                     state = state.filmGrid,
-                                    modifier = Modifier.fillMaxSize().focusRestorer(),
+                                    modifier =
+                                        Modifier.fillMaxSize().focusRequester(posters).steps(steps).focusRestorer(),
                                     contentPadding = PaddingValues(4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
-                                    items(shown, key = { it.id }) { film ->
+                                    itemsIndexed(shown, key = { _, it -> it.id }) { at, film ->
                                         val key = "film:" + film.id
                                         val favKey = Favourites.key(film, login)
                                         Poster(
@@ -1510,7 +1536,11 @@ internal fun MainScreen(
                                                 state.openFilmCat = null
                                                 state.openFilm = film
                                             },
-                                            if (key == resumeKey) Modifier.focusRequester(resume) else Modifier,
+                                            steps
+                                                .spot(at, film.id)
+                                                .then(
+                                                    if (key == resumeKey) Modifier.focusRequester(resume) else Modifier
+                                                ),
                                             favourite = favKey in favs,
                                             onHold = { menuFilm = film },
                                             onFocus = { state.onFilm = film },
@@ -1617,6 +1647,8 @@ internal fun MainScreen(
                             // Search all settings: type a word, and every setting it is in is listed with where it
                             // lives; OK goes straight there, with its section open.
                             var settingsQuery by remember { mutableStateOf<String?>(null) }
+                            // Between the search and the boxes: ▼ to the first box, ▲ from any in the top row back.
+                            val firstBox = remember { FocusRequester() }
                             val typedQuery = settingsQuery
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) { Heading("Settings") }
@@ -1626,6 +1658,7 @@ internal fun MainScreen(
                                         KueSettings.Icons.SEARCH,
                                         "Search all settings",
                                         { settingsQuery = "" },
+                                        Modifier.focusRequester(settingsTop),
                                     )
                             }
                             if (typedQuery != null) {
@@ -1659,7 +1692,23 @@ internal fun MainScreen(
                                 SettingsPlan.pages.filterNot { (it.tvOnly && phone) || (it.phoneOnly && !phone) }
                             val across = if (phone) 2 else 3
                             Column(
-                                Modifier.padding(if (phone) 0.dp else 6.dp),
+                                Modifier.focusProperties {
+                                        onEnter = {
+                                            if (requestedFocusDirection == FocusDirection.Down) firstBox.take()
+                                        }
+                                        onExit = {
+                                            when (requestedFocusDirection) {
+                                                FocusDirection.Up -> settingsTop.take()
+                                                // A row's end is its end, but for the small TV beside it.
+                                                FocusDirection.Left -> cancelFocusChange()
+                                                FocusDirection.Right ->
+                                                    if (LastLive.item == null || !Choices.smallTv(context))
+                                                        cancelFocusChange()
+                                            }
+                                        }
+                                    }
+                                    .focusGroup()
+                                    .padding(if (phone) 0.dp else 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 subjects.chunked(across).forEach { line ->
@@ -1686,6 +1735,10 @@ internal fun MainScreen(
                                                     .heightIn(min = if (phone) 100.dp else 74.dp)
                                                     .then(
                                                         if (p.name == leftFrom[0]) Modifier.focusRequester(backTo)
+                                                        else Modifier
+                                                    )
+                                                    .then(
+                                                        if (p === subjects.first()) Modifier.focusRequester(firstBox)
                                                         else Modifier
                                                     ),
                                             )
@@ -1726,8 +1779,10 @@ internal fun MainScreen(
                             val fold: @Composable (String, @Composable () -> Unit) -> Unit = { title, content ->
                                 if (SettingsPlan.place(from[0], title) == page) SettingsPanel(title, content)
                             }
+                            // ▼ goes through every section in turn, then to the button under them.
+                            val pageEnd = remember { FlowEnd() }
                             // The remote lands on the page's first row, whichever section it is in.
-                            SectionFlow(12.dp, Modifier.focusRequester(pageFirst).focusGroup()) {
+                            SectionFlow(12.dp, Modifier.focusRequester(pageFirst).focusGroup(), pageEnd) {
                                 for (old in SettingsPlan.sources(page, phone)) androidx.compose.runtime.key(old) {
                                     from[0] = old
                                     when (old) {
@@ -3404,7 +3459,12 @@ internal fun MainScreen(
                                     }
                                 }
                             }
-                            FocusRow("Back to Settings", close, look = Look.OTHER)
+                            FocusRow(
+                                "Back to Settings",
+                                close,
+                                Modifier.focusRequester(pageEnd.focus).onArrow(Key.DirectionUp) { pageEnd.up() },
+                                look = Look.OTHER,
+                            )
                         }
                     }
                 }
@@ -3464,11 +3524,32 @@ internal fun MainScreen(
                 ) {
                     // Home has its own tiles for the sections, so the strip is left off it.
                     if (section != Section.HOME) {
+                        // The strip slides to the section being shown, with some of the next one, so it is never out
+                        // of sight.
+                        val strip = rememberScrollState()
+                        val places = remember { HashMap<Section, IntRange>() }
+                        val spare = with(LocalDensity.current) { 56.dp.roundToPx() }
+                        LaunchedEffect(section) {
+                            withFrameNanos {}
+                            withFrameNanos {}
+                            val at = places[section] ?: return@LaunchedEffect
+                            val to = stripScroll(strip.value, strip.viewportSize, at.first - spare, at.last + spare)
+                            if (to != strip.value) strip.animateScrollTo(to)
+                        }
                         Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            Modifier.fillMaxWidth().horizontalScroll(strip),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Section.entries.forEach { s -> Chip(s.label, s == section, section = s) { section = s } }
+                            Section.entries.forEach { s ->
+                                Box(
+                                    Modifier.onPlaced {
+                                        val x = it.positionInParent().x.toInt()
+                                        places[s] = x..x + it.size.width
+                                    }
+                                ) {
+                                    Chip(s.label, s == section, section = s) { section = s }
+                                }
+                            }
                         }
                     }
                     Pane(null, this, section).body()
@@ -3494,9 +3575,20 @@ internal fun MainScreen(
                                 },
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            TopBar(section, menuFocus, bar) { section = it }
+                            val inSection = remember { FocusRequester() }
+                            TopBar(
+                                section,
+                                menuFocus,
+                                bar,
+                                {
+                                    (section == Section.SETTINGS && state.settingsPage == null && settingsTop.take()) ||
+                                        inSection.take()
+                                },
+                            ) {
+                                section = it
+                            }
                             Row(
-                                Modifier.fillMaxWidth().weight(1f),
+                                Modifier.focusRequester(inSection).fillMaxWidth().weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
                                 // The small TV: on every section the same size and place as Live TV's, on the right,
@@ -3607,7 +3699,23 @@ internal fun Categories(
 ) {
     val press: (String) -> Unit = { id -> if (onPress != null) onPress(id) else onChoose(id) }
     if (LocalPhone.current) {
-        // Phone: a strip of categories that slides sideways. A tap shows that category.
+        // Phone: a strip of categories that slides sideways. A tap shows that category. The one shown is kept in sight.
+        LaunchedEffect(chosen, categories.size) {
+            withFrameNanos {}
+            val at =
+                (if (search != null) 1 else 0) +
+                    when (chosen) {
+                        ALL -> 0
+                        FAVOURITES -> 1
+                        else -> 2 + (categories.indexOfFirst { it.id == chosen }.takeIf { it >= 0 } ?: return@LaunchedEffect)
+                    }
+            val info = list.layoutInfo
+            val whole =
+                info.visibleItemsInfo.any {
+                    it.index == at && it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset
+                }
+            if (!whole) list.animateScrollToItem((at - 1).coerceAtLeast(0))
+        }
         LazyRow(Modifier.fillMaxWidth(), state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (search != null)
                 item(key = "__search") { Chip("Search", false, section = Section.SEARCH) { search.second() } }

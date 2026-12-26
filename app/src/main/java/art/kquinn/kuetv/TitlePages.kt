@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26.3
 package art.kquinn.kuetv
 
 import androidx.activity.compose.BackHandler
@@ -197,12 +197,13 @@ internal fun CatalogueGrid(
                     CircularProgressIndicator(color = AccentInk)
                 }
             items.isEmpty() -> Note("This catalogue is empty.")
-            else ->
+            else -> {
+                val steps = rememberGridSteps(grid, 5, items.size)
                 RowsToTop {
                     LazyVerticalGrid(
                         columns = if (phone) GridCells.Adaptive(104.dp) else GridCells.Fixed(5),
                         state = grid,
-                        modifier = Modifier.fillMaxSize().focusRestorer(),
+                        modifier = Modifier.fillMaxSize().steps(steps).focusRestorer(),
                         contentPadding = PaddingValues(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -216,7 +217,9 @@ internal fun CatalogueGrid(
                                 item.name,
                                 item.poster,
                                 { onOk(item, key) },
-                                if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
+                                steps
+                                    .spot(i, item.id)
+                                    .then(if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier),
                                 onFocus = {
                                     on = item
                                     if (i >= items.size - 8) wanted = items.size
@@ -226,6 +229,7 @@ internal fun CatalogueGrid(
                         }
                     }
                 }
+            }
         }
     }
 }
