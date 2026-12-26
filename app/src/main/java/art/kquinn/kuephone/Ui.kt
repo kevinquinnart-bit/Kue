@@ -94,7 +94,7 @@ object K {
             if (Phone.light) (if (KueSettings.contrast) Color(0xFF1F2937) else Color(0xFF4B5563))
             else if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
 
-    /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
+    /** The light blue of the Kue K: "where you are". */
     val KueBlue: Color
         get() = if (Phone.light) Color(0xFF0A7FC2) else Color(0xFF5CCEFF)
 
