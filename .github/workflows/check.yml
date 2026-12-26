@@ -1,0 +1,39 @@
+name: Kue check
+on:
+  push:
+    branches: [ claude/kuephotos-check-1224z ]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Google's copy of Maven Central, when Maven Central itself is busy (429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'X'
+          def swap = { r -> if (r instanceof MavenArtifactRepository && r.url.toString().contains('repo.maven.apache.org')) r.url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+          beforeSettings { s -> s.pluginManagement.repositories.all(swap); s.dependencyResolutionManagement.repositories.all(swap) }
+          allprojects { buildscript.repositories.all(swap); repositories.all(swap) }
+          X
+      - name: Test
+        run: chmod +x ./gradlew; T=$(./gradlew -q :app:tasks --all 2>/dev/null | grep -oE '^test(Direct)?DebugUnitTest' | head -1); echo "TASK=$T" >> $GITHUB_ENV; ./gradlew :app:$T --rerun --stacktrace 2>&1 | tee test.log; exit ${PIPESTATUS[0]}
+      - name: Pictures
+        if: always()
+        run: ./gradlew :app:$TASK -Pscreens --tests '*FrontPictures*' --rerun --stacktrace 2>&1 | tee pics.log; exit ${PIPESTATUS[0]}
+      - name: Hand over
+        if: always()
+        run: |
+          mkdir out; cp app/build/outputs/roborazzi/* out/ || true
+          tail -c 60000 test.log > out/test.txt; tail -c 60000 pics.log > out/pics.txt
+          cd out; git init -q -b p; git add -A; git -c user.name=Kue -c user.email=kue@kue.invalid commit -qm "check pictures"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuephotos-pictures-1224z
