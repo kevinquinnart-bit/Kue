@@ -55,14 +55,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -83,7 +82,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -181,14 +179,8 @@ object K {
     val Soft: Color
         get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
 
-    /** The light blue of the Kue K: the second word of every Kue app's name ("TV", "Sounds"). */
+    /** The light blue of the Kue K: "where you are". */
     val KueBlue = Color(0xFF5CCEFF)
-    /**
-     * The name, KueSounds, only: Unbounded SemiBold, wide and round, so the name reads as the logo and not as more of
-     * the app's words, which stay Poppins. Free under the SIL Open Font License.
-     */
-    val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
-
     val Poppins =
         FontFamily(
             Font(R.font.poppins_regular, FontWeight.Normal),
@@ -462,67 +454,17 @@ object Ui {
     /** Words with any emoji taken out. Signs such as © and ® stay. */
     fun noEmoji(text: String): String = Plain.noEmoji(text)
 
-    /** "Kue" in white and "Sounds" in the Kue blue, as KueTV's name is written. */
+    /**
+     * The word Sounds, as tall as the K when it is given the K's [size]. Where there is less room it shrinks to fit.
+     */
     @Composable
-    internal fun Brand(size: Int, modifier: Modifier = Modifier, fit: Boolean = false) {
-        val name = buildAnnotatedString {
-            append("Kue")
-            withStyle(
-                SpanStyle(
-                    color = K.KueBlue,
-                    shadow =
-                        Shadow(
-                            Color(0xCC000000),
-                            Offset(0f, 2f),
-                            6f,
-                        ),
-                )
-            ) {
-                append("Sounds")
-            }
-        }
-        // On the home bar the name shrinks to fit beside the icons instead of being cut.
-        if (fit) {
-            BasicText(
-                name,
-                modifier = modifier,
-                maxLines = 1,
-                softWrap = false,
-                style =
-                    TextStyle(
-                        color = K.Ink,
-                        fontSize = size.sp,
-                        fontFamily = K.Unbounded,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = size.sp),
-            )
-            return
-        }
-        Text(
-            buildAnnotatedString {
-                append("Kue")
-                // A soft dark shadow keeps the light blue clear on any background.
-                withStyle(
-                    SpanStyle(
-                        color = K.KueBlue,
-                        shadow =
-                            Shadow(
-                                Color(0xCC000000),
-                                Offset(0f, 2f),
-                                6f,
-                            ),
-                    )
-                ) {
-                    append("Sounds")
-                }
-            },
-            modifier = modifier,
-            color = K.Ink,
-            fontSize = size.sp,
-            fontFamily = K.Unbounded,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+    internal fun Brand(size: Dp, modifier: Modifier = Modifier) {
+        Image(
+            painterResource(R.drawable.kue_word),
+            contentDescription = "Sounds",
+            modifier = modifier.height(size),
+            alignment = Alignment.CenterStart,
+            colorFilter = ColorFilter.tint(K.Ink),
         )
     }
 
