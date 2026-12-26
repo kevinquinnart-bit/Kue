@@ -1,6 +1,7 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuego
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,8 +16,22 @@ class MainActivity : ComponentActivity() {
         Report.init(this)
         KueSettings.init(this)
         Go.init(this)
+        if (savedInstanceState == null) take(intent)
         // Words on screen can be held to select and copy.
         setContent { SelectionContainer { Ui.App() } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        take(intent)
+    }
+
+    /** A map link from another app (a filling station in KueCar): directions to it. */
+    private fun take(intent: Intent?) {
+        val link = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
+        if (link.scheme != "geo") return
+        Go.asked = Link.place(link.encodedSchemeSpecificPart.orEmpty())
     }
 
     override fun onResume() {

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuego
 
 import android.Manifest
@@ -59,8 +59,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import art.kquinn.kuego.KueSettings.surface
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** KueGo's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
 object K {
@@ -369,6 +371,19 @@ object Ui {
                 delay(3500)
                 Go.told = ""
             }
+        }
+        // Another app's place: the drive to it. Sent as words only, it is looked for by name first.
+        LaunchedEffect(Go.asked) {
+            val to = Go.asked ?: return@LaunchedEffect
+            val found =
+                if (to.pt != null) to
+                else
+                    withContext(Dispatchers.IO) {
+                        runCatching { Find.places(to.name, Where.last).firstOrNull() }.getOrNull()
+                    }
+            if (found == null) Go.told = "Couldn't find " + to.name + "."
+            else screen = Screen.Plan(How.DRIVE, found)
+            Go.asked = null
         }
         BackHandler(enabled = screen != Screen.Hub) { screen = Screen.Hub }
 

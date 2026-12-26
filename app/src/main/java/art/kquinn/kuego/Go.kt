@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuego
 
 import android.content.Context
@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import java.net.URLDecoder
 import java.util.Locale
 
 /** A point on the map. */
@@ -47,6 +48,34 @@ data class Place(val name: String, val line: String, val pt: Pt?, val stop: Stri
     }
 }
 
+/** A place sent by another app as a map link ("geo:54.59,-5.93?q=54.59,-5.93(Sainsbury's)"). */
+object Link {
+    private val point = Regex("""^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*(?:\((.*)\))?\s*$""")
+
+    /**
+     * The place in a link's part after "geo:", as sent. With no point in it, the words to look for are its name and the
+     * point is null. Null when there is nothing to go on.
+     */
+    fun place(link: String): Place? {
+        val q = link.substringAfter('?', "").split('&').firstOrNull { it.startsWith("q=") }?.drop(2).orEmpty()
+        val words = runCatching { URLDecoder.decode(q, "UTF-8") }.getOrDefault(q).trim()
+        val byWords = words.takeIf { it.isNotEmpty() }?.let { Place(it, "", null) }
+        val sent = point.find(words)
+        val (lat, lon, named) = (sent ?: point.find(link.substringBefore('?').substringBefore(';')))?.destructured
+            ?: return byWords
+        val at = Pt(lat.toDouble(), lon.toDouble())
+        if (at.lat !in -90.0..90.0 || at.lon !in -180.0..180.0) return null
+        // "0,0" is a link's way of saying it has no point of its own, only words.
+        if (at.lat == 0.0 && at.lon == 0.0) return if (sent == null) byWords else null
+        val name = named.ifBlank { if (sent == null) words else "" }
+        return Place(
+            name.substringBefore(',').trim().ifEmpty { "The place you chose" },
+            name.substringAfter(',', "").trim(),
+            at,
+        )
+    }
+}
+
 /** How a journey is made. */
 enum class How(val word: String) {
     TRANSPORT("Transport"),
@@ -60,6 +89,9 @@ enum class How(val word: String) {
 object Go {
     /** A short line saying what was just done, shown for a few seconds. */
     var told by mutableStateOf("")
+
+    /** A place another app has asked for directions to, until the planner has it. */
+    var asked by mutableStateOf<Place?>(null)
 
     /** Whole-app switch, on to start: live times keep themselves up to date while they are on screen. */
     var fresh by mutableStateOf(true)

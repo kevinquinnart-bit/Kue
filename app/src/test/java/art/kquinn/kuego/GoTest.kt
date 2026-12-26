@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuego
 
 // Checks on real answers saved from TfL, Photon and OpenStreetMap's routing (central London: Trafalgar Square, Oxford
@@ -206,6 +206,34 @@ class PostcodeTest {
         Assert.assertEquals("Postcode · St James's, Westminster", p.line)
         Assert.assertTrue(Maths.metres(p.pt!!, Pt(51.5035, -0.1277)) < 30)
         Assert.assertNull(Find.parsePostcode("""{"status":404,"error":"Postcode not found"}"""))
+    }
+}
+
+class LinkTest {
+    @Test
+    fun aPointWithItsName() {
+        val p = Link.place("54.596400,-5.930100?q=54.596400,-5.930100(Sainsbury's, Falls Road, Belfast)")!!
+        assertEquals("Sainsbury's", p.name)
+        assertEquals("Falls Road, Belfast", p.line)
+        assertEquals(Pt(54.5964, -5.9301), p.pt)
+        assertEquals("M & S", Link.place("51.5,-0.1?q=51.5,-0.1(M%20%26%20S%2C%20High%20Street)&z=15")!!.name)
+    }
+
+    @Test
+    fun aPointAlone() {
+        assertEquals(Pt(51.5, -0.12), Link.place("51.5,-0.12")!!.pt)
+        assertEquals(Pt(51.5, -0.12), Link.place("51.5,-0.12;u=35?z=15")!!.pt)
+        assertEquals("The place you chose", Link.place("51.5,-0.12?z=15")!!.name)
+    }
+
+    @Test
+    fun wordsAloneAreLookedFor() {
+        val p = Link.place("0,0?q=10+Downing+Street,%20London")!!
+        assertNull(p.pt)
+        assertEquals("10 Downing Street, London", p.name)
+        assertNull(Link.place("0,0"))
+        assertNull(Link.place(""))
+        assertNull(Link.place("200,500"))
     }
 }
 
