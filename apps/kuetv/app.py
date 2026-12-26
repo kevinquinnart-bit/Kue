@@ -1,4 +1,4 @@
-# v2026.12.25
+# v2026.12.26
 name = 'KueTV'
 page = 0xFF0B1020
 parts = ['google', 'media', 'films', 'pictures', 'speech', 'microphone', 'photos']
@@ -137,8 +137,8 @@ edits = {
         (re.compile(r'            for \(info in list\) \{\n                val a = info\.activityInfo.*?\n            \}\n', re.S), ''),
     ],
     'Theme.kt': [
-        (re.compile(r'        // Drawn by the device itself from the same picture as the app\'s icon\..*?bitmap\.asImageBitmap\(\)\n            \}\n', re.S), ''),
-        ('Image(bitmap = mark, contentDescription', 'Image(androidx.compose.ui.res.painterResource(R.drawable.kuetv_mark), contentDescription'),
+        (re.compile(r'/\*\* A picture drawn by the device itself.*?\n\}\n', re.S),
+         '@Composable\nprivate fun drawn(picture: Int, tall: Dp) = androidx.compose.ui.res.painterResource(picture)\n'),
     ],
     'Trending.kt': [
         without('DeviceApps', 'Launcher'),
