@@ -61,8 +61,8 @@ object Link {
         val words = runCatching { URLDecoder.decode(q, "UTF-8") }.getOrDefault(q).trim()
         val byWords = words.takeIf { it.isNotEmpty() }?.let { Place(it, "", null) }
         val sent = point.find(words)
-        val (lat, lon, named) = (sent ?: point.find(link.substringBefore('?').substringBefore(';')))?.destructured
-            ?: return byWords
+        val (lat, lon, named) =
+            (sent ?: point.find(link.substringBefore('?').substringBefore(';')))?.destructured ?: return byWords
         val at = Pt(lat.toDouble(), lon.toDouble())
         if (at.lat !in -90.0..90.0 || at.lon !in -180.0..180.0) return null
         // "0,0" is a link's way of saying it has no point of its own, only words.

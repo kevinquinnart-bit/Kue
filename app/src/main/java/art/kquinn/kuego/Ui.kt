@@ -381,8 +381,7 @@ object Ui {
                     withContext(Dispatchers.IO) {
                         runCatching { Find.places(to.name, Where.last).firstOrNull() }.getOrNull()
                     }
-            if (found == null) Go.told = "Couldn't find " + to.name + "."
-            else screen = Screen.Plan(How.DRIVE, found)
+            if (found == null) Go.told = "Couldn't find " + to.name + "." else screen = Screen.Plan(How.DRIVE, found)
             Go.asked = null
         }
         BackHandler(enabled = screen != Screen.Hub) { screen = Screen.Hub }
