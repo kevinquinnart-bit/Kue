@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuevault
 
 import android.content.ClipData
@@ -61,6 +61,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
@@ -68,9 +69,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -78,7 +77,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
@@ -122,10 +120,8 @@ object K {
         get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
 
     val Warn = KueSettings.Warn
-    /** The light blue of the Kue K: the second word of every Kue app's name. */
+    /** The light blue of the Kue K: "where you are". */
     val KueBlue = Color(0xFF5CCEFF)
-    /** The name, KueVault, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
-    val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
     val Poppins =
         FontFamily(
             Font(R.font.poppins_regular, FontWeight.Normal),
@@ -554,17 +550,12 @@ object Ui {
                         contentDescription = null,
                         modifier = Modifier.size(36.dp),
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        buildAnnotatedString {
-                            append("Kue")
-                            withStyle(SpanStyle(color = K.KueBlue)) { append("Vault") }
-                        },
-                        // Unbounded, as every Kue app's name; 20 is the width 24 was in Poppins.
-                        color = K.Ink,
-                        fontSize = 20.sp,
-                        fontFamily = K.Unbounded,
-                        fontWeight = FontWeight.SemiBold,
+                    Spacer(Modifier.width(8.dp))
+                    Image(
+                        painterResource(R.drawable.kue_word),
+                        contentDescription = "Vault",
+                        modifier = Modifier.height(36.dp),
+                        colorFilter = ColorFilter.tint(K.Ink),
                     )
                 }
                 Box(
