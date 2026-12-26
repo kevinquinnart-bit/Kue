@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -67,7 +67,7 @@ object Week {
         val allowed = Feed.calendarAllowed(context)
         val font = LocalDensity.current.fontScale
         val days = (wide / 38f).toInt().coerceIn(3, 7)
-        val number = minOf(wide / days * 0.44f, tall / 3.5f).coerceIn(12f, 40f)
+        val number = minOf(wide / days * 0.54f, tall / 3.5f).coerceIn(12f, 40f)
         val name = (number * 0.68f).coerceIn(10f, 22f)
         val mark = number * 0.34f
         val today = LocalDate.now()

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import org.junit.After
@@ -58,13 +58,15 @@ class BarTest {
         assertEquals(m.barFor(id), Layout.fromJson(odd.toJson())!!.barFor(id))
     }
 
-    /** One line while they fit it a finger apart, two once they don't and the bar is tall enough. */
+    /** One line while that has the signs bigger, two in a bar tall enough for two bigger ones. */
     @Test
     fun twoLinesWhenItIsFull() {
         fun bar(n: Int, box: Boolean = false) = BarSet(box, (1..n).map { BarItem("a:$it") })
         assertEquals(listOf(8), bar(8).inLines(340f, 100f).map { it.size })
         assertEquals(listOf(9), bar(9).inLines(340f, 44f).map { it.size })
-        assertEquals(listOf(5, 4), bar(9).inLines(340f, 100f).map { it.size })
+        assertEquals(listOf(9), bar(9).inLines(340f, 100f).map { it.size })
+        assertEquals(listOf(5, 4), bar(9).inLines(340f, 120f).map { it.size })
+        assertEquals(listOf(5, 4), bar(9).copy(names = 2).inLines(340f, 100f).map { it.size })
         // After the search box, which takes the place of a few: never a lone one on the second.
         assertEquals(listOf(7), bar(7, box = true).inLines(340f, 100f).map { it.size })
         assertEquals(listOf(3, 6), bar(9, box = true).inLines(340f, 100f).map { it.size })
@@ -74,6 +76,29 @@ class BarTest {
             val b = bar(n, box).copy(names = names)
             assertEquals(b.items, b.inLines(336f, tall).flatten())
         }
+    }
+
+    /** Pulled taller its signs get bigger all the way, never smaller, and it stops where they have no more room. */
+    @Test
+    fun signsGrowWithIt() {
+        fun bar(n: Int, box: Boolean) = BarSet(box, (1..n).map { BarItem("a:$it") })
+        for (n in 1..Bar.FULL) for (box in listOf(true, false)) {
+            val b = bar(n, box)
+            fun sign(tall: Float) = b.signIn(b.inLines(340f, tall), 340f, tall)
+            var last = 0f
+            for (t in 44..160 step 2) {
+                val s = sign(t.toFloat())
+                assertTrue("$n $box at $t: $s after $last", s >= last - 0.5f)
+                last = s
+                val at = b.filled(340f, t.toFloat())
+                assertTrue("$n $box $t to $at", at <= 44f || sign(at) >= at / b.inLines(340f, at).size * 0.6f - 1.5f)
+                assertEquals("$n $box $t", at, b.filled(340f, at), 0f)
+            }
+        }
+        // Eight after the search box, as big as they can be side by side.
+        val b = bar(8, true)
+        assertTrue(b.signIn(b.inLines(346f, 69f), 346f, 69f) > 32f)
+        assertEquals(24f, b.signIn(b.inLines(346f, 40f), 346f, 40f), 0.1f)
     }
 
     /** With too many for one line it is made taller for a second, and the rest of the page makes way. */

@@ -342,15 +342,25 @@ object Sizing {
         val g = Store.grid
         if (!onGrid || g == null || !isPanelWidget(s.widgetId)) return null
         val (col, cols) = columns(s, g)
-        val y = s.row * g.rowDp + sits + top
+        val from = s.row * g.rowDp + sits + top
         // Pulled to within a hair of the foot of the page, it goes to it.
         val foot = g.end(s.page) * g.rowDp
-        val tall = if (foot - (y + height) < 14f) foot - y else height
+        val pulled = if (foot - (from + height) < 14f) foot - from else height
+        val tall = barDp(s, pulled)
+        // Pulled by its top, its foot is what stays.
+        val y = if (top != 0f) from + pulled - tall else from
         val l =
             tiles?.let { t -> Store.layout.copy(inside = Store.layout.inside + (s.widgetId to t)) }
                 ?: if (s.widgetId == KueCard.ID) Store.layout.rowsPulled(tall) else Store.layout
         val made = l.fitPanel(s.widgetId, s.page, y, tall, col, cols, g, s.row * g.rowDp + sits, sized = true)
         return if (s.widgetId == KueCard.ID && tall > s.heightDp) made?.rowsFilled() else made
+    }
+
+    /** A bar of buttons stops at the heights its signs fill, so there is never more bar with no more on it. */
+    private fun barDp(s: WidgetSlot, tall: Float): Float {
+        if (Store.layout.panelWidgets[s.widgetId] != Panels.TOOLS) return tall
+        val gap = Phone.gapUnderDp.toFloat()
+        return Store.layout.barFor(s.widgetId).filled(width - gap - 6f, tall - gap) + gap
     }
 
     /** Kept, at the nearest whole columns (and row, for where it starts). */
@@ -506,7 +516,9 @@ object Sizing {
                             } else if (pressed.size == 1 && !pinched && on) {
                                 val d = pressed[0].positionChange()
                                 far += d
-                                if (moved || far.getDistance() > viewConfiguration.touchSlop) {
+                                // An edge goes with the finger at once; what is carried first has to be meant.
+                                val slop = viewConfiguration.touchSlop.let { if (l || r || t || f) minOf(it, 4.dp.toPx()) else it }
+                                if (moved || far.getDistance() > slop) {
                                     val go = if (moved) d else far
                                     moved = true
                                     val dx = go.x / density

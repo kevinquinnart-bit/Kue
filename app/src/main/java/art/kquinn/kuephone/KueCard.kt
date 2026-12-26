@@ -1104,7 +1104,15 @@ object KueCard {
             // Made smaller to fit when the panel is shorter than what it shows, never cut off, and always to its whole
             // width; bigger when it is taller. The time is as big as its width allows already.
             androidx.compose.ui.layout.Layout(
-                measurePolicy = Shares.Whole(if (key == Panels.TIME) 1f else 1.3f),
+                measurePolicy =
+                    Shares.Whole(
+                        when (key) {
+                            Panels.TIME -> 1f
+                            Panels.COUNTDOWN -> 2.4f
+                            Panels.PLAYING -> if (Media.controller == null || Media.title.isEmpty()) 2f else 1.3f
+                            else -> 1.3f
+                        }
+                    ),
                 modifier = Modifier.fillMaxSize(),
                 content = {
                     Box(

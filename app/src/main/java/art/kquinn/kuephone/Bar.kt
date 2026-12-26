@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import art.kquinn.kuephone.KueCard.cardTap
+import kotlin.math.abs
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -80,16 +81,53 @@ data class BarSet(val box: Boolean, val items: List<BarItem>, val names: Int = 0
 
     /**
      * The lines its buttons are in, [wide] by [tall] dp: one, the buttons closer together the more there are and the
-     * search box down to its sign; or two in a bar tall enough, once one is too full to have them a finger apart. The
-     * search box counts for as many of them as it is wide, so the two are as full as each other.
+     * search box down to its sign; or two in a bar tall enough. Signs alone are in whichever has them bigger; with their
+     * names, two once one is too full to have them a finger apart. The search box counts for as many of them as it is
+     * wide, so the two are as full as each other.
      */
     fun inLines(wide: Float, tall: Float): List<List<BarItem>> {
         val each = if (names == 1) 84f else if (names == 2) 50f else 40f
         val n = items.size
-        if (tall < Bar.TWO_LINES || n < 4 || (if (box) Bar.SIGN else 0f) + n * each <= wide) return listOf(items)
+        if (tall < Bar.TWO_LINES || n < 4) return listOf(items)
+        if (names > 0 && (if (box) Bar.SIGN else 0f) + n * each <= wide) return listOf(items)
         val head = if (box) Bar.HEAD else 0f
         val first = ((n * each - head) / 2 / each + 0.5f).toInt().coerceIn(0, ((wide - head) / each).toInt())
-        return listOf(items.take(first), items.drop(first))
+        val two = listOf(items.take(first), items.drop(first))
+        return if (names == 0 && signIn(listOf(items), wide, tall) >= signIn(two, wide, tall)) listOf(items) else two
+    }
+
+    /**
+     * How big its signs are in [lines] of them, [wide] by [tall] dp in all: they grow with it, every one the same, as
+     * far as they have the room side by side.
+     */
+    fun signIn(lines: List<List<BarItem>>, wide: Float, tall: Float, by: Float = 1f): Float {
+        val each = tall / lines.size
+        val across =
+            lines
+                .mapIndexed { i, l ->
+                    val n = maxOf(1, l.size)
+                    if (!box || i > 0) wide / n - 4f
+                    // The search box's own sign has to have the room for being as big as they are.
+                    else minOf((wide - Bar.SIGN) / n - 4f, (wide - Bar.BESIDE - 4f * n) / (n + 1))
+                }
+                .min()
+        val under = if (names == 2) Bar.UNDER * 1.3f * Bar.grown(each) else 0f
+        return minOf(Bar.OWN[names] * by * Bar.grown(each), each - 8f - under, across)
+    }
+
+    /**
+     * The height nearest to [tall] dp at which its signs, by themselves, are as big as a bar that tall has them: pulled
+     * taller than the room side by side lets them grow, it goes on to where a second line lets them, or no further.
+     */
+    fun filled(wide: Float, tall: Float): Float {
+        if (names > 0 || items.isEmpty() || tall <= Bar.DP) return tall
+        fun full(t: Float): Boolean {
+            val lines = inLines(wide, t)
+            return signIn(lines, wide, t) >= Bar.OWN[0] * Bar.grown(t / lines.size) - 1f
+        }
+        val most = minOf(tall, Bar.most(this).toFloat())
+        if (full(most)) return most
+        return (Bar.DP..Bar.most(this)).map { it.toFloat() }.filter { it <= Bar.DP || full(it) }.minBy { abs(it - tall) }
     }
 
     companion object {
@@ -126,18 +164,34 @@ object Bar {
 
     /** How tall it starts, in dp; the most it can be pulled to, with one line of buttons and with two. */
     const val DP = 44
-    private const val MOST = 64
-    private const val MOST_OF_TWO = 128
+    private const val MOST = 96
+    private const val MOST_OF_TWO = 160
 
     /** How tall it has to be, inside, for two lines. */
     const val TWO_LINES = 72f
+
+    /** From this tall, inside, names go under their signs. */
+    private const val TALL = 66f
 
     /** How wide the search box is at the least: with its word, and down to just its sign. */
     const val HEAD = 104f
     const val SIGN = 52f
 
+    /** What there is round the search box's sign, where that is all there is of it. */
+    internal const val BESIDE = 18f
+
+    /** How big a sign is on a bar as it starts, by how the names are shown ([BarSet.names]), and a name under one. */
+    internal val OWN = listOf(24f, 22f, 20f)
+    internal const val UNDER = 11.5f
+
+    /** How many times as big what is on a line [tall] dp is as on a bar as it starts. */
+    internal fun grown(tall: Float): Float = (tall / 40f).coerceIn(1f, 4f)
+
     /** The most it holds. */
     const val FULL = 16
+
+    /** How big a name beside its sign is as it starts. */
+    private const val NAME = 14.5f
 
     /** How much of a line each of its buttons takes beside the search box while there is room, in dp. */
     private const val EACH = 48f
@@ -197,17 +251,21 @@ object Bar {
     /** Bar [id] in style [s], filling the place it has. [still]: only a picture of it. */
     @Composable
     fun Show(id: Int, s: PanelStyle, inBox: Boolean, still: Boolean, bar: BarSet = Store.layout.barFor(id)) {
-        val shown = bar.copy(items = bar.items.filter { here(it.key) })
+        val here = bar.copy(items = bar.items.filter { here(it.key) })
         // Its last is a little in from its end, and its first too when that isn't the search box; more where it is
         // round.
-        val end = if (s.shape == 1) 10.dp else if (shown.box) 0.dp else 6.dp
+        val end = if (s.shape == 1) 10.dp else 6.dp
         BoxWithConstraints(
             with(Styles) { Modifier.fillMaxSize().dressed(s, Wear.BAR, inBox) }
-                .padding(start = if (shown.box) 0.dp else end, end = end)
+                .padding(start = if (here.box) 0.dp else end, end = end)
         ) {
             val wide = maxWidth.value
+            // Beside their signs names take all the width there is; in a bar with the height for it they go under them,
+            // so the signs can grow.
+            val shown = if (here.names == 1 && maxHeight.value >= TALL) here.copy(names = 2) else here
             val lines = shown.inLines(wide, maxHeight.value)
             val tall = maxHeight.value / lines.size
+            val sign = shown.signIn(lines, wide, maxHeight.value, s.size / 100f)
             Styles.Inked(s, Wear.BAR, inBox) {
                 if (!shown.box && shown.items.isEmpty())
                     Box(
@@ -227,7 +285,7 @@ object Bar {
                                 Modifier.fillMaxWidth().weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Line(shown, line, shown.box && n == 0, s, wide, tall, still)
+                                Line(shown, line, shown.box && n == 0, s, wide, tall, sign, still)
                             }
                         }
                     }
@@ -244,23 +302,38 @@ object Bar {
         s: PanelStyle,
         wide: Float,
         tall: Float,
+        sign: Float,
         still: Boolean,
     ) {
-        // Pulled out taller than a bar usually is, what is on it grows with it.
-        val grows = (tall / MOST).coerceIn(1f, 1.6f)
-        val by = s.size / 100f * grows
-        val said = s.letters / 100f * grows
         val names = bar.names
-        // By their names, each as wide as its own asks for; when those don't fit, only the signs.
-        val word = if (names == 1) 14.5f * said else 11.5f * said
-        val under = if (names == 2) word * 1.3f else 0f
-        val sign = minOf((if (names == 0) 24f else if (names == 1) 22f else 20f) * by, tall - 8f - under)
-        val asks = items.map { b -> if (names == 1) sign + 8f + Styles.wide(name(b.key)) * word + 10f else 0f }
-        val head = if (box) SIGN else 0f
+        val head = if (box) maxOf(SIGN, sign + BESIDE) else 0f
         val room = wide - head
+        val large = s.size / 100f
+        val said = s.letters / 100f
+        // By their names, each as wide as its own asks for; when those don't fit, only the signs.
+        val widths = items.map { Styles.wide(name(it.key)) }
+        fun asked(by: Float) =
+            widths.map { (OWN[1] * large * by).coerceAtMost(tall - 8f) + 18f + it * NAME * said * by }
+        // What is on it grows with it, its names too, as far as those fit.
+        val grows =
+            grown(tall).let { g ->
+                if (names != 1) g
+                else generateSequence(g) { it - 0.05f }.takeWhile { it > 1f }.firstOrNull { asked(it).sum() <= room } ?: 1f
+            }
+        val asks = asked(grows)
         val beside = names == 1 && asks.sum() <= room
-        val each = if (box) minOf(if (names == 2) 60f else EACH, room / items.size.coerceAtLeast(1)) else 0f
-        if (box)
+        // Under them, all the size the longest has room for.
+        val under =
+            (room / items.size.coerceAtLeast(1) - 6f) / (widths.maxOrNull() ?: 1f).coerceAtLeast(0.1f)
+        val word = if (names == 1) NAME * said * grows else minOf(UNDER * said * grows, maxOf(under, 10f))
+        val big = if (beside) (OWN[1] * large * grows).coerceAtMost(tall - 8f) else sign
+        val each =
+            if (box) minOf(maxOf(if (names == 2) 60f else EACH, big + 10f), room / items.size.coerceAtLeast(1)) else 0f
+        if (box) {
+            val left = wide - (if (beside) asks.sum() else each * items.size)
+            val glass = minOf(22f * large * grown(tall), tall - 8f, maxOf(head - BESIDE, (left - 28f) * 0.4f))
+            // Its word is as big as what is left for it lets it be.
+            val text = minOf(15f * said * grown(tall), (left - 28f - glass) / Styles.wide("Search"))
             Row(
                 Modifier.weight(1f)
                     .fillMaxHeight()
@@ -268,11 +341,11 @@ object Bar {
                     .padding(start = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                KueSettings.Icon(KueSettings.Icons.SEARCH, minOf(22f * by, tall - 8f).dp, Pen.sign, 2.2f)
+                KueSettings.Icon(KueSettings.Icons.SEARCH, glass.dp, Pen.sign, 2.2f)
                 Spacer(Modifier.width(10.dp))
-                if (wide - (if (beside) asks.sum() else each * items.size) >= HEAD)
-                    Styles.Label("Search", 15f * said, Pen.soft, line = 1.4f)
+                if (left >= HEAD - 8f && text >= 12f) Styles.Label("Search", text, Pen.soft, line = 1.4f)
             }
+        }
         // The engine's page belongs with the search box, so the line comes after it.
         val after = if (!box) -1 else if (items.firstOrNull()?.key == ENGINE) 1 else 0
         items.forEachIndexed { i, b ->
@@ -286,14 +359,14 @@ object Bar {
                 }
             val has = if (beside) asks[i] else if (box) each else wide / items.size
             Box(place.fillMaxHeight(), contentAlignment = Alignment.Center) {
-                Slot(b, s, if (names == 1 && !beside) 0 else names, minOf(sign, has - 4f), word, has, grows, still)
+                Slot(b, s, if (names == 1 && !beside) 0 else names, minOf(big, has - 4f), word, has, tall, still)
             }
         }
     }
 
     /**
      * One of them in a place [wide] dp wide: its sign, [size] dp big, with its name beside or under it, or what a
-     * reading or the battery says, no taller than the others however tall the bar is ([grows]).
+     * reading or the battery says, with the line [tall].
      */
     @Composable
     private fun BoxScope.Slot(
@@ -303,7 +376,7 @@ object Bar {
         size: Float,
         word: Float,
         wide: Float,
-        grows: Float,
+        tall: Float,
         still: Boolean,
     ) {
         val context = LocalContext.current
@@ -330,10 +403,14 @@ object Bar {
             ) {
                 val reading = Health.kind(Panels.reading(b.key))
                 val face = PanelStyle(fill = Paint.NONE, word = names > 0, face = 3, size = s.size, letters = s.letters)
-                val tall = Modifier.heightIn(max = (DP * grows).dp).padding(horizontal = 4.dp, vertical = 2.dp)
+                // No taller than the signs beside it are, with their names.
+                val high = if (names > 0) tall else minOf(tall, maxOf(DP.toFloat(), size * 1.75f))
+                val fits = Modifier.heightIn(max = high.dp).padding(horizontal = 4.dp, vertical = 2.dp)
                 when {
-                    reading != null -> Box(tall) { KueCard.Reading(reading, face, tap = !still) }
-                    b.key == Panels.BATTERY -> Box(tall) { Styles.BatteryFace(face) }
+                    // Too narrow for what it says: the sign, as big as the others.
+                    (reading != null || b.key == Panels.BATTERY) && wide < 26f -> Sign(b, size.dp)
+                    reading != null -> Box(fits) { KueCard.Reading(reading, face, tap = !still) }
+                    b.key == Panels.BATTERY -> Box(fits) { Styles.BatteryFace(face) }
                     names == 1 ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Sign(b, size.dp, who, hears)
@@ -351,7 +428,7 @@ object Bar {
                 Home.Badge(
                     count,
                     Modifier.align(Alignment.Center)
-                        .offset(x = if (names == 1) (14 - wide / 2).dp + size.dp else (size * 0.5f).dp, y = (-10).dp)
+                        .offset(x = if (names == 1) (14 - wide / 2).dp + size.dp else (size * 0.5f).dp, y = (size * -0.42f).dp)
                         .graphicsLayer {
                             scaleX = 0.72f
                             scaleY = 0.72f
