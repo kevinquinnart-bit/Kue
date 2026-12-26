@@ -1,9 +1,13 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuetv
 
-// A colour of its own for each part of KueTV, and settings laid out as tiles.
+// A colour of its own for each part of KueTV, and how a page of settings is laid out.
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -16,6 +20,7 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 private fun flat(c: Color): Brush = Brush.linearGradient(listOf(c, c))
 
@@ -140,11 +145,14 @@ object Tones {
 /** The colour of the part on screen. */
 val LocalTone = staticCompositionLocalOf { Tones.sky }
 
-/** The picture of the page of Settings on screen, for a tile that has none of its own. */
+/** The picture of the page of Settings on screen, for a section that has none of its own. */
 val LocalToneIcon = staticCompositionLocalOf { KueSettings.Icons.GEAR }
 
-/** Whether a row draws itself as a tile: inside a section of Settings, and nowhere else. */
-val LocalSettingTiles = staticCompositionLocalOf { false }
+/** Whether a row draws itself as a line of a section's box: inside a section of Settings, and nowhere else. */
+val LocalSettingLines = staticCompositionLocalOf { false }
+
+/** How far a line's words are set in from the edge of its box. */
+internal val LINE_IN = 12.dp
 
 /** Whether a plain row in a list has a card of its own behind it; not in a column that is a card already. */
 val LocalRowCards = staticCompositionLocalOf { true }
@@ -173,9 +181,97 @@ private const val TILE = "tile"
 
 internal fun Modifier.asTile(): Modifier = layoutId(TILE)
 
+private const val LINE = "line"
+
+/** A line of a section's box, edge to edge; anything else in the box is set in to match its words. */
+internal fun Modifier.asLine(): Modifier = layoutId(LINE)
+
+/** What is in a section of Settings, one under the other, with a fine line above each. */
+@Composable
+internal fun LineFlow(content: @Composable () -> Unit) {
+    val ink = Looks.soft.copy(alpha = 0.2f)
+    // Where the fine lines go, set as the box is laid out.
+    val at = remember { mutableStateOf(emptyList<Int>()) }
+    Layout(
+        content,
+        Modifier.fillMaxWidth().drawBehind {
+            val side = LINE_IN.toPx()
+            at.value.forEach { y ->
+                drawLine(ink, Offset(side, y.toFloat()), Offset(size.width - side, y.toFloat()), 1.dp.toPx())
+            }
+        },
+    ) { parts, limits ->
+        val wide = limits.maxWidth
+        val side = LINE_IN.roundToPx()
+        val room = 8.dp.roundToPx()
+        val marks = ArrayList<Int>()
+        var y = 0
+        val put = parts.map { part ->
+            val line = part.layoutId == LINE
+            val each = if (line) wide else wide - 2 * side
+            val p = part.measure(Constraints(minWidth = each, maxWidth = each))
+            val top = y + if (line || p.height == 0) 0 else room
+            if (p.height > 0) {
+                marks.add(y)
+                y = top + p.height + if (line) 0 else room
+            }
+            Triple(p, if (line) 0 else side, top)
+        }
+        Snapshot.withoutReadObservation { if (at.value != marks) at.value = marks }
+        layout(wide, y) { put.forEach { (p, x, top) -> p.place(x, top) } }
+    }
+}
+
 /**
- * Lays out a section of Settings: tiles side by side, as many as [columns] to a row and stretched to fill it; anything
- * else (a line of words, a set of choices) the full width.
+ * The sections of a page of Settings, in their order: one under the other, or down two columns where there is room for
+ * two (a TV, a phone on its side), so more of the page shows at once and a name is never far from its switch.
+ */
+@Composable
+internal fun SectionFlow(gap: Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    // Where the second column begins, kept while the sections stay the same: none jumps across as its words arrive,
+    // unless a long list has arrived since and left one side far longer than it need be.
+    val kept = remember { IntArray(2) }
+    Layout(content, modifier.fillMaxWidth()) { parts, limits ->
+        val space = gap.roundToPx()
+        val wide = limits.maxWidth
+        val two = wide >= 700.dp.roundToPx()
+        val each =
+            if (!two) wide else if (parts.size > 1) (wide - space) / 2 else minOf(wide, 640.dp.roundToPx())
+        val put = parts.map { it.measure(Constraints(minWidth = each, maxWidth = each)) }
+        val heights = put.map { it.height }
+        val best = columnBreak(heights, space)
+        if (
+            kept[0] != put.size ||
+                tallerColumn(heights, space, kept[1]) - tallerColumn(heights, space, best) > 240.dp.roundToPx()
+        ) {
+            kept[0] = put.size
+            kept[1] = best
+        }
+        val tall = intArrayOf(0, 0)
+        val places = put.mapIndexed { i, p ->
+            val column = if (two && i >= kept[1]) 1 else 0
+            val y = tall[column]
+            if (p.height > 0) tall[column] += p.height + space
+            column * (each + space) to y
+        }
+        layout(wide, (tall.max() - space).coerceAtLeast(0)) {
+            put.forEachIndexed { i, p -> p.place(places[i].first, places[i].second) }
+        }
+    }
+}
+
+/** How many sections, of these heights, go down the first of two columns for the two to come out closest in length. */
+internal fun columnBreak(tall: List<Int>, gap: Int): Int =
+    (1 until tall.size).minByOrNull { tallerColumn(tall, gap, it) } ?: tall.size
+
+/** How long the longer column is with the second one beginning at section [at]. */
+internal fun tallerColumn(tall: List<Int>, gap: Int, at: Int): Int {
+    fun run(from: Int, to: Int) = (from until to).sumOf { tall[it] + gap }
+    return maxOf(run(0, at), run(at, tall.size))
+}
+
+/**
+ * Lays out tiles side by side, as many as [columns] to a row and stretched to fill it; anything else the full width.
  */
 @Composable
 internal fun TileFlow(columns: Int, tall: Dp, gap: Dp, content: @Composable () -> Unit) {

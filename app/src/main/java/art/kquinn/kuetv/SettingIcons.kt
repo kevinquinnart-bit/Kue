@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuetv
 
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -67,6 +67,24 @@ object SettingIcons {
             listOf("movies", "series") to KueSettings.Icons.FILM,
             listOf("history", "your things") to KueSettings.Icons.THINGS,
         )
+
+    /** The icon by the name of a section; null when its words name nothing known. */
+    fun forSection(title: String): String? =
+        when (title) {
+            "Privacy",
+            "VPN on this TV",
+            "VPN on this phone" -> KueSettings.Icons.PRIVACY
+            "Irish players on the TV" -> SettingsPlan.pages.first { it.name == SettingsPlan.PHONE_TV }.icon
+            "Programme reminders" -> KueSettings.Icons.NOTICES
+            "Opening with the TV" -> KueSettings.Icons.PLAY
+            "The TV from this phone" -> KueSettings.Icons.CAST
+            "Sync with other device" -> TvSettingIcons.SYNC
+            "Recordings in Drive" -> KueSettings.Icons.BACKUP
+            "History" -> TvSettingIcons.CLOCK
+            "The remote's spare buttons" -> TvSettingIcons.REMOTE
+            "Channel names and categories" -> KueSettings.Icons.EDIT
+            else -> forLabel(title).takeIf { it != KueSettings.Icons.DOT }
+        }
 
     /** The icon for a settings row named [label]; a small dot when its words name nothing known. */
     fun forLabel(label: String): String {

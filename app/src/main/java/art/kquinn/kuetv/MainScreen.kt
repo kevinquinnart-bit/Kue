@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -1529,8 +1529,13 @@ internal fun MainScreen(
                             SettingsPlan.CHANNELS to "Favourites · Categories",
                             SettingsPlan.PROVIDER to if (savedProviders.isEmpty()) "Not set up" else "Signed in",
                             SettingsPlan.RECORDING to
-                                "Record on " + RecordOn.shortWords(recordOnNow, RecordOn.kind(context)),
-                            SettingsPlan.MOVIES to "Add-ons (" + addOns.size + "), accounts",
+                                "Records " + RecordOn.words(RecordOn.resolve(recordOnNow, RecordOn.kind(context))),
+                            SettingsPlan.MOVIES to
+                                when (addOns.size) {
+                                    0 -> "No add-ons yet"
+                                    1 -> "1 add-on"
+                                    else -> addOns.size.toString() + " add-ons"
+                                },
                             SettingsPlan.PHONE_TV to
                                 "Sync " +
                                     if (!paired) "off"
@@ -1546,7 +1551,7 @@ internal fun MainScreen(
                                     Looks.schemes[Looks.scheme].name +
                                     " · " +
                                     Looks.themes[Looks.theme],
-                            SettingsPlan.YOURS to "Using " + profile.name + if (profile.kids) " (kids)" else "",
+                            SettingsPlan.YOURS to "Profile: " + profile.name + if (profile.kids) " (kids)" else "",
                             SettingsPlan.BACKUP to
                                 when {
                                     !drive.isSetUp -> "Not set up"
@@ -1567,19 +1572,21 @@ internal fun MainScreen(
                         verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 6.dp),
                     ) {
                         if (page == null) {
-                            Heading("Settings")
                             // Search all settings: type a word, and every setting it is in is listed with where it
                             // lives; OK goes straight there, with its section open.
                             var settingsQuery by remember { mutableStateOf<String?>(null) }
                             val typedQuery = settingsQuery
-                            if (typedQuery == null) {
-                                FocusRow(
-                                    "Search all settings",
-                                    { settingsQuery = "" },
-                                    look = Look.OTHER,
-                                    drawn = KueSettings.Icons.SEARCH,
-                                )
-                            } else {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) { Heading("Settings") }
+                                // Beside the page's name, as in KueSounds, so the boxes have the screen.
+                                if (typedQuery == null)
+                                    HeroButton(
+                                        KueSettings.Icons.SEARCH,
+                                        "Search all settings",
+                                        { settingsQuery = "" },
+                                    )
+                            }
+                            if (typedQuery != null) {
                                 Field("Search all settings", typedQuery) { settingsQuery = it }
                                 val hits = remember(typedQuery) { SettingsIndex.find(typedQuery) }
                                 if (typedQuery.isNotBlank() && hits.isEmpty()) Note("Nothing found.")
@@ -1600,19 +1607,20 @@ internal fun MainScreen(
                                 }
                                 FocusRow("Close the search", { settingsQuery = null }, look = Look.OTHER)
                             }
-                            // The subjects, a tile each in a colour of its own, the most used first.
+                            // The subjects, a box each, the most used first.
                             val subjects =
                                 SettingsPlan.pages.filterNot { (it.tvOnly && phone) || (it.phoneOnly && !phone) }
-                            val across = if (phone) 2 else 4
+                            val across = if (phone) 2 else 3
                             Column(
                                 Modifier.padding(if (phone) 0.dp else 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(if (phone) 10.dp else 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 subjects.chunked(across).forEach { line ->
                                     Row(
                                         Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                                         horizontalArrangement = Arrangement.spacedBy(if (phone) 10.dp else 12.dp),
                                     ) {
+                                        // As tall as the wordiest box in the row needs.
                                         line.forEach { p ->
                                             SubjectTile(
                                                 p.name,
@@ -1628,11 +1636,7 @@ internal fun MainScreen(
                                                 },
                                                 Modifier.weight(1f)
                                                     .fillMaxHeight()
-                                                    .heightIn(
-                                                        min =
-                                                            (if (phone) 128.dp else 100.dp) *
-                                                                LocalTextScale.current.coerceAtLeast(1f)
-                                                    )
+                                                    .heightIn(min = if (phone) 100.dp else 74.dp)
                                                     .then(
                                                         if (p.name == leftFrom[0]) Modifier.focusRequester(backTo)
                                                         else Modifier
@@ -1648,7 +1652,7 @@ internal fun MainScreen(
                                 Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(Tones.settings(page).fill)
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .padding(horizontal = 16.dp, vertical = if (phone) 12.dp else 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
@@ -1676,10 +1680,7 @@ internal fun MainScreen(
                                 if (SettingsPlan.place(from[0], title) == page) SettingsPanel(title, content)
                             }
                             // The remote lands on the page's first row, whichever section it is in.
-                            Column(
-                                Modifier.fillMaxWidth().focusRequester(pageFirst).focusGroup(),
-                                verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 10.dp),
-                            ) {
+                            SectionFlow(12.dp, Modifier.focusRequester(pageFirst).focusGroup()) {
                                 for (old in SettingsPlan.sources(page, phone)) androidx.compose.runtime.key(old) {
                                     from[0] = old
                                     when (old) {
@@ -2060,14 +2061,19 @@ internal fun MainScreen(
                                                         }
                                                     }
                                                 FocusRow(
-                                                    "Categories: show, hide and order" +
-                                                        if (hiddenCount == 0) "" else " ($hiddenCount hidden)",
+                                                    "Categories: show, hide and order",
                                                     onCategories,
                                                     look = Look.OTHER,
+                                                    value = if (hiddenCount == 0) null else "$hiddenCount hidden",
                                                 )
                                             }
                                             fold("Free channels") {
-                                                FocusRow("Free channel lists ($freeCount)", onFree, look = Look.OTHER)
+                                                FocusRow(
+                                                    "Free channel lists",
+                                                    onFree,
+                                                    look = Look.OTHER,
+                                                    value = freeCount.toString(),
+                                                )
                                             }
                                             fold("TV guide") {
                                                 val offset = remember(Choices.changes) { GuideOffset.minutes(context) }
@@ -2137,23 +2143,22 @@ internal fun MainScreen(
                                                                     runCatching { CloudRecorder.status(context) }
                                                                         .fold(
                                                                             {
-                                                                                "Cloud: working · %.0f GB free · %d to record"
+                                                                                "Working · %.0f GB free · %d to record"
                                                                                     .format(it.freeGb, it.plans)
                                                                             },
-                                                                            {
-                                                                                "Cloud: not answering · OK to try again"
-                                                                            },
+                                                                            { "Not answering · OK to try again" },
                                                                         )
                                                                 }
                                                         }
                                                     FocusRow(
-                                                        answer ?: "Asking the cloud recorder…",
+                                                        "Cloud recorder",
                                                         { asked++ },
                                                         look = Look.OTHER,
                                                         below =
-                                                            if (recordOn != RecordOn.CLOUD)
-                                                                "Record on isn't set to Cloud"
-                                                            else null,
+                                                            (answer ?: "Asking…") +
+                                                                if (recordOn != RecordOn.CLOUD)
+                                                                    " · not chosen above"
+                                                                else "",
                                                     )
                                                 }
                                             }
@@ -2475,9 +2480,10 @@ internal fun MainScreen(
                                             }
                                             fold("Add-ons") {
                                                 FocusRow(
-                                                    "My add-ons (" + addOns.size + ")",
+                                                    "My add-ons",
                                                     onAddOns,
                                                     look = Look.OTHER,
+                                                    value = addOns.size.takeIf { it > 0 }?.toString(),
                                                     below = addOnsSummary(addOns),
                                                 )
                                                 FocusRow(
@@ -3185,20 +3191,23 @@ internal fun MainScreen(
                                                 else {
                                                     appList.forEach { a ->
                                                         FocusRow(
-                                                            a.name + " · " + Storage.mb(a.bytes),
+                                                            a.name,
                                                             {
                                                                 if (!Storage.openAppPage(context, a.packageName))
                                                                     kueToast(context, "That app's page wouldn't open.")
                                                             },
                                                             look = Look.OTHER,
+                                                            value = Storage.mb(a.bytes),
                                                             below = if (a.amazon) "Amazon app" else null,
                                                         )
                                                     }
                                                 }
-                                                // The free channels' own player apps, by country: add a country's
-                                                // missing ones in one go, or add or remove one at a time. Looked at
-                                                // again each time KueTV comes back to the front.
                                             }
+                                        }
+                                        // The free channels' own player apps, by country: add a country's missing
+                                        // ones in one go, or add or remove one at a time. Looked at again each time
+                                        // KueTV comes back to the front. Last: it is the longest list on the page.
+                                        SettingsPlan.PLAYER_APPS -> {
                                             fold("Channel player apps") {
                                                 val players by
                                                     produceState<List<TvAppsOnDevice.Found?>?>(null, Resumes.count) {
@@ -3306,7 +3315,12 @@ internal fun MainScreen(
                                                                 country == tvCountry
                                                         )
                                                             body()
-                                                        else fold("$country channel players", body)
+                                                        else
+                                                            Fold(
+                                                                "This TV|$country channel players",
+                                                                "$country channel players",
+                                                                content = body,
+                                                            )
                                                     }
                                                 }
                                             }
@@ -3314,18 +3328,19 @@ internal fun MainScreen(
                                         "Help and about" -> {
                                             fold("Checks") {
                                                 FocusRow(
-                                                    "Health check" +
-                                                        if (notWorking == 0) "" else " · $notWorking not working",
+                                                    "Health check",
                                                     onHealth,
                                                     look = Look.OTHER,
+                                                    below = if (notWorking == 0) null else "$notWorking not working",
                                                 )
                                                 FocusRow("Problem report", onReport, look = Look.OTHER)
                                             }
                                             fold("Version and updates") {
                                                 FocusRow(
-                                                    "About and updates · version " + BuildConfig.VERSION_NAME,
+                                                    "About and updates",
                                                     onAbout,
                                                     look = Look.OTHER,
+                                                    value = BuildConfig.VERSION_NAME,
                                                 )
                                             }
                                         }

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.CancellationException
@@ -279,53 +280,57 @@ internal fun VpnScreen(onDone: () -> Unit) {
         opened = true
     }
     val device = if (phone) "phone" else "TV"
+    // The same headed boxes as the rest of Settings: the phone's connection first, then the device's own VPN.
+    val boxes: @Composable (@Composable () -> Unit) -> Unit = { own ->
+        SectionFlow(12.dp, Modifier) {
+            SettingsPanel("Irish players on the TV") { PhoneLinkRow(Modifier.focusRequester(first)) }
+            SettingsPanel("VPN on this $device", own)
+        }
+    }
+    // The main button is yellow on the phone. On the TV it is a line like the rest: yellow is where the remote is.
+    val main = if (phone) Look.MAIN else Look.OTHER
     if (adding) {
         Page("VPN", "", null) {
-            PhoneLinkRow(Modifier.focusRequester(first))
-            Heading("VPN on this $device")
-            Note(
-                "Add the OpenVPN file from your VPN company, and the username and password that go with it. While the VPN is on it covers the whole $device."
-            )
-            // KueTV's answer shows by the buttons instead, where it is seen.
-            if (said == null && !details.isEmpty) StatusBox(vpnStatus(Vpn.level))
-            phoneAddress?.let { address ->
-                InfoPanel(
-                    "Easiest: on your phone, on the same Wi-Fi, open $address. Choose the file there and type the username and password."
-                )
-            }
-            Field("VPN username", user, modifier = Modifier.focusRequester(next)) { user = it }
-            Field("VPN password", pass, secret = true) { pass = it }
-            // One press: KueTV fetches the Dublin server's file itself and keeps it with the login above.
-            FocusRow(
-                if (busy) "Reading…" else "Use VPN Jantit's Dublin server with this login",
-                { keep("", JANTIT_IRELAND, user, pass) },
-                look = Look.MAIN,
-                below = "Free server in Dublin. Make the login on their page first (below).",
-            )
-            // KueTV's answer, here by the buttons, so it is seen without going back to the top.
-            said?.let { StatusBox(it) }
-            Fold("VPN|Another VPN", "Another VPN") {
-                if (phone) FocusRow("Choose its OpenVPN file on this phone", { pick.launch("*/*") }, look = Look.OTHER)
-                Field("Or a link to its OpenVPN file", link) { link = it }
+            boxes {
+                Note("Covers the whole $device while it's on.")
+                // KueTV's answer shows by the buttons instead, where it is seen.
+                if (said == null && !details.isEmpty) StatusBox(vpnStatus(Vpn.level))
+                phoneAddress?.let { Note("Easier from your phone: open $it") }
+                Field("VPN username", user, modifier = Modifier.focusRequester(next)) { user = it }
+                Field("VPN password", pass, secret = true) { pass = it }
+                // One press: KueTV fetches the Dublin server's file itself and keeps it with the login above.
                 FocusRow(
-                    if (busy) "Reading…" else "Add that link with this login",
-                    { keep("", link, user, pass) },
-                    look = Look.OTHER,
+                    if (busy) "Reading…" else "Use VPN Jantit's Dublin server",
+                    { keep("", JANTIT_IRELAND, user, pass) },
+                    look = main,
+                    below = "Free · make the login on their page first",
                 )
-                if (!details.isEmpty)
+                // KueTV's answer, here by the buttons, so it is seen without going back to the top.
+                said?.let { StatusBox(it) }
+                Fold("VPN|Another VPN", "Another VPN") {
+                    if (phone)
+                        FocusRow("Choose its OpenVPN file on this phone", { pick.launch("*/*") }, look = Look.OTHER)
+                    Field("Or a link to its OpenVPN file", link) { link = it }
                     FocusRow(
-                        "Keep the file I have, with this username and password",
-                        { keep(details.config, "", user, pass) },
+                        if (busy) "Reading…" else "Add that link with this login",
+                        { keep("", link, user, pass) },
                         look = Look.OTHER,
                     )
-            }
-            Fold("VPN|Where to get a free Irish one", "Where to get a free Irish one") {
-                InfoPanel(
-                    "VPN Jantit has a free server in Dublin. On their page, make an account for the server called Ireland 1:\n" +
-                        "https://www.vpnjantit.com/create-free-account?server=ie1&type=OpenVPN\n" +
-                        "Type the username and password above exactly as their page shows them (they add -vpnjantit.com to the username), then choose \"Use VPN Jantit's Dublin server\".\n" +
-                        "A free account there lasts 7 days. When it runs out, KueTV says so: make a new one and add it here again."
-                )
+                    if (!details.isEmpty)
+                        FocusRow(
+                            "Keep the file I have, with this username and password",
+                            { keep(details.config, "", user, pass) },
+                            look = Look.OTHER,
+                        )
+                }
+                Fold("VPN|Where to get a free Irish one", "Where to get a free Irish one") {
+                    InfoPanel(
+                        "VPN Jantit has a free server in Dublin. On their page, make an account for the server called Ireland 1:\n" +
+                            "https://www.vpnjantit.com/create-free-account?server=ie1&type=OpenVPN\n" +
+                            "Type the username and password above exactly as their page shows them (they add -vpnjantit.com to the username), then choose \"Use VPN Jantit's Dublin server\".\n" +
+                            "A free account there lasts 7 days. When it runs out, KueTV says so: make a new one and add it here again."
+                    )
+                }
             }
             FocusRow(
                 if (details.isEmpty) "‹ Back" else "‹ Back, without changing anything",
@@ -346,52 +351,58 @@ internal fun VpnScreen(onDone: () -> Unit) {
         }
         val shown = remember(tick, Vpn.level, Vpn.step) { vpnStatus(Vpn.level) }
         Page("VPN", "", null) {
-            PhoneLinkRow(Modifier.focusRequester(first))
-            Heading("VPN on this $device")
-            Note("Server: $server. While the VPN is on it covers the whole $device.")
-            StatusBox(said ?: shown)
-            if (Vpn.isOn || Vpn.isTrying) {
+            boxes {
+                Note("Server: $server")
+                StatusBox(said ?: shown)
+                if (Vpn.isOn || Vpn.isTrying) {
+                    FocusRow(
+                        "Disconnect",
+                        {
+                            Vpn.stop(context)
+                            said = null
+                        },
+                        Modifier.focusRequester(next),
+                        look = main,
+                    )
+                } else {
+                    FocusRow("Connect", connectOrAsk, Modifier.focusRequester(next), look = main)
+                }
                 FocusRow(
-                    "Disconnect",
+                    "Where the $device appears to be",
+                    checkWhere,
+                    look = Look.OTHER,
+                    value = where ?: "Press to check",
+                )
+                FocusRow(
+                    "Connect when KueTV opens",
+                    { Vpn.connectOnOpen(context, !auto) },
+                    look = Look.OTHER,
+                    switch = auto,
+                )
+                FocusRow(
+                    "Change the VPN file or login",
                     {
-                        Vpn.stop(context)
+                        editing = true
                         said = null
                     },
-                    Modifier.focusRequester(next),
-                    look = Look.MAIN,
+                    look = Look.OTHER,
                 )
-            } else {
-                FocusRow("Connect", connectOrAsk, Modifier.focusRequester(next), look = Look.MAIN)
-            }
-            FocusRow("Where the $device appears to be: " + (where ?: "press to check"), checkWhere, look = Look.OTHER)
-            FocusRow(
-                "Connect when KueTV opens: " + if (auto) "on" else "off",
-                { Vpn.connectOnOpen(context, !auto) },
-                look = Look.OTHER,
-            )
-            FocusRow(
-                "Change the VPN file or login",
-                {
-                    editing = true
-                    said = null
-                },
-                look = Look.OTHER,
-            )
-            FocusRow(
-                "Remove the VPN details",
-                {
-                    if (Vpn.isOn || Vpn.isTrying) Vpn.stop(context)
-                    Vpn.forget(context)
-                    said = Status("Removed.", Status.OK)
-                },
-                look = Look.OTHER,
-            )
-            Fold("VPN|How it works", "How it works") {
-                InfoPanel(
-                    "While the VPN is on, everything on this $device goes through it, not just KueTV.\n" +
-                        "Your home Wi-Fi stays reachable, so the phone page and keeping in step still work.\n" +
-                        "A free account that runs out shows here as refused: make a new one and add it again."
+                FocusRow(
+                    "Remove the VPN details",
+                    {
+                        if (Vpn.isOn || Vpn.isTrying) Vpn.stop(context)
+                        Vpn.forget(context)
+                        said = Status("Removed.", Status.OK)
+                    },
+                    look = Look.OTHER,
                 )
+                Fold("VPN|How it works", "How it works") {
+                    InfoPanel(
+                        "While the VPN is on, everything on this $device goes through it, not just KueTV.\n" +
+                            "Your home Wi-Fi stays reachable, so the phone page and keeping in step still work.\n" +
+                            "A free account that runs out shows here as refused: make a new one and add it again."
+                    )
+                }
             }
             FocusRow("‹ Back", onDone, look = Look.OTHER)
         }

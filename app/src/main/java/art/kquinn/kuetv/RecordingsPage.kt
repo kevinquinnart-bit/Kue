@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.net.Uri
@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -220,40 +219,19 @@ internal fun Pane.RecordingsPane(
         LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
             // Videos on this device and on the network, at the top where they are seen, each opened when chosen.
             item(key = "tools") {
-                CompositionLocalProvider(LocalSettingTiles provides true) {
-                    TileFlow(3, (if (phone) 108.dp else 104.dp) * LocalTextScale.current.coerceAtLeast(1f), 8.dp) {
-                        FocusRow(
-                            "Device",
-                            { showDevice = !showDevice },
-                            look = Look.OTHER,
-                            drawn = KueSettings.Icons.VIDEO,
-                            below = if (showDevice) "Open" else "Videos",
-                        )
-                        FocusRow(
-                            "Network",
-                            {
-                                showNet = !showNet
-                                if (showNet && servers == null) lookForServers()
-                            },
-                            look = Look.OTHER,
-                            drawn = KueSettings.Icons.HUB,
-                            below = if (showNet) "Open" else "NAS",
-                        )
-                        FocusRow(
-                            "Delete",
-                            { clearing = true },
-                            look = Look.OTHER,
-                            drawn = KueSettings.Icons.BIN,
-                            below = "Watched or all",
-                        )
-                        if (PhoneShare.sharing.isNotEmpty())
-                            FocusRow(
-                                "Stop lending to the TV",
-                                { PhoneShare.stop(context) },
-                                look = Look.OTHER,
-                                below = PhoneShare.sharing,
-                            )
+                TileFlow(3, 0.dp, 8.dp) {
+                    ToolTile("Device", if (showDevice) "Open" else "Videos", KueSettings.Icons.VIDEO) {
+                        showDevice = !showDevice
                     }
+                    ToolTile("Network", if (showNet) "Open" else "NAS", KueSettings.Icons.HUB) {
+                        showNet = !showNet
+                        if (showNet && servers == null) lookForServers()
+                    }
+                    ToolTile("Delete", "Watched or all", KueSettings.Icons.BIN) { clearing = true }
+                    if (PhoneShare.sharing.isNotEmpty())
+                        ToolTile("Stop lending to the TV", PhoneShare.sharing, KueSettings.Icons.CAST) {
+                            PhoneShare.stop(context)
+                        }
                 }
             }
             run {

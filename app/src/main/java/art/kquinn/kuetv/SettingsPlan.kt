@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuetv
 
 // One list of subjects, each a page of panels that are always open, each panel saying how it is set now and what can be
@@ -52,6 +52,8 @@ internal object SettingsPlan {
     /** The parts once on the first page of Settings: reminders, privacy and permissions, the other Kue apps. */
     const val REMINDERS = "Reminders"
     const val ABOUT = "About"
+    /** The channels' own player apps, by country: the longest list on This TV, so the last. */
+    const val PLAYER_APPS = "Player apps"
 
     /** Which old parts draw onto [page], in order. */
     fun sources(page: String, phone: Boolean): List<String> =
@@ -62,7 +64,7 @@ internal object SettingsPlan {
             RECORDING -> listOf("Your channels", "Backup and sync")
             PHONE_TV -> if (phone) listOf(START, "Backup and sync") else listOf("Backup and sync")
             MOVIES -> listOf("Movies and series")
-            THIS_TV -> listOf(START, "This TV", "Watching")
+            THIS_TV -> listOf(START, "This TV", "Watching", PLAYER_APPS)
             LOOK -> listOf("Look and feel")
             BACKUP -> listOf("Backup and sync")
             YOURS -> listOf("Your things", REMINDERS)
@@ -90,7 +92,8 @@ internal object SettingsPlan {
                 }
             "Watching" -> if (section == "The remote's spare buttons") THIS_TV else WATCHING
             "Movies and series" -> MOVIES
-            "This TV" -> THIS_TV
+            "This TV",
+            PLAYER_APPS -> THIS_TV
             "Look and feel" -> LOOK
             "Help and about",
             ABOUT -> HELP

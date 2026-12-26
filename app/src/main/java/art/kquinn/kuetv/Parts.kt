@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.os.SystemClock
@@ -139,8 +139,8 @@ internal fun FocusRow(
     /** How far through what is on now is, 0 to 1, as a line under the words. */
     bar: Float? = null,
 ) {
-    if (LocalSettingTiles.current && look == Look.OTHER && leading == null && arrow == null && !boxed) {
-        SettingTile(text, onClick, modifier, onFocus, onHold, below, drawn, icon, switch, value)
+    if (LocalSettingLines.current && look == Look.OTHER && leading == null) {
+        SettingLine(text, onClick, modifier, onFocus, onHold, below, drawn, icon, switch, value, arrow, bold)
         return
     }
     var focused by remember { mutableStateOf(false) }
@@ -153,6 +153,13 @@ internal fun FocusRow(
             ?: if (LocalSettingIcons.current && icon == null && leading == null) SettingIcons.forLabel(words) else null
     val phoneRow = LocalPhone.current
     val button = if (phoneRow) look else Look.ROW
+    // A button or a setting shows all its words, on more lines where it needs them. A row in a long list on the TV keeps
+    // to one, so the list stays even: it is cut short with "…", and scrolls along while the remote is on it.
+    val wraps = phoneRow || look != Look.ROW
+    val along =
+        if (focused && !wraps) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_200)
+        else Modifier
+    val end = if (focused && !wraps) TextOverflow.Clip else TextOverflow.Ellipsis
     val card = LocalRowCards.current && fill == null
     Row(
         modifier
@@ -216,14 +223,9 @@ internal fun FocusRow(
                 fontWeight =
                     if (bold || focused || chosen || playing || button == Look.MAIN) FontWeight.Bold
                     else FontWeight.Normal,
-                // A phone has no remote to scroll a long row along, so there the words run onto more lines instead.
-                maxLines = if (phoneRow) 3 else 1,
-                // Too long for the row: cut short with "…", and while the remote is on it, scrolls along to show the
-                // rest.
-                overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
-                modifier =
-                    if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_200)
-                    else Modifier,
+                maxLines = if (wraps) 4 else 1,
+                overflow = end,
+                modifier = along,
             )
             if (below != null) {
                 Text(
@@ -231,11 +233,9 @@ internal fun FocusRow(
                     below,
                     color = if (focused || button == Look.MAIN) SoftOnYellow else Soft,
                     fontSize = Sizes.SUB,
-                    maxLines = if (phoneRow) 3 else 1,
-                    overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
-                    modifier =
-                        if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_200)
-                        else Modifier,
+                    maxLines = if (wraps) 4 else 1,
+                    overflow = end,
+                    modifier = along,
                 )
             }
             if (bar != null)
@@ -284,12 +284,16 @@ internal fun FocusRow(
     }
 }
 
+/** A setting's value longer than this goes under its name; a shorter one sits at the end of the line. */
+private const val BESIDE = 14
+
 /**
- * A setting as a tile: its picture in a box of the page's colour, its switch or value, and its name. Lit while it is
- * on.
+ * A setting, as a line of its section's box: its name, what there is to say about it underneath, and at the end its
+ * switch, how it is set, or an arrow where pressing it opens or does something. Every line has them in the same place,
+ * so the eye runs straight down. Nothing is cut short: long words take the lines they need.
  */
 @Composable
-private fun SettingTile(
+private fun SettingLine(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier,
@@ -300,96 +304,112 @@ private fun SettingTile(
     icon: Glyph?,
     switch: Boolean?,
     value: String?,
+    arrow: Boolean?,
+    bold: Boolean,
 ) {
     var focused by remember { mutableStateOf(false) }
     val phone = LocalPhone.current
-    val tone = LocalTone.current
     val (mark, words) = Signs.lead(text)
-    val lines = drawn ?: mark?.lines ?: if (icon == null) SettingIcons.forLabel(words) else null
-    val shape = RoundedCornerShape(16.dp)
-    val on = switch == true
-    // A long value reads better under the name than squeezed beside the picture.
-    val shortValue = value?.takeIf { it.length <= 12 }
-    val under = value?.takeIf { it.length > 12 } ?: below
-    Column(
-        Modifier.asTile()
+    val lines = drawn ?: mark?.lines
+    val shape = RoundedCornerShape(12.dp)
+    val sign = if (focused) Color.Black else LocalTone.current.ink
+    val set = value?.let { UiLang.tr(it).replaceFirstChar(Char::uppercaseChar) }?.takeIf { it.isNotBlank() }
+    val atEnd = set?.takeIf { it.length <= BESIDE }
+    val small = if (phone) 15.sp else 16.sp
+    Row(
+        Modifier.asLine()
             .then(modifier)
             .fillMaxWidth()
-            .heightIn(min = 92.dp)
+            .heightIn(min = if (phone) 50.dp else 44.dp)
             .clip(shape)
-            .background(
-                if (focused) Brush.linearGradient(listOf(Accent, Accent))
-                else if (on) tone.lit else Brush.verticalGradient(listOf(Looks.nowCell.copy(alpha = 0.75f), Panel))
-            )
-            .then(
-                if (focused) Modifier
-                else Modifier.border(1.dp, if (on) tone.litEdge else Soft.copy(alpha = 0.22f), shape)
-            )
             .focusRing(focused, shape)
+            .background(if (focused) Accent else Color.Transparent)
             .onFocusChanged {
                 if (it.isFocused && !focused) onFocus()
                 focused = it.isFocused
             }
             .press(onClick, onHold)
-            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = LINE_IN, vertical = if (phone) 10.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(34.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (focused) Brush.linearGradient(listOf(Color.Black, Color.Black)) else tone.box),
-                contentAlignment = Alignment.Center,
-            ) {
-                val ink = if (focused) Accent else tone.sign
-                if (icon != null) KueIcon(icon, ink, Modifier.size(20.dp))
-                else
-                    KueSettings.Icon(
-                        lines?.takeIf { it != KueSettings.Icons.DOT } ?: LocalToneIcon.current,
-                        20.dp,
-                        ink,
-                        2f,
-                        filled = drawn == null && mark?.filled == true,
-                    )
-            }
-            Spacer(Modifier.weight(1f))
-            if (switch != null) OnOff(switch, focused)
-            else if (shortValue != null)
-                Text(
-                    UiLang.tr(shortValue),
-                    color = if (focused) Color.Black else AccentInk,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-        }
-        Column(Modifier.padding(top = 8.dp)) {
+        if (icon != null) KueIcon(icon, sign, Modifier.size(22.dp))
+        else if (lines != null)
+            KueSettings.Icon(lines, 22.dp, sign, 2f, filled = drawn == null && mark?.filled == true)
+        Column(Modifier.weight(1f)) {
             Text(
                 words,
                 color = if (focused) Color.Black else Ink,
-                fontSize = if (phone) 15.sp else 16.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = if (under == null) 2 else if (phone) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
+                fontSize = if (phone) 17.sp else 18.sp,
+                fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
                 lineHeight = 1.25.em,
             )
-            if (under != null)
-                Text(
-                    under,
-                    color = if (focused) SoftOnYellow else if (value == under) AccentInk else Soft,
-                    fontSize = 14.sp,
-                    lineHeight = 1.25.em,
-                    maxLines = 1,
-                    overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
-                    modifier =
-                        if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_200)
-                        else Modifier,
-                )
+            if (set != null && atEnd == null)
+                Text(set, color = if (focused) Color.Black else AccentInk, fontSize = small, lineHeight = 1.25.em)
+            if (!below.isNullOrBlank())
+                Text(below, color = if (focused) SoftOnYellow else Soft, fontSize = small, lineHeight = 1.25.em)
+        }
+        if (switch != null) OnOff(switch, focused)
+        else if (atEnd != null)
+            Text(
+                atEnd,
+                color = if (focused) Color.Black else AccentInk,
+                fontSize = if (phone) 17.sp else 18.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        // An arrow for what opens or does something; none on what is only chosen from, or already the one in use.
+        else if (arrow != null || (set == null && onHold == null && mark?.filled != true)) {
+            val turn by animateFloatAsState(if (arrow == true) 90f else 0f, tween(KueMotion.FOLD), label = "arrow")
+            Box(Modifier.graphicsLayer { rotationZ = turn }) {
+                KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, if (focused) Color.Black else Soft, 2.2f)
+            }
         }
     }
 }
 
-/** A subject on the first page of Settings: a tile filled with its own colour. */
+/** A job done from the top of a page: a small box with its picture beside its name. Laid out by [TileFlow]. */
+@Composable
+internal fun ToolTile(name: String, line: String, icon: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val phone = LocalPhone.current
+    val tone = LocalTone.current
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.asTile()
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (focused) Brush.linearGradient(listOf(Accent, Accent)) else tone.fill)
+            .then(if (focused) Modifier else Modifier.border(1.dp, tone.edge, shape))
+            .focusRing(focused, shape)
+            .onFocusChanged { focused = it.isFocused }
+            .press(onClick, null)
+            .padding(horizontal = if (phone) 10.dp else 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 14.dp),
+    ) {
+        KueSettings.Icon(icon, if (phone) 20.dp else 26.dp, if (focused) Color.Black else tone.sign, 2f)
+        Column(Modifier.weight(1f)) {
+            Text(
+                name,
+                color = if (focused) Color.Black else tone.words,
+                fontSize = if (phone) 15.sp else 18.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 1.25.em,
+            )
+            Text(
+                line,
+                color = if (focused) SoftOnYellow else tone.words.copy(alpha = 0.86f),
+                fontSize = if (phone) 13.sp else 16.sp,
+                lineHeight = 1.25.em,
+            )
+        }
+    }
+}
+
+/**
+ * A subject on the first page of Settings: a box with its picture, its name and how it is set now, in as many lines as
+ * they need.
+ */
 @Composable
 internal fun SubjectTile(
     name: String,
@@ -402,43 +422,44 @@ internal fun SubjectTile(
     var focused by remember { mutableStateOf(false) }
     val phone = LocalPhone.current
     val shape = RoundedCornerShape(16.dp)
-    Box(
+    val called: @Composable (Modifier) -> Unit = {
+        Text(
+            UiLang.tr(name),
+            color = tone.words,
+            fontSize = if (phone) 17.sp else 18.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 1.25.em,
+            modifier = it,
+        )
+    }
+    Column(
         with(KueMotion) { modifier.lifts(focused) }
             .clip(shape)
             .background(tone.fill)
             .then(if (focused) Modifier.border(4.dp, Accent, shape) else Modifier.border(1.dp, tone.edge, shape))
             .onFocusChanged { focused = it.isFocused }
             .press(onClick, null)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        // The pictures of a row of boxes line up on the phone, however many lines the words under them take.
+        verticalArrangement = if (phone) Arrangement.Top else Arrangement.Center,
     ) {
-        // The picture again, large and faint, running off the corner.
-        Box(Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 16.dp)) {
-            KueSettings.Icon(icon, if (phone) 92.dp else 86.dp, tone.sign.copy(alpha = 0.16f), 1.6f)
-        }
-        Column(
-            Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = if (phone) 14.dp else 10.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            KueSettings.Icon(icon, if (phone) 28.dp else 26.dp, tone.sign, 2f)
-            Column(Modifier.padding(top = if (phone) 8.dp else 4.dp)) {
-                Text(
-                    UiLang.tr(name),
-                    color = tone.words,
-                    fontSize = if (phone) 17.sp else 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (line.isNotBlank())
-                    Text(
-                        line,
-                        color = tone.words.copy(alpha = 0.86f),
-                        fontSize = 14.sp,
-                        lineHeight = 1.25.em,
-                        maxLines = if (phone) 2 else 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        // A TV's boxes are wide and low, with the picture beside the name; a phone's are narrow, so it sits above.
+        if (phone) {
+            KueSettings.Icon(icon, 26.dp, tone.sign, 2f)
+            called(Modifier.padding(top = 8.dp))
+        } else
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KueSettings.Icon(icon, 24.dp, tone.sign, 2f)
+                called(Modifier.weight(1f))
             }
-        }
+        if (line.isNotBlank())
+            Text(
+                line,
+                color = tone.words.copy(alpha = 0.86f),
+                fontSize = if (phone) 15.sp else 16.sp,
+                lineHeight = 1.25.em,
+                modifier = Modifier.padding(top = 2.dp),
+            )
     }
 }
 
@@ -447,10 +468,10 @@ internal fun SubjectTile(
 internal fun ChoiceRow(label: String, options: List<String>, chosen: Int, onPick: (Int) -> Unit) {
     val phone = LocalPhone.current
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.asLine().fillMaxWidth().padding(horizontal = LINE_IN, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(UiLang.tr(label), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(UiLang.tr(label), color = Ink, fontSize = if (phone) 17.sp else 18.sp)
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEachIndexed { i, o ->
                 var focused by remember { mutableStateOf(false) }
@@ -477,10 +498,9 @@ internal fun ChoiceRow(label: String, options: List<String>, chosen: Int, onPick
                     Text(
                         UiLang.tr(o),
                         color = if (focused) Color.Black else if (on) LocalTone.current.pickInk else Soft,
-                        fontSize = if (phone) 13.sp else 16.sp,
+                        fontSize = if (phone) 15.sp else 16.sp,
                         fontWeight = if (focused || on) FontWeight.Bold else FontWeight.Normal,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
                     )
                 }
             }
@@ -825,18 +845,25 @@ internal fun Field(
     val input = remember { FocusRequester() }
     val backToRow = remember { booleanArrayOf(false) }
     if (!editing) {
+        val typed =
+            when {
+                value.isEmpty() -> "not typed yet"
+                secret && !shown -> "•".repeat(minOf(value.length, 12))
+                else -> value
+            }
+        val line = LocalSettingLines.current
         FocusRow(
-            label +
-                ": " +
-                when {
-                    value.isEmpty() -> "not typed yet"
-                    secret && !shown -> "•".repeat(minOf(value.length, 12))
-                    else -> value
-                },
+            if (line) label else "$label: $typed",
             { editing = true },
             modifier.focusRequester(row),
             look = Look.OTHER,
-            below = "OK to type",
+            // A link's key is never shown in full on the TV.
+            below =
+                when {
+                    !line -> "OK to type"
+                    value.isEmpty() -> UiLang.tr(typed).replaceFirstChar(Char::uppercaseChar)
+                    else -> typed.replace(Regex("(key=).+"), "$1…")
+                },
         )
         // A TV has no touch for the eye in the box: a row below does it.
         if (secret && value.isNotEmpty())
@@ -907,7 +934,17 @@ internal val LocalPanels = staticCompositionLocalOf<Panels?> { null }
 
 @Composable
 internal fun Note(text: String) {
-    Text(text, color = Soft, fontSize = Sizes.BODY, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    // In a section of Settings, a line like its settings.
+    val line = LocalSettingLines.current
+    val phone = LocalPhone.current
+    Text(
+        text,
+        color = Soft,
+        fontSize = if (!line) Sizes.BODY else if (phone) 15.sp else 16.sp,
+        modifier =
+            if (line) Modifier.asLine().padding(horizontal = LINE_IN, vertical = 10.dp)
+            else Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 // Search
@@ -1144,38 +1181,38 @@ internal object Folds {
     }
 }
 
-/** A section of a Settings page, as KueSounds draws one: a card, its name small at the top, always open. */
+/** A section of a Settings page, as KueSounds draws one: a box, its name at the top, its settings a line each. */
 @Composable
 internal fun SettingsPanel(title: String, content: @Composable () -> Unit) {
     val phone = LocalPhone.current
+    val shape = RoundedCornerShape(16.dp)
     Column(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Panel.copy(alpha = Panel.alpha * 0.7f))
-            .padding(if (phone) 12.dp else 14.dp),
-        verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 6.dp),
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Looks.nowCell.copy(alpha = 0.55f), Panel)))
+            .border(1.dp, Soft.copy(alpha = 0.22f), shape)
+            .padding(horizontal = 6.dp, vertical = 6.dp)
     ) {
         Row(
-            Modifier.padding(start = 2.dp, bottom = 2.dp),
+            Modifier.padding(horizontal = LINE_IN, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                Modifier.size(width = 5.dp, height = 18.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(LocalTone.current.mark)
+            KueSettings.Icon(
+                SettingIcons.forSection(title) ?: LocalToneIcon.current,
+                if (phone) 22.dp else 24.dp,
+                LocalTone.current.ink,
+                2f,
             )
-            Text(UiLang.tr(title), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        }
-        // Tiles side by side, not a list of lines.
-        CompositionLocalProvider(LocalSettingTiles provides true) {
-            TileFlow(
-                if (phone) 2 else 3,
-                (if (phone) 116.dp else 100.dp) * LocalTextScale.current.coerceAtLeast(1f),
-                8.dp,
-                content,
+            Text(
+                UiLang.tr(title),
+                color = Ink,
+                fontSize = if (phone) 17.sp else 18.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 1.25.em,
             )
         }
+        CompositionLocalProvider(LocalSettingLines provides true) { LineFlow(content) }
     }
 }
 
@@ -1201,7 +1238,8 @@ internal fun Fold(
         bold = true,
         fill = Looks.faint2,
     )
-    if (open)
+    if (open && LocalSettingLines.current) Box(Modifier.asLine().padding(start = 16.dp)) { LineFlow(content) }
+    else if (open)
         Column(
             Modifier.padding(start = if (phone) 12.dp else 20.dp),
             verticalArrangement = if (phone) Arrangement.spacedBy(8.dp) else Arrangement.Top,
@@ -1298,6 +1336,6 @@ internal object TopOfGrid : BringIntoViewSpec {
  */
 @Composable
 fun Grab(content: @Composable () -> Unit) =
-    CompositionLocalProvider(LocalSettingTiles provides false) {
+    CompositionLocalProvider(LocalSettingLines provides false) {
         if (LocalPhone.current) SelectionContainer { content() } else content()
     }
