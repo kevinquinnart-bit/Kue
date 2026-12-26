@@ -88,7 +88,7 @@ object More {
         }
     }
 
-    /** A folder's name, colour, icon look and cover, with its icon shown as it changes. */
+    /** A folder's name, colour, icon look and order, with its icon shown as it changes. */
     @Composable
     fun FolderStyle(id: String) {
         val folder = Store.layout.folder(id)
@@ -132,6 +132,7 @@ object More {
                 listOf("Like the others") + IconLook.SHAPES.drop(1),
                 folder.shape.coerceIn(0, IconLook.SHAPES.size - 1),
                 K.look,
+                PhoneIcons.SHAPE,
             ) { n ->
                 set { it.copy(shape = n) }
             }
@@ -140,16 +141,27 @@ object More {
                 listOf("Four apps", "Nine apps", "First big", "Group picture"),
                 folder.look,
                 K.look,
+                PhoneIcons.APPS,
             ) { n ->
-                Store.update { it.setFolder(id) { f -> f.copy(look = n) } }
+                set { it.copy(look = n) }
+            }
+            KueSettings.Choices(
+                "Order",
+                FolderOrder.NAMES,
+                folder.order.coerceIn(FolderOrder.NAMES.indices),
+                K.look,
+                KueSettings.Icons.SORT,
+            ) { n ->
+                set { it.copy(order = n) }
             }
             KueSettings.Toggle(
                 "Tap opens the first app",
-                "A swipe up on the folder opens it. Handy for a favourite app with its friends tucked behind.",
+                "Swipe up on it to open the folder",
                 folder.cover,
                 K.look,
+                PhoneIcons.GESTURE,
             ) { on ->
-                Store.update { it.setFolder(id) { f -> f.copy(cover = on) } }
+                set { it.copy(cover = on) }
             }
             // Until something else is changed, they can go back.
             val undo = before?.takeIf { it.second === Store.layout }?.first
@@ -160,49 +172,6 @@ object More {
                     val was = Store.layout
                     Store.update { it.foldersLike(folder) }
                     before = was to Store.layout
-                }
-            // New apps going into their folder is one switch for the whole app, in Settings.
-            Button("Apps and buttons", icon = KueSettings.Icons.PLUS) {
-                saveName()
-                Nav.sheet = Sheet.FolderPick(id)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Button("A to Z", modifier = Modifier.weight(1f), icon = KueSettings.Icons.SORT) {
-                    Store.update { it.sortFolder(id) { k -> Apps.labelOf(k) } }
-                    Ui.say(folder.name + " sorted A to Z")
-                }
-                // The apps opened most first; never opened ones A to Z after.
-                Button("Most used", modifier = Modifier.weight(1f), icon = KueSettings.Icons.SORT) {
-                    Store.update { l ->
-                        l.setFolder(id) { f ->
-                            f.copy(
-                                apps =
-                                    f.apps.sortedWith(
-                                        compareByDescending<String> { Phone.usesOf(it) }
-                                            .thenBy(String.CASE_INSENSITIVE_ORDER) { Apps.labelOf(it) }
-                                    )
-                            )
-                        }
-                    }
-                    Ui.say(folder.name + " sorted by most used")
-                }
-            }
-            // The rest of what can be done with a folder; its hold menu keeps only the main few.
-            if (!Phone.layoutLocked)
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Button("Take apart", modifier = Modifier.weight(1f), icon = PhoneIcons.APART) {
-                        saveName()
-                        val buttons = folder.apps.filter { isButton(it) }
-                        Store.update { it.takeApart(id) }
-                        Nav.sheet = null
-                        for (k in buttons) PanelsSheet.put(k, if (Nav.onFeed) Layout.FEED_PAGE else Nav.page)
-                    }
-                    Button("Select", modifier = Modifier.weight(1f), icon = KueSettings.Icons.TICK) {
-                        saveName()
-                        Pick.start(id)
-                        Nav.sheet = null
-                        Ui.say("Tap other folders and apps to tick them too")
-                    }
                 }
         }
     }

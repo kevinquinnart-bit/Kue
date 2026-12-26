@@ -139,6 +139,7 @@ object PhoneIcons {
         "M5 5h2v2H5zM11 5h2v2h-2zM17 5h2v2h-2zM5 11h2v2H5zM11 11h2v2h-2zM17 11h2v2h-2zM5 17h2v2H5zM11 17h2v2h-2zM17 17h2v2h-2z"
     const val PAUSE = "M8 5v14M16 5v14"
     const val RESIZE = "M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"
+    const val SHAPE = "M4 4h10v10H4zM15 9.5a5.5 5.5 0 1 1-5.5 5.5"
     const val GRID =
         "M3 4.5h4.6v6H3zM9.7 4.5h4.6v6H9.7zM16.4 4.5H21v6h-4.6zM3 13.5h4.6v6H3zM9.7 13.5h4.6v6H9.7zM16.4 13.5H21v6h-4.6z"
     const val SORT_FOLDERS = "M3.5 6.5h6l2 2h9v10h-17zM8 13h8M8 16h5"

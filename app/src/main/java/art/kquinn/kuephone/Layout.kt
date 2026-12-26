@@ -22,7 +22,7 @@ data class AppItem(val key: String) : Item() {
  * (0: the standard dark), [look] how its icon is drawn (0: four apps, 1: nine apps, 2: the first app large), and
  * [cover] makes a tap open the first app while a swipe up opens the folder. A Smart Folder ([smart] the kind of app,
  * such as "News") takes new apps of that kind by itself; apps taken out of it are kept in [out] so they aren't put
- * back.
+ * back. [order] is how what is in it stands: as it was put, or sorted and kept so ([FolderOrder]).
  */
 data class FolderItem(
     override val id: String,
@@ -35,6 +35,7 @@ data class FolderItem(
     val out: List<String> = emptyList(),
     val edge: Long = 0L,
     val shape: Int = 0,
+    val order: Int = FolderOrder.OWN,
 ) : Item()
 
 /** Where a new home screen page starts. Never drawn. */
@@ -236,6 +237,7 @@ data class Layout(
                                             ?: emptyList(),
                                     edge = x.optLong("e", 0L),
                                     shape = x.optInt("sh", 0),
+                                    order = x.optInt("o", FolderOrder.OWN),
                                 )
                             }
                             else -> null
@@ -429,6 +431,7 @@ data class Layout(
                         .put("out", JSONArray(item.out))
                         .put("e", item.edge)
                         .put("sh", item.shape)
+                        .put("o", item.order)
                 is PageBreak -> JSONObject().put("t", "page").put("id", item.id)
                 is Gap -> JSONObject().put("t", "gap").put("id", item.id)
             }
@@ -657,7 +660,10 @@ data class Layout(
         return copy(home = home.toMutableList().also { it.add(if (at < 0) it.size else at + 1, item) })
     }
 
-    /** Opens the folder up: its apps go into the grid where the folder was. Its buttons are put somewhere after. */
+    /**
+     * Opens the folder up: its apps go where the folder was, in the grid or in the rows of apps, or into the grid from
+     * the dock. Its buttons are put somewhere after.
+     */
     fun takeApart(folderId: String): Layout {
         val f = folder(folderId) ?: return this
         val (zone, at) = where(folderId) ?: return this
@@ -666,7 +672,13 @@ data class Layout(
             val home = home.toMutableList()
             home.removeAt(at)
             home.addAll(at, apps)
-            return copy(home = home)
+            val i = cardItems.indexOf(folderId)
+            if (i < 0) return copy(home = home)
+            return copy(
+                home = home,
+                cardItems = cardItems.take(i) + apps.map { it.id } + cardItems.drop(i + 1),
+                cardSplit = if (i < cardSplit) cardSplit - 1 + apps.size else cardSplit,
+            )
         }
         return copy(dock = dock.filter { it.id != folderId }, home = home + apps)
     }
@@ -713,13 +725,10 @@ data class Layout(
         return next.replace(folderId, now.copy(apps = wanted, out = out)).tidyFolders()
     }
 
-    /** Puts the folder's apps in A to Z order by [label]. */
-    fun sortFolder(folderId: String, label: (String) -> String): Layout =
-        setFolder(folderId) { f ->
-            f.copy(apps = f.apps.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { label(it) }))
-        }
-
-    /** Moves the app [key] to place [to] inside the folder [folderId] (dragging inside an open folder). */
+    /**
+     * Moves the app [key] to place [to] inside the folder [folderId] (dragging inside an open folder), which stands as
+     * it is put from then on.
+     */
     fun folderMove(folderId: String, key: String, to: Int): Layout =
         setFolder(folderId) { f ->
             if (key !in f.apps) f
@@ -727,7 +736,7 @@ data class Layout(
                 val list = f.apps.toMutableList()
                 list.remove(key)
                 list.add(to.coerceIn(0, list.size), key)
-                f.copy(apps = list)
+                f.copy(apps = list, order = FolderOrder.OWN)
             }
         }
 
@@ -1072,10 +1081,18 @@ object Alphabet {
 /** A Smart Folder remembers an app taken out of it, so it isn't put back by itself. */
 fun FolderItem.leaving(key: String): FolderItem = if (smart.isEmpty() || key in out) this else copy(out = out + key)
 
-/** Every folder in the fill, the border, the shape and the kind of picture that [like] has. */
+/** Every folder in the fill, the border, the shape and the kind of picture that [like] has, and sorted if it is. */
 fun Layout.foldersLike(like: FolderItem): Layout =
     (home + dock).filterIsInstance<FolderItem>().fold(this) { l, f ->
-        l.setFolder(f.id) { it.copy(colour = like.colour, edge = like.edge, shape = like.shape, look = like.look) }
+        l.setFolder(f.id) {
+            it.copy(
+                colour = like.colour,
+                edge = like.edge,
+                shape = like.shape,
+                look = like.look,
+                order = if (like.order == FolderOrder.OWN) it.order else like.order,
+            )
+        }
     }
 
 /** A new empty place's own id. */

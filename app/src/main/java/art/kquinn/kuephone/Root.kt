@@ -993,7 +993,11 @@ object Drags {
             if (folderArea.contains(at)) {
                 val hit = folderCells.entries.firstOrNull { it.value.contains(at) }?.key
                 val apps = Store.layout.folder(fid)?.apps ?: return
-                if (hit != null && hit != key) Store.update { it.folderMove(fid, key, apps.indexOf(hit)) }
+                if (hit != null && hit != key) {
+                    val f = Store.layout.folder(fid)
+                    Store.update { it.folderMove(fid, key, apps.indexOf(hit)) }
+                    if (f != null && f.order != FolderOrder.OWN) Ui.say(f.name + " now keeps your own order")
+                }
                 return
             }
             Nav.sheet = null

@@ -559,6 +559,8 @@ class MainActivity : ComponentActivity() {
             (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_NO
         applyWindow()
         Nav.resumes++
+        // What has been opened since may stand elsewhere in a folder kept by use.
+        Store.update { it }
         // New apps put on while KuePhone was behind: asked now, after the Home press that brought it back (which closes
         // whatever was open) has been dealt with.
         Nav.askToFile()

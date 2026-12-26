@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuephone
 
 import org.junit.Assert.assertEquals
@@ -238,7 +238,7 @@ class CategoriesTest {
             Layout(home = listOf(FolderItem("f", "News", listOf("b", "a")), AppItem("c")), dock = listOf(AppItem("d")))
         val coloured = l.setFolder("f") { it.copy(colour = 0xFF2F6FEDL, look = 2, cover = true) }
         assertEquals(coloured, Layout.fromJson(coloured.toJson()))
-        val sorted = coloured.sortFolder("f") { it }
+        val sorted = coloured.setFolder("f") { it.copy(order = FolderOrder.A_TO_Z) }.foldersInOrder({ it }, { 0 })
         assertEquals(listOf("a", "b"), sorted.folder("f")!!.apps)
         val picked = l.folderApps("f", listOf("a", "c", "d"))
         assertEquals(listOf("a", "c", "d"), picked.folder("f")!!.apps)

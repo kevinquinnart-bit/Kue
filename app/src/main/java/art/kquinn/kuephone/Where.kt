@@ -139,12 +139,17 @@ object Where {
         }
     }
 
-    /** Several [ids] moved together to the page showing, where the page hadn't room for them all: said. */
-    fun together(ids: Collection<String>) {
+    /** Of [ids], put on the page showing together, how many had to go on to another and which, or null. */
+    fun elsewhere(ids: Collection<String>): String? {
         val l = Store.layout
         val on = ids.filter { l.spots[it].let { s -> s != null && s.page != Nav.page } }
-        val one = on.firstOrNull() ?: return
-        Ui.say("This page is full, so " + on.size + " of them " + (if (on.size == 1) "is " else "are ") + words(one) + ".")
+        val one = on.firstOrNull() ?: return null
+        return on.size.toString() + " of them " + (if (on.size == 1) "is " else "are ") + words(one)
+    }
+
+    /** Several [ids] moved together to the page showing, where the page hadn't room for them all: said. */
+    fun together(ids: Collection<String>) {
+        elsewhere(ids)?.let { Ui.say("This page is full, so $it.") }
     }
 
     /** Icons that were on the page showing in [was] and have been pushed off it by something else: said. */

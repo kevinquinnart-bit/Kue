@@ -1378,7 +1378,9 @@ object Store {
         Lost.forget()
     }
 
-    private fun fitted(l: Layout): Layout {
+    private fun fitted(made: Layout): Layout {
+        // By their names, so only once the apps have been read.
+        val l = if (Apps.loaded) made.foldersInOrder(Apps::labelOf, Phone::usesOf) else made
         val g = grid ?: return l
         val first =
             if (KueCard.homePending && l.hasCard()) {

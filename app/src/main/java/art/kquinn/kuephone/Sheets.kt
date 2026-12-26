@@ -639,6 +639,22 @@ object Sheets {
         KueCard.offerUndo("$name $how", was, clearOfDock = was.dock.any { it.id == id })
     }
 
+    /** [folder] opened up: what was in it is on the page by itself. It can be undone for a while. */
+    private fun takeApart(folder: FolderItem) {
+        val was = Store.layout
+        Nav.sheet = null
+        Store.update { it.takeApart(folder.id) }
+        for (k in folder.apps.filter { isButton(it) })
+            PanelsSheet.put(k, if (Nav.onFeed) Layout.FEED_PAGE else Nav.page)
+        Nav.resizing = null
+        val more = Where.elsewhere(folder.apps.map { AppItem(it).id }.filter { was.where(it) == null })
+        KueCard.offerUndo(
+            folder.name + " taken apart" + (more?.let { ": $it" } ?: ""),
+            was,
+            clearOfDock = was.dock.any { it.id == folder.id },
+        )
+    }
+
     /** Asked before a website or shortcut is deleted from everywhere. */
     @Composable
     private fun DeletePin(key: String) {
@@ -807,11 +823,22 @@ object Sheets {
             { FolderIcon(folder, 40.dp) },
             listOfNotNull(folder.holding(), Where.words(id)).joinToString(", "),
         ) {
-            LockRow()
-            KueSettings.Go("Apps and buttons", folder.apps.size.toString(), look, KueSettings.Icons.PLUS) {
-                Nav.sheet = Sheet.FolderPick(id)
+            val quick =
+                arrayListOf(
+                    KueSettings.Act(KueSettings.Icons.PLUS, "Add") { Nav.sheet = Sheet.FolderPick(id) },
+                    KueSettings.Act(PhoneIcons.PALETTE, "Look") { Nav.sheet = Sheet.FolderStyle(id) },
+                )
+            if (!locked) {
+                quick +=
+                    KueSettings.Act(KueSettings.Icons.TICK, "Select") {
+                        Pick.start(id)
+                        Nav.sheet = null
+                        Ui.say("Tap other folders and apps to tick them too")
+                    }
+                quick += KueSettings.Act(PhoneIcons.APART, "Take apart") { takeApart(folder) }
             }
-            KueSettings.Go("Look and feel", "", look, PhoneIcons.PALETTE) { Nav.sheet = Sheet.FolderStyle(id) }
+            KueSettings.Quick(quick, look)
+            LockRow()
             // Misc only: go through its apps one at a time, choosing each one's folder.
             if (!locked && folder.name.trim().equals(Categories.MISC, true) && apps.isNotEmpty())
                 KueSettings.Go("Sort each app", "", look, PhoneIcons.SORT_FOLDERS) {
