@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuecar
 
 import android.Manifest
@@ -43,19 +43,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
@@ -79,11 +77,9 @@ object K {
     val Soft: Color
         get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
 
-    /** The light blue of the Kue K: the second word of every Kue app's name, and "where you are". */
+    /** The light blue of the Kue K: "where you are". */
     val KueBlue = Color(0xFF5CCEFF)
     val Dark = Color(0xFF111111)
-    /** The name, KueCar, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
-    val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
     val Poppins =
         FontFamily(
             Font(R.font.poppins_regular, FontWeight.Normal),
@@ -280,16 +276,12 @@ internal fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(painterResource(R.drawable.kue_mark), contentDescription = null, modifier = Modifier.size(36.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                buildAnnotatedString {
-                    append("Kue")
-                    withStyle(SpanStyle(color = K.KueBlue)) { append("Car") }
-                },
-                color = K.Ink,
-                fontSize = 20.sp,
-                fontFamily = K.Unbounded,
-                fontWeight = FontWeight.SemiBold,
+            Spacer(Modifier.width(8.dp))
+            Image(
+                painterResource(R.drawable.kue_word),
+                contentDescription = "Car",
+                modifier = Modifier.height(36.dp),
+                colorFilter = ColorFilter.tint(K.Ink),
             )
         }
         IconButton(KueSettings.Icons.GEAR, "Settings", onClick = onSettings)
