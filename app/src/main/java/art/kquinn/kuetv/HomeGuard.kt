@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.accessibilityservice.AccessibilityService
@@ -69,6 +69,7 @@ class HomeGuard : AccessibilityService() {
 
     override fun onServiceConnected() {
         running = this
+        ScreenReader.look(this)
         val view =
             View(this).apply {
                 setBackgroundColor(Color.BLACK)

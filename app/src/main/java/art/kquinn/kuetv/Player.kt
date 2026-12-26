@@ -1,4 +1,4 @@
-// v2026.12.24.2
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -55,6 +55,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -239,6 +240,8 @@ private class Control(
     val badge: String = "",
     /** How things stand for this button, written just above it: "Paused", "No subtitles on this channel". */
     val status: String = "",
+    /** What the button is, whatever it says at the time, so the remote stays on it as others come and go. */
+    val id: String = label,
     val act: () -> Unit,
 )
 
@@ -304,6 +307,21 @@ private class Tap(private val upstream: DataSource, private val recorder: Record
     override fun close() = upstream.close()
 }
 
+/** Notes the provider's own count of its screens in use, for the report. */
+private fun askScreens(where: String) {
+    val account = SharedMini.account ?: return
+    Thread {
+            val sub = runCatching { Provider.subscription(account) }.getOrNull()
+            Report.note(
+                where,
+                "provider says: " +
+                    (sub?.let { "screens allowed " + (it.screens ?: "?") + ", in use now " + (it.inUse ?: "?") }
+                        ?: "couldn't ask"),
+            )
+        }
+        .start()
+}
+
 private const val MAX_TRIES = 6
 
 /** A picture that stays stopped this long moves down to the next version. */
@@ -322,6 +340,13 @@ private const val LOST_BYTES = 20 * 1_048_576
 private const val LOST_MS = 5_000L
 private const val LOST_BACK_MS = 20_000L
 private const val LOST_TRIES = 3
+
+/** A channel or stream changed again within this long waits this long, in case it is only being passed. */
+private const val QUICK_MS = 900L
+private const val SETTLE_MS = 450L
+
+/** The longest a new connection waits for the last one to end. */
+private const val HANG_UP_MS = 1_500L
 
 /** This many short stops inside [STOPS_WINDOW_MS] also moves down. */
 private const val STOPS_TO_MOVE = 3
@@ -498,7 +523,11 @@ fun PlayerScreen(
     // The control buttons in the name box: brought up by OK on a TV (◀ ▶ then move along them), always there on a
     // phone.
     var controls by remember { mutableStateOf(false) }
-    var pick by remember { mutableIntStateOf(0) }
+    // The button the remote is on, by its id, and where along the row it last was.
+    var picked by remember { mutableStateOf("") }
+    val pickedAt = remember { intArrayOf(0) }
+    // When the remote last moved along the buttons, or changed channel, with its arrow held down.
+    val steppedAt = remember { longArrayOf(0L) }
     var paused by remember { mutableStateOf(false) }
     // A wind button held down: how far it has wound so far (back is negative), and how fast.
     var held by remember { mutableLongStateOf(0L) }
@@ -506,6 +535,9 @@ fun PlayerScreen(
     val shownFor = remember { intArrayOf(-1, -1) }
     var heldSpeed by remember { mutableIntStateOf(1) }
     val heldKey = remember { arrayOfNulls<Key>(1) }
+    // When a channel, or a version of it, was last asked for; and since when a live one has been stopped to catch up.
+    val openedAt = remember { longArrayOf(-QUICK_MS) }
+    val stoppedAt = remember { longArrayOf(0L) }
     val windScope = rememberCoroutineScope()
     // Paused at some point since this channel started, so the picture is behind live.
     var behind by remember { mutableStateOf(false) }
@@ -784,6 +816,24 @@ fun PlayerScreen(
                         tries = 0
                         note = null
                         hasPlayed[0] = true
+                        if (stoppedAt[0] > 0) {
+                            val copy = shiftHolder[0]
+                            Report.note(
+                                "Player",
+                                item?.name.orEmpty() +
+                                    " (stream " +
+                                    (stream + 1) +
+                                    " of " +
+                                    versions.size.coerceAtLeast(1) +
+                                    "): stopped for " +
+                                    (SystemClock.uptimeMillis() - stoppedAt[0]) / 1000 +
+                                    " s to catch up" +
+                                    if (copy != null)
+                                        "; " + copy.arrived(10_000) * 8 / 10_000_000 + " Mbps arriving in the last 10 s"
+                                    else "",
+                            )
+                            stoppedAt[0] = 0L
+                        }
                         if (soughtAt[0] > 0) {
                             Report.note(
                                 "Player",
@@ -845,6 +895,8 @@ fun PlayerScreen(
                         val now = System.currentTimeMillis()
                         stops.removeAll { now - it > STOPS_WINDOW_MS }
                         stops += now
+                        if (stoppedAt[0] == 0L) stoppedAt[0] = SystemClock.uptimeMillis()
+                        if (stops.size == 2) askScreens("Player")
                         if (stops.size >= STOPS_TO_MOVE) {
                             // The last version has nowhere below it: the channel's own app.
                             if (stream >= versions.size - 1) {
@@ -1099,6 +1151,16 @@ fun PlayerScreen(
     // A new channel (or film), or another version of this channel: start it clean.
     LaunchedEffect(index, stream, reload) {
         val item = items.getOrNull(index) ?: return@LaunchedEffect
+        // Channels or streams passed quickly: only the one settled on is opened. A provider with one screen answers a
+        // run of openings with nothing that plays, and the channel stalls.
+        val asked = SystemClock.uptimeMillis()
+        val quick = live && asked - openedAt[0] < QUICK_MS
+        openedAt[0] = asked
+        if (quick) delay(SETTLE_MS)
+        if (stoppedAt[0] > 0) {
+            Report.note("Player", "had been stopped for " + (asked - stoppedAt[0]) / 1000 + " s when it was changed")
+            stoppedAt[0] = 0L
+        }
         val search = item.find
         if (search != null && index !in found) {
             // The add-ons haven't been asked about this one yet.
@@ -1205,7 +1267,15 @@ fun PlayerScreen(
         if (live && shiftWanted && !torrent && !pieces) {
             var copy = shiftHolder[0]
             if (copy == null || copy.closed || shiftUrl[0] != address) {
-                copy?.close()
+                // The last one's connection ends before the next is opened: the provider may allow only one.
+                copy?.let { last ->
+                    last.close()
+                    var waited = 0L
+                    while (!last.gone && waited < HANG_UP_MS) {
+                        delay(25)
+                        waited += 25
+                    }
+                }
                 copy = ShiftBuffer.begin(context, address, now?.headers?.takeIf { it.isNotEmpty() } ?: item.headers)
                 shiftHolder[0] = copy
                 shiftUrl[0] = address
@@ -1642,9 +1712,11 @@ fun PlayerScreen(
         // Longer when there is something to read: why the stream changed, what the programme is about, or the buttons.
         delay(if (controls || moved != null || (live && index in guides)) 9_000 else 4_000)
         nameVisible = false
-        controls = false
+        // With a message still to read ("Reconnecting…") the box stays, and so do its buttons.
+        if (note == null) controls = false
         moved = null
     }
+    LaunchedEffect(note) { if (note == null && !nameVisible) controls = false }
 
     // The sound to suit what's on: worked out again each minute, as a programme ends and the next begins.
     LaunchedEffect(index) {
@@ -1735,6 +1807,8 @@ fun PlayerScreen(
         } else {
             val offset = copy.offsetAt(target)
             shiftBase = copy.timeAt(offset)
+            // Finding the new place isn't the channel stopping: three winds used to move it down a version.
+            hasPlayed[0] = false
             player.setMediaItem(MediaItem.fromUri(ShiftBuffer.address(copy, offset)))
             player.prepare()
         }
@@ -1812,6 +1886,7 @@ fun PlayerScreen(
             if (subsOn) "Subtitles on" else "Subtitles off",
             if (subsOn) Icon.SUBS_ON else Icon.SUBS_OFF,
             status = subsStatus,
+            id = "Subtitles",
             act = toggleSubtitles,
         )
     val pictureButton =
@@ -2061,6 +2136,7 @@ fun PlayerScreen(
                     if (paused) "Play" else "Pause",
                     if (paused) Icon.PLAY else Icon.PAUSE,
                     status = if (paused) "Paused" else "",
+                    id = "Pause",
                     act = togglePause,
                 )
             )
@@ -2071,6 +2147,7 @@ fun PlayerScreen(
                     if (recording) "Stop recording" else "Record",
                     if (recording) Icon.STOP else Icon.RECORD,
                     status = if (recording) "● Recording" else "",
+                    id = "Record",
                     act = toggleRecording,
                 )
             )
@@ -2122,7 +2199,7 @@ fun PlayerScreen(
                 add(Control("Multiview", Icon.MULTI) { onMultiview(items.toList(), index) })
             // Always last: LIVE, drawn on the right of the box. Behind live, it jumps to what is on now.
             add(
-                Control(if (isBehind || paused) "GO LIVE" else "● LIVE", Icon.LIVE) {
+                Control(if (isBehind || paused) "GO LIVE" else "● LIVE", Icon.LIVE, id = "LIVE") {
                     if (isBehind || paused) {
                         player.play()
                         reload += 1
@@ -2142,6 +2219,7 @@ fun PlayerScreen(
                     if (paused) "Play" else "Pause",
                     if (paused) Icon.PLAY else Icon.PAUSE,
                     status = if (paused) "Paused" else "",
+                    id = "Pause",
                     act = togglePause,
                 )
             )
@@ -2151,8 +2229,21 @@ fun PlayerScreen(
             add(Control("Options", Icon.OPTIONS, act = openOptions))
         }
     }
-    val pickPlay: () -> Int = {
-        buttons.indexOfFirst { it.icon == Icon.PLAY || it.icon == Icon.PAUSE }.coerceAtLeast(0)
+    // Where the remote is along the buttons: on the same button as before, wherever that is now ("On 30 s" comes and
+    // goes beside Pause as the picture falls behind and catches up). If that button has gone, the one in its place.
+    val pickNow: () -> Int = {
+        buttons.indexOfFirst { it.id == picked }.takeIf { it >= 0 }
+            ?: pickedAt[0].coerceIn(0, (buttons.size - 1).coerceAtLeast(0))
+    }
+    val pickAt: (Int) -> Unit = { i ->
+        pickedAt[0] = i
+        picked = buttons.getOrNull(i)?.id.orEmpty()
+    }
+    SideEffect { pickedAt[0] = pickNow() }
+    // Brings the buttons up, with the remote on Pause, whichever buttons come before it.
+    val showButtons: () -> Unit = {
+        controls = true
+        pickAt(buttons.indexOfFirst { it.id == "Pause" }.coerceAtLeast(0))
     }
 
     // The choices when a film or episode was left part way: carry on, from the beginning, or another stream.
@@ -2296,6 +2387,9 @@ fun PlayerScreen(
 
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // A held ◀ or ▶ winds a film, with none of its repeats left out, unless it is moving along the buttons.
+    SideEffect { HeldKeys.fast = !live && !controls }
+    DisposableEffect(Unit) { onDispose { HeldKeys.fast = false } }
 
     Box(
         Modifier.fillMaxSize()
@@ -2303,6 +2397,8 @@ fun PlayerScreen(
             .then(
                 Modifier.testTag("player").focusRequester(focus).focusable().onPreviewKeyEvent { e ->
                     val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+                    // Sent again by the remote because the button is still down.
+                    val again = e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0
                     // Carry on, start again or another stream: ▲ ▼ along them, OK picks.
                     if ((resumeAsk != null || appOffer != null) && resumeChoices.isNotEmpty()) {
                         val dpad =
@@ -2316,13 +2412,13 @@ fun PlayerScreen(
                                 Key.DirectionDown -> resumeRow = (resumeRow + 1).coerceAtMost(resumeChoices.size - 1)
                                 Key.DirectionLeft,
                                 Key.DirectionRight -> {}
-                                else -> resumeChoices.getOrNull(resumeRow)?.second?.invoke()
+                                else -> if (!again) resumeChoices.getOrNull(resumeRow)?.second?.invoke()
                             }
                         return@onPreviewKeyEvent true
                     }
                     // The next episode counting down: OK starts it now.
                     if (upNext >= 0 && ok) {
-                        if (e.type == KeyEventType.KeyDown) go(upNext)
+                        if (e.type == KeyEventType.KeyDown && !again) go(upNext)
                         return@onPreviewKeyEvent true
                     }
                     // Carrying on, nothing else up: OK starts from the beginning instead.
@@ -2352,10 +2448,11 @@ fun PlayerScreen(
                                 Key.DirectionDown -> streamsPick = (streamsPick + 1).coerceAtMost(all.size - 1)
                                 Key.DirectionLeft,
                                 Key.DirectionRight -> {}
-                                else -> {
-                                    if (streamsPick != stream) change(streamsPick, null)
-                                    streamsOpen = false
-                                }
+                                else ->
+                                    if (!again) {
+                                        if (streamsPick != stream) change(streamsPick, null)
+                                        streamsOpen = false
+                                    }
                             }
                         }
                         return@onPreviewKeyEvent true
@@ -2380,7 +2477,7 @@ fun PlayerScreen(
                                                 else -SoundSync.STEP_MS
                                         )
                                     else if (optionRow == 10) subSooner(e.key == Key.DirectionLeft)
-                                else -> optionAct(optionRow)
+                                else -> if (!again) optionAct(optionRow)
                             }
                         }
                         return@onPreviewKeyEvent true
@@ -2412,12 +2509,15 @@ fun PlayerScreen(
                                 Key.ChannelDown -> listPick = (listPick + LIST_PAGE).coerceAtMost(last)
                                 Key.DirectionRight -> channelList = false
                                 Key.DirectionLeft -> {}
-                                else -> pickInList(listPick)
+                                else -> if (!again) pickInList(listPick)
                             }
                         }
                         return@onPreviewKeyEvent true
                     }
-                    val buttonsUp = controls && nameVisible && buttons.isNotEmpty()
+                    val buttonsUp = controls && (nameVisible || note != null) && buttons.isNotEmpty()
+                    // Held down, OK presses a button once. Pressed again and again, Picture ran through every stream
+                    // of a channel in a second. Only winding goes on for as long as OK is held.
+                    if (ok && again && heldKey[0] != e.key) return@onPreviewKeyEvent true
                     // Winding: the rewind and fast-forward keys, OK on a wind button, and for a film left and right.
                     // A press winds one step when it is let go; held down, it winds faster and faster until let go.
                     val windDir =
@@ -2426,7 +2526,7 @@ fun PlayerScreen(
                             e.key == Key.MediaRewind -> -1
                             e.key == Key.MediaFastForward -> 1
                             buttonsUp && e.key in listOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter) ->
-                                buttons[pick.coerceIn(0, buttons.size - 1)].seek
+                                buttons[pickNow()].seek
                             !live && !buttonsUp && e.key == Key.DirectionLeft -> -1
                             !live && !buttonsUp && e.key == Key.DirectionRight -> 1
                             else -> 0
@@ -2459,16 +2559,17 @@ fun PlayerScreen(
                         Key.DirectionDown,
                         Key.ChannelDown -> {
                             if (live) {
+                                // Held down, a few channels a second, so it can be stopped on one.
+                                val now = SystemClock.uptimeMillis()
+                                if (again && now - steppedAt[0] < 300) return@onPreviewKeyEvent true
+                                steppedAt[0] = now
                                 if (items.size > 1)
                                     go(
                                         if (e.key == Key.DirectionUp || e.key == Key.ChannelUp) (index + 1) % items.size
                                         else (index - 1 + items.size) % items.size
                                     )
                             } else {
-                                if (!buttonsUp) {
-                                    controls = true
-                                    pick = pickPlay()
-                                }
+                                if (!buttonsUp) showButtons()
                                 showName += 1
                             }
                             true
@@ -2477,13 +2578,7 @@ fun PlayerScreen(
                         Key.DirectionCenter,
                         Key.Enter,
                         Key.NumPadEnter -> {
-                            if (buttonsUp) {
-                                buttons[pick.coerceIn(0, buttons.size - 1)].act()
-                            } else {
-                                controls = true
-                                // Start on Pause, whichever buttons come before it.
-                                pick = pickPlay()
-                            }
+                            if (buttonsUp) buttons[pickNow()].act() else showButtons()
                             // Options opens its own panel, in place of the box.
                             if (!options) showName += 1
                             true
@@ -2518,15 +2613,20 @@ fun PlayerScreen(
                         Key.DirectionLeft,
                         Key.DirectionRight ->
                             if (buttonsUp) {
-                                pick =
-                                    (pick.coerceIn(0, buttons.size - 1) + if (e.key == Key.DirectionLeft) -1 else 1)
+                                pickAt(
+                                    (pickNow() + if (e.key == Key.DirectionLeft) -1 else 1)
                                         .coerceIn(0, buttons.size - 1)
+                                )
                                 showName += 1
                                 true
                             } else {
-                                // Live: ◀ goes to the Live TV list, on this channel; ▶ does nothing here.
-                                if (live && e.key == Key.DirectionLeft && (items.size > 1 || onChannels != null))
-                                    toChannels()
+                                // Live: ◀ goes to the Live TV list, on this channel; ▶ brings up the buttons.
+                                if (live && e.key == Key.DirectionRight) {
+                                    if (!again) {
+                                        showButtons()
+                                        showName += 1
+                                    }
+                                } else if (live && !again && (items.size > 1 || onChannels != null)) toChannels()
                                 true
                             }
                         else -> false
@@ -2873,7 +2973,7 @@ fun PlayerScreen(
                         ) {
                             buttons.forEachIndexed { i, b ->
                                 if (b.icon == Icon.LIVE) return@forEachIndexed
-                                val on = !phone && controls && i == pick.coerceIn(0, buttons.size - 1)
+                                val on = !phone && controls && i == pickNow()
                                 val touch =
                                     if (!phone) Modifier
                                     else
@@ -2966,7 +3066,7 @@ fun PlayerScreen(
                             Spacer(Modifier.width(16.dp))
                             val atLive = !(isBehind || paused)
                             val liveOn =
-                                !phone && controls && pick.coerceIn(0, buttons.size - 1) == buttons.indexOf(liveControl)
+                                !phone && controls && pickNow() == buttons.indexOf(liveControl)
                             Text(
                                 liveControl.label,
                                 color = if (liveOn) Color.Black else Color.White,
@@ -3717,20 +3817,8 @@ fun MiniTv(item: Playable, modifier: Modifier = Modifier, nameOnPicture: Boolean
                         player.totalBufferedDuration / 1000 +
                         " s",
                 )
-                // The provider's own count of its screens in use, in case the small TV is being turned away.
-                SharedMini.account?.let { acc ->
-                    Thread {
-                        val sub = runCatching { Provider.subscription(acc) }.getOrNull()
-                        Report.note(
-                            "Small TV",
-                            "provider says: " +
-                                (sub?.let {
-                                    "screens allowed " + (it.screens ?: "?") + ", in use now " + (it.inUse ?: "?")
-                                } ?: "couldn't ask"),
-                        )
-                    }
-                        .start()
-                }
+                // In case the small TV is being turned away.
+                askScreens("Small TV")
             }
         }
         main.postDelayed(check, 5_000)

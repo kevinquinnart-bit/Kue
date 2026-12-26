@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -12,6 +12,7 @@ import com.google.gson.stream.JsonToken
 import java.io.BufferedReader
 import java.io.IOException
 import java.net.URLEncoder
+import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Base64
 import java.util.Calendar
@@ -166,7 +167,7 @@ class Library(
         // A TV channel from an add-on is always a row of its own: it plays only through the add-ons, so it can't be
         // a backup version in another channel's row.
         val (fromAddOns, rest) = channels.partition { it.url.startsWith(AddOns.TV) }
-        Versions.group(rest) + fromAddOns.map { ChannelGroup(it.name, listOf(Version(it, "", 0))) }
+        Irish.link(Versions.group(rest)) + fromAddOns.map { ChannelGroup(it.name, listOf(Version(it, "", 0))) }
     }
 
     /**
@@ -295,6 +296,10 @@ class Version(val channel: Channel, val label: String, val rank: Int) {
  * best that is not 4K, because 4K is the heaviest to carry and the likeliest to stop.
  */
 class ChannelGroup(val name: String, val versions: List<Version>) {
+    /** For an Irish version ("Premier Sports 1 IRE"): the channel it is the Irish version of. See [Irish]. */
+    var irishOf: ChannelGroup? = null
+        internal set
+
     val start: Int =
         when {
             // The provider's own versions come before any free one, whatever their picture.
@@ -316,6 +321,66 @@ class ChannelGroup(val name: String, val versions: List<Version>) {
 
     val logo: String
         get() = versions.firstOrNull { it.channel.logo.isNotBlank() }?.channel?.logo.orEmpty()
+}
+
+/**
+ * The Irish versions of channels: "Premier Sports 1 IRE" beside "Premier Sports 1". They show other programmes, so each
+ * is a channel of its own, with its own guide, and comes just before the one it is a version of.
+ */
+object Irish {
+    private val ending =
+        Regex(
+            "^(.*[\\p{L}\\p{N}+)\\]])[^\\p{L}\\p{N}]+(?:IRE|IRL|IE|ROI|IRELAND|IRISH|EIRE)[^\\p{L}\\p{N}]*$",
+            RegexOption.IGNORE_CASE,
+        )
+    private val country = Regex("^\\s*[\\[(|]?\\s*(?:IRE|IRL|IE|ROI|UK|GB)\\s*[])|:-]+\\s*", RegexOption.IGNORE_CASE)
+
+    /** "Premier Sports 1" for "Premier Sports 1 IRE"; null for a name without an Irish ending. */
+    fun base(name: String): String? {
+        // Small raised letters read as plain ones, and É as E.
+        val plain = Normalizer.normalize(name, Normalizer.Form.NFKD).replace(marks, "")
+        val found = ending.find(plain)?.groupValues?.get(1)?.trim() ?: return null
+        // "BBC One Northern Ireland" is a region of the UK's.
+        return found.takeIf { it.isNotEmpty() && !it.endsWith("northern", ignoreCase = true) }
+    }
+
+    private val marks = Regex("\\p{M}+")
+    private val apart = Regex("[^\\p{L}\\p{N}+]+")
+
+    private fun key(name: String) = name.lowercase().replace(apart, "")
+
+    /** Notes on each Irish version which channel it is a version of, and puts it just before that one. */
+    fun link(groups: List<ChannelGroup>): List<ChannelGroup> {
+        val irish = groups.mapNotNull { g -> base(g.name)?.let { g to it } }
+        if (irish.isEmpty()) return groups
+        val byKey = HashMap<String, ChannelGroup>()
+        for (g in groups) byKey.putIfAbsent(key(g.name), g)
+        for ((g, base) in irish) {
+            val bare = base.replace(country, "")
+            g.irishOf =
+                listOf(base, bare, "UK$bare").firstNotNullOfOrNull { byKey[key(it)] }?.takeIf { it !== g }
+        }
+        return first(groups)
+    }
+
+    /**
+     * [list] with each Irish version in it just before the channel it is a version of, when that is there too. The ones
+     * [placed] by hand (by their ids) stay where they were put.
+     */
+    fun first(list: List<ChannelGroup>, placed: Collection<String> = emptySet()): List<ChannelGroup> {
+        if (list.none { it.irishOf != null }) return list
+        val here = list.toHashSet()
+        val moves = { g: ChannelGroup -> g.irishOf in here && g.id !in placed }
+        val before = list.filter(moves).groupBy { it.irishOf }
+        if (before.isEmpty()) return list
+        val out = ArrayList<ChannelGroup>(list.size)
+        for (g in list) {
+            if (moves(g)) continue
+            before[g]?.let { out += it }
+            out += g
+        }
+        return out
+    }
 }
 
 object Versions {
@@ -1215,6 +1280,14 @@ class LiveIndex(lib: Library) {
             }
             for (c in cats) cat.getOrPut(c) { ArrayList() }.add(g)
             for (t in topics) top.getOrPut(t) { ArrayList() }.add(g)
+        }
+        // An Irish version is in every list its UK one is in, just before it, wherever the provider filed it.
+        for (g in lib.groups) {
+            val uk = g.irishOf ?: continue
+            for (list in cat.values + top.values) {
+                val at = list.indexOfFirst { it === uk }
+                if (at >= 0 && list.none { it === g }) list.add(at, g)
+            }
         }
         byCategory = cat
         // A topic: the provider's channels first, then the free ones, each in the lists' order.

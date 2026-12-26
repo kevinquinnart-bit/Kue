@@ -1,4 +1,4 @@
-// v2026.12.24.2
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -248,7 +248,8 @@ object AutoSubs {
                             enableEndpoint = true,
                         ),
                     )
-            val stream = engine.createStream("")
+            var stream = engine.createStream("")
+            var rate = 0
             // What arrived while the model was loading has been and gone.
             heard.clear()
             waitingMs.set(0)
@@ -286,6 +287,15 @@ object AutoSubs {
                         }
                         continue
                     }
+                    // Another channel, or another stream of it, can send its sound at another rate. The words library
+                    // closes the whole app when the rate changes part way through, so each rate starts afresh.
+                    if (rate != 0 && s.rate != rate) {
+                        stream.release()
+                        stream = engine.createStream("")
+                        before = ""
+                        Report.note("Made subtitles", "the sound went from $rate to ${s.rate}; started afresh")
+                    }
+                    rate = s.rate
                     stream.acceptWaveform(s.samples, s.rate)
                     while (listening && engine.isReady(stream)) engine.decode(stream)
                     val text = engine.getResult(stream).text.trim()

@@ -1,4 +1,4 @@
-// v2026.12.24.2
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -157,6 +157,8 @@ object FreeGuides {
         if (index.isNotEmpty() && asked == readFor && now - readAt in 0 until READ_MS) return index.size
         val all = HashMap<String, MutableList<Programme>>()
         val seen = TreeSet(String.CASE_INSENSITIVE_ORDER)
+        // "Premier Sports 1 IRE" is plain "Premier Sports 1" in Ireland's guide.
+        val irish = names.mapNotNull { n -> Irish.base(n)?.let { key(n) to key(it) } }.toMap()
         var whole = true
         for (source in all(context)) {
             if (!isOn(context, source.id)) continue
@@ -164,7 +166,8 @@ object FreeGuides {
             try {
                 if (!file.exists() || now - file.lastModified() > FRESH_MS) fetch(source.url, file)
                 file.inputStream().buffered().use { input ->
-                    for ((name, list) in read(unzipped(input), wanted, now, byHand, seen)) all.getOrPut(name) {
+                    val alsoAs = if (source.id == "ie") irish else emptyMap()
+                    for ((name, list) in read(unzipped(input), wanted, now, byHand, seen, alsoAs)) all.getOrPut(name) {
                             ArrayList()
                         }
                         .addAll(list)
@@ -217,6 +220,8 @@ object FreeGuides {
         byHand: Map<String, String> = emptyMap(),
         /** Every channel's name in the file is added here, as the file writes it. */
         seen: MutableCollection<String>? = null,
+        /** Other names a wanted channel goes by in this file, used when its own isn't there. */
+        alsoAs: Map<String, String> = emptyMap(),
     ): Map<String, List<Programme>> {
         val parser = Xml.newPullParser()
         parser.setInput(input, null)
@@ -238,7 +243,7 @@ object FreeGuides {
                         "channel" -> channelId = parser.getAttributeValue(null, "id")
                         "display-name" -> field = if (channelId != null) "display-name" else ""
                         "programme" -> {
-                            if (serves == null) serves = match(names, wanted, byHand)
+                            if (serves == null) serves = match(names, wanted, byHand, alsoAs)
                             val ch = parser.getAttributeValue(null, "channel").orEmpty()
                             programme =
                                 if (serves[ch].isNullOrEmpty()) null
@@ -301,6 +306,7 @@ object FreeGuides {
         names: Map<String, List<String>>,
         wanted: Set<String>,
         byHand: Map<String, String> = emptyMap(),
+        alsoAs: Map<String, String> = emptyMap(),
     ): Map<String, List<String>> {
         val out = HashMap<String, MutableList<String>>()
         val exact = HashSet<String>()
@@ -314,6 +320,12 @@ object FreeGuides {
         for ((id, plains) in names) for (p in plains) if (p in wanted && p !in byHand) {
             out.getOrPut(id) { ArrayList() } += p
             exact += p
+        }
+        for ((w, other) in alsoAs) {
+            if (w !in wanted || w in exact || w in byHand) continue
+            val id = names.entries.firstOrNull { (_, plains) -> other in plains }?.key ?: continue
+            out.getOrPut(id) { ArrayList() } += w
+            exact += w
         }
         for (w in wanted - exact - byHand.keys) {
             val regional =

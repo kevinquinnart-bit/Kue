@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -174,7 +174,10 @@ internal fun Pane.ChannelGuide(
                     .let { (fav, rest) -> fav.sortedBy(rank) + rest }
                     .let { l ->
                         if (pick.category == FAVOURITES) l
-                        else ChannelOrder.apply(l, ChannelOrder.of(context, pick.category)) { it.id }
+                        else {
+                            val order = ChannelOrder.of(context, pick.category)
+                            Irish.first(ChannelOrder.apply(l, order) { it.id }, placed = order)
+                        }
                     }
             }
         }

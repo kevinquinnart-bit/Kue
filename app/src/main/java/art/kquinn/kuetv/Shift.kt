@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -19,6 +19,8 @@ import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import okhttp3.Call
 import okhttp3.Request
 
 /**
@@ -40,6 +42,8 @@ class ShiftBuffer(
     val capBytes: Long,
     private val pieceBytes: Long = 8L * 1024 * 1024,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Ends the connection to the provider at once, from another thread. */
+    private val hangUp: () -> Unit = {},
 ) {
     val id: Int = ids.incrementAndGet()
 
@@ -272,10 +276,21 @@ class ShiftBuffer(
         }
     }
 
+    /** How much has arrived in the last [ms]. */
+    fun arrived(ms: Long): Long = (head - offsetAt(clock() - ms)).coerceAtLeast(0)
+
+    /**
+     * Whether the connection to the provider has ended, after [close]. A provider that allows one screen counts two
+     * while the next channel is opened over the last.
+     */
+    val gone: Boolean
+        get() = thread?.isAlive != true
+
     /** Stops fetching and throws the copy away. */
     fun close() {
         closed = true
         synchronized(lock) { lock.notifyAll() }
+        runCatching { hangUp() }
         runCatching { thread?.interrupt() }
         Thread(
                 {
@@ -319,12 +334,13 @@ class ShiftBuffer(
         fun begin(context: Context, url: String, headers: Map<String, String>): ShiftBuffer? {
             val cap = capFor(context) ?: return null
             val http = Provider.http.newBuilder().readTimeout(20, TimeUnit.SECONDS).build()
+            val calling = AtomicReference<Call?>()
             val buffer =
                 ShiftBuffer(
                     open = {
                         val request = Request.Builder().url(url).header("User-Agent", Provider.USER_AGENT)
                         headers.forEach { (k, v) -> request.header(k, v) }
-                        val response = http.newCall(request.build()).execute()
+                        val response = http.newCall(request.build()).also { calling.set(it) }.execute()
                         if (!response.isSuccessful) {
                             response.close()
                             throw IOException("The provider answered " + response.code)
@@ -333,6 +349,7 @@ class ShiftBuffer(
                     },
                     folder = folder(context),
                     capBytes = cap,
+                    hangUp = { calling.get()?.cancel() },
                 )
             buffer.onNote = { Report.note("Pause and rewind", it) }
             sessions[buffer.id] = buffer

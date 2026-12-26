@@ -1,9 +1,11 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.PictureInPictureParams
 import android.app.SearchManager
+import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
 import android.content.pm.ActivityInfo
@@ -16,6 +18,7 @@ import android.util.Rational
 import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -50,6 +53,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import java.io.File
 import java.text.SimpleDateFormat
@@ -123,7 +127,15 @@ class MainActivity : ComponentActivity() {
                     LocalTextScale provides scale,
                     LocalDensity provides Density(density.density, density.fontScale * scale),
                 ) {
-                    Grab { App() }
+                    // On a TV, KueTV's own Home button watcher counts as something reading the screen aloud, so all the
+                    // words and buttons were described for it again at every change, which held the remote up. It
+                    // reads nothing, so there is nothing to describe unless a real screen reader is on.
+                    Box(
+                        if (ScreenReader.on) Modifier else Modifier.clearAndSetSemantics {},
+                        propagateMinConstraints = true,
+                    ) {
+                        Grab { App() }
+                    }
                 }
             }
         }
@@ -139,6 +151,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ScreenReader.look(this)
         Resumes.count++
         launching = false
         // KueTV is on screen: the Home button watcher's black cover can come down.
@@ -246,6 +259,7 @@ class MainActivity : ComponentActivity() {
 
     /** A held arrow's last move has not been drawn yet (see [dispatchKeyEvent]). */
     private var moveOnItsWay = false
+    private val held = HeldArrow()
     private val DPAD_MOVES =
         intArrayOf(
             KeyEvent.KEYCODE_DPAD_UP,
@@ -265,7 +279,9 @@ class MainActivity : ComponentActivity() {
         if (
             isTv(this) && event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0 && event.keyCode in DPAD_MOVES
         ) {
-            if (moveOnItsWay) return true
+            val across = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+            if (moveOnItsWay || held.drops(across && !HeldKeys.fast, event.eventTime, SystemClock.uptimeMillis()))
+                return true
             moveOnItsWay = true
             val frames = Choreographer.getInstance()
             frames.postFrameCallback { frames.postFrameCallback { moveOnItsWay = false } }
@@ -298,6 +314,57 @@ class MainActivity : ComponentActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         Pip.inPip = isInPictureInPictureMode
     }
+}
+
+/** Whether anything on this device may read KueTV's screen: a screen reader, for one. KueTV's own watcher doesn't. */
+internal object ScreenReader {
+    var on by mutableStateOf(true)
+        private set
+
+    /** Looks again whenever one is switched on or off, KueTV on screen or not. */
+    fun watch(context: Context) {
+        val app = context.applicationContext
+        val manager = app.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return
+        manager.addAccessibilityStateChangeListener { look(app) }
+        manager.addTouchExplorationStateChangeListener { look(app) }
+        if (Build.VERSION.SDK_INT >= 33) manager.addAccessibilityServicesStateChangeListener { look(app) }
+        look(app)
+    }
+
+    fun look(context: Context) {
+        val listening =
+            (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)
+                ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .orEmpty()
+        on =
+            listening.isEmpty() ||
+                listening.any { it.resolveInfo?.serviceInfo?.packageName != context.packageName }
+    }
+}
+
+/**
+ * Which of a held arrow's repeats to leave out. One that waited while the screen was busy is old news: the button may
+ * be up by now. Along a row (the sections, the boxes, the buttons over a programme) the rest go at a pace that can be
+ * stopped on one; down a list they go as fast as the list can.
+ */
+internal class HeldArrow {
+    private var movedAt = 0L
+
+    fun drops(across: Boolean, sentAt: Long, now: Long): Boolean {
+        if (now - sentAt > STALE_MS || (across && now - movedAt < ACROSS_MS)) return true
+        movedAt = now
+        return false
+    }
+
+    private companion object {
+        const val STALE_MS = 250L
+        const val ACROSS_MS = 150L
+    }
+}
+
+/** Set while a held ◀ or ▶ winds a film, which goes faster the longer it is held, so none of its repeats are dropped. */
+internal object HeldKeys {
+    @Volatile var fast = false
 }
 
 /** What the loading screen is waiting on, and since when, so a long wait says where it is stuck. */

@@ -64,6 +64,26 @@ class FreeGuidesTest {
         assertEquals("only the channels wanted", setOf("bbc1", "rte1"), got.keys)
     }
 
+    /** Ireland's guide lists "Premier Sports 1" plainly; the UK's guide never serves the Irish version. */
+    @Test
+    fun irelandsGuideServesTheIrishVersion() {
+        val now = FreeGuides.time("20261226150000 +0000")!!
+        val xml =
+            """<tv><channel id="p1"><display-name>Premier Sports 1</display-name></channel>
+            <programme channel="p1" start="20261226143000 +0000" stop="20261226170000 +0000"><title>Live: Hurling</title></programme></tv>"""
+        val wanted = setOf("premiersports1", "premiersports1ire")
+        val uk = FreeGuides.read(xml.byteInputStream(), wanted, now)
+        assertEquals(setOf("premiersports1"), uk.keys)
+        val ie =
+            FreeGuides.read(
+                xml.byteInputStream(),
+                wanted,
+                now,
+                alsoAs = mapOf("premiersports1ire" to "premiersports1"),
+            )
+        assertEquals("Live: Hurling", ie.getValue("premiersports1ire").single().title)
+    }
+
     @Test
     fun aRepeatedDescriptionIsHeldOnce() {
         val now = FreeGuides.time("20261118200000 +0000")!!

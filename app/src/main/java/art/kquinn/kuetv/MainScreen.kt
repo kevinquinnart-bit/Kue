@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,6 +38,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -70,9 +72,13 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import art.kquinn.kuetv.TrText as Text
@@ -243,31 +249,52 @@ private const val SMALL_TV_KEY = "smalltv"
 @Composable
 private fun TopBar(section: Section, focus: FocusRequester, bar: BarReach, onPick: (Section) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        // Sized so the whole bar, Settings and the time included, fits across the TV without sliding along. A tap on it
-        // (phone, or a touch screen) goes Home, as in every Kue app; the remote doesn't stop on it.
+        // A tap on it (phone, or a touch screen) goes Home, as in every Kue app; the remote doesn't stop on it.
         KueLogo(26.dp, Modifier.pointerInput(Unit) { detectTapGestures { onPick(Section.HOME) } })
         Spacer(Modifier.width(10.dp))
-        Row(
-            Modifier.weight(1f)
-                .focusProperties { onEnter = { runCatching { focus.requestFocus() } } }
-                .focusGroup()
-                .onFocusChanged { bar.inside = it.hasFocus }
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val pictures = listOf(Section.SEARCH, Section.SETTINGS)
-            (Section.entries.filter { it !in pictures } + pictures).forEach { s ->
-                if (s == Section.SEARCH) Spacer(Modifier.width(4.dp))
-                // Search with its name beside its picture, so it is easy to find; Settings stays a picture.
-                BarItem(
-                    s,
-                    s == section,
-                    s == Section.SETTINGS,
-                    if (s == section) Modifier.focusRequester(focus) else Modifier,
-                    bar,
-                ) {
-                    onPick(s)
+        val pictures = listOf(Section.SEARCH, Section.SETTINGS)
+        val sections = Section.entries.filter { it !in pictures } + pictures
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // The whole bar shows, Settings included, so nothing runs off the end. Where the names and their pictures
+            // don't both fit, the pictures go; after that the names get a little smaller.
+            val usual =
+                LocalTextStyle.current.merge(TextStyle(fontSize = BAR_NAME, fontWeight = FontWeight.Bold))
+            val measurer = rememberTextMeasurer(cacheSize = 16)
+            val named = sections.filter { it != Section.SETTINGS }
+            val density = LocalDensity.current
+            val names =
+                with(density) {
+                    named
+                        .sumOf {
+                            measurer.measure(UiLang.tr(it.label), usual, softWrap = false, maxLines = 1).size.width
+                        }
+                        .toDp()
+                }
+            val rest = (BAR_SIDE * 2 + 2.dp) * sections.size + 22.dp + 4.dp
+            val pictured = names + rest + BAR_PICTURE * named.size <= maxWidth
+            val shrink = if (pictured) 1f else ((maxWidth - rest) / names * 0.99f).coerceIn(0.75f, 1f)
+            Row(
+                Modifier.focusProperties { onEnter = { runCatching { focus.requestFocus() } } }
+                    .focusGroup()
+                    .onFocusChanged { bar.inside = it.hasFocus }
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                sections.forEach { s ->
+                    if (s == Section.SEARCH) Spacer(Modifier.width(4.dp))
+                    // Search by its name, so it is easy to find; Settings is always a picture.
+                    BarItem(
+                        s,
+                        s == section,
+                        s == Section.SETTINGS,
+                        if (s == section) Modifier.focusRequester(focus) else Modifier,
+                        bar,
+                        pictured,
+                        BAR_NAME * shrink,
+                    ) {
+                        onPick(s)
+                    }
                 }
             }
         }
@@ -307,6 +334,11 @@ private fun TopBar(section: Section, focus: FocusRequester, bar: BarReach, onPic
     }
 }
 
+/** The top bar: a name's usual size, the room at each side of it, and the room its picture takes. */
+private val BAR_NAME = 14.sp
+private val BAR_SIDE = 8.dp
+private val BAR_PICTURE = 20.dp
+
 /** When the top bar can take the remote: plain values, read at the moment the remote moves. */
 internal class BarReach {
     var inside = false
@@ -322,6 +354,9 @@ private fun BarItem(
     picture: Boolean,
     modifier: Modifier,
     bar: BarReach,
+    /** Whether there is room for the section's picture in front of its name. */
+    pictured: Boolean,
+    nameSize: TextUnit,
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -348,18 +383,24 @@ private fun BarItem(
             .onFocusChanged { focused = it.isFocused }
             .press(onClick, null)
             .then(if (picture) Modifier.semantics { contentDescription = name } else Modifier)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = BAR_SIDE, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (picture) SectionIcon(section, ink, Modifier.size(22.dp))
         else {
             // Each section's own drawn picture in front of its name, as on Home's tiles.
-            SectionIcon(section, if (focused || chosen) ink else Tones.section(section.label).ink, Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
+            if (pictured) {
+                SectionIcon(
+                    section,
+                    if (focused || chosen) ink else Tones.section(section.label).ink,
+                    Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+            }
             Text(
                 section.label,
                 color = ink,
-                fontSize = 14.sp,
+                fontSize = nameSize,
                 fontWeight = if (chosen || focused) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1,
             )
@@ -911,12 +952,15 @@ internal fun MainScreen(
                                 if (liveCategory == FAVOURITES || liveCategory == RECENT) emptyList()
                                 else ChannelOrder.of(context, liveCategory)
                             if (order.isNotEmpty())
-                                return@let ChannelOrder.apply(
-                                    list.partition(isFav).let { (fav, rest) -> fav.sortedBy(favRank) + rest },
-                                    order,
-                                ) {
-                                    it.id
-                                }
+                                return@let Irish.first(
+                                    ChannelOrder.apply(
+                                        list.partition(isFav).let { (fav, rest) -> fav.sortedBy(favRank) + rest },
+                                        order,
+                                    ) {
+                                        it.id
+                                    },
+                                    placed = order,
+                                )
                             // Every other category: its favourite channels first, in the order set in Favourites, then
                             // the rest.
                             if (
@@ -925,7 +969,10 @@ internal fun MainScreen(
                                     liveCategory.startsWith(MyCategories.PREFIX)
                             )
                                 list
-                            else list.partition(isFav).let { (fav, rest) -> fav.sortedBy(favRank) + rest }
+                            else
+                                Irish.first(
+                                    list.partition(isFav).let { (fav, rest) -> fav.sortedBy(favRank) + rest }
+                                )
                         }
                     }
                 // Made only when a channel is chosen: making one for every channel in the category (thousands in All)

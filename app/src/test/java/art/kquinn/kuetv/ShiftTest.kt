@@ -3,7 +3,11 @@ package art.kquinn.kuetv
 
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,6 +101,56 @@ class ShiftTest {
         assertEquals(buffer.oldest, buffer.offsetAt(started - 60_000))
         // Later than anything: the newest end.
         assertEquals(buffer.head, buffer.offsetAt(now + 60_000))
+        folder.deleteRecursively()
+    }
+
+    /** A provider with one screen: closing hangs up at once, and the next channel can wait until it has. */
+    @Test
+    fun closingHangsUpAndCanBeWaitedFor() {
+        val folder = Files.createTempDirectory("shift").toFile()
+        val hungUp = CountDownLatch(1)
+        val joined = CountDownLatch(1)
+        val ended = AtomicBoolean(false)
+        // A channel gone quiet: a read that only ends when the connection does, whatever else is tried.
+        val quiet =
+            object : InputStream() {
+                override fun read(): Int {
+                    joined.countDown()
+                    while (true)
+                        try {
+                            hungUp.await()
+                            break
+                        } catch (e: InterruptedException) {
+                            continue
+                        }
+                    throw IOException("hung up")
+                }
+
+                override fun read(b: ByteArray, off: Int, len: Int) = read()
+
+                override fun close() {
+                    ended.set(true)
+                }
+            }
+        val buffer = ShiftBuffer({ quiet }, folder, capBytes = 2500, pieceBytes = 1000, hangUp = { hungUp.countDown() })
+        buffer.start()
+        assertTrue(joined.await(5, TimeUnit.SECONDS))
+        assertFalse("still on the channel", buffer.gone)
+        buffer.close()
+        repeat(100) { if (!buffer.gone) Thread.sleep(50) }
+        assertTrue("the connection has ended", buffer.gone && ended.get())
+        folder.deleteRecursively()
+    }
+
+    @Test
+    fun saysHowMuchHasArrivedLately() {
+        val folder = Files.createTempDirectory("shift").toFile()
+        val buffer = copy(folder)
+        send(buffer, 3)
+        // 600 bytes at the start of each second: two seconds back, only the third second's were still to come.
+        assertEquals(600L, buffer.arrived(2_000))
+        now += 60_000
+        assertEquals("nothing for a minute", 0L, buffer.arrived(10_000))
         folder.deleteRecursively()
     }
 }
