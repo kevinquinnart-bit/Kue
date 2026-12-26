@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -78,6 +79,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -260,32 +262,50 @@ internal fun HomeScreen(
         // TV: a clear gap under the banner before the section tiles.
         if (!phone) Spacer(Modifier.height(8.dp))
         if (phone) {
-            tiles.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { s ->
-                        Tile(
-                            { onOpen(s) },
-                            Modifier.weight(1f).aspectRatio(1.1f),
-                            tone = Tones.section(s.label).takeIf { Looks.colourful },
-                        ) { focused ->
-                            SectionIcon(
-                                s,
-                                if (Looks.colourful) Color.White else if (focused) Color.Black else AccentInk,
-                                Modifier.size(40.dp),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                s.label,
-                                color = if (Looks.colourful) Color.White else if (focused) Color.Black else Ink,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val between = 10.dp
+                val side = 6.dp
+                // The names are all one size: the usual one, or as small as the longest needs to show whole.
+                val usual =
+                    LocalTextStyle.current.merge(
+                        TextStyle(fontSize = Sizes.here(16.sp), fontWeight = FontWeight.Bold)
+                    )
+                val measurer = rememberTextMeasurer(cacheSize = 16)
+                val longest = tiles.maxOfOrNull {
+                    measurer.measure(UiLang.tr(it.label), usual, softWrap = false, maxLines = 1).size.width
+                }
+                val room = with(LocalDensity.current) { ((maxWidth - between * 2) / 3 - side * 2).toPx() }
+                val nameSize = usual.fontSize * minOf(1f, 0.99f * room / (longest ?: 0).coerceAtLeast(1))
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    tiles.chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(between)) {
+                            row.forEach { s ->
+                                Tile(
+                                    { onOpen(s) },
+                                    Modifier.weight(1f).aspectRatio(1.1f),
+                                    tone = Tones.section(s.label).takeIf { Looks.colourful },
+                                    side = side,
+                                ) { focused ->
+                                    SectionIcon(
+                                        s,
+                                        if (Looks.colourful) Color.White else if (focused) Color.Black else AccentInk,
+                                        Modifier.size(40.dp),
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        s.label,
+                                        color = if (Looks.colourful) Color.White else if (focused) Color.Black else Ink,
+                                        fontSize = nameSize,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            // A short last row keeps its tiles the same size as the others.
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
-                    // A short last row keeps its tiles the same size as the others.
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         } else {
@@ -302,9 +322,11 @@ internal fun HomeScreen(
                     // The picture beside the name, so the tile is short and the banner above can be tall.
                     Tile(
                         { onOpen(s) },
-                        Modifier.size(width = 150.dp, height = 54.dp)
+                        // Wider with large text, so the names show whole.
+                        Modifier.size(width = 150.dp * LocalTextScale.current.coerceAtLeast(1f), height = 54.dp)
                             .then(if (s == state.cameFrom) Modifier.focusRequester(homeFocus) else Modifier),
                         tone = Tones.section(s.label).takeIf { Looks.colourful },
+                        side = 8.dp,
                     ) { focused ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SectionIcon(
@@ -1166,7 +1188,10 @@ private fun TrendingBanner(slides: List<Trending.Slide>, clock: String, modifier
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
-                            style = TextStyle(shadow = Shadow(Color.Black, blurRadius = 6f)),
+                            style =
+                                LocalTextStyle.current.merge(
+                                    TextStyle(shadow = Shadow(Color.Black, blurRadius = 6f))
+                                ),
                         )
                     }
                     Spacer(Modifier.height(6.dp))
@@ -1433,6 +1458,8 @@ private fun Tile(
     onHold: (() -> Unit)? = null,
     /** A colour of its own in place of the plain box; the remote gives it a yellow edge. */
     tone: Tone? = null,
+    /** The room left at each side of what is in it. */
+    side: Dp = 12.dp,
     content: @Composable ColumnScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -1456,7 +1483,7 @@ private fun Tile(
             )
             .onFocusChanged { focused = it.isFocused }
             .press(onClick, onHold)
-            .padding(12.dp),
+            .padding(horizontal = side, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
