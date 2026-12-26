@@ -154,8 +154,8 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Mark(36.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Brand(20, Modifier.weight(1f), fit = true)
+                            Spacer(Modifier.width(8.dp))
+                            Brand(36.dp, Modifier.weight(1f))
                         }
                         // What is left to check: a spanner with how many, opening the ways to fix them.
                         val view0 = Scanner.view

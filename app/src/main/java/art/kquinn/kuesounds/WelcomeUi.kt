@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuesounds
 
 import androidx.compose.foundation.Canvas
@@ -61,11 +61,8 @@ internal fun Ui.Welcome() {
             // Sizes measured: the K a quarter of the width less a bit, the name under half the width, both closer
             // together, and lower sound bars close under the name.
             Mark(85.dp)
-            Spacer(Modifier.height(12.dp))
-            // 25 in Unbounded is the width 30 was in Poppins (measured from the two fonts): just under half the
-            // screen, as in the design.
-            Brand(25)
-            Spacer(Modifier.height(6.dp))
+            // The word has its own room above and below, the same as the K has in its frame.
+            Brand(60.dp)
             Canvas(Modifier.fillMaxWidth().height(44.dp)) { soundBars() }
             Spacer(Modifier.height(16.dp))
             // Three columns of one width, the middle one under the K. The width fits the space between the margins:
