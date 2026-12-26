@@ -153,8 +153,8 @@ internal fun FocusRow(
             ?: if (LocalSettingIcons.current && icon == null && leading == null) SettingIcons.forLabel(words) else null
     val phoneRow = LocalPhone.current
     val button = if (phoneRow) look else Look.ROW
-    // A button or a setting shows all its words, on more lines where it needs them. A row in a long list on the TV keeps
-    // to one, so the list stays even: it is cut short with "…", and scrolls along while the remote is on it.
+    // A button or a setting shows all its words, on more lines where it needs them. A row in a long list on the TV
+    // keeps to one, so the list stays even: it is cut short with "…", and scrolls along while the remote is on it.
     val wraps = phoneRow || look != Look.ROW
     val along =
         if (focused && !wraps) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1_200)
@@ -334,8 +334,7 @@ private fun SettingLine(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (icon != null) KueIcon(icon, sign, Modifier.size(22.dp))
-        else if (lines != null)
-            KueSettings.Icon(lines, 22.dp, sign, 2f, filled = drawn == null && mark?.filled == true)
+        else if (lines != null) KueSettings.Icon(lines, 22.dp, sign, 2f, filled = drawn == null && mark?.filled == true)
         Column(Modifier.weight(1f)) {
             Text(
                 words,

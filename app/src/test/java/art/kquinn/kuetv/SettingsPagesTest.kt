@@ -35,7 +35,9 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Settings as a TV and a phone show them: every word in full at each text size, and the remote going where it should. */
+/**
+ * Settings as a TV and a phone show them: every word in full at each text size, and the remote going where it should.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-xhdpi")
@@ -116,10 +118,7 @@ class SettingsPagesTest {
 
     private fun everyPageShowsEveryWord(phone: Boolean) {
         open(phone)
-        val pages =
-            SettingsPlan.pages
-                .filterNot { (it.tvOnly && phone) || (it.phoneOnly && !phone) }
-                .map { it.name }
+        val pages = SettingsPlan.pages.filterNot { (it.tvOnly && phone) || (it.phoneOnly && !phone) }.map { it.name }
         for (size in Choices.textSizeScales) for (p in listOf(null) + pages + ADD_ONS) {
             page = p
             scale = size
@@ -138,7 +137,9 @@ class SettingsPagesTest {
     private fun remote(): String =
         rule.onAllNodes(isFocused()).fetchSemanticsNodes().joinToString(" + ") {
             val words = it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text }
-            (words.ifEmpty { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }).joinToString(" · ")
+            (words.ifEmpty { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }).joinToString(
+                " · "
+            )
         }
 
     /** Where the remote has been, for the message when a step fails. */
@@ -168,7 +169,10 @@ class SettingsPagesTest {
         press(Key.DirectionDown, "Make missing subtitles", "▼ the next line")
         press(Key.DirectionRight)
         val across = remote()
-        assertTrue("▶ the other column · on: $across", listOf("Surround sound", "Night mode").any { across.startsWith(it) })
+        assertTrue(
+            "▶ the other column · on: $across",
+            listOf("Surround sound", "Night mode").any { across.startsWith(it) },
+        )
         press(Key.DirectionLeft)
         assertTrue("◀ back · on: " + remote(), listOf("Subtitles", "Make missing").any { remote().startsWith(it) })
         val passed = ArrayList<String>()
@@ -228,7 +232,8 @@ class SettingsPagesTest {
             // Choices side by side count as reached when one of them is: ◀ ▶ go along them.
             val rows = seen.values.map { it.layoutInfo.coordinates.parentLayoutCoordinates }
             val missed =
-                all.filterNot { it.id in seen || it.layoutInfo.coordinates.parentLayoutCoordinates in rows }.map(::called)
+                all.filterNot { it.id in seen || it.layoutInfo.coordinates.parentLayoutCoordinates in rows }
+                    .map(::called)
             assertEquals("$p: can't be reached with the remote · $trail", emptyList<String>(), missed)
         }
     }

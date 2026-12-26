@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -219,7 +219,7 @@ internal fun HomeScreen(
         var hero by remember { mutableStateOf<HomeHero?>(null) }
         if (phone) {
             Column(Modifier.fillMaxWidth()) {
-                KueLogo(36.dp, 20.sp)
+                KueLogo(36.dp)
                 Text(clock, color = Soft, fontSize = 18.sp)
             }
         } else {
@@ -245,7 +245,7 @@ internal fun HomeScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            KueLogo(30.dp, 21.sp)
+                            KueLogo(30.dp)
                             Spacer(Modifier.width(16.dp))
                             Text(clock, color = Soft, fontSize = 16.sp, maxLines = 1)
                         }
@@ -1153,7 +1153,7 @@ private fun TrendingBanner(slides: List<Trending.Slide>, clock: String, modifier
                         Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        KueLogo(24.dp, 14.sp)
+                        KueLogo(24.dp)
                         Spacer(Modifier.width(14.dp))
                         Text(clock, color = Soft, fontSize = 14.sp, maxLines = 1)
                         Spacer(Modifier.width(14.dp))

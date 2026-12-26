@@ -245,7 +245,7 @@ private fun TopBar(section: Section, focus: FocusRequester, bar: BarReach, onPic
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // Sized so the whole bar, Settings and the time included, fits across the TV without sliding along. A tap on it
         // (phone, or a touch screen) goes Home, as in every Kue app; the remote doesn't stop on it.
-        KueLogo(26.dp, 14.sp, Modifier.pointerInput(Unit) { detectTapGestures { onPick(Section.HOME) } })
+        KueLogo(26.dp, Modifier.pointerInput(Unit) { detectTapGestures { onPick(Section.HOME) } })
         Spacer(Modifier.width(10.dp))
         Row(
             Modifier.weight(1f)
@@ -2156,8 +2156,7 @@ internal fun MainScreen(
                                                         look = Look.OTHER,
                                                         below =
                                                             (answer ?: "Asking…") +
-                                                                if (recordOn != RecordOn.CLOUD)
-                                                                    " · not chosen above"
+                                                                if (recordOn != RecordOn.CLOUD) " · not chosen above"
                                                                 else "",
                                                     )
                                                 }

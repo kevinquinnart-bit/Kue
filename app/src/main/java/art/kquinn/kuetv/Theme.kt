@@ -1,11 +1,11 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuetv
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,8 +20,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -31,15 +32,12 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
-import art.kquinn.kuetv.TrText as Text
+import kotlin.math.roundToInt
 
 // The colours come from the look chosen in Settings › Looks, so a change shows straight away.
 internal val Page: Color
@@ -82,9 +80,6 @@ internal val SoftOnYellow = Color(0xFF2B2B2B)
 /** The app's lettering: Poppins throughout. Signs it doesn't have (★ ● ≡) come from the device's own. */
 private val Poppins =
     FontFamily(Font(R.font.poppins_regular, FontWeight.Normal), Font(R.font.poppins_bold, FontWeight.Bold))
-
-/** The name, KueTV, only: Unbounded SemiBold, as in every Kue app. Free under the SIL Open Font License. */
-private val Unbounded = FontFamily(Font(R.font.unbounded_semibold, FontWeight.SemiBold))
 
 internal val KueType =
     Typography().let { t ->
@@ -148,52 +143,37 @@ internal fun categoryGlyph(id: String): Glyph? =
         else -> null
     }
 
-/** The KueTV mark and name. */
+/** The K and the word TV, drawn as tall as it. The word is in the page's own ink. */
 @Composable
-internal fun KueLogo(markSize: Dp, nameSize: TextUnit, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Drawn by the device itself from the same picture as the app's icon.
-        val context = LocalContext.current
-        val px = with(LocalDensity.current) { markSize.roundToPx() }.coerceAtLeast(1)
-        val mark =
-            remember(px) {
-                val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-                context.getDrawable(R.drawable.kuetv_mark)?.let { d ->
-                    d.setBounds(0, 0, px, px)
-                    d.draw(android.graphics.Canvas(bitmap))
-                }
-                bitmap.asImageBitmap()
-            }
-        Image(bitmap = mark, contentDescription = null, modifier = Modifier.size(markSize))
-        // "Kue" in the page's own ink, "TV" in light blue, as on the Kue apps. A soft shadow keeps the light blue
-        // clear: a dark one on the dark look, and a dark blue one close in on the light look.
-        val shadow =
-            if (Looks.light)
-                Shadow(
-                    Color(0xB30E1626),
-                    Offset(1f, 1.5f),
-                    2f,
-                )
-            else Shadow(Color(0xCC000000), Offset(0f, 2f), 6f)
-        val words = buildAnnotatedString {
-            append("Kue")
-            pushStyle(SpanStyle(color = KUE_LIGHT_BLUE, shadow = shadow))
-            append("TV")
-            pop()
-        }
-        // The name in Unbounded, the same as every Kue app's; the rest of the words are Poppins.
-        androidx.compose.material3.Text(
-            words,
-            color = Ink,
-            fontSize = nameSize,
-            fontFamily = Unbounded,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+internal fun KueLogo(size: Dp, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Image(drawn(R.drawable.kuetv_mark, size), contentDescription = null, modifier = Modifier.size(size))
+        Spacer(Modifier.width(size * 0.22f))
+        Image(
+            drawn(R.drawable.kuetv_word, size),
+            contentDescription = "TV",
+            modifier = Modifier.height(size),
+            colorFilter = ColorFilter.tint(Ink),
         )
     }
 }
 
-/** The light blue of the second word in every Kue app's name. */
+/** A picture drawn by the device itself, [tall] high, as wide as its shape asks. */
+@Composable
+private fun drawn(picture: Int, tall: Dp): ImageBitmap {
+    val context = LocalContext.current
+    val high = with(LocalDensity.current) { tall.roundToPx() }.coerceAtLeast(1)
+    return remember(picture, high) {
+        val d = context.getDrawable(picture)
+        val wide = if (d == null) high else (high * d.intrinsicWidth / d.intrinsicHeight.toFloat()).roundToInt()
+        val bitmap = Bitmap.createBitmap(wide.coerceAtLeast(1), high, Bitmap.Config.ARGB_8888)
+        d?.setBounds(0, 0, bitmap.width, bitmap.height)
+        d?.draw(android.graphics.Canvas(bitmap))
+        bitmap.asImageBitmap()
+    }
+}
+
+/** The light blue of the Kue K. */
 internal val KUE_LIGHT_BLUE = Color(0xFF5CCEFF)
 
 private val cogPath by lazy {

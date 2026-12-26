@@ -235,8 +235,7 @@ internal fun SectionFlow(gap: Dp, modifier: Modifier, content: @Composable () ->
         val space = gap.roundToPx()
         val wide = limits.maxWidth
         val two = wide >= 700.dp.roundToPx()
-        val each =
-            if (!two) wide else if (parts.size > 1) (wide - space) / 2 else minOf(wide, 640.dp.roundToPx())
+        val each = if (!two) wide else if (parts.size > 1) (wide - space) / 2 else minOf(wide, 640.dp.roundToPx())
         val put = parts.map { it.measure(Constraints(minWidth = each, maxWidth = each)) }
         val heights = put.map { it.height }
         val best = columnBreak(heights, space)

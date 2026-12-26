@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.26 -->
+<!-- The picture on a TV's home screen: the K and the word TV. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
@@ -7,8 +9,15 @@
         </shape>
     </item>
     <item
-        android:width="110dp"
-        android:height="110dp"
+        android:left="36dp"
+        android:width="112dp"
+        android:height="112dp"
         android:drawable="@drawable/kuetv_mark"
-        android:gravity="center" />
+        android:gravity="left|center_vertical" />
+    <item
+        android:left="173dp"
+        android:width="112dp"
+        android:height="112dp"
+        android:drawable="@drawable/kuetv_word"
+        android:gravity="left|center_vertical" />
 </layer-list>
