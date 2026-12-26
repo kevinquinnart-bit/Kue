@@ -52,15 +52,15 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:processDebugAndroidTestNavigationResources
 > Task :app:javaPreCompileDebugAndroidTest
 > Task :app:generateDebugAndroidTestAssets UP-TO-DATE
-> Task :app:parseDebugAndroidTestLocalResources
 > Task :app:mergeDebugAndroidTestAssets
 > Task :app:compressDebugAndroidTestAssets
-> Task :app:generateDebugAndroidTestRFile
+> Task :app:parseDebugAndroidTestLocalResources
 > Task :app:generateDebugAndroidTestGlobalSynthetics
-> Task :app:desugarDebugAndroidTestFileDependencies
+> Task :app:generateDebugAndroidTestRFile
 > Task :app:checkDebugAndroidTestDuplicateClasses
-> Task :app:checkDebugAndroidTestAarMetadata
+> Task :app:desugarDebugAndroidTestFileDependencies
 > Task :app:mergeLibDexDebugAndroidTest
+> Task :app:checkDebugAndroidTestAarMetadata
 > Task :app:mapDebugAndroidTestSourceSetPaths
 > Task :app:compileDebugAndroidTestNavigationResources
 > Task :app:mergeDebugAndroidTestResources
@@ -83,14 +83,14 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:compileDebugAndroidTestKotlin
 > Task :app:compileDebugAndroidTestJavaWithJavac
 > Task :app:processDebugAndroidTestJavaRes
-> Task :app:mergeDebugAndroidTestJavaResource
 > Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeDebugAndroidTestJavaResource
 > Task :app:mergeProjectDexDebugAndroidTest
 > Task :app:packageDebugAndroidTest
 > Task :app:createDebugAndroidTestApkListingFileRedirect
 > Task :app:assembleDebugAndroidTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798255108102.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798255474324.json
 
-BUILD SUCCESSFUL in 2m 22s
+BUILD SUCCESSFUL in 2m 14s
 71 actionable tasks: 71 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html

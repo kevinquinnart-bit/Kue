@@ -1,1 +1,1 @@
-FAIL theQueuePlaysOnByItself 60.638 java.lang.AssertionError: the playlist plays: now pod:t1 playing false lined [t1] line [t3] problem That song won't play. 	at art.kquinn.kuesounds.PodcastQueuePlaysTest.until(PodcastQueuePlaysTest.kt:52) 	at art.kquinn.kuesounds.PodcastQueuePlaysTest.until$default(PodcastQueuePlaysTest.kt:48) 	at art.kquinn.kuesounds.PodcastQueuePlaysTest.theQueuePlaysOnByItself(PodcastQueuePlaysTest.kt:122) 
+PASS theQueuePlaysOnByItself 36.042 

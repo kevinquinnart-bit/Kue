@@ -1,70 +1,28 @@
-12-26 03:21:45.521 D/AndroidRuntime(  336): >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
-12-26 03:21:45.525 I/AndroidRuntime(  336): Using default boot image
-12-26 03:21:45.525 I/AndroidRuntime(  336): Leaving lock profiling enabled
-12-26 03:22:03.296 I/AndroidRuntime(  962): VM exiting with result code 0, cleanup skipped.
-12-26 03:22:12.375 I/ExoPlayerImpl( 1698): Init c1a875b [AndroidXMedia3/1.0.0-alpha03] [emu64xa, sdk_gphone64_x86_64, Google, 34]
-12-26 03:22:27.784 D/AndroidRuntime( 3784): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-26 03:22:27.796 I/AndroidRuntime( 3784): Using default boot image
-12-26 03:22:27.796 I/AndroidRuntime( 3784): Leaving lock profiling enabled
-12-26 03:22:28.067 D/AndroidRuntime( 3784): Calling main entry com.android.commands.am.Am
-12-26 03:22:32.492 I/TestRunner( 3858): run started: 1 tests
-12-26 03:22:32.492 I/TestRunner( 3858): started: theQueuePlaysOnByItself(art.kquinn.kuesounds.PodcastQueuePlaysTest)
-12-26 03:22:35.164 I/ExoPlayerImpl( 3858): Init 8edb8b [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
-12-26 03:22:43.745 I/PodQueue( 3858): ok: t4 plays
-12-26 03:22:43.797 I/PodQueue( 3858): ok: the queue follows it
-12-26 03:22:43.833 I/PodQueue( 3858): ok: play next is next
-12-26 03:22:44.083 I/PodQueue( 3858): ok: a played one leaves
-12-26 03:22:44.258 I/PodQueue( 3858): ok: and comes back with Undo
-12-26 03:22:44.467 I/PodQueue( 3858): ok: taken off
-12-26 03:22:52.016 I/PodQueue( 3858): ok: t5 comes on by itself
-12-26 03:22:52.017 I/PodQueue( 3858): ok: t4 is played
-12-26 03:22:52.232 I/PodQueue( 3858): ok: Next goes to t2
-12-26 03:22:52.248 I/PodQueue( 3858): ok: t5 waits after it
-12-26 03:23:00.205 I/PodQueue( 3858): ok: t5 comes back on
-12-26 03:23:08.171 I/PodQueue( 3858): ok: everything ends
-12-26 03:23:11.331 E/ExoPlayerImplInternal( 3858): Playback error
-12-26 03:23:11.331 E/ExoPlayerImplInternal( 3858):   UnknownHostException (no network)
-12-26 03:23:33.230 E/TestRunner( 3858): failed: theQueuePlaysOnByItself(art.kquinn.kuesounds.PodcastQueuePlaysTest)
-12-26 03:23:33.233 E/TestRunner( 3858): ----- begin exception -----
-12-26 03:23:33.233 E/TestRunner( 3858): java.lang.AssertionError: the playlist plays: now pod:t1 playing false lined [t1] line [t3] problem That song won't play.
-12-26 03:23:33.233 E/TestRunner( 3858): 	at art.kquinn.kuesounds.PodcastQueuePlaysTest.until(PodcastQueuePlaysTest.kt:52)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at art.kquinn.kuesounds.PodcastQueuePlaysTest.until$default(PodcastQueuePlaysTest.kt:48)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at art.kquinn.kuesounds.PodcastQueuePlaysTest.theQueuePlaysOnByItself(PodcastQueuePlaysTest.kt:122)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at java.lang.reflect.Method.invoke(Native Method)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at androidx.test.rule.GrantPermissionRule$RequestPermissionStatement.evaluate(GrantPermissionRule.java:150)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at androidx.test.ext.junit.runners.AndroidJUnit4.run(AndroidJUnit4.java:162)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.Suite.runChild(Suite.java:128)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.Suite.runChild(Suite.java:27)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:463)
-12-26 03:23:33.233 E/TestRunner( 3858): 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
-12-26 03:23:33.235 E/TestRunner( 3858): ----- end exception -----
-12-26 03:23:33.239 I/TestRunner( 3858): finished: theQueuePlaysOnByItself(art.kquinn.kuesounds.PodcastQueuePlaysTest)
-12-26 03:23:34.097 I/TestRunner( 3858): run finished: 1 tests, 1 failed, 0 ignored
-12-26 03:23:34.434 I/AndroidRuntime( 3784): VM exiting with result code 0.
+12-26 03:27:43.932 D/AndroidRuntime(  338): >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-26 03:27:43.959 I/AndroidRuntime(  338): Using default boot image
+12-26 03:27:43.959 I/AndroidRuntime(  338): Leaving lock profiling enabled
+12-26 03:27:59.585 I/AndroidRuntime(  959): VM exiting with result code 0, cleanup skipped.
+12-26 03:28:09.714 I/ExoPlayerImpl( 1761): Init c0ba780 [AndroidXMedia3/1.0.0-alpha03] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-26 03:28:19.418 D/AndroidRuntime( 3444): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 03:28:19.428 I/AndroidRuntime( 3444): Using default boot image
+12-26 03:28:19.428 I/AndroidRuntime( 3444): Leaving lock profiling enabled
+12-26 03:28:19.730 D/AndroidRuntime( 3444): Calling main entry com.android.commands.am.Am
+12-26 03:28:25.091 I/TestRunner( 3468): run started: 1 tests
+12-26 03:28:25.092 I/TestRunner( 3468): started: theQueuePlaysOnByItself(art.kquinn.kuesounds.PodcastQueuePlaysTest)
+12-26 03:28:27.194 I/ExoPlayerImpl( 3468): Init 86e5763 [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-26 03:28:35.668 I/PodQueue( 3468): ok: t4 plays
+12-26 03:28:35.670 I/PodQueue( 3468): ok: the queue follows it
+12-26 03:28:35.718 I/PodQueue( 3468): ok: play next is next
+12-26 03:28:35.953 I/PodQueue( 3468): ok: a played one leaves
+12-26 03:28:36.036 I/PodQueue( 3468): ok: and comes back with Undo
+12-26 03:28:36.183 I/PodQueue( 3468): ok: taken off
+12-26 03:28:43.794 I/PodQueue( 3468): ok: t5 comes on by itself
+12-26 03:28:43.794 I/PodQueue( 3468): ok: t4 is played
+12-26 03:28:43.998 I/PodQueue( 3468): ok: Next goes to t2
+12-26 03:28:44.000 I/PodQueue( 3468): ok: t5 waits after it
+12-26 03:28:52.027 I/PodQueue( 3468): ok: t5 comes back on
+12-26 03:29:00.002 I/PodQueue( 3468): ok: everything ends
+12-26 03:29:00.204 I/PodQueue( 3468): ok: the playlist plays
+12-26 03:29:01.205 I/TestRunner( 3468): finished: theQueuePlaysOnByItself(art.kquinn.kuesounds.PodcastQueuePlaysTest)
+12-26 03:29:02.847 I/TestRunner( 3468): run finished: 1 tests, 0 failed, 0 ignored
+12-26 03:29:03.205 I/AndroidRuntime( 3444): VM exiting with result code 0.
