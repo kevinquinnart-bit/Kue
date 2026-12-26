@@ -144,16 +144,16 @@ object FuelMaths {
             val prices = HashMap<FuelKind, Price>()
             for (k in FuelKind.entries) tenths(v("fuel_price." + k.file))?.let { prices[k] = Price(it, set) }
             station(
-                v("node_id"),
-                v("brand_name"),
-                v("trading_name"),
-                v("location.address_line_1"),
-                v("location.city"),
-                v("location.postcode"),
-                v("location.latitude").toDoubleOrNull(),
-                v("location.longitude").toDoubleOrNull(),
-                prices,
-            )
+                    v("node_id"),
+                    v("brand_name"),
+                    v("trading_name"),
+                    v("location.address_line_1"),
+                    v("location.city"),
+                    v("location.postcode"),
+                    v("location.latitude").toDoubleOrNull(),
+                    v("location.longitude").toDoubleOrNull(),
+                    prices,
+                )
                 ?.let { found[it.id] = it }
         }
         return if (at == null || wrong) null else found.values.toList()
@@ -221,16 +221,16 @@ object FuelMaths {
             }
             val l = o.get("location")?.takeIf { it.isJsonObject }?.asJsonObject ?: continue
             station(
-                id,
-                o.str("brand_name"),
-                o.str("trading_name"),
-                l.str("address_line_1"),
-                l.str("city"),
-                l.str("postcode"),
-                l.str("latitude").toDoubleOrNull(),
-                l.str("longitude").toDoubleOrNull(),
-                all[id]?.prices ?: emptyMap(),
-            )
+                    id,
+                    o.str("brand_name"),
+                    o.str("trading_name"),
+                    l.str("address_line_1"),
+                    l.str("city"),
+                    l.str("postcode"),
+                    l.str("latitude").toDoubleOrNull(),
+                    l.str("longitude").toDoubleOrNull(),
+                    all[id]?.prices ?: emptyMap(),
+                )
                 ?.let { all[id] = it }
         }
         return all.values.toList()
@@ -490,8 +490,7 @@ object FuelMaths {
 object Fuel {
     private const val SITE = "https://www.fuel-finder.service.gov.uk"
     private const val OPEN_FILE = "$SITE/internal/v1.0.2/csv/get-latest-fuel-prices-csv"
-    const val ABOUT =
-        "https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email"
+    const val ABOUT = "https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email"
     const val WRONG_PRICE = "https://www.gov.uk/guidance/report-an-error-in-fuel-prices-or-forecourt-details"
 
     private const val MINUTE = 60_000L
@@ -623,10 +622,9 @@ object Fuel {
     class Problem(message: String, val code: Int = 0) : Exception(message)
 
     /** The prices kept from last time, put in place. */
-    suspend fun load() =
-        one.withLock {
-            withContext(Dispatchers.IO) { loadNow() }
-        }
+    suspend fun load() = one.withLock {
+        withContext(Dispatchers.IO) { loadNow() }
+    }
 
     private fun loadNow() {
         if (loaded) return
@@ -640,44 +638,43 @@ object Fuel {
      * Brings the prices up to date when they are due: every six hours from the file, every quarter of an hour with
      * keys. [byHand] asks again sooner, but never within five minutes, as Fuel Finder's fair use rules ask.
      */
-    suspend fun refresh(byHand: Boolean = false) =
-        one.withLock {
-            withContext(Dispatchers.IO) {
-                loadNow()
-                val now = System.currentTimeMillis()
-                val due = if (byHand) 5 * MINUTE else if (keyed) 15 * MINUTE else 6 * HOUR
-                if (!untried && stations.isNotEmpty() && now - readAt in 0 until due) return@withContext
-                if (!byHand && now - triedAt in 0 until 5 * MINUTE) return@withContext
-                triedAt = now
-                busy = true
-                problem = ""
-                try {
-                    val fresh = if (keyed) live(now) else fromFile()
-                    val priced = fresh.count { it.prices.isNotEmpty() }
-                    if (priced < 500) throw Problem("Fuel Finder's list came back nearly empty. Try again later.")
-                    file().also { f ->
-                        val part = File(f.path + ".part")
-                        part.writeText(FuelMaths.write(fresh))
-                        if (!part.renameTo(f)) throw Problem("The prices couldn't be kept on this phone.")
-                    }
-                    stations = fresh
-                    readAt = now
-                    untried = false
-                    prefs().edit().putLong("readAt", now).putBoolean("live", keyed).apply()
-                    Report.note("fuel: $priced stations" + if (keyed) ", live" else "")
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Problem) {
-                    problem = e.message.orEmpty()
-                    Report.note("fuel: $problem")
-                } catch (e: Exception) {
-                    problem = "Fuel Finder couldn't be reached."
-                    Report.note("fuel: " + e.javaClass.simpleName + " " + e.message)
-                } finally {
-                    busy = false
+    suspend fun refresh(byHand: Boolean = false) = one.withLock {
+        withContext(Dispatchers.IO) {
+            loadNow()
+            val now = System.currentTimeMillis()
+            val due = if (byHand) 5 * MINUTE else if (keyed) 15 * MINUTE else 6 * HOUR
+            if (!untried && stations.isNotEmpty() && now - readAt in 0 until due) return@withContext
+            if (!byHand && now - triedAt in 0 until 5 * MINUTE) return@withContext
+            triedAt = now
+            busy = true
+            problem = ""
+            try {
+                val fresh = if (keyed) live(now) else fromFile()
+                val priced = fresh.count { it.prices.isNotEmpty() }
+                if (priced < 500) throw Problem("Fuel Finder's list came back nearly empty. Try again later.")
+                file().also { f ->
+                    val part = File(f.path + ".part")
+                    part.writeText(FuelMaths.write(fresh))
+                    if (!part.renameTo(f)) throw Problem("The prices couldn't be kept on this phone.")
                 }
+                stations = fresh
+                readAt = now
+                untried = false
+                prefs().edit().putLong("readAt", now).putBoolean("live", keyed).apply()
+                Report.note("fuel: $priced stations" + if (keyed) ", live" else "")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Problem) {
+                problem = e.message.orEmpty()
+                Report.note("fuel: $problem")
+            } catch (e: Exception) {
+                problem = "Fuel Finder couldn't be reached."
+                Report.note("fuel: " + e.javaClass.simpleName + " " + e.message)
+            } finally {
+                busy = false
             }
         }
+    }
 
     private fun ask(url: String) =
         Request.Builder().url(url).header("User-Agent", "KueCar/" + BuildConfig.VERSION_NAME + " (Android)")
@@ -797,13 +794,13 @@ object Fuel {
             val code = FuelMaths.postcode(typed)
             val exact = code?.let {
                 runCatching {
-                        val url = ("https://api.postcodes.io/postcodes/" + it.replace(" ", "")).toHttpUrl()
-                        http.newCall(ask(url.toString()).build()).execute().use { r ->
-                            if (!r.isSuccessful) return@use null
-                            val o = JsonParser.parseString(r.body.string()).asJsonObject.getAsJsonObject("result")
-                            Pt(o.get("latitude").asDouble, o.get("longitude").asDouble)
-                        }
+                    val url = ("https://api.postcodes.io/postcodes/" + it.replace(" ", "")).toHttpUrl()
+                    http.newCall(ask(url.toString()).build()).execute().use { r ->
+                        if (!r.isSuccessful) return@use null
+                        val o = JsonParser.parseString(r.body.string()).asJsonObject.getAsJsonObject("result")
+                        Pt(o.get("latitude").asDouble, o.get("longitude").asDouble)
                     }
+                }
                     .getOrNull()
             }
             if (exact != null) code to exact else FuelMaths.around(typed, stations)

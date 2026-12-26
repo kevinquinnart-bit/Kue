@@ -33,8 +33,7 @@ class FuelTest {
         assertEquals("2026-01-29T10:03:47Z", Instant.ofEpochMilli(s.prices[FuelKind.PETROL]!!.set).toString())
     }
 
-    @Test
-    fun closedStationsAreLeftOut() = assertFalse(all.any { it.postcode == "PO9 6BB" })
+    @Test fun closedStationsAreLeftOut() = assertFalse(all.any { it.town == "Havant" })
 
     @Test
     fun pricesSentInPoundsOrTenthsAreRead() {

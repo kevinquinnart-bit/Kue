@@ -202,8 +202,7 @@ object FuelPage {
                 if (Fuel.busy) Working("Getting fuel prices")
                 if (Fuel.problem.isNotEmpty() && !Fuel.busy) Words(Fuel.problem, 15, Bits.Late)
                 if (Fuel.spot != null && Fuel.stations.isNotEmpty()) {
-                    val list =
-                        remember(Fuel.stations, Fuel.spot, Fuel.kind, Fuel.within, Fuel.nearest) { Fuel.near() }
+                    val list = remember(Fuel.stations, Fuel.spot, Fuel.kind, Fuel.within, Fuel.nearest) { Fuel.near() }
                     if (list.isEmpty())
                         Words(
                             "No " + Fuel.kind.word.lowercase() + " within " + Fuel.within + " miles.",
@@ -320,9 +319,7 @@ object FuelPage {
         val s = n.station
         Column(Modifier.row().fillMaxWidth().clip(RoundedCornerShape(12.dp))) {
             Row(
-                Modifier.fillMaxWidth()
-                    .clickable(onClickLabel = s.brand, onClick = onOpen)
-                    .padding(vertical = 10.dp),
+                Modifier.fillMaxWidth().clickable(onClickLabel = s.brand, onClick = onOpen).padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {

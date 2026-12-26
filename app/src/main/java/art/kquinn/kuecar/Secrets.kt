@@ -12,8 +12,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * The DVSA and Fuel Finder keys, locked with a key that lives in the phone's own key store and never leaves it. Only KueCar on this
- * phone can unlock them; they are never in the report or any backup.
+ * The DVSA and Fuel Finder keys, locked with a key that lives in the phone's own key store and never leaves it. Only
+ * KueCar on this phone can unlock them; they are never in the report or any backup.
  */
 object Secrets {
     private const val KEY = "kuecar-keys"

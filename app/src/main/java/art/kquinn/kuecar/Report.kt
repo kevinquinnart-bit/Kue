@@ -9,8 +9,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * What happened, kept on the phone as short lines, for "Copy problem report" in Settings: DVSA's and Fuel Finder's answers, reminders
- * sent, and anything that went wrong. No keys and no secrets go in it.
+ * What happened, kept on the phone as short lines, for "Copy problem report" in Settings: DVSA's and Fuel Finder's
+ * answers, reminders sent, and anything that went wrong. No keys and no secrets go in it.
  */
 object Report {
     private val lines = ArrayList<String>()
