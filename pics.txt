@@ -36,83 +36,81 @@
 
 > Task :app:testDebugUnitTest
 
-LibraryScreensTest > spanner STARTED
+PodcastScreensTest > showsList STARTED
 
-LibraryScreensTest > spanner PASSED
+PodcastScreensTest > showsList PASSED
 
-LibraryScreensTest > genreSuggestions STARTED
+PodcastScreensTest > playlists STARTED
 
-LibraryScreensTest > genreSuggestions PASSED
+PodcastScreensTest > playlists PASSED
 
-LibraryScreensTest > betterAlbums STARTED
+PodcastScreensTest > tickAndMark STARTED
 
-LibraryScreensTest > betterAlbums PASSED
+PodcastScreensTest > tickAndMark FAILED
+    java.lang.AssertionError
+        at org.junit.Assert.fail(Assert.java:87)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at org.junit.Assert.assertTrue(Assert.java:53)
+        at art.kquinn.kuesounds.PodcastScreensTest.tickAndMark(PodcastScreensTest.kt:194)
 
-LibraryScreensTest > libraryTools STARTED
+PodcastScreensTest > theQueueKeepsItsOwnOrder STARTED
 
-LibraryScreensTest > libraryTools PASSED
+PodcastScreensTest > theQueueKeepsItsOwnOrder PASSED
 
-LibraryScreensTest > changesToReview STARTED
+PodcastScreensTest > episodePage STARTED
 
-LibraryScreensTest > changesToReview PASSED
+PodcastScreensTest > episodePage PASSED
 
-LibraryScreensTest > duplicates STARTED
+PodcastScreensTest > bigUnplayed STARTED
 
-LibraryScreensTest > duplicates PASSED
+PodcastScreensTest > bigUnplayed PASSED
 
-LibraryScreensTest > songsToFix STARTED
+PodcastScreensTest > showPage STARTED
 
-LibraryScreensTest > songsToFix PASSED
+PodcastScreensTest > showPage PASSED
 
-LibraryScreensTest > theOnePickedIsKept STARTED
+PodcastScreensTest > menu STARTED
 
-LibraryScreensTest > theOnePickedIsKept PASSED
+PodcastScreensTest > menu PASSED
 
-LibraryScreensTest > betterAlbumCheck STARTED
+PodcastScreensTest > queue STARTED
 
-LibraryScreensTest > betterAlbumCheck PASSED
+PodcastScreensTest > queue PASSED
 
-LibraryScreensTest > readyToWrite STARTED
+PodcastScreensTest > anythingCanBePutBack STARTED
 
-LibraryScreensTest > readyToWrite PASSED
+PodcastScreensTest > anythingCanBePutBack PASSED
 
-LibraryScreensTest > aiAnswers STARTED
+PodcastScreensTest > swipeEitherWay STARTED
 
-LibraryScreensTest > aiAnswers PASSED
+PodcastScreensTest > swipeEitherWay PASSED
 
-LibraryScreensTest > aiKey STARTED
+PodcastScreensTest > ownPlaylist STARTED
 
-LibraryScreensTest > aiKey PASSED
+PodcastScreensTest > ownPlaylist PASSED
 
-LibraryScreensTest > noCovers STARTED
+PodcastScreensTest > downloads STARTED
 
-LibraryScreensTest > noCovers PASSED
+PodcastScreensTest > downloads PASSED
 
-LibraryScreensTest > lowQuality STARTED
+PodcastScreensTest > showsSmall STARTED
 
-LibraryScreensTest > lowQuality PASSED
+PodcastScreensTest > showsSmall PASSED
 
-LibraryScreensTest > joinAlbums STARTED
+PodcastScreensTest > newOnesQueueOldOnesWait STARTED
 
-LibraryScreensTest > joinAlbums PASSED
+PodcastScreensTest > newOnesQueueOldOnesWait FAILED
+    java.lang.AssertionError: expected:<[1797476470703, 1797476530703, 1797476590703, 1797476650703, 1797476710703, 1797476770703, 1797476830703, 1797476890703, 1797476950703, 1797477010703, 1797477070703, 1797649270703, 1797649330703, 1797649390703, 1797649450703, 1797649510703, 1797649570703, 1797649630703, 1797649690703, 1797649750703, 1797649810703, 1797649870703, 1797822070703, 1797822130703, 1797822190703, 1797822250703, 1797822310703, 1797822370703, 1797822430703, 1797822490703, 1797822550703, 1797822610703, 1797822670703, 1797994870703, 1797994930703, 1797994990703, 1797995050703, 1797995110703, 1797995170703, 1797995230703, 1797995290703, 1797995350703, 1797995410703, 1797995470703, 1798167670703, 1798167730703, 1798167790703, 1798167850703, 1798167910703, 1798167970703, 1798168030703, 1798168090703, 1798168150703, 1798168210703]> but was:<[1797822610703, 1797476470703, 1797476530703, 1797476590703, 1797476650703, 1797476710703, 1797476770703, 1797476830703, 1797476890703, 1797476950703, 1797477010703, 1797477070703, 1797649270703, 1797649330703, 1797649390703, 1797649450703, 1797649510703, 1797649570703, 1797649630703, 1797649690703, 1797649750703, 1797649810703, 1797649870703, 1797822070703, 1797822130703, 1797822190703, 1797822250703, 1797822310703, 1797822370703, 1797822430703, 1797822490703, 1797822550703, 1797822670703, 1797994870703, 1797994930703, 1797994990703, 1797995050703, 1797995110703, 1797995170703, 1797995230703, 1797995290703, 1797995350703, 1797995410703, 1797995470703, 1798167670703, 1798167730703, 1798167790703, 1798167850703, 1798167910703, 1798167970703, 1798168030703, 1798168090703, 1798168150703, 1798168210703]>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at art.kquinn.kuesounds.PodcastScreensTest.newOnesQueueOldOnesWait(PodcastScreensTest.kt:104)
 
-LibraryScreensTest > savedCheck STARTED
+15 tests completed, 2 failed
+There were failing tests. See the report at: file:///home/runner/work/Kue/Kue/app/build/reports/tests/testDebugUnitTest/index.html
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798254640211.json
 
-LibraryScreensTest > savedCheck PASSED
-
-LibraryScreensTest > theOthersAreDeletedNotTheBest STARTED
-
-LibraryScreensTest > theOthersAreDeletedNotTheBest PASSED
-
-ScreensTest > settings STARTED
-
-ScreensTest > settings PASSED
-
-ScreensTest > editSong STARTED
-
-ScreensTest > editSong PASSED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798139155445.json
-
-BUILD SUCCESSFUL in 1m 19s
+BUILD SUCCESSFUL in 38s
 31 actionable tasks: 1 executed, 30 up-to-date
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html

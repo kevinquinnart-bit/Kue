@@ -1,2 +1,1 @@
-<testsuite name="art.kquinn.kuesounds.LibraryScreensTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-24T19:06:08.125Z" hostname="runnervmee2he" time="37.061"
-<testsuite name="art.kquinn.kuesounds.ScreensTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-24T19:06:54.607Z" hostname="runnervmee2he" time="9.773"
+<testsuite name="art.kquinn.kuesounds.PodcastScreensTest" tests="15" skipped="0" failures="2" errors="0" timestamp="2026-12-26T03:10:51.313Z" hostname="runnervmee2he" time="19.439"
