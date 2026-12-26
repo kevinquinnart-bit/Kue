@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuecar
 
 import android.content.Context
@@ -9,7 +9,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * What happened, kept on the phone as short lines, for "Copy problem report" in Settings: DVSA's answers, reminders
+ * What happened, kept on the phone as short lines, for "Copy problem report" in Settings: DVSA's and Fuel Finder's answers, reminders
  * sent, and anything that went wrong. No keys and no secrets go in it.
  */
 object Report {
@@ -49,6 +49,8 @@ object Report {
                 "\n" +
                 "DVSA keys: " +
                 (if (Garage.ready() && Garage.hasKeys()) "added" else "not added") +
+                " · Fuel Finder keys: " +
+                (if (Fuel.keyed) "added" else "not added") +
                 " · reminders " +
                 (if (Garage.remind) "on" else "off") +
                 "\n" +
@@ -58,6 +60,9 @@ object Report {
                         it.plate + " (" + it.tests.size + " tests, MOT " + it.motDue.ifEmpty { "not set" } + ")"
                     }
                     .ifEmpty { "none" } +
+                "\nFuel: " +
+                Fuel.stations.size +
+                " stations" +
                 "\n\n" +
                 lines.takeLast(200).joinToString("\n")
         }

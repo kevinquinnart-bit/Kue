@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuecar
 
 import android.content.Context
@@ -12,7 +12,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * The DVSA keys, locked with a key that lives in the phone's own key store and never leaves it. Only KueCar on this
+ * The DVSA and Fuel Finder keys, locked with a key that lives in the phone's own key store and never leaves it. Only KueCar on this
  * phone can unlock them; they are never in the report or any backup.
  */
 object Secrets {

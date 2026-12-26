@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuecar
 
 import android.Manifest
@@ -116,6 +116,7 @@ object CarIcons {
     const val WARN = "M12 4l9 16H3zM12 10v4.5M12 17.5v.5"
     const val CAL = "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"
     const val REFRESH = "M19 12a7 7 0 1 1-2.05-4.95M19 4.5v3.5h-3.5"
+    const val PIN = "M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
 }
 
 /** Words, never cut short with "…" (every Kue app). */
@@ -302,10 +303,16 @@ sealed class Screen {
 
     data object AddCar : Screen()
 
-    data class Car(val id: String) : Screen()
+    /** A car's page; [pump]: opened to add a fill-up at a station's price. */
+    data class Car(val id: String, val pump: Pump? = null) : Screen()
+
+    data object Fuel : Screen()
 }
 
 object Ui {
+    /** The page a panel on KuePhone's home screen opens KueCar at, until it has been shown. */
+    var asked by mutableStateOf("")
+
     @Composable
     fun App() {
         val context = LocalContext.current
@@ -333,6 +340,10 @@ object Ui {
                 Garage.told = ""
             }
         }
+        LaunchedEffect(asked) {
+            if (asked == "fuel") screen = Screen.Fuel
+            asked = ""
+        }
         BackHandler(enabled = screen != Screen.Garage) { screen = Screen.Garage }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
@@ -349,9 +360,12 @@ object Ui {
                                         onSettings = { screen = Screen.Settings },
                                         onAdd = { screen = Screen.AddCar },
                                         onOpen = { screen = Screen.Car(it) },
+                                        onFuel = { screen = Screen.Fuel },
                                     )
                                 Screen.AddCar -> AddCarPage.Show(onBack = home, onAdded = { screen = Screen.Car(it) })
-                                is Screen.Car -> CarPage.Show(s.id, onBack = home)
+                                is Screen.Car -> CarPage.Show(s.id, s.pump, onBack = home)
+                                Screen.Fuel ->
+                                    FuelPage.Show(onBack = home, onFill = { id, at -> screen = Screen.Car(id, at) })
                                 Screen.Settings -> SettingsPage.Show(onBack = home)
                             }
                         }

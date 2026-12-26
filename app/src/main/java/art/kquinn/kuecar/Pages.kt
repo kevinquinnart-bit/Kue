@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuecar
 
 import android.app.AlertDialog
@@ -142,7 +142,7 @@ object Bits {
 /** The front page: every car and what is coming up. */
 object GaragePage {
     @Composable
-    fun Show(onSettings: () -> Unit, onAdd: () -> Unit, onOpen: (String) -> Unit) {
+    fun Show(onSettings: () -> Unit, onAdd: () -> Unit, onOpen: (String) -> Unit, onFuel: () -> Unit) {
         LaunchedEffect(Unit) { Garage.refreshAll() }
         Column(Modifier.fillMaxSize()) {
             TopBar(onHome = {}, onSettings = onSettings)
@@ -161,12 +161,14 @@ object GaragePage {
                     Words("Add one by its number plate.", 15, K.Soft, centre = true)
                     Spacer(Modifier.height(20.dp))
                     Button("Add a car", main = true, icon = KueSettings.Icons.PLUS, onClick = onAdd)
+                    Button("Cheapest fuel", icon = CarIcons.FUEL, onClick = onFuel)
                 }
                 return@Column
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 for (c in Garage.cars) CarRow(c) { onOpen(c.id) }
                 Button("Add a car", icon = KueSettings.Icons.PLUS, onClick = onAdd)
+                FuelRow(onFuel)
                 val dues = Sums.dues(Garage.cars).filter { (Mot.daysTo(it.day) ?: 0) > -60 }.take(8)
                 if (dues.isNotEmpty()) {
                     KueSettings.GroupLabel("Coming up", K.look, Modifier.padding(top = 16.dp, bottom = 4.dp))
@@ -328,7 +330,7 @@ object AddCarPage {
 /** One car: what is due, its MOT history, services, fuel, costs and name. */
 object CarPage {
     @Composable
-    fun Show(id: String, onBack: () -> Unit) {
+    fun Show(id: String, pump: Pump?, onBack: () -> Unit) {
         val scope = rememberCoroutineScope()
         val c = Garage.car(id)
         if (c == null) {
@@ -337,7 +339,7 @@ object CarPage {
         }
         var busy by remember { mutableStateOf(false) }
         var open by remember { mutableStateOf<String?>(null) }
-        var adding by remember { mutableStateOf("") }
+        var adding by remember { mutableStateOf(if (pump != null) "pump" else "") }
         var removing by remember { mutableStateOf(false) }
         Column(Modifier.fillMaxSize()) {
             Title(c.title, onBack) {
@@ -396,6 +398,21 @@ object CarPage {
                             Spacer(Modifier.width(10.dp))
                             Words("This car has an open safety recall. A main dealer fixes it free.", 15, Bits.Late)
                         }
+
+                    // Come from a station's price: the fill-up is first, to be typed at the pump.
+                    if (pump != null && adding == "pump") {
+                        KueSettings.GroupLabel("Fill-up", K.look, Modifier.padding(top = 10.dp))
+                        FillForm(
+                            onDone = { f ->
+                                if (f != null) {
+                                    Garage.change(c.id) { it.copy(fills = it.fills + f) }
+                                    Garage.told = "Fill-up added."
+                                }
+                                adding = ""
+                            },
+                            pump,
+                        )
+                    }
 
                     KueSettings.GroupLabel("Due", K.look, Modifier.padding(top = 10.dp))
                     DueRow("MOT", c.motDue, if (c.motDue.isNotEmpty() && !c.motTyped) "from DVSA" else "") { d ->
@@ -529,10 +546,12 @@ object CarPage {
                                     "%.1f".format(f.litres) + " litres",
                                     f.pence.takeIf { it > 0 }?.let { Sums.money(it) },
                                     f.miles?.let { "%,d".format(it) + " miles" },
+                                    f.where,
                                 )
                                 .joinToString(" · "),
                             13,
                             K.Soft,
+                            modifier = Modifier.weight(2f),
                         )
                     }
                     if (adding == "fill")
@@ -676,15 +695,16 @@ object CarPage {
         }
     }
 
-    /** A fill-up, typed in place: no pop-up. */
+    /** A fill-up, typed in place: no pop-up. At a [pump], the cost works itself out from the litres until typed. */
     @Composable
-    private fun FillForm(onDone: (Fill?) -> Unit) {
+    private fun FillForm(onDone: (Fill?) -> Unit, pump: Pump? = null) {
         val context = LocalContext.current
         var date by remember { mutableStateOf(LocalDate.now().toString()) }
         var litres by remember { mutableStateOf("") }
         var cost by remember { mutableStateOf("") }
         var miles by remember { mutableStateOf("") }
         var full by remember { mutableStateOf(true) }
+        var costTyped by remember { mutableStateOf(false) }
         var said by remember { mutableStateOf("") }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -697,8 +717,18 @@ object CarPage {
                 Spacer(Modifier.width(8.dp))
                 Words(Mot.nice(date), 15, K.KueBlue)
             }
-            Bits.Field("Litres", litres, "42.5", number = true) { litres = it.take(7) }
-            Bits.Field("Cost", cost, "£63.20", number = true) { cost = it.take(12) }
+            if (pump != null) Words(pump.where + " · " + FuelMaths.shown(pump.tenths) + " a litre", 15)
+            Bits.Field("Litres", litres, "42.5", number = true) {
+                litres = it.take(7)
+                if (pump != null && !costTyped) {
+                    val l = litres.replace(",", ".").toDoubleOrNull()
+                    cost = if (l == null) "" else Sums.money(FuelMaths.cost(pump.tenths, l))
+                }
+            }
+            Bits.Field("Cost", cost, "£63.20", number = true) {
+                cost = it.take(12)
+                costTyped = cost.isNotEmpty()
+            }
             Bits.Field("Mileage on the clock", miles, "54,210", number = true) {
                 miles = it.filter { ch -> ch.isDigit() || ch == ',' }.take(9)
             }
@@ -716,7 +746,8 @@ object CarPage {
                         said = "The cost isn't a number."
                         return@Button
                     }
-                    onDone(Fill(Garage.newId(), date, l, p, miles.filter { it.isDigit() }.toIntOrNull(), full))
+                    val m = miles.filter { it.isDigit() }.toIntOrNull()
+                    onDone(Fill(Garage.newId(), date, l, p, m, full, pump?.where))
                 }
                 Button("Not now") { onDone(null) }
             }

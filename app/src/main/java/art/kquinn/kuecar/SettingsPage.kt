@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuecar
 
 import android.Manifest
@@ -32,7 +32,8 @@ object SettingsPage {
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
     private val places =
         listOf(
-            KueSettings.Place("account", "Account", null, "DVSA keys"),
+            KueSettings.Place("account", "Account", "DVSA keys", "DVSA keys"),
+            KueSettings.Place("account", "Account", "Fuel Finder keys", "Fuel Finder keys"),
             KueSettings.Place("app", "KueCar", "Reminders", "Remind me before things are due"),
             KueSettings.Place("app", "KueCar", "DVSA", "Ask DVSA again about every car"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
@@ -90,16 +91,36 @@ object SettingsPage {
                             flip(p.group + "|" + p.section)
                     }
 
-                // 1. Account: DVSA's free keys for the MOT history.
+                // 1. Account: DVSA's free keys for the MOT history, and Fuel Finder's for live prices.
                 KueSettings.Group(
                     KueSettings.Icons.ACCOUNT,
                     "Account",
-                    if (Garage.hasKeys()) "DVSA keys added" else "DVSA keys not added",
+                    when {
+                        Garage.hasKeys() && Fuel.keyed -> "DVSA and Fuel Finder keys added"
+                        Garage.hasKeys() -> "DVSA keys added"
+                        Fuel.keyed -> "Fuel Finder keys added"
+                        else -> "No keys added"
+                    },
                     open == "account",
                     look,
                     { toggle("account") },
                 ) {
-                    DvsaKeys(look)
+                    KueSettings.Section(
+                        "DVSA keys",
+                        sectionOpen("account|DVSA keys"),
+                        look,
+                        { flip("account|DVSA keys") },
+                    ) {
+                        DvsaKeys(look)
+                    }
+                    KueSettings.Section(
+                        "Fuel Finder keys",
+                        sectionOpen("account|Fuel Finder keys"),
+                        look,
+                        { flip("account|Fuel Finder keys") },
+                    ) {
+                        FuelKeys(look)
+                    }
                 }
 
                 // 2. KueCar itself. Every automatic rule is one switch for the whole app, on to start.
@@ -193,7 +214,7 @@ object SettingsPage {
                     { toggle("backup") },
                 ) {
                     KueSettings.Note(
-                        "Android's own backup keeps your cars, their dates, services and fill-ups, and these settings, and brings them back on a new phone. The DVSA keys stay on this phone only.",
+                        "Android's own backup keeps your cars, their dates, services and fill-ups, and these settings, and brings them back on a new phone. Keys stay on this phone only.",
                         look,
                     )
                 }
@@ -202,13 +223,13 @@ object SettingsPage {
                 KueSettings.Group(
                     KueSettings.Icons.PRIVACY,
                     "Privacy and storage",
-                    "Nothing leaves this phone",
+                    "No KueCar server",
                     open == "privacy",
                     look,
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "There is no KueCar server. Only a number plate goes to DVSA, to look the car up, and KueCar checks for a newer KueCar. Everything else stays on this phone.",
+                        "There is no KueCar server. A number plate goes to DVSA, and a postcode you type goes to postcodes.io. The UK's fuel prices all come down here, so KueCar never sends where you are.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }
@@ -315,6 +336,38 @@ object SettingsPage {
                 secret = ""
                 key = ""
                 Garage.told = "DVSA keys saved."
+            }
+    }
+
+    /** Fuel Finder's two keys, for live prices. Without them, prices come from its twice-a-day file. */
+    @Composable
+    private fun FuelKeys(look: KueSettings.Look) {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var id by rememberSaveable { mutableStateOf("") }
+        var secret by rememberSaveable { mutableStateOf("") }
+        if (Fuel.keyed) {
+            KueSettings.Note(Fuel.problem.ifEmpty { "Fuel prices are live." }, look)
+            Button("Remove the keys", icon = KueSettings.Icons.BIN) {
+                Fuel.forgetKeys()
+                Garage.told = "Fuel Finder keys removed."
+            }
+            return
+        }
+        KueSettings.Note("Without keys, prices are updated twice a day. With the government's free keys, live.", look)
+        Button("Get the keys", icon = KueSettings.Icons.OPEN) { Ways.web(context, Fuel.ABOUT) }
+        Bits.Field("Client ID", id) { id = it.trim() }
+        Bits.Field("Client secret", secret) { secret = it.trim() }
+        if (id.isNotEmpty() && secret.isNotEmpty())
+            Button("Save the keys", main = true) {
+                Fuel.keepKeys(id, secret)
+                id = ""
+                secret = ""
+                Garage.told = "Trying the keys"
+                scope.launch {
+                    Fuel.refresh(byHand = true)
+                    Garage.told = Fuel.problem.ifEmpty { "Fuel prices are live." }
+                }
             }
     }
 }

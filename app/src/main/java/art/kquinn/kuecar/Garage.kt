@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.25
 package art.kquinn.kuecar
 
 import android.content.Context
@@ -29,7 +29,10 @@ data class Service(
     val jobs: String = "",
 )
 
-/** A fill-up (or a charge). [full]: the tank filled to the top, so miles per gallon can be worked out from it. */
+/**
+ * A fill-up (or a charge). [full]: the tank filled to the top, so miles per gallon can be worked out from it. [where]:
+ * the station, when it was started from its price (null on older ones).
+ */
 data class Fill(
     val id: String,
     val date: String,
@@ -37,6 +40,7 @@ data class Fill(
     val pence: Long = 0,
     val miles: Int? = null,
     val full: Boolean = true,
+    val where: String? = null,
 )
 
 /**
