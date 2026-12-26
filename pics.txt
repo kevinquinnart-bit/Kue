@@ -1,0 +1,41 @@
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDirectDebugBuild UP-TO-DATE
+> Task :app:generateDirectDebugBuildConfig UP-TO-DATE
+> Task :app:generateDirectDebugResources UP-TO-DATE
+> Task :app:packageDirectDebugResources UP-TO-DATE
+> Task :app:processDirectDebugNavigationResources UP-TO-DATE
+> Task :app:parseDirectDebugLocalResources UP-TO-DATE
+> Task :app:generateDirectDebugRFile UP-TO-DATE
+> Task :app:compileDirectDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDirectDebug UP-TO-DATE
+> Task :app:compileDirectDebugJavaWithJavac UP-TO-DATE
+> Task :app:checkDirectDebugAarMetadata UP-TO-DATE
+> Task :app:mapDirectDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDirectDebugNavigationResources UP-TO-DATE
+> Task :app:mergeDirectDebugResources UP-TO-DATE
+> Task :app:createDirectDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDirectDebug UP-TO-DATE
+> Task :app:processDirectDebugMainManifest UP-TO-DATE
+> Task :app:processDirectDebugManifest UP-TO-DATE
+> Task :app:processDirectDebugManifestForPackage UP-TO-DATE
+> Task :app:processDirectDebugResources UP-TO-DATE
+> Task :app:bundleDirectDebugClassesToRuntimeJar UP-TO-DATE
+> Task :app:bundleDirectDebugClassesToCompileJar UP-TO-DATE
+> Task :app:preDirectDebugUnitTestBuild UP-TO-DATE
+> Task :app:compileDirectDebugUnitTestKotlin UP-TO-DATE
+> Task :app:javaPreCompileDirectDebugUnitTest UP-TO-DATE
+> Task :app:compileDirectDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:generateDirectDebugAssets UP-TO-DATE
+> Task :app:mergeDirectDebugAssets UP-TO-DATE
+> Task :app:packageDirectDebugUnitTestForUnitTest UP-TO-DATE
+> Task :app:mergeDirectDebugUnitTestManifest UP-TO-DATE
+> Task :app:processDirectDebugUnitTestManifest UP-TO-DATE
+> Task :app:generateDirectDebugUnitTestConfig UP-TO-DATE
+> Task :app:processDirectDebugJavaRes UP-TO-DATE
+> Task :app:processDirectDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:testDirectDebugUnitTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798274926024.json
+
+BUILD SUCCESSFUL in 15s
+31 actionable tasks: 1 executed, 30 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html

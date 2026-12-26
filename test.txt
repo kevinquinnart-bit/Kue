@@ -1,0 +1,47 @@
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDirectDebugBuild UP-TO-DATE
+> Task :app:generateDirectDebugBuildConfig
+> Task :app:generateDirectDebugResources
+> Task :app:packageDirectDebugResources
+> Task :app:processDirectDebugNavigationResources
+> Task :app:javaPreCompileDirectDebug
+> Task :app:parseDirectDebugLocalResources
+> Task :app:checkDirectDebugAarMetadata
+> Task :app:mapDirectDebugSourceSetPaths
+> Task :app:compileDirectDebugNavigationResources
+> Task :app:generateDirectDebugRFile
+> Task :app:mergeDirectDebugResources
+> Task :app:createDirectDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDirectDebug
+> Task :app:processDirectDebugMainManifest
+> Task :app:processDirectDebugManifest
+> Task :app:preDirectDebugUnitTestBuild UP-TO-DATE
+> Task :app:generateDirectDebugAssets UP-TO-DATE
+> Task :app:javaPreCompileDirectDebugUnitTest
+> Task :app:mergeDirectDebugAssets
+> Task :app:mergeDirectDebugUnitTestManifest
+> Task :app:processDirectDebugUnitTestManifest
+> Task :app:processDirectDebugManifestForPackage
+> Task :app:processDirectDebugResources
+> Task :app:packageDirectDebugUnitTestForUnitTest
+> Task :app:generateDirectDebugUnitTestConfig
+> Task :app:compileDirectDebugKotlin
+> Task :app:compileDirectDebugJavaWithJavac
+> Task :app:processDirectDebugJavaRes
+> Task :app:bundleDirectDebugClassesToCompileJar
+> Task :app:bundleDirectDebugClassesToRuntimeJar
+
+> Task :app:compileDirectDebugUnitTestKotlin
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuephotos/FrontPictures.kt:26:40 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuephotos/FrontPictures.kt:28:35 This declaration needs opt-in. Its usage should be marked with '@com.github.takahirom.roborazzi.ExperimentalRoborazziApi' or '@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)'
+
+> Task :app:compileDirectDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDirectDebugUnitTestJavaRes
+> Task :app:testDirectDebugUnitTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798274883175.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Kue/Kue/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 42s
+31 actionable tasks: 31 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
