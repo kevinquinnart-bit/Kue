@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import androidx.compose.foundation.background
@@ -774,6 +774,7 @@ internal fun Pane.SearchPane(
                                 ),
                                 onFocus = { state.searchInfo = null },
                                 onHold = { menuChannel = channel },
+                                tag = channel.place,
                                 leading = { Logo(channel.logo) },
                             )
                         }
@@ -834,7 +835,7 @@ internal fun Pane.SearchPane(
                                 programme.title,
                                 {
                                     val account = library.account
-                                    val kept = group.versions.firstOrNull { it.channel.catchupDays > 0 }?.channel
+                                    val kept = group.kept()
                                     when {
                                         onNow ->
                                             onPlay(
@@ -1148,7 +1149,7 @@ internal fun searchGuides(
         val group = library.groupOf[id] ?: continue
         list.filter { it.stopMs > from && CatchUpApps.plain(it.title).contains(word) }.forEach { out += group to it }
     }
-    val byKey = library.groups.groupBy { FreeGuides.key(it.name) }
+    val byKey = library.groups.groupBy { FreeGuides.key(it.guideName) }
     for ((key, list) in FreeGuides.everything()) {
         val group = byKey[key]?.firstOrNull() ?: continue
         list.filter { it.stopMs > from && CatchUpApps.plain(it.title).contains(word) }.forEach { out += group to it }
@@ -1174,7 +1175,7 @@ internal suspend fun readFavouriteGuides(library: Library, favourites: Favourite
     for (g in library.liveIndex.favourites(favourites.keys).take(60)) {
         val c = g.versions[g.start].channel
         if (c.id !in read)
-            runCatching { NowNext.get(account, c.id, g.name) }.onFailure { if (it is CancellationException) throw it }
+            runCatching { NowNext.get(account, c.id, g.guideName) }.onFailure { if (it is CancellationException) throw it }
     }
 }
 

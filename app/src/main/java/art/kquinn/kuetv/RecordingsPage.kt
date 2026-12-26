@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.net.Uri
@@ -846,7 +846,7 @@ private fun aboutOf(rec: Rec, library: Library): String {
             val account = library.account ?: return@produceState
             val group = library.groups.firstOrNull { it.name.equals(rec.channel, true) } ?: return@produceState
             val listing = runCatching {
-                NowNext.get(account, group.versions[group.start].channel.id, group.name)
+                NowNext.get(account, group.versions[group.start].channel.id, group.guideName)
             }
                 .getOrDefault(emptyList())
             value = listing.firstOrNull { it.startMs / 60_000 == rec.startMs / 60_000 }?.description.orEmpty()

@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -414,7 +414,9 @@ internal fun App() {
     // The lists the screens use, made away from the screen: with tens of thousands of channels, making them (and the
     // channels' rows and Live TV's lists) on the screen held the remote up for up to 7 seconds.
     var built by remember { mutableStateOf<Library?>(null) }
-    LaunchedEffect(loaded, free, others) {
+    val irishFirst = remember(Choices.changes, Weather.country) { Choices.irishFirst(context) }
+    LaunchedEffect(loaded, free, others, irishFirst) {
+        Versions.irishFirst = irishFirst
         val base = loaded
         if (base == null) {
             built = null
@@ -422,7 +424,9 @@ internal fun App() {
         }
         built =
             withContext(Dispatchers.Default) {
-                Combined.merge(base, others).withFree(free).also {
+                val made = Combined.merge(base, others).withFree(free)
+                // With nothing to add to them these are the lists already in use, put together the old way.
+                (if (made === base) made.again() else made).also {
                     it.groups
                     it.liveIndex
                     ChannelLists.update(it)
@@ -455,15 +459,17 @@ internal fun App() {
                 val group = groups.firstOrNull { g -> g.versions.any { it.channel.url == plan.url } }
                 if (group == null) CloudRecorder.Sources(listOf(plan.url), 0)
                 else {
-                    val free =
-                        group.versions.filter { it.free }.map { it.channel.url }.filter { it.isNotBlank() }.distinct()
+                    // Only versions from the country it was set on: another's can be showing something else.
+                    val place = group.versions.first { it.channel.url == plan.url }.place
+                    val same = group.versions.filter { it.place == place || it.place.isEmpty() }
+                    val free = same.filter { it.free }.map { it.channel.url }.filter { it.isNotBlank() }.distinct()
                     val paid =
-                        (group.versions.filter { !it.free && !it.other } + group.versions.filter { it.other })
+                        (same.filter { !it.free && !it.other } + same.filter { it.other })
                             .map { it.channel.url }
                             .filter { it.isNotBlank() && it !in free }
                             .distinct()
                     // The provider's own kept copy, for a clean one overnight when the recording has gaps.
-                    val keeps = group.versions.firstOrNull { it.channel.catchupDays > 0 && !it.other }?.channel
+                    val keeps = same.firstOrNull { it.channel.catchupDays > 0 && !it.other }?.channel
                     val account = library?.account
                     val catchUp =
                         if (keeps == null || account == null) ""
@@ -917,10 +923,11 @@ internal fun App() {
                         .mapNotNull { g ->
                             g.versions
                                 .firstNotNullOfOrNull { hand[it.channel.id] }
-                                ?.let { FreeGuides.key(g.name) to it }
+                                ?.let { FreeGuides.key(g.guideName) to it }
                         }
                         .toMap()
-                FreeGuides.refresh(context, lib.groups.map { it.name }, byHand = byHand)
+                val irish = lib.groups.filter { g -> g.versions.any { it.place == Places.IRE } }.map { it.name }
+                FreeGuides.refresh(context, lib.groups.map { it.name }, byHand = byHand, alsoIrish = irish)
             }
         }
         NowNext.forgetEmpty()
@@ -1152,8 +1159,10 @@ internal fun App() {
                 lib.groups.firstOrNull { g -> g.versions.any { it.channel.id == link.channelId } }
                     ?: lib.groups.firstOrNull { it.name == link.channelName }
                     ?: continue
+            // A series set on the UK version stays with the UK version's guide.
+            val from = group.guideFor(link.channelId)
             val listing = runCatching {
-                NowNext.get(account, group.versions[group.start].channel.id, group.name)
+                NowNext.get(account, from.channel.id, group.guideName(from))
             }
                 .getOrDefault(emptyList())
             val set = TimedStore.all(context).map { it.id }.toSet()

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.app.Notification
@@ -223,6 +223,18 @@ object Choices {
      * own list.
      */
     fun groupedLive(context: Context): Boolean = prefs(context).getBoolean("groupedLive", true)
+
+    /**
+     * A channel's Irish versions before its others, where it has both: on to begin with in the UK and Ireland, where
+     * the channels that come in both are.
+     */
+    fun irishFirst(context: Context): Boolean =
+        prefs(context).getBoolean("irishFirst", AerialLists.country(context) in setOf("GB", "UK", "IE", ""))
+
+    fun irishFirst(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("irishFirst", on).apply()
+        changes++
+    }
 
     fun groupedLive(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean("groupedLive", on).apply()

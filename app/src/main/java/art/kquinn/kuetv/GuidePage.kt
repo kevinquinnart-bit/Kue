@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -174,10 +174,7 @@ internal fun Pane.ChannelGuide(
                     .let { (fav, rest) -> fav.sortedBy(rank) + rest }
                     .let { l ->
                         if (pick.category == FAVOURITES) l
-                        else {
-                            val order = ChannelOrder.of(context, pick.category)
-                            Irish.first(ChannelOrder.apply(l, order) { it.id }, placed = order)
-                        }
+                        else ChannelOrder.apply(l, ChannelOrder.of(context, pick.category)) { it.id }
                     }
             }
         }
@@ -212,9 +209,9 @@ internal fun Pane.ChannelGuide(
         scope.launch { pick.programmeList.scrollToItem(0) }
         // The version asked about: for catch-up the best one the provider keeps, else the one that plays first.
         val version =
-            if (catchUp) channel.versions.firstOrNull { it.channel.catchupDays > 0 } ?: channel.versions[channel.start]
-            else channel.versions[channel.start]
-        pick.open = version.channel.copy(name = channel.name)
+            (if (catchUp) channel.kept() ?: channel.versions.firstOrNull { it.channel.catchupDays > 0 }?.channel
+            else null) ?: channel.versions[channel.start].channel
+        pick.open = version.copy(name = channel.name)
     }
     if (!catchUp && !LocalPhone.current) {
         // On a TV the guide is a grid: channels down the side, the day running across.
@@ -248,9 +245,10 @@ internal fun Pane.ChannelGuide(
                     chosen = picked == channel.id,
                     onHold = if (picked == null) ({ picked = channel.id }) else null,
                     leading = { Logo(channel.logo) },
+                    tag = channel.place,
                     below =
                         if (catchUp) null
-                        else nowLine(account, channel.versions[channel.start].channel.id, channel.name),
+                        else nowLine(account, channel.versions[channel.start].channel.id, channel.guideName),
                 )
             }
         }
@@ -347,20 +345,37 @@ internal fun livePlayable(group: ChannelGroup, account: Account?, serverAheadSec
     val first = group.versions[group.start].channel
     // An add-on's TV channel: played through the add-ons.
     if (first.url.startsWith(AddOns.TV)) return AddOns.tvPlayable(group.name, first.url, AddOns.lang)
-    val kept = group.versions.firstOrNull { it.channel.catchupDays > 0 }?.channel
+    // From the start of the programme on now, from the copy the provider keeps of that country's version.
+    val fromStart: (String) -> ((Programme) -> Playable)? = { place ->
+        group
+            .kept(place)
+            ?.let { k -> Combined.accountFor(account, k.id)?.let { a -> k to a } }
+            ?.let { (k, a) -> { programme -> catchupPlayable(group.name, a, k.id, programme, serverAheadSec) } }
+    }
     return Playable(
         group.name,
         first.url,
-        group.versions.map { Stream(it.label, it.channel.url) },
+        group.versions.map { v ->
+            Stream(
+                v.label,
+                v.channel.url,
+                place = v.place,
+                from = v.channel.name + ", " + ChannelLists.byChannel[v.channel.id].orEmpty(),
+                elsewhere =
+                    if (v.place == group.place || v.place.isEmpty()) null
+                    else
+                        Elsewhere(
+                            Combined.accountFor(account, v.channel.id)?.let { a ->
+                                { NowNext.get(a, v.channel.id, group.guideName(v)) }
+                            },
+                            fromStart(v.place),
+                        ),
+            )
+        },
         group.start,
-        guide = Combined.accountFor(account, first.id)?.let { a -> { NowNext.get(a, first.id, group.name) } },
-        fromStart =
-            kept
-                ?.let { k -> Combined.accountFor(account, k.id) }
-                ?.let { a ->
-                    { programme -> catchupPlayable(group.name, a, kept.id, programme, serverAheadSec) }
-                },
-        kind = ChannelLists.byChannel[first.id].orEmpty(),
+        guide = Combined.accountFor(account, first.id)?.let { a -> { NowNext.get(a, first.id, group.guideName) } },
+        fromStart = fromStart(group.place),
+        kind = ChannelLists.byChannel[group.id].orEmpty(),
     )
 }
 
@@ -587,7 +602,7 @@ private fun Pane.GuideGrid(
                         delay(500)
                         value =
                             try {
-                                NowNext.get(account, first.id, channel.name)
+                                NowNext.get(account, first.id, channel.guideName)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -610,6 +625,7 @@ private fun Pane.GuideGrid(
                         },
                         if (nameKey == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
                         logo = channel.logo,
+                        tag = channel.place,
                         playing = isPlaying(channel) || picked == channel.id,
                         onHold =
                             if (picked == null)
@@ -694,8 +710,7 @@ private fun Pane.GuideGrid(
                                         programme.startMs <= opened && programme.stopMs > opened,
                                         {
                                             val now = System.currentTimeMillis()
-                                            val kept =
-                                                channel.versions.firstOrNull { it.channel.catchupDays > 0 }?.channel
+                                            val kept = channel.kept()
                                             when {
                                                 programme.startMs <= now && programme.stopMs > now ->
                                                     if (set || recording) nowMenu() else watchNow()
@@ -786,7 +801,7 @@ private fun pastMark(
     CloudRecorder.recorded(channel.name, p.startMs)?.let {
         return " · ● Recorded" + seen(CloudRecorder.videoUrl(context, it))
     }
-    val kept = channel.versions.firstOrNull { it.channel.catchupDays > 0 }?.channel ?: return ""
+    val kept = channel.kept() ?: return ""
     return if (p.startMs >= now - kept.catchupDays * DAY_MS)
         " · ↺ Provider" + seen(catchupPlayable(channel.name, account, kept.id, p, aheadSec).url)
     else ""
@@ -967,6 +982,8 @@ private fun GridCell(
     playing: Boolean = false,
     /** Holding OK on a channel's name. */
     onHold: (() -> Unit)? = null,
+    /** Whose version of the channel it is ("IRE"), after its name. */
+    tag: String = "",
 ) {
     var focused by remember { mutableStateOf(false) }
     // A channel's name: its logo beside it.
@@ -997,7 +1014,9 @@ private fun GridCell(
                 fontWeight = if (focused || playing) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            PlaceTag(tag, focused, 12.sp)
         }
         return
     }

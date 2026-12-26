@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -151,14 +151,21 @@ object FreeGuides {
         now: Long = System.currentTimeMillis(),
         /** Channels matched by hand: the channel's name, as [key] gives it, to the guide channel's. */
         byHand: Map<String, String> = emptyMap(),
+        /** The channels that come in Irish versions as well as others: those have programmes of their own. */
+        alsoIrish: Collection<String> = emptyList(),
     ): Int {
-        val wanted = names.mapTo(HashSet()) { key(it) }.filterTo(HashSet()) { it.isNotBlank() }
+        val shared = alsoIrish.mapTo(HashSet()) { key(it) }
+        val wanted = (names + alsoIrish.map { it + " " + Places.IRE }).mapTo(HashSet()) { key(it) }
+        wanted.remove("")
         val asked = listOf(wanted, byHand, all(context).filter { isOn(context, it.id) }.map { it.url }).hashCode()
         if (index.isNotEmpty() && asked == readFor && now - readAt in 0 until READ_MS) return index.size
         val all = HashMap<String, MutableList<Programme>>()
         val seen = TreeSet(String.CASE_INSENSITIVE_ORDER)
-        // "Premier Sports 1 IRE" is plain "Premier Sports 1" in Ireland's guide.
-        val irish = names.mapNotNull { n -> Irish.base(n)?.let { key(n) to key(it) } }.toMap()
+        // "Premier Sports 1 IRE" is plain "Premier Sports 1" in Ireland's guide, and that isn't the UK one's programmes.
+        val irish =
+            (names + alsoIrish.map { it + " " + Places.IRE })
+                .mapNotNull { n -> Places.withoutIrishEnding(n)?.let { key(n) to key(it) } }
+                .toMap()
         var whole = true
         for (source in all(context)) {
             if (!isOn(context, source.id)) continue
@@ -166,11 +173,17 @@ object FreeGuides {
             try {
                 if (!file.exists() || now - file.lastModified() > FRESH_MS) fetch(source.url, file)
                 file.inputStream().buffered().use { input ->
-                    val alsoAs = if (source.id == "ie") irish else emptyMap()
-                    for ((name, list) in read(unzipped(input), wanted, now, byHand, seen, alsoAs)) all.getOrPut(name) {
-                            ArrayList()
-                        }
-                        .addAll(list)
+                    val ireland = source.id == "ie"
+                    val found =
+                        read(
+                            unzipped(input),
+                            if (ireland) wanted - shared else wanted,
+                            now,
+                            byHand,
+                            seen,
+                            if (ireland) irish else emptyMap(),
+                        )
+                    for ((name, list) in found) all.getOrPut(name) { ArrayList() }.addAll(list)
                 }
             } catch (e: Exception) {
                 whole = false

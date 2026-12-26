@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 /**
@@ -12,6 +12,9 @@ internal object SettingsIndex {
         val trail: String
             get() = listOf(page, fold).filter { !it.isNullOrBlank() }.joinToString(" › ")
     }
+
+    /** Shown only to those whose lists have channels in both. */
+    const val IRISH = "Irish versions first"
 
     val all =
         listOf(
@@ -30,6 +33,7 @@ internal object SettingsIndex {
             Entry("Provider", "This provider", "Reload channels and movies"),
             Entry("Provider", "This provider", "Subscription"),
             Entry("Provider", "This provider", "DNS server"),
+            Entry("Channels and guide", "Channel names and categories", IRISH),
             Entry("Channels and guide", "Channel names and categories", "Tidy channel names"),
             Entry("Channels and guide", "Channel names and categories", "Categories: show, hide and order"),
             Entry("Channels and guide", "Free channels", "Free channels"),

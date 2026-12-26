@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -139,7 +139,20 @@ data class Stream(
     val subtitle: String? = null,
     /** What its add-on says about it (how sharp, the sound, the size…), for the Streams list. */
     val info: StreamInfo? = null,
-)
+    /** Whose version of a channel it is ("IRE", "UK"), for one that comes in more than one country's. */
+    val place: String = "",
+    /** For a version from another country than the channel starts on: its own guide and catch-up. */
+    val elsewhere: Elsewhere? = null,
+    /** For the report: how the provider lists it, by name and list. */
+    val from: String = "",
+) {
+    /** Said for it: "IRE HD". */
+    val said: String
+        get() = if (place.isEmpty()) label else "$place $label"
+}
+
+/** Another country's version of a channel has its own programmes: what is on it, and the one on now from its start. */
+class Elsewhere(val guide: (suspend () -> List<Programme>)?, val fromStart: ((Programme) -> Playable)?)
 
 /** How an episode's name ends ("Show · S1 E2"), to tell it from a film. */
 private val EPISODE = Regex("""· S\d+ E\d+""")
@@ -906,9 +919,9 @@ fun PlayerScreen(
                                 change(
                                     stream + 1,
                                     "Kept stopping on " +
-                                        versions[stream].label +
+                                        versions[stream].said +
                                         ". Now on " +
-                                        versions[stream + 1].label +
+                                        versions[stream + 1].said +
                                         ".",
                                 )
                         }
@@ -934,9 +947,9 @@ fun PlayerScreen(
                                 change(
                                     stream + 1,
                                     "Picture stopped on " +
-                                        versions[stream].label +
+                                        versions[stream].said +
                                         ". Now on " +
-                                        versions[stream + 1].label +
+                                        versions[stream + 1].said +
                                         ".",
                                 )
                             } else if (!toOwnApp("This channel keeps stopping here.")) {
@@ -1088,7 +1101,7 @@ fun PlayerScreen(
                         // Two failures in a row on this version: try the next one, going round to the first after the
                         // last.
                         val next = (stream + 1) % versions.size
-                        change(next, versions[stream].label + " isn't playing. Trying " + versions[next].label + ".")
+                        change(next, versions[stream].said + " isn't playing. Trying " + versions[next].said + ".")
                     } else {
                         note = "Reconnecting…"
                         retryTick += 1
@@ -1392,7 +1405,7 @@ fun PlayerScreen(
             if (stream < versions.size - 1) {
                 change(
                     stream + 1,
-                    "Kept stopping on " + versions[stream].label + ". Now on " + versions[stream + 1].label + ".",
+                    "Kept stopping on " + versions[stream].said + ". Now on " + versions[stream + 1].said + ".",
                 )
             } else {
                 toOwnApp("This channel keeps stopping here.")
@@ -1451,7 +1464,7 @@ fun PlayerScreen(
             if (stream < versions.size - 1) {
                 change(
                     stream + 1,
-                    "Picture froze on " + versions[stream].label + ". Now on " + versions[stream + 1].label + ".",
+                    "Picture froze on " + versions[stream].said + ". Now on " + versions[stream + 1].said + ".",
                 )
             } else if (!toOwnApp("This channel's picture keeps freezing here.")) {
                 change(0, "Picture froze. Trying the first version again.")
@@ -1484,7 +1497,7 @@ fun PlayerScreen(
             if (stream < versions.size - 1)
                 change(
                     stream + 1,
-                    "Picture breaking up on " + versions[stream].label + ". Now on " + versions[stream + 1].label + ".",
+                    "Picture breaking up on " + versions[stream].said + ". Now on " + versions[stream + 1].said + ".",
                 )
             else toOwnApp("This channel's picture keeps breaking up here.")
             break
@@ -1551,7 +1564,7 @@ fun PlayerScreen(
             if (stream < versions.size - 1) {
                 change(
                     stream + 1,
-                    "No sound on " + versions[stream].label + ". Now on " + versions[stream + 1].label + ".",
+                    "No sound on " + versions[stream].said + ". Now on " + versions[stream + 1].said + ".",
                 )
             } else if (!toOwnApp("No sound on this channel here.")) {
                 say("No sound on this channel right now.")
@@ -1686,10 +1699,26 @@ fun PlayerScreen(
     // What is on each channel watched so far, asked for once the channel has been stayed on for a moment.
     // Whether the name box is up. Back, or the box's own timer, puts it away.
     var nameVisible by remember { mutableStateOf(false) }
-    val guides = remember { mutableStateMapOf<Int, List<Programme>>() }
+    // Another country's version has other programmes, so each country's is kept apart.
+    val guides = remember { mutableStateMapOf<Pair<Int, String>, List<Programme>>() }
+    val versionNow = streamsAt(index).getOrNull(stream)
+    val elsewhere = versionNow?.elsewhere
+    val guideOf = index to if (elsewhere != null) versionNow?.place.orEmpty() else ""
+    // For the report: each version of the channel, in the order it plays them, and how the provider lists it.
     LaunchedEffect(index) {
-        val ask = items.getOrNull(index)?.guide ?: return@LaunchedEffect
-        if (!live || index in guides) return@LaunchedEffect
+        val all = streamsAt(index)
+        if (live && all.any { it.place.isNotEmpty() })
+            Report.note(
+                "Player",
+                items.getOrNull(index)?.name.orEmpty() +
+                    ": " +
+                    all.take(12).withIndex().joinToString(" | ") { (i, s) -> "${i + 1} ${s.said} (${s.from})" },
+            )
+    }
+    LaunchedEffect(guideOf) {
+        val ask =
+            (if (elsewhere != null) elsewhere.guide else items.getOrNull(index)?.guide) ?: return@LaunchedEffect
+        if (!live || guideOf in guides) return@LaunchedEffect
         delay(700)
         val listing =
             try {
@@ -1699,7 +1728,7 @@ fun PlayerScreen(
             } catch (e: Exception) {
                 return@LaunchedEffect
             }
-        guides[index] = listing
+        guides[guideOf] = listing
         // If the name box is still up, keep it up long enough to read what has just arrived. If it has been
         // put away (Back), it stays away: the guide arriving must not bring it back up.
         if (listing.isNotEmpty() && nameVisible) showName += 1
@@ -1710,7 +1739,7 @@ fun PlayerScreen(
         // While paused the box stays up, saying so.
         if (paused) return@LaunchedEffect
         // Longer when there is something to read: why the stream changed, what the programme is about, or the buttons.
-        delay(if (controls || moved != null || (live && index in guides)) 9_000 else 4_000)
+        delay(if (controls || moved != null || (live && guideOf in guides)) 9_000 else 4_000)
         nameVisible = false
         // With a message still to read ("Reconnecting…") the box stays, and so do its buttons.
         if (note == null) controls = false
@@ -1723,13 +1752,13 @@ fun PlayerScreen(
         styleChosen = null
         pictureChosen = null
     }
-    LaunchedEffect(index, guides[index], styleAuto, styleChosen, pictureAuto, pictureChosen) {
+    LaunchedEffect(index, guides[guideOf], styleAuto, styleChosen, pictureAuto, pictureChosen) {
         var said: SoundStyle? = null
         var shown: SoundStyle? = null
         while (true) {
             val item = items.getOrNull(index)
             val at = System.currentTimeMillis()
-            val now = if (live) guides[index].orEmpty().firstOrNull { it.startMs <= at && it.stopMs > at } else null
+            val now = if (live) guides[guideOf].orEmpty().firstOrNull { it.startMs <= at && it.stopMs > at } else null
             val title = now?.title ?: item?.name.orEmpty().substringAfter(" · ", "")
             val film = !live && item != null && item.poster != null && !EPISODE.containsMatchIn(item.name)
             stylePicked =
@@ -1767,12 +1796,12 @@ fun PlayerScreen(
 
     // What is on now and next on this channel, for the name box and the "From the start" button.
     val clockNow = System.currentTimeMillis()
-    val listing = if (live) guides[index].orEmpty() else emptyList()
+    val listing = if (live) guides[guideOf].orEmpty() else emptyList()
     val onNow = listing.firstOrNull { it.startMs <= clockNow && it.stopMs > clockNow }
     val nextUp = listing.firstOrNull { it.startMs >= (onNow?.stopMs ?: clockNow) }
     val versions = streamsAt(index)
     val fromStart: (() -> Unit)? =
-        items.getOrNull(index)?.fromStart?.let { make ->
+        (if (elsewhere != null) elsewhere.fromStart else items.getOrNull(index)?.fromStart)?.let { make ->
             if (onNow == null || onFromStart == null) null
             else
                 ({
@@ -1895,7 +1924,7 @@ fun PlayerScreen(
                 if (live) "Picture" else "Stream",
                 Icon.PICTURE,
                 badge = versions[stream].label,
-                status = versions[stream].label.take(12) + " · " + (stream + 1) + " of " + versions.size,
+                status = versions[stream].said.take(14) + " · " + (stream + 1) + " of " + versions.size,
             ) {
                 if (!live && versions.any { it.info != null }) {
                     streamsPick = stream
@@ -2775,15 +2804,31 @@ fun PlayerScreen(
                     // The name across the box, with the time at the far right. The keys are on a line of their own
                     // under it, so the name has the room.
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            title,
-                            color = Color.White,
-                            fontSize = if (phone) 20.sp else 26.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                title,
+                                color = Color.White,
+                                fontSize = if (phone) 20.sp else 26.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            // Whose version is playing, for a channel that comes in more than one country's.
+                            versionNow?.place?.ifEmpty { null }?.let { place ->
+                                Text(
+                                    place,
+                                    color = Color.Black,
+                                    fontSize = if (phone) 15.sp else 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    modifier =
+                                        Modifier.padding(start = 12.dp)
+                                            .background(Color(0xFFFFD23F), RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 8.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
                         // Catch-up: the time it was on air at this point in the programme.
                         items.getOrNull(index)?.airedFromMs?.let { aired ->
                             Text(

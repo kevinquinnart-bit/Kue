@@ -109,6 +109,35 @@ class InfoBoxTest {
     }
 
     @Test
+    fun theBoxSaysWhoseStreamIsPlayingAndWhatIsOnThatOne() {
+        rule.mainClock.autoAdvance = false
+        val now = System.currentTimeMillis()
+        val on = { title: String -> listOf(Programme(title, "", now - 600_000, now + 3_600_000, "")) }
+        val streams =
+            listOf(
+                Stream("HD", "http://127.0.0.1:1/1.m3u8", place = "IRE"),
+                Stream(
+                    "FHD",
+                    "http://127.0.0.1:1/2.m3u8",
+                    place = "UK",
+                    elsewhere = Elsewhere({ on("Rugby from Leeds") }, null),
+                ),
+            )
+        val channel =
+            Playable("Premier Sports 1", streams[0].url, streams = streams, guide = { on("Hurling from Cork") })
+        rule.setContent { PlayerScreen(listOf(channel), 0, live = true, onClose = {}) }
+        settle(1_500)
+        press(Key.DirectionCenter)
+        assertTrue("the Irish one, and its programme", shown("IRE HD · 1 of 2") && shown("Hurling from Cork"))
+        press(Key.DirectionRight)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        settle(1_500)
+        assertTrue("the UK one, and its own programme", shown("UK FHD · 2 of 2") && shown("Rugby from Leeds"))
+        assertFalse(shown("Hurling from Cork"))
+    }
+
+    @Test
     fun aHeldArrowGoesAlongARowAtAPaceAndNothingLateCounts() {
         val held = HeldArrow()
         // Sent 20 times a second for a second, along a row: about 7 moves, not 20.

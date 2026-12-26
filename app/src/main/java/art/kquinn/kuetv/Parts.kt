@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.os.SystemClock
@@ -138,6 +138,8 @@ internal fun FocusRow(
     value: String? = null,
     /** How far through what is on now is, 0 to 1, as a line under the words. */
     bar: Float? = null,
+    /** Whose version of a channel it is ("IRE"), after its name. Never cut, however long the name. */
+    tag: String = "",
 ) {
     if (LocalSettingLines.current && look == Look.OTHER && leading == null) {
         SettingLine(text, onClick, modifier, onFocus, onHold, below, drawn, icon, switch, value, arrow, bold)
@@ -216,17 +218,20 @@ internal fun FocusRow(
                 filled = drawn == null && mark?.filled == true,
             )
         Column(if (arrow != null || switch != null || value != null) Modifier.weight(1f) else Modifier) {
-            Text(
-                words,
-                color = if (focused || button == Look.MAIN) Color.Black else if (playing) Accent else Ink,
-                fontSize = textSize,
-                fontWeight =
-                    if (bold || focused || chosen || playing || button == Look.MAIN) FontWeight.Bold
-                    else FontWeight.Normal,
-                maxLines = if (wraps) 4 else 1,
-                overflow = end,
-                modifier = along,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    words,
+                    color = if (focused || button == Look.MAIN) Color.Black else if (playing) Accent else Ink,
+                    fontSize = textSize,
+                    fontWeight =
+                        if (bold || focused || chosen || playing || button == Look.MAIN) FontWeight.Bold
+                        else FontWeight.Normal,
+                    maxLines = if (wraps) 4 else 1,
+                    overflow = end,
+                    modifier = Modifier.weight(1f, fill = false).then(along),
+                )
+                PlaceTag(tag, focused, 14.sp, Modifier.padding(start = 10.dp))
+            }
             if (below != null) {
                 Text(
                     // Dark on yellow, light on dark: the main button is yellow even when the remote isn't on it.
@@ -282,6 +287,24 @@ internal fun FocusRow(
             }
         }
     }
+}
+
+/** Whose version of a channel it is, "IRE" or "UK", in a small box of its own; nothing when there is only one. */
+@Composable
+internal fun PlaceTag(place: String, focused: Boolean, size: TextUnit, modifier: Modifier = Modifier) {
+    if (place.isEmpty()) return
+    Text(
+        place,
+        color = if (focused) Accent else AccentInk,
+        fontSize = size,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        softWrap = false,
+        modifier =
+            modifier
+                .background(if (focused) Color.Black else Accent.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
 }
 
 /** A setting's value longer than this goes under its name; a shorter one sits at the end of the line. */

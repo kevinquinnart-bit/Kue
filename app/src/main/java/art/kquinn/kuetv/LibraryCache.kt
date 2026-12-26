@@ -1,4 +1,4 @@
-// v2026.12.24.2
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -24,7 +24,8 @@ object LibraryCache {
         val at: Long = 0,
         val ahead: Int = 0,
         /**
-         * The layout of what is kept: 2 from when films carried their rating and year. Older lists are fetched again.
+         * The layout of what is kept: 2 from when films carried their rating and year, 3 from when channels carried the
+         * country their guide code gives. Older lists are fetched again.
          */
         val v: Int = 0,
         val liveCategories: List<Category>? = null,
@@ -103,7 +104,7 @@ object LibraryCache {
     }
         .getOrNull()
 
-    private const val KEPT_LAYOUT = 2
+    private const val KEPT_LAYOUT = 3
 
     /** Whether two sets of lists hold the same channels, films and series. */
     fun same(a: Library, b: Library): Boolean =

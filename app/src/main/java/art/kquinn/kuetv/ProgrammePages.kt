@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import androidx.activity.compose.BackHandler
@@ -1158,7 +1158,7 @@ internal fun ProgrammeDetails(group: ChannelGroup, primary: Account?, modifier: 
             if (value != null || account == null) return@keyedState
             value =
                 try {
-                    NowNext.get(account, id, group.name)
+                    NowNext.get(account, id, group.guideName)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1173,7 +1173,7 @@ internal fun ProgrammeDetails(group: ChannelGroup, primary: Account?, modifier: 
     Column(modifier.background(Panel, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
         // Whose details these are, so they can't be taken for another channel's.
         Text(
-            group.name,
+            group.shownName,
             color = Soft,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,

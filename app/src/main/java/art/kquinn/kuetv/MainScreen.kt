@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -952,15 +952,12 @@ internal fun MainScreen(
                                 if (liveCategory == FAVOURITES || liveCategory == RECENT) emptyList()
                                 else ChannelOrder.of(context, liveCategory)
                             if (order.isNotEmpty())
-                                return@let Irish.first(
-                                    ChannelOrder.apply(
-                                        list.partition(isFav).let { (fav, rest) -> fav.sortedBy(favRank) + rest },
-                                        order,
-                                    ) {
-                                        it.id
-                                    },
-                                    placed = order,
-                                )
+                                return@let ChannelOrder.apply(
+                                    list.partition(isFav).let { (fav, rest) -> fav.sortedBy(favRank) + rest },
+                                    order,
+                                ) {
+                                    it.id
+                                }
                             // Every other category: its favourite channels first, in the order set in Favourites, then
                             // the rest.
                             if (
@@ -969,10 +966,7 @@ internal fun MainScreen(
                                     liveCategory.startsWith(MyCategories.PREFIX)
                             )
                                 list
-                            else
-                                Irish.first(
-                                    list.partition(isFav).let { (fav, rest) -> fav.sortedBy(favRank) + rest }
-                                )
+                            else list.partition(isFav).let { (fav, rest) -> fav.sortedBy(favRank) + rest }
                         }
                     }
                 // Made only when a channel is chosen: making one for every channel in the category (thousands in All)
@@ -1207,12 +1201,13 @@ internal fun MainScreen(
                                         chosen = isPicked || toHide,
                                         onFocus = { state.liveOn = channel },
                                         onHold = if (sorting || hiding != null) null else ({ menuChannel = channel }),
+                                        tag = channel.place,
                                         leading = { Logo(channel.logo) },
                                         below =
                                             nowLine(
                                                 library.account,
                                                 channel.versions[channel.start].channel.id,
-                                                channel.name,
+                                                channel.guideName,
                                             ),
                                         bar =
                                             NowNext.cached(channel.versions[channel.start].channel.id)
@@ -1635,7 +1630,12 @@ internal fun MainScreen(
                             }
                             if (typedQuery != null) {
                                 Field("Search all settings", typedQuery) { settingsQuery = it }
-                                val hits = remember(typedQuery) { SettingsIndex.find(typedQuery) }
+                                val hits =
+                                    remember(typedQuery) {
+                                        SettingsIndex.find(typedQuery).filter {
+                                            it.label != SettingsIndex.IRISH || library.hasIrish
+                                        }
+                                    }
                                 if (typedQuery.isNotBlank() && hits.isEmpty()) Note("Nothing found.")
                                 for (e in hits) {
                                     FocusRow(
@@ -2028,6 +2028,17 @@ internal fun MainScreen(
                                                 )
                                             }
                                             fold("Channel names and categories") {
+                                                // Shown to those whose lists have channels in both.
+                                                if (library.hasIrish) {
+                                                    val irish =
+                                                        remember(Choices.changes) { Choices.irishFirst(context) }
+                                                    FocusRow(
+                                                        SettingsIndex.IRISH,
+                                                        { Choices.irishFirst(context, !irish) },
+                                                        look = Look.OTHER,
+                                                        switch = irish,
+                                                    )
+                                                }
                                                 // Tidy names: the same words taken off the front, middle or end of
                                                 // every channel's name at once.
                                                 var tidyWords by remember { mutableStateOf<String?>(null) }
@@ -3421,7 +3432,7 @@ internal fun MainScreen(
                                     .sortedBy { g ->
                                         favourites.rank(g.versions.map { Favourites.key(it.channel, login) })
                                     }
-                            else library.liveIndex.byCategory[group.versions[0].channel.categoryId].orEmpty()
+                            else library.liveIndex.byCategory[group.listId].orEmpty()
                         val list = around.ifEmpty { listOf(group) }
                         val at = list.indexOf(group).coerceAtLeast(0)
                         onPlay(

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.content.ClipData
@@ -1017,7 +1017,7 @@ internal fun AerialChannels(
                     onFocus = { onFocus(group) },
                     leading = { Logo(group?.logo.orEmpty()) },
                     below =
-                        group?.let { g -> nowLine(library.account, g.versions[g.start].channel.id, g.name) }
+                        group?.let { g -> nowLine(library.account, g.versions[g.start].channel.id, g.guideName) }
                             ?: "On the aerial",
                 )
             }

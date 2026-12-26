@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.26.2
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -395,7 +395,7 @@ internal fun HomeScreen(
                                         guideFor(
                                                 library.account,
                                                 channel.versions[channel.start].channel.id,
-                                                channel.name,
+                                                channel.guideName,
                                             )
                                             ?.let { g ->
                                                 val at = System.currentTimeMillis()
@@ -409,8 +409,8 @@ internal fun HomeScreen(
                                                 else Modifier
                                             ),
                                         16f / 9f,
-                                        onNow?.title?.ifBlank { null } ?: channel.name,
-                                        if (onNow?.title.isNullOrBlank()) null else channel.name,
+                                        onNow?.title?.ifBlank { null } ?: channel.shownName,
+                                        if (onNow?.title.isNullOrBlank()) null else channel.shownName,
                                         onHold = {
                                             favourites.toggleAll(
                                                 channel.versions.map { Favourites.key(it.channel, login) }
@@ -478,7 +478,7 @@ internal fun HomeScreen(
                                         guideFor(
                                                 library.account,
                                                 channel.versions[channel.start].channel.id,
-                                                channel.name,
+                                                channel.guideName,
                                             )
                                             ?.let { g ->
                                                 val at = System.currentTimeMillis()
@@ -492,8 +492,8 @@ internal fun HomeScreen(
                                                 else Modifier
                                             ),
                                         16f / 9f,
-                                        onNow?.title?.ifBlank { null } ?: channel.name,
-                                        if (onNow?.title.isNullOrBlank()) null else channel.name,
+                                        onNow?.title?.ifBlank { null } ?: channel.shownName,
+                                        if (onNow?.title.isNullOrBlank()) null else channel.shownName,
                                         onHold = {
                                             favourites.toggleAll(
                                                 channel.versions.map { Favourites.key(it.channel, login) }
@@ -1262,11 +1262,11 @@ private fun HeroWords(hero: HomeHero, account: Account?) {
     when (hero) {
         is HomeHero.OnChannel -> {
             val g = hero.group
-            val guide = guideFor(account, g.versions[g.start].channel.id, g.name)
+            val guide = guideFor(account, g.versions[g.start].channel.id, g.guideName)
             val at = System.currentTimeMillis()
             val onNow = guide?.firstOrNull { it.startMs <= at && it.stopMs > at }
             val clock = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-            kicker = g.name
+            kicker = g.shownName
             title = onNow?.title?.ifBlank { null } ?: g.name
             line =
                 if (onNow == null) ""
