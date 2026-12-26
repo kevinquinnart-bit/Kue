@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -157,6 +157,8 @@ object IPhoneLayout {
             JSONObject()
                 .put("background", Phone.background)
                 .put("iconStep", Phone.iconStep)
+                .put("iconAsked", Phone.iconAsked)
+                .put("dockIcons", Phone.dockIconPct)
                 .put("locked", Phone.layoutLocked)
                 .put("textStep", KueSettings.textStep)
                 .put("columns", Phone.columns)
@@ -182,6 +184,7 @@ object IPhoneLayout {
         Phone.chooseIconShape(IconLook.SHAPES.indexOf("Squircle").coerceAtLeast(0))
         Phone.chooseDockColumns(4)
         Phone.chooseDockRows(1)
+        Phone.sizeDockIcons(100)
         Phone.chooseDockNames(false)
         Phone.choosePageDots(true)
         Phone.chooseHomeSearchBar(true)
@@ -208,7 +211,11 @@ object IPhoneLayout {
             Phone.keepSides()
         }
         if (o.has("background")) Phone.chooseBackground(o.getInt("background"))
-        if (o.has("iconStep")) Phone.chooseIconStep(o.getInt("iconStep"))
+        if (o.has("iconStep")) {
+            Phone.chooseIconStep(o.optInt("iconAsked", o.getInt("iconStep")))
+            Phone.fitIconStep(o.getInt("iconStep"))
+        }
+        Phone.sizeDockIcons(o.optInt("dockIcons", 100))
         // The Simple home screen locks it; one kept before that was kept with the rest was not locked.
         Phone.chooseLayoutLocked(o.optBoolean("locked", false))
         if (o.has("textStep")) KueSettings.chooseTextStep(o.getInt("textStep"))

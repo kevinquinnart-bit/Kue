@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -1283,9 +1283,8 @@ object KueCard {
         "M8 3.5v1.5M3.2 8.3h1.5M4.6 4.9l1.06 1.06M11.4 4.9l-1.06 1.06M5.4 10.9a3 3 0 0 1 5.2-3.2M8 20h9.5a3.5 3.5 0 0 0 .3-6.99A5 5 0 0 0 8.4 13.6 3.2 3.2 0 0 0 8 20z"
 
     /** The size of the card's app icons; the home pages use it too, so every icon on home is one size. */
-    // The dock's size, so the card's rows match the dock under them.
     val iconDp: Int
-        get() = Phone.dockIconDp
+        get() = Phone.iconDp
 
     internal const val CAMERA = "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
 

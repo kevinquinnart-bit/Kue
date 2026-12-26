@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.appwidget.AppWidgetProviderInfo
@@ -279,7 +279,7 @@ object Home {
                 // While something in the dock is being sized the page waits, then is fitted once to what is left.
                 val waits =
                     Nav.resizing?.let { id ->
-                        layout.widgets.any { it.widgetId == id && it.page == Layout.DOCK_PAGE }
+                        id == Styles.DOCK || layout.widgets.any { it.widgetId == id && it.page == Layout.DOCK_PAGE }
                     } == true
                 LaunchedEffect(grid, waits) {
                     if (waits && Store.grid != null) return@LaunchedEffect
@@ -1025,7 +1025,12 @@ object Home {
                 else -> Styles.shade(worn)
             }
         val across = Phone.dockColumns
-        val iconDp = Phone.dockIconDp
+        // As big as there is room for side by side.
+        val iconDp =
+            minOf(
+                Phone.dockIconDp,
+                ((LocalConfiguration.current.screenWidthDp - Phone.sideDp * 2) / across - 8f).toInt(),
+            )
         val hidesRow = hidesRowOf()
         // While something is dragged to the dock, both rows show so an app can be dropped into either.
         val dockWidgets = Store.layout.widgets.filter { it.page == Layout.DOCK_PAGE }
@@ -1119,7 +1124,10 @@ object Home {
                             )
                     }
                     .heightIn(min = (iconDp + 4).dp)
-                    .onGloballyPositioned { Drags.dockArea = it.boundsInRoot() }
+                    .onGloballyPositioned {
+                        Drags.dockArea = it.boundsInRoot()
+                        Sizing.dockSeen = Drags.dockArea
+                    }
                     // Held on an empty part of the dock: its menu, to add to it and set it out. A hold on an app or
                     // folder there is that one's own.
                     .pointerInput(Unit) {

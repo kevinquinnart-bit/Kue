@@ -79,8 +79,8 @@ object DockSheets {
                     Phone.chooseDockExpand(it)
                 }
             KueSettings.Toggle("Names", "", Phone.dockNames, look, NAMES) { Phone.chooseDockNames(it) }
-            KueSettings.Toggle("Same size as on the page", "", Phone.dockIconSame, look, PhoneIcons.RESIZE) {
-                Phone.chooseDockIconSame(it)
+            KueSettings.Go("Icon size", Phone.dockIconPct.toString() + "%", look, PhoneIcons.RESIZE) {
+                StyleCard.sizeDock()
             }
         }
     }

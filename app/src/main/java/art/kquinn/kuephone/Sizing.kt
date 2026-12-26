@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.background
@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import art.kquinn.kuephone.KueSettings.surface
@@ -239,6 +240,25 @@ object Sizing {
         height = (height + d).coerceIn(minH(), maxOf(minH(), minOf(maxH(), limits().bottom - top)))
     }
 
+    /** Where its top and foot were as the finger went down, and how far that has been pulled up or down since. */
+    private var topWas = 0f
+    private var heightWas = 0f
+    private var pulled = 0f
+
+    /**
+     * Its foot, or its [upper] edge, pulled on by [d]. One of KuePhone's own at the end of its page grows the other way
+     * instead, so it can always be pulled out again.
+     */
+    private fun pullEnd(d: Float, upper: Boolean) {
+        pulled += d
+        top = topWas
+        height = heightWas
+        if (upper) pullTop(pulled) else pullBottom(pulled)
+        val more = (if (upper) -pulled else pulled) - (height - heightWas)
+        if (more <= 0f || pulled == 0f || !onGrid || !isPanelWidget(slot?.widgetId ?: return)) return
+        if (upper) pullBottom(more) else pullTop(-more)
+    }
+
     /** Bigger or smaller by [dx] and [dy]: to the right and down, and what won't go there, to the left and up. */
     private fun pinch(dx: Float, dy: Float) {
         val over = pullRight(dx)
@@ -412,6 +432,11 @@ object Sizing {
             LaunchedEffect(id) { if (Nav.resizing == id) Nav.resizing = null }
             return
         }
+        DisposableEffect(id) { onDispose { Styles.open = null } }
+        if (StyleCard.dockSizes) {
+            DockIcons()
+            return
+        }
         LaunchedEffect(id, rests, touched, Styles.open) {
             if (rests > 0 && !touched && Styles.open == null) {
                 delay(restMs)
@@ -445,6 +470,9 @@ object Sizing {
                     var moved = false
                     var far = Offset.Zero
                     var carried = false
+                    topWas = top
+                    heightWas = height
+                    pulled = 0f
                     if (box != null)
                         grip(
                             if (l) Side.LEFT else if (r) Side.RIGHT else null,
@@ -485,7 +513,8 @@ object Sizing {
                                     else {
                                         if (l && onGrid) widen(pullLeft(dx)) else if (r) widen(pullRight(dx))
                                         if (t && inDock) pullBottom(-dy)
-                                        else if (t && onGrid) pullTop(dy) else if (f) pullBottom(dy)
+                                        else if (t && onGrid) pullEnd(dy, upper = true)
+                                        else if (f) pullEnd(dy, upper = false)
                                     }
                                     if (l || r || t || f) shown = made()
                                     if (!l && !r && !t && !f) {
@@ -542,7 +571,6 @@ object Sizing {
                 Drags.widgetCells[id]?.second?.let {
                     it.center.y > LocalWindowInfo.current.containerSize.height * 0.55f
                 } == true
-        DisposableEffect(id) { onDispose { Styles.open = null } }
         if (Styles.open == id) {
             val dp = LocalDensity.current.density
             val foot = WindowInsets.navigationBars.getBottom(LocalDensity.current)
@@ -609,6 +637,71 @@ object Sizing {
             }
         }
     }
+
+    /**
+     * The dock's icons made bigger or smaller: its top edge pulled up or down, or two fingers on it. A touch away from
+     * it is the end of it.
+     */
+    @Composable
+    private fun DockIcons() {
+        val dp = LocalDensity.current.density
+        Box(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val on = Drags.dockArea.inflate(24.dp.toPx()).contains(down.position)
+                    val from = Phone.dockIconPct
+                    val rows = if (Phone.dockRows == 2 && (!Phone.dockExpand || Nav.dockOpen)) 2 else 1
+                    var up = 0f
+                    try {
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val pressed = ev.changes.filter { it.pressed && it.previousPressed }
+                            if (pressed.size >= 2) {
+                                val (one, two) = pressed
+                                up +=
+                                    (one.position - two.position).getDistance() -
+                                        (one.previousPosition - two.previousPosition).getDistance()
+                            } else if (pressed.size == 1) up -= pressed[0].positionChange().y
+                            if (on)
+                                Phone.sizeDockIcons(
+                                    from + (up / dp / rows / Phone.iconDp * 100f).roundToInt(),
+                                    keep = false,
+                                )
+                            ev.changes.forEach { it.consume() }
+                            if (ev.changes.none { it.pressed }) break
+                        }
+                    } finally {
+                        if (on) Phone.sizeDockIcons(Phone.dockIconPct)
+                    }
+                    if (!on) {
+                        Styles.open = null
+                        Nav.resizing = null
+                    }
+                }
+            }
+        )
+        val b = dockSeen
+        if (b.width > 0f)
+            Box(
+                Modifier.offset { IntOffset(b.left.roundToInt(), b.top.roundToInt()) }
+                    .size((b.width / dp).dp, (b.height / dp).dp)
+                    .border(2.dp, K.Accent, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(Modifier.size(40.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(K.Accent))
+            }
+        Box(
+            Modifier.fillMaxSize().statusBarsPadding().padding(12.dp),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            StyleCard.Show(Styles.DOCK)
+        }
+    }
+
+    /** Where the dock is on the screen, as it is pulled. */
+    internal var dockSeen by mutableStateOf(Rect.Zero)
 
     /** The frame: a thin yellow line, a dot on each corner and a short bar on each edge. */
     @Composable

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -335,9 +335,7 @@ object SettingsPage {
                                 Phone.chooseDockExpand(it)
                             }
                         KueSettings.Toggle("Names in the dock", "", Phone.dockNames, look) { Phone.chooseDockNames(it) }
-                        KueSettings.Toggle("Same size as the home screen", "", Phone.dockIconSame, look) {
-                            Phone.chooseDockIconSame(it)
-                        }
+                        KueSettings.Go("Icon size", Phone.dockIconPct.toString() + "%", look) { StyleCard.sizeDock() }
                     }
                     KueSettings.Section(
                         "Folders",

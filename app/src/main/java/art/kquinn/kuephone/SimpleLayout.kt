@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -188,6 +188,7 @@ object SimpleLayout {
         Phone.chooseHomeSearchBar(false)
         Phone.chooseBackground(2)
         Phone.chooseIconStep(4)
+        Phone.sizeDockIcons(100)
         Phone.chooseLayoutLocked(true)
         KueSettings.chooseTextStep(3)
     }

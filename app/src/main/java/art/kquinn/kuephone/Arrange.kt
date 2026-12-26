@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import androidx.compose.runtime.Composable
@@ -55,13 +55,15 @@ object Arrange {
         val columns: Int,
         val rows: Int,
         val icon: Int,
+        val asked: Int,
         val names: Boolean,
         val nameSize: Int,
     ) {
         fun putBack() {
             Phone.chooseColumns(columns)
             Phone.chooseRows(rows)
-            Phone.chooseIconStep(icon)
+            Phone.chooseIconStep(asked)
+            Phone.fitIconStep(icon)
             Phone.chooseLabelSize(nameSize)
             Phone.chooseLabels(names)
             // The things on the pages go back once the page has its old rows and columns again.
@@ -74,11 +76,16 @@ object Arrange {
         }
     }
 
-    /** Makes the icons smaller, a step at a time, until [fits] or they are at their smallest. */
-    private fun shrinkFor(fits: () -> Boolean) {
-        while (!fits() && Phone.iconStep > 0) Phone.chooseIconStep(Phone.iconStep - 1)
+    /** The icons as big as was asked for, or as [fits]: with fewer rows or columns again they are bigger again. */
+    internal fun shrinkFor(fits: () -> Boolean) {
+        Phone.fitIconStep(Phone.iconAsked)
+        while (!fits() && Phone.iconStep > 0) Phone.fitIconStep(Phone.iconStep - 1)
         if (!fits()) Ui.say("That's as many as fit")
     }
+
+    /** Whether [across] by [down] icons and their names have room in [width] by [height] dp. */
+    private fun fits(width: Int, across: Int, height: Float, down: Int, names: Float): Boolean =
+        width / (KueCard.iconDp + 8) >= across && height / (KueCard.iconDp + 7f + names) >= down
 
     /** [dial]: that quick dial's sizes; null for the home screen's own. */
     @Composable
@@ -91,6 +98,7 @@ object Arrange {
                     Phone.columns,
                     Phone.rows,
                     Phone.iconStep,
+                    Phone.iconAsked,
                     Phone.labels,
                     Phone.labelSize,
                 )
@@ -129,11 +137,11 @@ object Arrange {
                     val names = if (Phone.labels) Phone.labelSp * 1.45f * LocalDensity.current.fontScale else 0f
                     KueSettings.Stepper("Apps across", across, 3, 12, K.look) { n ->
                         Phone.chooseColumns(n)
-                        shrinkFor { width / (KueCard.iconDp + 8) >= n }
+                        shrinkFor { fits(width, n, height, down, names) }
                     }
                     KueSettings.Stepper("Rows", down, 4, 12, K.look) { n ->
                         Phone.chooseRows(n)
-                        shrinkFor { height / (KueCard.iconDp + 7f + names) >= n }
+                        shrinkFor { fits(width, across, height, n, names) }
                     }
                     KueSettings.Scale("Icon size", 7, Phone.iconStep, K.look) { Phone.chooseIconStep(it) }
                     KueSettings.Choices(

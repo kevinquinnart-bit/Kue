@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.appwidget.AppWidgetProviderInfo
@@ -599,6 +599,12 @@ object Sheets {
             Store.update { if (on) it.intoCard(id) else it.outOfCard(id) }
             Where.show(id)
         }
+        // Pulled in close round their icons, the rows have hardly an empty place to be held by.
+        if (there && !Phone.layoutLocked)
+            KueSettings.Do("Resize the rows", K.look, PhoneIcons.RESIZE) {
+                Nav.sheet = null
+                Nav.resizing = KueCard.ID
+            }
     }
 
     /** In the menu of [item] while it is in the dock: out of it, onto the page showing. */
@@ -609,6 +615,8 @@ object Sheets {
             Nav.sheet = null
             Where.put(item)
         }
+        if (!Phone.layoutLocked)
+            KueSettings.Do("Resize the dock's icons", K.look, PhoneIcons.RESIZE) { StyleCard.sizeDock() }
     }
 
     /**

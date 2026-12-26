@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.Canvas
@@ -325,14 +325,31 @@ object StyleCard {
 
     // The dock, and the page
 
+    /** The dock's icons ready to be pulled bigger or smaller, or stepped. */
+    fun sizeDock() {
+        part = Part.SIGN
+        ranging = null
+        Styles.dress(Styles.DOCK)
+    }
+
+    /** Whether the dock has its frame, to pull its icons bigger or smaller by. */
+    val dockSizes: Boolean
+        get() = Styles.open == Styles.DOCK && part == Part.SIGN && Store.layout.dock.any { it !is Gap }
+
     @Composable
     private fun Dock() {
         val s = Store.layout.styleFor(Styles.DOCK)
         val now = Styles.dockStyle()
         fun set(change: (PanelStyle) -> PanelStyle) = Store.update { it.withStyle(Styles.DOCK, change) }
         Styles.Offered {
-            val all = listOf(Part.KIND, Part.FILL, Part.EDGE, Part.TEXT, Part.SHAPE)
-            when (parts(all) { if (it == Part.TEXT) "Names" else it.word }) {
+            val all = listOf(Part.KIND, Part.SIGN, Part.FILL, Part.EDGE, Part.TEXT, Part.SHAPE)
+            when (parts(all) { if (it == Part.TEXT) "Names" else if (it == Part.SIGN) "Icons" else it.word }) {
+                Part.SIGN -> {
+                    Steps("Icon size", Phone.dockIconPct, Phone.DOCK_ICONS.first, Phone.DOCK_ICONS.last, by = 5) {
+                        Phone.sizeDockIcons(it)
+                    }
+                    Words("Or pull the dock's top edge up or down.", 13, K.Soft)
+                }
                 Part.FILL -> Fill(now) { set(it) }
                 Part.EDGE -> Edge(now) { set(it) }
                 Part.TEXT -> {
@@ -347,9 +364,10 @@ object StyleCard {
                         if (it == 0) Phone.chooseDockStyle(3) else if (Phone.dockStyle == 3) Phone.chooseDockStyle(0)
                     }
             }
-            if (Styles.DOCK in Store.layout.panelStyles)
+            if (Styles.DOCK in Store.layout.panelStyles || Phone.dockIconPct != 100)
                 Row {
                     Button("As it came", icon = PhoneIcons.UNDO) {
+                        Phone.sizeDockIcons(100)
                         Store.update { it.copy(panelStyles = it.panelStyles - Styles.DOCK) }
                     }
                 }

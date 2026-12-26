@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,6 +23,10 @@ object Phone {
 
     /** Icon size, 0 to 6; 3 is normal. */
     var iconStep by mutableIntStateOf(4)
+        private set
+
+    /** The size chosen for them; [iconStep] is smaller while there are too many rows or columns for it. */
+    var iconAsked = 4
         private set
 
     /** Room between rows of icons: 0 tight, 1 normal, 2 roomy. */
@@ -280,9 +285,6 @@ object Phone {
     var widgetGap by mutableIntStateOf(1)
         private set
 
-    var dockIconSame by mutableStateOf(true)
-        private set
-
     /** Pages turn up and down instead of left and right. */
     var verticalPages by mutableStateOf(false)
         private set
@@ -400,9 +402,20 @@ object Phone {
     val dockMax: Int
         get() = dockColumns * dockRows
 
-    /** Icon sizes for the dock and All apps. */
+    /** The dock's icons, in hundredths of those on the pages. */
+    var dockIconPct by mutableIntStateOf(100)
+        private set
+
+    val DOCK_ICONS = 60..160
+
     val dockIconDp: Int
-        get() = if (dockIconSame) iconDp else (iconDp * 0.85f).toInt()
+        get() = (iconDp * dockIconPct / 100f).roundToInt()
+
+    /** The dock's icons as they are being pulled bigger or smaller; [keep] once they are let go. */
+    fun sizeDockIcons(pct: Int, keep: Boolean = true) {
+        dockIconPct = pct.coerceIn(DOCK_ICONS)
+        if (keep) save { putInt("dockIconPct", dockIconPct) }
+    }
 
     val drawerIconDp: Int
         get() = if (drawerIconStep < 0) iconDp else intArrayOf(34, 40, 46, 52, 58, 64, 70)[drawerIconStep]
@@ -492,6 +505,12 @@ object Phone {
                 p.contains("iconStep") -> p.getInt("iconStep", 2).coerceIn(0, 4) + 1
                 else -> 4
             }
+        // All of them were smaller with this off, before the dock had a size of its own: a size less is nearest to it.
+        if (!p.getBoolean("dockIconSame", true)) {
+            iconStep = (iconStep - 1).coerceAtLeast(0)
+            p.edit().remove("dockIconSame").putInt("iconSize7", iconStep).apply()
+        }
+        iconAsked = p.getInt("iconAsked", iconStep).coerceIn(iconStep, 6)
         rowGap = p.getInt("rowGap", 1).coerceIn(0, 2)
         labels = p.getBoolean("labels", true)
         background = p.getInt("background", 2).coerceIn(0, 2)
@@ -599,7 +618,7 @@ object Phone {
             dockNames = true
             p.edit().putBoolean("dockNamed", true).putBoolean("dockNames", true).apply()
         }
-        dockIconSame = p.getBoolean("dockIconSame", true)
+        dockIconPct = p.getInt("dockIconPct", 100).coerceIn(DOCK_ICONS)
         verticalPages = p.getBoolean("verticalPages", false)
         pageDots = p.getBoolean("pageDots", true)
         diallerSet = if (p.contains("dialler")) p.getBoolean("dialler", false) else null
@@ -696,6 +715,13 @@ object Phone {
     }
 
     fun chooseIconStep(n: Int) {
+        iconAsked = n.coerceIn(0, 6)
+        save { putInt("iconAsked", iconAsked) }
+        fitIconStep(iconAsked)
+    }
+
+    /** As big as there is room for: [n], for now, of the size asked for. */
+    fun fitIconStep(n: Int) {
         iconStep = n.coerceIn(0, 6)
         save { putInt("iconSize7", iconStep) }
         Apps.redrawIcons()
@@ -967,12 +993,6 @@ object Phone {
     fun chooseClockAlarm(on: Boolean) {
         clockAlarm = on
         save { putBoolean("clockAlarm", on) }
-    }
-
-    fun chooseDockIconSame(on: Boolean) {
-        dockIconSame = on
-        save { putBoolean("dockIconSame", on) }
-        Apps.redrawIcons()
     }
 
     fun chooseVerticalPages(on: Boolean) {
