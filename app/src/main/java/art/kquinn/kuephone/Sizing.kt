@@ -349,7 +349,8 @@ object Sizing {
         val l =
             tiles?.let { t -> Store.layout.copy(inside = Store.layout.inside + (s.widgetId to t)) }
                 ?: if (s.widgetId == KueCard.ID) Store.layout.rowsPulled(tall) else Store.layout
-        return l.fitPanel(s.widgetId, s.page, y, tall, col, cols, g, s.row * g.rowDp + sits, sized = true)
+        val made = l.fitPanel(s.widgetId, s.page, y, tall, col, cols, g, s.row * g.rowDp + sits, sized = true)
+        return if (s.widgetId == KueCard.ID && tall > s.heightDp) made?.rowsFilled() else made
     }
 
     /** Kept, at the nearest whole columns (and row, for where it starts). */
@@ -397,6 +398,7 @@ object Sizing {
                 )
                 .let { if (next.page == Layout.DOCK_PAGE) it.shareDock(s.widgetId).levelDock(s.widgetId) else it }
                 .let { if (s.widgetId == KueCard.ID) it.rowsPulled(next.heightDp.toFloat()) else it }
+                .let { if (s.widgetId == KueCard.ID && next.heightDp > s.heightDp) it.rowsFilled() else it }
         }
         Where.pushed(was)
         Store.layout.widgets.firstOrNull { it.widgetId == s.widgetId }?.let { begin(it, onGrid, room, sits) }
@@ -631,10 +633,12 @@ object Sizing {
                 Foot(PhoneIcons.FOLDER, "Folder") { open(Sheet.ButtonFolder(id)) }
             if (Grids.can(id)) Foot(PhoneIcons.GRID, "Grid") { Grids.open(id) }
             if (box != null) Foot(PhoneIcons.WIDGET, "Box") { Nav.resizing = box }
-            Foot(KueSettings.Icons.BIN, "Remove") {
-                Nav.resizing = null
-                Sheets.takeOff(id, KueCard.titleOf(id, context))
-            }
+            // The rows of apps hold most of what is on the home screen: they are taken off in their own sheet.
+            if (key != Panels.ROWS)
+                Foot(KueSettings.Icons.BIN, "Remove") {
+                    Nav.resizing = null
+                    Sheets.takeOff(id, KueCard.titleOf(id, context))
+                }
         }
     }
 

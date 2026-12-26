@@ -58,6 +58,9 @@ class VoiceTalk(private val phone: Doer) {
     enum class Kind {
         NAME,
         YES_NO,
+
+        /** To ring them or to send them a message. */
+        WHICH,
         WORDS,
         DONE,
     }
@@ -66,6 +69,8 @@ class VoiceTalk(private val phone: Doer) {
         data class Heard(val words: List<String>) : Reply()
 
         data class Tapped(val yes: Boolean) : Reply()
+
+        data class Way(val text: Boolean) : Reply()
 
         data object Again : Reply()
 
@@ -124,6 +129,11 @@ class VoiceTalk(private val phone: Doer) {
 
     fun no() {
         tap?.complete(Reply.Tapped(false))
+    }
+
+    /** To send them a message ([text]), or to ring them. */
+    fun way(text: Boolean) {
+        tap?.complete(Reply.Way(text))
     }
 
     /** The words of the message are to be said again. */
@@ -211,12 +221,10 @@ class VoiceTalk(private val phone: Doer) {
                 )
             when (r) {
                 is Reply.Tapped,
-                is Reply.Again -> {
-                    leave()
-                    return
-                }
+                is Reply.Way,
+                is Reply.Again,
                 is Reply.Picked -> {
-                    call(r.who, null)
+                    leave()
                     return
                 }
                 is Reply.Heard -> {
@@ -311,8 +319,18 @@ class VoiceTalk(private val phone: Doer) {
                     (listOf(ask.name) +
                             heard.drop(1).mapNotNull { (VoiceWords.parse(it) as? VoiceWords.Ask.Call)?.name })
                         .filter { it.isNotEmpty() }
-                val w = choose(names, "Who would you like to call?") { "Call $it?" } ?: return
-                call(w, ask.by)
+                if (ask.clear) {
+                    val w = choose(names, "Who would you like to call?") { "Call $it?" } ?: return
+                    call(w, ask.by)
+                    return
+                }
+                // A name and nothing else: which of the two is asked along with whether it is them.
+                val w =
+                    choose(names, "Who would you like to call or message?", either = true) { "Call or message $it?" }
+                        ?: return
+                val to = way
+                if (to is VoiceWords.Ask.Text) message(w, to.body, to.by ?: ask.by)
+                else call(w, (to as? VoiceWords.Ask.Call)?.by ?: ask.by)
             }
             is VoiceWords.Ask.Text -> {
                 val names =
@@ -321,14 +339,16 @@ class VoiceTalk(private val phone: Doer) {
                         .distinct()
                 val w =
                     choose(names, "Who would you like to message?") { "Would you like to message $it?" } ?: return
-                who = w
-                val words = write(ask.body, w.name) ?: return
-                send(w, words, ask.by)
+                message(w, ask.body, ask.by)
             }
         }
     }
 
-    private suspend fun send(w: VoiceWords.Who, words: String, by: String?) {
+    /** A message to [w], who is agreed: its words, if they aren't known yet, then a yes, and it goes. */
+    private suspend fun message(w: VoiceWords.Who, body: String?, by: String?) {
+        who = w
+        others = emptyList()
+        val words = write(body, w.name) ?: return
         went = give(w, words, by)
         over = true
     }
@@ -392,8 +412,28 @@ class VoiceTalk(private val phone: Doer) {
             }
             .filter { it.isNotEmpty() }
 
-    /** Who is meant, agreed with a yes; null when it was given up (and that has been said). */
-    private suspend fun choose(first: List<String>, again: String, asks: (String) -> String): VoiceWords.Who? {
+    /** Whether the one [choose] settled on is to be rung or sent a message, where that was asked too. */
+    private var way: VoiceWords.Ask? = null
+
+    /**
+     * Who is meant, agreed with a yes; null when it was given up (and that has been said). [either]: with "call" or
+     * "message" in place of the yes, kept in [way].
+     */
+    private suspend fun choose(
+        first: List<String>,
+        again: String,
+        either: Boolean = false,
+        asks: (String) -> String,
+    ): VoiceWords.Who? {
+        way = null
+        /** Still to be asked, along with who. */
+        fun both() = either && way == null
+        fun question(name: String) =
+            when (way) {
+                null -> asks(name)
+                is VoiceWords.Ask.Text -> "Would you like to message $name?"
+                else -> "Call $name?"
+            }
         val people = phone.people()
         if (people.isEmpty()) {
             end("I can't see your contacts yet.")
@@ -408,13 +448,11 @@ class VoiceTalk(private val phone: Doer) {
                 yesWord = "Yes"
                 when (val r = ask(if (turn == 0) again else "Say the name again.", Kind.NAME)) {
                     is Reply.Tapped,
-                    is Reply.Again -> {
+                    is Reply.Way,
+                    is Reply.Again,
+                    is Reply.Picked -> {
                         leave()
                         return null
-                    }
-                    is Reply.Picked -> {
-                        missed?.let { phone.learn(it, r.who) }
-                        return r.who
                     }
                     is Reply.Heard -> {
                         val h = r.words.firstOrNull().orEmpty()
@@ -439,19 +477,28 @@ class VoiceTalk(private val phone: Doer) {
             }
             missed = VoiceWords.plain(names.first())
             names = emptyList()
-            for ((i, w) in found.withIndex()) {
+            for ((i, one) in found.withIndex()) {
+                var w = one
                 who = w
                 others = found.filter { it.id != w.id }
                 yesWord = "Yes"
-                var q = asks(w.name)
+                var q = question(w.name)
                 var turns = 0
                 while (true) {
-                    val r = ask(q, Kind.YES_NO)
+                    val r = ask(q, if (both()) Kind.WHICH else Kind.YES_NO)
                     if (r is Reply.Picked) {
                         phone.learn(missed, r.who)
                         who = r.who
                         others = emptyList()
-                        return r.who
+                        if (!both()) return r.who
+                        w = r.who
+                        q = question(w.name)
+                        continue
+                    }
+                    if (r is Reply.Way) {
+                        way = if (r.text) VoiceWords.Ask.Text("") else VoiceWords.Ask.Call("")
+                        others = emptyList()
+                        return w
                     }
                     if (r is Reply.Tapped && r.yes) {
                         others = emptyList()
@@ -459,8 +506,21 @@ class VoiceTalk(private val phone: Doer) {
                     }
                     if (r !is Reply.Heard) break
                     val words = r.words
+                    val to = if (both()) words.firstNotNullOfOrNull { VoiceWords.which(it) } else null
+                    if (to != null) {
+                        val said = (to as? VoiceWords.Ask.Text)?.name ?: (to as? VoiceWords.Ask.Call)?.name.orEmpty()
+                        val them = if (said.isEmpty()) emptyList() else VoiceWords.match(people, listOf(said))
+                        way = to
+                        // Someone else by name: they are asked about instead.
+                        if (them.isNotEmpty() && them.none { it.id == w.id }) {
+                            names = listOf(said)
+                            break
+                        }
+                        others = emptyList()
+                        return w
+                    }
                     val yes = words.firstNotNullOfOrNull { VoiceWords.yes(it) }
-                    if (yes == true) {
+                    if (yes == true && !both()) {
                         others = emptyList()
                         return w
                     }
@@ -480,20 +540,20 @@ class VoiceTalk(private val phone: Doer) {
                     if (words.isNotEmpty()) {
                         val rest = names(words)
                         val said = VoiceWords.match(people, rest)
-                        if (said.firstOrNull()?.id == w.id) {
+                        if (said.firstOrNull()?.id == w.id && !both()) {
                             others = emptyList()
                             return w
                         }
-                        if (said.isNotEmpty()) {
+                        if (said.isNotEmpty() && said.first().id != w.id) {
                             names = rest
                             break
                         }
                     }
                     if (++turns >= 2) {
-                        done("I didn't hear yes or no, so I've stopped.")
+                        done("I didn't hear " + (if (both()) "call or message" else "yes or no") + ", so I've stopped.")
                         return null
                     }
-                    q = asks(w.name) + " Say yes or no."
+                    q = if (both()) "Say call, or say message." else question(w.name) + SAY
                 }
                 if (names.isNotEmpty()) break
                 // No to everyone it could have been.
@@ -560,6 +620,7 @@ class VoiceTalk(private val phone: Doer) {
                                 return it
                             }
                     }
+                    is Reply.Way,
                     is Reply.Picked -> return false
                 }
             }

@@ -1375,6 +1375,8 @@ object Store {
         if (was.losesDashboard(next)) {
             withDashboard = was
             e?.putString(lost(), was.toJson())
+            // By what, for the report: nothing but a tap on it should.
+            Report.note("the rows of apps went from the home screen: " + Report.by())
         } else if (next.hasCard() && withDashboard != null) {
             withDashboard = null
             e?.remove(lost())

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.Image
@@ -21,8 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -270,6 +272,25 @@ object PanelsSheet {
                 KueSettings.Toggle("Folders above, apps below", "", Phone.cardFoldersAbove, look) {
                     Phone.chooseCardFoldersAbove(it)
                 }
+            if (!Phone.layoutLocked) TakeOff()
+        }
+    }
+
+    /** The rows taken off the home screen: said first what becomes of what is in them, and then asked for again. */
+    @Composable
+    private fun TakeOff() {
+        val context = LocalContext.current
+        var sure by remember { mutableStateOf(false) }
+        val n = Store.layout.cardItems.size
+        if (!sure) {
+            KueSettings.Do("Take the rows off", K.look, KueSettings.Icons.BIN, bad = true) { sure = true }
+            return
+        }
+        KueSettings.Note("The $n apps and folders in them go loose on your pages.", K.look)
+        KueSettings.Do("Keep the rows", K.look, KueSettings.Icons.TICK) { sure = false }
+        KueSettings.Do("Take them off", K.look, KueSettings.Icons.BIN, bad = true) {
+            Dashboard.meant(context)
+            Sheets.takeOff(KueCard.ID, Panels.name(Panels.ROWS))
         }
     }
 

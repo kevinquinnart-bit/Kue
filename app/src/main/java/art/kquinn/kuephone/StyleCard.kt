@@ -300,10 +300,15 @@ object StyleCard {
         val rows = Store.layout.panelWidgets[id] == Panels.ROWS
         // As they show: pulled in, they are smaller than was asked for.
         val now = if (rows) RowsView.sizeNow else s.size
-        Steps("Icon size", now, LEAST_SIZE, 130, by = 5) { n -> Store.update { it.withIcons(id, n, Store.grid) } }
+        val wide = Store.layout.roomOf(id, Store.wide).w
         val across =
             if (s.across > 0) s.across
-            else if (rows) RowsView.across else AppsBox.usual(Store.layout.roomOf(id, Store.wide).w, iconAt(now))
+            else if (rows) RowsView.across else AppsBox.usual(wide, iconAt(minOf(now, 100)))
+        Steps("Icon size", now, LEAST_SIZE, if (rows) RowsView.sizeMost else widest(wide, across), by = 5) { n ->
+            val was = Store.layout
+            Store.update { it.withIcons(id, n, Store.grid) }
+            if (n > now && Store.layout == was) Ui.say("This page is full. Pull another box in to make room.")
+        }
         Steps("Across", across, 2, 9, by = 1, unit = "") { n ->
             Store.update { l -> l.withStyle(id) { it.copy(across = n) } }
         }

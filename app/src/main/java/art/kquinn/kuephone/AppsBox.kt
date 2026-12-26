@@ -129,8 +129,8 @@ object AppsBox {
             val size = (style.size downTo LEAST_SIZE).firstOrNull { fits(it) } ?: LEAST_SIZE
             val by = style.nameBy(size)
             // As many across as fit, or as were asked for; the rest of a row swipes along.
-            val most = usual(maxWidth.value, iconAt(size))
-            val (across, icon) = style.acrossIn(maxWidth.value, iconAt(size), most)
+            val most = usual(maxWidth.value, iconAt(minOf(size, 100)))
+            val (across, icon) = style.acrossIn(maxWidth.value, iconAt(size), most, iconAt(100))
             val cellW = maxWidth / across
             // Two lines for the names when one is too long for one, where the box is tall enough.
             val two =

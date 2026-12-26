@@ -194,7 +194,7 @@ class VoiceTest {
 
     @Test
     fun ringsWhoIsAskedFor() {
-        val f = Fake("Sinead", "yes")
+        val f = Fake("call Sinead", "yes")
         val t = f.talk()
         assertEquals(
             listOf("Who would you like to call or message?", "Call Sinead Byrne?", "Calling Sinead Byrne."),
@@ -204,20 +204,66 @@ class VoiceTest {
         assertTrue(t.went)
         // The wrong Mary, then the right one; and no by name.
         assertEquals(listOf("call Mary Jones"), Fake("call Mary", "no", "yes").also { it.talk() }.did)
-        assertEquals(listOf("call Martin Byrne"), Fake("Mary", "no, Martin", "yes").also { it.talk() }.did)
+        assertEquals(listOf("call Martin Byrne"), Fake("call Mary", "no, Martin", "yes").also { it.talk() }.did)
         assertEquals(listOf("call Alan by com.whatsapp"), Fake("ring Alan on WhatsApp", "yes").also { it.talk() }.did)
         assertEquals(listOf("dial 02079460000"), Fake("call 020 7946 0000", "yes").also { it.talk() }.did)
         assertEquals(listOf("sos services"), Fake("call 999").also { it.talk() }.did)
         assertEquals(listOf("sos"), Fake("help").also { it.talk() }.did)
         // "Call Mary" while the person is asked about is not a yes.
-        assertEquals(listOf("call Mary Smith"), Fake("Martin", "call Mary", "yes").also { it.talk() }.did)
-        assertEquals(listOf("call Martin Byrne"), Fake("Martin", "yes Martin").also { it.talk() }.did)
+        assertEquals(listOf("call Mary Smith"), Fake("call Martin", "call Mary", "yes").also { it.talk() }.did)
+        assertEquals(listOf("call Martin Byrne"), Fake("call Martin", "yes Martin").also { it.talk() }.did)
         assertEquals(
             Ask.Text("mary", null, "I am on the phone"),
             VoiceWords.parse("text Mary saying I am on the phone"),
         )
         // The second way it was heard is the one that is a name.
-        assertEquals(listOf("call Sinead Byrne"), Fake("shade|Sinead", "yes").also { it.talk() }.did)
+        assertEquals(listOf("call Sinead Byrne"), Fake("shade|Sinead", "call").also { it.talk() }.did)
+    }
+
+    /** A name and nothing else: whether to call or to message is asked, never taken for granted. */
+    @Test
+    fun aNameAloneIsAskedWhich() {
+        val f = Fake("Martin", "message", "I am home now", "yes")
+        assertTrue(f.talk().went)
+        assertEquals(
+            listOf(
+                "Who would you like to call or message?",
+                "Call or message Martin Byrne?",
+                "Say your message to Martin.",
+                "Your message is: I am home now. Would you like to send this message to Martin Byrne?",
+                "Sent.",
+            ),
+            f.said,
+        )
+        assertEquals(listOf("text Martin Byrne: I am home now"), f.did)
+        for (s in listOf("call", "Call him", "ring", "phone call", "yes, call", "Call Martin", "a call please")) assertEquals(
+            s,
+            listOf("call Martin Byrne"),
+            Fake("Martin", s).also { it.talk() }.did,
+        )
+        for (s in listOf("message", "Message him", "messages", "text", "send a message", "a text", "Yes, message Martin"))
+            assertEquals(
+                s,
+                listOf("text Martin Byrne: Hello"),
+                Fake("Martin", s, "hello", "yes").also { it.talk() }.did,
+            )
+        assertEquals(
+            listOf("text Martin Byrne: Hello by com.whatsapp"),
+            Fake("Martin", "WhatsApp", "hello", "yes").also { it.talk() }.did,
+        )
+        // Only a yes says neither: asked once more.
+        val y = Fake("Martin", "yes", "message", "hello", "yes").also { it.talk() }
+        assertEquals("Say call, or say message.", y.said[2])
+        assertEquals(listOf("text Martin Byrne: Hello"), y.did)
+        assertNull(VoiceWords.which("call or message"))
+        assertNull(VoiceWords.which("Martin"))
+        // The other Mary, and someone else altogether.
+        assertEquals(listOf("call Mary Jones"), Fake("Mary", "no", "call").also { it.talk() }.did)
+        assertEquals(
+            listOf("text Mary Smith: Hello"),
+            Fake("Martin", "message Mary", "yes", "hello", "yes").also { it.talk() }.did,
+        )
+        assertEquals(listOf("call Alan"), Fake("Martin", "no, Alan", "call").also { it.talk() }.did)
     }
 
     @Test
@@ -227,6 +273,7 @@ class VoiceTest {
                 Fake("Martin", "no", "stop"),
                 Fake("Martin", "", ""),
                 Fake("Martin", "what", "eh"),
+                Fake("Martin", "yes", "yes"),
                 Fake("", "", ""),
                 Fake("stop"),
                 Fake("Beatrice", "", "", ""),
@@ -247,8 +294,10 @@ class VoiceTest {
             listOf(
                 Fake("stop") to "Who would you like to call or message?",
                 Fake("no") to "Who would you like to call or message?",
-                Fake("Martin", "no") to "Call Martin Byrne?",
-                Fake("Martin", "stop") to "Call Martin Byrne?",
+                Fake("call Martin", "no") to "Call Martin Byrne?",
+                Fake("call Martin", "stop") to "Call Martin Byrne?",
+                Fake("Martin", "no") to "Call or message Martin Byrne?",
+                Fake("Martin", "stop") to "Call or message Martin Byrne?",
                 Fake("message Martin", "no") to "Would you like to message Martin Byrne?",
                 Fake("message Martin", "yes", "stop") to "Say your message to Martin.",
                 Fake("message Martin", "yes", "I am home", "no") to
@@ -262,7 +311,7 @@ class VoiceTest {
         // Nothing heard at all: that is said, and then it goes.
         val t = Fake("", "", "").talk()
         assertTrue(t.went && !t.cleared)
-        assertTrue(Fake("Martin", "yes").talk().let { it.went && !it.cleared })
+        assertTrue(Fake("Martin", "call").talk().let { it.went && !it.cleared })
     }
 
     @Test

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.os.SystemClock
@@ -65,6 +65,10 @@ import kotlinx.coroutines.delay
 object RowsView {
     /** The size its icons show at now, in hundredths of as they come, and how many places a row has. */
     var sizeNow by mutableIntStateOf(100)
+        private set
+
+    /** And how big they could be, that many side by side. */
+    var sizeMost by mutableIntStateOf(MOST_SIZE)
         private set
 
     var across by mutableIntStateOf(CardRows.ACROSS)
@@ -281,19 +285,25 @@ object RowsView {
             // Five places to a row, in line with the dock's under them, or as many as were asked for; fewer in a
             // narrower box, and the rest swipe along.
             val gap = Phone.widgetGapDp.toFloat()
-            val (per, icon) = style.acrossIn(maxWidth.value, iconAt(fit), CardRows.ACROSS)
+            val (per, icon) = style.acrossIn(maxWidth.value, iconAt(fit), CardRows.ACROSS, iconAt(100))
+            val most = widest(maxWidth.value, per)
             SideEffect {
-                sizeNow = fit
+                sizeNow = minOf(fit, most)
+                sizeMost = most
                 across = per
             }
-            val inset = (Home.iconsIn(maxWidth.value + gap, per, icon) - gap / 2f).dp
+            val inset = sideOf(Home.iconsIn(maxWidth.value + gap, per, icon) - gap / 2f, fit).dp
             val cellW = (maxWidth - inset * 2) / per
             val named = Phone.labels && style.word
             val by = style.nameBy(fit)
             Column(
                 // At most two rows, so no scrolling up and down; each row swipes sideways.
                 Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceEvenly,
+                verticalArrangement =
+                    rowsOverlap(style, fit, tall).let {
+                        if (it > 0f) Arrangement.spacedBy((-it).dp, Alignment.CenterVertically)
+                        else Arrangement.SpaceEvenly
+                    },
             ) {
                 // Shown once there is something to put in it.
                 val mostUsed = Phone.mostUsedFolder && Phone.mostUsed(1).isNotEmpty()
@@ -530,7 +540,7 @@ object RowsView {
         val style = Store.layout.styleFor(KueCard.ID)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val fit = sizeIn(style, maxHeight.value)
-            val (n, icon) = style.acrossIn(maxWidth.value, iconAt(fit), CardRows.ACROSS)
+            val (n, icon) = style.acrossIn(maxWidth.value, iconAt(fit), CardRows.ACROSS, iconAt(100))
             Column(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalArrangement = Arrangement.SpaceEvenly) {
                 shownRows.forEachIndexed { r, ids ->
                     Row(Modifier.fillMaxWidth()) {

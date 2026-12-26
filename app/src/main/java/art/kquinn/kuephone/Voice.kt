@@ -936,6 +936,7 @@ object Voice {
                     verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
                 ) {
                     val who = t.who
+                    val choosing = t.kind == VoiceTalk.Kind.YES_NO || t.kind == VoiceTalk.Kind.WHICH
                     if (who != null) Face(who)
                     val letter = t.letter
                     if (letter != null) {
@@ -964,7 +965,7 @@ object Voice {
                     if (!t.over && heardSoFar.isNotEmpty() && t.kind != VoiceTalk.Kind.DONE)
                         Words("“$heardSoFar”", 20, K.Soft, centre = true)
                     // Others it could have meant, to tap.
-                    if (t.kind == VoiceTalk.Kind.YES_NO && t.others.isNotEmpty())
+                    if (choosing && t.others.isNotEmpty())
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             for (o in t.others) Box(
                                 Modifier.clip(RoundedCornerShape(16.dp))
@@ -990,7 +991,7 @@ object Voice {
                     } else {
                         Round(
                             KueSettings.Icons.CROSS,
-                            if (t.kind == VoiceTalk.Kind.YES_NO) "No" else "Stop",
+                            if (t.kind == VoiceTalk.Kind.YES_NO || t.kind == VoiceTalk.Kind.WHICH) "No" else "Stop",
                             K.CallRed,
                             Color.White,
                         ) {
@@ -998,6 +999,10 @@ object Voice {
                         }
                         if (t.kind == VoiceTalk.Kind.YES_NO && t.retry)
                             Round(KueSettings.Icons.EDIT, "Change", K.Raised, K.Accent) { t.again() }
+                        if (t.kind == VoiceTalk.Kind.WHICH) {
+                            Round(PhoneIcons.MESSAGE, "Message", K.KueBlue, Color.White) { t.way(text = true) }
+                            Round(PhoneIcons.CALL, "Call", K.CallGreen, Color.White) { t.way(text = false) }
+                        }
                         if (t.kind == VoiceTalk.Kind.YES_NO)
                             Round(KueSettings.Icons.TICK, t.yesWord, K.CallGreen, Color.White) { t.yes() }
                     }

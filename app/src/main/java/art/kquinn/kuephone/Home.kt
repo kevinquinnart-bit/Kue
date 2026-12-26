@@ -1029,7 +1029,7 @@ object Home {
         val iconDp =
             minOf(
                 Phone.dockIconDp,
-                ((LocalConfiguration.current.screenWidthDp - Phone.sideDp * 2) / across - 8f).toInt(),
+                ((LocalConfiguration.current.screenWidthDp - Phone.sideDp * 2) / across - 4f).toInt(),
             )
         val hidesRow = hidesRowOf()
         // While something is dragged to the dock, both rows show so an app can be dropped into either.

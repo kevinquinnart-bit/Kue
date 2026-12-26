@@ -32,6 +32,16 @@ object Report {
             runCatching { file?.writeText(lines.joinToString("\n")) }
         }
 
+    /** What in KuePhone is asking, the nearest first, for a note about something that should not come of itself. */
+    fun by(): String =
+        Throwable()
+            .stackTrace
+            .filter { it.className.startsWith("art.kquinn.kuephone.") && it.className.substringAfterLast('.') !in OWN }
+            .take(4)
+            .joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber }
+
+    private val OWN = setOf("Report", "Store")
+
     /** Each home page as last drawn: what it holds, whether it starts at a page mark, its widgets and its room. */
     private fun pageMap(): String {
         val l = Store.layout

@@ -910,7 +910,7 @@ object Sheets {
             // The dock can be full of these, with no empty place to hold.
             if (docked)
                 KueSettings.Go("Add more to the dock", "", look, KueSettings.Icons.PLUS) { Nav.sheet = Sheet.DockMenu }
-            if (!locked || docked)
+            if ((!locked || docked) && kind != Panels.ROWS)
                 KueSettings.Do(
                     if (docked) "Remove from the dock" else "Remove",
                     look,

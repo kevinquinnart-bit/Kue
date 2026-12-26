@@ -123,7 +123,29 @@ object VoiceWords {
     fun again(heard: String): Boolean =
         plain(heard).split(' ').any { it in setOf("change", "again", "wrong", "different", "edit", "redo", "repeat") }
 
-    /** What was asked for; a name by itself is someone to ring (not [Ask.Call.clear]). */
+    /**
+     * Whether someone asked about already is to be rung or sent a message, by how that was [heard], with a name when one
+     * was said as well; null when it was neither, or both.
+     */
+    fun which(heard: String): Ask? {
+        val s = heard.trim().replace(LEAN, "")
+        if (s.isEmpty()) return null
+        val by = if (Regex("whats ?app").containsMatchIn(plain(s))) WHATSAPP else null
+        fun name(n: String) = n.split(' ').filter { it !in THEM }.joinToString(" ")
+        return when (val a = parse(s)) {
+            is Ask.Read -> Ask.Text("", by)
+            is Ask.Text -> a.takeIf { !BOTH.containsMatchIn(it.name) }?.copy(name = name(a.name), by = a.by ?: by)
+            is Ask.Call ->
+                a.takeIf { it.clear && !BOTH.containsMatchIn(it.name) }?.copy(name = name(a.name), by = a.by ?: by)
+            else -> null
+        }
+    }
+
+    private val LEAN = Regex("^(?:(?:yes|yeah|yep|ok|okay|just|a|an|the|by|oh|um|er)\\b[ ,.]*)+", RegexOption.IGNORE_CASE)
+    private val BOTH = Regex("^or (?:call|ring|phone|message|text)")
+    private val THEM = setOf("him", "her", "them", "it", "to", "one", "")
+
+    /** What was asked for; a name by itself is someone to ring or to send a message (not [Ask.Call.clear]). */
     fun parse(heard: String): Ask {
         var s =
             plain(heard)

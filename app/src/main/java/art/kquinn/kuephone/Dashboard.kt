@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -23,6 +23,9 @@ object Dashboard {
 
     /** How many times it is asked, when the question is put away with no answer. */
     private const val ASKS = 3
+
+    /** How often it has been asked about rows that went and were kept. */
+    private const val WENT = "rowsAsked"
 
     /** The home screen a daily backup has, and the day that is from in words. */
     private var backup by mutableStateOf<Pair<Layout, String>?>(null)
@@ -54,7 +57,21 @@ object Dashboard {
      */
     suspend fun look(context: Context) {
         val l = Store.layout
-        if (SimpleLayout.on || l.hasCard() && !bare(l) || Store.withDashboard != null) return
+        if (SimpleLayout.on) return
+        if (l.hasCard() && !bare(l)) {
+            asked(context).let { if (it.contains(WENT)) it.edit().remove(WENT).apply() }
+            return
+        }
+        if (Store.withDashboard != null) {
+            // They went a moment or a day ago, and not from their own sheet: asked, in case that was not meant.
+            if (Nav.sheet != null || Nav.drawer || Nav.settings || Setup.showing) return
+            val p = asked(context)
+            val n = p.getInt(WENT, 0)
+            if (n >= ASKS) return
+            p.edit().putInt(WENT, n + 1).apply()
+            Nav.sheet = Sheet.DashboardBack
+            return
+        }
         if (!looked) {
             looked = true
             backup =
@@ -77,7 +94,11 @@ object Dashboard {
 
     private fun asked(context: Context) = context.getSharedPreferences("kuecard", Context.MODE_PRIVATE)
 
-    private fun answered(context: Context) = asked(context).edit().putInt("dashboardAsked", ASKS).apply()
+    private fun answered(context: Context) =
+        asked(context).edit().putInt("dashboardAsked", ASKS).putInt(WENT, ASKS).apply()
+
+    /** They are taken off on purpose: not asked about. */
+    fun meant(context: Context) = answered(context)
 
     /** KuePhone starts afresh: nothing from before is offered. */
     fun forget(context: Context) {
