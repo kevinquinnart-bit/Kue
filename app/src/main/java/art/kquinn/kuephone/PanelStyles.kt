@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.BroadcastReceiver
@@ -18,6 +18,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +46,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,6 +81,7 @@ import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import art.kquinn.kuephone.KueSettings.surface
+import kotlin.math.abs
 import kotlin.math.cos
 
 object Styles {
@@ -722,15 +727,40 @@ object Styles {
 
     /** What the choices for something on the page are on, over its foot or its top. */
     @Composable
-    internal fun Offered(content: @Composable ColumnScope.() -> Unit) =
+    internal fun Offered(title: String, content: @Composable ColumnScope.() -> Unit) {
+        // Pulled up or down it goes with the finger, and away when that is far or fast enough.
+        var pulled by remember { mutableFloatStateOf(0f) }
+        val far = with(LocalDensity.current) { 56.dp.toPx() }
         Column(
             Modifier.fillMaxWidth()
-                .surface(K.look, RoundedCornerShape(24.dp), K.Sheet)
+                .graphicsLayer {
+                    translationY = pulled
+                    alpha = (1f - abs(pulled) / (far * 4f)).coerceIn(0.4f, 1f)
+                }
+                .draggable(
+                    rememberDraggableState { pulled += it },
+                    Orientation.Vertical,
+                    onDragStopped = { v -> if (abs(pulled) > far || abs(v) > far * 12f) close() else pulled = 0f },
+                )
+                .popped()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
+        ) {
+            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Words(title, 15, bold = true, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                KueSettings.CloseButton(K.look) { close() }
+            }
+            content()
+        }
+    }
+
+    /** The choices for something put away, and what they were for let go. */
+    fun close() {
+        if (Grids.on) Grids.done()
+        open = null
+        Nav.resizing = null
+    }
 
     /**
      * Choices side by side, each a [picture] of itself, [tall] dp high, over its name; the chosen one ringed. [on]:

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 // The update offer drawn as KueSounds draws it, the same in every Kue phone app.
@@ -36,7 +36,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import art.kquinn.kuephone.KueSettings.surface
 import kotlinx.coroutines.launch
 
 /**
@@ -52,7 +51,7 @@ internal fun UpdateOffer(modifier: Modifier = Modifier) {
     var updating by remember { mutableStateOf("") }
     var reopenNote by remember { mutableStateOf("") }
     Row(
-        modifier.fillMaxWidth().surface(K.look, fill = K.Sheet).padding(12.dp),
+        modifier.fillMaxWidth().popped(RoundedCornerShape(16.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val quietNow = Updates.quiet(context)

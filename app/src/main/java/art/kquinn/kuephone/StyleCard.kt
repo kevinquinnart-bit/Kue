@@ -131,7 +131,9 @@ object StyleCard {
                     else -> true
                 }
             }
-        Styles.Offered {
+        val context = LocalContext.current
+        val name = if (row) "Search bar" else remember(id, key) { KueCard.titleOf(id, context) }
+        Styles.Offered(name) {
             Functions.behind(key)?.let { b ->
                 KueSettings.Go(b.name, b.now, K.look) {
                     Styles.open = null
@@ -346,7 +348,7 @@ object StyleCard {
         val s = Store.layout.styleFor(Styles.DOCK)
         val now = Styles.dockStyle()
         fun set(change: (PanelStyle) -> PanelStyle) = Store.update { it.withStyle(Styles.DOCK, change) }
-        Styles.Offered {
+        Styles.Offered("Dock") {
             val all = listOf(Part.KIND, Part.SIGN, Part.FILL, Part.EDGE, Part.TEXT, Part.SHAPE)
             when (parts(all) { if (it == Part.TEXT) "Names" else if (it == Part.SIGN) "Icons" else it.word }) {
                 Part.SIGN -> {
@@ -383,7 +385,7 @@ object StyleCard {
     @Composable
     private fun Page() {
         val s = Store.layout.styleFor(Styles.PAGE)
-        Styles.Offered {
+        Styles.Offered("Pages") {
             val all = listOf(Part.TEXT, Part.SIGN, Part.FILL, Part.SHAPE)
             when (
                 parts(all) {

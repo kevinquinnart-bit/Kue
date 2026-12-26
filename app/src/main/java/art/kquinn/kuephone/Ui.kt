@@ -1,7 +1,8 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -31,7 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
@@ -63,9 +66,16 @@ object K {
     val Raised: Color
         get() = if (Phone.light) Color(0xFFE2E8F2) else Color(0xFF263A63)
 
-    /** What pops up over the page: a shade nearer than its boxes. */
+    /** What pops up over the page: a shade nearer than its boxes, with a line round it that stands off them all. */
     val Sheet: Color
-        get() = if (Phone.light) Color(0xFFFFFFFF) else Color(0xFF1A2745)
+        get() = if (Phone.light) Color(0xFFFFFFFF) else Color(0xFF21315A)
+
+    /** A place let into it: darker than what pops up on the dark theme, greyer on the light one. */
+    val Inset: Color
+        get() = if (Phone.light) Raised.copy(alpha = 0.5f) else Page.copy(alpha = 0.5f)
+
+    val Rim: Color
+        get() = if (Phone.light) Color(0xFF7C8AA3) else Color(0xFF8DA4D4)
 
     /** The thin edge on fields, drop-downs and second-choice buttons, the same in every Kue app. */
     val Edge: Color
@@ -123,6 +133,10 @@ object K {
                 font = Poppins,
             )
 }
+
+/** Whatever pops up over the page: its shade, its line and a shadow, so it never runs into the boxes under it. */
+internal fun Modifier.popped(shape: Shape = RoundedCornerShape(24.dp)): Modifier =
+    shadow(16.dp, shape).surface(K.look, shape, K.Sheet).border(1.5.dp, K.Rim, shape)
 
 /** KuePhone's own drawn icons, in the Kue style (24 by 24, drawn as lines). */
 object PhoneIcons {

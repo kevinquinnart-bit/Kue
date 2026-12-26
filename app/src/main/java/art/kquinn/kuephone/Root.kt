@@ -1045,7 +1045,7 @@ object Drags {
             if (inCard && Phone.cardOrder != CardRows.OWN) {
                 Store.update { it.keepRows(shown) }
                 Phone.chooseCardOrder(CardRows.OWN)
-                Ui.say("The rows now keep your own order. Hold them and tap Rows to sort them again.")
+                Ui.say("The rows now keep your own order. Hold one and pick a Row order to sort them again.")
             }
             if (made != null) {
                 // With one long row showing, each keeps the row it will be back in when there are two.
@@ -1463,7 +1463,7 @@ object Ui {
                     ) {
                         Box(
                             Modifier.fillMaxWidth()
-                                .surface(K.look, fill = K.Sheet)
+                                .popped(RoundedCornerShape(16.dp))
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
                             Words(last[0], 15)

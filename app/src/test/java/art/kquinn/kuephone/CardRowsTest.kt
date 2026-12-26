@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 import org.junit.Assert.assertEquals
@@ -31,6 +31,25 @@ class CardRowsTest {
             listOf((20 downTo 1).map { "f$it" }),
             ids(CardRows.arrange(items, CardRows.MOST_USED, false, 1, 1, -1, facts)),
         )
+    }
+
+    /** The folders opened most are all in view first, and apps come after every folder, however much they are used. */
+    @Test
+    fun theMostUsedFoldersFirst() {
+        val apps = (21..24).map { AppItem("$it") }
+        val items = apps + folders(7)
+        val facts =
+            CardRows.Facts(uses = { if (it is AppItem) it.key.toInt() else it.id.drop(1).toInt() })
+        val all = (7 downTo 1).map { "f$it" } + (24 downTo 21).map { "app:$it" }
+        assertEquals(listOf(all), ids(CardRows.arrange(items, CardRows.FOLDERS, false, 1, 0, -1, facts)))
+        // After the Most used folder: four, then five under them, whatever was asked for in the other orders.
+        for (above in listOf(true, false)) {
+            val rows = ids(CardRows.arrange(items, CardRows.FOLDERS, above, 2, 1, -1, facts))
+            assertEquals(listOf("f7", "f6", "f5", "f4"), rows[0].take(4))
+            assertEquals(listOf("f3", "f2", "f1", "app:24", "app:23"), rows[1].take(5))
+            assertEquals(items.size, rows.flatten().size)
+        }
+        assertEquals(CardRows.NAMES.indices.toSet(), CardRows.CHOICES.toSet())
     }
 
     @Test

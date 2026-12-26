@@ -210,7 +210,7 @@ object PanelsSheet {
                 Modifier.fillMaxWidth()
                     .height(72.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(K.Raised.copy(alpha = 0.5f))
+                    .background(K.Inset)
                     .then(if (on) Modifier.border(2.dp, K.Accent, RoundedCornerShape(16.dp)) else Modifier)
                     // Only a picture: what is in it isn't there to be pressed.
                     .clearAndSetSemantics {},
@@ -373,7 +373,7 @@ object PanelsSheet {
                                 Box(
                                     Modifier.matchParentSize()
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(K.Raised.copy(alpha = 0.5f)),
+                                        .background(K.Inset),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     KueSettings.Icon(other.first, 26.dp, K.Accent)
@@ -431,15 +431,24 @@ object PanelsSheet {
             StyleCard.Icons(KueCard.ID, style)
             Words("Names, as the icons get smaller", 13, K.Soft)
             StyleCard.Names(KueCard.ID, style)
-            KueSettings.Choices("Their order", CardRows.NAMES, Phone.cardOrder, look) { Phone.chooseCardOrder(it) }
-            KueSettings.Toggle("Most used folder first", "", Phone.mostUsedFolder, look) {
+            Order()
+            KueSettings.Toggle("Folder of my most used apps", "", Phone.mostUsedFolder, look) {
                 Phone.chooseMostUsedFolder(it)
             }
-            if (Phone.cardAppRows > 1 && Phone.cardOrder != CardRows.OWN)
+            if (Phone.cardAppRows > 1 && Phone.cardOrder !in listOf(CardRows.OWN, CardRows.FOLDERS))
                 KueSettings.Toggle("Folders above, apps below", "", Phone.cardFoldersAbove, look) {
                     Phone.chooseCardFoldersAbove(it)
                 }
             if (!Phone.layoutLocked) TakeOff()
+        }
+    }
+
+    /** The order the rows of apps are in. */
+    @Composable
+    fun Order(icon: String? = null) {
+        val all = CardRows.CHOICES
+        KueSettings.Choices("Row order", all.map { CardRows.NAMES[it] }, all.indexOf(Phone.cardOrder), K.look, icon) {
+            Phone.chooseCardOrder(all[it])
         }
     }
 

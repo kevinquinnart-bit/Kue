@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -1105,7 +1105,7 @@ object KueSettings {
                     onDismissRequest = { open = false },
                     shape = RoundedCornerShape(12.dp),
                     containerColor = look.raised,
-                    border = BorderStroke(1.dp, edgeColour(look)),
+                    border = BorderStroke(1.5.dp, look.soft().copy(alpha = 0.7f)),
                 ) {
                     options.forEachIndexed { i, o ->
                         Row(

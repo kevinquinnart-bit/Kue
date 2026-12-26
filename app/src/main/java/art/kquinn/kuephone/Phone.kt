@@ -607,7 +607,7 @@ object Phone {
         cardBattery = p.getBoolean("cardBattery", false)
         cardCountdown = p.getBoolean("cardCountdown", true)
         cardHourDetail = p.getBoolean("cardHourDetail", false)
-        cardOrder = p.getInt("cardOrder", CardRows.MOST_USED).coerceIn(0, CardRows.OWN)
+        cardOrder = p.getInt("cardOrder", CardRows.MOST_USED).coerceIn(0, CardRows.FOLDERS)
         cardFoldersAbove = p.getBoolean("cardFoldersAbove", false)
         knownApps = p.getStringSet("knownApps", null)?.toSet()
         mostUsedFolder = p.getBoolean("mostUsedFolder", true)
@@ -982,7 +982,7 @@ object Phone {
     }
 
     fun chooseCardOrder(n: Int) {
-        cardOrder = n.coerceIn(0, CardRows.OWN)
+        cardOrder = n.coerceIn(0, CardRows.FOLDERS)
         save { putInt("cardOrder", cardOrder) }
     }
 

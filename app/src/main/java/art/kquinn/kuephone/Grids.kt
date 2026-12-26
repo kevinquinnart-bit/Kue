@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.26
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.background
@@ -86,8 +86,7 @@ object Grids {
         }
         val now = l.gridOf(id)
         val ways = (1..4).filter { it <= all.size }
-        Styles.Offered {
-            Words("Grid of ${all.size}", 15, bold = true)
+        Styles.Offered("Grid of ${all.size}") {
             Styles.Pictures(
                 ways.map { "$it \u00d7 ${(all.size + it - 1) / it}" },
                 ways.indexOf(now),

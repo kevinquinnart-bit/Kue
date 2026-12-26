@@ -73,6 +73,7 @@ object SettingsPage {
             KueSettings.Place("app", "KuePhone", "Dock", "Dock"),
             KueSettings.Place("app", "KuePhone", "Folders", "Icon size in folders"),
             KueSettings.Place("app", "KuePhone", "Layout", "Row spacing"),
+            KueSettings.Place("app", "KuePhone", "Layout", "Row order"),
             KueSettings.Place("app", "KuePhone", "Layout", "Lock the layout"),
             KueSettings.Place("app", "KuePhone", "Layout", "Sort my apps into folders"),
             KueSettings.Place("app", "KuePhone", "All apps", "Most used row"),
@@ -275,6 +276,7 @@ object SettingsPage {
                         KueSettings.Toggle("Lock the layout", LayoutLock.note, Phone.layoutLocked, look) {
                             Phone.chooseLayoutLocked(it)
                         }
+                        if (Store.layout.hasCard()) PanelsSheet.Order()
                         KueSettings.Go("Sort my apps into folders", "", look) { Nav.sheet = Sheet.SortAsk }
                         if (Dashboard.gone)
                             KueSettings.Do(Dashboard.putsBack, look, PhoneIcons.UNDO) { Dashboard.putBack() }

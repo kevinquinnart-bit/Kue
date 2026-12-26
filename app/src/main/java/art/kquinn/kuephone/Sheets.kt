@@ -73,7 +73,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import art.kquinn.kuephone.KueSettings.field
 import art.kquinn.kuephone.KueSettings.row
-import art.kquinn.kuephone.KueSettings.surface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -256,7 +255,7 @@ object Sheets {
                 )
                 .fillMaxWidth()
                 .heightIn(min = if (full) (screen * 0.92f).dp else 0.dp, max = maxHeight)
-                .surface(K.look, shape, K.Sheet)
+                .popped(shape)
                 // Taps inside the sheet stay in it.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .then(touches)
@@ -312,7 +311,7 @@ object Sheets {
     @Composable
     internal fun Emblem(icon: String) {
         Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(K.Raised),
+            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(K.Inset),
             contentAlignment = Alignment.Center,
         ) {
             KueSettings.Icon(icon, 22.dp, K.Accent)
@@ -602,6 +601,7 @@ object Sheets {
             Store.update { if (on) it.intoCard(id) else it.outOfCard(id) }
             Where.show(id)
         }
+        if (there) PanelsSheet.Order(KueSettings.Icons.SORT)
         // Pulled in close round their icons, the rows have hardly an empty place to be held by.
         if (there && !Phone.layoutLocked)
             KueSettings.Do("Resize the rows", K.look, PhoneIcons.RESIZE) {

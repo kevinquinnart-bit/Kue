@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.26
 package art.kquinn.kuephone
 
 /**
@@ -14,8 +14,20 @@ object CardRows {
     const val NEWEST = 2
     const val A_TO_Z = 3
     const val OWN = 4
+    const val FOLDERS = 5
 
-    val NAMES = listOf("Most used first", "Recently opened", "Newest first", "A to Z", "My own order")
+    val NAMES =
+        listOf(
+            "Most used first",
+            "Recently opened",
+            "Newest first",
+            "A to Z",
+            "My own order",
+            "Most used folders first",
+        )
+
+    /** The orders as they are offered. */
+    val CHOICES = listOf(FOLDERS, MOST_USED, RECENT, NEWEST, A_TO_Z, OWN)
 
     /** How many show across at once; the rest of a row swipes along. */
     const val ACROSS = 5
@@ -59,7 +71,7 @@ object CardRows {
         val (folders, apps) = rest.partition { it is FolderItem }
         val rows =
             when {
-                foldersAbove && folders.isNotEmpty() && (apps.isNotEmpty() || new.isNotEmpty()) -> listOf(folders, apps)
+                order != FOLDERS && foldersAbove && folders.isNotEmpty() && (apps.isNotEmpty() || new.isNotEmpty()) -> listOf(folders, apps)
                 order == A_TO_Z -> halves(rest, lead)
                 else -> dealt(rest, lead)
             }
@@ -71,6 +83,7 @@ object CardRows {
             MOST_USED -> items.sortedByDescending { f.uses(it) }
             RECENT -> items.sortedWith(compareBy<Item> { f.recent(it) }.thenByDescending { f.uses(it) })
             NEWEST -> items.sortedByDescending { f.installed(it) }
+            FOLDERS -> items.sortedWith(compareBy<Item> { it !is FolderItem }.thenByDescending { f.uses(it) })
             else -> items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { f.label(it) })
         }
 

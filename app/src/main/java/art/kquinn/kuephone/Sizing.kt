@@ -40,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,7 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import art.kquinn.kuephone.KueSettings.surface
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -464,6 +462,16 @@ object Sizing {
                         Nav.resizing = null
                         return@awaitEachGesture
                     }
+                    // With its looks being chosen a touch anywhere else is the end of it.
+                    if (Styles.open != null) {
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            ev.changes.forEach { it.consume() }
+                            if (ev.changes.none { it.pressed }) break
+                        }
+                        Styles.close()
+                        return@awaitEachGesture
+                    }
                     touched = true
                     val b = Drags.widgetCells[id]?.second
                     if (b == null) {
@@ -567,8 +575,6 @@ object Sizing {
                     } else if (pinched || moved) {
                         save()
                         rests++
-                    } else if (Styles.open != null) {
-                        if (!on) Styles.open = null
                     } else {
                         // A tap on something else picks that, in the same box or another; on nothing, it is done.
                         val other = under(p)
@@ -691,10 +697,7 @@ object Sizing {
                     } finally {
                         if (on) Phone.sizeDockIcons(Phone.dockIconPct)
                     }
-                    if (!on) {
-                        Styles.open = null
-                        Nav.resizing = null
-                    }
+                    if (!on) Styles.close()
                 }
             }
         )
@@ -795,8 +798,7 @@ object Sizing {
                     .fillMaxWidth()
                     .onGloballyPositioned { footBounds = it.boundsInRoot() }
                     .then(with(KueMotion) { Modifier.arrives(top) })
-                    .shadow(14.dp, RoundedCornerShape(24.dp))
-                    .surface(K.look, RoundedCornerShape(24.dp), K.Sheet)
+                    .popped()
                     .padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
