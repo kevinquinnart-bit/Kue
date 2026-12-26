@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.24 -->
+<!-- v2026.12.26 -->
+<!-- Behind the K on the phone's icon: the app's own colour, lightening towards the top right, and a white square. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- KueVault's icon: a thick frame in its own colour round a white square holding the K, so the apps are told apart
-         at a glance and the frame shows whatever shape the phone cuts icons to. -->
-    <path android:pathData="M0,0H108V108H0Z" android:fillColor="#9B4DDB"/>
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="23.8" android:startY="87.1" android:endX="84.2" android:endY="20.9">
+                <item android:offset="0" android:color="#8A3FE0"/>
+                <item android:offset="0.3" android:color="#8A3FE0"/>
+                <item android:offset="1" android:color="#BE5BEA"/>
+            </gradient>
+        </aapt:attr>
+    </path>
     <path android:pathData="M40,28H68A12,12 0 0 1 80,40V68A12,12 0 0 1 68,80H40A12,12 0 0 1 28,68V40A12,12 0 0 1 40,28Z" android:fillColor="#FFFFFF"/>
 </vector>
