@@ -1,0 +1,34 @@
+#### TV Guide  start: TV Guide [216,18 81x30]
+DOWN: TV Guide [216,18 81x30]
+      Today [481,255 82x30]
+      ★ Channel 100 [287,315 228x60]
+      ★ Sports 101 [287,377 228x60]
+      ★ Channel 102 [287,377 228x60]
+      ★ Channel 103 [287,377 228x60]
+      ★ Channel 104 [287,377 228x60]
+      ★ Channel 105 [287,377 228x60]
+      ★ Channel 106 [287,377 228x60]
+      ★ Channel 107 [287,401 228x60]
+      ★ Channel 108 [287,463 228x60]
+  at the end, on screen: Search the guide@32,80 · All@32,165 · Favourites@32,214 · UK | Entertainment@32,264 · UK | Sports@32,313 · UK | News@32,363 · IRE | Irish@32,412 · UK | Kids@32,462 · Channel 100@680,62 · Jump to now@213,255 · Yesterday@359,255 · Today@481,255 · Tomorrow@571,255 · Mon 28@692,255 · Tue 29@789,255 · Wed 30@880,255 · ★ Channel 105@287,277 · P5-3/19:17@577,277 · P5-4/19:47@757,277 · ★ Channel 106@287,339 · P6-3/19:17@577,339 · ★ Channel 107@287,401 · P7-3/19:17@577,401 · ★ Channel 108@287,463 · P8-2/18:47@397,463 · P8-3/19:17@577,463 · P8-4/19:47@757,463
+UP:   ★ Channel 108 [287,463 228x60]
+      ★ Channel 107 [287,401 228x60]
+      ★ Channel 106 [287,377 228x60]
+      ★ Channel 105 [287,377 228x60]
+      ★ Channel 104 [287,377 228x60]
+      ★ Channel 103 [287,377 228x60]
+      ★ Channel 102 [287,377 228x60]
+      ★ Sports 101 [287,377 228x60]
+      ★ Channel 100 [287,315 228x60]
+      Today [481,255 82x30]
+      OK: full screen [680,62 256x183]
+      TV Guide [216,18 81x30]
+FAST DOWN same as slow: true  TV Guide > Today > ★ Channel 100 > ★ Sports 101 > ★ Channel 102 > ★ Channel 103 > ★ Channel 104 > ★ Channel 105 > ★ Channel 106 > ★ Channel 107 > ★ Channel 108
+ROW TV Guide@216,18 > Catch-up@299,18 > Movies@386,18 > Series@452,18 > Recordings@512,18 > TV apps@610,18 > Search@691,18 > Settings@759,16
+  BACK Settings@759,16 > Search@691,18 > TV apps@610,18 > Recordings@512,18 > Series@452,18 > Movies@386,18 > Catch-up@299,18 > TV Guide@216,18 > Live TV@151,18 > Home@91,18
+ROW Today@481,255 > Tomorrow@481,255 > Mon 28@501,255 > Tue 29@598,255 > Wed 30@689,255 > Thu 31@787,255 > Fri 1@875,255
+  BACK Fri 1@875,255 > Thu 31@787,255 > Wed 30@689,255 > Tue 29@598,255 > Mon 28@501,255 > Tomorrow@481,255 > Today@481,255 > Yesterday@432,255 > Jump to now@286,255 > Favourites@32,214
+ROW ★ Channel 100@287,315 > P0-3/19:17@577,315 > P0-4/20:17@738,315 HALF > P0-5/21:17@729,315 HALF > P0-6/22:17@727,315 HALF > P0-7/23:17@726,315 HALF > P0-8/00:17@726,315 HALF > P0-9/01:17@726,315 HALF > P0-10/02:17@726,315 HALF > P0-11/03:17@726,315 HALF > P0-12/04:17@726,315 HALF > P0-13/05:17@726,315 HALF
+  BACK P0-13/05:17@726,315 HALF > P0-12/04:17@366,315 HALF > P0-11/03:17@367,315 HALF > P0-10/02:17@367,315 HALF > P0-9/01:17@367,315 HALF > P0-8/00:17@367,315 HALF > P0-7/23:17@368,315 HALF > P0-6/22:17@367,315 HALF > P0-5/21:17@368,315 HALF > P0-4/20:17@367,315 HALF > P0-3/19:17@367,315 HALF > P0-2/18:17 · ↺ Provider@368,315 HALF > P0-1/17:17 · ↺ Provider@367,315 HALF > P0-0/16:17 · ↺ Provider@516,315 > ★ Channel 100@287,315 > Favourites@32,214
+ROW ★ Channel 100@287,315 > P0-3/19:17@718,315 HALF > P0-4/20:17@724,315 HALF > P0-5/21:17@725,315 HALF > P0-6/22:17@726,315 HALF > P0-7/23:17@726,315 HALF > P0-8/00:17@726,315 HALF > P0-9/01:17@726,315 HALF > P0-10/02:17@726,315 HALF > P0-11/03:17@726,315 HALF > P0-12/04:17@726,315 HALF > P0-13/05:17@726,315 HALF
+  BACK P0-13/05:17@726,315 HALF > P0-12/04:17@366,315 HALF > P0-11/03:17@367,315 HALF > P0-10/02:17@367,315 HALF > P0-9/01:17@367,315 HALF > P0-8/00:17@367,315 HALF > P0-7/23:17@368,315 HALF > P0-6/22:17@367,315 HALF > P0-5/21:17@368,315 HALF > P0-4/20:17@367,315 HALF > P0-3/19:17@368,315 HALF > P0-2/18:17 · ↺ Provider@367,315 HALF > P0-1/17:17 · ↺ Provider@368,315 HALF > P0-0/16:17 · ↺ Provider@516,315 > ★ Channel 100@287,315 > Favourites@32,214

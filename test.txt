@@ -1,0 +1,109 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:processDebugNavigationResources
+> Task :app:javaPreCompileDebug
+> Task :app:parseDebugLocalResources
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugRFile
+> Task :app:compileDebugNavigationResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+
+> Task :app:processDebugMainManifest
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:93:5-208:19 Warning:
+	application@android:fullBackupContent was tagged at AndroidManifest.xml:93 to replace other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:93:5-208:19 Warning:
+	application@android:dataExtractionRules was tagged at AndroidManifest.xml:93 to replace other declarations but no other declaration present
+
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:processDebugManifestForPackage
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+
+> Task :app:mergeDebugUnitTestManifest
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:33:5-97 Warning:
+	uses-permission#android.permission.QUERY_ALL_PACKAGES was tagged at AndroidManifest.xml:33 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:108:9-100 Warning:
+	service#de.blinkt.openvpn.api.ExternalOpenVPNService was tagged at AndroidManifest.xml:108 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:109:9-103 Warning:
+	activity#de.blinkt.openvpn.api.GrantPermissionsActivity was tagged at AndroidManifest.xml:109 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:110:9-92 Warning:
+	activity#de.blinkt.openvpn.api.ConfirmDialog was tagged at AndroidManifest.xml:110 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:111:9-91 Warning:
+	activity#de.blinkt.openvpn.api.RemoteAction was tagged at AndroidManifest.xml:111 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:112:9-95 Warning:
+	activity-alias#de.blinkt.openvpn.api.ConnectVPN was tagged at AndroidManifest.xml:112 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:113:9-98 Warning:
+	activity-alias#de.blinkt.openvpn.api.DisconnectVPN was tagged at AndroidManifest.xml:113 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:114:9-93 Warning:
+	activity-alias#de.blinkt.openvpn.api.PauseVPN was tagged at AndroidManifest.xml:114 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:115:9-94 Warning:
+	activity-alias#de.blinkt.openvpn.api.ResumeVPN was tagged at AndroidManifest.xml:115 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:116:9-98 Warning:
+	activity-alias#de.blinkt.openvpn.api.SetDefaultVPN was tagged at AndroidManifest.xml:116 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/src/main/AndroidManifest.xml:117:9-89 Warning:
+	receiver#de.blinkt.openvpn.OnBootReceiver was tagged at AndroidManifest.xml:117 to remove other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest5749790201785124525.xml:122:5-294:19 Warning:
+	application@android:fullBackupContent was tagged at tempFile2ProcessTestManifest5749790201785124525.xml:122 to replace other declarations but no other declaration present
+/home/runner/work/Kue/Kue/app/build/intermediates/tmp/manifest/test/debug/tempFile2ProcessTestManifest5749790201785124525.xml:122:5-294:19 Warning:
+	application@android:dataExtractionRules was tagged at tempFile2ProcessTestManifest5749790201785124525.xml:122 to replace other declarations but no other declaration present
+
+> Task :app:processDebugUnitTestManifest
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/Kue/Kue/app/src/main/java/art/kquinn/kuetv/Player.kt:1706:61 Unnecessary safe call on a non-null receiver of type 'Stream'.
+
+> Task :app:compileDebugJavaWithJavac
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+
+> Task :app:compileDebugUnitTestKotlin
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/AddOnsPagesTest.kt:30:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/ArrowsTest.kt:50:37 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/CategoriesOrderTest.kt:26:26 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/ChannelBeforeTest.kt:25:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/FilmChoicesTest.kt:28:26 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/FreeGuidesTest.kt:26:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/GuideLayoutTest.kt:27:26 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/GuideTimesTest.kt:25:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/HomeFavouritesTest.kt:19:26 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/HomeNamesTest.kt:33:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/InfoBoxTest.kt:32:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/LanguagesTest.kt:22:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/LiveChoicesTest.kt:29:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/LookEngineTest.kt:69:11 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/NavWalkTest.kt:30:37 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/OwnCategoriesTest.kt:25:26 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/PhoneLinkQuestionTest.kt:31:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/PlayerBackTest.kt:20:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/RemoteTest.kt:29:26 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/SettingsPagesTest.kt:59:37 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/SettingsPagesTest.kt:228:53 Expression is unused.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/SoundLevelTest.kt:33:11 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/SoundStyleTest.kt:74:11 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/TrendingTest.kt:19:26 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/VlcTest.kt:20:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/VpnPageTest.kt:25:26 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/Kue/Kue/app/src/test/java/art/kquinn/kuetv/WatchingTest.kt:32:26 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798312950153.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Kue/Kue/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 6m 57s
+31 actionable tasks: 31 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html

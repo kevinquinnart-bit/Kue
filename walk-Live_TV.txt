@@ -1,0 +1,45 @@
+#### Live TV  start: Live TV [151,18 66x30]
+DOWN: Live TV [151,18 66x30]
+      Channel 100/Now: P0-3 · Next 20:16 [286,97 334x86]
+      Sports 101/Now: P1-3 · Next 20:46: [286,187 334x86]
+      Channel 102/Now: P2-3 · Next 19:46 [286,224 334x86]
+      Channel 103/Now: P3-3 · Next 20:16 [286,224 334x86]
+      Channel 104/Now: P4-3 · Next 20:46 [286,224 334x86]
+      Channel 105/Now: P5-3 · Next 19:46 [286,224 334x86]
+      Channel 106/Now: P6-3 · Next 20:16 [286,256 334x86]
+      Channel 107/Now: P7-3 · Next 20:46 [286,346 334x86]
+      Channel 108/Now: P8-3 · Next 19:46 [286,436 334x86]
+  at the end, on screen: Search channels@32,80 · All@32,165 · Favourites@32,214 · Recently watched@32,264 · Sport  ▸@32,313 · News  ▸@32,363 · Entertainment  ▸@32,412 · Movies  ▸@32,462 · Channel 104/Now: P4-3 · Next 20:46@286,76 · Channel 105/Now: P5-3 · Next 19:46@286,166 · Channel 106/Now: P6-3 · Next 20:16@286,256 · Channel 107/Now: P7-3 · Next 20:46@286,346 · Channel 108/Now: P8-3 · Next 19:46@286,436 · Channel 100@636,62
+UP:   Channel 108/Now: P8-3 · Next 19:46 [286,436 334x86]
+      Channel 107/Now: P7-3 · Next 20:46 [286,346 334x86]
+      Channel 106/Now: P6-3 · Next 20:16 [286,256 334x86]
+      Channel 105/Now: P5-3 · Next 19:46 [286,224 334x86]
+      Channel 104/Now: P4-3 · Next 20:46 [286,224 334x86]
+      Channel 103/Now: P3-3 · Next 20:16 [286,224 334x86]
+      Channel 102/Now: P2-3 · Next 19:46 [286,224 334x86]
+      Sports 101/Now: P1-3 · Next 20:46: [286,187 334x86]
+      Channel 100/Now: P0-3 · Next 20:16 [286,97 334x86]
+      Live TV [151,18 66x30]
+FAST DOWN same as slow: true  Live TV > Channel 100/Now: P0-3 · Next 20:16 > Sports 101/Now: P1-3 · Next 20:46: > Channel 102/Now: P2-3 · Next 19:46 > Channel 103/Now: P3-3 · Next 20:16 > Channel 104/Now: P4-3 · Next 20:46 > Channel 105/Now: P5-3 · Next 19:46 > Channel 106/Now: P6-3 · Next 20:16 > Channel 107/Now: P7-3 · Next 20:46 > Channel 108/Now: P8-3 · Next 19:46
+ROW Live TV@151,18 > TV Guide@219,18 > Catch-up@299,18 > Movies@386,18 > Series@453,18 > Recordings@513,18 > TV apps@610,18 > Search@692,18 > Settings@759,16
+  BACK Settings@759,16 > Search@692,18 > TV apps@610,18 > Recordings@513,18 > Series@453,18 > Movies@386,18 > Catch-up@299,18 > TV Guide@219,18 > Live TV@151,18 > Home@91,18
+ROW Channel 100/Now: P0-3 · Next 20:16@286,97 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Channel 100/Now: P0-3 · Next 20:16@286,97 > Favourites@32,214
+ROW Sports 101/Now: P1-3 · Next 20:46:@286,187 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Sports 101/Now: P1-3 · Next 20:46:@286,187 > Favourites@32,214
+ROW Channel 102/Now: P2-3 · Next 19:46@286,224 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Channel 102/Now: P2-3 · Next 19:46@286,224 > Favourites@32,214
+ROW Channel 103/Now: P3-3 · Next 20:16@286,224 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Channel 103/Now: P3-3 · Next 20:16@286,224 > Favourites@32,214
+ROW Channel 104/Now: P4-3 · Next 20:46@286,224 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Channel 104/Now: P4-3 · Next 20:46@286,224 > Favourites@32,214
+ROW Channel 105/Now: P5-3 · Next 19:46@286,224 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Channel 105/Now: P5-3 · Next 19:46@286,224 > Favourites@32,214
+ROW Channel 106/Now: P6-3 · Next 20:16@286,256 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Channel 106/Now: P6-3 · Next 20:16@286,256 > Favourites@32,214
+ROW Channel 107/Now: P7-3 · Next 20:46@286,346 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Channel 107/Now: P7-3 · Next 20:46@286,346 > Favourites@32,214
+ROW Channel 108/Now: P8-3 · Next 19:46@286,436 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Channel 108/Now: P8-3 · Next 19:46@286,436 > Favourites@32,214
+ROW Channel 108/Now: P8-3 · Next 19:46@286,436 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Channel 108/Now: P8-3 · Next 19:46@286,436 > Favourites@32,214

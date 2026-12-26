@@ -1,0 +1,5 @@
+#### show on Series number 105/Series number 10 [290,272 119x229]
+opened, on: ? [56,157 52x52] of Home@91,18 · Live TV@151,18 · TV Guide@216,18 · Catch-up@297,18 · Movies@384,18 · Series@450,18 · Recordings@513,18 · TV apps@610,18 · Search@692,18 · Settings@759,16 · ?@56,157 · ?@120,157 · CastCast@184,157 · Series number 117/Series number 11@60,338 · Series number 129/Series number 12@220,338 · Series number 141/Series number 14@380,338 · Series number 153/Series number 15@540,338 · Series number 165/Series number 16@700,338
+DOWN ? [56,157 52x52] > Series number 117/Series number 11 [60,224 150x276]
+UP Series number 117/Series number 11 [60,224 150x276] > ? [120,157 52x52] > Series [450,18 61x30]
+RIGHT Series [450,18 61x30] > Recordings [513,18 98x30] > TV apps [610,18 75x30] > Search [692,18 67x30] > Settings [759,16 38x34]

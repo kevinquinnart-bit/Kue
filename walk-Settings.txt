@@ -1,0 +1,23 @@
+#### Settings  start: Settings [757,16 38x34]
+DOWN: Settings [757,16 38x34]
+      Search all settingsSearch all sett [367,62 255x52]
+      Watching/Subtitles on [26,123 187x117]
+      Recording/Records in the cloud [26,205 187x97]
+      This TV/The TV's settings [26,312 187x97]
+      Backup/Not set up [26,419 187x97]
+  at the end, on screen: Watching/Subtitles on@30,80 · Channels and guide/Favourites · Ca@229,80 · Provider/Not set up@428,80 · Recording/Records in the cloud@30,207 · Movies and series/No add-ons yet@229,207 · Phone and TV/Sync off@428,207 · This TV/The TV's settings@30,314 · Look and feel/Kue blue · Dark@229,314 · Your things/Profile: Main@428,314 · Backup/Not set up@26,419 · VPN/Not set up@229,421 · Help and about/Version 0.0.0@428,421 · Channel 100@636,62
+UP:   Backup/Not set up [26,419 187x97]
+      This TV/The TV's settings [26,312 187x97]
+      Recording/Records in the cloud [26,205 187x97]
+      Watching/Subtitles on [26,123 187x117]
+      Search all settingsSearch all sett [367,62 255x52]
+      Settings [757,16 38x34]
+FAST DOWN same as slow: true  Settings > Search all settingsSearch all sett > Watching/Subtitles on > Recording/Records in the cloud > This TV/The TV's settings > Backup/Not set up
+ROW Settings@757,16
+  BACK Settings@757,16 > Search@689,18 > TV apps@608,18 > Recordings@510,18 > Series@450,18 > Movies@384,18 > Catch-up@297,18 > TV Guide@216,18 > Live TV@151,18 > Home@91,18
+ROW Search all settingsSearch all sett@367,62 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Search all settingsSearch all sett@367,62
+ROW Watching/Subtitles on@26,123 > Channels and guide/Favourites · Ca@225,123 > Provider/Not set up@424,123 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Search all settingsSearch all sett@367,62
+ROW Watching/Subtitles on@26,123 > Channels and guide/Favourites · Ca@225,123 > Provider/Not set up@424,123 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Search all settingsSearch all sett@367,62

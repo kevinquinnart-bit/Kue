@@ -1,0 +1,13 @@
+#### Set Recording  start: Settings [757,16 38x34]
+DOWN: Settings [757,16 38x34]
+      Cloud [42,211 134x39]
+      Cloud recorder link/http://127.0.0 [30,260 586x64]
+      Cloud recorder/Not answering · OK  [30,324 586x65]
+      Back to Settings [24,403 598x53]
+  at the end, on screen: Cloud@42,211 · TV@184,211 · Phone@327,211 · Both@469,211 · Cloud recorder link/http://127.0.0@30,260 · Cloud recorder/Not answering · OK @30,324 · Back to Settings@24,403 · Channel 100@636,62
+UP:   Back to Settings [24,403 598x53]
+      Cloud recorder/Not answering · OK  [30,324 586x65]
+      Cloud recorder link/http://127.0.0 [30,260 586x64]
+      Cloud [42,211 134x39]
+      Settings [757,16 38x34]
+FAST DOWN same as slow: true  Settings > Cloud > Cloud recorder link/http://127.0.0 > Cloud recorder/Not answering · OK  > Back to Settings

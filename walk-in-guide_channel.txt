@@ -1,0 +1,5 @@
+#### guide channel on Channel 100 [287,315 228x60]
+opened, on: Watch Channel 100 [24,244 598x54] of Home@91,18 · Live TV@151,18 · TV Guide@216,18 · Catch-up@299,18 · Movies@386,18 · Series@452,18 · Recordings@512,18 · TV apps@610,18 · Search@691,18 · Settings@759,16 · Record by time/Pick when it starts@24,97 · Watch Channel 100@24,244 · Channel 100@636,62
+DOWN Watch Channel 100 [24,244 598x54]
+UP Watch Channel 100 [24,244 598x54] > Record by time/Pick when it starts [24,97 598x76] > TV Guide [216,18 81x30]
+RIGHT TV Guide [216,18 81x30] > Catch-up [299,18 87x30] > Movies [386,18 67x30] > Series [452,18 61x30] > Recordings [512,18 99x30] > TV apps [610,18 74x30] > Search [691,18 67x30] > Settings [759,16 38x34]

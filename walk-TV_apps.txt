@@ -1,0 +1,25 @@
+#### TV apps  start: TV apps [608,18 74x30]
+DOWN: TV apps [608,18 74x30]
+      TV apps [36,139 283x38]
+      Nearest [36,231 283x38]
+      P/Peacock/Not installed [32,287 89x132]
+      T/The CW/Not installed [32,353 89x132]
+      T/Tubi/Not installed [32,353 89x132]
+      E/ESPN/Not installed [32,353 89x132]
+  at the end, on screen: TV apps@36,139 · All apps@327,139 · Nearest@36,231 · A to Z@327,231 · T/Tubi/Not installed@32,211 · T/The Roku Channel/Not installed@131,211 · P/Plex/Not installed@230,211 · X/Xumo Play/Not installed@328,211 · C/CBS News/Not installed@427,211 · N/NBC News NOW/Not installed@525,211 · E/ESPN/Not installed@32,353 · N/Netflix/Not installed · Streamin@131,353 · P/Prime Video/Not installed · Stre@230,353 · D/Disney+/Not installed · Streamin@328,353 · N/NOW/Not installed · Streaming se@427,353 · A/Apple TV/Not installed · Streami@525,353 · Channel 100@636,62
+UP:   E/ESPN/Not installed [32,353 89x132]
+      T/Tubi/Not installed [32,353 89x132]
+      T/The CW/Not installed [32,353 89x132]
+      P/Peacock/Not installed [32,287 89x132]
+      Nearest [36,231 283x38]
+      TV apps [36,139 283x38]
+      TV apps [608,18 74x30]
+FAST DOWN same as slow: true  TV apps > TV apps > Nearest > P/Peacock/Not installed > T/The CW/Not installed > T/Tubi/Not installed > E/ESPN/Not installed
+ROW TV apps@608,18 > Search@690,18 > Settings@758,16
+  BACK Settings@758,16 > Search@690,18 > TV apps@608,18 > Recordings@510,18 > Series@450,18 > Movies@384,18 > Catch-up@297,18 > TV Guide@216,18 > Live TV@151,18 > Home@91,18
+ROW TV apps@36,139 > All apps@327,139 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > All apps@327,139 > TV apps@36,139
+ROW Nearest@36,231 > A to Z@327,231 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > All apps@327,139 > TV apps@36,139
+ROW Nearest@36,231 > A to Z@327,231 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > All apps@327,139 > TV apps@36,139

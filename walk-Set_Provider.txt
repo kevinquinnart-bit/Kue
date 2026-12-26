@@ -1,0 +1,17 @@
+#### Set Provider  start: Settings [757,16 38x34]
+DOWN: Settings [757,16 38x34]
+      Change provider details [30,168 586x44]
+      Add another provider [30,212 586x44]
+      Reload channels and movies [30,256 586x44]
+      Subscription/Asking your provider… [30,300 586x64]
+      DNS server/Your internet's own [30,364 586x65]
+      Back to Settings [24,443 598x53]
+  at the end, on screen: Change provider details@30,168 · Add another provider@30,212 · Reload channels and movies@30,256 · Subscription/Asking your provider…@30,300 · DNS server/Your internet's own@30,364 · Back to Settings@24,443 · Channel 100@636,62
+UP:   Back to Settings [24,443 598x53]
+      DNS server/Your internet's own [30,364 586x65]
+      Subscription/Asking your provider… [30,300 586x64]
+      Reload channels and movies [30,256 586x44]
+      Add another provider [30,212 586x44]
+      Change provider details [30,168 586x44]
+      Settings [757,16 38x34]
+FAST DOWN same as slow: true  Settings > Change provider details > Add another provider > Reload channels and movies > Subscription/Asking your provider… > DNS server/Your internet's own > Back to Settings

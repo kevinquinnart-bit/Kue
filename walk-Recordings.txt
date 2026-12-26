@@ -1,0 +1,17 @@
+#### Recordings  start: Recordings [510,18 99x30]
+DOWN: Recordings [510,18 99x30]
+      Device/Videos [24,137 194x88]
+      The cloud recorder didn't answer/F [24,227 598x76]
+  at the end, on screen: Device/Videos@24,137 · Network/NAS@226,137 · Delete/Watched or all@428,137 · The cloud recorder didn't answer/F@24,227 · Channel 100@636,62
+UP:   The cloud recorder didn't answer/F [24,227 598x76]
+      Network/NAS [226,137 194x88]
+      Recordings [510,18 99x30]
+FAST DOWN same as slow: false  Recordings > Network/NAS > The cloud recorder didn't answer/F
+ROW Recordings@510,18 > TV apps@611,18 > Search@692,18 > Settings@760,16
+  BACK Settings@760,16 > Search@692,18 > TV apps@611,18 > Recordings@510,18 > Series@450,18 > Movies@384,18 > Catch-up@297,18 > TV Guide@216,18 > Live TV@151,18 > Home@91,18
+ROW Network/NAS@226,137 > Delete/Watched or all@428,137 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > Delete/Watched or all@428,137 > Network/NAS@226,137 > Device/Videos@24,137
+ROW The cloud recorder didn't answer/F@24,227 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > The cloud recorder didn't answer/F@24,227
+ROW The cloud recorder didn't answer/F@24,227 > OK: full screen@636,62
+  BACK OK: full screen@636,62 > The cloud recorder didn't answer/F@24,227

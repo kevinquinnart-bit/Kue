@@ -1,0 +1,9 @@
+#### Set Phone and TV  start: Settings [757,16 38x34]
+DOWN: Settings [757,16 38x34]
+      Off [469,211 135x39]
+      Back to Settings [24,274 598x53]
+  at the end, on screen: Both ways@42,211 · TV to Phone@184,211 · Phone to TV@327,211 · Off@469,211 · Back to Settings@24,274 · Channel 100@636,62
+UP:   Back to Settings [24,274 598x53]
+      Off [469,211 135x39]
+      Settings [757,16 38x34]
+FAST DOWN same as slow: true  Settings > Off > Back to Settings

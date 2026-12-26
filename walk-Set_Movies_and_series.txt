@@ -1,0 +1,15 @@
+#### Set Movies and series  start: Settings [757,16 38x34]
+DOWN: Settings [757,16 38x34]
+      Add your Stremio account [30,168 586x44]
+      Add your Nuvio account [30,212 586x44]
+      My add-ons/None yet [30,321 586x65]
+      Add an add-on or channel list by i [30,386 586x44]
+      Back to Settings [24,444 598x53]
+  at the end, on screen: Add your Stremio account@30,168 · Add your Nuvio account@30,212 · My add-ons/None yet@30,321 · Add an add-on or channel list by i@30,386 · Back to Settings@24,444 · Channel 100@636,62
+UP:   Back to Settings [24,444 598x53]
+      Add an add-on or channel list by i [30,386 586x44]
+      My add-ons/None yet [30,321 586x65]
+      Add your Nuvio account [30,212 586x44]
+      Add your Stremio account [30,168 586x44]
+      Settings [757,16 38x34]
+FAST DOWN same as slow: true  Settings > Add your Stremio account > Add your Nuvio account > My add-ons/None yet > Add an add-on or channel list by i > Back to Settings

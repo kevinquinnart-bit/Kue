@@ -1,0 +1,33 @@
+#### Series  start: Series [450,18 61x30]
+DOWN: Series [450,18 61x30]
+      Sort: Newest added  ▾ [298,95 215x31]
+      Series number 100 [290,272 119x229]
+      Series number 105/Series number 10 [290,272 119x229]
+      Series number 110/Series number 11 [290,272 119x229]
+      Series number 115/Series number 11 [290,272 119x229]
+      Series number 120/Series number 12 [290,272 119x229]
+      Series number 125/Series number 12 [290,272 119x229]
+      Series number 130/Series number 13 [290,272 119x229]
+      Series number 135/Series number 13 [290,272 119x229]
+      Series number 140/Series number 14 [290,272 119x229]
+  at the end, on screen: Search series@32,80 · All@32,165 · Favourites@32,214 · Shows 0@32,264 · Shows 1@32,313 · Shows 2@32,363 · Shows 3@32,412 · Shows 4@32,462 · Sort: Newest added  ▾@298,95 · Channel 100@690,134 · Series number 140/Series number 14@290,272 · Series number 141/Series number 14@421,272 · Series number 142/Series number 14@552,272 · Series number 143/Series number 14@683,272 · Series number 144/Series number 14@813,272
+UP:   Series number 140/Series number 14 [290,272 119x229]
+      Series number 135/Series number 13 [290,272 119x229]
+      Series number 130/Series number 13 [290,272 119x229]
+      Series number 125/Series number 12 [290,272 119x229]
+      Series number 120/Series number 12 [290,272 119x229]
+      Series number 115/Series number 11 [290,272 119x229]
+      Series number 110/Series number 11 [290,272 119x229]
+      Series number 105/Series number 10 [290,272 119x229]
+      Series number 100 [290,272 119x229]
+      Sort: Newest added  ▾ [298,95 215x31]
+      Series [450,18 61x30]
+FAST DOWN same as slow: true  Series > Sort: Newest added  ▾ > Series number 100 > Series number 105/Series number 10 > Series number 110/Series number 11 > Series number 115/Series number 11 > Series number 120/Series number 12 > Series number 125/Series number 12 > Series number 130/Series number 13 > Series number 135/Series number 13 > Series number 140/Series number 14
+ROW Series@450,18 > Recordings@513,18 > TV apps@610,18 > Search@692,18 > Settings@759,16
+  BACK Settings@759,16 > Search@692,18 > TV apps@610,18 > Recordings@513,18 > Series@450,18 > Movies@384,18 > Catch-up@297,18 > TV Guide@216,18 > Live TV@151,18 > Home@91,18
+ROW Sort: Newest added  ▾@298,95 > OK: full screen@690,134
+  BACK OK: full screen@690,134 > Sort: Newest added  ▾@298,95 > All@32,165
+ROW Series number 100@290,272 > Series number 101@421,272 > Series number 102/Series number 10@552,272 > Series number 103/Series number 10@683,272 > Series number 104/Series number 10@813,272
+  BACK Series number 104/Series number 10@813,272 > Series number 103/Series number 10@683,272 > Series number 102/Series number 10@552,272 > Series number 101@421,272 > Series number 100@290,272 > All@32,165
+ROW Series number 100@290,272 > Series number 101@421,272 > Series number 102/Series number 10@552,272 > Series number 103/Series number 10@683,272 > Series number 104/Series number 10@813,272
+  BACK Series number 104/Series number 10@813,272 > Series number 103/Series number 10@683,272 > Series number 102/Series number 10@552,272 > Series number 101@421,272 > Series number 100@290,272 > All@32,165
