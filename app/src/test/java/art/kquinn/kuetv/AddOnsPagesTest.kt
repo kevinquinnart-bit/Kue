@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuetv
 
 import androidx.activity.ComponentActivity
@@ -63,6 +63,8 @@ class AddOnsPagesTest {
         rule.waitForIdle()
 
         assertTrue("the list shows the add-on · remote on " + where(), shown("Test add-on"))
+        // It says it is checking them until each has answered, which takes as long as the network does.
+        rule.waitUntil(20_000) { !remoteOn("Checking each add-on") }
         assertTrue("the remote starts on Check them all again · remote on " + where(), remoteOn("Check them all again"))
 
         press(Key.DirectionDown)

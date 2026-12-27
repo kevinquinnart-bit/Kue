@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,7 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,6 +75,7 @@ class MainActivity : ComponentActivity() {
         if (Report.file == null) Report.keepIn(File(filesDir, "report.txt"))
         PhoneSetup.app = applicationContext
         val opening = savedInstanceState == null && !KuePanels.asks(intent)
+        LibraryCache.readEarly(this)
         // How long the TV has been on tells a TV that restarted when switched on from one that only woke up.
         Report.note(
             "App",
@@ -375,6 +378,8 @@ internal object HeldKeys {
 internal object LoadStep {
     var step by mutableStateOf("")
     var sinceMs by mutableLongStateOf(0L)
+    /** The loading page is what KueTV is showing. */
+    var onScreen by mutableStateOf(false)
 
     fun set(text: String) {
         step = text
@@ -391,6 +396,18 @@ internal object HomePresses {
 internal object Resumes {
     var count by mutableIntStateOf(0)
 }
+
+/** What the screens' lists are made of. */
+private class ToMake(
+    val loaded: Library?,
+    val free: List<Channel>,
+    val others: List<Pair<Account, Library>>,
+    val irishFirst: Boolean,
+)
+
+/** The time since [from], for the report: "2.4 seconds". */
+private fun seconds(from: Long): String =
+    String.format(Locale.UK, "%.1f", (SystemClock.uptimeMillis() - from) / 1000f) + " seconds"
 
 /** What is playing: the list it came from (so ▲ ▼ can change channel), where in it, and its kind. */
 internal class Playing(val items: List<Playable>, val index: Int, val live: Boolean, val vlc: Boolean = false)
@@ -419,22 +436,33 @@ internal fun App() {
     // channels' rows and Live TV's lists) on the screen held the remote up for up to 7 seconds.
     var built by remember { mutableStateOf<Library?>(null) }
     val irishFirst = remember(Choices.changes, Weather.country) { Choices.irishFirst(context) }
-    LaunchedEffect(loaded, free, others, irishFirst) {
-        Versions.irishFirst = irishFirst
-        val base = loaded
-        if (base == null) {
-            built = null
-            return@LaunchedEffect
-        }
-        built =
-            withContext(Dispatchers.Default) {
-                val made = Combined.merge(base, others).withFree(free)
-                // With nothing to add to them these are the lists already in use, put together the old way.
-                (if (made === base) made.again() else made).also {
-                    it.groups
-                    it.liveIndex
-                    ChannelLists.update(it)
+    val irishNow by rememberUpdatedState(irishFirst)
+    // One making at a time, each finished before the next: the free channels, another provider's or the country coming
+    // in used to start it all over again, so on opening the loading page stayed until the last of them had come.
+    LaunchedEffect(Unit) {
+        snapshotFlow { ToMake(loaded, free, others, irishNow) }
+            .conflate()
+            .collect { parts ->
+                Versions.irishFirst = parts.irishFirst
+                val base = parts.loaded
+                if (base == null) {
+                    built = null
+                    return@collect
                 }
+                if (built == null) LoadStep.set("Sorting your channels")
+                val from = SystemClock.uptimeMillis()
+                val first = built == null
+                built =
+                    withContext(Dispatchers.Default) {
+                        val made = Combined.merge(base, parts.others).withFree(parts.free)
+                        // With nothing to add to them these are the lists already in use, put together the old way.
+                        (if (made === base) made.again() else made).also {
+                            it.groups
+                            it.liveIndex
+                            ChannelLists.update(it)
+                        }
+                    }
+                if (first) Report.note("Provider", "sorting the channels took " + seconds(from))
             }
     }
     val library = built
@@ -1009,12 +1037,12 @@ internal fun App() {
         val file = LibraryCache.file(context)
         LoadStep.set("Reading the lists kept on this device")
         val readStart = SystemClock.uptimeMillis()
-        val kept = if (reload == 0) withContext(Dispatchers.IO) { LibraryCache.read(file, account) } else null
+        val kept = if (reload == 0) withContext(Dispatchers.IO) { LibraryCache.readOnce(context, account) } else null
         Report.note(
             "Provider",
             "reading the kept lists took " +
-                (SystemClock.uptimeMillis() - readStart) / 1000 +
-                " seconds: " +
+                seconds(readStart) +
+                ": " +
                 when {
                     reload != 0 -> "skipped for a reload"
                     kept != null -> "found"

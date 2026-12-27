@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.2
 package art.kquinn.kuetv
 
 /**
@@ -161,14 +161,19 @@ object Topics {
      * Only)") goes under Sport.
      */
     fun byCategory(categories: List<Category>, channels: List<Channel>): Map<String, String> {
-        val names = channels.groupBy({ it.categoryId }, { it.name })
-        return categories.associate { c ->
-            val byName = of(c.name.removePrefix("Free: "))
-            val list = names[c.id].orEmpty()
-            val sporty = list.count { sportInName.containsMatchIn(it) }
-            c.id to
-                if ((byName == "ent" || byName == "other") && list.isNotEmpty() && sporty * 2 >= list.size) "sport"
-                else byName
+        val byName = byCategory(categories)
+        // Read only where it could change anything: it is slow on a TV with tens of thousands of channels.
+        val unsure = channels.filter { c -> byName[c.categoryId].let { it == "ent" || it == "other" } }
+        val sporty = sharedOut(unsure) { sportInName.containsMatchIn(it.name) }
+        val all = HashMap<String, Int>()
+        val sport = HashMap<String, Int>()
+        unsure.forEachIndexed { i, c ->
+            all[c.categoryId] = (all[c.categoryId] ?: 0) + 1
+            if (sporty[i]) sport[c.categoryId] = (sport[c.categoryId] ?: 0) + 1
+        }
+        return byName.mapValues { (id, topic) ->
+            val of = all[id]
+            if (of != null && (sport[id] ?: 0) * 2 >= of) "sport" else topic
         }
     }
 

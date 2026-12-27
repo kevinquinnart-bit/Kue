@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.27.2
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -22,6 +22,9 @@ import java.util.IdentityHashMap
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -397,7 +400,8 @@ object Places {
 
     // Small raised letters read as plain ones, and É as E.
     private fun plain(word: String) =
-        Normalizer.normalize(word, Normalizer.Form.NFKD).replace(accents, "").uppercase()
+        if (word.all { it.code < 128 }) word.uppercase()
+        else Normalizer.normalize(word, Normalizer.Form.NFKD).replace(accents, "").uppercase()
 
     /** "Premier Sports 1" for "Premier Sports 1 IRE"; null for a name without an Irish ending. */
     fun withoutIrishEnding(name: String): String? {
@@ -440,7 +444,9 @@ object Places {
         }
 
     fun ofList(list: String): String =
-        atFront(list).ifEmpty { if (britain.containsMatchIn(list)) UK else if (ireland.containsMatchIn(list)) IRE else "" }
+        if (list.isEmpty()) ""
+        else
+            atFront(list).ifEmpty { if (britain.containsMatchIn(list)) UK else if (ireland.containsMatchIn(list)) IRE else "" }
 }
 
 object Versions {
@@ -461,16 +467,79 @@ object Versions {
     private val notNameMarks = Regex("[^\\p{L}\\p{N}+]+")
     private val small = listOf("ᶠᴴᴰ" to " FHD ", "ᵁᴴᴰ" to " UHD ", "ᴴᴰ" to " HD ", "ˢᴰ" to " SD ", "⁴ᴷ" to " 4K ")
 
+    /** How each of the version words begins. */
+    private val starts =
+        setOf("4k", "uh", "21", "fh", "fu", "10", "hd", "he", "h.", "h2", "72", "sd", "57", "48", "50", "60", "no")
+            .mapTo(HashSet()) { it[0].code * 128 + it[1].code }
+
+    /**
+     * Whether [text] could hold a version word. Searching a name for the words is slow on a TV, and with tens of
+     * thousands of channels it kept KueTV on its loading page: most names are ruled out by this quick look.
+     */
+    private fun mayHaveWord(text: String): Boolean {
+        for (i in 0 until text.length - 1) {
+            val a = text[i]
+            val b = text[i + 1]
+            if (a.code >= 128 || b.code >= 128) {
+                // The two letters outside plain English that count as an S and a K whatever the capitals.
+                if (a == '\u017F' || b == '\u212A') return true
+                continue
+            }
+            if (i > 0 && text[i - 1].code < 128 && text[i - 1].isLetterOrDigit()) continue
+            if (a.lowercaseChar().code * 128 + b.lowercaseChar().code in starts) return true
+        }
+        return false
+    }
+
+    /** Runs of spaces made one. */
+    private fun oneSpaced(text: String): String {
+        var run = false
+        for (i in text.indices) {
+            val c = text[i]
+            if (c == ' ') run = run || (i > 0 && text[i - 1] == ' ')
+            else if (c < ' ' || c == '\u0085' || Character.isSpaceChar(c)) return text.replace(spaces, " ")
+        }
+        if (!run) return text
+        val out = StringBuilder(text.length)
+        for (c in text) if (c != ' ' || out.isEmpty() || out[out.length - 1] != ' ') out.append(c)
+        return out.toString()
+    }
+
+    /** What two spellings of one channel's name have in common: its letters, numbers and plus signs. */
+    internal fun keyOf(name: String): String {
+        val low = name.lowercase()
+        if (low.any { it.isSurrogate() }) return low.replace(notNameMarks, "").ifEmpty { low }
+        val out = StringBuilder(low.length)
+        for (c in low)
+            when (Character.getType(c).toByte()) {
+                Character.UPPERCASE_LETTER,
+                Character.LOWERCASE_LETTER,
+                Character.TITLECASE_LETTER,
+                Character.MODIFIER_LETTER,
+                Character.OTHER_LETTER,
+                Character.DECIMAL_DIGIT_NUMBER,
+                Character.LETTER_NUMBER,
+                Character.OTHER_NUMBER -> out.append(c)
+                else -> if (c == '+') out.append(c)
+            }
+        return if (out.isEmpty()) low else out.toString()
+    }
+
     /** What a name says: the name without the version words, the version's label, and how good its picture is. */
     class Reading(val name: String, val label: String, val rank: Int)
 
     fun read(full: String): Reading {
         var text = full
-        for ((from, to) in small) text = text.replace(from, to)
+        if (full.any { it.code >= 128 }) for ((from, to) in small) text = text.replace(from, to)
         var rank = RANK_PLAIN
         var quality = "Standard"
         var extra = ""
-        for (m in word.findAll(text)) {
+        // The name with a space where each version word was.
+        val left = StringBuilder(text.length + 1)
+        var done = 0
+        if (mayHaveWord(text)) for (m in word.findAll(text)) {
+            left.append(text, done, m.range.first).append(' ')
+            done = m.range.last + 1
             val w = m.value.uppercase().replace(" ", "").replace(".", "")
             val found =
                 when (w) {
@@ -499,10 +568,11 @@ object Versions {
             }
         }
         val name =
-            word
-                .replace(text, " ")
-                .replace(emptyBrackets, " ")
-                .replace(spaces, " ")
+            left
+                .append(text, done, text.length)
+                .toString()
+                .let { if ('(' in it || '[' in it) it.replace(emptyBrackets, " ") else it }
+                .let(::oneSpaced)
                 // Whatever joined the version word to the name (a bar, a dash, a colon, odd spaces) goes with it.
                 .trimStart { !it.isLetterOrDigit() && it !in "([+'\"#" }
                 .trimEnd { !it.isLetterOrDigit() && it !in ")]+!?.'\"&%" }
@@ -525,14 +595,19 @@ object Versions {
         irishFirst: Boolean = this.irishFirst,
         list: (Channel) -> String = { "" },
     ): List<ChannelGroup> {
-        class Read(val channel: Channel, val said: Reading, val key: String, val plainKey: String?)
+        class Read(
+            val channel: Channel,
+            val said: Reading,
+            val key: String,
+            val plainKey: String?,
+            val nameSays: String,
+        )
 
         // Spaces don't count either: the add-ons' "4seven" is the provider's "4 Seven", "ITV1" its "ITV 1".
-        val keyOf = { name: String -> name.lowercase().replace(notNameMarks, "").ifEmpty { name.lowercase() } }
         val all =
-            channels.map { c ->
+            sharedOut(channels) { c ->
                 val r = read(c.name)
-                Read(c, r, keyOf(r.name), Places.withoutIrishEnding(r.name)?.let(keyOf))
+                Read(c, r, keyOf(r.name), Places.withoutIrishEnding(r.name)?.let(::keyOf), Places.of(r.name, ""))
             }
         val plain = all.filter { it.plainKey == null }.mapTo(HashSet()) { it.key }
         val lists = HashMap<String, String>()
@@ -540,7 +615,7 @@ object Versions {
         for (r in all) {
             val said =
                 listOf(
-                    Places.of(r.said.name, ""),
+                    r.nameSays,
                     lists.getOrPut(r.channel.categoryId) { Places.ofList(list(r.channel)) },
                     r.channel.country.orEmpty(),
                 )
@@ -591,6 +666,35 @@ object Versions {
             )
         }
     }
+}
+
+/**
+ * [work] done to each of [list], in order, shared between the processor's cores: for work on every one of the provider's
+ * channels, which a TV's processor takes many seconds over one at a time.
+ */
+internal fun <A, B> sharedOut(list: List<A>, work: (A) -> B): List<B> {
+    val cores = Runtime.getRuntime().availableProcessors().coerceAtMost(4)
+    if (cores < 2 || list.size < 1_000) return list.map(work)
+    val out = arrayOfNulls<Any?>(list.size)
+    val next = AtomicInteger()
+    val failed = AtomicReference<Throwable?>()
+    val share = {
+        try {
+            while (failed.get() == null) {
+                val from = next.getAndAdd(250)
+                if (from >= list.size) break
+                for (i in from until minOf(from + 250, list.size)) out[i] = work(list[i])
+            }
+        } catch (e: Throwable) {
+            failed.set(e)
+        }
+    }
+    val helpers = List(cores - 1) { thread(name = "KueTV lists") { share() } }
+    share()
+    helpers.forEach { it.join() }
+    failed.get()?.let { throw it }
+    @Suppress("UNCHECKED_CAST")
+    return out.asList() as List<B>
 }
 
 /** One programme in a channel's guide. [startText] is the start exactly as the provider wrote it, on its own clock. */

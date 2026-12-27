@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuetv
 
 import android.os.SystemClock
@@ -18,6 +18,7 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -45,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
@@ -734,7 +736,11 @@ internal fun Heading(text: String) {
 
 @Composable
 internal fun LoadingScreen(onReport: () -> Unit) {
-    // A count of the seconds spent on the present step, and after 15 of them, the report to send.
+    DisposableEffect(Unit) {
+        LoadStep.onScreen = true
+        onDispose { LoadStep.onScreen = false }
+    }
+    // A count of the seconds spent on the present step, and after 45 of them, the report to send.
     var seconds by remember { mutableIntStateOf(0) }
     LaunchedEffect(LoadStep.sinceMs) {
         while (true) {
@@ -742,45 +748,45 @@ internal fun LoadingScreen(onReport: () -> Unit) {
             delay(1_000)
         }
     }
-    val slow = seconds >= 15
+    val stuck = seconds >= STUCK_SECONDS
     val first = remember { FocusRequester() }
-    LaunchedEffect(slow) {
-        if (slow) {
+    LaunchedEffect(stuck) {
+        if (stuck) {
             withFrameNanos {}
             runCatching { first.requestFocus() }
         }
     }
-    Column(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CircularProgressIndicator(color = AccentInk)
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "Loading your channels and movies…",
-            color = Ink,
-            fontSize = Sizes.ROW,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-        )
-        if (LoadStep.step.isNotEmpty() && seconds >= 5) {
+    // The logo where the opening leaves it, so the one becomes the other; what is being waited for goes under it.
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val logo = (OpeningReel.side(maxWidth.value, maxHeight.value) / OpeningReel.AROUND).dp
+        KueMark(logo)
+        Column(
+            Modifier.align(Alignment.TopCenter).padding(top = maxHeight / 2 + logo / 2 + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CircularProgressIndicator(Modifier.size(28.dp), color = AccentInk, strokeWidth = 3.dp)
             Text(
-                LoadStep.step + " · " + seconds + " s",
+                if (LoadStep.step.isNotEmpty() && seconds >= 5) LoadStep.step + " · " + seconds + " s"
+                else "Loading your channels and movies…",
                 color = Soft,
                 fontSize = Sizes.HEADING,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             )
-        }
-        if (slow) {
-            Box(Modifier.width(420.dp)) {
-                FocusRow("Problem report", onReport, Modifier.focusRequester(first), look = Look.MAIN)
-            }
-            ExitRow(Modifier.width(420.dp).padding(top = 8.dp))
+            if (stuck)
+                Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.width(280.dp)) {
+                        FocusRow("Problem report", onReport, Modifier.focusRequester(first), look = Look.MAIN)
+                    }
+                    ExitRow(Modifier.width(280.dp))
+                }
         }
     }
 }
+
+/** Longer than this on one step, and the loading page offers a report to send. */
+private const val STUCK_SECONDS = 45
 
 @Composable
 internal fun ProblemScreen(message: String, onRetry: () -> Unit, onEdit: () -> Unit) {
