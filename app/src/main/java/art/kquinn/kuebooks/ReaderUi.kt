@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuebooks
 
 // The reader: a book's pages, its look and its place. The same reader as KueSounds'.
@@ -631,7 +631,7 @@ object ReaderUi {
                     )
                 }
         }
-        Column(Modifier.fillMaxSize().background(Color(0xFF0B111D))) {
+        Column(Modifier.fillMaxSize().background(if (KueSettings.light) K.Raised else Color(0xFF0B111D))) {
             Column(Modifier.background(K.Page)) {
                 Title(b.title, back, form = true)
                 Row(
