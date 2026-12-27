@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuediary
 
 import android.content.Intent
@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.CalendarContract
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -24,6 +25,9 @@ class MainActivity : FragmentActivity() {
         Diary.init(this)
         Daily.init(this)
         Lock.init(this)
+        Book.init(this)
+        // The leather goes right to the edges of the screen.
+        enableEdgeToEdge()
         handle(intent)
         // Words on screen can be held to select and copy.
         setContent { SelectionContainer { Ui.App() } }
@@ -39,6 +43,7 @@ class MainActivity : FragmentActivity() {
         intent ?: return
         intent.getStringExtra(KuePanelProvider.OPEN)?.let { where ->
             intent.removeExtra(KuePanelProvider.OPEN)
+            if (where.isNotEmpty()) Book.straightIn()
             // From KuePhone's dashboard, feed or search: "event:<phone calendar row>:<start>" opens that entry when it
             // is KueDiary's own, or its day when it is another calendar's.
             if (where.startsWith("event:")) {
@@ -53,6 +58,7 @@ class MainActivity : FragmentActivity() {
             return
         }
         if (calendarAsk(intent)) {
+            Book.straightIn()
             setIntent(Intent(this, MainActivity::class.java))
             return
         }
@@ -64,13 +70,14 @@ class MainActivity : FragmentActivity() {
             }
         val shared = if (intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT) else null
         if (uri == null && shared.isNullOrBlank()) return
+        Book.straightIn()
         lifecycleScope.launch {
             val text =
                 shared?.takeIf { "BEGIN:VCALENDAR" in it }
                     ?: withContext(Dispatchers.IO) {
                         runCatching {
-                            contentResolver.openInputStream(uri!!)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                        }
+                                contentResolver.openInputStream(uri!!)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                            }
                             .getOrNull()
                     }
             if (text == null) {
@@ -114,11 +121,7 @@ class MainActivity : FragmentActivity() {
                 val end =
                     intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, from?.end ?: 0L).takeIf { it > start }
                         ?: (start + if (allDay) 86_400_000L else 3_600_000L)
-                val rule =
-                    Ics.repeat(
-                        intent.getStringExtra(CalendarContract.Events.RRULE),
-                        ZoneId.systemDefault(),
-                    )
+                val rule = Ics.repeat(intent.getStringExtra(CalendarContract.Events.RRULE), ZoneId.systemDefault())
                 Diary.draft =
                     Event(
                         uid = Diary.newUid(),
@@ -167,6 +170,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         Lock.back()
+        Book.back()
     }
 
     override fun onResume() {
@@ -177,10 +181,12 @@ class MainActivity : FragmentActivity() {
     /** Leaving KueDiary: the journal is saved, the lock's clock starts, and a downloaded update goes on now. */
     override fun onStop() {
         super.onStop()
+        Voice.stop()
         Journal.saveNow()
-        Worries.saveNow()
+        Sittings.saveNow()
         if (isChangingConfigurations) return
         Lock.leaving()
+        Book.leaving()
         Updates.installIfReady(applicationContext)
     }
 }

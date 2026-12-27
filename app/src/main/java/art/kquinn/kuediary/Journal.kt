@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuediary
 
 import android.content.Context
@@ -20,8 +20,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * One day's journal. [mood]: 1 (awful) to 5 (great), 0 for none. [good]: the good things. [text]: the writing. [pages]:
- * the morning pages. [week]: the look back over the week, kept on its Monday. [updated]: when it last changed (ms).
+ * One day's journal. [text]: the writing. [updated]: when it last changed (ms). The rest is what the journal once asked
+ * for, kept and shown where there is any: [mood], 1 (awful) to 5 (great), 0 for none; [good], the good things; [pages],
+ * the morning pages; [week], the look back over the week, on its Monday.
  */
 data class JournalDay(
     val day: LocalDate,
@@ -53,9 +54,6 @@ data class JournalDay(
  * calendar or KuePhone's panel. It is in the daily copies and in Save a backup, with the diary.
  */
 object Journal {
-    /** The length of three pages by hand, roughly. */
-    const val PAGES_WORDS = 750
-
     var days by mutableStateOf<Map<LocalDate, JournalDay>>(emptyMap())
         private set
 
@@ -102,10 +100,11 @@ object Journal {
     private fun save() {
         waiting = true
         saving?.cancel()
-        saving = scope.launch {
-            delay(600)
-            saveNow()
-        }
+        saving =
+            scope.launch {
+                delay(600)
+                saveNow()
+            }
     }
 
     /** Writes any change still waiting. Safe to call at any time. */
@@ -115,14 +114,14 @@ object Journal {
         waiting = false
         val snapshot = days
         runCatching {
-            val f = file()
-            val tmp = File(f.parentFile, f.name + ".new")
-            tmp.writeText(toJson(snapshot))
-            if (!tmp.renameTo(f)) {
-                f.delete()
-                tmp.renameTo(f)
+                val f = file()
+                val tmp = File(f.parentFile, f.name + ".new")
+                tmp.writeText(toJson(snapshot))
+                if (!tmp.renameTo(f)) {
+                    f.delete()
+                    tmp.renameTo(f)
+                }
             }
-        }
             .onFailure {
                 waiting = true
                 Report.note("journal save: " + it.message)
@@ -141,20 +140,7 @@ object Journal {
         return out
     }
 
-    fun words(text: String): Int = text.split(Regex("\\s+")).count { it.isNotEmpty() }
-
     fun monday(day: LocalDate): LocalDate = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-
-    /** How many days running have something in them, up to [today] (or yesterday, when today is still empty). */
-    fun run(days: Map<LocalDate, JournalDay>, today: LocalDate): Int {
-        var d = if (days[today]?.blank == false) today else today.minusDays(1)
-        var n = 0
-        while (days[d]?.blank == false) {
-            n++
-            d = d.minusDays(1)
-        }
-        return n
-    }
 
     /** What was written a week, a month and some years before [day]: how long ago, and that day. */
     fun lookBack(days: Map<LocalDate, JournalDay>, day: LocalDate): List<Pair<String, JournalDay>> {

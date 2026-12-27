@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuediary
 
 import android.app.DatePickerDialog
@@ -173,7 +173,13 @@ object Say {
 /** The front page: the month, and under it the days with something on, side by side. */
 object DiaryPage {
     @Composable
-    fun Show(onSettings: () -> Unit, onImport: () -> Unit, onAdd: (LocalDate) -> Unit, onOpen: (String, Long) -> Unit) {
+    fun Show(
+        onSettings: () -> Unit,
+        onImport: () -> Unit,
+        onAdd: (LocalDate) -> Unit,
+        onSpeak: (LocalDate) -> Unit,
+        onOpen: (String, Long) -> Unit,
+    ) {
         val context = LocalContext.current
         // Kept outside the page, so coming back from adding or changing an entry shows the same month and day.
         val ym = Diary.month
@@ -190,6 +196,7 @@ object DiaryPage {
             }
         Column(Modifier.fillMaxSize()) {
             TopBar(onHome = { Diary.show(LocalDate.now()) }, onSettings = onSettings) {
+                IconButton(KueSettings.Icons.MIC, "Speak an entry", on = true) { onSpeak(day) }
                 IconButton(KueSettings.Icons.PLUS, "Add to the diary") { onAdd(day) }
             }
             UpdateOffer(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp))
@@ -331,7 +338,7 @@ object DiaryPage {
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Words(d.format(Say.HEAD), 15, K.Ink, bold = true, modifier = Modifier.weight(1f))
+                Print(d.format(Say.HEAD), 17, K.Ink, bold = true, modifier = Modifier.weight(1f))
                 val off = Say.off(d)
                 if (off.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
@@ -418,11 +425,7 @@ object DiaryPage {
                     Words(if (choosing) year.toString() else ym.atDay(1).format(Say.MONTH), 17, bold = true)
                     Spacer(Modifier.width(6.dp))
                     val turn by
-                        animateFloatAsState(
-                            if (choosing) 270f else 90f,
-                            tween(KueMotion.FOLD),
-                            label = "months",
-                        )
+                        animateFloatAsState(if (choosing) 270f else 90f, tween(KueMotion.FOLD), label = "months")
                     Box(Modifier.graphicsLayer { rotationZ = turn }) {
                         KueSettings.Icon(KueSettings.Icons.CHEVRON, 14.dp, K.Soft, 2.2f)
                     }
@@ -576,7 +579,7 @@ object DiaryPage {
 /** Adding or changing an entry. Nothing is kept until Save. */
 object EditPage {
     @Composable
-    fun Show(uid: String?, day: LocalDate, occurrence: Long?, onDone: () -> Unit) {
+    fun Show(uid: String?, day: LocalDate, occurrence: Long?, speak: Boolean, onDone: () -> Unit) {
         val context = LocalContext.current
         val old = uid?.let { Diary.events[it] }
         // What it starts filled in with: itself, or what another app's "Add to calendar" sent.
@@ -655,13 +658,36 @@ object EditPage {
         }
         // Straight to typing on a new, empty entry.
         val first = remember { FocusRequester() }
-        LaunchedEffect(uid) { if (seed == null) runCatching { first.requestFocus() } }
+        LaunchedEffect(uid) { if (seed == null && !speak) runCatching { first.requestFocus() } }
         val setStart = { d: LocalDate, t: LocalTime ->
             // The end moves with the start, so it keeps its length.
             val len = Duration.between(s, en)
             val ns = LocalDateTime.of(d, t)
             start = ns.toString()
             end = ns.plus(len).toString()
+        }
+        // Said in ordinary words: each part goes in its own place, and what wasn't said stays as it is.
+        val hear = { said: String ->
+            val got = Spoken.read(said, LocalDateTime.now())
+            if (got.title.isNotEmpty()) title = got.title
+            val on = got.day ?: s.toLocalDate()
+            val from = got.start
+            if (from != null) {
+                allDay = false
+                val at = LocalDateTime.of(on, from)
+                start = at.toString()
+                end =
+                    (got.end?.let { LocalDateTime.of(on, it) }?.let { if (it > at) it else it.plusDays(1) }
+                            ?: at.plusHours(1))
+                        .toString()
+            } else if (got.day != null) {
+                setStart(on, s.toLocalTime())
+                // A day with no time is the whole of it.
+                if (old == null) allDay = true
+            }
+            if (got.allDay) allDay = true
+            if (got.freq != Freq.NONE) freq = got.freq.name
+            got.reminder?.let { reminder = it }
         }
         Column(Modifier.fillMaxSize()) {
             Title(if (old == null) "Add to diary" else "Change entry", onDone, form = true) {
@@ -675,15 +701,17 @@ object EditPage {
             ) {
                 Column(Modifier.fillMaxWidth().surface(K.look).padding(horizontal = 14.dp, vertical = 4.dp)) {
                     Line(null) {
+                        val listening = Voice.at == "title"
                         Field(
-                            title,
-                            "What's on",
+                            if (listening && Voice.heard.isNotEmpty()) Voice.heard else title,
+                            if (listening) "Dentist on Tuesday at half two" else "What's on",
                             KeyboardCapitalization.Sentences,
-                            size = 18,
-                            modifier = Modifier.focusRequester(first),
+                            size = 17,
+                            modifier = Modifier.weight(1f).focusRequester(first),
                         ) {
                             title = it
                         }
+                        Voice.Mic("title", big = false, long = false, begin = speak) { said, _ -> hear(said) }
                     }
                     Rule()
                     Line(KueSettings.Icons.CALENDAR) {
@@ -738,7 +766,17 @@ object EditPage {
                     Line(PIN) { Field(place, "Where", KeyboardCapitalization.Words) { place = it } }
                     Rule()
                     Line(KueSettings.Icons.EDIT) {
-                        Field(notes, "Notes", KeyboardCapitalization.Sentences, lines = 6) { notes = it }
+                        val saying = if (Voice.at == "notes") Voice.heard else ""
+                        Field(
+                            if (saying.isEmpty()) notes else Dictation.join(notes, saying, true),
+                            "Notes",
+                            KeyboardCapitalization.Sentences,
+                            lines = 6,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            notes = it
+                        }
+                        Voice.Mic("notes", big = false) { said, f -> notes = Dictation.join(notes, said, f) }
                     }
                     if (old != null) {
                         Rule()
@@ -806,20 +844,24 @@ object EditPage {
     private fun pickDate(context: Context, at: LocalDate, then: (LocalDate) -> Unit) {
         DatePickerDialog(
                 context,
+                dialogs(),
                 { _, y, m, d -> then(LocalDate.of(y, m + 1, d)) },
                 at.year,
                 at.monthValue - 1,
                 at.dayOfMonth,
             )
-            .apply {
-                datePicker.firstDayOfWeek = Calendar.MONDAY
-            }
+            .apply { datePicker.firstDayOfWeek = Calendar.MONDAY }
             .show()
     }
 
     private fun pickTime(context: Context, at: LocalTime, then: (LocalTime) -> Unit) {
-        TimePickerDialog(context, { _, h, m -> then(LocalTime.of(h, m)) }, at.hour, at.minute, true).show()
+        TimePickerDialog(context, dialogs(), { _, h, m -> then(LocalTime.of(h, m)) }, at.hour, at.minute, true).show()
     }
+
+    /** The phone's own date and time pickers, light or dark as the pages are. */
+    private fun dialogs(): Int =
+        if (Book.night) android.R.style.Theme_DeviceDefault_Dialog_Alert
+        else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
 
     /** One line of the card: its icon ("" keeps the space, null has none), then what it holds. */
     @Composable
@@ -1025,10 +1067,13 @@ object ImportPage {
         val openFile =
             rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri == null) return@rememberLauncherForActivityResult
-                val text = runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                }
-                    .getOrNull()
+                val text =
+                    runCatching {
+                            context.contentResolver.openInputStream(uri)?.use {
+                                it.readBytes().toString(Charsets.UTF_8)
+                            }
+                        }
+                        .getOrNull()
                 if (text == null) {
                     Diary.told = "That file couldn't be read"
                     return@rememberLauncherForActivityResult

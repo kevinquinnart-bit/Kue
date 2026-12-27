@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuediary
 
 import android.content.Context
@@ -15,7 +15,7 @@ import java.time.format.DateTimeFormatter
  * day always gives the same words, and a list is gone right through before anything comes round again.
  */
 object Daily {
-    /** The parts of the Daily page that can be switched off: key and name. */
+    /** What the Daily page can have on it: key and name. None of it is there until it is chosen. */
     val PARTS =
         listOf(
             "thought" to "Thought for the day",
@@ -27,9 +27,13 @@ object Daily {
             "stars" to "Star sign and Moon",
         )
 
-    /** Parts switched off. */
-    var off by mutableStateOf<Set<String>>(emptySet())
+    /** Parts chosen. */
+    var on by mutableStateOf<Set<String>>(emptySet())
         private set
+
+    /** Whether there is a Daily page at all. */
+    val any: Boolean
+        get() = on.isNotEmpty()
 
     /** The person's star sign (0 is Aries), or -1 when they haven't picked one. */
     var sign by mutableIntStateOf(-1)
@@ -41,17 +45,17 @@ object Daily {
         if (::app.isInitialized) return
         app = context.applicationContext
         val p = prefs()
-        off = p.getStringSet("off", emptySet()).orEmpty().toSet()
+        on = p.getStringSet("on", emptySet()).orEmpty().filter { k -> PARTS.any { it.first == k } }.toSet()
         sign = p.getInt("sign", -1).coerceIn(-1, 11)
     }
 
     private fun prefs() = app.getSharedPreferences("kue-daily", Context.MODE_PRIVATE)
 
-    fun shows(part: String): Boolean = part !in off
+    fun shows(part: String): Boolean = part in on
 
-    fun choose(part: String, on: Boolean) {
-        off = if (on) off - part else off + part
-        prefs().edit().putStringSet("off", off).apply()
+    fun choose(part: String, want: Boolean) {
+        on = if (want) on + part else on - part
+        prefs().edit().putStringSet("on", on).apply()
     }
 
     fun chooseSign(to: Int) {
@@ -59,11 +63,12 @@ object Daily {
         prefs().edit().putInt("sign", sign).apply()
     }
 
-    private fun read(name: String): List<String> = runCatching {
-        app.assets.open("daily/$name.txt").bufferedReader().use { it.readLines() }.filter { it.isNotBlank() }
-    }
-        .onFailure { Report.note("daily $name: " + it.message) }
-        .getOrDefault(emptyList())
+    private fun read(name: String): List<String> =
+        runCatching {
+                app.assets.open("daily/$name.txt").bufferedReader().use { it.readLines() }.filter { it.isNotBlank() }
+            }
+            .onFailure { Report.note("daily $name: " + it.message) }
+            .getOrDefault(emptyList())
 
     private val thoughts by lazy { read("thoughts") }
     private val facts by lazy { read("facts") }
@@ -86,7 +91,7 @@ object Daily {
     /** Something to write about on [day]; [another]: how many times another was asked for. */
     fun prompt(day: LocalDate, another: Int = 0): String = pick(prompts, day, another * 7L).orEmpty()
 
-    /** Somewhere to go alone, this week's; [another]: how many times another was asked for. */
+    /** Something to do for its own sake, this week's; [another]: how many times another was asked for. */
     fun outing(day: LocalDate, another: Int = 0): String =
         outings
             .getOrNull(

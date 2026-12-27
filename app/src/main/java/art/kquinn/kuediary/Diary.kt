@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuediary
 
 import android.content.Context
@@ -55,9 +55,9 @@ object Diary {
         app = context.applicationContext
         // First, so today's copy has the journal in it.
         Journal.init(app)
-        Worries.init(app)
+        Sittings.init(app)
         events = runCatching { fromJson(file().readText()) }.getOrDefault(emptyMap())
-        val tidied = Events.tidy(events)
+        val tidied = Events.tidy(Events.renamed(events))
         if (tidied != events) {
             events = tidied
             save()
@@ -137,7 +137,7 @@ object Diary {
     }
 
     /** The whole diary and journal as a calendar file, for a backup any calendar can read. */
-    fun backupText(): String = Ics.write(live, journal = Journal.days.values, worries = Worries.all.values)
+    fun backupText(): String = Ics.write(live, journal = Journal.days.values, sittings = Sittings.all.values)
 
     /** A calendar file's events put in (a restore or an import): each added, or updated where it is newer. */
     fun restore(text: String): Int {
@@ -146,9 +146,9 @@ object Diary {
         for (e in read.events) now = Events.merge(now, e).first
         val journal = Ics.readJournal(text)
         Journal.putBack(journal)
-        val worries = Ics.readWorries(text)
-        Worries.putBack(worries)
-        val n = read.events.size + journal.size + worries.size
+        val sittings = Ics.readSittings(text)
+        Sittings.putBack(sittings)
+        val n = read.events.size + journal.size + sittings.size
         events = Events.tidy(now)
         save()
         return n
@@ -158,23 +158,24 @@ object Diary {
         val snapshot = events
         scope.launch {
             runCatching {
-                val f = file()
-                val tmp = File(f.parentFile, f.name + ".new")
-                tmp.writeText(toJson(snapshot))
-                if (!tmp.renameTo(f)) {
-                    f.delete()
-                    tmp.renameTo(f)
+                    val f = file()
+                    val tmp = File(f.parentFile, f.name + ".new")
+                    tmp.writeText(toJson(snapshot))
+                    if (!tmp.renameTo(f)) {
+                        f.delete()
+                        tmp.renameTo(f)
+                    }
                 }
-            }
                 .onFailure { Report.note("diary save: " + it.message) }
             keepDaily()
         }
         // Into the phone's calendar a moment later, once a run of changes has settled.
         mirroring?.cancel()
-        mirroring = scope.launch {
-            delay(600)
-            PhoneCalendar.mirror(app, live)
-        }
+        mirroring =
+            scope.launch {
+                delay(600)
+                PhoneCalendar.mirror(app, live)
+            }
     }
 
     /** Today's copy in backups/ (a calendar file), and only the last 14 kept. */

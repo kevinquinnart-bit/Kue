@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuediary
 
 import com.google.gson.JsonParser
@@ -138,30 +138,37 @@ object Ics {
             .replace("\n", "\\n")
 
     /** A DTSTART or DTEND: its time in ms, and whether it is a whole day. */
-    private fun time(p: Prop, fallback: ZoneId): Pair<Long, Boolean>? = runCatching {
-        val v = p.value.trim()
-        if (p.params["VALUE"].equals("DATE", true) || (v.length == 8 && v.all { it.isDigit() })) {
-            LocalDate.parse(v.take(8), DateTimeFormatter.BASIC_ISO_DATE).toEpochDay() * 86_400_000L to true
-        } else {
-            val local =
-                LocalDateTime.parse(v.removeSuffix("Z").take(15), DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss"))
-            val z = if (v.endsWith("Z")) ZoneOffset.UTC else zone(p.params["TZID"], fallback)
-            local.atZone(z).toInstant().toEpochMilli() to false
-        }
-    }
-        .getOrNull()
+    private fun time(p: Prop, fallback: ZoneId): Pair<Long, Boolean>? =
+        runCatching {
+                val v = p.value.trim()
+                if (p.params["VALUE"].equals("DATE", true) || (v.length == 8 && v.all { it.isDigit() })) {
+                    LocalDate.parse(v.take(8), DateTimeFormatter.BASIC_ISO_DATE).toEpochDay() * 86_400_000L to true
+                } else {
+                    val local =
+                        LocalDateTime.parse(
+                            v.removeSuffix("Z").take(15),
+                            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss"),
+                        )
+                    val z = if (v.endsWith("Z")) ZoneOffset.UTC else zone(p.params["TZID"], fallback)
+                    local.atZone(z).toInstant().toEpochMilli() to false
+                }
+            }
+            .getOrNull()
 
     /** An iCalendar duration ("PT1H30M", "P1D", "-PT15M") in ms. */
-    fun duration(s: String): Long? = runCatching {
-        val neg = s.startsWith("-")
-        // Android's own calendar writes "P3600S", with no T before the hours, minutes or seconds.
-        val body =
-            s.trimStart('-', '+').let { b -> Regex("^P(\\d+[HMS])$").find(b)?.let { "PT" + it.groupValues[1] } ?: b }
-        val weeks = Regex("^P(\\d+)W$").find(body)?.groupValues?.get(1)?.toLong()
-        val ms = if (weeks != null) weeks * 7 * 86_400_000L else Duration.parse(body).toMillis()
-        if (neg) -ms else ms
-    }
-        .getOrNull()
+    fun duration(s: String): Long? =
+        runCatching {
+                val neg = s.startsWith("-")
+                // Android's own calendar writes "P3600S", with no T before the hours, minutes or seconds.
+                val body =
+                    s.trimStart('-', '+').let { b ->
+                        Regex("^P(\\d+[HMS])$").find(b)?.let { "PT" + it.groupValues[1] } ?: b
+                    }
+                val weeks = Regex("^P(\\d+)W$").find(body)?.groupValues?.get(1)?.toLong()
+                val ms = if (weeks != null) weeks * 7 * 86_400_000L else Duration.parse(body).toMillis()
+                if (neg) -ms else ms
+            }
+            .getOrNull()
 
     /**
      * How a repeat rule ("FREQ=WEEKLY;INTERVAL=2;UNTIL=…") repeats: how often, every how many, until, how many times.
@@ -321,11 +328,11 @@ object Ics {
             )
         }
 
-    /** The worries in a backup. One that can't be read is passed over. */
-    fun readWorries(text: String): List<Worry> =
+    /** The sittings of Mindfulness in a backup. One that can't be read is passed over. */
+    fun readSittings(text: String): List<Sitting> =
         journals(text).mapNotNull { got ->
             got["X-KUE-WORRY"]?.let { p ->
-                runCatching { Worries.worry(JsonParser.parseString(unescape(p.value)).asJsonObject) }.getOrNull()
+                runCatching { Sittings.sitting(JsonParser.parseString(unescape(p.value)).asJsonObject) }.getOrNull()
             }
         }
 
@@ -349,14 +356,15 @@ object Ics {
 
     /**
      * [events] as one calendar file ([method] "REQUEST" for an invite; "" for a backup). Deleted ones are left out.
-     * [journal] and [worries]: the journal's days and the worries, for a backup only; other calendars pass over them.
+     * [journal] and [sittings]: the journal's days and the sittings of Mindfulness, for a backup only; other calendars
+     * pass over them.
      */
     fun write(
         events: Collection<Event>,
         method: String = "",
         now: Long = System.currentTimeMillis(),
         journal: Collection<JournalDay> = emptyList(),
-        worries: Collection<Worry> = emptyList(),
+        sittings: Collection<Sitting> = emptyList(),
     ): String {
         val out = ArrayList<String>()
         out += "BEGIN:VCALENDAR"
@@ -408,14 +416,14 @@ object Ics {
             if (d.week.isNotEmpty()) out += "X-KUE-WEEK:" + escape(d.week)
             out += "END:VJOURNAL"
         }
-        for (w in worries) {
+        for (w in sittings) {
             if (w.blank) continue
             out += "BEGIN:VJOURNAL"
             out += "UID:worry-" + w.id
             out += "DTSTAMP:" + stamp(now)
-            out += "SUMMARY:Worry"
+            out += "SUMMARY:Mindfulness"
             out += "CLASS:PRIVATE"
-            out += "X-KUE-WORRY:" + escape(Worries.json(w).toString())
+            out += "X-KUE-WORRY:" + escape(Sittings.json(w).toString())
             out += "END:VJOURNAL"
         }
         out += "END:VCALENDAR"

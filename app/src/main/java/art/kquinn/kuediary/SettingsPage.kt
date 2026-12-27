@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuediary
 
 import android.Manifest
@@ -37,7 +37,7 @@ object SettingsPage {
     private val places =
         listOf(
             KueSettings.Place("account", "Account", null, "No account needed"),
-            KueSettings.Place("app", "KueDiary", "Journal", "Lock the journal"),
+            KueSettings.Place("app", "KueDiary", "Journal", "Lock the journal and Mindfulness"),
             KueSettings.Place("app", "KueDiary", "Daily", "Your star sign"),
             KueSettings.Place("app", "KueDiary", "Phone calendar", "Show the diary on the home screen"),
             KueSettings.Place("app", "KueDiary", null, "Bring in from Google and other calendars"),
@@ -46,6 +46,10 @@ object SettingsPage {
             KueSettings.Place("backup", "Backup and sync", null, "Restore from a backup"),
             KueSettings.Place("backup", "Backup and sync", null, "Copies kept on this phone"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
+            KueSettings.Place("look", "Look and feel", null, "Leather cover"),
+            KueSettings.Place("look", "Look and feel", null, "Leather"),
+            KueSettings.Place("look", "Look and feel", null, "Night pages"),
+            KueSettings.Place("look", "Look and feel", null, "Handwriting"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
             KueSettings.Place("notices", "Notifications", null, "Notices"),
             KueSettings.Place("backup", "Backup and sync", null, "Android's own backup"),
@@ -145,7 +149,7 @@ object SettingsPage {
                         note = if (Lock.on) "Locked" else "",
                     ) {
                         KueSettings.Toggle(
-                            "Lock the journal",
+                            "Lock the journal and Mindfulness",
                             "Fingerprint, face or your phone's PIN.",
                             Lock.on,
                             look,
@@ -153,19 +157,14 @@ object SettingsPage {
                             activity?.let { Lock.choose(it, want) { said -> Diary.told = said } }
                         }
                     }
-                    KueSettings.Section("Daily", sectionOpen("app|Daily"), look, { flip("app|Daily") }) {
-                        for ((part, name) in Daily.PARTS) KueSettings.Toggle(name, "", Daily.shows(part), look) {
-                            Daily.choose(part, it)
-                        }
-                        if (Daily.shows("stars"))
-                            KueSettings.Choices(
-                                "Your star sign",
-                                listOf("Not picked") + Stars.SIGNS,
-                                Daily.sign + 1,
-                                look,
-                            ) {
-                                Daily.chooseSign(it - 1)
-                            }
+                    KueSettings.Section(
+                        "Daily",
+                        sectionOpen("app|Daily"),
+                        look,
+                        { flip("app|Daily") },
+                        note = if (Daily.any) Daily.on.size.toString() + " on" else "Off",
+                    ) {
+                        DailyPage.Switches()
                     }
                     // KueDiary as the phone's calendar app.
                     KueSettings.Section(
@@ -192,10 +191,7 @@ object SettingsPage {
                             ) {
                                 runCatching {
                                     context.startActivity(
-                                        Intent(
-                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                Uri.parse("package:$pkg"),
-                                            )
+                                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     )
                                 }
@@ -238,10 +234,21 @@ object SettingsPage {
                     look,
                     { toggle("look") },
                 ) {
+                    KueSettings.Toggle("Leather cover", "Opens like a book.", Book.covered, look) {
+                        Book.chooseCovered(it)
+                    }
+                    if (Book.covered)
+                        KueSettings.Choices("Leather", Book.LEATHERS.map { it.name }, Book.leather, look) {
+                            Book.chooseLeather(it)
+                        }
+                    KueSettings.Toggle("Night pages", "Dark, for writing in bed.", Book.night, look) {
+                        Book.chooseNight(it)
+                    }
+                    KueSettings.Toggle("Handwriting", "For what you write.", Book.hand, look) { Book.chooseHand(it) }
                     KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                     KueSettings.Toggle(
                         "Stronger contrast",
-                        "Grey writing drawn nearly white, easier to read.",
+                        "Quieter words drawn darker, easier to read.",
                         KueSettings.contrast,
                         look,
                     ) {
@@ -279,12 +286,13 @@ object SettingsPage {
                         ActivityResultContracts.CreateDocument("text/calendar")
                     ) { uri ->
                         if (uri == null) return@rememberLauncherForActivityResult
-                        val ok = runCatching {
-                            context.contentResolver.openOutputStream(uri)?.use {
-                                it.write(Diary.backupText().toByteArray())
-                            }
-                        }
-                            .isSuccess
+                        val ok =
+                            runCatching {
+                                    context.contentResolver.openOutputStream(uri)?.use {
+                                        it.write(Diary.backupText().toByteArray())
+                                    }
+                                }
+                                .isSuccess
                         Diary.told = if (ok) "Backup saved" else "The backup couldn't be saved there"
                     }
                 val openFrom =
@@ -292,12 +300,13 @@ object SettingsPage {
                         ActivityResultContracts.OpenDocument()
                     ) { uri ->
                         if (uri == null) return@rememberLauncherForActivityResult
-                        val text = runCatching {
-                            context.contentResolver.openInputStream(uri)?.use {
-                                it.readBytes().toString(Charsets.UTF_8)
-                            }
-                        }
-                            .getOrNull()
+                        val text =
+                            runCatching {
+                                    context.contentResolver.openInputStream(uri)?.use {
+                                        it.readBytes().toString(Charsets.UTF_8)
+                                    }
+                                }
+                                .getOrNull()
                         Diary.told =
                             if (text == null) "That file couldn't be read"
                             else
@@ -315,7 +324,7 @@ object SettingsPage {
                     { toggle("backup") },
                 ) {
                     KueSettings.Note(
-                        "A copy is kept on this phone each day, the last 14. Save a backup to keep one somewhere else. Your journal and worries are in it, and anyone with the file can read them.",
+                        "A copy is kept on this phone each day, the last 14. Save a backup to keep one somewhere else. Your journal and Mindfulness are in it, and anyone with the file can read them.",
                         look,
                     )
                     Button("Save a backup", main = true, icon = KueSettings.Icons.BACKUP) {
@@ -352,7 +361,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "Your diary and journal stay on this phone and go only where you save a backup. On this day and birthdays come from Wikipedia; nothing you write is sent.",
+                        "Your diary and journal stay on this phone and go only where you save a backup. On this day and birthdays come from Wikipedia; nothing you write is sent. When you speak, your phone's own speech service writes it down, on the phone where it can. No recording is kept.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }

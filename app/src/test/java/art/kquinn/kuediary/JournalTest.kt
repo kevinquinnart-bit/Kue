@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuediary
 
 import java.time.LocalDate
@@ -66,17 +66,13 @@ class JournalTest {
     }
 
     @Test
-    fun wordsRunsAndLookingBack() {
-        assertEquals(0, Journal.words("  \n "))
-        assertEquals(4, Journal.words(" one two\nthree  four "))
+    fun lookingBackAndFinding() {
         assertEquals(LocalDate.of(2026, 12, 21), Journal.monday(day))
         val days =
             listOf(1L, 2L, 3L, 5L, 7L)
                 .map { JournalDay(day.minusDays(it), text = "Day $it") }
                 .plus(JournalDay(day.minusYears(3), text = "Then"))
                 .associateBy { it.day }
-        assertEquals(3, Journal.run(days, day))
-        assertEquals(4, Journal.run(days + (day to JournalDay(day, mood = 3)), day))
         assertEquals(listOf("A week ago", "3 years ago"), Journal.lookBack(days, day).map { it.first })
         assertEquals(listOf("Then"), Journal.find(days, "THEN").map { it.text })
         assertTrue(Journal.find(days, " ").isEmpty())

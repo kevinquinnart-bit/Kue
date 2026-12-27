@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuediary
 
 import android.content.Context
@@ -41,7 +41,7 @@ object KuePanels {
                 rows += PanelRow("line", it, "", "open:daily")
             }
         if (Daily.shows("fact")) Daily.fact(today)?.let { rows += PanelRow("line", it, "", "open:daily") }
-        if (rows.size == 1) rows += PanelRow("line", "Open Daily", "", "open:daily")
+        if (rows.size == 1) rows += PanelRow("line", "Choose what's here", "", "open:daily")
         return rows
     }
 

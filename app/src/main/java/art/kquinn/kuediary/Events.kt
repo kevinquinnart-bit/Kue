@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuediary
 
 import java.time.Instant
@@ -180,6 +180,15 @@ object Events {
             sequence = maxOf(a.sequence, b.sequence),
             updated = now,
         )
+
+    private val OLD_NAME = Regex("^artist'?s? date(?::\\s*|\\s*$)", RegexOption.IGNORE_CASE)
+
+    /** Entries put in by the journal's old habits lose the name those had, and keep what they are. */
+    fun renamed(have: Map<String, Event>, now: Long = System.currentTimeMillis()): Map<String, Event> =
+        have.mapValues { (_, e) ->
+            val title = OLD_NAME.replace(e.title, "")
+            if (title == e.title) e else e.copy(title = title.ifBlank { "Something for me" }, updated = now)
+        }
 
     /** [have] with each entry kept twice made one: the earliest stays, its twins are marked as taken off. */
     fun tidy(have: Map<String, Event>, now: Long = System.currentTimeMillis()): Map<String, Event> {

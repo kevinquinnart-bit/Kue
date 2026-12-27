@@ -1,7 +1,8 @@
-// v2026.12.26
+// v2026.12.27
 package art.kquinn.kuediary
 
 import android.Manifest
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.Font
@@ -58,29 +61,100 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import art.kquinn.kuediary.KueSettings.surface
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** KueDiary's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/**
+ * KueDiary's colours. White paper printed in two inks, blue-black and red, with pale blue ruling, as desk diaries are;
+ * or, with Night pages on, the Kue apps' dark blue page and yellow.
+ */
 object K {
-    val Page = Color(0xFF0E1626)
-    val Panel = Color(0xFF16213A)
-    val Raised = Color(0xFF263A63)
+    private class Inks(
+        val page: Color,
+        val panel: Color,
+        val raised: Color,
+        val accent: Color,
+        val onAccent: Color,
+        val ink: Color,
+        val soft: Color,
+        val strong: Color,
+        val cue: Color,
+        val pen: Color,
+        val feint: Color,
+    )
+
+    private val paper =
+        Inks(
+            page = Color(0xFFF5F7F4),
+            panel = Color(0xFFFFFFFF),
+            raised = Color(0xFFDFE9F1),
+            accent = Color(0xFFB3243A),
+            onAccent = Color.White,
+            ink = Color(0xFF16233F),
+            soft = Color(0xFF566178),
+            strong = Color(0xFF2E3A52),
+            cue = Color(0xFF0A6BAA),
+            pen = Color(0xFF1F3F9A),
+            feint = Color(0xFF38B6F2).copy(alpha = 0.34f),
+        )
+    private val night =
+        Inks(
+            page = Color(0xFF0E1626),
+            panel = Color(0xFF16213A),
+            raised = Color(0xFF263A63),
+            accent = Color(0xFFFFD23F),
+            onAccent = Color(0xFF111111),
+            ink = Color.White,
+            soft = Color(0xFFB9C2D3),
+            strong = Color(0xFFE8EDF5),
+            cue = Color(0xFF5CCEFF),
+            pen = Color(0xFFBFDDFF),
+            feint = Color(0xFF5CCEFF).copy(alpha = 0.16f),
+        )
+    private val now: Inks
+        get() = if (Book.night) night else paper
+
+    val Page: Color
+        get() = now.page
+
+    val Panel: Color
+        get() = now.panel
+
+    val Raised: Color
+        get() = now.raised
+
     /** The thin edge on fields, drop-downs and second-choice buttons, the same in every Kue app. */
     val Edge: Color
         get() = KueSettings.edgeColour(look)
 
-    val Accent = Color(0xFFFFD23F)
-    val Ink = Color.White
-    /** Soft grey text; nearly white with Stronger contrast on (Settings › Look and feel). */
-    val Soft: Color
-        get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
+    val Accent: Color
+        get() = now.accent
 
-    /** The light blue of the Kue K: "where you are". */
-    val KueBlue = Color(0xFF5CCEFF)
-    val Dark = Color(0xFF111111)
+    /** What is drawn on something filled with [Accent]. */
+    val OnAccent: Color
+        get() = now.onAccent
+
+    val Ink: Color
+        get() = now.ink
+
+    /** Quieter words; nearly as strong as the rest with Stronger contrast on (Settings › Look and feel). */
+    val Soft: Color
+        get() = if (KueSettings.contrast) now.strong else now.soft
+
+    /** The blue of the Kue K: "where you are". */
+    val KueBlue: Color
+        get() = now.cue
+
+    /** The pen the person writes with, and the ruling they write on. */
+    val Pen: Color
+        get() = now.pen
+
+    val Feint: Color
+        get() = now.feint
+
     val Poppins =
         FontFamily(
             Font(R.font.poppins_regular, FontWeight.Normal),
@@ -88,17 +162,24 @@ object K {
             Font(R.font.poppins_bold, FontWeight.SemiBold),
         )
 
-    val look =
+    private fun lookOf(i: Inks) =
         KueSettings.Look(
-            page = Page,
-            panel = Panel,
-            raised = Raised,
-            accent = Accent,
-            onAccent = Dark,
-            ink = Ink,
+            page = i.page,
+            panel = i.panel,
+            raised = i.raised,
+            accent = i.accent,
+            onAccent = i.onAccent,
+            ink = i.ink,
             soft = { Soft },
             font = Poppins,
+            cue = i.cue,
         )
+
+    private val paperLook = lookOf(paper)
+    private val nightLook = lookOf(night)
+
+    val look: KueSettings.Look
+        get() = if (Book.night) nightLook else paperLook
 }
 
 /** Words, never cut short with "…" (every Kue app). */
@@ -284,37 +365,54 @@ sealed class Screen {
     /**
      * Adding ([uid] null) or changing an entry; [occurrence]: the start of the one time tapped, for a repeating one.
      */
-    data class Edit(val uid: String?, val day: String, val occurrence: Long? = null) : Screen()
+    data class Edit(
+        val uid: String?,
+        val day: String,
+        val occurrence: Long? = null,
+        /** Listens straight away. */
+        val speak: Boolean = false,
+    ) : Screen()
 
     /** Bringing entries in from Google and the phone's other calendars, or a file. */
     data object Import : Screen()
 
-    /** The journal's morning pages, weekly check-in and search. */
-    data object Pages : Screen()
-
-    data object Week : Screen()
-
+    /** Looking for words in the journal. */
     data object Find : Screen()
 
-    /** The worries, and one of them. */
-    data object Worries : Screen()
+    /** One sitting of Mindfulness. */
+    data class Sitting(val id: String) : Screen()
 
-    data class Worry(val id: String) : Screen()
+    /** Choosing what Daily has on it. */
+    data object Extras : Screen()
 }
 
 object Ui {
-    /** The tab showing: diary, journal or daily. */
+    /** The tab showing: diary, journal, mindful or daily. */
     var tab by mutableStateOf("diary")
 
-    private val tabs =
-        listOf(
-            Triple("diary", "Diary", KueSettings.Icons.CALENDAR),
-            Triple("journal", "Journal", KueSettings.Icons.COMPOSER),
-            Triple("daily", "Daily", DailyPage.SUNRISE),
-        )
+    /** Daily has a tab only once something has been chosen for it. */
+    private val tabs: List<Triple<String, String, String>>
+        get() =
+            listOf(
+                Triple("diary", "Diary", KueSettings.Icons.CALENDAR),
+                Triple("journal", "Journal", KueSettings.Icons.COMPOSER),
+                Triple("mindful", "Mindfulness", MindfulPage.ICON),
+            ) + if (Daily.any) listOf(Triple("daily", "Daily", DailyPage.PRINTED)) else emptyList()
 
     @Composable
     fun App() {
+        // Dark signs along the top of the phone on a white page, light ones on leather and at night.
+        val view = LocalView.current
+        val light = !Book.shut && !Book.night
+        SideEffect {
+            (view.context as? Activity)?.window?.let { w ->
+                WindowCompat.getInsetsController(w, view).run {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
+            }
+        }
+        LaunchedEffect(Daily.any) { if (!Daily.any && tab == "daily") tab = "diary" }
         // The "KueDiary … is on" notice needs Android's yes (13 on). Asked once, the first time it opens.
         val noticeContext = LocalContext.current
         val askNotices =
@@ -349,8 +447,10 @@ object Ui {
                     }
                     a == "daily" -> {
                         Diary.show(LocalDate.now())
-                        tab = "daily"
-                        Screen.Diary
+                        if (Daily.any) {
+                            tab = "daily"
+                            Screen.Diary
+                        } else Screen.Extras
                     }
                     else -> Screen.Diary
                 }
@@ -359,81 +459,83 @@ object Ui {
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * KueSettings.textScale)) {
-            Box(Modifier.fillMaxSize().background(K.Page)) {
-                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    Box(Modifier.weight(1f)) {
-                        val home = { screen = Screen.Diary }
-                        val invite = Diary.invite
-                        if (invite != null) InvitePage.Show(invite) { Diary.invite = null }
-                        // Every page of the journal waits for the lock.
-                        else if (
-                            Lock.locked &&
-                                ((screen == Screen.Diary && tab == "journal") ||
-                                    screen == Screen.Pages ||
-                                    screen == Screen.Week ||
-                                    screen == Screen.Find ||
-                                    screen == Screen.Worries ||
-                                    screen is Screen.Worry)
-                        ) {
-                            JournalPage.Locked(
-                                onHome = {
-                                    tab = "diary"
-                                    screen = Screen.Diary
-                                },
-                                onSettings = { screen = Screen.Settings },
-                            )
-                        } else
-                            KueMotion.Pages(screen, Screen.Diary, K.Page) { s ->
-                                when (s) {
-                                    Screen.Diary ->
-                                        KueMotion.Side(tab, tabs.map { it.first }) { t ->
-                                            when (t) {
-                                                "journal" ->
-                                                    JournalPage.Show(
-                                                        onHome = { tab = "diary" },
-                                                        onSettings = { screen = Screen.Settings },
-                                                        onPages = { screen = Screen.Pages },
-                                                        onWeek = { screen = Screen.Week },
-                                                        onFind = { screen = Screen.Find },
-                                                        onWorries = { screen = Screen.Worries },
-                                                        onPlan = { screen = Screen.Edit(null, it.toString()) },
-                                                    )
-                                                "daily" ->
-                                                    DailyPage.Show(
-                                                        onHome = { tab = "diary" },
-                                                        onSettings = { screen = Screen.Settings },
-                                                    )
-                                                else ->
-                                                    DiaryPage.Show(
-                                                        onSettings = { screen = Screen.Settings },
-                                                        onImport = { screen = Screen.Import },
-                                                        onAdd = { screen = Screen.Edit(null, it.toString()) },
-                                                        onOpen = { uid, at ->
-                                                            screen =
-                                                                Screen.Edit(
-                                                                    uid,
-                                                                    LocalDate.now().toString(),
-                                                                    at,
-                                                                )
-                                                        },
-                                                    )
+            Cover.Over {
+                Box(Modifier.fillMaxSize().background(K.Page)) {
+                    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                        Box(Modifier.weight(1f)) {
+                            val home = { screen = Screen.Diary }
+                            val invite = Diary.invite
+                            if (invite != null) InvitePage.Show(invite) { Diary.invite = null }
+                            // Every page of the journal and Mindfulness waits for the lock.
+                            else if (
+                                Lock.locked &&
+                                    ((screen == Screen.Diary && (tab == "journal" || tab == "mindful")) ||
+                                        screen == Screen.Find ||
+                                        screen is Screen.Sitting)
+                            ) {
+                                JournalPage.Locked(
+                                    onHome = {
+                                        tab = "diary"
+                                        screen = Screen.Diary
+                                    },
+                                    onSettings = { screen = Screen.Settings },
+                                )
+                            } else
+                                KueMotion.Pages(screen, Screen.Diary, K.Page) { s ->
+                                    when (s) {
+                                        Screen.Diary ->
+                                            KueMotion.Side(tab, tabs.map { it.first }) { t ->
+                                                when (t) {
+                                                    "journal" ->
+                                                        JournalPage.Show(
+                                                            onHome = { tab = "diary" },
+                                                            onSettings = { screen = Screen.Settings },
+                                                            onFind = { screen = Screen.Find },
+                                                            onSitting = { screen = Screen.Sitting(it) },
+                                                            onExtras = { screen = Screen.Extras },
+                                                        )
+                                                    "mindful" ->
+                                                        MindfulPage.Show(
+                                                            onHome = { tab = "diary" },
+                                                            onSettings = { screen = Screen.Settings },
+                                                            onOpen = { screen = Screen.Sitting(it) },
+                                                        )
+                                                    "daily" ->
+                                                        DailyPage.Show(
+                                                            onHome = { tab = "diary" },
+                                                            onSettings = { screen = Screen.Settings },
+                                                            onExtras = { screen = Screen.Extras },
+                                                        )
+                                                    else ->
+                                                        DiaryPage.Show(
+                                                            onSettings = { screen = Screen.Settings },
+                                                            onImport = { screen = Screen.Import },
+                                                            onAdd = { screen = Screen.Edit(null, it.toString()) },
+                                                            onSpeak = {
+                                                                screen = Screen.Edit(null, it.toString(), speak = true)
+                                                            },
+                                                            onOpen = { uid, at ->
+                                                                screen =
+                                                                    Screen.Edit(uid, LocalDate.now().toString(), at)
+                                                            },
+                                                        )
+                                                }
                                             }
-                                        }
-                                    Screen.Pages -> JournalPage.Pages(home)
-                                    Screen.Week -> JournalPage.Week(home)
-                                    Screen.Find -> JournalPage.Find(home)
-                                    Screen.Worries -> WorryPage.All(home) { screen = Screen.Worry(it) }
-                                    is Screen.Worry -> WorryPage.One(s.id) { screen = Screen.Worries }
-                                    Screen.Settings ->
-                                        SettingsPage.Show(onBack = home, onImport = { screen = Screen.Import })
-                                    Screen.Import -> ImportPage.Show(home)
-                                    is Screen.Edit -> EditPage.Show(s.uid, LocalDate.parse(s.day), s.occurrence, home)
+                                        Screen.Find -> JournalPage.Find(home)
+                                        is Screen.Sitting -> MindfulPage.One(s.id, home)
+                                        Screen.Extras -> DailyPage.Extras(home)
+                                        Screen.Settings ->
+                                            SettingsPage.Show(onBack = home, onImport = { screen = Screen.Import })
+                                        Screen.Import -> ImportPage.Show(home)
+                                        is Screen.Edit ->
+                                            EditPage.Show(s.uid, LocalDate.parse(s.day), s.occurrence, s.speak, home)
+                                    }
                                 }
-                            }
+                        }
+                        KueMotion.Told(Diary.told, K.look)
+                        KueMotion.Told(Updates.doing, K.look)
+                        KueMotion.Fold(screen == Screen.Diary && Diary.invite == null) { Tabs() }
                     }
-                    KueMotion.Told(Diary.told, K.look)
-                    KueMotion.Told(Updates.doing, K.look)
-                    KueMotion.Fold(screen == Screen.Diary && Diary.invite == null) { Tabs() }
                 }
             }
         }
