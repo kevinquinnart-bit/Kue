@@ -1,10 +1,12 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuediary
 
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.CalendarContract
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -27,7 +29,8 @@ class MainActivity : FragmentActivity() {
         Lock.init(this)
         Book.init(this)
         // The leather goes right to the edges of the screen.
-        enableEdgeToEdge()
+        val bar = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(bar, bar)
         handle(intent)
         // Words on screen can be held to select and copy.
         setContent { SelectionContainer { Ui.App() } }
@@ -43,7 +46,8 @@ class MainActivity : FragmentActivity() {
         intent ?: return
         intent.getStringExtra(KuePanelProvider.OPEN)?.let { where ->
             intent.removeExtra(KuePanelProvider.OPEN)
-            if (where.isNotEmpty()) Book.straightIn()
+            // By its cover, unless it is to add something.
+            if (where == "add") Book.straightIn() else Book.opening()
             // From KuePhone's dashboard, feed or search: "event:<phone calendar row>:<start>" opens that entry when it
             // is KueDiary's own, or its day when it is another calendar's.
             if (where.startsWith("event:")) {
@@ -57,8 +61,9 @@ class MainActivity : FragmentActivity() {
             } else if (where.isNotEmpty()) Diary.asked = where
             return
         }
+        if (intent.action == Intent.ACTION_MAIN) Book.opening()
         if (calendarAsk(intent)) {
-            Book.straightIn()
+            if (intent.action == Intent.ACTION_VIEW) Book.opening() else Book.straightIn()
             setIntent(Intent(this, MainActivity::class.java))
             return
         }

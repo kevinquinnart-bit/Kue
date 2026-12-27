@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuediary
 
 import android.app.DatePickerDialog
@@ -338,7 +338,7 @@ object DiaryPage {
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Print(d.format(Say.HEAD), 17, K.Ink, bold = true, modifier = Modifier.weight(1f))
+                Words(d.format(Say.HEAD), 17, K.Ink, bold = true, modifier = Modifier.weight(1f))
                 val off = Say.off(d)
                 if (off.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
@@ -844,7 +844,6 @@ object EditPage {
     private fun pickDate(context: Context, at: LocalDate, then: (LocalDate) -> Unit) {
         DatePickerDialog(
                 context,
-                dialogs(),
                 { _, y, m, d -> then(LocalDate.of(y, m + 1, d)) },
                 at.year,
                 at.monthValue - 1,
@@ -855,13 +854,8 @@ object EditPage {
     }
 
     private fun pickTime(context: Context, at: LocalTime, then: (LocalTime) -> Unit) {
-        TimePickerDialog(context, dialogs(), { _, h, m -> then(LocalTime.of(h, m)) }, at.hour, at.minute, true).show()
+        TimePickerDialog(context, { _, h, m -> then(LocalTime.of(h, m)) }, at.hour, at.minute, true).show()
     }
-
-    /** The phone's own date and time pickers, light or dark as the pages are. */
-    private fun dialogs(): Int =
-        if (Book.night) android.R.style.Theme_DeviceDefault_Dialog_Alert
-        else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
 
     /** One line of the card: its icon ("" keeps the space, null has none), then what it holds. */
     @Composable

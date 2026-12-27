@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuediary
 
 import androidx.activity.compose.BackHandler
@@ -133,7 +133,7 @@ object JournalPage {
     private fun Heading(day: LocalDate) {
         val today = LocalDate.now()
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Print(
+            Words(
                 day.dayOfMonth.toString(),
                 56,
                 if (day.dayOfWeek == DayOfWeek.SUNDAY) K.Accent else K.Ink,
@@ -148,8 +148,8 @@ object JournalPage {
                     Diary.show(today)
                 }
             ) {
-                Print(day.format(WEEKDAY), 20, bold = true)
-                Print(day.format(Say.MONTH), 17, K.Soft)
+                Words(day.format(WEEKDAY), 20, bold = true)
+                Words(day.format(Say.MONTH), 17, K.Soft)
                 if (day != today) Words("Go to today", 13, K.KueBlue, bold = true)
             }
             IconButton(KueSettings.Icons.BACK, "Day before") { Diary.show(day.minusDays(1)) }
@@ -238,7 +238,7 @@ object JournalPage {
             ) {
                 KueSettings.Icon(KueSettings.Icons.LOCK, 40.dp, K.KueBlue)
                 Spacer(Modifier.height(10.dp))
-                Print("These pages are locked", 20, bold = true, centre = true)
+                Words("These pages are locked", 20, bold = true, centre = true)
                 Spacer(Modifier.height(10.dp))
                 Button("Unlock", main = true, icon = KueSettings.Icons.LOCK) { activity?.let { Lock.unlock(it) } }
             }

@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuediary
 
 import android.app.Activity
@@ -203,7 +203,7 @@ object Cover {
             remember(measure) {
                 measure.measure(
                     LocalDate.now().year.toString(),
-                    TextStyle(fontFamily = Book.Printed, fontWeight = FontWeight.Bold, fontSize = 24.sp),
+                    TextStyle(fontFamily = K.Poppins, fontWeight = FontWeight.Bold, fontSize = 24.sp),
                 )
             }
         // The leather stays still while the lace moves, so it is drawn once.
@@ -215,7 +215,7 @@ object Cover {
         Canvas(Modifier.fillMaxSize().clipToBounds()) { lace(untied(), leather.lace) }
         if (Book.opened < Book.HINTS && LocalConfiguration.current.screenHeightDp > 480)
             Box(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = 34.dp), Alignment.BottomCenter) {
-                Print("Pull the lace", 17, leather.thread)
+                Words("Pull the lace", 17, leather.thread)
             }
     }
 

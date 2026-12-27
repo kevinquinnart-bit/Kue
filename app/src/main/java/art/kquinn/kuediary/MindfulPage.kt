@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuediary
 
 import androidx.activity.compose.BackHandler
@@ -115,7 +115,7 @@ object MindfulPage {
                 .clickable(onClickLabel = text, onClick = onTap)
                 .padding(horizontal = 24.dp, vertical = 10.dp)
         ) {
-            Print(text, 24, K.Accent, bold = true)
+            Words(text, 24, K.Accent, bold = true)
         }
     }
 
@@ -134,7 +134,7 @@ object MindfulPage {
                 }
         }
         Sky(0.62f, Modifier.fillMaxWidth().height(270.dp), breath = { breath })
-        Print(if (rising) "Breathe in" else "Breathe out", 20, K.Soft, centre = true)
+        Words(if (rising) "Breathe in" else "Breathe out", 20, K.Soft, centre = true)
         Spacer(Modifier.height(10.dp))
     }
 
@@ -145,9 +145,9 @@ object MindfulPage {
         val s = remember(list) { Sittings.askAfter(list, System.currentTimeMillis()) }
         if (s != null)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Print("On " + Sittings.day(s.started).format(Say.HEAD) + " you were worried:", 17, K.Soft)
+                Words("On " + Sittings.day(s.started).format(Say.HEAD) + " you were worried:", 17, K.Soft)
                 Written(Parts.few(s.said("belief").trim(), 180))
-                Print("Did it happen?", 20)
+                Words("Did it happen?", 20)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     for ((said, to) in
                         listOf("No" to 1, "Yes, and I managed" to 2, "Yes, and it was hard" to 3)) Button(
@@ -159,7 +159,7 @@ object MindfulPage {
                 }
             }
         val known = remember(list) { Sittings.turnedOut(list) }
-        if (known.isNotEmpty()) Print(known, 17)
+        if (known.isNotEmpty()) Words(known, 17)
     }
 
     /** The last seven days as one line of hills, with the Sun as high as it was said to be each day. */
@@ -175,7 +175,7 @@ object MindfulPage {
         val sun = K.Accent
         val line = K.KueBlue
         Column(Modifier.fillMaxWidth()) {
-            Print("Your week", 17, bold = true)
+            Words("Your week", 17, bold = true)
             Canvas(
                 Modifier.fillMaxWidth().height(84.dp).semantics {
                     contentDescription =
@@ -217,7 +217,7 @@ object MindfulPage {
         if (list.isEmpty()) return
         var every by rememberSaveable { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth()) {
-            Print("Before", 17, bold = true)
+            Words("Before", 17, bold = true)
             for (s in if (every) list else list.take(4)) Past(s, onOpen)
             if (!every && list.size > 4) Button("All " + list.size) { every = true }
         }
@@ -247,7 +247,7 @@ object MindfulPage {
             Button("Too much to carry alone?") { open = !open }
             KueMotion.Fold(open) {
                 Column {
-                    Print("Talk to someone, day or night. This is a diary, not medical care.", 17, K.Soft)
+                    Words("Talk to someone, day or night. This is a diary, not medical care.", 17, K.Soft)
                     Lines()
                 }
             }
@@ -367,7 +367,7 @@ object MindfulPage {
     @Composable
     private fun Beat(s: Sitting, name: String, now: Boolean, on: () -> Unit) {
         val asked = question(s, name)
-        Print(asked, if (now) 24 else 17, if (now) K.Ink else K.Soft, modifier = Modifier.padding(bottom = 8.dp))
+        Words(asked, if (now) 24 else 17, if (now) K.Ink else K.Soft, modifier = Modifier.padding(bottom = 8.dp))
         when (name) {
             "sun",
             "sunAfter" -> Sun(s, name, now)
@@ -402,8 +402,8 @@ object MindfulPage {
     @Composable
     private fun Near() {
         Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-            Print("That's a lot to carry on your own. There is someone there now, free, day or night.", 17, bold = true)
-            Print("If you're in danger now, ring " + Care.emergency() + ".", 17)
+            Words("That's a lot to carry on your own. There is someone there now, free, day or night.", 17, bold = true)
+            Words("If you're in danger now, ring " + Care.emergency() + ".", 17)
             Lines()
         }
     }
@@ -429,7 +429,7 @@ object MindfulPage {
                 .clickable(onClickLabel = text, onClick = onTap)
                 .padding(vertical = 12.dp)
         ) {
-            Print(text, 20, K.Accent, bold = true)
+            Words(text, 20, K.Accent, bold = true)
         }
     }
 
@@ -446,7 +446,7 @@ object MindfulPage {
         val idea = Daily.outing(LocalDate.now(), another)
         val own = s.said("treat")
         if (own.isBlank()) {
-            Print("$idea?", 20, K.KueBlue, modifier = Modifier.padding(bottom = 4.dp))
+            Words("$idea?", 20, K.KueBlue, modifier = Modifier.padding(bottom = 4.dp))
             Button("Something else", icon = KueSettings.Icons.SHUFFLE) { another++ }
         }
         Said(s, "treat", true, "Or something of your own")
@@ -478,7 +478,7 @@ object MindfulPage {
     @Composable
     private fun When(s: Sitting) {
         val entry = Diary.events[s.said("entry")]?.takeIf { !it.deleted }
-        Print(
+        Words(
             if (entry == null) "Put it in the diary, and you can stop thinking about it."
             else "In the diary: " + Say.whenOf(entry),
             17,
@@ -571,7 +571,7 @@ object MindfulPage {
                 },
             was = before / 100f,
         )
-        Print(
+        Words(
             if (v >= 0) height(v) else "Drag the sun up or down",
             20,
             if (v >= 0) K.Ink else K.Soft,
@@ -587,8 +587,8 @@ object MindfulPage {
         (((LOW * height - y) / ((LOW - TOP) * height.coerceAtLeast(1))).coerceIn(0f, 1f) * 100).roundToInt()
 
     /**
-     * The Sun at [up] (0 behind the hills, 1 high), drawn as a print in the page's two inks. [was]: a ring where it
-     * stood before. [breath]: how full it is.
+     * The Sun at [up] (0 behind the hills, 1 high), drawn as a print, in lines. [was]: a ring where it stood before.
+     * [breath]: how full it is.
      */
     @Composable
     private fun Sky(up: Float, modifier: Modifier, was: Float = -1f, breath: () -> Float = { 0f }) {
@@ -679,8 +679,8 @@ object MindfulPage {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (s.started > 0)
-                    Print(Sittings.day(s.started).let { it.format(Say.HEAD) + " " + it.year }, 24, bold = true)
-                if (fresh) Print(Sittings.closing(s), 20, K.KueBlue)
+                    Words(Sittings.day(s.started).let { it.format(Say.HEAD) + " " + it.year }, 24, bold = true)
+                if (fresh) Words(Sittings.closing(s), 20, K.KueBlue)
                 val from = height(s.mark("sun"))
                 val to = height(s.mark("sunAfter"))
                 if (from.isNotEmpty())
@@ -702,7 +702,7 @@ object MindfulPage {
                             Parts.Ruled(s.said(name), "") { new -> Sittings.change(s.id) { it.say(name, new) } }
                     }
                 }
-                if (s.outcome > 0) Print(Sittings.OUTCOMES[s.outcome - 1], 17, bold = true)
+                if (s.outcome > 0) Words(Sittings.OUTCOMES[s.outcome - 1], 17, bold = true)
                 if (asking)
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         Button("Yes, delete", icon = KueSettings.Icons.BIN) {

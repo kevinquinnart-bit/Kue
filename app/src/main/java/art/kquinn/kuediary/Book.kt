@@ -1,9 +1,8 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuediary
 
 import android.content.Context
 import android.os.SystemClock
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,11 +16,10 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
-/** The diary as a book: its leather, its pages, the hand it is written in, and whether it is shut. */
+/** The diary as a book: its leather, the hand it is written in, and whether it is shut. */
 object Book {
     /** A leather: the [dye] its grain is drawn in, the [lace] that ties it and the [thread] it is sewn with. */
     class Leather(val name: String, val dye: Color, val lace: Color, val thread: Color)
@@ -45,12 +43,8 @@ object Book {
     var leather by mutableIntStateOf(0)
         private set
 
-    /** Dark pages in place of white ones. */
-    var night by mutableStateOf(false)
-        private set
-
     /** What the person writes is in handwriting. */
-    var hand by mutableStateOf(true)
+    var hand by mutableStateOf(false)
         private set
 
     /** Shut now: only the cover shows. */
@@ -76,8 +70,7 @@ object Book {
         val p = prefs()
         covered = p.getBoolean("covered", true)
         leather = p.getInt("leather", 0).coerceIn(LEATHERS.indices)
-        night = p.getBoolean("night", false)
-        hand = p.getBoolean("hand", true)
+        hand = p.getBoolean("hand", false)
         opened = p.getInt("opened", 0)
         shut = covered
     }
@@ -90,11 +83,6 @@ object Book {
     fun chooseLeather(to: Int) {
         leather = to.coerceIn(LEATHERS.indices)
         prefs().edit().putInt("leather", leather).apply()
-    }
-
-    fun chooseNight(on: Boolean) {
-        night = on
-        prefs().edit().putBoolean("night", on).apply()
     }
 
     fun chooseHand(on: Boolean) {
@@ -111,9 +99,15 @@ object Book {
         }
     }
 
-    /** Asked for one thing from outside, such as an invite: straight to it. */
+    /** Opened from its icon or from KuePhone: always by its cover. */
+    fun opening() {
+        shut = covered
+    }
+
+    /** Handed something to put in, such as an invite: straight to it. */
     fun straightIn() {
         shut = false
+        leftAt = 0L
     }
 
     fun leaving() {
@@ -125,13 +119,6 @@ object Book {
         leftAt = 0L
     }
 
-    /** What is printed on the page: dates and questions. */
-    val Printed =
-        FontFamily(
-            Font(R.font.vollkorn_regular, FontWeight.Normal),
-            Font(R.font.vollkorn_bold, FontWeight.Bold),
-            Font(R.font.vollkorn_bold, FontWeight.SemiBold),
-        )
     private val Hand = FontFamily(Font(R.font.kalam, FontWeight.Normal))
 
     /** From one ruled line to the next. */
@@ -143,35 +130,10 @@ object Book {
             TextStyle(
                 color = K.Pen,
                 fontSize = if (hand) 20.sp else 17.sp,
-                fontFamily = if (hand) Hand else Printed,
-                fontFeatureSettings = if (hand) null else "lnum",
+                fontFamily = if (hand) Hand else K.Poppins,
                 lineHeight = LINE,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
             )
-}
-
-/** Words printed on the page: dates, questions, and what the app says in the book. */
-@Composable
-internal fun Print(
-    text: String,
-    size: Int = 17,
-    colour: Color = K.Ink,
-    bold: Boolean = false,
-    modifier: Modifier = Modifier,
-    centre: Boolean = false,
-) {
-    Text(
-        text,
-        color = colour,
-        fontSize = size.sp,
-        fontFamily = Book.Printed,
-        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-        lineHeight = (size * 1.35f).sp,
-        textAlign = if (centre) TextAlign.Center else null,
-        modifier = modifier,
-        // Figures as tall as capitals: this face's own small ones have a 1 that reads as an I.
-        style = LocalTextStyle.current.copy(fontFeatureSettings = "lnum"),
-    )
 }
 
 /** Words the person wrote, shown again. */

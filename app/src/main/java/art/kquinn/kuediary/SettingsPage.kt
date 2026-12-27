@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuediary
 
 import android.Manifest
@@ -48,7 +48,6 @@ object SettingsPage {
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Leather cover"),
             KueSettings.Place("look", "Look and feel", null, "Leather"),
-            KueSettings.Place("look", "Look and feel", null, "Night pages"),
             KueSettings.Place("look", "Look and feel", null, "Handwriting"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
             KueSettings.Place("notices", "Notifications", null, "Notices"),
@@ -241,14 +240,11 @@ object SettingsPage {
                         KueSettings.Choices("Leather", Book.LEATHERS.map { it.name }, Book.leather, look) {
                             Book.chooseLeather(it)
                         }
-                    KueSettings.Toggle("Night pages", "Dark, for writing in bed.", Book.night, look) {
-                        Book.chooseNight(it)
-                    }
                     KueSettings.Toggle("Handwriting", "For what you write.", Book.hand, look) { Book.chooseHand(it) }
                     KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                     KueSettings.Toggle(
                         "Stronger contrast",
-                        "Quieter words drawn darker, easier to read.",
+                        "Grey writing drawn nearly white, easier to read.",
                         KueSettings.contrast,
                         look,
                     ) {

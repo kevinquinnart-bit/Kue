@@ -1,10 +1,10 @@
-<!-- v2026.12.27 -->
+<!-- v2026.12.27.2 -->
 # KueDiary
 
 Your own diary and journal, with no Google account. Part of the Kue apps; this branch is KueDiary only.
 
 - Opens as a book: a leather cover tied with a lace. A tap, or a pull on the lace, unties it and the cover turns over onto
-  white pages. Five leathers, night pages and handwriting are in Settings › Look and feel; the cover can be switched off.
+  the pages. Five leathers and a handwriting face (off to start) are in Settings › Look and feel; the cover can be switched off.
 - Diary: month view, the day picked, and what's coming up; add and change entries, all-day or timed, repeating, with reminders.
 - Speak anywhere you can write. In the diary, "dentist on Tuesday at half two, remind me an hour before" fills in what, when
   and the reminder (Spoken.kt). The phone's own speech service listens, on the phone where it can; nothing is recorded.
@@ -24,8 +24,8 @@ Where Daily's words come from (app/src/main/assets/daily): saints from the Roman
 (the romcal package), with the empty days filled in by hand; scripture from the World English Bible, with "the Lord" for the
 name of God and British spelling; on this day and birthdays from Wikipedia (CC BY-SA), fetched on the phone.
 
-The leather (res/drawable-nodpi/leather.webp) was drawn for KueDiary. The pages are printed in Vollkorn and written in Kalam,
-both under the SIL Open Font License.
+The leather (res/drawable-nodpi/leather.webp) was drawn for KueDiary. The handwriting is Kalam, under
+the SIL Open Font License.
 
 Coming next: sync between devices through your cloud drive, CalDAV (iCloud, Outlook), and picking invites up from your inbox by itself.
 

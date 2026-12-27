@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuediary
 
 import android.content.Context
@@ -75,7 +75,7 @@ object DailyPage {
                     if (Daily.shows("thought"))
                         Daily.thought(day)?.let { t ->
                             Parts.Card {
-                                Print(t.text, 20, bold = true, modifier = Modifier.padding(top = 8.dp))
+                                Words(t.text, 20, bold = true, modifier = Modifier.padding(top = 8.dp))
                                 Words(t.from, 13, K.Soft, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
                             }
                         }
@@ -120,7 +120,7 @@ object DailyPage {
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Print("Add what you'd like. It gets a page of its own.", 17, K.Soft)
+                Words("Add what you'd like. It gets a page of its own.", 17, K.Soft)
                 Switches()
             }
         }

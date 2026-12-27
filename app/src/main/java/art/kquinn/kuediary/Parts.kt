@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.2
 package art.kquinn.kuediary
 
 import androidx.compose.foundation.background
@@ -168,7 +168,7 @@ object Parts {
                 ) {
                     Box(contentAlignment = Alignment.TopStart) {
                         if (value.isEmpty() && soon.isEmpty() && hint.isNotEmpty())
-                            Text(hint, style = style.copy(color = K.Soft, fontFamily = Book.Printed, fontSize = 17.sp))
+                            Text(hint, style = style.copy(color = K.Soft, fontFamily = K.Poppins, fontSize = 17.sp))
                         if (value.isEmpty() && soon.isNotEmpty()) Text(soon, style = style.copy(color = K.Soft))
                         inner()
                     }
