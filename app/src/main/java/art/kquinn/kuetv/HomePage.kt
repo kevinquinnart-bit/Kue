@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.3
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -312,54 +312,49 @@ internal fun HomeScreen(
             }
         } else {
             // All the tiles are drawn, so the one to land on can always take focus, even when it is off to the right.
-            // Exit stays in sight at the end, whatever the tiles are scrolled to.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.weight(1f)
-                        .onArrow(Key.DirectionDown) { rowSteps.enter() }
-                        .horizontalScroll(rememberScrollState())
-                        // Inside the scrolling, which is a group of its own: outside it, coming back up always landed
-                        // on the first tile instead of the one left.
-                        .focusRestorer()
-                        .focusGroup()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    tiles.forEach { s ->
-                        // The picture beside the name, so the tile is short and the banner above can be tall.
-                        Tile(
-                            { onOpen(s) },
-                            // Wider with large text, so the names show whole.
-                            Modifier.size(width = 150.dp * LocalTextScale.current.coerceAtLeast(1f), height = 54.dp)
-                                .then(if (s == state.cameFrom) Modifier.focusRequester(homeFocus) else Modifier),
-                            tone = Tones.section(s.label).takeIf { Looks.colourful },
-                            side = 8.dp,
-                        ) { focused ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                SectionIcon(
-                                    s,
-                                    if (Looks.colourful) Color.White else if (focused) Color.Black else AccentInk,
-                                    Modifier.size(22.dp),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    s.label,
-                                    color = if (Looks.colourful) Color.White else if (focused) Color.Black else Ink,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+            Row(
+                Modifier.fillMaxWidth()
+                    .onArrow(Key.DirectionDown) { rowSteps.enter() }
+                    .horizontalScroll(rememberScrollState())
+                    // Inside the scrolling, which is a group of its own: outside it, coming back up always landed on
+                    // the first tile instead of the one left.
+                    .focusRestorer()
+                    .focusGroup()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                // Wider with large text, so the names show whole.
+                val size = Modifier.size(width = 150.dp * LocalTextScale.current.coerceAtLeast(1f), height = 54.dp)
+                tiles.forEach { s ->
+                    // The picture beside the name, so the tile is short and the banner above can be tall.
+                    Tile(
+                        { onOpen(s) },
+                        size.then(if (s == state.cameFrom) Modifier.focusRequester(homeFocus) else Modifier),
+                        tone = Tones.section(s.label).takeIf { Looks.colourful },
+                        side = 8.dp,
+                    ) { focused ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SectionIcon(
+                                s,
+                                if (Looks.colourful) Color.White else if (focused) Color.Black else AccentInk,
+                                Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                s.label,
+                                color = if (Looks.colourful) Color.White else if (focused) Color.Black else Ink,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
-                Spacer(Modifier.width(10.dp))
+                // Exit, the last of them, after Settings.
                 Tile(
                     { Exit.press(context) },
-                    Modifier.onArrow(Key.DirectionDown) { rowSteps.enter() }
-                        .size(width = 96.dp * LocalTextScale.current.coerceAtLeast(1f), height = 54.dp)
-                        .then(if (exit != null) Modifier.focusRequester(exit) else Modifier),
+                    size.then(if (exit != null) Modifier.focusRequester(exit) else Modifier),
                     side = 8.dp,
                 ) { focused ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

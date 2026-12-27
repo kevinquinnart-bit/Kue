@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.3
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -147,14 +147,14 @@ class ExitTest {
     }
 
     @Test
-    fun onHomeItIsAlwaysInSightAndBackLandsOnIt() {
+    fun onHomeItComesAfterSettingsAndBackLandsOnIt() {
         watcher(true)
         open("Home")
-        val exit = spots().single { it.name == Exit.NAME }
-        assertTrue("whole on the screen: ${exit.left} to ${exit.right}", exit.left > 0 && exit.right <= 960)
         picture("home")
         back()
         assertEquals(Exit.NAME, on())
+        val exit = spots().single { it.name == Exit.NAME }
+        assertTrue("slid into sight: ${exit.left} to ${exit.right}", exit.left > 0 && exit.right <= 960)
         picture("home-exit")
         press(Key.DirectionLeft)
         assertFalse("◀ goes back to the tiles: " + on(), on() == Exit.NAME)
@@ -169,8 +169,13 @@ class ExitTest {
     @Test
     fun alongTheTilesItComesLast() {
         open("Home")
-        repeat(14) { press(Key.DirectionRight) }
+        val passed = ArrayList<String?>()
+        repeat(14) {
+            press(Key.DirectionRight)
+            passed += on()
+        }
         assertEquals(Exit.NAME, on())
+        assertEquals("straight after Settings", "Settings", passed[passed.indexOf(Exit.NAME) - 1])
     }
 
     @Test

@@ -1,13 +1,14 @@
-# v2026.12.27
+# v2026.12.27.3
 """
 A Kue app's opening, made in Blender from the logo's own shapes: the frame, slab, stem and arms arrive, lock together
-and turn to face front exactly as the logo is drawn. Writes the 66 see-through pictures the app plays (Opening.kt).
+and turn to face front exactly as the logo is drawn. Writes the 132 see-through pictures the app plays (Opening.kt),
+60 for each second. They are saved a little smaller than drawn, so a TV can unpack them in time.
 
     pip install bpy svgpathtools shapely pillow numpy
     python art/opening/make_opening.py                                  (KueTV, into app/src/main/assets/opening)
     python art/opening/make_opening.py --colours "#E5262F" "#FD5E74"    (KueHealth's frame)
 
-About 15 minutes on two processor cores. --size 220 --samples 6 --step 3 makes a rough one in seconds.
+About half an hour on two processor cores. --size 220 --samples 6 --step 3 makes a rough one in seconds.
 """
 import argparse, os
 HERE=os.path.dirname(os.path.abspath(__file__)); RES=os.path.join(HERE,'..','..','app','src','main')
@@ -15,7 +16,7 @@ _a=argparse.ArgumentParser()
 _a.add_argument('--logo',default=os.path.join(RES,'res','drawable','kuetv_icon_fore.xml'))
 _a.add_argument('--colours',nargs=2,default=['#0FB5A6','#4CD3D2'])
 _a.add_argument('--out',default=os.path.join(RES,'assets','opening'))
-_a.add_argument('--size',type=int,default=600); _a.add_argument('--samples',type=int,default=24)
+_a.add_argument('--size',type=int,default=600); _a.add_argument('--saved',type=int,default=512); _a.add_argument('--samples',type=int,default=24)
 _a.add_argument('--step',type=int,default=1)
 ARGS=_a.parse_args()
 import bpy, math, re
@@ -154,7 +155,7 @@ def mats():
     MATS['black']=mat('black','#050506',.28,.25); MATS['blue']=mat('blue','#006EFB',.36,.22); MATS['cyan']=mat('cyan','#00BEFB',.36,.22)
     for m in MATS.values(): m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value=.22
 
-FPS=30; LAST=65
+FPS=60; LAST=131
 U=.01/(.857*.13169)                       # one unit of the logo's 100 x 100 in the scene
 WIDE=1.6*100*U                            # how much the picture takes in: 1.6 times the logo
 R=math.radians
@@ -195,7 +196,7 @@ cam=camera((0,0,32),(0,0,0),32/WIDE*36); cam.data.clip_end=2000
 for f in range(-1,LAST+2):
     T,A,B,CC,Q,D=pose(max(0,f)/FPS); key(tile,T,f); key(a,A,f); key(b,B,f); key(c,CC,f); key(root,Q,f)
     cam.location=(0,0,D); cam.keyframe_insert('location',frame=f); cam.data.lens=D/WIDE*36; cam.data.keyframe_insert('lens',frame=f)
-s.render.use_motion_blur=True; s.render.motion_blur_shutter=.4; s.render.fps=FPS
+s.render.use_motion_blur=True; s.render.motion_blur_shutter=.6; s.render.fps=FPS
 
 import tempfile
 import numpy as np
@@ -207,5 +208,5 @@ with tempfile.TemporaryDirectory() as d:
     for f in range(0,LAST+1,ARGS.step):
         s.frame_set(f); s.render.filepath=os.path.join(d,'p.png'); bpy.ops.render.render(write_still=True)
         a=np.array(Image.open(s.render.filepath).convert('RGBA'))
-        a[...,3]=(a[...,3]*edge*min(1,(f+1)/6)).round().astype(np.uint8); a[a[...,3]==0]=0
-        Image.fromarray(a,'RGBA').save(os.path.join(ARGS.out,'%02d.webp'%f),quality=82,alpha_quality=90,method=6)
+        a[...,3]=(a[...,3]*edge*min(1,(f+1)/12)).round().astype(np.uint8); a[a[...,3]==0]=0
+        Image.fromarray(a,'RGBA').resize((ARGS.saved,ARGS.saved),Image.LANCZOS).save(os.path.join(ARGS.out,'%03d.webp'%f),quality=82,alpha_quality=90,method=6)

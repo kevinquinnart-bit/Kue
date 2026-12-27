@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.3
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -55,10 +55,12 @@ class OpeningTest {
     fun aButtonEndsItAndDoesNothingElse() {
         val ok = KeyEvent.KEYCODE_DPAD_CENTER
         Opening.begin()
+        assertTrue("the pages under it aren't drawn while it moves", Opening.moving)
         assertFalse("the volume still works", Opening.takes(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP)))
         assertTrue(Opening.showing)
         assertTrue(Opening.takes(key(KeyEvent.ACTION_DOWN, ok)))
         assertFalse(Opening.showing)
+        assertFalse("and are as soon as it ends", Opening.moving)
         assertTrue("held", Opening.takes(key(KeyEvent.ACTION_DOWN, ok, 1)))
         assertTrue("let go", Opening.takes(key(KeyEvent.ACTION_UP, ok)))
         assertFalse("the next press is KueTV's", Opening.takes(key(KeyEvent.ACTION_DOWN, ok)))
@@ -74,10 +76,36 @@ class OpeningTest {
     }
 
     @Test
+    fun picturesAreReadyBeforeTheyAreDueAndNoneIsSkipped() {
+        val feed = OpeningFeed(context.assets, 10)
+        feed.start()
+        val until = System.currentTimeMillis() + 20_000
+        while (!feed.full() && System.currentTimeMillis() < until) Thread.sleep(5)
+        assertTrue("the first ten, before it begins", feed.full())
+        assertEquals("and no more than that are held", 9, feed.upTo())
+        val seen = HashSet<Bitmap>()
+        var due = 0
+        while (due < OpeningReel.PICTURES && System.currentTimeMillis() < until) {
+            // The opening waits for a picture that isn't ready.
+            if (feed.upTo() < due) {
+                Thread.sleep(2)
+                continue
+            }
+            seen += feed.at(due)!!
+            due++
+        }
+        assertEquals("all of them, one after the other", OpeningReel.PICTURES, due)
+        assertTrue("written over, not kept: " + seen.size, seen.size <= 14)
+        feed.close()
+        assertEquals("a TV with 1.7 GB", 27, OpeningFeed.room(1_765L * 1_048_576))
+        assertEquals("a phone with 8 GB", 48, OpeningFeed.room(8_000L * 1_048_576))
+    }
+
+    @Test
     fun everyPictureIsThereAndItEndsAsTheLogoItself() {
-        for (n in 0 until OpeningReel.PICTURES) context.assets.open("opening/%02d.webp".format(n)).close()
+        for (n in 0 until OpeningReel.PICTURES) context.assets.open("opening/%03d.webp".format(n)).close()
         val folder = System.getenv("KUE_PICTURES")?.let { File(it).apply { mkdirs() } }
-        val reel = OpeningReel(context.assets, ::logo)
+        val reel = OpeningReel({ OpeningFeed.read(context.assets, it, null) }, ::logo)
         val screen = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(screen)
         for (ms in listOf(0L, 300L, 600L, 900L, 1_300L, 1_700L, 1_990L, 2_100L, 2_400L)) {

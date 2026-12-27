@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.27.3
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -353,6 +353,9 @@ private const val LOST_BYTES = 20 * 1_048_576
 private const val LOST_MS = 5_000L
 private const val LOST_BACK_MS = 20_000L
 private const val LOST_TRIES = 3
+
+/** A recording that hasn't started by now is looked into: they start in two or three seconds. */
+private const val NOT_STARTED_MS = 8_000L
 
 /** A channel or stream changed again within this long waits this long, in case it is only being passed. */
 private const val QUICK_MS = 900L
@@ -1372,6 +1375,34 @@ fun PlayerScreen(
             shownFor[1] = stream
             showName += 1
         }
+    }
+    // A recording that doesn't start: what is wrong is found out and said, in place of a loading circle and no word.
+    LaunchedEffect(index, stream, reload) {
+        val item = items.getOrNull(index) ?: return@LaunchedEffect
+        val address = streamsAt(index).getOrNull(stream)?.url ?: item.url
+        if (live || !RecordingCheck.isRecording(context, address)) return@LaunchedEffect
+        delay(NOT_STARTED_MS)
+        if (started[0]) return@LaunchedEffect
+        val found = withContext(Dispatchers.IO) { RecordingCheck.look(address) }
+        Report.note(
+            "Player",
+            item.name +
+                ": not started after " +
+                NOT_STARTED_MS / 1000 +
+                " s. The recording: " +
+                found.details +
+                ". The player: " +
+                (if (player.playbackState == Player.STATE_BUFFERING) "waiting" else "state " + player.playbackState) +
+                (if (player.isLoading) ", loading, " else ", not loading, ") +
+                hand.totalBytesAllocated / 1024 +
+                " KB in hand, " +
+                player.totalBufferedDuration / 1000 +
+                " s of it, picture " +
+                PictureDetails.words(player.videoFormat).ifEmpty { "none" } +
+                ", sound " +
+                (player.audioFormat?.sampleMimeType?.substringAfter('/') ?: "none"),
+        )
+        if (!started[0]) note = found.said.ifEmpty { "Still loading…" }
     }
     // A place in a recording that isn't found: plenty has come in, and none of it is for there. Looked for again from a
     // little earlier, which starts the search somewhere else.

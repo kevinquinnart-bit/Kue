@@ -1,4 +1,4 @@
-// v2026.12.27.2
+// v2026.12.27.3
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -668,12 +668,17 @@ object Versions {
     }
 }
 
+/** Processor cores left alone by [sharedOut]: one while the opening plays, as its pictures are unpacked as it goes. */
+internal object Cores {
+    @Volatile var kept = 0
+}
+
 /**
  * [work] done to each of [list], in order, shared between the processor's cores: for work on every one of the provider's
  * channels, which a TV's processor takes many seconds over one at a time.
  */
 internal fun <A, B> sharedOut(list: List<A>, work: (A) -> B): List<B> {
-    val cores = Runtime.getRuntime().availableProcessors().coerceAtMost(4)
+    val cores = Runtime.getRuntime().availableProcessors().coerceAtMost(4) - Cores.kept
     if (cores < 2 || list.size < 1_000) return list.map(work)
     val out = arrayOfNulls<Any?>(list.size)
     val next = AtomicInteger()

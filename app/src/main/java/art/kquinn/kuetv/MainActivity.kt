@@ -1,4 +1,4 @@
-// v2026.12.27.2
+// v2026.12.27.3
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
                     // words and buttons were described for it again at every change, which held the remote up. It
                     // reads nothing, so there is nothing to describe unless a real screen reader is on.
                     Box(
-                        if (ScreenReader.on) Modifier else Modifier.clearAndSetSemantics {},
+                        (if (ScreenReader.on) Modifier else Modifier.clearAndSetSemantics {}).underOpening(),
                         propagateMinConstraints = true,
                     ) {
                         Grab { App() }
