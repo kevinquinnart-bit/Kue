@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuesounds
 
 import androidx.compose.foundation.clickable
@@ -40,7 +40,8 @@ import java.io.File
  */
 object Grouped {
     /** Red for a line that deletes. */
-    val Danger = KueSettings.Bad
+    val Danger: Color
+        get() = KueSettings.Bad
 
     /**
      * The top of a sheet. With a [cover] it is one low row, the cover beside the name and who it is by, in the middle;

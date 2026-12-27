@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27.4
 package art.kquinn.kuesounds
 
 import android.speech.RecognizerIntent
@@ -126,18 +126,20 @@ internal fun countryName(code: String): String = runCatching {
     .getOrDefault("")
     .ifBlank { code }
 
-/** KueSounds' colours: KueTV's dark blue page, deeper blue boxes, and its yellow. */
+/** KueSounds' colours: KueTV's dark blue page, deeper blue boxes, and its yellow; or the light theme. */
 object K {
-    /** The page: dark blue, or black when chosen in Settings › Look and feel. */
+    /** The page: the theme's, or on the dark one black when chosen in Settings › Look and feel. */
     val Page: Color
-        get() = if (PlayPrefs.changes >= 0 && PlayPrefs.black) Color.Black else Color(0xFF0E1626)
+        get() =
+            if (PlayPrefs.changes >= 0 && PlayPrefs.black && !KueSettings.light) Color.Black
+            else KueSettings.colours.page
 
     /** Boxes on the page; see-through with the glass look (Settings › Look and feel), as in KueTV. */
     val Panel: Color
-        get() = glassy(Color(0xFF16213A), 0.62f, 0.4f)
+        get() = glassy(KueSettings.colours.panel, 0.62f, 0.4f)
 
     val Raised: Color
-        get() = glassy(Color(0xFF263A63), 0.7f, 0.5f)
+        get() = glassy(KueSettings.colours.raised, 0.7f, 0.5f)
 
     private val glassStep: Int
         get() = if (PlayPrefs.changes >= 0) PlayPrefs.glass else 0
@@ -160,9 +162,9 @@ object K {
                 else ->
                     Brush.radialGradient(
                         listOf(
-                            lerp(Page, Accent, if (g == 2) 0.28f else 0.16f),
+                            lerp(Page, KueSettings.Dark.accent, if (g == 2) 0.28f else 0.16f),
                             Page,
-                            lerp(Page, Color.Black, 0.35f),
+                            lerp(Page, Color.Black, if (KueSettings.light) 0.05f else 0.35f),
                         ),
                         center = Offset(0f, 0f),
                         radius = 2400f,
@@ -173,20 +175,32 @@ object K {
     val Edge: Color
         get() = KueSettings.edgeColour(Ui.look)
 
-    val Accent = Color(0xFFFFD23F)
-    val Ink = Color.White
-    /** Soft grey text; nearly white with Stronger contrast on (Settings › Look and feel). */
-    val Soft: Color
-        get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
+    val Accent: Color
+        get() = KueSettings.colours.accent
 
-    /** The light blue of the Kue K: "where you are". */
-    val KueBlue = Color(0xFF5CCEFF)
+    val Ink: Color
+        get() = KueSettings.colours.ink
+
+    /** Softer text; nearly as strong as the rest with Stronger contrast on (Settings › Look and feel). */
+    val Soft: Color
+        get() = KueSettings.colours.let { if (KueSettings.contrast) it.strong else it.soft }
+
+    /** The blue of the Kue K: "where you are". */
+    val KueBlue: Color
+        get() = KueSettings.colours.cue
+
     val Poppins =
         FontFamily(
             Font(R.font.poppins_regular, FontWeight.Normal),
             Font(R.font.poppins_bold, FontWeight.Bold),
             Font(R.font.poppins_bold, FontWeight.SemiBold),
         )
+}
+
+/** Words and signs over a picture or a black screen: bright, whatever the theme. */
+object Bright {
+    val Ink = KueSettings.Dark.ink
+    val Accent = KueSettings.Dark.accent
 }
 
 /**
@@ -396,6 +410,7 @@ object Ui {
 
     @Composable
     fun App(signedIn: Boolean, signingIn: Boolean, signInProblem: String, onSignIn: () -> Unit) {
+        KueSettings.Bars()
         Ui.signedIn = signedIn
         signingInNow = signingIn
         signInTrouble = signInProblem
@@ -1132,6 +1147,7 @@ object Ui {
                 ink = K.Ink,
                 soft = { K.Soft },
                 font = K.Poppins,
+                cue = K.KueBlue,
             )
 
     /** Every setting, for Search all settings: group id, group name, section (if it has one), setting. */
@@ -1207,6 +1223,7 @@ object Ui {
             KueSettings.Place("app", "Library and playback", "Sound profiles", "Bass, surround and louder for music"),
             KueSettings.Place("app", "Library and playback", "Sound profiles", "Equaliser for podcasts and radio"),
             KueSettings.Place("app", "Library and playback", "Sound profiles", "Skip silences in podcasts"),
+            KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
             KueSettings.Place("notices", "Notifications", null, "Progress in the pull-down"),

@@ -533,9 +533,9 @@ object ReviewUi {
                 Modifier.size(40.dp).clickable(onClickLabel = if (on) "Pause" else "Play") { hear(t) },
                 contentAlignment = Alignment.Center,
             ) {
-                Sign(if (on) Glyph.PAUSE else Glyph.PLAY, 24.dp, K.Ink)
+                Sign(if (on) Glyph.PAUSE else Glyph.PLAY, 24.dp, Bright.Ink)
             }
-            HearBar(t, Modifier.weight(1f))
+            HearBar(t, Modifier.weight(1f), over = true)
         }
     }
 
@@ -552,14 +552,16 @@ object ReviewUi {
                 Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Sign(if (on) Glyph.PAUSE else Glyph.PLAY, 16.dp, K.Ink)
+                Sign(if (on) Glyph.PAUSE else Glyph.PLAY, 16.dp, Bright.Ink)
             }
         }
     }
 
-    /** How far a song has got: a slider to move it, and the time. */
+    /** How far a song has got: a slider to move it, and the time. [over]: it is on a picture. */
     @Composable
-    fun HearBar(t: Track, modifier: Modifier = Modifier) {
+    fun HearBar(t: Track, modifier: Modifier = Modifier, over: Boolean = false) {
+        val ink = if (over) Bright.Ink else K.Ink
+        val soft = if (over) KueSettings.Dark.soft else K.Soft
         val mine = Playing.currentId == t.id
         var position by remember { mutableStateOf(0L) }
         var dragging by remember { mutableStateOf(false) }
@@ -590,11 +592,11 @@ object ReviewUi {
                 enabled = mine,
                 colors =
                     SliderDefaults.colors(
-                        thumbColor = K.Ink,
-                        activeTrackColor = K.Accent,
-                        inactiveTrackColor = K.Soft.copy(alpha = 0.35f),
-                        disabledThumbColor = K.Soft,
-                        disabledInactiveTrackColor = K.Soft.copy(alpha = 0.35f),
+                        thumbColor = ink,
+                        activeTrackColor = if (over) Bright.Accent else K.Accent,
+                        inactiveTrackColor = soft.copy(alpha = 0.35f),
+                        disabledThumbColor = soft,
+                        disabledInactiveTrackColor = soft.copy(alpha = 0.35f),
                     ),
                 modifier = Modifier.weight(1f),
             )
@@ -602,7 +604,7 @@ object ReviewUi {
             Ui.Words(
                 Library.clock(if (mine) (if (dragging) (dragAt * duration).toLong() else position) else duration),
                 12,
-                K.Ink,
+                ink,
             )
         }
     }

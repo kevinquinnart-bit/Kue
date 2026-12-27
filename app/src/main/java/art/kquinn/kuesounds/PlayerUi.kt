@@ -427,10 +427,10 @@ internal fun Ui.NowPlaying(close: () -> Unit, go: (Screen) -> Unit) {
                             Modifier.fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        listOf(
-                                            Color.Black.copy(alpha = 0.55f),
-                                            Color.Black.copy(alpha = 0.85f),
-                                        )
+                                        // The page's own words go over it, so on the light theme it pales instead.
+                                        if (KueSettings.light)
+                                            listOf(K.Page.copy(alpha = 0.82f), K.Page.copy(alpha = 0.94f))
+                                        else listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.85f))
                                     )
                                 )
                         )
@@ -1236,7 +1236,7 @@ fun Ui.StoryOver(t: Track, open: Boolean, onOpen: (Boolean) -> Unit) {
                 Words(
                     told?.about ?: "The story",
                     13,
-                    K.Accent,
+                    Bright.Accent,
                     bold = true,
                     modifier = Modifier.padding(end = 40.dp),
                 )
@@ -1250,7 +1250,9 @@ fun Ui.StoryOver(t: Track, open: Boolean, onOpen: (Boolean) -> Unit) {
                     )
                 when {
                     answer == null ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Motion.ThinkingDots() }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Motion.ThinkingDots(Bright.Accent)
+                        }
                     told == null ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Words(
@@ -1267,7 +1269,7 @@ fun Ui.StoryOver(t: Track, open: Boolean, onOpen: (Boolean) -> Unit) {
                             Words(
                                 "Read more on Wikipedia",
                                 13,
-                                K.Accent,
+                                Bright.Accent,
                                 bold = true,
                                 modifier =
                                     Modifier.padding(top = 6.dp, bottom = 8.dp)
@@ -1359,7 +1361,7 @@ private fun Ui.CoverLyrics(t: Track, onOff: () -> Unit) {
                 Words(
                     if (w == null) "Finding the words…" else "No words found for this song",
                     15,
-                    K.Ink,
+                    Bright.Ink,
                     centre = true,
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -1389,7 +1391,7 @@ private fun Ui.CoverLyrics(t: Track, onOff: () -> Unit) {
                         Text(
                             text.ifBlank { "· · ·" },
                             color =
-                                if (on) K.Accent
+                                if (on) Bright.Accent
                                 else if (i < now && !fixing) Color.White.copy(alpha = 0.45f) else Color.White,
                             fontSize = if (on) 32.sp else 24.sp,
                             fontFamily = K.Poppins,
@@ -1465,7 +1467,7 @@ private fun Ui.CoverLyrics(t: Track, onOff: () -> Unit) {
                 @Composable { text: String, lit: Boolean, label: String, act: () -> Unit ->
                     Text(
                         text,
-                        color = if (lit) K.Accent else K.Ink,
+                        color = if (lit) Bright.Accent else Bright.Ink,
                         fontSize = 15.sp,
                         fontFamily = K.Poppins,
                         fontWeight = FontWeight.SemiBold,
@@ -1485,7 +1487,7 @@ private fun Ui.CoverLyrics(t: Track, onOff: () -> Unit) {
                 singAlong = !singAlong
                 SingAlong.on = singAlong
             }
-            KueSettings.CloseButton(look, "Karaoke off", onClick = onOff)
+            KueSettings.CloseButton(look.copy(ink = Bright.Ink), "Karaoke off", onClick = onOff)
         }
         if (fixing && timed.isNotEmpty())
             Column(

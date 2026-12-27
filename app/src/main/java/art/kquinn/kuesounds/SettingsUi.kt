@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuesounds
 
 import android.app.Activity
@@ -1071,6 +1071,9 @@ internal fun Ui.Settings(back: () -> Unit, go: (Screen) -> Unit) {
                     KueSettings.Section("Display", true, look) {
                         // Marked at the top of Look and feel. KueTV's three steps.
                         @Suppress("UNUSED_VARIABLE") val seenGlass = PlayPrefs.changes
+                        KueSettings.Choices("Theme", KueSettings.THEMES, KueSettings.theme, look) {
+                            KueSettings.chooseTheme(it)
+                        }
                         KueSettings.Choices("Glass look", listOf("Off", "Soft", "Strong"), PlayPrefs.glass, look) {
                             PlayPrefs.glass = it
                         }
@@ -1080,21 +1083,23 @@ internal fun Ui.Settings(back: () -> Unit, go: (Screen) -> Unit) {
                         }
                         KueSettings.Toggle(
                             "Stronger contrast",
-                            "Grey writing drawn nearly white, easier to read.",
+                            "Fainter words made stronger.",
                             KueSettings.contrast,
                             look,
                         ) {
                             KueSettings.chooseContrast(it)
                         }
                         @Suppress("UNUSED_VARIABLE") val seenLook = PlayPrefs.changes
-                        KueSettings.Toggle(
-                            "Black background",
-                            "Black in place of the dark blue. Saves battery on most phones.",
-                            PlayPrefs.black,
-                            look,
-                        ) {
-                            PlayPrefs.black = it
-                        }
+                        // The light theme has no use for it.
+                        if (!KueSettings.light)
+                            KueSettings.Toggle(
+                                "Black background",
+                                "Black in place of the dark blue. Saves battery on most phones.",
+                                PlayPrefs.black,
+                                look,
+                            ) {
+                                PlayPrefs.black = it
+                            }
                         var grab by remember { mutableStateOf(PlayPrefs.textGrab) }
                         KueSettings.Toggle(
                             "Copy text on screen",

@@ -1038,6 +1038,9 @@ object Front {
             ) { i ->
                 val c = cards.getOrNull(i) ?: return@HorizontalPager
                 val away = abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                // Over a cover the words are bright whatever the theme; with none they are the page's own.
+                val on = if (c.art != null) KueSettings.Dark else KueSettings.colours
+                val quiet = on.ink.copy(alpha = 0.78f)
                 // Every card the same size: the cover stretched across the whole card behind, darkened so the words
                 // read, and the words on top. A long name gets smaller until it fits rather than growing the card or
                 // being cut short.
@@ -1082,15 +1085,15 @@ object Front {
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Ui.Words(c.label, 15, bold = true, modifier = Modifier.weight(1f))
-                            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Accent, 2.2f)
+                            Ui.Words(c.label, 15, on.ink, bold = true, modifier = Modifier.weight(1f))
+                            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, on.accent, 2.2f)
                         }
                         BasicText(
                             c.title,
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             style =
                                 TextStyle(
-                                    color = Color.White,
+                                    color = on.ink,
                                     fontFamily = K.Poppins,
                                     fontWeight = FontWeight.Bold,
                                     lineHeight = 1.15.em,
@@ -1102,20 +1105,15 @@ object Front {
                                     stepSize = 1.sp,
                                 ),
                         )
-                        if (c.below.isNotEmpty()) Ui.Words(c.below, 13, Color.White.copy(alpha = 0.78f), slide = true)
+                        if (c.below.isNotEmpty()) Ui.Words(c.below, 13, quiet, slide = true)
                         val f = c.progress()
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (f > 0f || c.now) Progress(f, colour = K.Accent)
+                                if (f > 0f || c.now) Progress(f, colour = on.accent)
                                 if (c.now && Playing.durationMs > 0)
                                     Row {
-                                        Ui.Words(
-                                            clock(Playing.positionMs()),
-                                            12,
-                                            Color.White.copy(alpha = 0.78f),
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Ui.Words(clock(Playing.durationMs), 12, Color.White.copy(alpha = 0.78f))
+                                        Ui.Words(clock(Playing.positionMs()), 12, quiet, modifier = Modifier.weight(1f))
+                                        Ui.Words(clock(Playing.durationMs), 12, quiet)
                                     }
                             }
                             Spacer(Modifier.width(10.dp))
@@ -1127,19 +1125,19 @@ object Front {
                                     },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Sign(Glyph.PREVIOUS, 20.dp, Color.White)
+                                    Sign(Glyph.PREVIOUS, 20.dp, on.ink)
                                 }
                             Box(
                                 Modifier.size(50.dp)
                                     .clip(CircleShape)
-                                    .background(K.Accent)
+                                    .background(on.accent)
                                     .clickable(
                                         onClickLabel = if (c.playGlyph == Glyph.PAUSE) "Pause" else "Play",
                                         onClick = tap,
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Sign(c.playGlyph, 23.dp, K.Page)
+                                Sign(c.playGlyph, 23.dp, on.page)
                             }
                             if (c.now)
                                 Box(
@@ -1148,7 +1146,7 @@ object Front {
                                     },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Sign(Glyph.NEXT, 20.dp, Color.White)
+                                    Sign(Glyph.NEXT, 20.dp, on.ink)
                                 }
                         }
                     }

@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -197,12 +196,7 @@ object ListUi {
                                         Modifier.size(140.dp).clip(RoundedCornerShape(12.dp)).background(K.Accent),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        KueSettings.Icon(
-                                            KueSettings.Icons.STAR,
-                                            48.dp,
-                                            Color.Black,
-                                            2f,
-                                        )
+                                        KueSettings.Icon(KueSettings.Icons.STAR, 48.dp, K.Page, 2f)
                                     }
                                     Ui.Words("How do you feel?", 15, bold = true)
                                     Ui.Words("Three quick questions make a mix", 12, K.Soft)
