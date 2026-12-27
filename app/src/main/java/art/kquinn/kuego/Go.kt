@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.27.4
 package art.kquinn.kuego
 
 import android.content.Context
@@ -108,9 +108,12 @@ object Go {
     var offline by mutableStateOf(true)
         private set
 
-    /** Map look: 0 dark, 1 light, 2 plain. */
-    var mapLook by mutableStateOf(0)
-        private set
+    /** Map look: 0 dark, 1 light, 2 plain; -1 until one is chosen. */
+    private var mapLook by mutableStateOf(-1)
+
+    /** The map look showing: the one chosen, or else the one that goes with the theme. */
+    val mapShown: Int
+        get() = if (mapLook in 0..2) mapLook else if (KueSettings.light) 1 else 0
 
     /** TfL's journey choice: 0 quickest, 1 fewest changes, 2 least walking. */
     var prefer by mutableStateOf(0)
@@ -140,7 +143,7 @@ object Go {
         val p = prefs()
         fresh = p.getBoolean("fresh", true)
         startHere = p.getBoolean("startHere", true)
-        mapLook = p.getInt("mapLook", 0)
+        mapLook = p.getInt("mapLook", -1)
         offline = p.getBoolean("offline", true)
         prefer = p.getInt("prefer", 0)
         stepFree = p.getBoolean("stepFree", false)

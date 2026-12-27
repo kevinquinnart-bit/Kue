@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuego
 
 import android.Manifest
@@ -44,6 +44,7 @@ object SettingsPage {
             KueSettings.Place("app", "KueGo", "Map", "Keep London's map for no signal"),
             KueSettings.Place("app", "KueGo", "Home and saved places", "Home"),
             KueSettings.Place("app", "KueGo", "Home and saved places", "Clear recent places"),
+            KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
             KueSettings.Place("notices", "Notifications", null, "Notices"),
@@ -184,9 +185,9 @@ object SettingsPage {
                         sectionOpen("app|Map"),
                         look,
                         { flip("app|Map") },
-                        note = GoMap.styles[Go.mapLook.coerceIn(0, 2)],
+                        note = GoMap.styles[Go.mapShown],
                     ) {
-                        KueSettings.Choices("Map look", GoMap.styles, Go.mapLook, look) { Go.chooseMapLook(it) }
+                        KueSettings.Choices("Map look", GoMap.styles, Go.mapShown, look) { Go.chooseMapLook(it) }
                         KueSettings.Toggle(
                             "Keep London's map for no signal",
                             "London's map and the Tube and rail lines saved on the phone, on Wi-Fi only. Buses you look at are kept too.",
@@ -236,10 +237,13 @@ object SettingsPage {
                     look,
                     { toggle("look") },
                 ) {
+                    KueSettings.Choices("Theme", KueSettings.THEMES, KueSettings.theme, look) {
+                        KueSettings.chooseTheme(it)
+                    }
                     KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                     KueSettings.Toggle(
                         "Stronger contrast",
-                        "Grey writing drawn nearly white, easier to read.",
+                        "Fainter words made stronger.",
                         KueSettings.contrast,
                         look,
                     ) {

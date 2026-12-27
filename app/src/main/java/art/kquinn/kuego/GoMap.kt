@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuego
 
 import android.annotation.SuppressLint
@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -141,7 +142,7 @@ object GoMap {
                 holder.latest = Want(lines, marks, me, centre)
                 // Read here, not inside the map's own callback, so a change (the dark map arriving, a new look chosen)
                 // redraws.
-                val want = Go.mapLook.coerceIn(0, 2)
+                val want = Go.mapShown
                 val darkJson = MapStyle.dark
                 val darkFailed = MapStyle.failed
                 view.getMapAsync { map ->
@@ -187,6 +188,14 @@ object GoMap {
 
     private fun hex(c: Color) = String.format("#%06X", 0xFFFFFF and c.toArgb())
 
+    /** The Northern line's colour, black or nearly white, whichever shows on the map there is. */
+    private fun shown(c: Color): Color =
+        when {
+            Go.mapShown == 0 && c.luminance() < 0.02f -> Color(0xFFE6E6E6)
+            Go.mapShown != 0 && c.luminance() > 0.75f -> Color(0xFF111111)
+            else -> c
+        }
+
     private fun draw(map: MapLibreMap, style: Style, w: Want) {
         val lines = w.lines
         val marks = w.marks
@@ -198,16 +207,17 @@ object GoMap {
                 .map { l ->
                     Feature.fromGeometry(LineString.fromLngLats(l.path.map { Point.fromLngLat(it.lon, it.lat) }))
                         .apply {
-                            addStringProperty("c", hex(l.colour))
+                            addStringProperty("c", hex(shown(l.colour)))
                             addBooleanProperty("d", l.dashed)
                         }
                 }
-        val markFeatures = marks.map { m ->
-            Feature.fromGeometry(Point.fromLngLat(m.pt.lon, m.pt.lat)).apply {
-                addStringProperty("c", hex(m.colour))
-                addNumberProperty("r", if (m.big) 8 else 5)
+        val markFeatures =
+            marks.map { m ->
+                Feature.fromGeometry(Point.fromLngLat(m.pt.lon, m.pt.lat)).apply {
+                    addStringProperty("c", hex(shown(m.colour)))
+                    addNumberProperty("r", if (m.big) 8 else 5)
+                }
             }
-        }
         val meFeatures = listOfNotNull(me?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })
 
         fun source(id: String, f: List<Feature>) {

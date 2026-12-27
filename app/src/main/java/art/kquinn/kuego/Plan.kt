@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuego
 
 // The journey planner: from, to, and how (public transport, walk, drive, cycle or cab). Public
@@ -263,6 +263,7 @@ object PlanPage {
                         ) {
                             TimePickerDialog(
                                     context,
+                                    KueSettings.dialogs,
                                     { _, h, mi ->
                                         hour = h
                                         minute = mi

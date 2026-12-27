@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuego
 
 // The front page, Near me, Line status, the Map and Coaches.
@@ -59,9 +59,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal val Good = KueSettings.Good
-internal val Bad = KueSettings.Bad
-internal val Warn = KueSettings.Warn
+internal val Good: Color
+    get() = KueSettings.Good
+
+internal val Bad: Color
+    get() = KueSettings.Bad
+
+internal val Warn: Color
+    get() = KueSettings.Warn
 
 /**
  * The colour each line and kind of transport is known by, for the marks and lines on the map and the bars beside lines.
@@ -76,8 +81,8 @@ object Colours {
             "hammersmith-city" -> Color(0xFFF3A9BB)
             "jubilee" -> Color(0xFFA0A5A9)
             "metropolitan" -> Color(0xFF9B0056)
-            // The Northern line is black; drawn light here so it shows on the dark page and the dark map.
-            "northern" -> Color(0xFFE6E6E6)
+            // The Northern line is black; on the dark page it is drawn light, so that it shows.
+            "northern" -> if (KueSettings.light) Color(0xFF111111) else Color(0xFFE6E6E6)
             "piccadilly" -> Color(0xFF1C5FD1)
             "victoria" -> Color(0xFF0098D4)
             "waterloo-city" -> Color(0xFF95CDBA)
@@ -97,7 +102,7 @@ object Colours {
             "tram" -> Color(0xFF84B817)
             "national-rail",
             "rail",
-            "international-rail" -> Color(0xFFB0B8C8)
+            "international-rail" -> KueSettings.deepened(Color(0xFFB0B8C8))
             "river-bus" -> Color(0xFF00A0E2)
             "coach" -> Warn
             "cycle" -> Good
