@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuephotos
 
 import android.app.Activity
@@ -189,7 +189,7 @@ object Viewer {
                                     .background(Color(0x99000000))
                                     .padding(16.dp)
                             ) {
-                                KueSettings.Icon(KueSettings.Icons.PLAY, 36.dp, K.Ink, filled = true)
+                                KueSettings.Icon(KueSettings.Icons.PLAY, 36.dp, Color.White, filled = true)
                             }
                     }
                 }
@@ -204,13 +204,13 @@ object Viewer {
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(KueSettings.Icons.BACK, "Back", onClick = onClose)
+                        IconButton(KueSettings.Icons.BACK, "Back", onPicture = true, onClick = onClose)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Words(Dates.dayLabel(Dates.day(shot.taken), LocalDate.now()), 15, bold = true)
-                            Words((pager.currentPage + 1).toString() + " of " + list.size, 12, K.Soft)
+                            Words(Dates.dayLabel(Dates.day(shot.taken), LocalDate.now()), 15, Color.White, bold = true)
+                            Words((pager.currentPage + 1).toString() + " of " + list.size, 12, KueSettings.Dark.soft)
                         }
-                        IconButton(KueSettings.Icons.MORE, "More", on = more) { more = !more }
+                        IconButton(KueSettings.Icons.MORE, "More", on = more, onPicture = true) { more = !more }
                     }
                     if (more)
                         Column(
@@ -243,20 +243,22 @@ object Viewer {
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
-                        IconButton(PhotoIcons.SHARE, "Share") { Act.share(context, listOf(shot)) }
+                        IconButton(PhotoIcons.SHARE, "Share", onPicture = true) { Act.share(context, listOf(shot)) }
                         if (Build.VERSION.SDK_INT >= 30)
                             IconButton(
                                 PhotoIcons.HEART,
                                 if (shot.favourite) "Not a favourite" else "Favourite",
                                 on = shot.favourite,
+                                onPicture = true,
                             ) {
                                 after = if (shot.favourite) "Not a favourite any more" else "Added to favourites"
                                 Media.favouriteRequest(context, listOf(shot), !shot.favourite)?.let {
                                     ask.launch(IntentSenderRequest.Builder(it).build())
                                 }
                             }
-                        if (!shot.video) IconButton(KueSettings.Icons.EDIT, "Edit") { Act.edit(context, shot) }
-                        IconButton(KueSettings.Icons.BIN, "Put in the bin") {
+                        if (!shot.video)
+                            IconButton(KueSettings.Icons.EDIT, "Edit", onPicture = true) { Act.edit(context, shot) }
+                        IconButton(KueSettings.Icons.BIN, "Put in the bin", onPicture = true) {
                             if (Build.VERSION.SDK_INT >= 30) {
                                 after = "In the bin for 30 days"
                                 Media.binRequest(context, listOf(shot), true)?.let {

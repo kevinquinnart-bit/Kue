@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuephotos
 
 import android.app.Activity
@@ -309,11 +309,11 @@ object ArchivePage {
                                             .background(Color(0x99000000))
                                             .padding(4.dp)
                                     ) {
-                                        KueSettings.Icon(KueSettings.Icons.BACKUP, 14.dp, K.KueBlue)
+                                        KueSettings.Icon(KueSettings.Icons.BACKUP, 14.dp, KueSettings.Dark.cue)
                                     }
                                 if (k.video)
                                     Box(Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
-                                        KueSettings.Icon(KueSettings.Icons.PLAY, 12.dp, K.Ink, filled = true)
+                                        KueSettings.Icon(KueSettings.Icons.PLAY, 12.dp, Color.White, filled = true)
                                     }
                             }
                         }

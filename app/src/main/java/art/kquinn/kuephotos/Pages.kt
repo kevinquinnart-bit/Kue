@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuephotos
 
 import android.app.Activity
@@ -146,8 +146,12 @@ object Pages {
                                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
                         )
                         Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-                            Words(Dates.yearsAgo(years), 15, bold = true)
-                            Words(shots.size.toString() + if (shots.size == 1) " photo" else " photos", 12, K.Soft)
+                            Words(Dates.yearsAgo(years), 15, Color.White, bold = true)
+                            Words(
+                                shots.size.toString() + if (shots.size == 1) " photo" else " photos",
+                                12,
+                                KueSettings.Dark.soft,
+                            )
                         }
                     }
                 }
@@ -277,7 +281,7 @@ object Pages {
                             .background(Color(0x99000000)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        KueSettings.Icon(icon, 18.dp, K.Ink)
+                        KueSettings.Icon(icon, 18.dp, Color.White)
                     }
                 }
             }
@@ -398,7 +402,7 @@ object Pages {
                                     .background(Color(0x99000000))
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
-                                Words(if (days == 0L) "Today" else "$days days", 12)
+                                Words(if (days == 0L) "Today" else "$days days", 12, Color.White)
                             }
                         }
                     }

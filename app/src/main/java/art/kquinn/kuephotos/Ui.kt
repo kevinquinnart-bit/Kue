@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27.4
 package art.kquinn.kuephotos
 
 import android.Manifest
@@ -65,24 +65,42 @@ import art.kquinn.kuephotos.KueSettings.surface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** KuePhotos' colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/**
+ * KuePhotos' colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue; or the light
+ * theme.
+ */
 object K {
-    val Page = Color(0xFF0E1626)
-    val Panel = Color(0xFF16213A)
-    val Raised = Color(0xFF263A63)
+    val Page: Color
+        get() = KueSettings.colours.page
+
+    val Panel: Color
+        get() = KueSettings.colours.panel
+
+    val Raised: Color
+        get() = KueSettings.colours.raised
+
     /** The thin edge on fields, drop-downs and second-choice buttons, the same in every Kue app. */
     val Edge: Color
         get() = KueSettings.edgeColour(look)
 
-    val Accent = Color(0xFFFFD23F)
-    val Ink = Color.White
-    /** Soft grey text; nearly white with Stronger contrast on (Settings › Look and feel). */
-    val Soft: Color
-        get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
+    val Accent: Color
+        get() = KueSettings.colours.accent
 
-    /** The light blue of the Kue K: "where you are". */
-    val KueBlue = Color(0xFF5CCEFF)
-    val Dark = Color(0xFF111111)
+    val Ink: Color
+        get() = KueSettings.colours.ink
+
+    /** Softer text; nearly as strong as the rest with Stronger contrast on (Settings › Look and feel). */
+    val Soft: Color
+        get() = look.soft()
+
+    /** The blue of the Kue K: "where you are". */
+    val KueBlue: Color
+        get() = KueSettings.colours.cue
+
+    /** What is drawn on something filled with [Accent]. */
+    val Dark: Color
+        get() = KueSettings.colours.onAccent
+
     val Poppins =
         FontFamily(
             Font(R.font.poppins_regular, FontWeight.Normal),
@@ -90,17 +108,11 @@ object K {
             Font(R.font.poppins_bold, FontWeight.SemiBold),
         )
 
-    val look =
-        KueSettings.Look(
-            page = Page,
-            panel = Panel,
-            raised = Raised,
-            accent = Accent,
-            onAccent = Dark,
-            ink = Ink,
-            soft = { Soft },
-            font = Poppins,
-        )
+    private val darkLook = KueSettings.Dark.look(Poppins)
+    private val lightLook = KueSettings.Light.look(Poppins)
+
+    val look: KueSettings.Look
+        get() = if (KueSettings.light) lightLook else darkLook
 }
 
 /** KuePhotos' own drawn icons, in the Kue style (24 by 24, drawn as lines). */
@@ -185,9 +197,12 @@ internal fun IconButton(
     label: String,
     on: Boolean = false,
     modifier: Modifier = Modifier,
+    /** It lies on a picture: bright, whatever the theme. */
+    onPicture: Boolean = false,
     onClick: () -> Unit,
 ) {
     val touch = remember { MutableInteractionSource() }
+    val colours = if (onPicture) KueSettings.Dark else KueSettings.colours
     Box(
         with(KueMotion) { modifier.dips(touch, 0.9f) }
             .size(KueSettings.TITLE_ROW)
@@ -195,7 +210,7 @@ internal fun IconButton(
             .clickable(touch, LocalIndication.current, role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        KueSettings.Icon(icon, 22.dp, if (on) K.Accent else K.Ink)
+        KueSettings.Icon(icon, 22.dp, if (on) colours.accent else colours.ink)
     }
 }
 
@@ -331,6 +346,7 @@ object Ui {
         val scope = rememberCoroutineScope()
         var screen by remember { mutableStateOf<Screen>(Screen.Photos) }
         var viewing by remember { mutableStateOf<Viewing?>(null) }
+        KueSettings.Bars(over = viewing != null)
         // Asked again each time Allow is tapped, and read again after the phone's question closes.
         var access by remember { mutableStateOf(Media.access(context)) }
         // Android only shows its question again while it is still willing to; after "Don't allow" twice it answers no

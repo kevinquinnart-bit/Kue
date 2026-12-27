@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuephotos
 
 import android.app.Activity
@@ -97,14 +97,14 @@ internal fun Thumb(shot: Shot, chosen: Boolean, picking: Boolean, onTap: () -> U
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                KueSettings.Icon(KueSettings.Icons.PLAY, 12.dp, K.Ink, filled = true)
+                KueSettings.Icon(KueSettings.Icons.PLAY, 12.dp, Color.White, filled = true)
                 Spacer(Modifier.width(4.dp))
-                Words(Dates.duration(shot.duration), 12)
+                Words(Dates.duration(shot.duration), 12, Color.White)
             }
         }
         if (shot.favourite)
             Box(Modifier.align(Alignment.BottomStart).padding(4.dp)) {
-                KueSettings.Icon(PhotoIcons.HEART, 16.dp, K.Ink, filled = true)
+                KueSettings.Icon(PhotoIcons.HEART, 16.dp, Color.White, filled = true)
             }
         if (picking) {
             Box(
@@ -113,7 +113,7 @@ internal fun Thumb(shot: Shot, chosen: Boolean, picking: Boolean, onTap: () -> U
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(if (chosen) K.Accent else Color(0x66000000))
-                    .border(2.dp, if (chosen) K.Accent else K.Ink, CircleShape),
+                    .border(2.dp, if (chosen) K.Accent else Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (chosen) KueSettings.Icon(KueSettings.Icons.TICK, 16.dp, K.Dark, 2.6f)

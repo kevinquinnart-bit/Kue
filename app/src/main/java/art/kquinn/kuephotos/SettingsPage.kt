@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuephotos
 
 import android.Manifest
@@ -37,6 +37,7 @@ object SettingsPage {
             KueSettings.Place("app", "KuePhotos", "Photos page", "Photo size"),
             KueSettings.Place("app", "KuePhotos", "Photos page", "Headings by day or month"),
             KueSettings.Place("app", "KuePhotos", "Photos page", "Videos among the photos"),
+            KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
             KueSettings.Place("notices", "Notifications", null, "Update notice"),
@@ -182,10 +183,13 @@ object SettingsPage {
                     look,
                     { toggle("look") },
                 ) {
+                    KueSettings.Choices("Theme", KueSettings.THEMES, KueSettings.theme, look) {
+                        KueSettings.chooseTheme(it)
+                    }
                     KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                     KueSettings.Toggle(
                         "Stronger contrast",
-                        "Grey writing drawn nearly white, easier to read.",
+                        "Fainter words made stronger.",
                         KueSettings.contrast,
                         look,
                     ) {
