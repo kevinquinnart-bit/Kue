@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuetv
 
 import androidx.compose.runtime.getValue
@@ -37,6 +37,12 @@ object Weather {
             if (!r.isSuccessful) throw IllegalStateException("answered " + r.code)
             JSONObject(r.body.string())
         }
+
+    /** For the automatic checks only: [words] in the bar, and none fetched. */
+    internal fun showForChecks(words: String?) {
+        now = words
+        fetchedAt = if (words == null) 0L else System.currentTimeMillis()
+    }
 
     suspend fun refresh() {
         if (System.currentTimeMillis() - fetchedAt < 30 * 60_000L && now != null) return

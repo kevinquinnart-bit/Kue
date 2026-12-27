@@ -280,34 +280,41 @@ private fun TopBar(
                         .toDp()
                 }
             // The gaps, Settings' picture and Exit's, which it always has.
-            val rest = (BAR_SIDE * 2 + 2.dp) * (sections.size + 1) + 22.dp + 4.dp + BAR_PICTURE + 6.dp
+            val rest = (BAR_SIDE * 2 + 2.dp) * (sections.size + 1) + 22.dp + 6.dp + BAR_PICTURE + 8.dp
+            // Larger text gives way first: names never get smaller than they may with the text at its standard size.
+            val least = minOf(0.75f, 0.75f * Choices.textSizeScales[0] / LocalTextScale.current)
             val pictured = names + rest + BAR_PICTURE * named.size <= maxWidth
-            val shrink = if (pictured) 1f else ((maxWidth - rest) / names * 0.99f).coerceIn(0.75f, 1f)
+            val shrink = if (pictured) 1f else ((maxWidth - rest) / names * 0.99f).coerceIn(least, 1f)
             Row(
                 Modifier.focusProperties { onEnter = { runCatching { focus.requestFocus() } } }
                     .focusGroup()
                     .onArrow(Key.DirectionDown, onDown)
-                    .onFocusChanged { bar.inside = it.hasFocus }
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    .onFocusChanged { bar.inside = it.hasFocus },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                sections.forEach { s ->
-                    if (s == Section.SEARCH) Spacer(Modifier.width(4.dp))
-                    // Search by its name, so it is easy to find; Settings is always a picture.
-                    BarItem(
-                        s,
-                        s == section,
-                        s == Section.SETTINGS,
-                        if (s == section) Modifier.focusRequester(focus) else Modifier,
-                        bar,
-                        pictured,
-                        BAR_NAME * shrink,
-                    ) {
-                        onPick(s)
+                Row(
+                    Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    sections.forEach { s ->
+                        if (s == Section.SEARCH) Spacer(Modifier.width(4.dp))
+                        // Search by its name, so it is easy to find; Settings is always a picture.
+                        BarItem(
+                            s,
+                            s == section,
+                            s == Section.SETTINGS,
+                            if (s == section) Modifier.focusRequester(focus) else Modifier,
+                            bar,
+                            pictured,
+                            BAR_NAME * shrink,
+                        ) {
+                            onPick(s)
+                        }
                     }
                 }
-                Spacer(Modifier.width(6.dp))
+                // Outside the scrolling, so it is always in sight, however large the names.
+                Spacer(Modifier.width(8.dp))
                 BarExit(Modifier.focusRequester(exit), bar, BAR_NAME * shrink)
             }
         }

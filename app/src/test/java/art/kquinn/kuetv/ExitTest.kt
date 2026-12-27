@@ -138,6 +138,7 @@ class ExitTest {
         watcher(false)
         HomeGuard.left(rule.activity, false)
         Exit.asking = false
+        Weather.showForChecks(null)
     }
 
     private fun wentHome(): Boolean {
@@ -188,11 +189,14 @@ class ExitTest {
 
     @Test
     fun theLargestTextLeavesItInSight() {
+        // With the weather there too, which takes more of the bar.
+        Weather.showForChecks("-12°")
         open("Live TV", 1.2f)
-        val exit = spots().single { it.name == Exit.NAME }
-        // Room is left beside it for the time and the weather.
-        assertTrue("${exit.left} to ${exit.right}", exit.left > 0 && exit.right <= 890)
         picture("live-largest")
+        for (name in listOf("Settings", Exit.NAME)) {
+            val it = spots().single { it.name == name }
+            assertTrue("$name whole: ${it.left} to ${it.right}", it.right - it.left > 36 && it.right <= 960)
+        }
     }
 
     @Test
