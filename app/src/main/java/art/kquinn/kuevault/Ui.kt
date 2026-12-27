@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27.4
 package art.kquinn.kuevault
 
 import android.content.ClipData
@@ -104,24 +104,41 @@ internal fun Modifier.nowMark(on: Boolean): Modifier =
             )
         }
 
-/** KueVault's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/**
+ * KueVault's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue; or the light
+ * theme.
+ */
 object K {
-    val Page = Color(0xFF0E1626)
-    val Panel = Color(0xFF16213A)
-    val Raised = Color(0xFF263A63)
+    val Page: Color
+        get() = KueSettings.colours.page
+
+    val Panel: Color
+        get() = KueSettings.colours.panel
+
+    val Raised: Color
+        get() = KueSettings.colours.raised
+
     /** The thin edge on fields, drop-downs and second-choice buttons, the same in every Kue app. */
     val Edge: Color
         get() = KueSettings.edgeColour(look)
 
-    val Accent = Color(0xFFFFD23F)
-    val Ink = Color.White
-    /** Soft grey text; nearly white with Stronger contrast on (Settings › Look and feel). */
-    val Soft: Color
-        get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
+    val Accent: Color
+        get() = KueSettings.colours.accent
 
-    val Warn = KueSettings.Warn
-    /** The light blue of the Kue K: "where you are". */
-    val KueBlue = Color(0xFF5CCEFF)
+    val Ink: Color
+        get() = KueSettings.colours.ink
+
+    /** Softer text; nearly as strong as the rest with Stronger contrast on (Settings › Look and feel). */
+    val Soft: Color
+        get() = look.soft()
+
+    /** The blue of the Kue K: "where you are". */
+    val KueBlue: Color
+        get() = KueSettings.colours.cue
+
+    val Warn: Color
+        get() = KueSettings.Warn
+
     val Poppins =
         FontFamily(
             Font(R.font.poppins_regular, FontWeight.Normal),
@@ -129,17 +146,11 @@ object K {
             Font(R.font.poppins_bold, FontWeight.SemiBold),
         )
 
-    val look =
-        KueSettings.Look(
-            page = Page,
-            panel = Panel,
-            raised = Raised,
-            accent = Accent,
-            onAccent = Color(0xFF111111),
-            ink = Ink,
-            soft = { Soft },
-            font = Poppins,
-        )
+    private val darkLook = KueSettings.Dark.look(Poppins)
+    private val lightLook = KueSettings.Light.look(Poppins)
+
+    val look: KueSettings.Look
+        get() = if (KueSettings.light) lightLook else darkLook
 }
 
 /** The screens, as a person moves between them. */
@@ -369,6 +380,7 @@ object Ui {
 
     @Composable
     fun App(asks: Asks) {
+        KueSettings.Bars()
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         var screen by remember { mutableStateOf<Screen>(Screen.Hub) }
@@ -616,7 +628,7 @@ object Ui {
         val q = home?.let { Vault.quotas[it.id] }
         val room = Vault.room(section, 0)
         val warn = room == Room.NEARLY_FULL || room == Room.FULL
-        val colour = Color(section.colour)
+        val colour = KueSettings.deepened(Color(section.colour))
         Column(
             // The Kue box: a fade from the raised shade down to the panel, with the thin edge. A section with no place
             // yet stays plain; one nearly full keeps its warning edge.
@@ -824,7 +836,7 @@ object Ui {
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Words(text, 13, if (on) Color(0xFF111111) else K.Ink, bold = on, centre = true)
+            Words(text, 13, if (on) K.look.onAccent else K.Ink, bold = on, centre = true)
         }
     }
 
@@ -853,7 +865,11 @@ object Ui {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (showSection) {
-                            KueSettings.Icon(iconOf(item.section), 18.dp, Color(item.section.colour))
+                            KueSettings.Icon(
+                                iconOf(item.section),
+                                18.dp,
+                                KueSettings.deepened(Color(item.section.colour)),
+                            )
                             Spacer(Modifier.width(8.dp))
                         }
                         Words(item.name, 15, bold = true, modifier = Modifier.weight(1f))
@@ -971,7 +987,11 @@ object Ui {
                                 .padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(Color(s.colour)))
+                            Box(
+                                Modifier.size(12.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(KueSettings.deepened(Color(s.colour)))
+                            )
                             Spacer(Modifier.width(12.dp))
                             Words(s.title, 15, bold = true, modifier = Modifier.weight(1f))
                             Words("Choose", 13, K.Accent, bold = true)
@@ -1262,6 +1282,7 @@ object Ui {
             KueSettings.Place("account", "Account", null, "Passwords"),
             KueSettings.Place("app", "KueVault", null, "Make films smaller first"),
             KueSettings.Place("app", "KueVault", null, "Copy the PC download link"),
+            KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
             KueSettings.Place("notices", "Notifications", null, "Warranty reminders"),
@@ -1374,10 +1395,13 @@ object Ui {
                     look,
                     { toggle("look") },
                 ) {
+                    KueSettings.Choices("Theme", KueSettings.THEMES, KueSettings.theme, look) {
+                        KueSettings.chooseTheme(it)
+                    }
                     KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                     KueSettings.Toggle(
                         "Stronger contrast",
-                        "Grey writing drawn nearly white, easier to read.",
+                        "Fainter words made stronger.",
                         KueSettings.contrast,
                         look,
                     ) {

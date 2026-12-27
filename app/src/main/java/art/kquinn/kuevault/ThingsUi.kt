@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.27.4
 package art.kquinn.kuevault
 
 import android.Manifest
@@ -236,7 +236,8 @@ suspend fun guessFrom(context: Context, got: Got): Thing {
 object ThingsUi {
     private val day = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK)
     private val short = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.UK)
-    private val Good = KueSettings.Good
+    private val Good: Color
+        get() = KueSettings.Good
 
     @Composable
     fun Show(screen: Screen, go: (Screen) -> Unit) {
@@ -564,7 +565,7 @@ object ThingsUi {
                                 .border(2.dp, if (on) K.Accent else K.Soft, RoundedCornerShape(6.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (on) KueSettings.Icon(KueSettings.Icons.TICK, 16.dp, Color(0xFF111111), 2.6f)
+                            if (on) KueSettings.Icon(KueSettings.Icons.TICK, 16.dp, K.look.onAccent, 2.6f)
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {

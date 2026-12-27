@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuevault
 
 // Mail: the archive out of Gmail, as pages.
@@ -93,7 +93,7 @@ object MailUi {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            KueSettings.Icon(MailIcons.MAIL, 56.dp, Color(Section.MAIL.colour), 1.6f)
+            KueSettings.Icon(MailIcons.MAIL, 56.dp, KueSettings.deepened(Color(Section.MAIL.colour)), 1.6f)
             Words("Bring your mail out of Gmail", 20, bold = true)
             Words(
                 "A year at a time, onto this phone and a second place of yours, checked email by email. Then Gmail can be emptied.",
@@ -148,7 +148,7 @@ object MailUi {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             item("who") {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    KueSettings.Icon(MailIcons.MAIL, 22.dp, Color(Section.MAIL.colour))
+                    KueSettings.Icon(MailIcons.MAIL, 22.dp, KueSettings.deepened(Color(Section.MAIL.colour)))
                     Spacer(Modifier.width(10.dp))
                     Words(Mail.account, 15, modifier = Modifier.weight(1f))
                     if (!Mail.running) Button("Disconnect") { Mail.disconnect(context) }
