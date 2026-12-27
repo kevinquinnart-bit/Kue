@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import androidx.compose.runtime.Composable
@@ -317,8 +317,8 @@ data class Inks(
                     Inks(
                         Color(0xFF101828),
                         Color(0xFF4B5563),
-                        Color(0xFFC79200),
-                        Color(0xFF0A7FC2),
+                        Color(0xFF946300),
+                        Color(0xFF0A6FB0),
                         Color(0xFF101828).copy(alpha = 0.07f),
                     )
                 fill.luminance() < 0.08f ->

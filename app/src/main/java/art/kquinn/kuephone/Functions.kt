@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -522,7 +522,7 @@ object Functions {
                                             .background(K.Accent),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        KueSettings.Icon(KueSettings.Icons.TICK, 12.dp, K.Dark, 3f)
+                                        KueSettings.Icon(KueSettings.Icons.TICK, 12.dp, K.OnAccent, 3f)
                                     }
                             }
                             Spacer(Modifier.height(2.dp))

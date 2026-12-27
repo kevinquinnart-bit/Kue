@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.LocalIndication
@@ -81,9 +81,9 @@ object K {
     val Edge: Color
         get() = KueSettings.edgeColour(look)
 
-    /** Kue yellow; a deeper gold on light, so yellow words can still be read on white. */
+    /** Kue yellow; a deep gold on light, as in every Kue app, so yellow words can be read on white. */
     val Accent: Color
-        get() = if (Phone.light) Color(0xFFC79200) else Color(0xFFFFD23F)
+        get() = if (Phone.light) Color(0xFF946300) else Color(0xFFFFD23F)
 
     val Ink: Color
         get() = if (Phone.light) Color(0xFF101828) else Color.White
@@ -96,7 +96,7 @@ object K {
 
     /** The light blue of the Kue K: "where you are". */
     val KueBlue: Color
-        get() = if (Phone.light) Color(0xFF0A7FC2) else Color(0xFF5CCEFF)
+        get() = if (Phone.light) Color(0xFF0A6FB0) else Color(0xFF5CCEFF)
 
     /** What a colour says, as in every Kue app; deeper on light, so the words can still be read. */
     val Good: Color
@@ -113,6 +113,14 @@ object K {
     val CallRed = Color(0xFFD9453B)
 
     val Dark = Color(0xFF111111)
+
+    /** Words and signs on [Accent]. */
+    val OnAccent: Color
+        get() = if (Phone.light) Color.White else Dark
+
+    /** A sticky note's paper, with [Dark] on it, whatever the theme. */
+    val Note = Color(0xFFFFD23F)
+
     val Poppins =
         FontFamily(
             Font(R.font.poppins_regular, FontWeight.Normal),
@@ -127,10 +135,11 @@ object K {
                 panel = Panel,
                 raised = Raised,
                 accent = Accent,
-                onAccent = Dark,
+                onAccent = OnAccent,
                 ink = Ink,
                 soft = { Soft },
                 font = Poppins,
+                cue = KueBlue,
             )
 }
 

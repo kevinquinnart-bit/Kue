@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import android.app.TimePickerDialog
@@ -502,7 +502,7 @@ object More {
                     Modifier.fillMaxWidth()
                         .heightIn(min = 160.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(K.Accent)
+                        .background(K.Note)
                         .padding(14.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import android.content.ClipData
@@ -166,7 +166,7 @@ internal object TapePlayer {
                     KueSettings.Icon(
                         if (mine && playing) PhoneIcons.PAUSE else KueSettings.Icons.PLAY,
                         20.dp,
-                        K.Dark,
+                        K.OnAccent,
                         2.2f,
                         filled = !(mine && playing),
                     )

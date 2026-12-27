@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import android.app.role.RoleManager
@@ -1558,7 +1558,7 @@ object Ui {
                             KueSettings.Icon(
                                 if (next) KueSettings.Icons.CHEVRON else KueSettings.Icons.BACK,
                                 24.dp,
-                                K.Dark,
+                                K.OnAccent,
                                 2.6f,
                             )
                         }
@@ -1649,7 +1649,7 @@ object Ui {
                         .background(K.Accent),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Words(many.toString(), 12, K.Dark, bold = true)
+                    Words(many.toString(), 12, K.OnAccent, bold = true)
                 }
         }
     }

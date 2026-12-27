@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -982,12 +982,12 @@ object Voice {
                 Row(Modifier.fillMaxWidth().height(116.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     if (t.over) {
                         if (t.unseen)
-                            Round(KueSettings.Icons.NOTICES, "Allow", K.Accent, K.Dark) {
+                            Round(KueSettings.Icons.NOTICES, "Allow", K.Accent, K.OnAccent) {
                                 stop()
                                 Dots.ask(context)
                             }
                         else if (!t.went && !t.cleared)
-                            Round(KueSettings.Icons.MIC, "Speak", K.Accent, K.Dark) { again(context) }
+                            Round(KueSettings.Icons.MIC, "Speak", K.Accent, K.OnAccent) { again(context) }
                     } else {
                         Round(
                             KueSettings.Icons.CROSS,
@@ -1215,7 +1215,7 @@ object Voice {
                         Modifier.size(32.dp).clip(CircleShape).background(K.Accent),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Words(n, 15, K.Dark, bold = true)
+                        Words(n, 15, K.OnAccent, bold = true)
                     }
                     Spacer(Modifier.size(14.dp))
                     Words(words, 17, K.Ink, modifier = Modifier.weight(1f))

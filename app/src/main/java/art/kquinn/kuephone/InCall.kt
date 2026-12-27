@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import android.annotation.SuppressLint
@@ -481,7 +481,7 @@ object InCall {
                     .clickable(role = Role.Button, onClickLabel = does, onClick = onTap),
                 contentAlignment = Alignment.Center,
             ) {
-                KueSettings.Icon(icon, 24.dp, if (lit) K.Dark else K.Ink, 2f)
+                KueSettings.Icon(icon, 24.dp, if (lit) K.OnAccent else K.Ink, 2f)
             }
             Spacer(Modifier.height(4.dp))
             Words(word, 13, K.Soft, centre = true)

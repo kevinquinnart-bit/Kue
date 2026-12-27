@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import android.appwidget.AppWidgetProviderInfo
@@ -1490,10 +1490,10 @@ object Home {
                             .size(22.dp)
                             .clip(CircleShape)
                             .background(if (ticked) K.Accent else K.Page.copy(alpha = 0.8f))
-                            .border(2.dp, if (ticked) K.Dark else K.Ink, CircleShape),
+                            .border(2.dp, if (ticked) K.OnAccent else K.Ink, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (ticked) KueSettings.Icon(KueSettings.Icons.TICK, 14.dp, K.Dark, 2.6f)
+                        if (ticked) KueSettings.Icon(KueSettings.Icons.TICK, 14.dp, K.OnAccent, 2.6f)
                     }
                 }
                 if (item is AppItem && item.key in Phone.locked) {

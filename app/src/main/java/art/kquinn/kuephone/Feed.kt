@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -709,7 +709,7 @@ object Feed {
                 Box(
                     Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(K.Accent)
+                        .background(K.Note)
                         .clickable(role = Role.Button) { Nav.sheet = Sheet.Note(i) }
                         .padding(12.dp)
                 ) {

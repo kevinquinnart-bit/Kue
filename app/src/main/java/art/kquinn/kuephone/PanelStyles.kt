@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27.5
 package art.kquinn.kuephone
 
 import android.content.BroadcastReceiver
@@ -549,8 +549,8 @@ object Styles {
     private fun batteryColour(level: Int, charging: Boolean): Color =
         when {
             Pen.filled -> Pen.sign
-            level in 0..15 && !charging -> KueSettings.Bad
-            charging -> KueSettings.Good
+            level in 0..15 && !charging -> K.Bad
+            charging -> K.Good
             else -> Pen.sign
         }
 
@@ -863,7 +863,7 @@ object Styles {
                         },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Label(n, size, if (i == chosen) K.Dark else K.Ink, bold = i == chosen)
+                        Label(n, size, if (i == chosen) K.OnAccent else K.Ink, bold = i == chosen)
                     }
                 }
             }
