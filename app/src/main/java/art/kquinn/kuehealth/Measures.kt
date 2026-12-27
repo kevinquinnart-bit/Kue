@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuehealth
 
 // Every reading the watch's app covers, from whichever app shares it, or typed in.
@@ -31,7 +31,7 @@ enum class Measure(
     val word: String,
     val unit: String,
     val icon: String,
-    val colour: Color,
+    private val hue: Color,
     val adds: Boolean,
     val daily: Boolean,
     val about: String,
@@ -135,7 +135,11 @@ enum class Measure(
         false,
         false,
         "How well your body uses oxygen. Watches need an outdoor run or brisk walk to work it out.",
-    ),
+    );
+
+    /** Its colour in icons and charts, deep enough to show on either theme. */
+    val colour: Color
+        get() = KueSettings.deepened(hue)
 }
 
 /**

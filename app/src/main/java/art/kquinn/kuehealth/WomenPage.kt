@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuehealth
 
 // The page for periods, pregnancy and menopause (the sums are in Women.kt).
@@ -50,7 +50,9 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 
 object WomenPage {
-    val Rose = Color(0xFFFF8FB1)
+    val Rose: Color
+        get() = KueSettings.deepened(Color(0xFFFF8FB1))
+
     private val STAGES = listOf("periods", "pregnancy", "menopause")
 
     /** The line for its row on Readings. */

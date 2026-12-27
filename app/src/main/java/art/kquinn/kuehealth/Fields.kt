@@ -1,9 +1,8 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuehealth
 
 // Typed fields, dates and rows, the same as KueMoney's and KueCar's.
 
-import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
@@ -50,9 +49,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 object Fields {
-    val Warn = KueSettings.Warn
-    val Good = KueSettings.Good
-    val Wrong = Color(0xFFE5534B)
+    val Warn: Color
+        get() = KueSettings.Warn
+
+    val Good: Color
+        get() = KueSettings.Good
+
+    val Wrong: Color
+        get() = KueSettings.Bad
 
     /** A typed field with its name above and an edge round it. */
     @Composable
@@ -148,7 +152,7 @@ object Fields {
         @Suppress("DEPRECATION")
         DatePickerDialog(
                 context,
-                AlertDialog.THEME_DEVICE_DEFAULT_DARK,
+                KueSettings.dialogs,
                 { _, y, m, dd -> onPick(LocalDate.of(y, m + 1, dd).toString()) },
                 d.year,
                 d.monthValue - 1,
@@ -162,7 +166,7 @@ object Fields {
         @Suppress("DEPRECATION")
         TimePickerDialog(
                 context,
-                AlertDialog.THEME_DEVICE_DEFAULT_DARK,
+                KueSettings.dialogs,
                 { _, h, m -> onPick("%02d:%02d".format(h, m)) },
                 t.hour,
                 t.minute,

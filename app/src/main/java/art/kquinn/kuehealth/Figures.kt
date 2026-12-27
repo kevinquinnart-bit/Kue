@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuehealth
 
 // The figures drawn as what they are, each moving by its own number. Their timings are the motion library's.
@@ -183,6 +183,7 @@ object Figures {
     fun Range(low: Long, high: Long, latest: Long?, colour: Color = Shades.Heart) {
         val at = Motion.grown(Unit, 900, 250, Motion.spring)
         val track = K.Raised
+        val dot = K.Ink
         // From 40 to 180, or wider when the day went outside that.
         val a = minOf(40L, low).toFloat()
         val b = maxOf(180L, high).toFloat()
@@ -201,7 +202,7 @@ object Figures {
             )
             if (latest != null)
                 drawCircle(
-                    Color.White,
+                    dot,
                     5.dp.toPx() * at().coerceIn(0f, 1f),
                     Offset(x(latest.coerceIn(a.toLong(), b.toLong())).coerceIn(h, size.width - h), size.height / 2),
                 )
@@ -217,6 +218,8 @@ object Figures {
         val now by animateFloatAsState(share.coerceIn(0f, 1f), label = "moon")
         val track = K.Raised
         val page = K.Page
+        val star = K.Ink
+        val moon = if (KueSettings.light) Color(0xFFF0B400) else Color(0xFFFFE9A8)
         val still = Motion.still()
         val glow by
             rememberInfiniteTransition(label = "stars")
@@ -243,7 +246,7 @@ object Figures {
                 val lit =
                     ((at() * 3 - i).coerceIn(0f, 1f)) * (if (still) 0.9f else if (i % 2 == 0) glow else 1.45f - glow)
                 drawCircle(
-                    Color.White.copy(alpha = lit.coerceIn(0f, 1f)),
+                    star.copy(alpha = lit.coerceIn(0f, 1f)),
                     (1.3f + 0.4f * i).dp.toPx(),
                     Offset(c.x + s.x * r, c.y - s.y * r),
                 )
@@ -252,7 +255,7 @@ object Figures {
             val a = (180 + turn) / 180 * PI
             val p = Offset(c.x + (cos(a) * r).toFloat(), c.y + (sin(a) * r).toFloat())
             drawCircle(page, m, p)
-            drawCircle(Color(0xFFFFE9A8), m * 0.8f, p)
+            drawCircle(moon, m * 0.8f, p)
             drawCircle(page, m * 0.66f, Offset(p.x + m * 0.36f, p.y - m * 0.22f))
         }
     }

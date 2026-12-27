@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuehealth
 
 import android.Manifest
@@ -43,14 +43,27 @@ import kotlinx.coroutines.launch
 
 /** Colours for sleep stages, the same everywhere they are shown. */
 object Shades {
-    val Deep = Color(0xFF3F51B5)
-    val Light = Color(0xFF5CCEFF)
-    val Rem = Color(0xFFB388FF)
-    val Awake = Color(0xFFFFB74D)
-    val Heart = Color(0xFFE5534B)
+    val Deep: Color
+        get() = KueSettings.deepened(Color(0xFF3F51B5))
+
+    val Light: Color
+        get() = KueSettings.deepened(Color(0xFF5CCEFF))
+
+    val Rem: Color
+        get() = KueSettings.deepened(Color(0xFFB388FF))
+
+    val Awake: Color
+        get() = KueSettings.deepened(Color(0xFFFFB74D))
+
+    val Heart: Color
+        get() = KueSettings.deepened(Color(0xFFE5534B))
+
     /** Who counted the steps: this phone, or the watch alone (both together: Kue blue). */
-    val Phone = Color(0xFF3DDC97)
-    val Watch = Color(0xFFB388FF)
+    val Phone: Color
+        get() = KueSettings.deepened(Color(0xFF3DDC97))
+
+    val Watch: Color
+        get() = KueSettings.deepened(Color(0xFFB388FF))
 }
 
 /** The front page: today, last night, heart rate, the week, and where it all comes from. */

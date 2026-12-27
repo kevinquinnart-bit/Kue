@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuehealth
 
 // The Readings tab, a page for each reading, body age, and the three plans.
@@ -178,7 +178,7 @@ object ReadingsTab {
                 HealthIcons.SCALES,
                 "Weight",
                 if (k.goalWeight > 0) "Aiming for " + Units.weightWords(k.goalWeight) else "Set a goal if you want one",
-                colour = Color(0xFFFFB74D),
+                colour = KueSettings.deepened(Color(0xFFFFB74D)),
             ) {
                 onGo(Screen.Plans)
             }
