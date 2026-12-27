@@ -1158,3 +1158,7 @@
 1161=10 sn geri
 1162=30 sn ileri
 1163=Bu bir bağlantı değil. http:// ya da https:// ile başlamalı
+1208=Çıkış
+1209=Açılış
+1210=Açılış animasyonu
+1211=KueTV'de kal

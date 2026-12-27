@@ -1158,3 +1158,7 @@
 1161=10 s zpět
 1162=30 s vpřed
 1163=To není odkaz. Má začínat http:// nebo https://
+1208=Odejít
+1209=Spuštění
+1210=Úvodní animace
+1211=Zůstat v KueTV

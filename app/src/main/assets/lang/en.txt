@@ -1205,3 +1205,11 @@ Your phone isn't on Wi-Fi.
 The TV is going to sleep.
 No TV with KueTV found on this Wi-Fi. Is the TV on, and the phone on the same Wi-Fi?
 The TV didn't answer. Try again.
+Exit
+Opening
+Opening animation
+Stay in KueTV
+KueTV is this TV's home screen
+Give back the TV's own home screen
+Giving back the TV's home screen…
+The TV's home screen wouldn't open.

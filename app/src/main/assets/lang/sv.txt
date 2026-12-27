@@ -1158,3 +1158,7 @@
 1161=10 s bakåt
 1162=30 s framåt
 1163=Det är ingen länk. Den ska börja med http:// eller https://
+1208=Avsluta
+1209=Start
+1210=Startanimation
+1211=Stanna i KueTV

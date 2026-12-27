@@ -1,4 +1,4 @@
-// v2026.12.26.3
+// v2026.12.27
 package art.kquinn.kuetv
 
 import android.os.SystemClock
@@ -777,6 +777,7 @@ internal fun LoadingScreen(onReport: () -> Unit) {
             Box(Modifier.width(420.dp)) {
                 FocusRow("Problem report", onReport, Modifier.focusRequester(first), look = Look.MAIN)
             }
+            ExitRow(Modifier.width(420.dp).padding(top = 8.dp))
         }
     }
 }
@@ -793,6 +794,7 @@ internal fun ProblemScreen(message: String, onRetry: () -> Unit, onEdit: () -> U
         FocusRow("Try again", onRetry, Modifier.focusRequester(first), look = Look.MAIN)
         Spacer(Modifier.height(8.dp))
         FocusRow("Change provider details", onEdit, look = Look.OTHER)
+        ExitRow(Modifier.padding(top = 8.dp))
     }
 }
 

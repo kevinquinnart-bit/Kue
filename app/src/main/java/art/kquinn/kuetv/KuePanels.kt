@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -38,6 +38,9 @@ object KuePanels {
 
     /** A film or episode to carry on with, sent from KuePhone's panel, waiting for the main screen. */
     var carry by mutableStateOf<String?>(null)
+
+    /** Whether [intent] asks for a part of KueTV. To be asked before [opened], which takes the asking out of it. */
+    fun asks(intent: Intent?): Boolean = intent?.hasExtra(KuePanelProvider.OPEN) == true
 
     /** Opened from KuePhone's panel: the part of KueTV asked for, or carrying on with a film. */
     fun opened(intent: Intent?) {

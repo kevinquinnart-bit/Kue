@@ -1,10 +1,11 @@
-// v2026.12.26.3
+// v2026.12.27
 package art.kquinn.kuetv
 
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -255,6 +256,7 @@ private fun TopBar(
     bar: BarReach,
     /** ▼ from the bar: onto the first thing in the section, whichever name the remote is on. */
     onDown: () -> Boolean,
+    exit: FocusRequester,
     onPick: (Section) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -273,13 +275,12 @@ private fun TopBar(
             val density = LocalDensity.current
             val names =
                 with(density) {
-                    named
-                        .sumOf {
-                            measurer.measure(UiLang.tr(it.label), usual, softWrap = false, maxLines = 1).size.width
-                        }
+                    (named.map { it.label } + Exit.NAME)
+                        .sumOf { measurer.measure(UiLang.tr(it), usual, softWrap = false, maxLines = 1).size.width }
                         .toDp()
                 }
-            val rest = (BAR_SIDE * 2 + 2.dp) * sections.size + 22.dp + 4.dp
+            // The gaps, Settings' picture and Exit's, which it always has.
+            val rest = (BAR_SIDE * 2 + 2.dp) * (sections.size + 1) + 22.dp + 4.dp + BAR_PICTURE + 6.dp
             val pictured = names + rest + BAR_PICTURE * named.size <= maxWidth
             val shrink = if (pictured) 1f else ((maxWidth - rest) / names * 0.99f).coerceIn(0.75f, 1f)
             Row(
@@ -306,6 +307,8 @@ private fun TopBar(
                         onPick(s)
                     }
                 }
+                Spacer(Modifier.width(6.dp))
+                BarExit(Modifier.focusRequester(exit), bar, BAR_NAME * shrink)
             }
         }
         // The time and the weather, at the right of the bar.
@@ -423,6 +426,31 @@ private fun BarItem(
                 maxLines = 1,
             )
         }
+    }
+}
+
+/** Exit, last in the top bar with an edge of its own: to the TV's own home screen. */
+@Composable
+private fun BarExit(modifier: Modifier, bar: BarReach, nameSize: TextUnit) {
+    val context = LocalContext.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(50)
+    val ink = if (focused) Color.Black else Ink
+    Row(
+        modifier
+            .focusProperties { canFocus = bar.inside || bar.up || bar.placing }
+            .clip(shape)
+            .focusRing(focused, shape)
+            .background(if (focused) Accent else Color.Transparent, shape)
+            .border(1.dp, if (focused) Accent else Soft, shape)
+            .onFocusChanged { focused = it.isFocused }
+            .press({ Exit.press(context) }, null)
+            .padding(horizontal = BAR_SIDE, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        KueSettings.Icon(Exit.ICON, 16.dp, ink, width = 2.2f)
+        Spacer(Modifier.width(4.dp))
+        Text(Exit.NAME, color = ink, fontSize = nameSize, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -692,9 +720,22 @@ internal fun MainScreen(
         panels.menuWanted = false
     }
     // Back from any section goes to Home. A page open inside a section (a channel's guide, a series) closes first.
-    // As the TV's home screen, Back on Home has nowhere to go: KueTV stays.
-    val isHome = remember { Launcher.isHome(context) }
-    BackHandler(enabled = section == Section.HOME && isHome) {}
+    // As the TV's home screen, Back on Home has nowhere to go: it lands on Exit, the way to the TV's own.
+    val onTv = !LocalPhone.current
+    val isHome = remember { onTv && Exit.homeIsKueTv(context) }
+    val exitFocus = remember { FocusRequester() }
+    BackHandler(enabled = section == Section.HOME && isHome) { runCatching { exitFocus.requestFocus() } }
+    // Staying after all: the remote goes back to Exit.
+    val asked = remember { BooleanArray(1) }
+    LaunchedEffect(Exit.asking) {
+        if (!Exit.asking && asked[0]) {
+            withFrameNanos {}
+            bar.placing = true
+            runCatching { exitFocus.requestFocus() }
+            bar.placing = false
+        }
+        asked[0] = Exit.asking
+    }
     BackHandler(enabled = section != Section.HOME) {
         state.cameFrom = section
         section = Section.HOME
@@ -799,6 +840,7 @@ internal fun MainScreen(
                         state.openShow = show
                         section = Section.SERIES
                     },
+                    exit = exitFocus,
                 )
             Section.LIVE -> {
                 var menuChannel by remember { mutableStateOf<ChannelGroup?>(null) }
@@ -2896,6 +2938,15 @@ internal fun MainScreen(
                                                     value = UiLang.name(UiLang.code),
                                                 )
                                             }
+                                            fold("Opening") {
+                                                val opening = remember(Choices.changes) { Opening.on(context) }
+                                                FocusRow(
+                                                    "Opening animation",
+                                                    { Opening.on(context, !opening) },
+                                                    look = Look.OTHER,
+                                                    switch = opening,
+                                                )
+                                            }
                                             fold("Colours") {
                                                 ChoiceRow("Style", Looks.styles, Looks.style) {
                                                     Looks.set(context, "style", it)
@@ -3584,6 +3635,7 @@ internal fun MainScreen(
                                     (section == Section.SETTINGS && state.settingsPage == null && settingsTop.take()) ||
                                         inSection.take()
                                 },
+                                exitFocus,
                             ) {
                                 section = it
                             }

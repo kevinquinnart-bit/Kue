@@ -1158,3 +1158,7 @@
 1161=10 mp vissza
 1162=30 mp előre
 1163=Ez nem link. http:// vagy https:// kezdetűnek kell lennie
+1208=Kilépés
+1209=Indítás
+1210=Indító animáció
+1211=Maradok a KueTV-ben

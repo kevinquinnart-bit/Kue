@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27
 package art.kquinn.kuetv
 
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -24,6 +24,7 @@ object SettingIcons {
             listOf("vpn") to KueSettings.Icons.PRIVACY,
             listOf("notification") to KueSettings.Icons.NOTICES,
             listOf("look and feel") to KueSettings.Icons.LOOK,
+            listOf("opening animation") to KueSettings.Icons.PLAY,
             listOf("also in your lists") to KueSettings.Icons.STAR,
             listOf("help") to KueSettings.Icons.HELP,
             listOf("profile") to KueSettings.Icons.PERSON,
@@ -76,6 +77,7 @@ object SettingIcons {
             "VPN on this phone" -> KueSettings.Icons.PRIVACY
             "Irish players on the TV" -> SettingsPlan.pages.first { it.name == SettingsPlan.PHONE_TV }.icon
             "Programme reminders" -> KueSettings.Icons.NOTICES
+            "Opening",
             "Opening with the TV" -> KueSettings.Icons.PLAY
             "The TV from this phone" -> KueSettings.Icons.CAST
             "Sync with other device" -> TvSettingIcons.SYNC

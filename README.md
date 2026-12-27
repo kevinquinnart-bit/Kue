@@ -1,4 +1,4 @@
-<!-- v2026.12.25 -->
+<!-- v2026.12.27 -->
 # KueTV
 
 An IPTV app for Android TV and Android phones (one app, it lays itself out for each), written from scratch. No code from any other IPTV player.
@@ -11,6 +11,8 @@ An IPTV app for Android TV and Android phones (one app, it lays itself out for e
 - `AccountPages.kt`, `VpnPage.kt`, `AddOnPages.kt`, `HelpPages.kt`: sign-ins, the VPN, add-ons, updates and the report
 - `Theme.kt`: colours, letters and signs; `Parts.kt`: the rows, boxes and buttons every page is made of; `PopUps.kt`: the menus
 - `KueMotion.kt`: how things move, and for how long
+- `Opening.kt`: the logo putting itself together as KueTV opens; its pictures are made by `art/opening/make_opening.py`
+- `Exit.kt`: out of KueTV to the TV's own home screen
 - `Player.kt`: the player
 - `Device.kt`: telling a TV from a phone
 - `Updates.kt`: checking for a newer KueTV each time it opens, and putting it on

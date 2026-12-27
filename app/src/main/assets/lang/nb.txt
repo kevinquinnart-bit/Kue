@@ -1158,3 +1158,7 @@
 1161=10 s tilbake
 1162=30 s fram
 1163=Det er ikke en lenke. Den må starte med http:// eller https://
+1208=Avslutt
+1209=Oppstart
+1210=Oppstartsanimasjon
+1211=Bli i KueTV

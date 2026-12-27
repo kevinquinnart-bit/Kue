@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27
 package art.kquinn.kuetv
 
 import android.accessibilityservice.AccessibilityService
@@ -124,7 +124,7 @@ class HomeGuard : AccessibilityService() {
             pkg == AMAZON_HOME -> {
                 onAmazonHome = cls == AMAZON_HOME_SCREEN
                 // The TV's settings live inside Amazon's home screen: while they were asked for, it is left alone.
-                if (!onAmazonHome || !Launcher.isHome(this)) {
+                if (!onAmazonHome || !Launcher.isHome(this) || left(this)) {
                     stop()
                     return
                 }
@@ -146,7 +146,7 @@ class HomeGuard : AccessibilityService() {
                         "Home",
                         "the TV's home app showed another screen: " + cls.substringAfterLast('.') + "; left alone",
                     )
-                if (!onAmazonHome || !Launcher.isHome(this)) {
+                if (!onAmazonHome || !Launcher.isHome(this) || left(this)) {
                     stop()
                     if (!onAmazonHome && !wakingNow()) cancelAlarm(this)
                     return
@@ -190,9 +190,11 @@ class HomeGuard : AccessibilityService() {
      * The Home button itself, caught before Fire OS acts on it: KueTV opens straight away, without Amazon's home screen
      * coming up first. Held down, it opens Fire TV's Quick Settings, as holding Home does on a Fire TV. Only while
      * KueTV is the Home screen; if Fire OS doesn't hand the button over, the watcher above still brings KueTV back.
+     * After Exit it is the TV's own button again.
      */
     override fun onKeyEvent(event: KeyEvent?): Boolean {
-        if (event == null || event.keyCode != KeyEvent.KEYCODE_HOME || !Launcher.isHome(this)) return false
+        if (event == null || event.keyCode != KeyEvent.KEYCODE_HOME || !Launcher.isHome(this) || left(this))
+            return false
         if (event.action == KeyEvent.ACTION_UP) {
             val held = event.eventTime - event.downTime
             if (held >= 600) {
@@ -313,6 +315,8 @@ class HomeGuard : AccessibilityService() {
                 Report.note("Home", "$why; KueTV isn't set to open with the TV")
                 return
             }
+            // The TV switched on again: Exit's leave to stay on the TV's own home screen is over.
+            left(context, false)
             if (wakingNow()) return
             Report.note("Home", "$why; KueTV " + (if (inFront) "already in front" else "opening"))
             waking = SystemClock.uptimeMillis()
@@ -394,6 +398,18 @@ class HomeGuard : AccessibilityService() {
         /** Leaves Amazon's home screen alone for longer: while the installer opens over KueTV. */
         fun pauseFor(ms: Long) {
             pausedUntil = SystemClock.uptimeMillis() + ms
+        }
+
+        /**
+         * KueTV was left with Exit: the TV's own home screen, and its Home button, are let be until KueTV is opened
+         * again or the TV is next switched on. Kept on the TV, as Android can start the watcher afresh in between.
+         */
+        fun left(context: Context): Boolean =
+            context.getSharedPreferences("tv-start", Context.MODE_PRIVATE).getBoolean("left", false)
+
+        fun left(context: Context, on: Boolean) {
+            if (left(context) != on)
+                context.getSharedPreferences("tv-start", Context.MODE_PRIVATE).edit().putBoolean("left", on).apply()
         }
 
         /** True while KueTV's screen is in front. */

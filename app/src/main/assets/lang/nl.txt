@@ -1158,3 +1158,7 @@
 1161=10 s terug
 1162=30 s vooruit
 1163=Dat is geen link. Hij moet beginnen met http:// of https://
+1208=Afsluiten
+1209=Opstarten
+1210=Opstartanimatie
+1211=In KueTV blijven

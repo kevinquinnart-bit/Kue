@@ -1158,3 +1158,7 @@
 1161=10 s atzera
 1162=30 s aurrera
 1163=Hori ez da esteka bat. http:// edo https:// hasiera izan behar du
+1208=Irten
+1209=Hasiera
+1210=Hasierako animazioa
+1211=KueTVn jarraitu

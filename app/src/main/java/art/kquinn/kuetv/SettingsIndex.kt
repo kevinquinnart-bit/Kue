@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.27
 package art.kquinn.kuetv
 
 /**
@@ -92,6 +92,7 @@ internal object SettingsIndex {
             Entry("Watching", "Screen", "Small picture when you leave KueTV"),
             Entry("Look and feel", null, "Look and feel"),
             Entry("Look and feel", "Language", "Language"),
+            Entry("Look and feel", "Opening", "Opening animation"),
             Entry("Look and feel", "Colours", "Style"),
             Entry("Look and feel", "Colours", "Colour scheme"),
             Entry("Look and feel", "Colours", "Colours"),

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuetv
 
 import androidx.compose.ui.input.key.Key
@@ -117,9 +117,8 @@ class RemoteTest {
         repeat(4) { press(Key.DirectionUp) }
         assertTrue("▲ into the bar lands on the section shown · remote on " + where(), remoteOn("Live TV"))
         repeat(12) { press(Key.DirectionRight) }
-        assertTrue(
-            "Settings, at the end of the bar, can be reached · remote on " + where(),
-            remoteOnPicture("Settings"),
-        )
+        assertTrue("Exit is at the end of the bar · remote on " + where(), remoteOn("Exit"))
+        press(Key.DirectionLeft)
+        assertTrue("Settings, before it, can be reached · remote on " + where(), remoteOnPicture("Settings"))
     }
 }

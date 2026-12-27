@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.27
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (Report.file == null) Report.keepIn(File(filesDir, "report.txt"))
         PhoneSetup.app = applicationContext
+        val opening = savedInstanceState == null && !KuePanels.asks(intent)
         // How long the TV has been on tells a TV that restarted when switched on from one that only woke up.
         Report.note(
             "App",
@@ -139,6 +140,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (opening) Opening.start(this)
     }
 
     override fun onPause() {
@@ -154,8 +156,9 @@ class MainActivity : ComponentActivity() {
         ScreenReader.look(this)
         Resumes.count++
         launching = false
-        // KueTV is on screen: the Home button watcher's black cover can come down.
+        // KueTV is on screen: the Home button watcher's black cover can come down, and Home comes here again.
         HomeGuard.shown()
+        HomeGuard.left(this, false)
         // Just updated: the Home button watcher may need starting again.
         if (isTv(this)) Thread { HomeGuard.wakeIfAsleep(applicationContext) }.start()
         // The TV answers the phone (Play on the TV, sleep) while KueTV is open, Home button watcher or not.
@@ -269,6 +272,7 @@ class MainActivity : ComponentActivity() {
         )
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (Opening.takes(event)) return true
         if (SpareKeys.keys.any { it.code == event.keyCode } && SpareKeys.action(this, event.keyCode) != "Nothing") {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) SpareKeys.pressed(this, event.keyCode)
             return true
@@ -1666,5 +1670,9 @@ internal fun App() {
             if (phoneHere && onMain[0] && reminder == null && !Aerial.offering)
                 UpdateOfferCard(o, updateTap, putOffUpdate, Modifier.align(Alignment.TopCenter))
         }
+        if (Exit.asking) ExitCard(Modifier.align(Alignment.Center))
+        // Something already playing, or a reminder up, isn't kept waiting behind the opening.
+        if (playing != null || multi != null || reminder != null) LaunchedEffect(Unit) { Opening.end() }
+        OpeningCover()
     }
 }

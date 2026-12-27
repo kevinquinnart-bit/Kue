@@ -1158,3 +1158,7 @@
 1161=10 s atrás
 1162=30 s adelante
 1163=Eso no es un enlace. Debe empezar por http:// o https://
+1208=Salir
+1209=Inicio
+1210=Animación de inicio
+1211=Seguir en KueTV
