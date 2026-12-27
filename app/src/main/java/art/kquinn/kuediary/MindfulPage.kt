@@ -1,4 +1,4 @@
-// v2026.12.27.2
+// v2026.12.27.3
 package art.kquinn.kuediary
 
 import androidx.activity.compose.BackHandler
@@ -172,7 +172,7 @@ object MindfulPage {
                 (6L downTo 0L).map { today.minusDays(it) }.map { it to Sittings.sun(list, moods, it) }
             }
         if (suns.count { it.second >= 0 } < 2) return
-        val sun = K.Accent
+        val sun = K.Sun
         val line = K.KueBlue
         Column(Modifier.fillMaxWidth()) {
             Words("Your week", 17, bold = true)
@@ -592,7 +592,7 @@ object MindfulPage {
      */
     @Composable
     private fun Sky(up: Float, modifier: Modifier, was: Float = -1f, breath: () -> Float = { 0f }) {
-        val sun = K.Accent
+        val sun = K.Sun
         val ink = K.KueBlue
         val page = K.Page
         Canvas(modifier) {

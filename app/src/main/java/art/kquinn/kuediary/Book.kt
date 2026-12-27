@@ -1,4 +1,4 @@
-// v2026.12.27.2
+// v2026.12.27.3
 package art.kquinn.kuediary
 
 import android.content.Context
@@ -21,8 +21,11 @@ import androidx.compose.ui.unit.sp
 
 /** The diary as a book: its leather, the hand it is written in, and whether it is shut. */
 object Book {
-    /** A leather: the [dye] its grain is drawn in, the [lace] that ties it and the [thread] it is sewn with. */
-    class Leather(val name: String, val dye: Color, val lace: Color, val thread: Color)
+    /**
+     * A leather: the [dye] its grain is drawn in, the [lace] that ties it and the [thread] it is sewn with. [pale]: how
+     * far its grain is lifted towards the dye itself, for a colour that would be muddy in the deep grain of the others.
+     */
+    class Leather(val name: String, val dye: Color, val lace: Color, val thread: Color, val pale: Float = 0f)
 
     val LEATHERS =
         listOf(
@@ -31,7 +34,11 @@ object Book {
             Leather("Bottle green", Color(0xFF357A59), Color(0xFFB98B5E), Color(0xFFD9CDA4)),
             Leather("Navy", Color(0xFF3D5D9B), Color(0xFFB98B5E), Color(0xFFD5DCEA)),
             Leather("Black", Color(0xFF55504D), Color(0xFF9C6B43), Color(0xFFCFC4B8)),
+            Leather("Pink", Color(0xFFFF9CC0), Color(0xFFF6E6DF), Color(0xFFFFF4F1), pale = 0.56f),
         )
+
+    /** The themes, named and ordered as in KuePhone. */
+    val THEMES = listOf("Dark", "Light", "Same as the phone")
 
     /** Out of sight this long, the book has been put down, and is found shut. */
     private const val PUT_DOWN = 2 * 60_000L
@@ -42,6 +49,16 @@ object Book {
 
     var leather by mutableIntStateOf(0)
         private set
+
+    /** Which of [THEMES]. */
+    var theme by mutableIntStateOf(0)
+        private set
+
+    /** Whether the phone itself is on its light theme. */
+    var phoneLight by mutableStateOf(false)
+
+    val light: Boolean
+        get() = theme == 1 || (theme == 2 && phoneLight)
 
     /** What the person writes is in handwriting. */
     var hand by mutableStateOf(false)
@@ -70,6 +87,7 @@ object Book {
         val p = prefs()
         covered = p.getBoolean("covered", true)
         leather = p.getInt("leather", 0).coerceIn(LEATHERS.indices)
+        theme = p.getInt("theme", 0).coerceIn(THEMES.indices)
         hand = p.getBoolean("hand", false)
         opened = p.getInt("opened", 0)
         shut = covered
@@ -83,6 +101,11 @@ object Book {
     fun chooseLeather(to: Int) {
         leather = to.coerceIn(LEATHERS.indices)
         prefs().edit().putInt("leather", leather).apply()
+    }
+
+    fun chooseTheme(to: Int) {
+        theme = to.coerceIn(THEMES.indices)
+        prefs().edit().putInt("theme", theme).apply()
     }
 
     fun chooseHand(on: Boolean) {

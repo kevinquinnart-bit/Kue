@@ -1,4 +1,4 @@
-// v2026.12.27.2
+// v2026.12.27.3
 package art.kquinn.kuediary
 
 import android.Manifest
@@ -47,7 +47,8 @@ object SettingsPage {
             KueSettings.Place("backup", "Backup and sync", null, "Copies kept on this phone"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Leather cover"),
-            KueSettings.Place("look", "Look and feel", null, "Leather"),
+            KueSettings.Place("look", "Look and feel", null, "Cover colour"),
+            KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", null, "Handwriting"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
             KueSettings.Place("notices", "Notifications", null, "Notices"),
@@ -128,7 +129,7 @@ object SettingsPage {
                 KueSettings.Group(
                     KueSettings.Icons.APP,
                     "KueDiary",
-                    Diary.live.size.toString() + " entries",
+                    Diary.live.size.let { "$it " + if (it == 1) "entry" else "entries" },
                     open == "app",
                     look,
                     { toggle("app") },
@@ -233,18 +234,16 @@ object SettingsPage {
                     look,
                     { toggle("look") },
                 ) {
+                    KueSettings.Choices("Theme", Book.THEMES, Book.theme, look) { Book.chooseTheme(it) }
                     KueSettings.Toggle("Leather cover", "Opens like a book.", Book.covered, look) {
                         Book.chooseCovered(it)
                     }
-                    if (Book.covered)
-                        KueSettings.Choices("Leather", Book.LEATHERS.map { it.name }, Book.leather, look) {
-                            Book.chooseLeather(it)
-                        }
+                    if (Book.covered) Cover.Colours()
                     KueSettings.Toggle("Handwriting", "For what you write.", Book.hand, look) { Book.chooseHand(it) }
                     KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                     KueSettings.Toggle(
                         "Stronger contrast",
-                        "Grey writing drawn nearly white, easier to read.",
+                        "Fainter words made stronger.",
                         KueSettings.contrast,
                         look,
                     ) {

@@ -1,7 +1,8 @@
-// v2026.12.27.2
+// v2026.12.27.3
 package art.kquinn.kuediary
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -31,9 +32,21 @@ class MainActivity : FragmentActivity() {
         // The leather goes right to the edges of the screen.
         val bar = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(bar, bar)
-        handle(intent)
+        lookAtPhone(resources.configuration)
+        // What it was started with has been seen to when the phone only brings it back.
+        if (savedInstanceState == null) handle(intent)
         // Words on screen can be held to select and copy.
         setContent { SelectionContainer { Ui.App() } }
+    }
+
+    /** The phone going to its light or dark theme, for Same as the phone; what is being written stays as it is. */
+    override fun onConfigurationChanged(now: Configuration) {
+        super.onConfigurationChanged(now)
+        lookAtPhone(now)
+    }
+
+    private fun lookAtPhone(now: Configuration) {
+        Book.phoneLight = now.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
     }
 
     override fun onNewIntent(intent: Intent) {

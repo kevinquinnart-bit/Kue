@@ -1,4 +1,4 @@
-// v2026.12.27.2
+// v2026.12.27.3
 package art.kquinn.kuediary
 
 import android.app.Activity
@@ -7,10 +7,18 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -18,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -29,6 +38,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
@@ -235,7 +245,7 @@ object Cover {
                 srcOffset = IntOffset((grain.width - across) / 2, 0),
                 srcSize = IntSize(across, down),
                 dstSize = IntSize(board.width.roundToInt() + 1, board.height.roundToInt() + 1),
-                colorFilter = ColorFilter.tint(leather.dye, BlendMode.Modulate),
+                colorFilter = dyed(leather),
             )
             // Light falling from the top left.
             drawRect(
@@ -247,7 +257,7 @@ object Cover {
                 size = board,
             )
             val worn = 40.dp.toPx()
-            val dark = Color.Black.copy(alpha = 0.42f)
+            val dark = Color.Black.copy(alpha = 0.42f * (1f - leather.pale * 0.6f))
             drawRect(Brush.verticalGradient(listOf(dark, Color.Transparent), 0f, worn), size = board)
             drawRect(
                 Brush.verticalGradient(listOf(Color.Transparent, dark), board.height - worn * 1.4f, board.height),
@@ -364,6 +374,54 @@ object Cover {
             blendMode = BlendMode.SrcIn,
         )
         canvas.restore()
+    }
+
+    /** The grain, which is drawn in greys, in [leather]'s dye. */
+    private fun dyed(leather: Book.Leather): ColorFilter {
+        val deep = 1f - leather.pale
+        fun row(c: Float) = floatArrayOf(c * deep, 0f, 0f, 0f, c * leather.pale * 255f)
+        val (r, g, b) = Triple(row(leather.dye.red), row(leather.dye.green), row(leather.dye.blue))
+        return ColorFilter.colorMatrix(ColorMatrix(r + g + b + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
+    }
+
+    /** The cover's colour, chosen from a piece of each leather. */
+    @Composable
+    fun Colours() {
+        val grain = ImageBitmap.imageResource(R.drawable.leather)
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Words("Cover colour", 15)
+                Words(Book.LEATHERS[Book.leather].name, 13, K.Soft)
+            }
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Book.LEATHERS.forEachIndexed { i, leather ->
+                    val on = i == Book.leather
+                    val ring = K.Accent
+                    val rim = K.Soft.copy(alpha = 0.55f)
+                    Canvas(
+                        Modifier.size(48.dp)
+                            .clip(CircleShape)
+                            .selectable(on, role = Role.RadioButton) { Book.chooseLeather(i) }
+                            .semantics { contentDescription = leather.name }
+                    ) {
+                        val r = 17.dp.toPx()
+                        clipPath(Path().apply { addOval(Rect(center, r)) }) {
+                            drawImage(
+                                grain,
+                                srcOffset = IntOffset(300, 500),
+                                srcSize = IntSize(170, 170),
+                                dstOffset = IntOffset((center.x - r).roundToInt(), (center.y - r).roundToInt()),
+                                dstSize = IntSize((r * 2).roundToInt() + 1, (r * 2).roundToInt() + 1),
+                                colorFilter = dyed(leather),
+                            )
+                        }
+                        // An edge, so a dark leather shows on a dark page.
+                        drawCircle(rim, r, style = Stroke(1.dp.toPx()))
+                        if (on) drawCircle(ring, r + 4.dp.toPx(), style = Stroke(2.5.dp.toPx()))
+                    }
+                }
+            }
+        }
     }
 
     private fun soft(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }

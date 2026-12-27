@@ -1,7 +1,8 @@
-// v2026.12.27.2
+// v2026.12.27.3
 package art.kquinn.kuediary
 
 import android.Manifest
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.Font
@@ -58,33 +61,103 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import art.kquinn.kuediary.KueSettings.surface
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** KueDiary's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/**
+ * KueDiary's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue; or, on the light
+ * theme, KuePhone's pale page and white boxes, with the yellow and the blue deepened so words in them can be read.
+ */
 object K {
-    val Page = Color(0xFF0E1626)
-    val Panel = Color(0xFF16213A)
-    val Raised = Color(0xFF263A63)
+    private class Inks(
+        val page: Color,
+        val panel: Color,
+        val raised: Color,
+        val accent: Color,
+        val onAccent: Color,
+        val ink: Color,
+        val soft: Color,
+        val strong: Color,
+        val cue: Color,
+        val pen: Color,
+        val sun: Color,
+    )
+
+    private val dark =
+        Inks(
+            page = Color(0xFF0E1626),
+            panel = Color(0xFF16213A),
+            raised = Color(0xFF263A63),
+            accent = Color(0xFFFFD23F),
+            onAccent = Color(0xFF111111),
+            ink = Color.White,
+            soft = Color(0xFFB9C2D3),
+            strong = Color(0xFFE8EDF5),
+            cue = Color(0xFF5CCEFF),
+            pen = Color(0xFFD6E9FF),
+            sun = Color(0xFFFFD23F),
+        )
+    private val light =
+        Inks(
+            page = Color(0xFFF2F5FA),
+            panel = Color(0xFFFFFFFF),
+            raised = Color(0xFFE2E8F2),
+            accent = Color(0xFF946300),
+            onAccent = Color.White,
+            ink = Color(0xFF101828),
+            soft = Color(0xFF4B5563),
+            strong = Color(0xFF1F2937),
+            cue = Color(0xFF0A6FB0),
+            pen = Color(0xFF1B2F5E),
+            sun = Color(0xFFFFC61A),
+        )
+    private val now: Inks
+        get() = if (Book.light) light else dark
+
+    val Page: Color
+        get() = now.page
+
+    val Panel: Color
+        get() = now.panel
+
+    val Raised: Color
+        get() = now.raised
+
     /** The thin edge on fields, drop-downs and second-choice buttons, the same in every Kue app. */
     val Edge: Color
         get() = KueSettings.edgeColour(look)
 
-    val Accent = Color(0xFFFFD23F)
-    /** What is drawn on something filled with [Accent]. */
-    val OnAccent = Color(0xFF111111)
-    val Ink = Color.White
-    /** Soft grey text; nearly white with Stronger contrast on (Settings › Look and feel). */
-    val Soft: Color
-        get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
+    val Accent: Color
+        get() = now.accent
 
-    /** The light blue of the Kue K: "where you are". */
-    val KueBlue = Color(0xFF5CCEFF)
+    val Ink: Color
+        get() = now.ink
+
+    /** Softer text; nearly as strong as the rest with Stronger contrast on (Settings › Look and feel). */
+    val Soft: Color
+        get() = if (KueSettings.contrast) now.strong else now.soft
+
+    /** The blue of the Kue K: "where you are". */
+    val KueBlue: Color
+        get() = now.cue
+
     /** What the person writes, and the ruling they write on. */
-    val Pen = Color(0xFFD6E9FF)
-    val Feint = KueBlue.copy(alpha = 0.18f)
+    val Pen: Color
+        get() = now.pen
+
+    val Feint: Color
+        get() = now.cue.copy(alpha = 0.2f)
+
+    /** Kue yellow as a shape and not as words, bright on either theme: the Sun, and the button that listens. */
+    val Sun: Color
+        get() = now.sun
+
+    /** What is drawn on [Sun]. */
+    val OnSun = Color(0xFF111111)
+
     val Poppins =
         FontFamily(
             Font(R.font.poppins_regular, FontWeight.Normal),
@@ -92,17 +165,24 @@ object K {
             Font(R.font.poppins_bold, FontWeight.SemiBold),
         )
 
-    val look =
+    private fun lookOf(i: Inks) =
         KueSettings.Look(
-            page = Page,
-            panel = Panel,
-            raised = Raised,
-            accent = Accent,
-            onAccent = OnAccent,
-            ink = Ink,
+            page = i.page,
+            panel = i.panel,
+            raised = i.raised,
+            accent = i.accent,
+            onAccent = i.onAccent,
+            ink = i.ink,
             soft = { Soft },
             font = Poppins,
+            cue = i.cue,
         )
+
+    private val darkLook = lookOf(dark)
+    private val lightLook = lookOf(light)
+
+    val look: KueSettings.Look
+        get() = if (Book.light) lightLook else darkLook
 }
 
 /** Words, never cut short with "…" (every Kue app). */
@@ -324,6 +404,17 @@ object Ui {
 
     @Composable
     fun App() {
+        // Dark signs along the top of the phone on the light theme; light ones on the cover, whatever is under it.
+        val view = LocalView.current
+        val light = Book.light && !Book.shut
+        SideEffect {
+            (view.context as? Activity)?.window?.let { w ->
+                WindowCompat.getInsetsController(w, view).run {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
+            }
+        }
         LaunchedEffect(Daily.any) { if (!Daily.any && tab == "daily") tab = "diary" }
         // The "KueDiary … is on" notice needs Android's yes (13 on). Asked once, the first time it opens.
         val noticeContext = LocalContext.current

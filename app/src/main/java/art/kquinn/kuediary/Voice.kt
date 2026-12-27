@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.3
 package art.kquinn.kuediary
 
 import android.Manifest
@@ -342,7 +342,7 @@ object Voice {
     @Composable
     private fun Face(on: Boolean, big: Boolean, modifier: Modifier, onTap: () -> Unit) {
         val touch = remember { MutableInteractionSource() }
-        val ring = K.Accent
+        val ring = K.Sun
         Box(
             with(KueMotion) { modifier.dips(touch, 0.92f) }
                 .drawBehind {
@@ -351,7 +351,7 @@ object Voice {
                 .then(if (big) Modifier.shadow(6.dp, CircleShape) else Modifier)
                 .size(if (big) 62.dp else 44.dp)
                 .clip(CircleShape)
-                .then(if (big || on) Modifier.background(K.Accent) else Modifier)
+                .then(if (big || on) Modifier.background(K.Sun) else Modifier)
                 .clickable(touch, LocalIndication.current, role = Role.Button, onClick = onTap)
                 .semantics {
                     contentDescription = if (on) "Stop listening" else "Speak"
@@ -362,7 +362,7 @@ object Voice {
             KueSettings.Icon(
                 if (on) SQUARE else KueSettings.Icons.MIC,
                 if (big) 28.dp else 22.dp,
-                if (big || on) K.OnAccent else K.Accent,
+                if (big || on) K.OnSun else K.Accent,
                 filled = on,
             )
         }
