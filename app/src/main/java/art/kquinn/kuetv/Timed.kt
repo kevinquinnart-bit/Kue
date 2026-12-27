@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.27.4
 package art.kquinn.kuetv
 
 import android.app.AlarmManager
@@ -137,16 +137,20 @@ object TimedStore {
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("timed", Context.MODE_PRIVATE)
 
-    fun all(context: Context): List<Timed> =
-        Timed.stillToCome(
-            prefs(context)
-                .getString("list", "")
-                .orEmpty()
-                .split('\n')
-                .filter { it.isNotBlank() }
-                .mapNotNull { Timed.fromJson(it) },
-            System.currentTimeMillis(),
-        )
+    /** The list as last read, with the text it came from: asked for often, and a slow TV took a second to read it. */
+    @Volatile private var read: Pair<String, List<Timed>>? = null
+
+    fun all(context: Context): List<Timed> {
+        val text = prefs(context).getString("list", "").orEmpty()
+        val list =
+            read?.takeIf { it.first == text }?.second
+                ?: text
+                    .split('\n')
+                    .filter { it.isNotBlank() }
+                    .mapNotNull { Timed.fromJson(it) }
+                    .also { read = text to it }
+        return Timed.stillToCome(list, System.currentTimeMillis())
+    }
 
     private fun save(context: Context, list: List<Timed>) {
         prefs(context)

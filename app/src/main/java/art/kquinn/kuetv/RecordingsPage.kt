@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.27.4
 package art.kquinn.kuetv
 
 import android.net.Uri
@@ -446,6 +446,7 @@ internal fun Pane.RecordingsPane(
             if (clearing)
                 item(key = "deleting") {
                     val seen = recs.filter { Watched.isWatched(context, CloudRecorder.videoUrl(context, it.id)) }
+                    val dead = recs.filter { it.locked }
                     val clear: (List<CloudRecorder.Recording>, Boolean) -> Unit = { cloudOnes, all ->
                         scope.launch {
                             val failed =
@@ -481,6 +482,18 @@ internal fun Pane.RecordingsPane(
                                                         "Delete",
                                                     ) {
                                                         clear(seen, false)
+                                                    }
+                                            }
+                                    else null,
+                                    if (dead.isNotEmpty())
+                                        "Delete what can't be played (" + dead.size + ")" to
+                                            {
+                                                ask2 =
+                                                    Triple(
+                                                        "Delete " + many(dead.size, "recording", "recordings") + "?",
+                                                        "Delete",
+                                                    ) {
+                                                        clear(dead, false)
                                                     }
                                             }
                                     else null,
@@ -530,16 +543,22 @@ internal fun Pane.RecordingsPane(
                         r.channel,
                         r.startMs,
                         r.stopMs,
-                        "Cloud · " + sizeText(r.bytes),
+                        if (r.locked) "Can't be played: locked channel" else "Cloud · " + sizeText(r.bytes),
                         r.about,
                         CloudRecorder.photoUrl(context, r.id),
-                        playUrl = CloudRecorder.videoUrl(context, r.id),
+                        playUrl = if (r.locked) "" else CloudRecorder.videoUrl(context, r.id),
                     )
                 // Watched to the end: the server is told, as the watched ones go first when it runs short of room.
                 if (!r.watched && playedOf(rec.playUrl).watched)
                     LaunchedEffect(r.id) { withContext(Dispatchers.IO) { CloudRecorder.watched(context, r.id) } }
                 val play = {
-                    onPlay(recs.map { Playable(it.title, CloudRecorder.videoUrl(context, it.id)) }, i, false, rec.key)
+                    val good = recs.filterNot { it.locked }
+                    onPlay(
+                        good.map { Playable(it.title, CloudRecorder.videoUrl(context, it.id)) },
+                        good.indexOf(r).coerceAtLeast(0),
+                        false,
+                        rec.key,
+                    )
                 }
                 val remove: (List<CloudRecorder.Recording>) -> Unit = { list ->
                     scope.launch {
@@ -559,14 +578,16 @@ internal fun Pane.RecordingsPane(
                         recMenu =
                             rec to
                                 listOfNotNull(
-                                    "Play" to play,
+                                    if (r.locked) null else "Play" to play,
                                     "Delete" to { remove(listOf(r)) },
-                                    Watched.isWatched(context, rec.playUrl).let { w ->
-                                        (if (w) "Mark as unplayed" else "Mark as watched") to
-                                            {
-                                                Watched.set(context, rec.playUrl, !w)
-                                            }
-                                    },
+                                    if (r.locked) null
+                                    else
+                                        Watched.isWatched(context, rec.playUrl).let { w ->
+                                            (if (w) "Mark as unplayed" else "Mark as watched") to
+                                                {
+                                                    Watched.set(context, rec.playUrl, !w)
+                                                }
+                                        },
                                     if (same.size > 1)
                                         "Delete all " + same.size + " of " + r.title to
                                             {

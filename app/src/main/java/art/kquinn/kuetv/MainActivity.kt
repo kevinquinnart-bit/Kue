@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.27.4
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -263,9 +263,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** A held arrow's last move has not been drawn yet (see [dispatchKeyEvent]). */
-    private var moveOnItsWay = false
-    private val held = HeldArrow()
+    private val arrows = ArrowPresses()
     private val DPAD_MOVES =
         intArrayOf(
             KeyEvent.KEYCODE_DPAD_UP,
@@ -280,18 +278,22 @@ class MainActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) SpareKeys.pressed(this, event.keyCode)
             return true
         }
-        // TV: a held arrow moves at most once per picture drawn. The remote sends a held arrow about 20 times a second;
-        // when a move took longer than that to draw, the rest queued up and the list kept going after the button was
-        // let go. A repeat that comes before the last move is on screen is dropped; a single press always counts.
-        if (
-            isTv(this) && event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0 && event.keyCode in DPAD_MOVES
-        ) {
-            val across = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
-            if (moveOnItsWay || held.drops(across && !HeldKeys.fast, event.eventTime, SystemClock.uptimeMillis()))
+        // TV: one press, one move that can be seen, and a held arrow goes at a pace that can be stopped on one thing.
+        if (isTv(this)) {
+            val now = SystemClock.uptimeMillis()
+            val k = event.keyCode
+            if (k in DPAD_MOVES && event.action == KeyEvent.ACTION_DOWN) {
+                val across = k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT
+                if (arrows.drops(event.repeatCount > 0, across, HeldKeys.fast, event.eventTime, now)) return true
+                val frames = Choreographer.getInstance()
+                frames.postFrameCallback {
+                    frames.postFrameCallback { arrows.seen(SystemClock.uptimeMillis()) }
+                }
+            } else if (
+                (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) &&
+                    arrows.dropsOk(event.action == KeyEvent.ACTION_DOWN, event.downTime)
+            )
                 return true
-            moveOnItsWay = true
-            val frames = Choreographer.getInstance()
-            frames.postFrameCallback { frames.postFrameCallback { moveOnItsWay = false } }
         }
         // TV: a quiet tick as the remote moves, a fuller one for OK, a lower one for Back (not over a programme).
         if (isTv(this)) {
@@ -350,22 +352,68 @@ internal object ScreenReader {
 }
 
 /**
- * Which of a held arrow's repeats to leave out. One that waited while the screen was busy is old news: the button may
- * be up by now. Along a row (the sections, the boxes, the buttons over a programme) the rest go at a pace that can be
- * stopped on one; down a list they go as fast as the list can.
+ * Which of the remote's arrow presses to leave out, so KueTV never goes past what was wanted.
+ *
+ * A press made while the screen was stuck is not a step further: the person hadn't seen the last one happen. So of the
+ * presses that waited together, the first counts. A held arrow starts to go on a moment after its first move is seen, not
+ * after it was pressed; then along a row (the sections, the boxes, the buttons over a programme) at a pace that can be
+ * stopped on one, and down a list as fast as the list can. An OK that waited behind a press left out is left out too: it
+ * would open something else.
  */
-internal class HeldArrow {
+internal class ArrowPresses {
+    /** The last move let through, until it is on screen. */
+    private var onItsWay = false
     private var movedAt = 0L
+    /** When the last move could be seen. */
+    private var seenAt = 0L
+    /** The last move was a press, not a held arrow going on. */
+    private var fresh = false
+    /** The last move had waited: the screen was stuck, so what was pressed before it was seen waited with it. */
+    private var stuck = false
+    /** A press has been left out since the last move was seen. */
+    private var leftOut = false
+    private var leftOutSeenAt = 0L
+    private var okLeftOut = false
 
-    fun drops(across: Boolean, sentAt: Long, now: Long): Boolean {
-        if (now - sentAt > STALE_MS || (across && now - movedAt < ACROSS_MS)) return true
+    /** Whether to leave out an arrow [sentAt], arriving [now]. [winding]: a held arrow winds a film, faster and faster. */
+    fun drops(held: Boolean, across: Boolean, winding: Boolean, sentAt: Long, now: Long): Boolean {
+        val waited = now - sentAt > STALE_MS
+        if (held) {
+            if (onItsWay || waited) return true
+            if (!winding) {
+                if (fresh && now - seenAt < HOLD_MS) return true
+                if (across && now - movedAt < ACROSS_MS) return true
+            }
+        } else if ((waited || stuck) && (onItsWay || sentAt < seenAt)) {
+            leftOut = true
+            leftOutSeenAt = now
+            return true
+        }
+        fresh = !held
+        stuck = waited
+        onItsWay = true
         movedAt = now
         return false
     }
 
+    /** The last move is on screen. */
+    fun seen(now: Long) {
+        onItsWay = false
+        seenAt = now
+        if (leftOut) leftOutSeenAt = now
+        leftOut = false
+    }
+
+    /** Whether to leave out OK, pressed [downAt]: it was meant for where an arrow left out would have gone. */
+    fun dropsOk(down: Boolean, downAt: Long): Boolean {
+        if (down) okLeftOut = leftOutSeenAt > 0 && (leftOut || downAt < leftOutSeenAt)
+        return okLeftOut.also { if (!down) okLeftOut = false }
+    }
+
     private companion object {
         const val STALE_MS = 250L
-        const val ACROSS_MS = 150L
+        const val HOLD_MS = 250L
+        const val ACROSS_MS = 220L
     }
 }
 
@@ -493,7 +541,11 @@ internal fun App() {
                 else {
                     // Only versions from the country it was set on: another's can be showing something else.
                     val place = group.versions.first { it.channel.url == plan.url }.place
-                    val same = group.versions.filter { it.place == place || it.place.isEmpty() }
+                    // A locked version plays only where its key is: recorded anywhere else it can never be played.
+                    val same =
+                        group.versions.filter {
+                            (it.place == place || it.place.isEmpty()) && Drm.of(it.channel.url) == null
+                        }
                     val free = same.filter { it.free }.map { it.channel.url }.filter { it.isNotBlank() }.distinct()
                     val paid =
                         (same.filter { !it.free && !it.other } + same.filter { it.other })
@@ -1182,9 +1234,10 @@ internal fun App() {
         val lib = library ?: return@LaunchedEffect
         val account = lib.account ?: return@LaunchedEffect
         // Showings left set by a series taken off earlier.
-        RecordPlans.orphans(TimedStore.all(context), SeriesLinks.all(context), Wishes.all(context)).forEach {
-            TimedStore.remove(context, it)
-        }
+        withContext(Dispatchers.Default) {
+                RecordPlans.orphans(TimedStore.all(context), SeriesLinks.all(context), Wishes.all(context))
+            }
+            .forEach { TimedStore.remove(context, it) }
         val skipped = SeriesLinks.skipped(context)
         for (link in SeriesLinks.all(context)) {
             val group =

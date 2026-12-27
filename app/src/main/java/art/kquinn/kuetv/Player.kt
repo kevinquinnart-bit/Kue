@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.27.4
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -1400,9 +1400,24 @@ fun PlayerScreen(
                 " s of it, picture " +
                 PictureDetails.words(player.videoFormat).ifEmpty { "none" } +
                 ", sound " +
-                (player.audioFormat?.sampleMimeType?.substringAfter('/') ?: "none"),
+                (player.audioFormat?.sampleMimeType?.substringAfter('/') ?: "none") +
+                "; pictures " +
+                RecordingCheck.counts(player.videoDecoderCounters) +
+                ", sound " +
+                RecordingCheck.counts(player.audioDecoderCounters),
         )
-        if (!started[0]) note = found.said.ifEmpty { "Still loading…" }
+        if (!started[0])
+            note =
+                found.said.ifEmpty {
+                    // Plenty has gone in to be played, and neither a picture nor a sound has come out.
+                    if (
+                        player.totalBufferedDuration > 5_000 &&
+                            RecordingCheck.nothingOut(player.videoDecoderCounters) &&
+                            RecordingCheck.nothingOut(player.audioDecoderCounters)
+                    )
+                        "This can't be played. It was recorded from a locked version of the channel."
+                    else "Still loading…"
+                }
     }
     // A place in a recording that isn't found: plenty has come in, and none of it is for there. Looked for again from a
     // little earlier, which starts the search somewhere else.

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -695,7 +695,7 @@ object CatchUpApps {
             .replace(marks, "")
             .lowercase()
             .replace("&", "and")
-            .replace(Regex("[^a-z0-9]"), "")
+            .filter { it in 'a'..'z' || it in '0'..'9' }
 
     /** A title as the shows' web addresses write it: "The Chase: Celebrity" is "the-chase-celebrity". */
     internal fun slug(title: String): String =

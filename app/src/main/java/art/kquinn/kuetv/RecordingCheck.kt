@@ -1,8 +1,11 @@
-// v2026.12.27.3
+// v2026.12.27.4
 package art.kquinn.kuetv
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DecoderCounters
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -27,6 +30,23 @@ internal object RecordingCheck {
     fun isRecording(context: Context, url: String): Boolean =
         url.startsWith("file:") ||
             (CloudRecorder.isSet(context) && url.startsWith(CloudRecorder.address(context) + "/v/"))
+
+    /** What went into a decoder and what came out, for the report. */
+    @OptIn(UnstableApi::class)
+    fun counts(c: DecoderCounters?): String {
+        if (c == null) return "not begun"
+        c.ensureUpdated()
+        val out = c.renderedOutputBufferCount + c.skippedOutputBufferCount + c.droppedBufferCount
+        return c.queuedInputBufferCount.toString() + " in, " + out + " out"
+    }
+
+    /** Pieces have gone into the decoder, and nothing it could play has come out. */
+    @OptIn(UnstableApi::class)
+    fun nothingOut(c: DecoderCounters?): Boolean {
+        if (c == null) return false
+        c.ensureUpdated()
+        return c.queuedInputBufferCount >= 3 && c.renderedOutputBufferCount == 0
+    }
 
     /** Off the screen's thread. */
     fun look(url: String): Found = if (url.startsWith("file:")) file(url) else cloud(url)

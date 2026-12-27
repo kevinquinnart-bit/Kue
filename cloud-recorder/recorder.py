@@ -2,9 +2,10 @@
 # KueTV's cloud recorder. Records what KueTV sends it at the set times, free version of a channel first, and serves
 # the recordings to KueTV with seeking. Python 3 and ffmpeg only.
 import hmac, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = 5  # shown in the log and to KueTV; one more with each change to what it does
+VERSION = 6  # shown in the log and to KueTV; one more with each change to what it does
 CONF = os.environ.get("KUETV_CONF", "/etc/kuetv-recorder.conf")
 conf = json.load(open(CONF))
 KEY = conf["key"]
@@ -16,6 +17,7 @@ os.makedirs(os.path.join(DIR, "rec"), exist_ok=True)
 lock = threading.RLock()
 running = {}  # plan id -> info
 procs = {}  # plan id -> the ffmpeg recording it
+asked = {}  # recording id -> when KueTV last asked for some of it
 halts = {}  # plan id -> "keep" or "drop": stopped by hand
 
 
@@ -164,6 +166,248 @@ class TsRejoin:
         return bytes(out)
 
 
+def crc(section):
+    c = 0xFFFFFFFF
+    for b in section:
+        c ^= b << 24
+        for _ in range(8):
+            c = (c << 1 ^ 0x04C11DB7 if c & 0x80000000 else c << 1) & 0xFFFFFFFF
+    return c.to_bytes(4, "big")
+
+
+class OnePicture:
+    """A recording holding the same channel in several sizes, made into one holding only the best of them.
+
+    Up to version 5 every size a channel was offered in was recorded, ten at once for some: a file many times too big,
+    with parts missing where they couldn't all arrive in time. Works on the packets themselves, so no time in it moves.
+    """
+    PICTURES = (0x01, 0x02, 0x1B, 0x24)
+    SOUNDS = (0x03, 0x04, 0x0F, 0x11, 0x81, 0x87)
+
+    def __init__(self, f):
+        self.f = f
+        self.table = -1  # the packet number of the list of streams
+        self.head, self.streams = b"", []  # (kind, pid, its bytes in the list)
+        self.clock = -1
+        with open(f, "rb") as src:
+            start = src.read(4 << 20)
+        at = next((i for i in range(188) if start[i:i + 1] == b"G" and start[i + 188:i + 189] == b"G" and start[i + 376:i + 377] == b"G"), None)
+        self.first = at
+        if at is None:
+            return
+        for p in range(at, len(start) - 187, 188):
+            pid = (start[p + 1] & 0x1F) << 8 | start[p + 2]
+            if start[p] != 0x47 or not start[p + 1] & 0x40 or not start[p + 3] & 0x10:
+                continue
+            s = p + 4 + (1 + start[p + 4] if start[p + 3] & 0x20 else 0)
+            s += 1 + start[s]
+            if pid == 0 and self.table < 0:
+                self.table = (start[s + 10] & 0x1F) << 8 | start[s + 11]
+            elif pid == self.table:
+                size = 3 + ((start[s + 1] & 0x0F) << 8 | start[s + 2])
+                # A list longer than one packet is left alone.
+                if s + size > p + 188:
+                    return
+                about = (start[s + 10] & 0x0F) << 8 | start[s + 11]
+                self.head = start[s:s + 12 + about]
+                self.clock = (start[s + 8] & 0x1F) << 8 | start[s + 9]
+                q = s + 12 + about
+                while q + 5 <= s + size - 4:
+                    n = 5 + ((start[q + 3] & 0x0F) << 8 | start[q + 4])
+                    self.streams.append((start[q], (start[q + 1] & 0x1F) << 8 | start[q + 2], start[q:q + n]))
+                    q += n
+                return
+
+    def pictures(self):
+        return [pid for kind, pid, _ in self.streams if kind in self.PICTURES]
+
+    def packets(self):
+        with open(self.f, "rb") as src:
+            src.seek(self.first)
+            while True:
+                d = src.read(188 * 8192)
+                n = len(d) // 188 * 188
+                if not n:
+                    return
+                yield d, n
+
+    def held(self):
+        """For each picture: the seconds of the programme it has, and its size."""
+        got = {pid: [set(), 0] for pid in self.pictures()}
+        for d, n in self.packets():
+            for p in range(0, n, 188):
+                if d[p] != 0x47:
+                    raise ValueError("not whole packets")
+                g = got.get((d[p + 1] & 0x1F) << 8 | d[p + 2])
+                if g is None:
+                    continue
+                g[1] += 188
+                if d[p + 1] & 0x40 and d[p + 3] & 0x10:
+                    s = p + 4 + (1 + d[p + 4] if d[p + 3] & 0x20 else 0)
+                    if s + 14 <= p + 188 and d[s:s + 3] == b"\0\0\1" and d[s + 7] & 0x80:
+                        g[0].add(((d[s + 9] >> 1 & 7) << 30 | d[s + 10] << 22 | d[s + 11] >> 1 << 15 | d[s + 12] << 7 | d[s + 13] >> 1) // 90000)
+        return got
+
+    def best(self):
+        """The picture to keep, or None when no single one has the programme: each may hold a part of it."""
+        try:
+            got = self.held()
+        except ValueError:
+            return None
+        whole = len(set().union(*(g[0] for g in got.values()))) if got else 0
+        full = [pid for pid, g in got.items() if len(g[0]) >= whole * 0.9]
+        log("in", os.path.basename(self.f) + ":", ", ".join("%d s %d MB" % (len(g[0]), g[1] >> 20) for g in got.values()), "of", whole, "s")
+        return max(full, key=lambda pid: got[pid][1]) if whole and full else None
+
+    def write(self, out, keep):
+        """Writes the recording to [out] with the picture [keep], its sound and its subtitles."""
+        drop = set(self.pictures()) - {keep}
+        # Each size with its own copy of the same sound: only the kept picture's.
+        sounds = [pid for kind, pid, _ in self.streams if kind in self.SOUNDS]
+        if len(sounds) == len(self.pictures()):
+            drop |= set(sounds) - {sounds[self.pictures().index(keep)]}
+        kept = b"".join(x for _, pid, x in self.streams if pid not in drop)
+        body = bytearray(self.head + kept)
+        size = len(body) - 3 + 4
+        body[1] = body[1] & 0xF0 | size >> 8
+        body[2] = size & 0xFF
+        body = bytes(body) + crc(body)
+        with open(out, "wb") as f:
+            for d, n in self.packets():
+                parts, since = [], 0
+                for p in range(0, n, 188):
+                    pid = (d[p + 1] & 0x1F) << 8 | d[p + 2]
+                    if pid == self.table and d[p + 1] & 0x40:
+                        parts += (d[since:p], d[p:p + 3], bytes([0x10 | d[p + 3] & 0x0F, 0]), body, b"\xff" * (183 - len(body)))
+                    elif pid in drop:
+                        parts.append(d[since:p])
+                        # The recording's clock travels with the first picture: kept, without its picture.
+                        if pid == self.clock and d[p + 3] & 0x20 and d[p + 4] >= 7 and d[p + 5] & 0x10:
+                            parts += (b"G", bytes([d[p + 1] & 0x1F, d[p + 2], 0x20 | d[p + 3] & 0x0F, 183, d[p + 5] & 0x90]), d[p + 6:p + 12], b"\xff" * 176)
+                    else:
+                        continue
+                    since = p + 188
+                parts.append(d[since:n])
+                f.write(b"".join(parts))
+
+
+def forget(rec):
+    """A recording that can't be played doesn't count as having the episode: its next showing is recorded."""
+    done = rec["stop"] + AFTER * 1000
+    with lock:
+        have = load("have.json", {})
+        left = {ep: at for ep, at in have.items() if not -30_000 < at - done < 240_000}
+        if len(left) < len(have):
+            save("have.json", left)
+            log("will record", rec["title"], "again when it is next on")
+
+
+def slimmer():
+    """Once for each recording, while nothing records and it isn't being watched: whether it can be played at all, and
+    only its best picture kept."""
+    while True:
+        time.sleep(15)
+        try:
+            with lock:
+                rec = next((r for r in load("recordings.json", []) if "pictures" not in r and time.time() - asked.get(r["id"], 0) > 300), None)
+            if rec is None or not quiet(60):
+                continue
+            f, new = path("rec/" + rec["file"]), path("rec/" + rec["file"] + ".one")
+            one = OnePicture(f)
+            many, size = len(one.pictures()), 0
+            dead = rec.get("locked", False) or locked(f)
+            if dead and "locked" not in rec:
+                log("can't be played, locked:", rec["title"])
+                forget(rec)
+            if many > 1 and not dead:
+                keep = one.best()
+                if keep is not None and free_gb() * 1e9 > os.path.getsize(f) + 1e9:
+                    one.write(new, keep)
+                    size = os.path.getsize(new)
+            with lock:
+                recs = load("recordings.json", [])
+                x = next((r for r in recs if r["id"] == rec["id"]), None)
+                if x is not None:
+                    x["pictures"] = many
+                    x["locked"] = dead
+                    if size > 500_000:
+                        log("kept the best of", many, "pictures in", x["title"], "-", os.path.getsize(f) >> 20, "MB is now", size >> 20)
+                        os.replace(new, f)
+                        x["bytes"] = size
+                    save("recordings.json", recs)
+            if os.path.exists(new):
+                os.remove(new)
+        except Exception as e:
+            log("slimmer:", e)
+            time.sleep(300)
+
+
+class Watch:
+    """Stops an ffmpeg that has gone quiet, or gone past its time: a channel can stay open and send nothing for ever, and
+    the recording would never end."""
+    QUIET = 60
+
+    def __init__(self, p, ends):
+        self.heard = time.time()
+        threading.Thread(target=self.go, args=(p, ends), daemon=True).start()
+
+    def go(self, p, ends):
+        while p.poll() is None:
+            if time.time() > ends or time.time() - self.heard > self.QUIET:
+                try:
+                    p.kill()
+                except OSError:
+                    pass
+                return
+            time.sleep(2)
+
+
+maps = {}  # address -> which of its streams to record
+
+
+def picked(url, ua, free):
+    """What to record of an address: its best picture, and all its sound and subtitles.
+
+    A playlist (or a free version, which may be one) can offer the same channel in many sizes. ffmpeg fetches every one
+    it is told to keep, so it is told one. The provider's own streams have one picture, and are not opened twice.
+    None when nothing is there.
+    """
+    if not free and not re.search(r"\.(m3u8|mpd)\b", url):
+        return ["-map", "0:v:0?", "-map", "0:a?", "-map", "0:s?"]
+    if url in maps:
+        return maps[url]
+    if not shutil.which("ffprobe"):
+        return []
+    try:
+        said = subprocess.run(["ffprobe", "-v", "error", "-user_agent", ua, "-rw_timeout", "15000000", "-show_entries",
+                               "stream=index,codec_type,codec_name,width,height,bit_rate:stream_tags=variant_bitrate:stream_disposition=attached_pic", "-of", "json", url],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=45).stdout
+        streams = json.loads(said or b"{}").get("streams", [])
+    except Exception:
+        streams = []
+    rate = lambda s: int((s.get("tags") or {}).get("variant_bitrate") or s.get("bit_rate") or 0)
+    pictures = [s for s in streams if s.get("codec_type") == "video" and s.get("height") and not (s.get("disposition") or {}).get("attached_pic")]
+    if not streams:
+        return None
+    # Left to ffmpeg: the largest picture and one sound.
+    if not pictures:
+        return []
+    fits = [s for s in pictures if s["height"] <= 1088] or pictures
+    best = max(fits, key=lambda s: (s["height"], s.get("codec_name") == "h264", rate(s)))
+    sounds = [s for s in streams if s.get("codec_type") == "audio"]
+    # Each size can bring its own copy of the same sound: then only the one that comes with the best picture.
+    if len(sounds) == len(pictures) > 1:
+        same = [s for s in sounds if rate(s) == rate(best)] if rate(best) else []
+        sounds = same[:1] or [max(sounds, key=lambda s: int(s.get("bit_rate") or 0))]
+    subs = [s for s in streams if s.get("codec_type") == "subtitle" and s.get("codec_name") in ("dvb_subtitle", "dvb_teletext")]
+    if len(pictures) > 1:
+        log("offered in", len(pictures), "sizes; recording", str(best.get("width")) + "x" + str(best["height"]))
+        subs = subs[:1]
+    found = [a for s in [best] + sounds + subs for a in ("-map", "0:%d" % s["index"])]
+    maps[url] = found
+    return found
+
+
 def reason(said):
     """What went wrong, from ffmpeg's own words, in a few plain ones. Never an address: those hold the login."""
     text = re.sub(r"\S+://\S+", "", said)
@@ -203,11 +447,40 @@ def later(plan, name, seconds):
     return True
 
 
+def sealed(url, ua):
+    """Whether a playlist says it is locked with a key only its own player has. Such a version can't be recorded."""
+    if not re.search(r"\.(m3u8|mpd)\b", url):
+        return False
+    try:
+        import urllib.request
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": ua}), timeout=15) as a:
+            text = a.read(1 << 20).decode("utf-8", "replace")
+    except Exception:
+        return False
+    return "<ContentProtection" in text or bool(re.search(r"#EXT-X-(SESSION-)?KEY:.*(SAMPLE-AES|widevine|playready|streamingkeydelivery|edef8ba9)", text, re.I))
+
+
+def locked(f, at=0):
+    """Whether what was recorded from byte [at] of [f] can't be played by anything: neither sound nor picture comes out."""
+    try:
+        said = subprocess.run(["nice", "-n", "15", "ffmpeg", "-hide_banner", "-nostats", "-skip_frame", "nokey", "-i", "subfile,,start,%d,end,0,,:%s" % (at // 188 * 188, f), "-t", "20",
+                               "-map", "0:v:0?", "-map", "0:a:0?", "-af", "volumedetect", "-f", "null", "-"],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=180).stderr.decode("utf-8", "replace")
+    except Exception as e:
+        log("couldn't check that it plays:", e)
+        return False
+    heard = max([int(n) for n in re.findall(r"n_samples: (\d+)", said)] or [0])
+    wrong = len(re.findall(r"Error submitting packet|Error while decoding|error while decoding|decode_slice_header error|not allocated", said))
+    return heard < 50_000 and wrong > 50
+
+
 def still(f, at):
     """Whether what was recorded from byte [at] of [f] is a card, not a channel: a picture that doesn't change, or half a
     minute with no sound at all. Free versions show one when they are off."""
     src = "subfile,,start,%d,end,0,,:%s" % (at // 188 * 188, f)
     low = ["nice", "-n", "15", "ffmpeg", "-hide_banner", "-nostats"]
+    if locked(f, at):
+        return "locked"
     try:
         v = subprocess.run(low + ["-loglevel", "error", "-skip_frame", "nokey", "-i", src, "-t", "40", "-an", "-vf", "scale=32:18,format=gray", "-f", "rawvideo", "pipe:1"],
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120).stdout
@@ -301,13 +574,32 @@ def record(plan):
     joining = TsRejoin()
     runs = 0
     why = {}  # address number -> why it gave nothing
+    with ThreadPoolExecutor(8) as many:
+        shut = {u for u, no in zip(urls, many.map(lambda u: sealed(u, ua), urls)) if no}  # locked versions
+    if shut:
+        log("left out", len(shut), "locked of", len(urls), "addresses of", plan.get("channel"))
+        why.update({n: "this version is locked" for n, u in enumerate(urls) if u in shut})
     with open(out, "r+b" if os.path.exists(out) else "w+b") as f, tempfile.TemporaryFile() as said:
         while time.time() < stop - 5 and pid not in halts:
+            if len(shut) >= len(set(urls)):
+                break
             url = urls[i % len(urls)]
-            if url in bad and any(u not in bad for u in urls):
+            if url in shut:
                 i += 1
                 continue
+            if url in bad and any(u not in bad and u not in shut for u in urls):
+                i += 1
+                continue
+            what = picked(url, ua, url in free)
+            if what is None:
+                why[i % len(urls)] = "no answer"
+                i += 1
+                fails += 1
+                time.sleep(30 if fails % (len(urls) * 3) == 0 else 1)
+                continue
             left = int(stop - time.time())
+            if left < 1:
+                break
             before = f.tell()
             # Each ffmpeg starts on a fresh connection: the provider may send its last few seconds again.
             if runs:
@@ -317,7 +609,7 @@ def record(plan):
             # goes before -i: after it, with -copyts, it is measured on the channel's own clock, long past it already,
             # and nothing at all is written.
             cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-user_agent", ua, "-rw_timeout", "20000000", "-t", str(left),
-                   "-i", url, "-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-copyts", "-f", "mpegts", "pipe:1"]
+                   "-i", url] + what + ["-c", "copy", "-copyts", "-f", "mpegts", "pipe:1"]
             said.seek(0)
             said.truncate()
             p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said)
@@ -328,27 +620,35 @@ def record(plan):
             # On the provider's one connection, or on a free version: KueTV keeps off the provider in the first case.
             if "free" in plan:
                 running[pid]["provider"] = url not in free
-            # A free version is looked at after 40 seconds: a card means the next address, and what was kept of it goes.
+            # Looked at after 40 seconds: a card in place of a free version, or a locked picture anywhere, means the next
+            # address, and what was kept of it goes.
             began, looked = time.time(), []
+            watch = Watch(p, stop + 15)
             while True:
                 chunk = p.stdout.read1(1 << 18)
                 if not chunk:
                     break
+                watch.heard = time.time()
                 f.write(joining.feed(chunk))
-                if url in free and len(urls) > 1 and not looked and time.time() - began > 40 and url not in bad:
+                if not looked and time.time() - began > 40 and url not in bad:
                     looked.append(None)
                     f.flush()
-                    threading.Thread(target=lambda b=before: looked.append(still(out, b)), daemon=True).start()
+                    card = url in free and len(urls) > 1
+                    threading.Thread(target=lambda b=before, c=card: looked.append(still(out, b) if c else "locked" if locked(out, b) else ""), daemon=True).start()
                 if len(looked) > 1 and looked[1]:
                     p.kill()
                     break
             p.wait()
             if len(looked) > 1 and looked[1] and pid not in halts:
                 log("a card, not the channel, on address", i % len(urls), "of", plan.get("channel"), "-", looked[1])
-                why[i % len(urls)] = "the free version is off"
-                bad[url] = time.time()
-                with lock:
-                    save("bad.json", dict(bad_now(), **{url: time.time()}))
+                if looked[1] == "locked":
+                    why[i % len(urls)] = "this version is locked"
+                    shut.add(url)
+                else:
+                    why[i % len(urls)] = "the free version is off"
+                    bad[url] = time.time()
+                    with lock:
+                        save("bad.json", dict(bad_now(), **{url: time.time()}))
                 f.seek(before)
                 f.truncate()
                 joining = TsRejoin()
@@ -361,6 +661,7 @@ def record(plan):
                 break
             # Nothing came: the next address; something came then stopped: the same again after a pause.
             if got < 64_000:
+                maps.pop(url, None)
                 said.seek(0)
                 why[i % len(urls)] = reason(said.read(20_000).decode("utf-8", "replace"))
                 i += 1
@@ -381,7 +682,10 @@ def record(plan):
             pass
         log("stopped by hand and dropped:", plan["title"])
         return
-    fixing = not halted and later(plan, name, joining.seconds if size >= 500_000 else 0)
+    dead = size >= 500_000 and locked(out)
+    if dead:
+        log("what was recorded of", plan["title"], "can't be played: locked")
+    fixing = not halted and later(plan, name, joining.seconds if size >= 500_000 and not dead else 0)
     with lock:
         running.pop(pid, None)
         if size < 500_000:
@@ -395,13 +699,13 @@ def record(plan):
             failed.append({"id": plan["id"], "title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "at": int(time.time() * 1000), "why": because + (", trying catch-up tonight" if fixing else "")})
             save("failed.json", failed[-50:])
             return
-        if not halted:
+        if not halted and not dead:
             remember(plan, joining.seconds)
         recs = load("recordings.json", [])
         recs = [r for r in recs if r["file"] != name]
         recs.append({"id": name[:-3], "file": name, "title": plan["title"], "channel": plan.get("channel", ""),
                      "start": plan["start"], "stop": plan["stop"], "bytes": size, "watched": False,
-                     "seconds": int(joining.seconds), "fixing": fixing, "about": plan.get("about", ""), "series": bool(plan.get("series"))})
+                     "seconds": int(joining.seconds), "fixing": fixing, "about": plan.get("about", ""), "series": bool(plan.get("series")), "locked": dead})
         save("recordings.json", recs)
     log("recorded", plan["title"], round(size / 1e9, 2), "GB")
 
@@ -421,12 +725,14 @@ def fetch(job):
                 time.sleep(10)
             runs += 1
             cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-user_agent", plan.get("ua") or "KueTV", "-rw_timeout", "30000000",
-                   "-t", str(int(length + 600)), "-i", plan["catchup"], "-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy", "-copyts", "-f", "mpegts", "pipe:1"]
+                   "-t", str(int(length + 600)), "-i", plan["catchup"]] + (picked(plan["catchup"], plan.get("ua") or "KueTV", False) or []) + ["-c", "copy", "-copyts", "-f", "mpegts", "pipe:1"]
             p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said)
+            watch = Watch(p, ends)
             while True:
-                chunk = p.stdout.read(1 << 18)
+                chunk = p.stdout.read1(1 << 18)
                 if not chunk:
                     break
+                watch.heard = time.time()
                 f.write(joining.feed(chunk))
                 # A recording is about to start: the provider's connection is its.
                 if not quiet(60):
@@ -591,6 +897,7 @@ class Handler(BaseHTTPRequestHandler):
         with lock:
             rec = next((x for x in load("recordings.json", []) if x["id"] == rid), None)
         live = next((k for k in running if rid.startswith(k + "-")), None)
+        asked[rid] = time.time()
         f = path("rec/" + rid + ".ts")
         if (rec is None and live is None) or not os.path.exists(f):
             return self.reply(404, {"error": "no"})
@@ -741,4 +1048,5 @@ if __name__ == "__main__":
     threading.Thread(target=updater, daemon=True).start()
     threading.Thread(target=fixer, daemon=True).start()
     threading.Thread(target=photographer, daemon=True).start()
+    threading.Thread(target=slimmer, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

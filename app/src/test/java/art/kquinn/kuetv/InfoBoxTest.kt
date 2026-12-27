@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27
 package art.kquinn.kuetv
 
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -137,15 +137,73 @@ class InfoBoxTest {
         assertFalse(shown("Hurling from Cork"))
     }
 
+    /** The remote's presses as MainActivity hears them, on a screen that shows each move [draws] ms after it. */
+    private class Remote(val draws: Long = 30) {
+        val rule = ArrowPresses()
+        private var toShow = 0L
+
+        /** Whether an arrow pressed at [at] and reaching KueTV at [now] moves. */
+        fun arrow(at: Long, now: Long = at, held: Boolean = false, across: Boolean = true): Boolean {
+            if (toShow in 1..now) {
+                rule.seen(toShow)
+                toShow = 0
+            }
+            return !rule.drops(held, across, false, at, now).also { if (!it) toShow = now + draws }
+        }
+
+        fun shown(at: Long) {
+            rule.seen(at)
+            toShow = 0
+        }
+    }
+
     @Test
     fun aHeldArrowGoesAlongARowAtAPaceAndNothingLateCounts() {
-        val held = HeldArrow()
-        // Sent 20 times a second for a second, along a row: about 7 moves, not 20.
-        var moves = (0 until 20).count { !held.drops(across = true, sentAt = 1_000L + it * 50, now = 1_000L + it * 50) }
+        // Held for two seconds along a row, from the TV's first repeat at 400 ms: one move, then one every 220 ms or so.
+        var tv = Remote()
+        assertTrue(tv.arrow(1_000))
+        var moves = (0 until 32).count { tv.arrow(1_400L + it * 50, held = true) }
         assertEquals(7, moves)
-        moves = (0 until 20).count { !held.drops(across = false, sentAt = 5_000L + it * 50, now = 5_000L + it * 50) }
+        tv = Remote()
+        assertTrue(tv.arrow(1_000, across = false))
+        moves = (0 until 20).count { tv.arrow(1_400L + it * 50, held = true, across = false) }
         assertEquals("down a list, every one", 20, moves)
-        assertTrue("one that waited in a busy spell is left out", held.drops(false, sentAt = 9_000, now = 9_400))
+        assertFalse("one that waited in a busy spell is left out", tv.arrow(9_000, now = 9_400, held = true))
+    }
+
+    @Test
+    fun quickPressesAllCount() {
+        for (draws in listOf(30L, 120L)) {
+            val tv = Remote(draws)
+            assertEquals(6, (0 until 6).count { tv.arrow(1_000L + it * 170, now = 1_005L + it * 170) })
+        }
+    }
+
+    @Test
+    fun pressesMadeWhileTheScreenWasStuckMoveOnce() {
+        val tv = Remote()
+        // Stuck from 1000 to 2500. Pressed three times to see something happen, the last just before it came back.
+        assertTrue(tv.arrow(1_200, now = 2_500))
+        assertFalse(tv.arrow(1_700, now = 2_501))
+        assertFalse(tv.arrow(2_400, now = 2_502))
+        // And an OK in the same wait would open what the presses left out were meant for.
+        assertTrue(tv.rule.dropsOk(true, 2_450))
+        assertTrue(tv.rule.dropsOk(false, 2_450))
+        tv.shown(2_540)
+        // Seen now: the next presses count, and OK too.
+        assertTrue(tv.arrow(2_900))
+        tv.shown(2_930)
+        assertFalse(tv.rule.dropsOk(true, 3_100))
+        assertFalse(tv.rule.dropsOk(false, 3_100))
+    }
+
+    @Test
+    fun aHeldArrowWaitsUntilItsFirstMoveIsSeen() {
+        val tv = Remote(draws = 700)
+        assertTrue(tv.arrow(1_000))
+        // On screen at 1700: nothing more moves until a moment after that.
+        assertEquals(0, (0 until 10).count { tv.arrow(1_400L + it * 50, held = true) })
+        assertTrue(tv.arrow(1_980, held = true))
     }
 
     @Test

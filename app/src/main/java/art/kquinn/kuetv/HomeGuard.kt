@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.27.4
 package art.kquinn.kuetv
 
 import android.accessibilityservice.AccessibilityService
@@ -15,6 +15,7 @@ import android.graphics.PixelFormat
 import android.media.tv.TvContract
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
@@ -23,7 +24,9 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import androidx.annotation.RequiresApi
 import java.io.File
+import java.util.concurrent.Executor
 
 /**
  * KueTV as the TV's Home button. Fire OS won't let Amazon's home screen be switched off or replaced, so this waits for
@@ -38,6 +41,41 @@ import java.io.File
  */
 class HomeGuard : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * Where the TV hands every press of the remote to this watcher. A thread of its own: the TV waits for the answer
+     * before a press goes on, the letting go of it too. Answered on the screen's thread, a press made while that was
+     * busy was let go of half a second late, and the TV took it for a button held down: one press moved two or three.
+     */
+    private val presses by lazy { HandlerThread("Remote").apply { start() } }
+    private var toBind = false
+
+    override fun onCreate() {
+        super.onCreate()
+        toBind = true
+    }
+
+    /** Asked for once by Android as it joins the watcher to the TV (up to Android 12), for where to call it. */
+    override fun getMainLooper(): Looper =
+        if (toBind) {
+            toBind = false
+            presses.looper
+        } else super.getMainLooper()
+
+    /** The same, from Android 13. */
+    @RequiresApi(28)
+    override fun getMainExecutor(): Executor =
+        if (toBind) {
+            toBind = false
+            val h = Handler(presses.looper)
+            Executor { h.post(it) }
+        } else super.getMainExecutor()
+
+    /** Everything but the presses is for the screen's thread. */
+    private fun onScreen(what: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) what() else main.post(what)
+    }
+
     private var cover: View? = null
     private var onAmazonHome = false
     private var lastLaunch = 0L
@@ -67,7 +105,9 @@ class HomeGuard : AccessibilityService() {
     /** The last app the TV put in front, for the report when the TV comes on. */
     private var lastFront = ""
 
-    override fun onServiceConnected() {
+    override fun onServiceConnected() = onScreen(::connected)
+
+    private fun connected() {
         running = this
         ScreenReader.look(this)
         val view =
@@ -113,8 +153,13 @@ class HomeGuard : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        // Read here: Android may use the event again for the next one.
         val pkg = event.packageName?.toString() ?: return
         val cls = event.className?.toString().orEmpty()
+        onScreen { cameToFront(pkg, cls) }
+    }
+
+    private fun cameToFront(pkg: String, cls: String) {
         Log.i("KueHome", "front: $pkg / $cls (KueTV in front: $inFront)")
         if (pkg != "com.android.systemui" && pkg != "android") {
             lastFront = pkg + (if (cls.isNotEmpty()) " / " + cls.substringAfterLast('.') else "")
@@ -197,14 +242,16 @@ class HomeGuard : AccessibilityService() {
             return false
         if (event.action == KeyEvent.ACTION_UP) {
             val held = event.eventTime - event.downTime
-            if (held >= 600) {
-                Report.note("Home", "Home held: Quick Settings")
-                Launcher.openTvTool(this, "quick settings")
-            } else {
-                Report.note("Home", "Home pressed: KueTV opened at once")
-                onAmazonHome = false
-                stop()
-                openKueTv(this)
+            onScreen {
+                if (held >= 600) {
+                    Report.note("Home", "Home held: Quick Settings")
+                    Launcher.openTvTool(this, "quick settings")
+                } else {
+                    Report.note("Home", "Home pressed: KueTV opened at once")
+                    onAmazonHome = false
+                    stop()
+                    openKueTv(this)
+                }
             }
         }
         return true
@@ -258,6 +305,7 @@ class HomeGuard : AccessibilityService() {
         cover?.let { v -> runCatching { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } }
         cover = null
         if (running === this) running = null
+        presses.quitSafely()
         super.onDestroy()
     }
 

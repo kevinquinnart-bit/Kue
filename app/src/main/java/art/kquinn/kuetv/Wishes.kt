@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -58,10 +58,13 @@ object Wishes {
     internal fun fits(title: String, wish: String): Boolean {
         val w = CatchUpApps.plain(wish)
         if (w.isEmpty()) return false
-        val bare = title.trim().replace(Regex("^new\\s*[:\\-–]\\s*", RegexOption.IGNORE_CASE), "")
+        val bare = title.trim().replace(newBefore, "")
         return CatchUpApps.plain(bare) == w ||
-            Regex("\\s*(?::|\\s-\\s|–)").split(bare).firstOrNull()?.let { CatchUpApps.plain(it) == w } == true
+            nameEnds.split(bare).firstOrNull()?.let { CatchUpApps.plain(it) == w } == true
     }
+
+    private val newBefore = Regex("^new\\s*[:\\-–]\\s*", RegexOption.IGNORE_CASE)
+    private val nameEnds = Regex("\\s*(?::|\\s-\\s|–)")
 
     /**
      * The showings to set for [wish] from the guides, soonest first: each episode once, whichever channel has it first.

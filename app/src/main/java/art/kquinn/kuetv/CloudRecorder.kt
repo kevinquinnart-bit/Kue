@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuetv
 
 // The server side is cloud-recorder/recorder.py in this repository.
@@ -41,6 +41,8 @@ object CloudRecorder {
         val about: String = "",
         /** Set by "every showing". */
         val series: Boolean = false,
+        /** Made from a locked version of the channel: nothing in it can be played. From recorder v6. */
+        val locked: Boolean = false,
     )
 
     /** [provider]: recorded from the provider, on its one connection; false from a free version of the channel. */
@@ -116,7 +118,7 @@ object CloudRecorder {
             recordingNow = s.recording
             offline = s.bad
             onProvider = s.recording.firstOrNull { it.provider }
-            kept = recordings(context).associate { mark(it.channel, it.startMs) to it.id }
+            kept = recordings(context).filterNot { it.locked }.associate { mark(it.channel, it.startMs) to it.id }
         }
             .onFailure {
                 onProvider = null
@@ -241,6 +243,7 @@ object CloudRecorder {
                     o.get("watched")?.asBoolean ?: false,
                     o.get("about")?.asString.orEmpty(),
                     o.get("series")?.asBoolean ?: false,
+                    o.get("locked")?.asBoolean ?: false,
                 )
             }
                 .getOrNull()
