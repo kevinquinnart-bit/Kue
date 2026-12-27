@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuetools
 
 // The calculator, whose keys are drawn figures and signs with no fill and no edge, and the other tools.
@@ -86,8 +86,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
-private val Good = KueSettings.Good
-private val Bad = KueSettings.Bad
+private val Good: Color
+    get() = KueSettings.Good
+
+private val Bad: Color
+    get() = KueSettings.Bad
 
 /** Keeps the screen on while a tool is open (the whole-app switch). */
 @Composable
@@ -371,7 +374,11 @@ object LevelPage {
                         // The bubble moves to the high side, as in a real level; 10 degrees reaches the edge.
                         val bx = (-tx / 10.0).coerceIn(-1.0, 1.0).toFloat() * (r - r * 0.12f)
                         val by = (ty / 10.0).coerceIn(-1.0, 1.0).toFloat() * (r - r * 0.12f)
-                        drawCircle(if (level) Good else Color(0xFFD4E157), r * 0.12f, Offset(c.x + bx, c.y + by))
+                        drawCircle(
+                            if (level) Good else KueSettings.deepened(Color(0xFFD4E157)),
+                            r * 0.12f,
+                            Offset(c.x + bx, c.y + by),
+                        )
                     }
                     Spacer(Modifier.height(20.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -427,7 +434,11 @@ object LevelPage {
                             3f,
                         )
                         val x = (w / 2 + (e / 10.0).coerceIn(-1.0, 1.0) * (w / 2 - h * 0.6f)).toFloat()
-                        drawCircle(if (level) Good else Color(0xFFD4E157), h * 0.38f, Offset(x, h / 2))
+                        drawCircle(
+                            if (level) Good else KueSettings.deepened(Color(0xFFD4E157)),
+                            h * 0.38f,
+                            Offset(x, h / 2),
+                        )
                     }
                     Spacer(Modifier.height(24.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {

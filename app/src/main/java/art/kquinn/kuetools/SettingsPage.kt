@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuetools
 
 import android.Manifest
@@ -36,6 +36,7 @@ object SettingsPage {
             KueSettings.Place("app", "KueTools", "Screen", "Keep the screen on in a tool"),
             KueSettings.Place("app", "KueTools", "Sound meter", "Move the reading up or down"),
             KueSettings.Place("app", "KueTools", "Calculator", "Clear past sums"),
+            KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
             KueSettings.Place("notices", "Notifications", null, "Notices"),
@@ -164,10 +165,13 @@ object SettingsPage {
                     look,
                     { toggle("look") },
                 ) {
+                    KueSettings.Choices("Theme", KueSettings.THEMES, KueSettings.theme, look) {
+                        KueSettings.chooseTheme(it)
+                    }
                     KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                     KueSettings.Toggle(
                         "Stronger contrast",
-                        "Grey writing drawn nearly white, easier to read.",
+                        "Fainter words made stronger.",
                         KueSettings.contrast,
                         look,
                     ) {
