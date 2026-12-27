@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.27.5
 package art.kquinn.kuediary
 
 import android.app.Activity
@@ -13,9 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -393,18 +393,19 @@ object Cover {
                 Words("Cover colour", 15)
                 Words(Book.LEATHERS[Book.leather].name, 13, K.Soft)
             }
-            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
                 Book.LEATHERS.forEachIndexed { i, leather ->
                     val on = i == Book.leather
                     val ring = K.Accent
                     val rim = K.Soft.copy(alpha = 0.55f)
                     Canvas(
-                        Modifier.size(48.dp)
+                        Modifier.weight(1f)
+                            .height(48.dp)
                             .clip(CircleShape)
                             .selectable(on, role = Role.RadioButton) { Book.chooseLeather(i) }
                             .semantics { contentDescription = leather.name }
                     ) {
-                        val r = 17.dp.toPx()
+                        val r = 16.dp.toPx()
                         clipPath(Path().apply { addOval(Rect(center, r)) }) {
                             drawImage(
                                 grain,

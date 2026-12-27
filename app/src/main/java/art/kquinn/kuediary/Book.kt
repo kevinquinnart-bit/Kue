@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.27.5
 package art.kquinn.kuediary
 
 import android.content.Context
@@ -35,6 +35,7 @@ object Book {
             Leather("Navy", Color(0xFF3D5D9B), Color(0xFFB98B5E), Color(0xFFD5DCEA)),
             Leather("Black", Color(0xFF55504D), Color(0xFF9C6B43), Color(0xFFCFC4B8)),
             Leather("Pink", Color(0xFFFF9CC0), Color(0xFFF6E6DF), Color(0xFFFFF4F1), pale = 0.56f),
+            Leather("Red", Color(0xFFE3142C), Color(0xFFF3E3D3), Color(0xFFFFE9E2), pale = 0.42f),
         )
 
     /** The themes, named and ordered as in KuePhone. */

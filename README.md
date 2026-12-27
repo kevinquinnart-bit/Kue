@@ -4,7 +4,7 @@
 Your own diary and journal, with no Google account. Part of the Kue apps; this branch is KueDiary only.
 
 - Opens as a book: a leather cover tied with a lace. A tap, or a pull on the lace, unties it and the cover turns over onto
-  the pages. Six leathers, a dark or light theme
+  the pages. Seven leathers, a dark or light theme
   (or the same as the phone) and a handwriting face are in Settings › Look and feel; the cover can be switched off.
 - Diary: month view, the day picked, and what's coming up; add and change entries, all-day or timed, repeating, with reminders.
 - Speak anywhere you can write. In the diary, "dentist on Tuesday at half two, remind me an hour before" fills in what, when
