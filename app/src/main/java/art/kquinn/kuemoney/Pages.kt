@@ -1,7 +1,6 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuemoney
 
-import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.content.Context
 import android.content.Intent
@@ -50,9 +49,14 @@ import kotlin.math.abs
 
 /** Shared pieces of KueMoney's pages. */
 object Bits {
-    val Late = Color(0xFFE5534B)
-    val Up = Color(0xFFE5534B)
-    val Down = Color(0xFF66BB6A)
+    val Late: Color
+        get() = KueSettings.Bad
+
+    val Up: Color
+        get() = KueSettings.Bad
+
+    val Down: Color
+        get() = KueSettings.Good
 
     /** The colour for something due in [days]: yellow within a week, soft otherwise. */
     fun dueColour(days: Long?): Color =
@@ -132,7 +136,7 @@ object Bits {
         @Suppress("DEPRECATION")
         DatePickerDialog(
                 context,
-                AlertDialog.THEME_DEVICE_DEFAULT_DARK,
+                KueSettings.dialogs,
                 { _, y, m, dd -> onPick(LocalDate.of(y, m + 1, dd).toString()) },
                 d.year,
                 d.monthValue - 1,

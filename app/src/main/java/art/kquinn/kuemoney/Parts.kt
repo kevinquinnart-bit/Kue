@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -60,8 +60,11 @@ object MoreIcons {
 }
 
 object Parts {
-    val Good = KueSettings.Good
-    val Bad = KueSettings.Bad
+    val Good: Color
+        get() = KueSettings.Good
+
+    val Bad: Color
+        get() = KueSettings.Bad
 
     /** The header box of a page: the big sums. */
     @Composable
