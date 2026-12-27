@@ -1,9 +1,12 @@
-// v2026.12.26
+// v2026.12.27.4
 package art.kquinn.kuehome
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
@@ -16,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +44,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +71,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -75,6 +82,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -87,6 +95,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 
 /**
@@ -126,9 +135,101 @@ object KueSettings {
      * What a colour says, in words and signs, the same in every Kue app: [Good] is done or safe, [Warn] is worth a
      * look, [Bad] is wrong or can't be undone.
      */
-    val Good = Color(0xFF66BB6A)
-    val Warn = Color(0xFFFFA62B)
-    val Bad = Color(0xFFE5534B)
+    val Good: Color
+        get() = if (light) Color(0xFF2E7D32) else Color(0xFF66BB6A)
+
+    val Warn: Color
+        get() = if (light) Color(0xFFA85A00) else Color(0xFFFFA62B)
+
+    val Bad: Color
+        get() = if (light) Color(0xFFC62828) else Color(0xFFE5534B)
+
+    /** A theme's colours. Each app's own K takes them from here, so a theme is the same in every Kue app. */
+    class Colours(
+        val page: Color,
+        val panel: Color,
+        val raised: Color,
+        val accent: Color,
+        /** What is drawn on something filled with [accent]. */
+        val onAccent: Color,
+        val ink: Color,
+        val soft: Color,
+        /** [soft] with Stronger contrast on. */
+        val strong: Color,
+        val cue: Color,
+    ) {
+        fun look(font: FontFamily): Look =
+            Look(page, panel, raised, accent, onAccent, ink, { if (contrast) strong else soft }, font, cue)
+    }
+
+    /** Dark blue, deeper blue boxes, yellow, and the K's light blue. */
+    val Dark =
+        Colours(
+            page = Color(0xFF0E1626),
+            panel = Color(0xFF16213A),
+            raised = Color(0xFF263A63),
+            accent = Color(0xFFFFD23F),
+            onAccent = Color(0xFF111111),
+            ink = Color.White,
+            soft = Color(0xFFB9C2D3),
+            strong = Color(0xFFE8EDF5),
+            cue = Color(0xFF5CCEFF),
+        )
+
+    /** A pale page and white boxes, the yellow and the blue deepened so that words in them can be read. */
+    val Light =
+        Colours(
+            page = Color(0xFFF2F5FA),
+            panel = Color(0xFFFFFFFF),
+            raised = Color(0xFFE2E8F2),
+            accent = Color(0xFF946300),
+            onAccent = Color.White,
+            ink = Color(0xFF101828),
+            soft = Color(0xFF4B5563),
+            strong = Color(0xFF1F2937),
+            cue = Color(0xFF0A6FB0),
+        )
+
+    /** The colours of the theme showing. */
+    val colours: Colours
+        get() = if (light) Light else Dark
+
+    /** A bright colour of an app's own, deepened on the light theme so a thin line or a word in it shows on white. */
+    fun deepened(colour: Color): Color = if (light) lerp(colour, Color.Black, 0.32f) else colour
+
+    /** The phone's own date and time pickers, on the theme showing. */
+    val dialogs: Int
+        get() =
+            if (light) android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+            else android.R.style.Theme_DeviceDefault_Dialog_Alert
+
+    /**
+     * Once in each app, at the top of everything: the strips along the top and foot of the phone in the page's colour,
+     * with signs that show on it, and the phone's own theme watched for Same as the phone. [clear]: the app draws under
+     * the strips itself. [over]: something dark covers the whole screen, a picture or a cover, whatever the theme.
+     */
+    @Composable
+    fun Bars(clear: Boolean = false, over: Boolean = false) {
+        val night = isSystemInDarkTheme()
+        val view = LocalView.current
+        val page = if (over) android.graphics.Color.BLACK else colours.page.toArgb()
+        val bright = light && !over
+        SideEffect {
+            phoneLight = !night
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).run {
+                isAppearanceLightStatusBars = bright
+                isAppearanceLightNavigationBars = bright
+            }
+            if (!clear) {
+                window.setBackgroundDrawable(ColorDrawable(page))
+                @Suppress("DEPRECATION")
+                window.statusBarColor = page
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = page
+            }
+        }
+    }
 
     /**
      * The edge of what is typed in, dropped down or chosen from: thin and quiet, the same in every Kue app. Boxes have
@@ -531,13 +632,36 @@ object KueSettings {
     var contrast by mutableStateOf(false)
         private set
 
+    /** The themes to choose from, named and ordered the same in every Kue app. */
+    val THEMES = listOf("Dark", "Light", "Same as the phone")
+
+    /** Which of [THEMES]. */
+    var theme by mutableIntStateOf(0)
+        private set
+
+    /** Whether the phone itself is on its light theme. */
+    private var phoneLight by mutableStateOf(false)
+
+    /** Whether the light theme is showing. */
+    val light: Boolean
+        get() = theme == 1 || (theme == 2 && phoneLight)
+
     private var prefs: SharedPreferences? = null
 
     fun init(context: Context) {
         val p = context.applicationContext.getSharedPreferences("kue-look", Context.MODE_PRIVATE)
         prefs = p
+        theme = p.getInt("theme", 0).coerceIn(THEMES.indices)
+        phoneLight =
+            context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK !=
+                Configuration.UI_MODE_NIGHT_YES
         textStep = p.getInt("textStep", 2).coerceIn(0, 4)
         contrast = p.getBoolean("contrast", false)
+    }
+
+    fun chooseTheme(to: Int) {
+        theme = to.coerceIn(THEMES.indices)
+        prefs?.edit()?.putInt("theme", theme)?.apply()
     }
 
     fun chooseTextStep(step: Int) {

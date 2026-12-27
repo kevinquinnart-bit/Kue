@@ -1,7 +1,6 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuehome
 
-import android.app.AlertDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -298,11 +297,7 @@ object LightPage {
                                 Modifier.size(if (chosen) 38.dp else 32.dp)
                                     .clip(CircleShape)
                                     .background(Color(r, g, b))
-                                    .border(
-                                        if (chosen) 3.dp else 1.dp,
-                                        if (chosen) Color.White else K.Edge,
-                                        CircleShape,
-                                    )
+                                    .border(if (chosen) 3.dp else 1.dp, if (chosen) K.Ink else K.Edge, CircleShape)
                             )
                         }
                     }
@@ -447,7 +442,7 @@ object LightPage {
                 @Suppress("DEPRECATION")
                 TimePickerDialog(
                         context,
-                        AlertDialog.THEME_DEVICE_DEFAULT_DARK,
+                        KueSettings.dialogs,
                         { _, h, m -> onPick(h * 60 + m) },
                         start / 60,
                         start % 60,

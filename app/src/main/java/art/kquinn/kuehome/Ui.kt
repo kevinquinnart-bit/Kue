@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.27.4
 package art.kquinn.kuehome
 
 import android.Manifest
@@ -66,24 +66,42 @@ import art.kquinn.kuehome.KueSettings.surface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** KueHome's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue. */
+/**
+ * KueHome's colours: the Kue apps' dark blue page, deeper blue boxes, yellow, and the K's light blue; or the light
+ * theme.
+ */
 object K {
-    val Page = Color(0xFF0E1626)
-    val Panel = Color(0xFF16213A)
-    val Raised = Color(0xFF263A63)
+    val Page: Color
+        get() = KueSettings.colours.page
+
+    val Panel: Color
+        get() = KueSettings.colours.panel
+
+    val Raised: Color
+        get() = KueSettings.colours.raised
+
     /** The thin edge on fields, drop-downs and second-choice buttons, the same in every Kue app. */
     val Edge: Color
         get() = KueSettings.edgeColour(look)
 
-    val Accent = Color(0xFFFFD23F)
-    val Ink = Color.White
-    /** Soft grey text; nearly white with Stronger contrast on (Settings › Look and feel). */
-    val Soft: Color
-        get() = if (KueSettings.contrast) Color(0xFFE8EDF5) else Color(0xFFB9C2D3)
+    val Accent: Color
+        get() = KueSettings.colours.accent
 
-    /** The light blue of the Kue K: "where you are". */
-    val KueBlue = Color(0xFF5CCEFF)
-    val Dark = Color(0xFF111111)
+    val Ink: Color
+        get() = KueSettings.colours.ink
+
+    /** Softer text; nearly as strong as the rest with Stronger contrast on (Settings › Look and feel). */
+    val Soft: Color
+        get() = look.soft()
+
+    /** The blue of the Kue K: "where you are". */
+    val KueBlue: Color
+        get() = KueSettings.colours.cue
+
+    /** What is drawn on something filled with [Accent]. */
+    val Dark: Color
+        get() = KueSettings.colours.onAccent
+
     val Poppins =
         FontFamily(
             Font(R.font.poppins_regular, FontWeight.Normal),
@@ -91,17 +109,11 @@ object K {
             Font(R.font.poppins_bold, FontWeight.SemiBold),
         )
 
-    val look =
-        KueSettings.Look(
-            page = Page,
-            panel = Panel,
-            raised = Raised,
-            accent = Accent,
-            onAccent = Dark,
-            ink = Ink,
-            soft = { Soft },
-            font = Poppins,
-        )
+    private val darkLook = KueSettings.Dark.look(Poppins)
+    private val lightLook = KueSettings.Light.look(Poppins)
+
+    val look: KueSettings.Look
+        get() = if (KueSettings.light) lightLook else darkLook
 }
 
 /** KueHome's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
@@ -307,6 +319,7 @@ sealed class Screen {
 object Ui {
     @Composable
     fun App() {
+        KueSettings.Bars()
         val context = LocalContext.current
         var screen by remember { mutableStateOf<Screen>(Screen.Lights) }
         var allowed by remember { mutableStateOf(Ble.allowed(context)) }

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27.4
 package art.kquinn.kuehome
 
 import android.Manifest
@@ -37,6 +37,7 @@ object SettingsPage {
             KueSettings.Place("app", "KueHome", "Lights", "Connect when KueHome opens"),
             KueSettings.Place("app", "KueHome", "Lights", "Let go of the lights when you leave"),
             KueSettings.Place("app", "KueHome", "Timers", "Exact times"),
+            KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
             KueSettings.Place("notices", "Notifications", null, "Update notice"),
@@ -171,10 +172,13 @@ object SettingsPage {
                     look,
                     { toggle("look") },
                 ) {
+                    KueSettings.Choices("Theme", KueSettings.THEMES, KueSettings.theme, look) {
+                        KueSettings.chooseTheme(it)
+                    }
                     KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                     KueSettings.Toggle(
                         "Stronger contrast",
-                        "Grey writing drawn nearly white, easier to read.",
+                        "Fainter words made stronger.",
                         KueSettings.contrast,
                         look,
                     ) {
