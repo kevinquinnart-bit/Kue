@@ -1,7 +1,6 @@
-// v2026.12.25
+// v2026.12.27.4
 package art.kquinn.kuecar
 
-import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.content.Context
 import androidx.compose.foundation.background
@@ -54,7 +53,8 @@ import kotlinx.coroutines.launch
 
 /** Shared pieces of KueCar's pages. */
 object Bits {
-    val Late = Color(0xFFE5534B)
+    val Late: Color
+        get() = KueSettings.Bad
 
     /** The colour for something due in [days]: red once due or past, yellow within a month, soft otherwise. */
     fun dueColour(days: Long?): Color =
@@ -129,7 +129,7 @@ object Bits {
         @Suppress("DEPRECATION")
         DatePickerDialog(
                 context,
-                AlertDialog.THEME_DEVICE_DEFAULT_DARK,
+                KueSettings.dialogs,
                 { _, y, m, dd -> onPick(LocalDate.of(y, m + 1, dd).toString()) },
                 d.year,
                 d.monthValue - 1,
