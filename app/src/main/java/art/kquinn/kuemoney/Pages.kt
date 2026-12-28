@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuemoney
 
 import android.app.DatePickerDialog
@@ -85,6 +85,7 @@ object Bits {
             Spacer(Modifier.height(4.dp))
             Box(Modifier.field(K.look)) {
                 if (value.isEmpty() && example.isNotEmpty()) Words(example, 15, K.Soft.copy(alpha = 0.55f))
+                KueUpdate.Typing(value)
                 BasicTextField(
                     value = value,
                     onValueChange = onChange,

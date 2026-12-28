@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuemoney
 
 import android.content.Intent
@@ -53,16 +53,24 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Updates.opened()
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
         // The joint budget: the partner's changes fetched each time KueMoney comes back.
         if (JointSync.on) lifecycleScope.launch(Dispatchers.IO) { JointSync.sync(applicationContext) }
     }
 
-    /** Leaving KueMoney: a downloaded update goes on now, and the lock clock starts. */
+    /** A page outside KueMoney opened from here: whoever is using it is expected back, so an update waits longer. */
+    @Deprecated("Still what opens every page")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        KueUpdate.opens(intent)
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
+    }
+
+    /** Leaving KueMoney: a downloaded update goes on in a while, and the lock clock starts. */
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
         Lock.leaving()
-        Updates.installIfReady(applicationContext)
+        Updates.left(applicationContext)
     }
 }

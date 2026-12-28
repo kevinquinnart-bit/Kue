@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -197,6 +197,7 @@ object Parts {
             Words(label, 13, K.Soft)
             Spacer(Modifier.height(4.dp))
             Row(Modifier.field(K.look, KueSettings.FIELD_EYE), verticalAlignment = Alignment.CenterVertically) {
+                KueUpdate.Typing(value)
                 BasicTextField(
                     value = value,
                     onValueChange = onChange,
