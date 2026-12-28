@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuehealth
 
 // Typed fields, dates and rows, the same as KueMoney's and KueCar's.
@@ -75,6 +75,7 @@ object Fields {
             Spacer(Modifier.height(4.dp))
             Box(Modifier.field(K.look)) {
                 if (value.isEmpty() && example.isNotEmpty()) Words(example, 15, K.Soft.copy(alpha = 0.55f))
+                KueUpdate.Typing(value)
                 BasicTextField(
                     value = value,
                     onValueChange = onChange,
@@ -103,6 +104,7 @@ object Fields {
         Words(label, 13, K.Soft)
         Spacer(Modifier.height(4.dp))
         Row(Modifier.field(K.look, KueSettings.FIELD_EYE), verticalAlignment = Alignment.CenterVertically) {
+            KueUpdate.Typing(value)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,

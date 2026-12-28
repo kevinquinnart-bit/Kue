@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -99,6 +99,8 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.10.1")
+    // Whether KueHealth is open, before an update goes on by itself.
+    implementation("androidx.lifecycle:lifecycle-process:2.9.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     // Only to check for a newer KueHealth.
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
