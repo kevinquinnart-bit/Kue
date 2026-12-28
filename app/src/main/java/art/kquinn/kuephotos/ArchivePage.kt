@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuephotos
 
 import android.app.Activity
@@ -663,6 +663,7 @@ object ArchivePage {
             ) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty() && example.isNotEmpty()) Words(example, 15, K.Soft.copy(alpha = 0.6f))
+                    KueUpdate.Typing(value)
                     BasicTextField(
                         value,
                         onChange,

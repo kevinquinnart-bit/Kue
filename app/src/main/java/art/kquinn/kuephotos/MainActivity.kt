@@ -1,6 +1,7 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuephotos
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -33,12 +34,20 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Photos taken or deleted while away show on coming back.
         lifecycleScope.launch { Media.load(this@MainActivity) }
+        Updates.opened()
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
     }
 
-    /** Leaving KuePhotos: a downloaded update goes on now. */
+    /** A page outside KuePhotos opened from here: whoever is using it is expected back, so an update waits longer. */
+    @Deprecated("Still what opens every page")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        KueUpdate.opens(intent)
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
+    }
+
+    /** Leaving KuePhotos: a downloaded update goes on in a while. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) Updates.installIfReady(applicationContext)
+        if (!isChangingConfigurations) Updates.left(applicationContext)
     }
 }
