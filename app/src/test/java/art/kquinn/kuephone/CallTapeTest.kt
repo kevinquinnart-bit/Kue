@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.28
 package art.kquinn.kuephone
 
 import android.telecom.Call
@@ -38,10 +38,10 @@ class CallTapeTest {
 
     @Test
     fun itsNameSaysIt() {
-        val t = tape(1_766_694_000_000, "+44 7342 328616")
+        val t = tape(1_766_694_000_000, "+44 7700 900123")
         val f = File("/x/" + t.name("m4a"))
-        assertEquals("1766694000000_1766694009000_out_61_+447342328616.m4a", f.name)
-        assertEquals(t.copy(file = f, number = "+447342328616"), Tape.of(f))
+        assertEquals("1766694000000_1766694009000_out_61_+447700900123.m4a", f.name)
+        assertEquals(t.copy(file = f, number = "+447700900123"), Tape.of(f))
         assertEquals("", Tape.of(File(tape(1, "").name("aac")))!!.number)
         assertNull(Tape.of(File("other.m4a")))
         assertNull(Tape.of(File("a_b_out_1_2.m4a")))
@@ -49,13 +49,13 @@ class CallTapeTest {
 
     @Test
     fun foundByItsCall() {
-        val a = tape(1_000_000, "+447342328616")
-        val b = tape(1_000_000, "+447342328616", at = 1_200_000)
+        val a = tape(1_000_000, "+447700900123")
+        val b = tape(1_000_000, "+447700900123", at = 1_200_000)
         val c = tape(9_000_000, "02071234567")
         // Two stretches of one call, in the order they were.
-        assertEquals(listOf(a, b), Tapes.of(listOf(c, b, a), 1_000_400, "07342 328616"))
-        assertTrue(Tapes.of(listOf(c, b, a), 1_000_400, "07342 328617").isEmpty())
-        assertTrue(Tapes.of(listOf(c, b, a), 1_100_000, "07342 328616").isEmpty())
+        assertEquals(listOf(a, b), Tapes.of(listOf(c, b, a), 1_000_400, "07700 900123"))
+        assertTrue(Tapes.of(listOf(c, b, a), 1_000_400, "07700 900124").isEmpty())
+        assertTrue(Tapes.of(listOf(c, b, a), 1_100_000, "07700 900123").isEmpty())
     }
 
     /** The head of each piece, read back as anything that plays it does. */
