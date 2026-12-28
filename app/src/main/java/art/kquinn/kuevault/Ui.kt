@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuevault
 
 import android.content.ClipData
@@ -1254,6 +1254,7 @@ object Ui {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty() && example.isNotEmpty()) Words(example, 15, K.Soft.copy(alpha = 0.5f))
+                    KueUpdate.Typing(value)
                     BasicTextField(
                         value = value,
                         onValueChange = onChange,
@@ -1295,6 +1296,7 @@ object Ui {
             KueSettings.Place("kue", "Your Kue apps", null, "KueSounds"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Version"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Check for updates"),
+            KueSettings.Place("help", "Help and about", "Version and updates", "Update by itself"),
             KueSettings.Place("help", "Help and about", "Problem report", "Copy problem report"),
         )
 
@@ -1533,10 +1535,7 @@ object Ui {
                                 }
                             }
                         if (!BuildConfig.STORE) {
-                            KueSettings.Note(
-                                "New versions are found each time KueVault opens, downloaded out of sight and put on when you leave it. A notice says when it's on.",
-                                look,
-                            )
+                            UpdateSwitch(look)
                             if (!Updates.mayReopen(context))
                                 Button("Open again by itself after updating", modifier = Modifier.fillMaxWidth()) {
                                     Updates.openReopenPermission(context)

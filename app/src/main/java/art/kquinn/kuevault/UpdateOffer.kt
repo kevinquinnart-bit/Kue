@@ -1,8 +1,9 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuevault
 
 // The update offer drawn as KueSounds draws it, the same in every Kue phone app.
 
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animateFloat
@@ -55,7 +56,7 @@ internal fun UpdateOffer(modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val quietNow = Updates.quiet(context)
+        val quietNow = KueUpdate.quiet(context)
         Words(
             if (updating.isNotEmpty()) updating
             else if (reopenNote.isNotEmpty()) reopenNote
@@ -63,7 +64,7 @@ internal fun UpdateOffer(modifier: Modifier = Modifier) {
                 "Version " +
                     offer.name +
                     " is ready." +
-                    if (quietNow) " Update now, or it goes on when you leave KueVault." else "",
+                    if (quietNow) " Update now, or it goes on soon after you leave." else "",
             15,
             modifier = Modifier.weight(1f),
         )
@@ -103,6 +104,25 @@ internal fun UpdateOffer(modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** Settings › Version and updates: whether updates go on by themselves. Before Android 12 they can't. */
+@Composable
+internal fun UpdateSwitch(look: KueSettings.Look) {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(KueUpdate.byItself(context)) }
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+        KueSettings.Note("New versions download by themselves. Android asks before one goes on.", look)
+    else
+        KueSettings.Toggle(
+            "Update by itself",
+            "New versions download when KueVault opens and go on a few minutes after you leave it. A notice says when it's on.",
+            on,
+            look,
+        ) {
+            on = it
+            KueUpdate.byItself(context, it)
+        }
 }
 
 /**

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuevault
 
 import android.Manifest
@@ -146,15 +146,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Updates.opened()
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
     }
 
+    /** A page outside KueVault opened from here: whoever is using it is expected back, so an update waits longer. */
+    @Deprecated("Still what opens every page")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        KueUpdate.opens(intent)
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
+    }
+
     /**
-     * Leaving KueVault: a downloaded update goes on now, when nothing is being moved and no mail is being brought out.
+     * Leaving KueVault: a downloaded update goes on in a while, if nothing is being moved then and no mail is being
+     * brought out.
      */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && Work.doing.isEmpty() && !Mail.running)
-            Updates.installIfReady(applicationContext)
+        if (!isChangingConfigurations) Updates.left(applicationContext)
     }
 }
