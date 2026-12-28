@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.27.5
 package art.kquinn.kuetv
 
 // The server side is cloud-recorder/recorder.py in this repository.
@@ -29,7 +29,7 @@ object CloudRecorder {
     var changes by mutableIntStateOf(0)
         private set
 
-    class Recording(
+    data class Recording(
         val id: String,
         val title: String,
         val channel: String,
@@ -46,7 +46,7 @@ object CloudRecorder {
     )
 
     /** [provider]: recorded from the provider, on its one connection; false from a free version of the channel. */
-    class Now(
+    data class Now(
         val id: String,
         val title: String,
         val channel: String,
@@ -57,7 +57,7 @@ object CloudRecorder {
     )
 
     /** [have]: the plans whose episode is already recorded, so they won't be again. */
-    class Status(
+    data class Status(
         val freeGb: Double,
         val plans: Int,
         val recording: List<Now>,

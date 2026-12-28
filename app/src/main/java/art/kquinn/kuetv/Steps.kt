@@ -83,7 +83,9 @@ internal class GridSteps(private val grid: LazyGridState) {
         return to == from || reach(to)
     }
 
-    /** Onto the thing at [to]. The next row is out of sight when the grid is still sliding, so a little is shown first. */
+    /**
+     * Onto the thing at [to]. The next row is out of sight when the grid is still sliding, so a little is shown first.
+     */
     private fun reach(to: Int): Boolean {
         repeat(3) {
             val info = grid.layoutInfo
@@ -94,7 +96,9 @@ internal class GridSteps(private val grid: LazyGridState) {
             val by =
                 if (to < seen.first().index)
                     seen.minOf { it.offset.y } - info.mainAxisItemSpacing - info.viewportStartOffset - PEEK
-                else seen.maxOf { it.offset.y + it.size.height } + info.mainAxisItemSpacing - info.viewportEndOffset + PEEK
+                else
+                    seen.maxOf { it.offset.y + it.size.height } + info.mainAxisItemSpacing - info.viewportEndOffset +
+                        PEEK
             if (grid.dispatchRawDelta(by.toFloat()) == 0f) return false
         }
         return false
@@ -133,8 +137,10 @@ internal fun Modifier.onArrow(arrow: Key, go: () -> Boolean): Modifier = onPrevi
 }
 
 /** Puts the remote here, coming [from] that way. False when there is nothing here for it. */
-internal fun FocusRequester.take(from: FocusDirection = FocusDirection.Enter): Boolean =
-    runCatching { requestFocus(from) }.getOrDefault(false)
+internal fun FocusRequester.take(from: FocusDirection = FocusDirection.Enter): Boolean = runCatching {
+    requestFocus(from)
+}
+    .getOrDefault(false)
 
 /**
  * The remote's way round the TV Guide. ▲ ▼ keep to a moment, so going down the channels shows what each has on then; by
@@ -186,7 +192,8 @@ internal class GuideSteps(private val list: LazyListState) {
     }
 
     fun landedOn(id: String, cell: Cell) {
-        if (aim !== cell) moment = System.currentTimeMillis().let { if (it >= cell.from && it < cell.to) it else cell.from }
+        if (aim !== cell)
+            moment = System.currentTimeMillis().let { if (it >= cell.from && it < cell.to) it else cell.from }
         aim = null
         on = id
         onName = false
@@ -215,7 +222,8 @@ internal class GuideSteps(private val list: LazyListState) {
             if (seen.isEmpty()) return false
             if (seen.any { it.index == to }) return land(ids[to])
             val by =
-                if (to < seen.first().index) seen.first().offset - info.mainAxisItemSpacing - info.viewportStartOffset - PEEK
+                if (to < seen.first().index)
+                    seen.first().offset - info.mainAxisItemSpacing - info.viewportStartOffset - PEEK
                 else seen.last().let { it.offset + it.size } + info.mainAxisItemSpacing - info.viewportEndOffset + PEEK
             if (list.dispatchRawDelta(by.toFloat()) == 0f) return false
         }
@@ -239,7 +247,8 @@ internal class GuideSteps(private val list: LazyListState) {
 }
 
 /**
- * Along the TV Guide: a programme with a fair part in sight stays where it is, so ▲ ▼ don't slide the whole guide about.
+ * Along the TV Guide: a programme with a fair part in sight stays where it is, so ▲ ▼ don't slide the whole guide
+ * about.
  */
 @OptIn(ExperimentalFoundationApi::class)
 internal object GuideStays : BringIntoViewSpec {

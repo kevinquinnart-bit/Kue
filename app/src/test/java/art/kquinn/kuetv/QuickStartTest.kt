@@ -51,7 +51,10 @@ class QuickStartTest {
                 Channel("12", "", "", "2", "http://tv.example:8080/live/12.ts", -1, null, "IRE"),
             ),
             listOf(Category("5", "Horror")),
-            listOf(Film("55", "The Thing", "http://img/t.jpg", "5", "u", 1_700_000_000L, 8.2f, 1982), Film("56", "Señor 映画 😀", "", "5", "u")),
+            listOf(
+                Film("55", "The Thing", "http://img/t.jpg", "5", "u", 1_700_000_000L, 8.2f, 1982),
+                Film("56", "Señor 映画 😀", "", "5", "u"),
+            ),
             listOf(Category("9", "Comedy")),
             listOf(
                 Show("90", "Taskmaster", "", "9", About("Five comedians.", "Comedy", "2015", "9.0", 60, null, "b"), 5),
@@ -82,9 +85,19 @@ class QuickStartTest {
     fun manyOfThemComeBackAsTheyWere() {
         val random = Random(3)
         val words = listOf("Sky", "Sports", "Cinema", "É", "日本", "", "HD", "x".repeat(700))
-        val films = List(40_000) {
-            Film("$it", words[random.nextInt(8)] + it, words[random.nextInt(8)], "${it / 500}", "http://a/b/$it.mkv", random.nextLong(), it / 7f, it)
-        }
+        val films =
+            List(40_000) {
+                Film(
+                    "$it",
+                    words[random.nextInt(8)] + it,
+                    words[random.nextInt(8)],
+                    "${it / 500}",
+                    "http://a/b/$it.mkv",
+                    random.nextLong(),
+                    it / 7f,
+                    it,
+                )
+            }
         val many = Library(emptyList(), emptyList(), emptyList(), films, account = account)
         val file = File.createTempFile("lists", ".kept")
         LibraryCache.write(file, account, many)
@@ -127,7 +140,10 @@ class QuickStartTest {
         AccountStore.save(context, account)
         LibraryCache.write(LibraryCache.file(context), account, library())
         LibraryCache.readEarly(context)
-        assertTrue("what was read early", LibraryCache.same(library(), LibraryCache.readOnce(context, account)!!.library))
+        assertTrue(
+            "what was read early",
+            LibraryCache.same(library(), LibraryCache.readOnce(context, account)!!.library),
+        )
         LibraryCache.file(context).delete()
         assertNull("then from the device", LibraryCache.readOnce(context, account))
     }
@@ -208,8 +224,7 @@ class QuickStartTest {
         val folder = System.getenv("KUE_PICTURES") ?: return
         File(folder).mkdirs()
         File(folder, "$name.png").outputStream().use {
-            rule.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()
-                .compress(Bitmap.CompressFormat.PNG, 100, it)
+            rule.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 }

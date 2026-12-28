@@ -26,7 +26,13 @@ class RecordingCheckTest {
     private fun recording(kinds: List<Int>, packets: Int = 400, locked: Boolean = false): ByteArray {
         val out = ByteArray(packets * 188) { 0xff.toByte() }
         fun put(n: Int, pid: Int, begins: Boolean, vararg body: Int) {
-            val head = intArrayOf(0x47, (if (begins) 0x40 else 0) or (pid shr 8), pid and 0xff, if (locked && pid > 32) 0x90 else 0x10)
+            val head =
+                intArrayOf(
+                    0x47,
+                    (if (begins) 0x40 else 0) or (pid shr 8),
+                    pid and 0xff,
+                    if (locked && pid > 32) 0x90 else 0x10,
+                )
             (head + body).forEachIndexed { i, v -> out[n * 188 + i] = v.toByte() }
         }
         put(0, 0, true, 0, 0, 0xb0, 13, 0, 1, 0xc1, 0, 0, 0, 1, 0xe0 or 0x10, 0x00, 0, 0, 0, 0)

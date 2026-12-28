@@ -75,7 +75,9 @@ internal fun Pane.TvAppsPane() {
         // ▼ into the apps is to the first of them, or the one the remote was last on.
         val tiles = remember { FocusRequester() }
         Box(Modifier.onArrow(Key.DirectionDown) { showAll && tiles.take() }) {
-            ChoiceRow("Show", listOf("TV apps", "All apps"), if (showAll) 1 else 0) { Choices.appsAll(context, it == 1) }
+            ChoiceRow("Show", listOf("TV apps", "All apps"), if (showAll) 1 else 0) {
+                Choices.appsAll(context, it == 1)
+            }
         }
         if (showAll) {
             AllApps(onPhone, tiles)

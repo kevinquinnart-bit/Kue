@@ -55,7 +55,9 @@ class ArrowsTest {
 
     private fun spots(): List<Spot> =
         rule
-            .onAllNodes(SemanticsMatcher("can have the remote") { it.config.getOrNull(SemanticsProperties.Focused) != null })
+            .onAllNodes(
+                SemanticsMatcher("can have the remote") { it.config.getOrNull(SemanticsProperties.Focused) != null }
+            )
             .fetchSemanticsNodes()
             .map { n ->
                 val words =
@@ -104,7 +106,9 @@ class ArrowsTest {
         val lists = listOf("UK | Entertainment", "UK | Sports", "UK | News", "IRE | Irish")
         return Library(
             lists.mapIndexed { i, n -> Category("L$i", n) },
-            (0 until 40).map { Channel("c$it", "Channel ${100 + it} HD", "", "L" + it % 4, "http://127.0.0.1:1/$it.ts", 7) },
+            (0 until 40).map {
+                Channel("c$it", "Channel ${100 + it} HD", "", "L" + it % 4, "http://127.0.0.1:1/$it.ts", 7)
+            },
             listOf(Category("F", "Drama")),
             (0 until 80).map {
                 Film("f$it", "Film ${100 + it}", "", "F", "http://127.0.0.1:1/movie/$it.mp4", 1000L - it, 5f, 2000)
@@ -115,7 +119,10 @@ class ArrowsTest {
         )
     }
 
-    @After fun quiet() { LastLive.item = null }
+    @After
+    fun quiet() {
+        LastLive.item = null
+    }
 
     /** [tv]: with the small TV showing, as it is once something has been watched. */
     private fun open(part: String, tv: Boolean = false) {
@@ -139,8 +146,7 @@ class ArrowsTest {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             key(page.value) {
-                if (page.value.isNotEmpty())
-                    PartForChecks(library, Favourites(rule.activity), "Settings", page.value)
+                if (page.value.isNotEmpty()) PartForChecks(library, Favourites(rule.activity), "Settings", page.value)
             }
         }
         val wrong = ArrayList<String>()
@@ -152,11 +158,12 @@ class ArrowsTest {
             val path = walk(Key.DirectionDown, 200)
             val all = spots().filter { it.y > 50 || path.any { s -> s.id == it.id } }
             // Choices side by side are one stop: ◀ ▶ go along them.
-            val missed =
-                all.filter { s ->
-                    path.none { it.id == s.id } &&
-                        path.none { on -> all.firstOrNull { it.id == on.id }?.let { it.y == s.y && it.tall == s.tall } == true }
-                }
+            val missed = all.filter { s ->
+                path.none { it.id == s.id } &&
+                    path.none { on ->
+                        all.firstOrNull { it.id == on.id }?.let { it.y == s.y && it.tall == s.tall } == true
+                    }
+            }
             // The two columns' lines can be level with each other, so by column as well.
             val passed = all.filter { s -> path.none { it.id == s.id } && s.tall > 41 }
             if (missed.isNotEmpty() || passed.isNotEmpty()) wrong += "$p: " + (missed + passed).distinct()
@@ -218,27 +225,26 @@ class ArrowsTest {
     fun goingDownTheGuideKeepsToTheMoment() {
         val now = System.currentTimeMillis()
         val minute = 60_000L
-        for (i in 0 until 40)
-            NowNext.keepForChecks(
-                "c$i",
-                // Every other channel has a long film on; the rest a run of half hours.
-                if (i % 2 == 1)
-                    listOf(
-                        Programme("Before $i", "", now - 100 * minute, now - 70 * minute, ""),
-                        Programme("Now $i", "", now - 70 * minute, now + 150 * minute, ""),
-                        Programme("After $i", "", now + 150 * minute, now + 200 * minute, ""),
+        for (i in 0 until 40) NowNext.keepForChecks(
+            "c$i",
+            // Every other channel has a long film on; the rest a run of half hours.
+            if (i % 2 == 1)
+                listOf(
+                    Programme("Before $i", "", now - 100 * minute, now - 70 * minute, ""),
+                    Programme("Now $i", "", now - 70 * minute, now + 150 * minute, ""),
+                    Programme("After $i", "", now + 150 * minute, now + 200 * minute, ""),
+                )
+            else
+                (-3..8).map { n ->
+                    Programme(
+                        (if (n == 0) "Now " else if (n < 0) "Before " else "After ") + i,
+                        "",
+                        now + (n * 30 - 10) * minute,
+                        now + (n * 30 + 20) * minute,
+                        "",
                     )
-                else
-                    (-3..8).map { n ->
-                        Programme(
-                            (if (n == 0) "Now " else if (n < 0) "Before " else "After ") + i,
-                            "",
-                            now + (n * 30 - 10) * minute,
-                            now + (n * 30 + 20) * minute,
-                            "",
-                        )
-                    },
-            )
+                },
+        )
         open("TV Guide", tv = true)
         press(Key.DirectionDown)
         assertEquals("the day shown", "Today", on()!!.name)
@@ -253,7 +259,11 @@ class ArrowsTest {
                 press(key, gap)
                 seen += on()!!
             }
-            assertEquals("a press each $gap ms: $seen", emptyList<Spot>(), seen.filterNot { it.name.startsWith("Now ") })
+            assertEquals(
+                "a press each $gap ms: $seen",
+                emptyList<Spot>(),
+                seen.filterNot { it.name.startsWith("Now ") },
+            )
             assertEquals("a channel at a time: $seen", 7, seen.take(7).map { it.name }.distinct().size)
             settle(600)
             press(Key.DirectionUp)

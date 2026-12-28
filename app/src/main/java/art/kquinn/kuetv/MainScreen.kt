@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -268,8 +267,7 @@ private fun TopBar(
         BoxWithConstraints(Modifier.weight(1f)) {
             // The whole bar shows, Settings included, so nothing runs off the end. Where the names and their pictures
             // don't both fit, the pictures go; after that the names get a little smaller.
-            val usual =
-                LocalTextStyle.current.merge(TextStyle(fontSize = BAR_NAME, fontWeight = FontWeight.Bold))
+            val usual = LocalTextStyle.current.merge(TextStyle(fontSize = BAR_NAME, fontWeight = FontWeight.Bold))
             val measurer = rememberTextMeasurer(cacheSize = 16)
             val named = sections.filter { it != Section.SETTINGS }
             val density = LocalDensity.current
@@ -3766,7 +3764,10 @@ internal fun Categories(
                     when (chosen) {
                         ALL -> 0
                         FAVOURITES -> 1
-                        else -> 2 + (categories.indexOfFirst { it.id == chosen }.takeIf { it >= 0 } ?: return@LaunchedEffect)
+                        else ->
+                            2 +
+                                (categories.indexOfFirst { it.id == chosen }.takeIf { it >= 0 }
+                                    ?: return@LaunchedEffect)
                     }
             val info = list.layoutInfo
             val whole =

@@ -59,7 +59,9 @@ class ExitTest {
 
     private fun spots(): List<Spot> =
         rule
-            .onAllNodes(SemanticsMatcher("can have the remote") { it.config.getOrNull(SemanticsProperties.Focused) != null })
+            .onAllNodes(
+                SemanticsMatcher("can have the remote") { it.config.getOrNull(SemanticsProperties.Focused) != null }
+            )
             .fetchSemanticsNodes()
             .map { n ->
                 Spot(
@@ -128,8 +130,7 @@ class ExitTest {
         val folder = System.getenv("KUE_PICTURES") ?: return
         File(folder).mkdirs()
         File(folder, "$name.png").outputStream().use {
-            rule.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()
-                .compress(Bitmap.CompressFormat.PNG, 100, it)
+            rule.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 

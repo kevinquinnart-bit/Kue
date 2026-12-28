@@ -161,7 +161,8 @@ object FreeGuides {
         if (index.isNotEmpty() && asked == readFor && now - readAt in 0 until READ_MS) return index.size
         val all = HashMap<String, MutableList<Programme>>()
         val seen = TreeSet(String.CASE_INSENSITIVE_ORDER)
-        // "Premier Sports 1 IRE" is plain "Premier Sports 1" in Ireland's guide, and that isn't the UK one's programmes.
+        // "Premier Sports 1 IRE" is plain "Premier Sports 1" in Ireland's guide, and that isn't the UK one's
+        // programmes.
         val irish =
             (names + alsoIrish.map { it + " " + Places.IRE })
                 .mapNotNull { n -> Places.withoutIrishEnding(n)?.let { key(n) to key(it) } }

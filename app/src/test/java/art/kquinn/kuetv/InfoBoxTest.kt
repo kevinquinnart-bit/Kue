@@ -159,7 +159,8 @@ class InfoBoxTest {
 
     @Test
     fun aHeldArrowGoesAlongARowAtAPaceAndNothingLateCounts() {
-        // Held for two seconds along a row, from the TV's first repeat at 400 ms: one move, then one every 220 ms or so.
+        // Held for two seconds along a row, from the TV's first repeat at 400 ms: one move, then one every 220 ms or
+        // so.
         var tv = Remote()
         assertTrue(tv.arrow(1_000))
         var moves = (0 until 32).count { tv.arrow(1_400L + it * 50, held = true) }
@@ -212,7 +213,8 @@ class InfoBoxTest {
         fun service(pkg: String) =
             AccessibilityServiceInfo().also { info ->
                 val from = ResolveInfo().apply { serviceInfo = ServiceInfo().apply { packageName = pkg } }
-                AccessibilityServiceInfo::class.java
+                AccessibilityServiceInfo::class
+                    .java
                     .getDeclaredField("mResolveInfo")
                     .apply { isAccessible = true }
                     .set(info, from)

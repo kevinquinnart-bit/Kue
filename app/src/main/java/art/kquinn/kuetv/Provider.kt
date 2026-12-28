@@ -52,7 +52,9 @@ data class Channel(
     val catchupDays: Int,
     /** For a protected channel: its lock, as [Drm.Lock.text]; null for an ordinary one. */
     val drm: String? = null,
-    /** The country its guide code gives ("premiersports1.ie"), or its own name did before it was renamed. See [Places]. */
+    /**
+     * The country its guide code gives ("premiersports1.ie"), or its own name did before it was renamed. See [Places].
+     */
     val country: String? = null,
 )
 
@@ -331,9 +333,8 @@ class ChannelGroup(val name: String, val versions: List<Version>, known: Version
         val own = versions.any { !it.free }
         val first = versions.firstOrNull { !own || !it.free }?.place
         val fit = { v: Version -> (!own || !v.free) && (first != Places.IRE || v.place == first) }
-        versions
-            .indexOfFirst { fit(it) && it.rank < Versions.RANK_4K }
-            .takeIf { it >= 0 } ?: versions.indexOfFirst(fit).coerceAtLeast(0)
+        versions.indexOfFirst { fit(it) && it.rank < Versions.RANK_4K }.takeIf { it >= 0 }
+            ?: versions.indexOfFirst(fit).coerceAtLeast(0)
     }
 
     /** What it is kept by in the person's own order, categories and choices: the same whichever version comes first. */
@@ -446,7 +447,9 @@ object Places {
     fun ofList(list: String): String =
         if (list.isEmpty()) ""
         else
-            atFront(list).ifEmpty { if (britain.containsMatchIn(list)) UK else if (ireland.containsMatchIn(list)) IRE else "" }
+            atFront(list).ifEmpty {
+                if (britain.containsMatchIn(list)) UK else if (ireland.containsMatchIn(list)) IRE else ""
+            }
 }
 
 object Versions {
@@ -510,18 +513,17 @@ object Versions {
         val low = name.lowercase()
         if (low.any { it.isSurrogate() }) return low.replace(notNameMarks, "").ifEmpty { low }
         val out = StringBuilder(low.length)
-        for (c in low)
-            when (Character.getType(c).toByte()) {
-                Character.UPPERCASE_LETTER,
-                Character.LOWERCASE_LETTER,
-                Character.TITLECASE_LETTER,
-                Character.MODIFIER_LETTER,
-                Character.OTHER_LETTER,
-                Character.DECIMAL_DIGIT_NUMBER,
-                Character.LETTER_NUMBER,
-                Character.OTHER_NUMBER -> out.append(c)
-                else -> if (c == '+') out.append(c)
-            }
+        for (c in low) when (Character.getType(c).toByte()) {
+            Character.UPPERCASE_LETTER,
+            Character.LOWERCASE_LETTER,
+            Character.TITLECASE_LETTER,
+            Character.MODIFIER_LETTER,
+            Character.OTHER_LETTER,
+            Character.DECIMAL_DIGIT_NUMBER,
+            Character.LETTER_NUMBER,
+            Character.OTHER_NUMBER -> out.append(c)
+            else -> if (c == '+') out.append(c)
+        }
         return if (out.isEmpty()) low else out.toString()
     }
 
@@ -537,36 +539,37 @@ object Versions {
         // The name with a space where each version word was.
         val left = StringBuilder(text.length + 1)
         var done = 0
-        if (mayHaveWord(text)) for (m in word.findAll(text)) {
-            left.append(text, done, m.range.first).append(' ')
-            done = m.range.last + 1
-            val w = m.value.uppercase().replace(" ", "").replace(".", "")
-            val found =
-                when (w) {
-                    "4K",
-                    "UHD",
-                    "2160P" -> RANK_4K to "4K"
-                    "FHD",
-                    "FULLHD",
-                    "1080P",
-                    "1080I" -> RANK_FHD to "FHD"
-                    "HD",
-                    "720P" -> RANK_HD to "HD"
-                    "SD",
-                    "576P",
-                    "576I",
-                    "480P" -> RANK_SD to "SD"
-                    else -> null
+        if (mayHaveWord(text))
+            for (m in word.findAll(text)) {
+                left.append(text, done, m.range.first).append(' ')
+                done = m.range.last + 1
+                val w = m.value.uppercase().replace(" ", "").replace(".", "")
+                val found =
+                    when (w) {
+                        "4K",
+                        "UHD",
+                        "2160P" -> RANK_4K to "4K"
+                        "FHD",
+                        "FULLHD",
+                        "1080P",
+                        "1080I" -> RANK_FHD to "FHD"
+                        "HD",
+                        "720P" -> RANK_HD to "HD"
+                        "SD",
+                        "576P",
+                        "576I",
+                        "480P" -> RANK_SD to "SD"
+                        else -> null
+                    }
+                if (found == null) {
+                    // "| NowTV" is the same channel by another route, so it joins the row as one more version.
+                    val tag = if (w.endsWith("FPS")) w.dropLast(3) + "fps" else if (w == "NOWTV") "Now TV" else "HEVC"
+                    if (!extra.contains(tag)) extra += " $tag"
+                } else if (quality == "Standard" || found.first > rank) {
+                    rank = found.first
+                    quality = found.second
                 }
-            if (found == null) {
-                // "| NowTV" is the same channel by another route, so it joins the row as one more version.
-                val tag = if (w.endsWith("FPS")) w.dropLast(3) + "fps" else if (w == "NOWTV") "Now TV" else "HEVC"
-                if (!extra.contains(tag)) extra += " $tag"
-            } else if (quality == "Standard" || found.first > rank) {
-                rank = found.first
-                quality = found.second
             }
-        }
         val name =
             left
                 .append(text, done, text.length)
@@ -633,7 +636,9 @@ object Versions {
             // Best picture first among the provider's own; then another provider's, then the free ones, best first, as
             // backups. A channel only the other provider has isn't a backup of anything: its versions are named as
             // usual.
-            val hasOwn = found.any { (r, _) -> !r.channel.id.startsWith(Library.FREE) && !Combined.isOther(r.channel.id) }
+            val hasOwn = found.any { (r, _) ->
+                !r.channel.id.startsWith(Library.FREE) && !Combined.isOther(r.channel.id)
+            }
             val best =
                 found
                     .map { (r, place) ->
@@ -674,8 +679,8 @@ internal object Cores {
 }
 
 /**
- * [work] done to each of [list], in order, shared between the processor's cores: for work on every one of the provider's
- * channels, which a TV's processor takes many seconds over one at a time.
+ * [work] done to each of [list], in order, shared between the processor's cores: for work on every one of the
+ * provider's channels, which a TV's processor takes many seconds over one at a time.
  */
 internal fun <A, B> sharedOut(list: List<A>, work: (A) -> B): List<B> {
     val cores = Runtime.getRuntime().availableProcessors().coerceAtMost(4) - Cores.kept

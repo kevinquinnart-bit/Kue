@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.27.5
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.gson.JsonParser
 import java.io.File
+import java.io.IOException
 import java.net.URLEncoder
 import java.text.Normalizer
 import java.util.Optional
@@ -691,11 +692,9 @@ object CatchUpApps {
     private val http by lazy { Provider.http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build() }
 
     internal fun plain(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD)
-            .replace(marks, "")
-            .lowercase()
-            .replace("&", "and")
-            .filter { it in 'a'..'z' || it in '0'..'9' }
+        Normalizer.normalize(text, Normalizer.Form.NFD).replace(marks, "").lowercase().replace("&", "and").filter {
+            it in 'a'..'z' || it in '0'..'9'
+        }
 
     /** A title as the shows' web addresses write it: "The Chase: Celebrity" is "the-chase-celebrity". */
     internal fun slug(title: String): String =
@@ -991,23 +990,27 @@ object CatchUpApps {
         return null
     }
 
-    /** ITVX's show for a title, asked of ITV's own search once. Call off the screen's thread. */
-    fun itvShow(title: String): ItvShow? =
-        itv.getOrPut(plain(title)) {
-                Optional.ofNullable(
-                    runCatching {
-                        val q = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
-                        val url =
-                            "https://textsearch.prd.oasvc.itv.com/search?broadcaster=itv&featureSet=clearkey,outband-webvtt,hls,aes,playready,widevine,fairplay,bbts,progressive,hd,rtmpe&onlyFree=false&platform=dotcom&query=$q"
-                        http
-                            .newCall(Request.Builder().url(url).header("User-Agent", Provider.USER_AGENT).build())
-                            .execute()
-                            .use { r -> if (r.isSuccessful) itvFrom(r.body.string(), title) else null }
-                    }
-                        .getOrNull()
-                )
-            }
-            .orElse(null)
+    /**
+     * ITVX's show for a title, asked of ITV's own search once. No answer, as with no internet, isn't kept: the next
+     * time asks again. Call off the screen's thread.
+     */
+    fun itvShow(title: String): ItvShow? {
+        itv[plain(title)]?.let {
+            return it.orElse(null)
+        }
+        val q = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
+        val url =
+            "https://textsearch.prd.oasvc.itv.com/search?broadcaster=itv&featureSet=clearkey,outband-webvtt,hls,aes,playready,widevine,fairplay,bbts,progressive,hd,rtmpe&onlyFree=false&platform=dotcom&query=$q"
+        return runCatching { itvFrom(answerOf(url), title) }
+            .onSuccess { itv[plain(title)] = Optional.ofNullable(it) }
+            .getOrNull()
+    }
+
+    /** What an address answers; fails when it doesn't, or with an error. */
+    private fun answerOf(url: String): String =
+        http.newCall(Request.Builder().url(url).header("User-Agent", Provider.USER_AGENT).build()).execute().use { r ->
+            if (r.isSuccessful) r.body.string() else throw IOException("answered " + r.code)
+        }
 
     /**
      * A link already known without asking anyone: RTÉ (from its feed) and Channel 4 (from the name). ITVX needs
@@ -1057,32 +1060,66 @@ object CatchUpApps {
      * A picture for a show: ITVX's or RTÉ's own, else the series' poster from the film index. Empty when none. Call off
      * the screen's thread.
      */
-    fun picture(channelName: String, title: String): String =
-        pictures.getOrPut(plain(title)) {
-            val app = appFor(channelName)?.title
-            runCatching {
-                    when (app) {
-                        "ITVX" -> itvShow(title)?.picture
-                        "RTÉ Player" -> RteCatchUp.list.firstOrNull { plain(it.title) == plain(title) }?.image
-                        else -> null
-                    }?.takeIf { it.isNotBlank() }
-                        ?: ofHere(title)
-                        // The film index only when the name is the same: its first guess for A Place in the Sun is an
-                        // Italian soap.
-                        ?: AddOns.seriesByName(title)?.takeIf { plain(it.name) == plain(title) }?.poster.orEmpty()
-                }
-                .getOrDefault("")
+    fun picture(channelName: String, title: String): String = askPicture(channelName, title).orEmpty()
+
+    /** The same, or null when nobody could be asked, as with no internet: not kept, so the next time asks again. */
+    private fun askPicture(channelName: String, title: String): String? {
+        val key = plain(title)
+        pictures[key]?.let {
+            return it
         }
+        val own =
+            when (appFor(channelName)?.title) {
+                "ITVX" -> itvShow(title)?.picture
+                "RTÉ Player" -> RteCatchUp.list.firstOrNull { plain(it.title) == key }?.image
+                else -> null
+            }
+        val here = runCatching { own?.takeIf { it.isNotBlank() } ?: ofHere(title) }
+        // The film index only when the name is the same: its first guess for A Place in the Sun is an Italian soap.
+        val found =
+            here.getOrNull()
+                ?: AddOns.seriesByName(title)?.takeIf { plain(it.name) == key }?.poster?.takeIf { it.isNotBlank() }
+        if (found == null && here.isFailure) return null
+        return found.orEmpty().also { pictures[key] = it }
+    }
+
+    /**
+     * A picture of a programme on now: the show's own, or the film's when it is as long as a film and has this very
+     * name. Empty when there is none, as for the news; null when nobody could be asked, as with no internet. Call off
+     * the screen's thread.
+     */
+    fun onNowPicture(channelName: String, title: String, minutes: Long): String? {
+        val bare = bareTitle(title)
+        val key = plain(bare)
+        if (key.isEmpty()) return ""
+        onNow[key]?.let {
+            return it
+        }
+        val show = askPicture(channelName, bare) ?: return null
+        val film =
+            if (show.isNotEmpty() || minutes < FILM_MINUTES) null
+            else AddOns.search("movie", bare).firstOrNull { plain(it.name) == key }?.let { filmPicture(it) }
+        return (film ?: show).also { onNow[key] = it }
+    }
+
+    /** The same when it has been found already, so it is there from the first moment. */
+    fun onNowPicture(title: String): String = onNow[plain(bareTitle(title))].orEmpty()
+
+    /** A guide's name for a programme without what it puts before it or after it: "FILM: Dune (2021)" is "Dune". */
+    internal fun bareTitle(title: String): String = title.trim().replace(beforeTitle, "").replace(yearAfter, "").trim()
+
+    private fun filmPicture(film: CatItem): String =
+        if (film.id.startsWith("tt")) "https://images.metahub.space/background/medium/" + film.id + "/img"
+        else film.poster
+
+    private val beforeTitle = Regex("^(new|film|movie|premiere|live)\\s*[:\\-–]\\s*", RegexOption.IGNORE_CASE)
+    private val yearAfter = Regex("\\s*\\(\\d{4}\\)$")
+    private val onNow = ConcurrentHashMap<String, String>()
+    private const val FILM_MINUTES = 75
 
     /** The picture of the British or Irish show of this very name, from TVmaze; null when there is none. */
-    private fun ofHere(title: String): String? {
-        val url = "https://api.tvmaze.com/search/shows?q=" + URLEncoder.encode(title, "UTF-8")
-        val text =
-            http.newCall(Request.Builder().url(url).build()).execute().use {
-                if (it.isSuccessful) it.body.string() else return null
-            }
-        return mazePicture(text, title)
-    }
+    private fun ofHere(title: String): String? =
+        mazePicture(answerOf("https://api.tvmaze.com/search/shows?q=" + URLEncoder.encode(title, "UTF-8")), title)
 
     internal fun mazePicture(text: String, title: String): String? =
         JsonParser.parseString(text).asJsonArray.firstNotNullOfOrNull { e ->

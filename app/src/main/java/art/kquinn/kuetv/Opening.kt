@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import java.util.Locale
 
 /**
  * KueTV's opening: the pieces of the logo arrive, lock together and turn to face front as the logo itself. It plays
@@ -97,8 +98,7 @@ internal object Opening {
     fun start(activity: Activity) {
         if (!on(activity) || !ValueAnimator.areAnimatorsEnabled()) return
         val justOn =
-            SystemClock.elapsedRealtime() < 3 * 60_000L ||
-                SystemClock.uptimeMillis() - HomeGuard.screenOnAt < 20_000L
+            SystemClock.elapsedRealtime() < 3 * 60_000L || SystemClock.uptimeMillis() - HomeGuard.screenOnAt < 20_000L
         if (!suits(activity.intent, justOn)) return
         begin()
         activity.addContentView(
@@ -309,18 +309,17 @@ internal class OpeningFeed(private val assets: AssetManager, private val room: I
         private const val KEPT = 3
 
         /** Picture [n], written into [into] when it can be. */
-        fun read(assets: AssetManager, n: Int, into: Bitmap?): Bitmap? =
-            runCatching {
-                    val options =
-                        BitmapFactory.Options().apply {
-                            inMutable = true
-                            inBitmap = into
-                        }
-                    assets.open("opening/%03d.webp".format(java.util.Locale.ROOT, n)).use {
-                        BitmapFactory.decodeStream(it, null, options)
-                    }
+        fun read(assets: AssetManager, n: Int, into: Bitmap?): Bitmap? = runCatching {
+            val options =
+                BitmapFactory.Options().apply {
+                    inMutable = true
+                    inBitmap = into
                 }
-                .getOrNull()
+            assets.open("opening/%03d.webp".format(Locale.ROOT, n)).use {
+                BitmapFactory.decodeStream(it, null, options)
+            }
+        }
+            .getOrNull()
 
         /** How many to hold on a device with [ram] bytes of memory: 1 MB each, for the few seconds it plays. */
         fun room(ram: Long): Int = (ram / 64 / (512 * 512 * 4)).toInt().coerceIn(8, 48)
@@ -371,6 +370,7 @@ internal class OpeningReel(private val picture: (Int) -> Bitmap?, private val lo
 
         /** The number of the picture for [ms] in. */
         fun due(ms: Long): Int = (ms * PER_SECOND / 1000).toInt().coerceIn(0, PICTURES - 1)
+
         /** Each picture takes in 1.6 times the logo, for the pieces to arrive from. */
         const val AROUND = 1.6f
         const val LOGO_MS = 2_000L
@@ -614,7 +614,7 @@ internal class OpeningView(
                     ", the screen late " +
                     late +
                     " times, " +
-                    "%.0f ms to unpack one".format(java.util.Locale.ROOT, feed.pace),
+                    "%.0f ms to unpack one".format(Locale.ROOT, feed.pace),
             )
             feed.close()
             post {

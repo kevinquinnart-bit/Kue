@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.27.5
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -41,8 +41,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +117,7 @@ class MainActivity : ComponentActivity() {
         if (tv) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Looks.load(this)
         UiLang.load(this)
+        Wake.all()
         setContent {
             MaterialTheme(
                 colorScheme =
@@ -345,9 +346,7 @@ internal object ScreenReader {
             (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)
                 ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
                 .orEmpty()
-        on =
-            listening.isEmpty() ||
-                listening.any { it.resolveInfo?.serviceInfo?.packageName != context.packageName }
+        on = listening.isEmpty() || listening.any { it.resolveInfo?.serviceInfo?.packageName != context.packageName }
     }
 }
 
@@ -355,10 +354,10 @@ internal object ScreenReader {
  * Which of the remote's arrow presses to leave out, so KueTV never goes past what was wanted.
  *
  * A press made while the screen was stuck is not a step further: the person hadn't seen the last one happen. So of the
- * presses that waited together, the first counts. A held arrow starts to go on a moment after its first move is seen, not
- * after it was pressed; then along a row (the sections, the boxes, the buttons over a programme) at a pace that can be
- * stopped on one, and down a list as fast as the list can. An OK that waited behind a press left out is left out too: it
- * would open something else.
+ * presses that waited together, the first counts. A held arrow starts to go on a moment after its first move is seen,
+ * not after it was pressed; then along a row (the sections, the boxes, the buttons over a programme) at a pace that can
+ * be stopped on one, and down a list as fast as the list can. An OK that waited behind a press left out is left out
+ * too: it would open something else.
  */
 internal class ArrowPresses {
     /** The last move let through, until it is on screen. */
@@ -375,7 +374,9 @@ internal class ArrowPresses {
     private var leftOutSeenAt = 0L
     private var okLeftOut = false
 
-    /** Whether to leave out an arrow [sentAt], arriving [now]. [winding]: a held arrow winds a film, faster and faster. */
+    /**
+     * Whether to leave out an arrow [sentAt], arriving [now]. [winding]: a held arrow winds a film, faster and faster.
+     */
     fun drops(held: Boolean, across: Boolean, winding: Boolean, sentAt: Long, now: Long): Boolean {
         val waited = now - sentAt > STALE_MS
         if (held) {
@@ -417,7 +418,9 @@ internal class ArrowPresses {
     }
 }
 
-/** Set while a held ◀ or ▶ winds a film, which goes faster the longer it is held, so none of its repeats are dropped. */
+/**
+ * Set while a held ◀ or ▶ winds a film, which goes faster the longer it is held, so none of its repeats are dropped.
+ */
 internal object HeldKeys {
     @Volatile var fast = false
 }

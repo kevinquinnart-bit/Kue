@@ -81,7 +81,5 @@ class HomeNamesTest {
 
     @Test fun onATv() = everyNameShows(phone = false)
 
-    @Test
-    @Config(qualifiers = "w360dp-h806dp-xhdpi")
-    fun onAPhone() = everyNameShows(phone = true)
+    @Test @Config(qualifiers = "w360dp-h806dp-xhdpi") fun onAPhone() = everyNameShows(phone = true)
 }

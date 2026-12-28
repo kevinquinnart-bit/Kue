@@ -28,7 +28,10 @@ class IrishTest {
 
     private fun said(g: ChannelGroup) = livePlayable(g, null).streams.map { it.said }
 
-    @After fun usual() { Versions.irishFirst = true }
+    @After
+    fun usual() {
+        Versions.irishFirst = true
+    }
 
     @Test
     fun theIrishStreamsComeFirstAndEachSaysWhose() {
@@ -75,14 +78,21 @@ class IrishTest {
                 .single()
         assertEquals(listOf("IRE HD", "UK HD"), said(tidied))
         // Nothing says where the others are from: still the Irish one first.
-        val unsaid = library(channel("Premier Sports 1 FHD", "4k"), channel("Premier Sports 1 HD", "ire")).groups.single()
+        val unsaid =
+            library(channel("Premier Sports 1 FHD", "4k"), channel("Premier Sports 1 HD", "ire")).groups.single()
         assertEquals(listOf("IRE HD", "FHD"), said(unsaid))
         assertEquals(0, unsaid.start)
     }
 
     @Test
     fun channelsFromOnePlaceAreAsBefore() {
-        val lib = library(channel("RTE One HD", "ire"), channel("RTE One", "ire"), channel("Sky Arts 4K"), channel("Sky Arts HD"))
+        val lib =
+            library(
+                channel("RTE One HD", "ire"),
+                channel("RTE One", "ire"),
+                channel("Sky Arts 4K"),
+                channel("Sky Arts HD"),
+            )
         val (rte, arts) = lib.groups
         assertEquals(listOf("HD", "Standard"), said(rte))
         assertEquals("RTE One", rte.shownName)
@@ -103,7 +113,11 @@ class IrishTest {
     @Test
     fun catchUpAndGuidesStayWithOneCountry() {
         val lib =
-            library(channel("Premier Sports 1 HD", days = 7), channel("Premier Sports 1", "ire"), channel("Sky Arts HD", days = 3))
+            library(
+                channel("Premier Sports 1 HD", days = 7),
+                channel("Premier Sports 1", "ire"),
+                channel("Sky Arts HD", days = 3),
+            )
         val g = lib.groups.first { it.name == "Premier Sports 1" }
         assertNull("only the UK's is kept, and it showed other programmes", g.kept())
         assertEquals("1", g.kept(Places.UK)?.id)
@@ -125,8 +139,11 @@ class IrishTest {
                 "Premier Sports 1 ᴵᴿᴱ",
             )) assertEquals(name, "Premier Sports 1", Places.withoutIrishEnding(name))
         assertEquals("UK: Sky Sports+", Places.withoutIrishEnding("UK: Sky Sports+ IRE"))
-        for (name in listOf("Premier Sports 1", "Sky Cinema Movie", "BBC One Northern Ireland", "IRE", "Empire"))
-            assertNull(name, Places.withoutIrishEnding(name))
+        for (name in
+            listOf("Premier Sports 1", "Sky Cinema Movie", "BBC One Northern Ireland", "IRE", "Empire")) assertNull(
+            name,
+            Places.withoutIrishEnding(name),
+        )
         for ((list, place) in
             listOf(
                 "IRE | Irish" to "IRE",

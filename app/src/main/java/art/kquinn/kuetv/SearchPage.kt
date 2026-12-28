@@ -1175,7 +1175,8 @@ internal suspend fun readFavouriteGuides(library: Library, favourites: Favourite
     for (g in library.liveIndex.favourites(favourites.keys).take(60)) {
         val c = g.versions[g.start].channel
         if (c.id !in read)
-            runCatching { NowNext.get(account, c.id, g.guideName) }.onFailure { if (it is CancellationException) throw it }
+            runCatching { NowNext.get(account, c.id, g.guideName) }
+                .onFailure { if (it is CancellationException) throw it }
     }
 }
 

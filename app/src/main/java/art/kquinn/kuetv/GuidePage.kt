@@ -556,8 +556,7 @@ private fun Pane.GuideGrid(
             )
         }
         Spacer(Modifier.height(8.dp))
-        // Jump to now, and the days: yesterday (for catch-up) to six days ahead.
-        // Coming to them lands on the day shown.
+        // Jump to now, and the days: yesterday (for catch-up) to six days ahead. Coming to them lands on the day shown.
         val dayShown = remember { FocusRequester() }
         Row(
             Modifier.focusProperties {
@@ -573,10 +572,9 @@ private fun Pane.GuideGrid(
                 day = 0
                 toNow++
             }
-            for (d in GUIDE_DAYS)
-                Box(if (d == day) Modifier.focusRequester(dayShown) else Modifier) {
-                    GuideChip(dayName(opened, d), d == day) { day = d }
-                }
+            for (d in GUIDE_DAYS) Box(if (d == day) Modifier.focusRequester(dayShown) else Modifier) {
+                GuideChip(dayName(opened, d), d == day) { day = d }
+            }
         }
         Row {
             // The day at the left edge of the grid, as it moves sideways: Today, Tomorrow, or the day's name.
@@ -673,159 +671,164 @@ private fun Pane.GuideGrid(
                             else null,
                     )
                     CompositionLocalProvider(LocalBringIntoViewSpec provides GuideStays) {
-                    Box(Modifier.weight(1f).fillMaxHeight().horizontalScroll(strip)) {
-                        Row(Modifier.width(total).fillMaxHeight()) {
-                            val listing = guide?.filter { it.stopMs > start && it.startMs < end }
-                            if (listing == null || listing.isEmpty()) {
-                                Text(
-                                    if (listing == null) "…" else "No guide for this channel",
-                                    color = Soft,
-                                    fontSize = 16.sp,
-                                    modifier =
-                                        Modifier.padding(start = across(opened - start - 15 * 60_000L), top = 16.dp),
-                                )
-                            } else {
-                                // Each programme with a place in the row, and from when to when it is drawn.
-                                val drawn = ArrayList<Triple<Programme, Long, Long>>()
-                                var upTo = start
-                                for (programme in listing) {
-                                    val from = maxOf(programme.startMs, upTo)
-                                    val to = minOf(programme.stopMs, end)
-                                    if (to <= from) continue
-                                    drawn += Triple(programme, from, to)
-                                    upTo = to
-                                }
-                                val cells = spot.show(drawn.map { it.second to it.third })
-                                var at = start
-                                drawn.forEachIndexed { n, (programme, from, to) ->
-                                    if (from > at) Spacer(Modifier.width(across(from - at)))
-                                    at = to
-                                    val key = "cell:" + channel.id + ":" + programme.startMs
-                                    val plan =
-                                        Timed.make(
+                        Box(Modifier.weight(1f).fillMaxHeight().horizontalScroll(strip)) {
+                            Row(Modifier.width(total).fillMaxHeight()) {
+                                val listing = guide?.filter { it.stopMs > start && it.startMs < end }
+                                if (listing == null || listing.isEmpty()) {
+                                    Text(
+                                        if (listing == null) "…" else "No guide for this channel",
+                                        color = Soft,
+                                        fontSize = 16.sp,
+                                        modifier =
+                                            Modifier.padding(
+                                                start = across(opened - start - 15 * 60_000L),
+                                                top = 16.dp,
+                                            ),
+                                    )
+                                } else {
+                                    // Each programme with a place in the row, and from when to when it is drawn.
+                                    val drawn = ArrayList<Triple<Programme, Long, Long>>()
+                                    var upTo = start
+                                    for (programme in listing) {
+                                        val from = maxOf(programme.startMs, upTo)
+                                        val to = minOf(programme.stopMs, end)
+                                        if (to <= from) continue
+                                        drawn += Triple(programme, from, to)
+                                        upTo = to
+                                    }
+                                    val cells = spot.show(drawn.map { it.second to it.third })
+                                    var at = start
+                                    drawn.forEachIndexed { n, (programme, from, to) ->
+                                        if (from > at) Spacer(Modifier.width(across(from - at)))
+                                        at = to
+                                        val key = "cell:" + channel.id + ":" + programme.startMs
+                                        val plan =
+                                            Timed.make(
+                                                    channel.name,
+                                                    programme.title.ifBlank { "Programme" },
+                                                    first.url,
+                                                    programme.startMs,
+                                                    programme.stopMs,
+                                                )
+                                                .copy(about = programme.description.take(600))
+                                        val set = timed.any { Timed.sameShowing(it, channel.name, programme.startMs) }
+                                        val onNow = programme.startMs <= opened && programme.stopMs > opened
+                                        val recording = onNow && recordingNow(channel.name, programme.startMs)
+                                        val watchNow = {
+                                            onPlay(
+                                                listOf(livePlayable(channel, account, library.serverAheadSec)),
+                                                0,
+                                                true,
+                                                key,
+                                            )
+                                        }
+                                        val nowMenu = {
+                                            menu =
+                                                programme.title to
+                                                    nowChoices(context, plan, first.id, watchNow) { u ->
+                                                        onPlay(listOf(Playable(programme.title, u)), 0, false, key)
+                                                    }
+                                        }
+                                        val remind =
+                                            Reminder.make(
+                                                first.id,
                                                 channel.name,
                                                 programme.title.ifBlank { "Programme" },
-                                                first.url,
                                                 programme.startMs,
                                                 programme.stopMs,
                                             )
-                                            .copy(about = programme.description.take(600))
-                                    val set = timed.any { Timed.sameShowing(it, channel.name, programme.startMs) }
-                                    val onNow = programme.startMs <= opened && programme.stopMs > opened
-                                    val recording = onNow && recordingNow(channel.name, programme.startMs)
-                                    val watchNow = {
-                                        onPlay(
-                                            listOf(livePlayable(channel, account, library.serverAheadSec)),
-                                            0,
-                                            true,
-                                            key,
-                                        )
-                                    }
-                                    val nowMenu = {
-                                        menu =
-                                            programme.title to
-                                                nowChoices(context, plan, first.id, watchNow) { u ->
-                                                    onPlay(listOf(Playable(programme.title, u)), 0, false, key)
-                                                }
-                                    }
-                                    val remind =
-                                        Reminder.make(
-                                            first.id,
-                                            channel.name,
-                                            programme.title.ifBlank { "Programme" },
-                                            programme.startMs,
-                                            programme.stopMs,
-                                        )
-                                    val reminded = reminders.any { it.id == remind.id }
-                                    val every = linksNow >= 0 && SeriesLinks.has(context, channel.name, programme.title)
-                                    GridCell(
-                                        (if (every) "●● " else if (set || recording) "● " else "") +
-                                            (if (reminded) "◆ " else "") +
-                                            programme.title.ifBlank { "No title" },
-                                        time(programme.startMs) +
-                                            (if (recording) " · ● Recording" else "") +
-                                            pastMark(
-                                                context,
-                                                channel,
-                                                programme,
-                                                account,
-                                                library.serverAheadSec,
-                                                playedNow,
-                                            ),
-                                        across(to - from),
-                                        programme.startMs <= opened && programme.stopMs > opened,
-                                        {
-                                            val now = System.currentTimeMillis()
-                                            val kept = channel.kept()
-                                            when {
-                                                programme.startMs <= now && programme.stopMs > now ->
-                                                    if (set || recording) nowMenu() else watchNow()
-                                                programme.startMs > now ->
-                                                    menu =
-                                                        programme.title to
-                                                            laterChoices(
-                                                                context,
-                                                                plan,
-                                                                remind,
-                                                                time(programme.startMs),
-                                                                first.id,
-                                                            )
-                                                // Recorded by KueTV: that plays, not the provider's copy.
-                                                CloudRecorder.recorded(channel.name, programme.startMs) != null ->
-                                                    onPlay(
-                                                        listOf(
-                                                            Playable(
-                                                                programme.title,
-                                                                CloudRecorder.videoUrl(
+                                        val reminded = reminders.any { it.id == remind.id }
+                                        val every =
+                                            linksNow >= 0 && SeriesLinks.has(context, channel.name, programme.title)
+                                        GridCell(
+                                            (if (every) "●● " else if (set || recording) "● " else "") +
+                                                (if (reminded) "◆ " else "") +
+                                                programme.title.ifBlank { "No title" },
+                                            time(programme.startMs) +
+                                                (if (recording) " · ● Recording" else "") +
+                                                pastMark(
+                                                    context,
+                                                    channel,
+                                                    programme,
+                                                    account,
+                                                    library.serverAheadSec,
+                                                    playedNow,
+                                                ),
+                                            across(to - from),
+                                            programme.startMs <= opened && programme.stopMs > opened,
+                                            {
+                                                val now = System.currentTimeMillis()
+                                                val kept = channel.kept()
+                                                when {
+                                                    programme.startMs <= now && programme.stopMs > now ->
+                                                        if (set || recording) nowMenu() else watchNow()
+                                                    programme.startMs > now ->
+                                                        menu =
+                                                            programme.title to
+                                                                laterChoices(
                                                                     context,
-                                                                    CloudRecorder.recorded(
-                                                                        channel.name,
-                                                                        programme.startMs,
-                                                                    )!!,
-                                                                ),
-                                                            )
-                                                        ),
-                                                        0,
-                                                        false,
-                                                        key,
-                                                    )
-                                                kept == null || programme.startMs < now - kept.catchupDays * DAY_MS ->
-                                                    tell("Your provider keeps no catch-up for this.")
-                                                else ->
-                                                    onPlay(
-                                                        listOf(
-                                                            catchupPlayable(
-                                                                channel.name,
-                                                                account,
-                                                                kept.id,
-                                                                programme,
-                                                                library.serverAheadSec,
-                                                            )
-                                                        ),
-                                                        0,
-                                                        false,
-                                                        key,
-                                                    )
-                                            }
-                                        },
-                                        {
-                                            about = channel.name to programme
-                                            onChannel = channel
-                                            steps.landedOn(channel.id, cells[n])
-                                        },
-                                        Modifier.focusRequester(cells[n].focus)
-                                            .then(
-                                                if (key == state.resumeKey) Modifier.focusRequester(resume)
-                                                else Modifier
-                                            ),
-                                        strip = strip,
-                                        startsAt = with(density) { across(from - start).roundToPx() },
-                                        onHold = if (onNow) nowMenu else null,
-                                    )
+                                                                    plan,
+                                                                    remind,
+                                                                    time(programme.startMs),
+                                                                    first.id,
+                                                                )
+                                                    // Recorded by KueTV: that plays, not the provider's copy.
+                                                    CloudRecorder.recorded(channel.name, programme.startMs) != null ->
+                                                        onPlay(
+                                                            listOf(
+                                                                Playable(
+                                                                    programme.title,
+                                                                    CloudRecorder.videoUrl(
+                                                                        context,
+                                                                        CloudRecorder.recorded(
+                                                                            channel.name,
+                                                                            programme.startMs,
+                                                                        )!!,
+                                                                    ),
+                                                                )
+                                                            ),
+                                                            0,
+                                                            false,
+                                                            key,
+                                                        )
+                                                    kept == null ||
+                                                        programme.startMs < now - kept.catchupDays * DAY_MS ->
+                                                        tell("Your provider keeps no catch-up for this.")
+                                                    else ->
+                                                        onPlay(
+                                                            listOf(
+                                                                catchupPlayable(
+                                                                    channel.name,
+                                                                    account,
+                                                                    kept.id,
+                                                                    programme,
+                                                                    library.serverAheadSec,
+                                                                )
+                                                            ),
+                                                            0,
+                                                            false,
+                                                            key,
+                                                        )
+                                                }
+                                            },
+                                            {
+                                                about = channel.name to programme
+                                                onChannel = channel
+                                                steps.landedOn(channel.id, cells[n])
+                                            },
+                                            Modifier.focusRequester(cells[n].focus)
+                                                .then(
+                                                    if (key == state.resumeKey) Modifier.focusRequester(resume)
+                                                    else Modifier
+                                                ),
+                                            strip = strip,
+                                            startsAt = with(density) { across(from - start).roundToPx() },
+                                            onHold = if (onNow) nowMenu else null,
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
                     }
                 }
             }

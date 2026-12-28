@@ -9,6 +9,7 @@ import androidx.media3.exoplayer.DecoderCounters
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import okhttp3.Request
 
@@ -79,12 +80,17 @@ internal object RecordingCheck {
         var answered = -1L
         var size = 0L
         try {
-            http.newCall(Request.Builder().url(url).header("Range", "bytes=0-" + (LOOK - 1)).build()).execute().use { r ->
+            http.newCall(Request.Builder().url(url).header("Range", "bytes=0-" + (LOOK - 1)).build()).execute().use { r
+                ->
                 answered = ms()
                 size = r.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: r.body.contentLength()
                 if (r.code == 404)
-                    return Found("This recording isn't on the cloud recorder any more.", "the recorder says it isn't there")
-                if (r.code == 416 || size == 0L) return Found("This recording is empty.", "the recorder has it as empty")
+                    return Found(
+                        "This recording isn't on the cloud recorder any more.",
+                        "the recorder says it isn't there",
+                    )
+                if (r.code == 416 || size == 0L)
+                    return Found("This recording is empty.", "the recorder has it as empty")
                 if (!r.isSuccessful)
                     return Found("The cloud recorder wouldn't send this.", "the recorder answered " + r.code)
                 val from = r.body.byteStream()
@@ -96,17 +102,20 @@ internal object RecordingCheck {
             }
         } catch (e: IOException) {
             if (answered < 0)
-                return Found("The cloud recorder isn't answering.", "no answer in " + ms() + " ms: " + e.javaClass.simpleName)
+                return Found(
+                    "The cloud recorder isn't answering.",
+                    "no answer in " + ms() + " ms: " + e.javaClass.simpleName,
+                )
         }
         val took = (ms() - answered).coerceAtLeast(1)
         val mbps = got * 8f / 1_000f / took
-        val how = "answered in $answered ms, %.1f Mbps".format(java.util.Locale.ROOT, mbps)
+        val how = "answered in $answered ms, %.1f Mbps".format(Locale.ROOT, mbps)
         if (got < 188 * 50)
             return Found("The cloud recorder isn't sending this.", "$how: only $got bytes came in $took ms")
         val seen = judged(start, got, size / 1_048_576, how)
         // Too slow for any picture, whatever is in it.
         return if (seen.said.isEmpty() && got < start.size && mbps < SLOW)
-            Found("Arriving too slowly to play (%.1f Mbps).".format(java.util.Locale.ROOT, mbps), seen.details)
+            Found("Arriving too slowly to play (%.1f Mbps).".format(Locale.ROOT, mbps), seen.details)
         else seen
     }
 
@@ -162,9 +171,10 @@ internal object RecordingCheck {
             fun read(b: ByteArray, size: Int): Ts {
                 fun at(i: Int) = b[i].toInt() and 0xff
                 // Where the packets begin: three in a row starting as one does.
-                val first = (0 until minOf(SIZE, size - SIZE * 3)).firstOrNull { i ->
-                    at(i) == 0x47 && at(i + SIZE) == 0x47 && at(i + SIZE * 2) == 0x47
-                } ?: return Ts(0, 0, emptyList(), -1)
+                val first =
+                    (0 until minOf(SIZE, size - SIZE * 3)).firstOrNull { i ->
+                        at(i) == 0x47 && at(i + SIZE) == 0x47 && at(i + SIZE * 2) == 0x47
+                    } ?: return Ts(0, 0, emptyList(), -1)
                 var packets = 0
                 var scrambled = 0
                 var list = -1

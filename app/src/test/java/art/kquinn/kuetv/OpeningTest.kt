@@ -123,17 +123,18 @@ class OpeningTest {
         for ((x, y) in listOf(0.5f to 0.04f, 0.2f to 0.5f, 0.36f to 0.5f, 0.5f to 0.52f, 0.6f to 0.7f)) {
             val shown = screen.getPixel((left + size * x).toInt(), (top + size * y).toInt())
             val wanted = real.getPixel((size * x).toInt(), (size * y).toInt())
-            for (part in listOf<(Int) -> Int>(Color::red, Color::green, Color::blue))
-                assertTrue("at $x, $y", abs(part(shown) - part(wanted)) < 12)
+            for (part in listOf<(Int) -> Int>(Color::red, Color::green, Color::blue)) assertTrue(
+                "at $x, $y",
+                abs(part(shown) - part(wanted)) < 12,
+            )
         }
         // The last picture has the logo's shapes where the logo has them, so the one becomes the other in place.
         reel.draw(canvas, 1_999L, 1f)
         assertNotNull(screen)
         assertEquals("the page shows round it", 0, Color.alpha(screen.getPixel(60, 60)))
-        for ((x, y) in listOf(0.03f to 0.5f, 0.97f to 0.5f, 0.5f to 0.03f, 0.5f to 0.97f))
-            assertTrue(
-                "the frame reaches its edge at $x, $y",
-                Color.alpha(screen.getPixel((left + size * x).toInt(), (top + size * y).toInt())) > 200,
-            )
+        for ((x, y) in listOf(0.03f to 0.5f, 0.97f to 0.5f, 0.5f to 0.03f, 0.5f to 0.97f)) assertTrue(
+            "the frame reaches its edge at $x, $y",
+            Color.alpha(screen.getPixel((left + size * x).toInt(), (top + size * y).toInt())) > 200,
+        )
     }
 }

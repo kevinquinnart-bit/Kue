@@ -1,10 +1,12 @@
-// v2026.12.27.4
+// v2026.12.27.5
 package art.kquinn.kuetv
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -43,7 +47,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -136,7 +142,8 @@ internal fun Pane.RecordingsPane(
     // Videos other apps put on this device, playable here. KueTV asks to see them the first time the row is chosen.
     var allowed by remember { mutableStateOf(DeviceVideos.allowed(context)) }
     var showDevice by remember { mutableStateOf(false) }
-    // The cloud recorder's recordings and what it is recording now, asked for each time Recordings is shown.
+    // The cloud recorder's recordings and what it is recording now, asked for each time Recordings is shown and every
+    // few seconds after, so one deleted on the TV goes from the phone too, and the other way round.
     var cloudAsk by remember { mutableIntStateOf(0) }
     val cloud by
         produceState<Result<Pair<List<CloudRecorder.Recording>, CloudRecorder.Status>>?>(
@@ -146,12 +153,23 @@ internal fun Pane.RecordingsPane(
             changes,
             cloudAsk,
         ) {
-            value =
-                if (!CloudRecorder.isSet(context)) null
-                else
-                    withContext(Dispatchers.IO) {
-                        runCatching { CloudRecorder.recordings(context) to CloudRecorder.status(context) }
-                    }
+            if (!CloudRecorder.isSet(context)) {
+                value = null
+                return@produceState
+            }
+            var first = true
+            while (true) {
+                if (first || TvRemote.inFront) {
+                    val now =
+                        withContext(Dispatchers.IO) {
+                            runCatching { CloudRecorder.recordings(context) to CloudRecorder.status(context) }
+                        }
+                    // One missed answer doesn't empty a list that is showing.
+                    if (first || now.isSuccess) value = now
+                }
+                first = false
+                delay(CLOUD_AGAIN_MS)
+            }
         }
     // OK on one: what it is, and what can be done with it.
     var recMenu by remember { mutableStateOf<Pair<Rec, List<Pair<String, () -> Unit>>>?>(null) }
@@ -159,6 +177,10 @@ internal fun Pane.RecordingsPane(
     DisposableEffect(Unit) { onDispose { state.recShown = null } }
     var showNet by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
+    // Ticked, to delete together. On a phone every recording has its box; on a TV they come with "Choose which" under
+    // Delete, and OK ticks.
+    val ticked = remember { mutableStateMapOf<String, Boolean>() }
+    var choosing by remember { mutableStateOf(false) }
     var videoMenu by remember { mutableStateOf<Pair<String, List<Pair<String, () -> Unit>>>?>(null) }
     videoMenu?.let { (t, o) -> OptionsBox(t, o) { videoMenu = null } }
     // Media servers on the Wi-Fi (a NAS's): found when asked, browsed on a sheet that remembers where it was.
@@ -207,6 +229,150 @@ internal fun Pane.RecordingsPane(
                     withContext(Dispatchers.IO) { runCatching { DeviceVideos.list(context) }.getOrDefault(emptyList()) }
         }
 
+    val c = cloud
+    val got = c?.getOrNull()
+    val nowHere = toCome.filter { p ->
+        if (p.whole) p.id == TimedService.wholeNow else p.id in TimedService.running
+    }
+    val nowCloud = got?.second?.recording.orEmpty()
+    val every: (String, String) -> Boolean = { ch, t -> SeriesLinks.has(context, ch, t) }
+    // Everything recorded, wherever it is kept, newest first.
+    val recs = got?.first.orEmpty().sortedByDescending { it.startMs }
+    // Not one being recorded or copied to Google Drive right now: those finish first.
+    val doneHere = here.filter {
+        it != Recordings.recordingNow && it !in Recordings.timedNow && Recordings.copying?.first != it.name
+    }
+    val total = recs.size + here.size + saved.size
+    val bytes = recs.sumOf { it.bytes } + here.sumOf { it.length() } + saved.sumOf { it.size }
+    val plans = toCome.filter { it !in nowHere && nowCloud.none { n -> n.planId == it.id } }
+    // Everything that can be deleted now, each with how.
+    val deletable: List<Pair<String, () -> Boolean>> =
+        recs.map { r -> "cloud:" + r.id to { CloudRecorder.delete(context, r.id) } } +
+            doneHere.map { f -> "rec:" + f.name to { f.delete() || !f.exists() } } +
+            saved.map { s -> "rec:" + s.id to { runCatching { drive.remove(s.id) }.isSuccess } }
+    val chosen = deletable.filter { it.first in ticked }
+    BackHandler(enabled = choosing || chosen.isNotEmpty()) {
+        choosing = false
+        ticked.clear()
+    }
+    val canTick = if (phone || choosing) deletable.map { it.first }.toSet() else emptySet()
+    val deleteThese: (List<Pair<String, () -> Boolean>>) -> Unit = { these ->
+        scope.launch {
+            if (these.size > 3) tell("Deleting…")
+            val failed = withContext(Dispatchers.IO) { these.count { !it.second() } }
+            these.forEach { ticked.remove(it.first) }
+            choosing = false
+            tell(
+                if (failed == 0) "Deleted " + many(these.size, "recording", "recordings")
+                else many(failed, "recording", "recordings") + " couldn't be deleted. Try again."
+            )
+            Recordings.changed()
+            cloudAsk++
+        }
+    }
+    val askToDelete = {
+        val these = chosen
+        ask2 = Triple("Delete " + many(these.size, "recording", "recordings") + "?", "Delete") { deleteThese(these) }
+    }
+    val tickAll = { deletable.forEach { ticked[it.first] = true } }
+    val boxFor: (String) -> TickBox? = { k ->
+        if (k !in canTick) null
+        else TickBox(k in ticked, choosing || chosen.isNotEmpty()) { if (ticked.remove(k) == null) ticked[k] = true }
+    }
+    // On a TV while choosing: OK held says what to do with the ticked ones, from anywhere in the list.
+    val chooseMenu = {
+        videoMenu =
+            many(chosen.size, "recording", "recordings") + " ticked" to
+                listOfNotNull(
+                    if (chosen.isNotEmpty()) "Delete " + chosen.size to askToDelete else null,
+                    "Select all" to tickAll,
+                    "Select none" to { ticked.clear() },
+                    "Done" to
+                        {
+                            choosing = false
+                            ticked.clear()
+                        },
+                )
+    }
+    // The menu under Delete, whatever part of the list is on screen. It waits for the recorder's first answer.
+    if (clearing && (c != null || !CloudRecorder.isSet(context))) {
+        val ones: (List<CloudRecorder.Recording>) -> List<Pair<String, () -> Boolean>> = { list ->
+            val keys = list.map { "cloud:" + it.id }.toSet()
+            deletable.filter { it.first in keys }
+        }
+        val seen = ones(recs.filter { Watched.isWatched(context, CloudRecorder.videoUrl(context, it.id)) })
+        val dead = ones(recs.filter { it.locked })
+        val off = plans.filter { !it.whole }
+        LaunchedEffect(Unit) {
+            clearing = false
+            videoMenu =
+                (if (deletable.isNotEmpty() || plans.isNotEmpty() || links.isNotEmpty()) "Delete"
+                else "Nothing to delete") to
+                    listOfNotNull(
+                        if (!phone && deletable.isNotEmpty()) "Choose which" to { choosing = true } else null,
+                        if (seen.isNotEmpty())
+                            "Delete watched (" + seen.size + ")" to
+                                {
+                                    ask2 =
+                                        Triple(
+                                            "Delete " +
+                                                many(seen.size, "watched recording", "watched recordings") +
+                                                "?",
+                                            "Delete",
+                                        ) {
+                                            deleteThese(seen)
+                                        }
+                                }
+                        else null,
+                        if (dead.isNotEmpty())
+                            "Delete what can't be played (" + dead.size + ")" to
+                                {
+                                    ask2 =
+                                        Triple(
+                                            "Delete " + many(dead.size, "recording", "recordings") + "?",
+                                            "Delete",
+                                        ) {
+                                            deleteThese(dead)
+                                        }
+                                }
+                        else null,
+                        if (deletable.isNotEmpty())
+                            "Delete all recordings (" + deletable.size + ")" to
+                                {
+                                    ask2 =
+                                        Triple(
+                                            "Delete all " + many(deletable.size, "recording", "recordings") + "?",
+                                            "Delete all",
+                                        ) {
+                                            deleteThese(deletable)
+                                        }
+                                }
+                        else null,
+                        if (plans.isNotEmpty() || links.isNotEmpty())
+                            "Take off everything set to record" to
+                                {
+                                    ask2 =
+                                        Triple(
+                                            "Take off " +
+                                                many(off.size, "programme", "programmes") +
+                                                " and " +
+                                                many(links.size, "series", "series") +
+                                                "?",
+                                            "Take off",
+                                        ) {
+                                            links.forEach {
+                                                SeriesLinks.remove(context, it.channelName, it.title)
+                                            }
+                                            Wishes.replaceAll(context, emptyList())
+                                            plans.forEach { TimedStore.remove(context, it) }
+                                            tell("Nothing is set to record")
+                                        }
+                                }
+                        else null,
+                    )
+        }
+    }
+
     Column(fill()) {
         Heading("Recordings")
         when {
@@ -216,7 +382,7 @@ internal fun Pane.RecordingsPane(
         Recordings.problem?.let { Note(it) }
         Recordings.tidied?.let { Note(it) }
         inDrive?.exceptionOrNull()?.let { Note(it.message ?: "Couldn't list the recordings in Google Drive.") }
-        LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).focusRestorer()) {
             // Videos on this device and on the network, at the top where they are seen, each opened when chosen.
             item(key = "tools") {
                 TileFlow(3, 0.dp, 8.dp) {
@@ -324,13 +490,6 @@ internal fun Pane.RecordingsPane(
                     )
                 }
             }
-            val c = cloud
-            val got = c?.getOrNull()
-            val nowHere = toCome.filter { p ->
-                if (p.whole) p.id == TimedService.wholeNow else p.id in TimedService.running
-            }
-            val nowCloud = got?.second?.recording.orEmpty()
-            val every: (String, String) -> Boolean = { ch, t -> SeriesLinks.has(context, ch, t) }
             if (c != null && got == null)
                 item(key = "cloud:fail") {
                     FocusRow(
@@ -425,115 +584,29 @@ internal fun Pane.RecordingsPane(
                 )
             }
 
-            // Everything recorded, wherever it is kept, newest first.
-            val recs = got?.first.orEmpty().sortedByDescending { it.startMs }
-            // Not one being recorded or copied to Google Drive right now: those finish first.
-            val doneHere = here.filter {
-                it != Recordings.recordingNow && it !in Recordings.timedNow && Recordings.copying?.first != it.name
-            }
-            val total = recs.size + here.size + saved.size
-            val bytes = recs.sumOf { it.bytes } + here.sumOf { it.length() } + saved.sumOf { it.size }
-            val plans = toCome.filter { it !in nowHere && nowCloud.none { n -> n.planId == it.id } }
             item(key = "done:h") {
-                Box(Modifier.padding(top = 14.dp)) {
+                Column(Modifier.padding(top = 14.dp)) {
                     Heading("Recorded" + if (total > 0) " · " + total + " · " + sizeText(bytes) else "")
+                    if (canTick.isNotEmpty())
+                        Row(
+                            Modifier.padding(start = 8.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            GuideChip("Select all", chosen.size == deletable.size, tickAll)
+                            GuideChip("Select none", false) { ticked.clear() }
+                            if (!phone) {
+                                if (chosen.isNotEmpty()) GuideChip("Delete " + chosen.size, true, askToDelete)
+                                GuideChip("Done", false) {
+                                    choosing = false
+                                    ticked.clear()
+                                }
+                            }
+                        }
                 }
             }
             if (total == 0)
                 item(key = "done:none") {
                     Note("Nothing recorded yet." + (got?.second?.let { " " + it.freeGb.toInt() + " GB free" } ?: ""))
-                }
-            if (clearing)
-                item(key = "deleting") {
-                    val seen = recs.filter { Watched.isWatched(context, CloudRecorder.videoUrl(context, it.id)) }
-                    val dead = recs.filter { it.locked }
-                    val clear: (List<CloudRecorder.Recording>, Boolean) -> Unit = { cloudOnes, all ->
-                        scope.launch {
-                            val failed =
-                                withContext(Dispatchers.IO) {
-                                    cloudOnes.count { !CloudRecorder.delete(context, it.id) } +
-                                        (if (all) saved.count { r -> runCatching { drive.remove(r.id) }.isFailure }
-                                        else 0)
-                                }
-                            if (all) doneHere.forEach { it.delete() }
-                            tell(
-                                if (failed == 0) "Deleted"
-                                else many(failed, "recording", "recordings") + " couldn't be deleted. Try again."
-                            )
-                            Recordings.changed()
-                            cloudAsk++
-                        }
-                    }
-                    val off = plans.filter { !it.whole }
-                    LaunchedEffect(Unit) {
-                        clearing = false
-                        videoMenu =
-                            (if (total > 0 || plans.isNotEmpty() || links.isNotEmpty()) "Delete"
-                            else "Nothing to delete") to
-                                listOfNotNull(
-                                    if (seen.isNotEmpty())
-                                        "Delete watched (" + seen.size + ")" to
-                                            {
-                                                ask2 =
-                                                    Triple(
-                                                        "Delete " +
-                                                            many(seen.size, "watched recording", "watched recordings") +
-                                                            "?",
-                                                        "Delete",
-                                                    ) {
-                                                        clear(seen, false)
-                                                    }
-                                            }
-                                    else null,
-                                    if (dead.isNotEmpty())
-                                        "Delete what can't be played (" + dead.size + ")" to
-                                            {
-                                                ask2 =
-                                                    Triple(
-                                                        "Delete " + many(dead.size, "recording", "recordings") + "?",
-                                                        "Delete",
-                                                    ) {
-                                                        clear(dead, false)
-                                                    }
-                                            }
-                                    else null,
-                                    if (recs.size + doneHere.size + saved.size > 0)
-                                        (recs.size + doneHere.size + saved.size).let { n ->
-                                            "Delete all recordings ($n)" to
-                                                {
-                                                    ask2 =
-                                                        Triple(
-                                                            "Delete all " + many(n, "recording", "recordings") + "?",
-                                                            "Delete all",
-                                                        ) {
-                                                            clear(recs, true)
-                                                        }
-                                                }
-                                        }
-                                    else null,
-                                    if (plans.isNotEmpty() || links.isNotEmpty())
-                                        "Take off everything set to record" to
-                                            {
-                                                ask2 =
-                                                    Triple(
-                                                        "Take off " +
-                                                            many(off.size, "programme", "programmes") +
-                                                            " and " +
-                                                            many(links.size, "series", "series") +
-                                                            "?",
-                                                        "Take off",
-                                                    ) {
-                                                        links.forEach {
-                                                            SeriesLinks.remove(context, it.channelName, it.title)
-                                                        }
-                                                        Wishes.replaceAll(context, emptyList())
-                                                        plans.forEach { TimedStore.remove(context, it) }
-                                                        tell("Nothing is set to record")
-                                                    }
-                                            }
-                                    else null,
-                                )
-                    }
                 }
             itemsIndexed(recs, key = { _, r -> "cloud:" + r.id }) { i, r ->
                 val rec =
@@ -610,6 +683,8 @@ internal fun Pane.RecordingsPane(
                                 )
                     },
                     modifier = if (rec.key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
+                    box = boxFor(rec.key),
+                    onHold = if (choosing) chooseMenu else null,
                 )
             }
             itemsIndexed(here, key = { _, f -> "here:" + f.name }) { _, file ->
@@ -660,6 +735,8 @@ internal fun Pane.RecordingsPane(
                                 )
                     },
                     modifier = if (rec.key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
+                    box = boxFor(rec.key),
+                    onHold = if (choosing) chooseMenu else null,
                 )
             }
             itemsIndexed(saved, key = { _, s -> "drive:" + s.id }) { _, recording ->
@@ -729,6 +806,8 @@ internal fun Pane.RecordingsPane(
                                 )
                     },
                     modifier = if (rec.key == state.resumeKey) Modifier.focusRequester(resume) else Modifier,
+                    box = boxFor(rec.key),
+                    onHold = if (choosing) chooseMenu else null,
                 )
             }
             got?.second
@@ -827,6 +906,46 @@ internal fun Pane.RecordingsPane(
                 )
             }
         }
+        // Phone: always in reach while anything is ticked, however far down the list.
+        if (phone && chosen.isNotEmpty())
+            Row(
+                Modifier.fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Accent)
+                    .press(askToDelete, null)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            ) {
+                KueSettings.Icon(KueSettings.Icons.BIN, 22.dp, Color.Black)
+                Text(
+                    "Delete " + chosen.size,
+                    color = Color.Black,
+                    fontSize = if (phone) 17.sp else 18.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+    }
+}
+
+/** How often the recorder is asked again while Recordings is shown. */
+private const val CLOUD_AGAIN_MS = 10_000L
+
+/** A recording's tick box: whether it is ticked, whether others are being ticked now, and what ticks it. */
+private class TickBox(val on: Boolean, val busy: Boolean, val flip: () -> Unit)
+
+@Composable
+private fun Tick(on: Boolean, focused: Boolean = false) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier.size(26.dp)
+            .clip(shape)
+            .background(if (on) (if (focused) Color.Black else Accent) else Color.Transparent)
+            .border(2.dp, if (focused) Color.Black else if (on) Accent else Soft, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (on) KueSettings.Icon(KueSettings.Icons.TICK, 20.dp, if (focused) Accent else Color.Black, 3f)
     }
 }
 
@@ -921,10 +1040,15 @@ private fun RecordingRow(
     chosen: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    box: TickBox? = null,
+    onHold: (() -> Unit)? = null,
 ) {
     val phone = LocalPhone.current
     var focused by remember { mutableStateOf(false) }
     val about = aboutOf(rec, library)
+    // Once one is ticked, the whole row ticks. On a phone a held row is ticked too.
+    val press = if (box != null && box.busy) box.flip else onClick
+    val hold = onHold ?: if (phone && box != null) box.flip else press
     // On a TV the panel beside the list says where it is kept and its size, so the row has room for bigger words.
     val stateLine = phone || !rec.state.startsWith("Cloud · ")
     Row(
@@ -933,22 +1057,35 @@ private fun RecordingRow(
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
             .focusRing(focused, RoundedCornerShape(16.dp))
-            .background(if (focused) Accent else if (chosen) Accent.copy(alpha = 0.16f) else Panel)
+            .background(if (focused) Accent else if (chosen || box?.on == true) Accent.copy(alpha = 0.16f) else Panel)
             .onFocusChanged {
                 if (it.isFocused && !focused) state.recShown = rec
                 focused = it.isFocused
             }
-            .press(onClick, onClick)
+            .press(press, hold)
             .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = if (phone && box != null) Alignment.Top else Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        RecPicture(
-            rec,
-            (if (phone) Modifier.size(width = 120.dp, height = 68.dp)
-                else Modifier.size(width = 150.dp, height = 84.dp))
-                .clip(RoundedCornerShape(12.dp)),
-        )
+        if (!phone && box != null) Tick(box.on, focused)
+        Column {
+            // Over the picture, with room for a finger around it.
+            if (phone && box != null)
+                Box(
+                    Modifier.clip(RoundedCornerShape(12.dp))
+                        .toggleable(box.on, role = Role.Checkbox) { box.flip() }
+                        .semantics { contentDescription = "Select " + rec.title }
+                        .padding(start = 4.dp, top = 4.dp, end = 60.dp, bottom = 12.dp)
+                ) {
+                    Tick(box.on)
+                }
+            RecPicture(
+                rec,
+                (if (phone) Modifier.size(width = 120.dp, height = 68.dp)
+                    else Modifier.size(width = 150.dp, height = 84.dp))
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

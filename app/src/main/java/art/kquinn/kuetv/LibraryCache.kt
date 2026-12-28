@@ -166,53 +166,50 @@ object LibraryCache {
             val at = p.number()
             val ahead = p.number().toInt()
             val liveCategories = p.categories()
-            val channels =
-                p.list {
-                    Channel(
-                        id = p.words(1),
-                        name = p.words(2),
-                        logo = p.words(3),
-                        categoryId = p.words(4),
-                        url = p.words(5),
-                        catchupDays = p.number().toInt(),
-                        drm = p.text(6),
-                        country = p.text(7),
-                    )
-                }
+            val channels = p.list {
+                Channel(
+                    id = p.words(1),
+                    name = p.words(2),
+                    logo = p.words(3),
+                    categoryId = p.words(4),
+                    url = p.words(5),
+                    catchupDays = p.number().toInt(),
+                    drm = p.text(6),
+                    country = p.text(7),
+                )
+            }
             val filmCategories = p.categories()
-            val films =
-                p.list {
-                    Film(
-                        id = p.words(1),
-                        name = p.words(2),
-                        poster = p.words(3),
-                        categoryId = p.words(4),
-                        url = p.words(5),
-                        added = p.number(),
-                        rating = Float.fromBits(p.number().toInt()),
-                        year = p.number().toInt(),
-                    )
-                }
+            val films = p.list {
+                Film(
+                    id = p.words(1),
+                    name = p.words(2),
+                    poster = p.words(3),
+                    categoryId = p.words(4),
+                    url = p.words(5),
+                    added = p.number(),
+                    rating = Float.fromBits(p.number().toInt()),
+                    year = p.number().toInt(),
+                )
+            }
             val showCategories = p.categories()
-            val shows =
-                p.list {
-                    val id = p.words(1)
-                    val name = p.words(2)
-                    val poster = p.words(3)
-                    val categoryId = p.words(4)
-                    val added = p.number()
-                    val about =
-                        About(
-                            plot = p.words(8),
-                            genre = p.words(9),
-                            year = p.words(10),
-                            rating = p.words(11),
-                            minutes = p.number().toInt(),
-                            trailer = p.text(12),
-                            backdrop = p.words(13),
-                        )
-                    Show(id, name, poster, categoryId, about, added)
-                }
+            val shows = p.list {
+                val id = p.words(1)
+                val name = p.words(2)
+                val poster = p.words(3)
+                val categoryId = p.words(4)
+                val added = p.number()
+                val about =
+                    About(
+                        plot = p.words(8),
+                        genre = p.words(9),
+                        year = p.words(10),
+                        rating = p.words(11),
+                        minutes = p.number().toInt(),
+                        trailer = p.text(12),
+                        backdrop = p.words(13),
+                    )
+                Show(id, name, poster, categoryId, about, added)
+            }
             // The whole of it was there.
             if (p.number() != MARK || (channels.isEmpty() && films.isEmpty())) return null
             Read(
@@ -274,8 +271,8 @@ object LibraryCache {
 }
 
 /**
- * Writes texts and numbers small and quick to read back. Each kind of text has a slot, and only where one stops
- * being like the last in its slot is written: thousands of addresses in a row differ only in their number.
+ * Writes texts and numbers small and quick to read back. Each kind of text has a slot, and only where one stops being
+ * like the last in its slot is written: thousands of addresses in a row differ only in their number.
  */
 internal class Packer(private val out: OutputStream) {
     private val buffer = ByteArray(64 * 1024)
@@ -366,7 +363,10 @@ internal class Unpacker(private val from: InputStream) {
         val more = number().toInt()
         if (alike > long[slot] || more !in 0..LONGEST) throw IOException("not a text")
         // The same again: the same text, not another copy of it.
-        if (more == 0 && alike == long[slot]) said[slot]?.let { return it }
+        if (more == 0 && alike == long[slot])
+            said[slot]?.let {
+                return it
+            }
         val size = alike + more
         if (size > texts[slot].size) texts[slot] = texts[slot].copyOf(maxOf(size, texts[slot].size * 2))
         val into = texts[slot]

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.27
 package art.kquinn.kuetv
 
 import org.junit.Assert.assertEquals
@@ -223,6 +223,14 @@ class RecordingAndOrderTest {
             """[{"show":{"name":"A Place in the Sun","network":{"country":{"code":"US"}},"image":{"original":"us.jpg"}}},{"show":{"name":"A Place in the Sun: Winter Sun","network":{"country":{"code":"GB"}},"image":{"original":"winter.jpg"}}},{"show":{"name":"A Place in the Sun","network":{"country":{"code":"GB"}},"image":{"medium":"m.jpg","original":"gb.jpg"}}}]"""
         assertEquals("gb.jpg", CatchUpApps.mazePicture(text, "A Place In The Sun"))
         assertEquals(null, CatchUpApps.mazePicture(text, "Judge Judy"))
+    }
+
+    @Test
+    fun whatIsOnIsLookedUpByItsOwnName() {
+        assertEquals("The Banshees of Inisherin", CatchUpApps.bareTitle("FILM: The Banshees of Inisherin (2022)"))
+        assertEquals("EastEnders", CatchUpApps.bareTitle("New: EastEnders"))
+        assertEquals("Newsnight", CatchUpApps.bareTitle(" Newsnight "))
+        assertEquals("Live at the Apollo", CatchUpApps.bareTitle("Live at the Apollo"))
     }
 
     /** Made subtitles come back after a rest, three times, and from new on another channel. */

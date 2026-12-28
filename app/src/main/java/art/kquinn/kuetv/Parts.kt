@@ -507,7 +507,10 @@ internal fun ChoiceRow(label: String, options: List<String>, chosen: Int, onPick
                 .height(IntrinsicSize.Min)
                 .focusProperties {
                     onEnter = {
-                        if (requestedFocusDirection != FocusDirection.Left && requestedFocusDirection != FocusDirection.Right)
+                        if (
+                            requestedFocusDirection != FocusDirection.Left &&
+                                requestedFocusDirection != FocusDirection.Right
+                        )
                             chosenSpot.take()
                     }
                 }

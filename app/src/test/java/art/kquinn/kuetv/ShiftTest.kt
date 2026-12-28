@@ -116,13 +116,12 @@ class ShiftTest {
             object : InputStream() {
                 override fun read(): Int {
                     joined.countDown()
-                    while (true)
-                        try {
-                            hungUp.await()
-                            break
-                        } catch (e: InterruptedException) {
-                            continue
-                        }
+                    while (true) try {
+                        hungUp.await()
+                        break
+                    } catch (e: InterruptedException) {
+                        continue
+                    }
                     throw IOException("hung up")
                 }
 

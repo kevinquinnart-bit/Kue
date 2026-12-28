@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.27.5
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -269,9 +269,7 @@ internal fun HomeScreen(
                 val side = 6.dp
                 // The names are all one size: the usual one, or as small as the longest needs to show whole.
                 val usual =
-                    LocalTextStyle.current.merge(
-                        TextStyle(fontSize = Sizes.here(16.sp), fontWeight = FontWeight.Bold)
-                    )
+                    LocalTextStyle.current.merge(TextStyle(fontSize = Sizes.here(16.sp), fontWeight = FontWeight.Bold))
                 val measurer = rememberTextMeasurer(cacheSize = 16)
                 val longest = tiles.maxOfOrNull {
                     measurer.measure(UiLang.tr(it.label), usual, softWrap = false, maxLines = 1).size.width
@@ -393,7 +391,7 @@ internal fun HomeScreen(
             listOf(
                 {
                     Column(verticalArrangement = blockSpacing) {
-                        Heading("Favourite channels")
+                        Heading(if (channels.isEmpty()) "Favourite channels" else "Favourite channels · On now")
                         if (channels.isEmpty()) {
                             Note(
                                 if (phone) "Hold a channel in Live TV to star it."
@@ -447,21 +445,7 @@ internal fun HomeScreen(
                                                     .coerceIn(0f, 1f)
                                             },
                                     ) {
-                                        if (channel.logo.isNotBlank())
-                                            AsyncImage(
-                                                model = channel.logo,
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Fit,
-                                                modifier = Modifier.fillMaxSize().padding(14.dp),
-                                            )
-                                        else
-                                            Text(
-                                                channel.name,
-                                                color = Soft,
-                                                fontSize = 16.sp,
-                                                maxLines = 2,
-                                                modifier = Modifier.padding(8.dp),
-                                            )
+                                        OnNowPicture(channel, onNow)
                                     }
                                 }
                             }
@@ -530,21 +514,7 @@ internal fun HomeScreen(
                                                     .coerceIn(0f, 1f)
                                             },
                                     ) {
-                                        if (channel.logo.isNotBlank())
-                                            AsyncImage(
-                                                model = channel.logo,
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Fit,
-                                                modifier = Modifier.fillMaxSize().padding(14.dp),
-                                            )
-                                        else
-                                            Text(
-                                                channel.name,
-                                                color = Soft,
-                                                fontSize = 16.sp,
-                                                maxLines = 2,
-                                                modifier = Modifier.padding(8.dp),
-                                            )
+                                        OnNowPicture(channel, onNow)
                                     }
                                 }
                             }
@@ -1010,8 +980,8 @@ private fun WholeRows(
                 Box(
                     Modifier.focusRequester(spots[i])
                         .onFocusChanged { if (it.hasFocus) focusedRow = i }
-                        // (Not while an app is being moved: then the arrows move the app, not the remote.) From the last
-                        // row there is no further down; from the first, up is to the tiles, as usual.
+                        // (Not while an app is being moved: then the arrows move the app, not the remote.) From the
+                        // last row there is no further down; from the first, up is to the tiles, as usual.
                         .onArrow(Key.DirectionDown) {
                             if (!HomeMove.active) {
                                 go(i + 1, FocusDirection.Down)
@@ -1219,9 +1189,7 @@ private fun TrendingBanner(slides: List<Trending.Slide>, clock: String, modifier
                             maxLines = 1,
                             softWrap = false,
                             style =
-                                LocalTextStyle.current.merge(
-                                    TextStyle(shadow = Shadow(Color.Black, blurRadius = 6f))
-                                ),
+                                LocalTextStyle.current.merge(TextStyle(shadow = Shadow(Color.Black, blurRadius = 6f))),
                         )
                     }
                     Spacer(Modifier.height(6.dp))
@@ -1446,6 +1414,67 @@ private fun HomeCard(
                 modifier = Modifier.fillMaxWidth(),
             )
     }
+}
+
+/** How long until a picture is asked for again when nobody answered. */
+private const val PICTURE_AGAIN_MS = 20_000L
+
+/**
+ * What a channel is showing now, in a Home card: the programme's picture with the channel's logo in the corner. The
+ * logo fills the card until there is one, and for programmes with none, such as the news.
+ */
+@Composable
+private fun BoxScope.OnNowPicture(channel: ChannelGroup, onNow: Programme?) {
+    val title = onNow?.title.orEmpty()
+    val minutes = if (onNow == null) 0 else (onNow.stopMs - onNow.startMs) / 60_000
+    val picture by
+        produceState(CatchUpApps.onNowPicture(title), title) {
+            value = CatchUpApps.onNowPicture(title)
+            // Asked again while nobody answers: a TV just switched on is often ahead of its internet.
+            while (title.isNotBlank() && value.isEmpty()) {
+                val found =
+                    withContext(Dispatchers.IO) {
+                        runCatching { CatchUpApps.onNowPicture(channel.name, title, minutes) }.getOrNull()
+                    }
+                if (found != null) {
+                    value = found
+                    break
+                }
+                delay(PICTURE_AGAIN_MS)
+            }
+        }
+    var there by remember(picture) { mutableStateOf(false) }
+    if (!there) {
+        if (channel.logo.isNotBlank())
+            AsyncImage(
+                model = channel.logo,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(14.dp),
+            )
+        else Text(channel.name, color = Soft, fontSize = 16.sp, maxLines = 2, modifier = Modifier.padding(8.dp))
+    }
+    if (picture.isNotEmpty())
+        AsyncImage(
+            model = picture,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+            onSuccess = { there = true },
+        )
+    if (there && channel.logo.isNotBlank())
+        AsyncImage(
+            model = channel.logo,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier =
+                Modifier.align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .padding(4.dp)
+                    .size(width = 40.dp, height = 24.dp),
+        )
 }
 
 /**

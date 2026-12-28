@@ -324,14 +324,14 @@ private class Tap(private val upstream: DataSource, private val recorder: Record
 private fun askScreens(where: String) {
     val account = SharedMini.account ?: return
     Thread {
-            val sub = runCatching { Provider.subscription(account) }.getOrNull()
-            Report.note(
-                where,
-                "provider says: " +
-                    (sub?.let { "screens allowed " + (it.screens ?: "?") + ", in use now " + (it.inUse ?: "?") }
-                        ?: "couldn't ask"),
-            )
-        }
+        val sub = runCatching { Provider.subscription(account) }.getOrNull()
+        Report.note(
+            where,
+            "provider says: " +
+                (sub?.let { "screens allowed " + (it.screens ?: "?") + ", in use now " + (it.inUse ?: "?") }
+                    ?: "couldn't ask"),
+        )
+    }
         .start()
 }
 
@@ -1762,8 +1762,7 @@ fun PlayerScreen(
             )
     }
     LaunchedEffect(guideOf) {
-        val ask =
-            (if (elsewhere != null) elsewhere.guide else items.getOrNull(index)?.guide) ?: return@LaunchedEffect
+        val ask = (if (elsewhere != null) elsewhere.guide else items.getOrNull(index)?.guide) ?: return@LaunchedEffect
         if (!live || guideOf in guides) return@LaunchedEffect
         delay(700)
         val listing =
@@ -2689,8 +2688,10 @@ fun PlayerScreen(
                         Key.DirectionRight ->
                             if (buttonsUp) {
                                 pickAt(
-                                    (pickNow() + if (e.key == Key.DirectionLeft) -1 else 1)
-                                        .coerceIn(0, buttons.size - 1)
+                                    (pickNow() + if (e.key == Key.DirectionLeft) -1 else 1).coerceIn(
+                                        0,
+                                        buttons.size - 1,
+                                    )
                                 )
                                 showName += 1
                                 true
@@ -2861,19 +2862,22 @@ fun PlayerScreen(
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             // Whose version is playing, for a channel that comes in more than one country's.
-                            versionNow?.place?.ifEmpty { null }?.let { place ->
-                                Text(
-                                    place,
-                                    color = Color.Black,
-                                    fontSize = if (phone) 15.sp else 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    modifier =
-                                        Modifier.padding(start = 12.dp)
-                                            .background(Color(0xFFFFD23F), RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 8.dp, vertical = 1.dp),
-                                )
-                            }
+                            versionNow
+                                ?.place
+                                ?.ifEmpty { null }
+                                ?.let { place ->
+                                    Text(
+                                        place,
+                                        color = Color.Black,
+                                        fontSize = if (phone) 15.sp else 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        modifier =
+                                            Modifier.padding(start = 12.dp)
+                                                .background(Color(0xFFFFD23F), RoundedCornerShape(6.dp))
+                                                .padding(horizontal = 8.dp, vertical = 1.dp),
+                                    )
+                                }
                         }
                         // Catch-up: the time it was on air at this point in the programme.
                         items.getOrNull(index)?.airedFromMs?.let { aired ->
@@ -3156,8 +3160,7 @@ fun PlayerScreen(
                         if (liveControl != null) {
                             Spacer(Modifier.width(16.dp))
                             val atLive = !(isBehind || paused)
-                            val liveOn =
-                                !phone && controls && pickNow() == buttons.indexOf(liveControl)
+                            val liveOn = !phone && controls && pickNow() == buttons.indexOf(liveControl)
                             Text(
                                 liveControl.label,
                                 color = if (liveOn) Color.Black else Color.White,
