@@ -1,4 +1,4 @@
-// v2026.12.27.2
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.os.SystemClock
@@ -887,6 +887,7 @@ internal fun Field(
         )
     }
     if (LocalPhone.current) {
+        KueUpdate.Typing(value)
         box(Modifier) {}
         return
     }

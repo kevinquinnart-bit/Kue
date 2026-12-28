@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Granted from a computer only, for the Home button: lets KueTV switch its Home watcher back on after an update. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- Copying recordings to Google Drive carries on after the screens are closed. -->
@@ -195,6 +196,11 @@
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <!-- Android's installer answering about an update KueTV handed it. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- A download that KueTV was left in the middle of on a phone, seen through. -->
+        <service
+            android:name=".UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".TimedReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

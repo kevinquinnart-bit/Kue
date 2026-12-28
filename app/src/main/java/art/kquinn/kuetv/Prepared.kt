@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.28.2
 package art.kquinn.kuetv
 
 import android.app.AlarmManager
@@ -317,7 +317,11 @@ object Prepared {
                 prefs(context).edit().putString("asks", Build.FINGERPRINT).apply()
                 failed(context, "this TV asks about it, so it is left to Install")
             }
-            else -> failed(context, "status $status: $message")
+            else -> {
+                // Called off as the TV came on: its turn is still to come.
+                if (tvIsOn(context)) prefs(context).edit().remove("tried").apply()
+                failed(context, "status $status: $message")
+            }
         }
     }
 

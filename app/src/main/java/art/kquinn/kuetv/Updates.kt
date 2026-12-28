@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.28.2
 package art.kquinn.kuetv
 
 import android.app.NotificationChannel
@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.getValue
@@ -240,6 +241,7 @@ object Updates {
         }
         if (fetching) return
         fetching = true
+        KueUpdate.seeThrough(context, UpdateJob::class.java)
         // An offer of an older download is taken down while the newer one comes.
         if (offer != null && offer!!.code < latest.code) offer = null
         try {
@@ -254,6 +256,8 @@ object Updates {
         } finally {
             fetching = false
         }
+        // KueTV left on a phone while it was downloading: it goes on a while after that too.
+        KueUpdate.fetched(context, UpdateReceiver::class.java)
         offer = latest
     }
 
@@ -411,39 +415,21 @@ object Updates {
     }
         .getOrDefault(false)
 
-    /**
-     * Whether updates can now go on without asking (a phone on Android 12 or newer, once KueTV has put one update on
-     * itself). The same test as every other Kue app. A TV waits until it is off ([Prepared]).
-     */
-    fun quiet(context: Context): Boolean {
-        if (isTv(context) || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !mayInstall(context)) return false
-        val installer = runCatching {
-            context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
-        }
-            .getOrNull()
-        return installer == context.packageName
-    }
+    /** What KueTV is in the middle of on a phone, which closing it would cut off; null when nothing. */
+    fun busy(context: Context): String? = if (Pip.inPip) "it is playing in the corner" else Prepared.busy(context)
 
     /**
-     * KueTV left on a phone: a waiting update goes on now, out of sight, as in every Kue app. Not while something plays
-     * in the corner picture, or KueTV is recording, say. On a TV it goes on while the TV is off ([Prepared]).
+     * KueTV left on a phone: a waiting update goes on in a while, and a download going on is seen through. On a TV an
+     * update goes on while the TV is off ([Prepared]).
      */
-    fun installIfReady(context: Context) {
-        if (inInstaller <= 0 || Pip.inPip || !quiet(context) || Prepared.busy(context) != null) return
-        val app = context.applicationContext
-        Thread(
-                {
-                    val went = runCatching { KueUpdate.putOn(app, UpdateReceiver::class.java) }.getOrDefault(false)
-                    if (went) inInstaller = 0
-                    Report.note(
-                        "Updates",
-                        if (went) "KueTV left: update put on by itself"
-                        else "KueTV left: the update couldn't go on by itself",
-                    )
-                },
-                "kuetv-update",
-            )
-            .start()
+    fun left(context: Context) {
+        if (!isTv(context)) KueUpdate.left(context, UpdateReceiver::class.java, UpdateJob::class.java, fetching)
+    }
+
+    /** For [UpdateJob]: the download KueTV was left in the middle of, to its end; begun again if it was cut off. */
+    fun seeThrough(context: Context) {
+        while (fetching) SystemClock.sleep(500)
+        if (KueUpdate.waiting(context) <= BuildConfig.VERSION_CODE) checkAndFetch(context)
     }
 
     /** Takes down the offer on screen (a newer version is being fetched in its place). */
@@ -582,6 +568,7 @@ class UpdateReceiver : BroadcastReceiver() {
             Prepared.due(context) { until.finish() }
             return
         }
+        if (KueUpdate.heard(this, context, intent, { Updates.busy(context) }) { Report.note("Updates", it) }) return
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
         if (intent.getBooleanExtra(Prepared.QUIETLY, false)) {
@@ -603,6 +590,11 @@ class UpdateReceiver : BroadcastReceiver() {
             else -> Report.note("Updates", "the installer refused, status $status: $message")
         }
     }
+}
+
+/** Sees through a download that KueTV was left in the middle of, on a phone. */
+class UpdateJob : KueUpdateJob() {
+    override fun fetch() = Updates.seeThrough(applicationContext)
 }
 
 /**
@@ -707,6 +699,8 @@ object Reopen {
                 // After Install pressed it goes after 20 minutes; after an update that went on by itself it stays until
                 // seen.
                 .setTimeoutAfter(if (byHand) WITHIN_MS else 0L)
+                // After one that went on by itself with the screen off it makes no sound.
+                .setSilent(!byHand && !context.getSystemService(PowerManager::class.java).isInteractive)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
         runCatching { manager.notify(4242, n) }

@@ -1,4 +1,4 @@
-// v2026.12.28.2
+// v2026.12.28.3
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -192,6 +192,8 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Still what the activity-result tools call")
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
         launching = true
+        // Whoever is using it is expected back, so an update waits longer.
+        KueUpdate.opens(intent)
         @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
     }
 
@@ -212,6 +214,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        KueUpdate.opened()
         Screen.opened = true
         Screen.visible = true
         // Any other app's sound (the aerial, a channel's app) stops now KueTV is back.
@@ -223,8 +226,8 @@ class MainActivity : ComponentActivity() {
         if (!OneScreen.isInUse(this)) return
         Screen.visible = false
         SoundFocus.drop(this)
-        // A waiting update goes on now, on a phone where Android allows it without asking (as every Kue app).
-        if (!isChangingConfigurations) Updates.installIfReady(applicationContext)
+        // A waiting update goes on in a while, on a phone where Android allows it without asking (as every Kue app).
+        if (!isChangingConfigurations) Updates.left(applicationContext)
     }
 
     // Leaving KueTV (Home) while something plays: it carries on in a small picture in the corner, where the device

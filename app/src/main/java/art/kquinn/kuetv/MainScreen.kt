@@ -1,4 +1,4 @@
-// v2026.12.28.2
+// v2026.12.28.3
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -1728,6 +1728,7 @@ internal fun MainScreen(
                                             when (it.label) {
                                                 SettingsIndex.IRISH -> library.hasIrish
                                                 Prepared.LABEL -> Prepared.suits(context)
+                                                UpdateSwitch.ON_A_PHONE -> UpdateSwitch.suitsPhone(context)
                                                 else -> true
                                             }
                                         }
@@ -3512,15 +3513,7 @@ internal fun MainScreen(
                                                     look = Look.OTHER,
                                                     value = BuildConfig.VERSION_NAME,
                                                 )
-                                                if (Prepared.suits(context)) {
-                                                    val quietly = remember(Choices.changes) { Prepared.on(context) }
-                                                    FocusRow(
-                                                        Prepared.LABEL,
-                                                        { Prepared.on(context, !quietly) },
-                                                        look = Look.OTHER,
-                                                        switch = quietly,
-                                                    )
-                                                }
+                                                UpdateSwitch.Row()
                                             }
                                         }
                                     }

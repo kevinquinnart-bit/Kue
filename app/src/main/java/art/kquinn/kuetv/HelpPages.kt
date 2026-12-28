@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.ClipData
@@ -211,6 +211,7 @@ internal fun UpdateOfferCard(
     modifier: Modifier,
 ) {
     val phone = LocalPhone.current
+    val context = LocalContext.current
     val u = rememberUpdateGo(latest)
     SideEffect { tap[0] = u.go }
     Row(
@@ -224,7 +225,11 @@ internal fun UpdateOfferCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            u.said ?: ("KueTV " + latest.name + " is ready."),
+            u.said
+                ?: ("KueTV " +
+                    latest.name +
+                    " is ready." +
+                    if (phone && KueUpdate.quiet(context)) " Update now, or it goes on soon after you leave." else ""),
             color = Ink,
             fontSize = if (phone) 15.sp else 18.sp,
             maxLines = 3,
@@ -253,6 +258,30 @@ internal fun UpdateOfferCard(
             ) {
                 KueSettings.Icon(KueSettings.Icons.CROSS, 18.dp, Soft, 2.2f)
             }
+        }
+    }
+}
+
+/** The switch for updates going on by themselves: on a phone once KueTV is left, on a TV while it is off. */
+object UpdateSwitch {
+    const val ON_A_PHONE = "Update by itself"
+
+    fun suitsPhone(context: Context): Boolean = !isTv(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    @Composable
+    fun Row() {
+        val context = LocalContext.current
+        val changes = Choices.changes
+        if (Prepared.suits(context)) {
+            val on = remember(changes) { Prepared.on(context) }
+            FocusRow(Prepared.LABEL, { Prepared.on(context, !on) }, look = Look.OTHER, switch = on)
+        } else if (suitsPhone(context)) {
+            val on = remember(changes) { KueUpdate.byItself(context) }
+            val turn = {
+                KueUpdate.byItself(context, !on)
+                Choices.touch()
+            }
+            FocusRow(ON_A_PHONE, turn, look = Look.OTHER, below = "A few minutes after you leave KueTV", switch = on)
         }
     }
 }
