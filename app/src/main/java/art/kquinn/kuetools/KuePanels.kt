@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuetools
 
 import android.content.Context
@@ -6,10 +6,13 @@ import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * What KueTools shows on KuePhone's home screen (see [KuePanelProvider]): "Tools", the torch switched on and off from
@@ -55,6 +58,29 @@ object KuePanels {
             }
     }
         .getOrNull()
+
+    /**
+     * Whether the phone's torch is lit, from here or anywhere else. One lit from here goes out when KueTools closes.
+     * Asks Android, which answers in a moment: not for the main thread.
+     */
+    fun torchIsLit(context: Context): Boolean {
+        val thread = HandlerThread("torch").apply { start() }
+        val lit = AtomicBoolean()
+        val heard =
+            object : CameraManager.TorchCallback() {
+                override fun onTorchModeChanged(camera: String, on: Boolean) {
+                    if (on) lit.set(true)
+                }
+            }
+        runCatching {
+            val cameras = context.getSystemService(CameraManager::class.java)
+            cameras.registerTorchCallback(heard, Handler(thread.looper))
+            SystemClock.sleep(300)
+            cameras.unregisterTorchCallback(heard)
+        }
+        thread.quitSafely()
+        return lit.get()
+    }
 
     /** Whether the torch is on, kept up to date by Android once asked. */
     @Volatile private var torchOn = false
