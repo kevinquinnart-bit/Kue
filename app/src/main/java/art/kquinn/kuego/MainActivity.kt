@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.28
 package art.kquinn.kuego
 
 import android.content.Intent
@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Updates.opened()
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
         // No signal later: London's map (on Wi-Fi) and the rail line maps kept on the phone, when the switch is on.
         if (Go.offline) {
@@ -44,10 +45,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Leaving KueGo: a downloaded update goes on now. */
+    /** A page outside KueGo opened from here: whoever is using it is expected back, so an update waits longer. */
+    @Deprecated("Still what opens every page")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        KueUpdate.opens(intent)
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
+    }
+
+    /** Leaving KueGo: a downloaded update goes on in a while. */
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
-        Updates.installIfReady(applicationContext)
+        Updates.left(applicationContext)
     }
 }

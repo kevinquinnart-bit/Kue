@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuego
 
 // The journey planner: from, to, and how (public transport, walk, drive, cycle or cab). Public
@@ -656,6 +656,7 @@ object PlanPage {
             Spacer(Modifier.width(4.dp))
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) Words("price", 13, K.Soft)
+                KueUpdate.Typing(value)
                 BasicTextField(
                     value = value,
                     onValueChange = { v -> onChange(v.filter { it.isDigit() || it == '.' }.take(7)) },

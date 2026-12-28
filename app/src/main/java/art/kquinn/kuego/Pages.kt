@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuego
 
 // The front page, Near me, Line status, the Map and Coaches.
@@ -210,6 +210,7 @@ internal fun Field(
         }
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) Words(hint, 15, K.Soft)
+            KueUpdate.Typing(value)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,

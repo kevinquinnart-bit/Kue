@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuego
 
 import android.Manifest
@@ -12,6 +12,7 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.getValue
@@ -188,11 +189,10 @@ object Updates {
 
     // Updating by itself
     //
-    // Android lets an app put its own updates on without asking only when the app itself put the
-    // version that's running on (it is then the app's "installer"), on Android 12 and later. The very
-    // first time, KueGo was put on by the browser, so that one update asks once. From then on each
-    // new version is downloaded quietly and goes on the next time KueGo is left (Home or another
-    // app), never while a file is being moved.
+    // Android lets an app put its own updates on without asking only when the app itself put the version that's running
+    // on (it is then the app's "installer"), on Android 12 and later. The very first time, KueGo was put on by the
+    // browser, so that one update asks once. From then on each new version is downloaded quietly and goes on a while
+    // after KueGo is left ([left]), unless it is in the middle of something ([busy]).
 
     /** A newer version downloaded and checked, kept in case writing it into the installer ahead didn't work. */
     var ready by mutableStateOf<File?>(null)
@@ -233,16 +233,6 @@ object Updates {
             .putBoolean("asked", true)
             .apply()
 
-    /** Whether updates can now go on without asking. */
-    fun quiet(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !mayInstall(context)) return false
-        val installer = runCatching {
-            context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
-        }
-            .getOrNull()
-        return installer == context.packageName
-    }
-
     /**
      * Downloads build [latest] and writes it straight into Android's installer, out of sight, so putting it on later
      * takes no time. The downloaded copy is kept only if that writing didn't work. Call off the main thread.
@@ -276,6 +266,7 @@ object Updates {
         if (latest.code == putOff) return
         if (!fetching) {
             fetching = true
+            KueUpdate.seeThrough(context, UpdateJob::class.java)
             doing = "Getting KueGo " + latest.name
             try {
                 fetch(context, latest)
@@ -284,8 +275,25 @@ object Updates {
                 doing = ""
             }
         }
-        // The prompt shows every time a newer version is ready. Left alone, the update goes on when KueGo is left.
+        // KueGo left while it was downloading: it goes on a while after that too.
+        KueUpdate.fetched(context, UpdateReceiver::class.java)
+        // The prompt shows every time a newer version is ready. Left alone, the update goes on after KueGo is left.
         offer = latest
+    }
+
+    /**
+     * KueGo is in front. Called on the screen's own thread before anything else here, as what the page being drawn
+     * watches is made then: it can't read what another thread is still making.
+     */
+    fun opened() = KueUpdate.opened()
+
+    /** KueGo has been left: what is waiting goes on in a while, and a download going on is seen through. */
+    fun left(context: Context) = KueUpdate.left(context, UpdateReceiver::class.java, UpdateJob::class.java, fetching)
+
+    /** For [UpdateJob]: the download KueGo was left in the middle of, to its end; begun again if it was cut off. */
+    fun seeThrough(context: Context) {
+        while (fetching) SystemClock.sleep(500)
+        if (KueUpdate.waiting(context) <= BuildConfig.VERSION_CODE) checkAndFetch(context)
     }
 
     /**
@@ -341,14 +349,11 @@ object Updates {
             runCatching { install(context, file) }.isSuccess
     }
 
-    /** KueGo has been left: a waiting update goes on now, away from the screen. */
-    fun installIfReady(context: Context) {
-        if (BuildConfig.STORE) return
-        if (inInstaller <= 0 && ready == null) return
-        if (!quiet(context)) return
-        val app = context.applicationContext
-        Thread({ putOn(app) }, "update").start()
-    }
+    /**
+     * What KueGo is in the middle of, which closing it would cut off: nothing, as the map it saves carries on from
+     * where it was.
+     */
+    fun busy(): String? = null
 
     /**
      * Puts the downloaded app on through Android's own installer. It goes on without a question when Android allows
@@ -381,6 +386,8 @@ object Updates {
 /** Hears back from Android's installer: shows its question when it has one, and tidies up afterwards. */
 class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        Report.init(context)
+        if (KueUpdate.heard(this, context, intent, Updates::busy) { Report.note("update $it") }) return
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             @Suppress("DEPRECATION") val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
@@ -400,6 +407,14 @@ class UpdateReceiver : BroadcastReceiver() {
                 }
             Report.note("update didn't go on: " + plain + " (" + said + ")")
         }
+    }
+}
+
+/** Sees through a download that KueGo was left in the middle of. */
+class UpdateJob : KueUpdateJob() {
+    override fun fetch() {
+        Report.init(this)
+        Updates.seeThrough(applicationContext)
     }
 }
 
@@ -496,6 +511,8 @@ object Reopen {
                 // After Update pressed it goes after 10 minutes; after an update that went on by itself it stays until
                 // seen.
                 .setTimeoutAfter(if (byHand) WITHIN_MS else 0L)
+                // After one that went on by itself with the screen off it makes no sound.
+                .setSilent(!byHand && !context.getSystemService(PowerManager::class.java).isInteractive)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
         runCatching { manager.notify(4242, notice) }
@@ -515,7 +532,7 @@ class UpdatedReceiver : BroadcastReceiver() {
  * Android's plain letter in a circle.
  */
 fun NotificationCompat.Builder.kueLook(context: Context): NotificationCompat.Builder =
-    setLargeIcon(ContextCompat.getDrawable(context, R.drawable.kue_app_tools)?.toBitmap(192, 192))
+    setLargeIcon(ContextCompat.getDrawable(context, R.drawable.kue_app_go)?.toBitmap(192, 192))
         .setColor(0xFFFFD23F.toInt())
         // A tap on any KueGo notice opens KueGo. A notice that goes somewhere of its own sets that after this.
         .setContentIntent(

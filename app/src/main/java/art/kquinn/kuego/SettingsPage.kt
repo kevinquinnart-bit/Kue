@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuego
 
 import android.Manifest
@@ -56,6 +56,7 @@ object SettingsPage {
             KueSettings.Place("kue", "Your Kue apps", null, "KueVault"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Version"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Check for updates"),
+            KueSettings.Place("help", "Help and about", "Version and updates", "Update by itself"),
             KueSettings.Place("help", "Help and about", "Where the maps and times come from", "TfL, OpenStreetMap"),
             KueSettings.Place("help", "Help and about", "Problem report", "Copy problem report"),
         )
@@ -342,10 +343,7 @@ object SettingsPage {
                                 }
                             }
                         if (!BuildConfig.STORE) {
-                            KueSettings.Note(
-                                "New versions are found each time KueGo opens, downloaded out of sight and put on when you leave it. A notice says when it's on.",
-                                look,
-                            )
+                            UpdateSwitch(look)
                             if (!Updates.mayReopen(context))
                                 Button("Open again by itself after updating") { Updates.openReopenPermission(context) }
                         }
