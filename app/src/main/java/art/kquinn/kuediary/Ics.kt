@@ -138,37 +138,35 @@ object Ics {
             .replace("\n", "\\n")
 
     /** A DTSTART or DTEND: its time in ms, and whether it is a whole day. */
-    private fun time(p: Prop, fallback: ZoneId): Pair<Long, Boolean>? =
-        runCatching {
-                val v = p.value.trim()
-                if (p.params["VALUE"].equals("DATE", true) || (v.length == 8 && v.all { it.isDigit() })) {
-                    LocalDate.parse(v.take(8), DateTimeFormatter.BASIC_ISO_DATE).toEpochDay() * 86_400_000L to true
-                } else {
-                    val local =
-                        LocalDateTime.parse(
-                            v.removeSuffix("Z").take(15),
-                            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss"),
-                        )
-                    val z = if (v.endsWith("Z")) ZoneOffset.UTC else zone(p.params["TZID"], fallback)
-                    local.atZone(z).toInstant().toEpochMilli() to false
-                }
-            }
-            .getOrNull()
+    private fun time(p: Prop, fallback: ZoneId): Pair<Long, Boolean>? = runCatching {
+        val v = p.value.trim()
+        if (p.params["VALUE"].equals("DATE", true) || (v.length == 8 && v.all { it.isDigit() })) {
+            LocalDate.parse(v.take(8), DateTimeFormatter.BASIC_ISO_DATE).toEpochDay() * 86_400_000L to true
+        } else {
+            val local =
+                LocalDateTime.parse(
+                    v.removeSuffix("Z").take(15),
+                    DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss"),
+                )
+            val z = if (v.endsWith("Z")) ZoneOffset.UTC else zone(p.params["TZID"], fallback)
+            local.atZone(z).toInstant().toEpochMilli() to false
+        }
+    }
+        .getOrNull()
 
     /** An iCalendar duration ("PT1H30M", "P1D", "-PT15M") in ms. */
-    fun duration(s: String): Long? =
-        runCatching {
-                val neg = s.startsWith("-")
-                // Android's own calendar writes "P3600S", with no T before the hours, minutes or seconds.
-                val body =
-                    s.trimStart('-', '+').let { b ->
-                        Regex("^P(\\d+[HMS])$").find(b)?.let { "PT" + it.groupValues[1] } ?: b
-                    }
-                val weeks = Regex("^P(\\d+)W$").find(body)?.groupValues?.get(1)?.toLong()
-                val ms = if (weeks != null) weeks * 7 * 86_400_000L else Duration.parse(body).toMillis()
-                if (neg) -ms else ms
+    fun duration(s: String): Long? = runCatching {
+        val neg = s.startsWith("-")
+        // Android's own calendar writes "P3600S", with no T before the hours, minutes or seconds.
+        val body =
+            s.trimStart('-', '+').let { b ->
+                Regex("^P(\\d+[HMS])$").find(b)?.let { "PT" + it.groupValues[1] } ?: b
             }
-            .getOrNull()
+        val weeks = Regex("^P(\\d+)W$").find(body)?.groupValues?.get(1)?.toLong()
+        val ms = if (weeks != null) weeks * 7 * 86_400_000L else Duration.parse(body).toMillis()
+        if (neg) -ms else ms
+    }
+        .getOrNull()
 
     /**
      * How a repeat rule ("FREQ=WEEKLY;INTERVAL=2;UNTIL=…") repeats: how often, every how many, until, how many times.

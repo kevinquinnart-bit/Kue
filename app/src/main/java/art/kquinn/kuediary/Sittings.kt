@@ -156,11 +156,10 @@ object Sittings {
     private fun save() {
         waiting = true
         saving?.cancel()
-        saving =
-            scope.launch {
-                delay(600)
-                saveNow()
-            }
+        saving = scope.launch {
+            delay(600)
+            saveNow()
+        }
     }
 
     /** Writes any change still waiting. Safe to call at any time. */
@@ -170,14 +169,14 @@ object Sittings {
         waiting = false
         val snapshot = all
         runCatching {
-                val f = file()
-                val tmp = File(f.parentFile, f.name + ".new")
-                tmp.writeText(toJson(snapshot.values))
-                if (!tmp.renameTo(f)) {
-                    f.delete()
-                    check(tmp.renameTo(f)) { "couldn't be put in place" }
-                }
+            val f = file()
+            val tmp = File(f.parentFile, f.name + ".new")
+            tmp.writeText(toJson(snapshot.values))
+            if (!tmp.renameTo(f)) {
+                f.delete()
+                check(tmp.renameTo(f)) { "couldn't be put in place" }
             }
+        }
             .onFailure {
                 waiting = true
                 Report.note("sittings save: " + it.message)
@@ -235,13 +234,12 @@ object Sittings {
             ?: -1
 
     /** The finished page: what is printed, and what was said under it. */
-    fun answers(s: Sitting): List<Pair<String, String>> =
-        PRINTED.mapNotNull { (name, printed) ->
-            val said = s.said(name).trim()
-            val picked = if (name == "feel") (s.picked("feelings") + s.picked("body")).joinToString(", ") else ""
-            val both = listOf(picked, said).filter { it.isNotEmpty() }.joinToString("\n")
-            if (both.isEmpty()) null else printed to both
-        }
+    fun answers(s: Sitting): List<Pair<String, String>> = PRINTED.mapNotNull { (name, printed) ->
+        val said = s.said(name).trim()
+        val picked = if (name == "feel") (s.picked("feelings") + s.picked("body")).joinToString(", ") else ""
+        val both = listOf(picked, said).filter { it.isNotEmpty() }.joinToString("\n")
+        if (both.isEmpty()) null else printed to both
+    }
 
     fun day(ms: Long): LocalDate = Say.local(ms).toLocalDate()
 

@@ -94,8 +94,8 @@ class MainActivity : FragmentActivity() {
                 shared?.takeIf { "BEGIN:VCALENDAR" in it }
                     ?: withContext(Dispatchers.IO) {
                         runCatching {
-                                contentResolver.openInputStream(uri!!)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                            }
+                            contentResolver.openInputStream(uri!!)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                        }
                             .getOrNull()
                     }
             if (text == null) {

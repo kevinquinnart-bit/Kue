@@ -6,6 +6,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Month
+import java.time.YearMonth
 
 /**
  * An entry said in ordinary words, "dentist on Tuesday at half two, remind me an hour before", taken apart into what is
@@ -212,7 +213,7 @@ data class Spoken(
                 if (day == null)
                     take("on the ($NTH)") { g ->
                         val n = nth(g[1])
-                        var m = java.time.YearMonth.from(today)
+                        var m = YearMonth.from(today)
                         if (n < today.dayOfMonth) m = m.plusMonths(1)
                         while (n > m.lengthOfMonth()) m = m.plusMonths(1)
                         day = m.atDay(n)

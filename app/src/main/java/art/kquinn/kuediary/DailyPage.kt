@@ -218,11 +218,11 @@ object DailyPage {
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClickLabel = "Read more") {
                     runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(History.page(i)))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(History.page(i)))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
                         .onFailure { Diary.told = "There's no browser to open that" }
                 }
                 .padding(vertical = 6.dp)

@@ -101,30 +101,29 @@ object Voice {
         at = name
         give = said
         first = true
-        job =
-            scope.launch {
-                quieten(app)
-                var silent = 0
-                var missed = 0
-                while (isActive) {
-                    val got = hear(app, long)
-                    if (got == null) {
-                        if (++missed >= 3) {
-                            Diary.told = why()
-                            break
-                        }
-                        delay(350)
-                    } else if (got.isBlank()) {
-                        if (!long || ++silent >= 3) break
-                    } else {
-                        silent = 0
-                        missed = 0
-                        hand(got)
-                        if (!long) break
+        job = scope.launch {
+            quieten(app)
+            var silent = 0
+            var missed = 0
+            while (isActive) {
+                val got = hear(app, long)
+                if (got == null) {
+                    if (++missed >= 3) {
+                        Diary.told = why()
+                        break
                     }
+                    delay(350)
+                } else if (got.isBlank()) {
+                    if (!long || ++silent >= 3) break
+                } else {
+                    silent = 0
+                    missed = 0
+                    hand(got)
+                    if (!long) break
                 }
-                finish()
             }
+            finish()
+        }
     }
 
     /** Stops listening; anything half heard still goes on the page. */
@@ -221,12 +220,11 @@ object Voice {
                 close()
                 wrong = 0
                 heard = ""
-                val r =
-                    runCatching {
-                            if (own && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(app)
-                            else SpeechRecognizer.createSpeechRecognizer(app)
-                        }
-                        .getOrNull()
+                val r = runCatching {
+                    if (own && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(app)
+                    else SpeechRecognizer.createSpeechRecognizer(app)
+                }
+                    .getOrNull()
                 if (r == null) {
                     c.resume(null)
                     return@suspendCancellableCoroutine

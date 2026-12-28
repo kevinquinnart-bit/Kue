@@ -100,11 +100,10 @@ object Journal {
     private fun save() {
         waiting = true
         saving?.cancel()
-        saving =
-            scope.launch {
-                delay(600)
-                saveNow()
-            }
+        saving = scope.launch {
+            delay(600)
+            saveNow()
+        }
     }
 
     /** Writes any change still waiting. Safe to call at any time. */
@@ -114,14 +113,14 @@ object Journal {
         waiting = false
         val snapshot = days
         runCatching {
-                val f = file()
-                val tmp = File(f.parentFile, f.name + ".new")
-                tmp.writeText(toJson(snapshot))
-                if (!tmp.renameTo(f)) {
-                    f.delete()
-                    tmp.renameTo(f)
-                }
+            val f = file()
+            val tmp = File(f.parentFile, f.name + ".new")
+            tmp.writeText(toJson(snapshot))
+            if (!tmp.renameTo(f)) {
+                f.delete()
+                tmp.renameTo(f)
             }
+        }
             .onFailure {
                 waiting = true
                 Report.note("journal save: " + it.message)

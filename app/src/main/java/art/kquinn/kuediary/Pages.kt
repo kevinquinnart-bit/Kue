@@ -1067,13 +1067,12 @@ object ImportPage {
         val openFile =
             rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri == null) return@rememberLauncherForActivityResult
-                val text =
-                    runCatching {
-                            context.contentResolver.openInputStream(uri)?.use {
-                                it.readBytes().toString(Charsets.UTF_8)
-                            }
-                        }
-                        .getOrNull()
+                val text = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use {
+                        it.readBytes().toString(Charsets.UTF_8)
+                    }
+                }
+                    .getOrNull()
                 if (text == null) {
                     Diary.told = "That file couldn't be read"
                     return@rememberLauncherForActivityResult

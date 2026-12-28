@@ -63,12 +63,11 @@ object Daily {
         prefs().edit().putInt("sign", sign).apply()
     }
 
-    private fun read(name: String): List<String> =
-        runCatching {
-                app.assets.open("daily/$name.txt").bufferedReader().use { it.readLines() }.filter { it.isNotBlank() }
-            }
-            .onFailure { Report.note("daily $name: " + it.message) }
-            .getOrDefault(emptyList())
+    private fun read(name: String): List<String> = runCatching {
+        app.assets.open("daily/$name.txt").bufferedReader().use { it.readLines() }.filter { it.isNotBlank() }
+    }
+        .onFailure { Report.note("daily $name: " + it.message) }
+        .getOrDefault(emptyList())
 
     private val thoughts by lazy { read("thoughts") }
     private val facts by lazy { read("facts") }

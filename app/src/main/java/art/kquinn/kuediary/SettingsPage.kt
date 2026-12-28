@@ -281,13 +281,12 @@ object SettingsPage {
                         ActivityResultContracts.CreateDocument("text/calendar")
                     ) { uri ->
                         if (uri == null) return@rememberLauncherForActivityResult
-                        val ok =
-                            runCatching {
-                                    context.contentResolver.openOutputStream(uri)?.use {
-                                        it.write(Diary.backupText().toByteArray())
-                                    }
-                                }
-                                .isSuccess
+                        val ok = runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use {
+                                it.write(Diary.backupText().toByteArray())
+                            }
+                        }
+                            .isSuccess
                         Diary.told = if (ok) "Backup saved" else "The backup couldn't be saved there"
                     }
                 val openFrom =
@@ -295,13 +294,12 @@ object SettingsPage {
                         ActivityResultContracts.OpenDocument()
                     ) { uri ->
                         if (uri == null) return@rememberLauncherForActivityResult
-                        val text =
-                            runCatching {
-                                    context.contentResolver.openInputStream(uri)?.use {
-                                        it.readBytes().toString(Charsets.UTF_8)
-                                    }
-                                }
-                                .getOrNull()
+                        val text = runCatching {
+                            context.contentResolver.openInputStream(uri)?.use {
+                                it.readBytes().toString(Charsets.UTF_8)
+                            }
+                        }
+                            .getOrNull()
                         Diary.told =
                             if (text == null) "That file couldn't be read"
                             else

@@ -158,24 +158,23 @@ object Diary {
         val snapshot = events
         scope.launch {
             runCatching {
-                    val f = file()
-                    val tmp = File(f.parentFile, f.name + ".new")
-                    tmp.writeText(toJson(snapshot))
-                    if (!tmp.renameTo(f)) {
-                        f.delete()
-                        tmp.renameTo(f)
-                    }
+                val f = file()
+                val tmp = File(f.parentFile, f.name + ".new")
+                tmp.writeText(toJson(snapshot))
+                if (!tmp.renameTo(f)) {
+                    f.delete()
+                    tmp.renameTo(f)
                 }
+            }
                 .onFailure { Report.note("diary save: " + it.message) }
             keepDaily()
         }
         // Into the phone's calendar a moment later, once a run of changes has settled.
         mirroring?.cancel()
-        mirroring =
-            scope.launch {
-                delay(600)
-                PhoneCalendar.mirror(app, live)
-            }
+        mirroring = scope.launch {
+            delay(600)
+            PhoneCalendar.mirror(app, live)
+        }
     }
 
     /** Today's copy in backups/ (a calendar file), and only the last 14 kept. */
