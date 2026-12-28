@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuehome
 
 import android.app.AlarmManager
@@ -112,6 +112,12 @@ object Times {
         }
             .onFailure { Report.note("couldn't set the next time: " + it.message) }
     }
+
+    /** Whether a light is to change in the next few minutes. */
+    fun isNear(context: Context, now: Long = System.currentTimeMillis()): Boolean =
+        events(Lights.load(context), Lights.loadPresets(context), now).any { it.at in now..now + NEAR_MS }
+
+    private const val NEAR_MS = 10 * 60_000L
 
     /** Sets Android's alarm for the soonest time to come (or clears it when there is none). */
     fun schedule(context: Context) {
