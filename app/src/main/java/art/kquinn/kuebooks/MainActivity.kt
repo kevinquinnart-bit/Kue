@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuebooks
 
 import android.content.Intent
@@ -40,13 +40,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Updates.opened()
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
     }
 
-    /** Leaving KueBooks: a downloaded update goes on now. */
+    /** A page outside KueBooks opened from here: whoever is using it is expected back, so an update waits longer. */
+    @Deprecated("Still what opens every page")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        KueUpdate.opens(intent)
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
+    }
+
+    /** Leaving KueBooks: a downloaded update goes on in a while. */
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
-        Updates.installIfReady(applicationContext)
+        Updates.left(applicationContext)
     }
 }
