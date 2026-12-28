@@ -1,4 +1,4 @@
-// v2026.12.28.3
+// v2026.12.28.4
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -2686,7 +2686,7 @@ internal fun MainScreen(
                                                         else if (AutoSubs.on(context) && !AutoSubs.ready(context))
                                                             AutoSubs.problem.ifEmpty { "Not downloaded" } +
                                                                 " · OK to try again"
-                                                        else "English · made on this device",
+                                                        else "For live TV, films and recordings · English",
                                                 )
                                                 FocusRow(
                                                     "Subtitle language",

@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -203,6 +203,19 @@ object AutoSubs {
         Report.note("Made subtitles", "resting: the picture was losing frames")
     }
 
+    /** Paused: the words being read stay up. */
+    @Volatile var held = false
+
+    /** Goes up when the sound jumps, to another place or another stream. */
+    private val jumps = AtomicInteger(0)
+
+    /** The sound goes on from somewhere else: what was heard before it has nothing to do with it. */
+    fun jumped() {
+        heard.clear()
+        waitingMs.set(0)
+        jumps.incrementAndGet()
+    }
+
     fun hear(samples: FloatArray, rate: Int) {
         heard.add(Sound(samples, rate))
         waitingMs.addAndGet(samples.size * 1000 / rate)
@@ -256,15 +269,30 @@ object AutoSubs {
             var changedAt = 0L
             var behind = 0
             var before = ""
+            // What the stretch being heard goes on from, so that its lines do too.
+            var carried = ""
+            var place = jumps.get()
             words = ""
             Report.note("Made subtitles", "listening, ready in " + (System.currentTimeMillis() - from) / 1000 + " s")
-            val began = System.currentTimeMillis()
+            var began = System.currentTimeMillis()
             var anySound = false
             var anyWords = false
             var told = false
             while (listening && turn.get() == mine) {
                 val s = heard.poll(300, TimeUnit.MILLISECONDS)
                 val now = System.currentTimeMillis()
+                if (held) {
+                    changedAt = now
+                    if (!told) began = now
+                }
+                if (jumps.get() != place) {
+                    place = jumps.get()
+                    stream.release()
+                    stream = engine.createStream("")
+                    before = ""
+                    carried = ""
+                    words = ""
+                }
                 // For the report: whether the sound reaches here, and when the first words come.
                 if (s != null) anySound = true
                 if (!told && now - began > 20_000) {
@@ -293,13 +321,14 @@ object AutoSubs {
                         stream.release()
                         stream = engine.createStream("")
                         before = ""
+                        carried = ""
                         Report.note("Made subtitles", "the sound went from $rate to ${s.rate}; started afresh")
                     }
                     rate = s.rate
                     stream.acceptWaveform(s.samples, s.rate)
                     while (listening && engine.isReady(stream)) engine.decode(stream)
-                    val text = engine.getResult(stream).text.trim()
-                    if (text.isNotEmpty() && text != before) {
+                    val text = engine.getResult(stream).text
+                    if (text.isNotBlank() && text != before) {
                         if (!anyWords) {
                             anyWords = true
                             Report.note(
@@ -308,16 +337,20 @@ object AutoSubs {
                             )
                         }
                         before = text
-                        words = CaptionLines.last(text)
+                        words = CaptionLines.last(carried + text)
                         changedAt = now
                     }
                     if (engine.isEndpoint(stream)) {
                         engine.reset(stream)
+                        carried = CaptionLines.carried(carried + before)
                         before = ""
                     }
                 }
                 // Nothing said for a while: the words go.
-                if (words.isNotEmpty() && now - changedAt > 4_000) words = ""
+                if (words.isNotEmpty() && now - changedAt > 4_000) {
+                    words = ""
+                    carried = ""
+                }
             }
             stream.release()
             whole = true
@@ -340,7 +373,7 @@ object AutoSubs {
      * last.
      */
     @Volatile private var kept: OnlineRecognizer? = null
-    private const val KEEP_MS = 3 * 60_000L
+    const val KEEP_MS = 3 * 60_000L
 }
 
 /** Words as they are heard, set in lines that stay put as more arrive: the last two are shown. */
@@ -361,6 +394,12 @@ internal object CaptionLines {
         if (line.isNotEmpty()) lines += line.toString()
         return lines.takeLast(2).joinToString("\n")
     }
+
+    /**
+     * What of [text] the next stretch goes on from. A stretch can end anywhere, inside a word too: only one that begins
+     * with a space begins a word. From the start of a line, so that no line breaks in another place.
+     */
+    fun carried(text: String): String = last(text).replace('\n', ' ')
 
     /** 16-bit sound of any number of channels as one channel, from -1 to 1. */
     fun mono(samples: ShortArray, channels: Int): FloatArray {
@@ -394,4 +433,6 @@ class CaptionProcessor(private val wanted: () -> Boolean) : BaseAudioProcessor()
         }
         replaceOutputBuffer(size).put(inputBuffer).flip()
     }
+
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) = AutoSubs.jumped()
 }

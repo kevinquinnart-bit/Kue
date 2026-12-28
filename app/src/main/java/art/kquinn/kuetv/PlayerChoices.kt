@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
@@ -20,7 +21,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
-import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
@@ -136,6 +136,33 @@ object ErrorDetail {
     }
 }
 
+/** Which way the sound goes: worked out here, or sent on as it came to a TV or amplifier that takes Dolby or DTS. */
+@OptIn(UnstableApi::class)
+object SoundPath {
+    /** The sound playing is being sent on as it came: nothing here can hear it. */
+    @Volatile var sentOn = false
+
+    /** This one is to be sent on whatever is wanted here, as this device can't work it out: heard, if not here. */
+    @Volatile var asItCame = false
+
+    /** Dolby and DTS are worked out here for two-channel sound, for what works on the sound, and for subtitles. */
+    fun workedOutHere(context: Context): Boolean =
+        Sound.stereoOnly(context) || Sound.night(context) || VolumeBoost.get(context) > 0 || AutoSubs.on(context)
+
+    fun plain(format: Format): Boolean = format.sampleMimeType == MimeTypes.AUDIO_RAW
+
+    /** Not to be sent on. Asked each time something is opened, so what is switched on meanwhile counts. */
+    internal fun kept(context: Context, format: Format): Boolean = !plain(format) && !asItCame && workedOutHere(context)
+
+    /** Whether what is playing is silent for being kept here. It is then to be opened again, and is sent on. */
+    fun silenced(context: Context, tracks: Tracks): Boolean {
+        val sounds = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (asItCame || sounds.isEmpty() || sounds.any { it.isSelected } || !workedOutHere(context)) return false
+        asItCame = true
+        return true
+    }
+}
+
 /** The player's parts, with its sound moved by [SoundSync.offsetUs]. */
 @Suppress("DEPRECATION")
 @OptIn(UnstableApi::class)
@@ -145,10 +172,6 @@ class SyncedRenderers(context: Context) : DefaultRenderersFactory(context) {
         enableFloatOutput: Boolean,
         enableAudioTrackPlaybackParams: Boolean,
     ): AudioSink? {
-        // Stereo only, or night mode (which needs the sound here to work on): Dolby and DTS are decoded here, not
-        // passed on.
-        val decodeHere =
-            Sound.stereoOnly(context) || Sound.night(context) || VolumeBoost.get(context) > 0 || AutoSubs.on(context)
         val sink =
             DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
@@ -162,13 +185,22 @@ class SyncedRenderers(context: Context) : DefaultRenderersFactory(context) {
                         BoostProcessor(),
                     )
                 )
-                .apply {
-                    if (decodeHere) setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
-                }
                 .build()
         return object : ForwardingAudioSink(sink) {
             override fun getCurrentPositionUs(sourceEnded: Boolean): Long =
                 SoundSync.shifted(super.getCurrentPositionUs(sourceEnded), SoundSync.offsetUs)
+
+            override fun supportsFormat(format: Format): Boolean =
+                !SoundPath.kept(context, format) && super.supportsFormat(format)
+
+            override fun getFormatSupport(format: Format): Int =
+                if (SoundPath.kept(context, format)) AudioSink.SINK_FORMAT_UNSUPPORTED
+                else super.getFormatSupport(format)
+
+            override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
+                SoundPath.sentOn = !SoundPath.plain(audioSinkConfig.format)
+                super.configure(audioSinkConfig)
+            }
         }
     }
 

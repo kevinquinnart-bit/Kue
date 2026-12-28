@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -115,7 +115,6 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.ui.PlayerView
-import androidx.media3.ui.SubtitleView
 import art.kquinn.kuetv.TrText as Text
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -600,14 +599,7 @@ fun PlayerScreen(
     }
     // Through the DNS server chosen in Settings, when there is one.
     val http = remember { KueDns.playerHttp() }
-    val subtitlesWanted = remember { Choices.subtitles(context) }
-    // Subtitles for this sitting, as set in Settings to begin with; the Subtitles button changes it here only.
-    var subsOn by remember { mutableStateOf(subtitlesWanted) }
-    val lang = remember { Langs.of(Choices.subtitleLang(context)) }
-    // Films already said to have no subtitles, so it is said once for each stream.
-    val toldNoSubs = remember { HashSet<String>() }
-    // What this stream has by way of subtitles: 0 not known yet, 1 showing, 2 none at all, 3 some, but none in English.
-    var subtitles by remember { mutableIntStateOf(0) }
+    val subs = remember { PlayerSubtitles(context, live) }
     // What is held in hand of what is playing.
     val hand = remember { DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE) }
     // When a place in a film or recording began to be looked for, for the report; 0 with none.
@@ -634,6 +626,7 @@ fun PlayerScreen(
                         InHand.extractors(),
                     )
                     .setDrmSessionManagerProvider(Drm.provider(http))
+                    .setSubtitleParserFactory(subs.parsers)
             )
             .setLoadControl(load)
             .build()
@@ -642,9 +635,7 @@ fun PlayerScreen(
                     trackSelectionParameters
                         .buildUpon()
                         .setPreferredAudioLanguage(SoundLanguage.get(context))
-                        .setPreferredTextLanguage(lang.code)
-                        .setSelectUndeterminedTextLanguage(true)
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subtitlesWanted)
+                        .apply(subs::choose)
                         // The most detail chosen in Settings; and with stereo only, two-channel sound when the stream
                         // has it.
                         .apply {
@@ -658,6 +649,14 @@ fun PlayerScreen(
             }
     }
 
+    // The same place again, for a film or recording; a live channel at live.
+    val reopen: () -> Unit = {
+        if (live) reload += 1
+        else {
+            player.stop()
+            player.prepare()
+        }
+    }
     /** Notes how far into a film the player has got, so it can carry on from there next time. */
     val keepPlace: () -> Unit = {
         val item = items.getOrNull(index)
@@ -1001,31 +1000,8 @@ fun PlayerScreen(
 
                 override fun onTracksChanged(tracks: Tracks) {
                     sounds = soundChoices(tracks)
-                    val text = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-                    subtitles =
-                        when {
-                            text.any { it.isSelected } -> 1
-                            text.isEmpty() -> 2
-                            else -> 3
-                        }
-                    // A film whose stream turns out to have none in the wanted language: say so, once.
-                    if (
-                        !live &&
-                            subsOn &&
-                            subtitles != 1 &&
-                            !(AutoSubs.on(context) && AutoSubs.ready(context)) &&
-                            !tracks.isEmpty &&
-                            toldNoSubs.add("$index:$stream")
-                    ) {
-                        say(
-                            if (!lang.code.startsWith("en")) "No " + lang.name + " subtitles found for this one."
-                            else if (AutoSubs.progress >= 0) "Subtitles: getting ready, " + AutoSubs.progress + "%"
-                            else if (AutoSubs.on(context)) {
-                                AutoSubs.carryOn(context)
-                                "Subtitles: getting ready"
-                            } else "No subtitles sent. Press Subtitles to make them here."
-                        )
-                    }
+                    subs.list(tracks)
+                    if (!live && SoundPath.silenced(context, tracks)) reopen()
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -1254,7 +1230,7 @@ fun PlayerScreen(
         stops.clear()
         hasPlayed[0] = false
         started[0] = false
-        subtitles = 0
+        subs.opening("$index:$stream", item.name)
         val torrent = (now?.url ?: item.url).startsWith("magnet:")
         if (torrent && moved == null) moved = "This one is a torrent. It can take a minute to start."
         if (torrent) usedTorrent[0] = true
@@ -1323,7 +1299,7 @@ fun PlayerScreen(
         // The provider's copy of a film or episode, with no add-on streams: its subtitles from the subtitle add-ons.
         if (
             !live &&
-                subsOn &&
+                subs.on &&
                 now?.subtitle == null &&
                 item.find == null &&
                 item.poster != null &&
@@ -1334,7 +1310,7 @@ fun PlayerScreen(
             addOnSubtitles[index] =
                 withTimeoutOrNull(10_000) {
                     withContext(Dispatchers.IO) {
-                        runCatching { AddOns.subtitleFor(AddOns.inUse, item.name, lang) }.getOrNull()
+                        runCatching { AddOns.subtitleFor(AddOns.inUse, item.name, subs.lang) }.getOrNull()
                     }
                 }
             note = null
@@ -1358,7 +1334,7 @@ fun PlayerScreen(
                 listOf(
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle))
                         .setMimeType(kind)
-                        .setLanguage(lang.code)
+                        .setLanguage(subs.lang.code)
                         .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                         .build()
                 )
@@ -1896,16 +1872,6 @@ fun PlayerScreen(
             player.play()
         }
     }
-    val toggleSubtitles: () -> Unit = {
-        // None sent with this one, and making them is off: pressing Subtitles makes them.
-        val make = subsOn && subtitles >= 2 && lang.code.startsWith("en") && !AutoSubs.on(context)
-        if (make) {
-            AutoSubs.set(context, true)
-            say(if (AutoSubs.ready(context)) "Making subtitles" else "Getting subtitles ready. About a minute.")
-        } else subsOn = !subsOn
-        player.trackSelectionParameters =
-            player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subsOn).build()
-    }
     // Winding: a live channel through the copy kept on the device, 30 seconds a press; anything else through itself,
     // 10.
     val windStep = if (live) 30_000L else 10_000L
@@ -1923,45 +1889,15 @@ fun PlayerScreen(
             showName += 1
         }
     }
-    // None sent, or none in English: made here from the sound, when switched on in Settings.
-    val makeSubs =
-        remember(Choices.changes, AutoSubs.progress < 0) {
-            AutoSubs.on(context) && AutoSubs.ready(context) && lang.code.startsWith("en")
-        }
-    val making = makeSubs && subsOn && subtitles >= 2 && !paused && !AutoSubs.tooSlow
-    LaunchedEffect(index) { AutoSubs.fresh() }
-    LaunchedEffect(making) { AutoSubs.listen(context, making) }
-    LaunchedEffect(AutoSubs.tooSlow) {
-        if (AutoSubs.tooSlow) {
-            delay(AutoSubs.REST_MS)
-            AutoSubs.again()
-        }
-    }
-    DisposableEffect(Unit) { onDispose { AutoSubs.listen(context, false) } }
-    val captionView = remember { arrayOf<SubtitleView?>(null) }
-    val madeWords = AutoSubs.words
-    LaunchedEffect(madeWords, making) {
-        if (makeSubs && subtitles != 1) SubtitleLook.show(captionView[0], if (making) madeWords else "")
-    }
-    val subsStatus =
-        when {
-            !subsOn -> "Subtitles off"
-            making -> "Subtitles made here"
-            AutoSubs.progress >= 0 && subtitles != 1 -> "Getting ready " + AutoSubs.progress + "%"
-            makeSubs && AutoSubs.tooSlow && subtitles != 1 ->
-                if (AutoSubs.givenUp) "Too slow to make subtitles" else "Subtitles back in a moment"
-            subtitles == 1 -> "Subtitles showing"
-            subtitles == 3 -> "No " + lang.name + " subtitles"
-            subtitles == 2 -> if (live) "No subtitles on this channel" else "No subtitles"
-            else -> ""
-        }
+    // Its own subtitles, or made here from the sound when it sends none and that is switched on in Settings.
+    val makesSubs = subtitlesAtWork(subs, player, index, paused, say)
     val subsButton =
         Control(
-            if (subsOn) "Subtitles on" else "Subtitles off",
-            if (subsOn) Icon.SUBS_ON else Icon.SUBS_OFF,
-            status = subsStatus,
+            if (subs.on) "Subtitles on" else "Subtitles off",
+            if (subs.on) Icon.SUBS_ON else Icon.SUBS_OFF,
+            status = subs.status(makesSubs),
             id = "Subtitles",
-            act = toggleSubtitles,
+            act = { subs.press(player, say, reopen) },
         )
     val pictureButton =
         if (versions.size > 1 && stream in versions.indices) {
@@ -2725,10 +2661,7 @@ fun PlayerScreen(
                     setShowSubtitleButton(true)
                     // Subtitles: large white letters on a dark band, the same on every channel and film.
                     // Subtitles: as chosen in Settings › Watching (large white letters on a dark band to begin with).
-                    subtitleView?.let {
-                        SubtitleLook.apply(ctx, it)
-                        captionView[0] = it
-                    }
+                    subs.put(this)
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
                 }
             },
@@ -2829,6 +2762,7 @@ fun PlayerScreen(
                 Column(
                     Modifier.align(Alignment.BottomStart)
                         .padding(if (phone) 16.dp else 36.dp)
+                        .belowSubtitles(subs)
                         .fillMaxWidth()
                         .background(Color(0xE60E1626), RoundedCornerShape(12.dp))
                         // Phone: a tap on the box (not on a button) puts it away.
