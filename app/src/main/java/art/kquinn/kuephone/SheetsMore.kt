@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.28
 package art.kquinn.kuephone
 
 import android.app.TimePickerDialog
@@ -493,6 +493,7 @@ object More {
             { Sheets.Emblem(KueSettings.Icons.DOCUMENT) },
             form = true,
         ) {
+            KueUpdate.Typing(text)
             BasicTextField(
                 value = text,
                 onValueChange = { text = it },

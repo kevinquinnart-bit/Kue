@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.28
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.LocalIndication
@@ -379,6 +379,7 @@ internal fun Typed(
     onType: (String) -> Unit,
 ) {
     if (value.isEmpty()) Words(hint, size, K.Soft)
+    KueUpdate.Typing(value)
     BasicTextField(
         value,
         onType,

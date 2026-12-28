@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.28
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -526,6 +526,7 @@ object Texts {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f).field(K.look), contentAlignment = Alignment.CenterStart) {
                 if (words.isEmpty()) Words(hint, 17, K.Soft)
+                KueUpdate.Typing(words)
                 BasicTextField(
                     words,
                     onChange,

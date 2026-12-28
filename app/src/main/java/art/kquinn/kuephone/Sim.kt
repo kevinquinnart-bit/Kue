@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -586,6 +586,7 @@ object Sim {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Words(label, 13, K.Soft)
             Box(Modifier.field(K.look), contentAlignment = Alignment.CenterStart) {
+                KueUpdate.Typing(value)
                 BasicTextField(
                     value,
                     onType,

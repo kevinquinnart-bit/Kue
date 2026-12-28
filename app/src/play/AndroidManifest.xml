@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.25 -->
+<!-- v2026.12.28 -->
 <!-- KuePhone for Google Play: the store puts updates on, so KuePhone doesn't. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
     <!-- The store keeps this for texting apps: here a text is made ready in the phone's own app instead. -->
     <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
@@ -20,5 +21,6 @@
         <receiver android:name=".CallAct" tools:node="remove" />
         <receiver android:name=".EarCode" tools:node="remove" />
         <receiver android:name=".UpdateReceiver" tools:node="remove" />
+        <service android:name=".UpdateJob" tools:node="remove" />
     </application>
 </manifest>

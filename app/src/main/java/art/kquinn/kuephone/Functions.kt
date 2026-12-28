@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.28
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -8,7 +8,9 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.MediaStore
@@ -40,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 /**
@@ -419,6 +422,29 @@ object Functions {
         val done = runCatching { context.getSystemService(CameraManager::class.java).setTorchMode(id, on) }.isSuccess
         if (done) torchOn = on else Ui.say("The torch can't be used while the camera is open")
         return done
+    }
+
+    /**
+     * Whether the phone's torch is lit, from here or anywhere else. One lit from here goes out when KuePhone closes.
+     * Asks Android, which answers in a moment: not for the main thread.
+     */
+    fun torchIsLit(context: Context): Boolean {
+        val thread = HandlerThread("torch").apply { start() }
+        val lit = AtomicBoolean()
+        val heard =
+            object : CameraManager.TorchCallback() {
+                override fun onTorchModeChanged(camera: String, on: Boolean) {
+                    if (on) lit.set(true)
+                }
+            }
+        runCatching {
+            val cameras = context.getSystemService(CameraManager::class.java)
+            cameras.registerTorchCallback(heard, Handler(thread.looper))
+            SystemClock.sleep(300)
+            cameras.unregisterTorchCallback(heard)
+        }
+        thread.quitSafely()
+        return lit.get()
     }
 
     /** Whether button [key] is on now: the torch, lit from here or anywhere else. */

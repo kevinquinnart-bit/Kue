@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.28
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -183,8 +183,21 @@ object Screensaver {
 
 /** Android's own hook for a screen saver; a touch wakes the phone. */
 class KueDream : DreamService() {
+    companion object {
+        /** Whether it is on the screen now. */
+        @Volatile
+        var showing = false
+            private set
+    }
+
+    override fun onDetachedFromWindow() {
+        showing = false
+        super.onDetachedFromWindow()
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        showing = true
         val s = Screensaver.read(this)
         isInteractive = false
         isFullscreen = true

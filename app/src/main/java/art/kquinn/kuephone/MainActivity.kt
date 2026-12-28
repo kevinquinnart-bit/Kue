@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.28
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -572,8 +572,9 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch(Dispatchers.IO) {
                 if (Daily.run(applicationContext)) withContext(Dispatchers.Main) { readWallpaperColour() }
             }
-        // Every time KuePhone comes to the front, as in every Kue app. Off the main thread, so the home screen never
-        // waits on it.
+        // Every time KuePhone comes to the front, as in every Kue app. Asked off the main thread, so the home screen
+        // never waits on it.
+        Updates.opened()
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
         // An app that came or went without Android saying so: the apps are read again.
         lifecycleScope.launch { if (Apps.stale(this@MainActivity)) reload { settleApps() } }
@@ -590,11 +591,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Leaving the home screen (an app opened): widgets stop updating, and a downloaded update goes on. */
+    /** A page opened for what comes back from it, like a list of files: an update waits longer. An app isn't one. */
+    @Deprecated("Still what opens every page")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        if (requestCode >= 0) KueUpdate.opens(intent)
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
+    }
+
+    /** Leaving the home screen (an app opened): widgets stop updating, and a downloaded update goes on in a while. */
     override fun onStop() {
         super.onStop()
         runCatching { Widgets.host.stopListening() }
-        if (!isChangingConfigurations) Updates.installIfReady(applicationContext)
+        if (!isChangingConfigurations) Updates.left(applicationContext)
     }
 
     private fun reload(then: suspend () -> Unit = {}) {
