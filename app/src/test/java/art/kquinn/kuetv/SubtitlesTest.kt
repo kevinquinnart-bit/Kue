@@ -45,17 +45,23 @@ class SubtitlesTest {
 
     /**
      * Plays a stream with words of its own at [at] (seconds; each up for three), half a second at a time, and gives the
-     * seconds at which it was found to have none coming. [inHand]: how far ahead it is read, all of it at once.
+     * seconds at which it was found to have none coming. [inHand]: how far ahead it is read, in bursts, ten seconds of
+     * it at a time.
      */
-    private fun silences(at: List<Int>, length: Int, inHand: Int, own: OwnWords = OwnWords()): Set<Int> {
+    private fun silences(at: List<Int>, length: Int, inHand: Int): Set<Int> {
+        val own = OwnWords()
         val silent = sortedSetOf<Int>()
         var readTo = 0.0
+        var reading = true
         for (half in 1..length * 2) {
             val now = half / 2.0
             for (s in at) if (now == s.toDouble()) own.screen(true) else if (now == s + 3.0) own.screen(false)
-            // Read in bursts: when less than a third is left, up to the most again.
-            val end = if (readTo - now < inHand / 3.0) minOf(now + inHand, length.toDouble()) else readTo
-            own.tick(500, ((end - now) * 1000).toLong(), at.any { it > readTo && it <= end })
+            // With less than a third left it is read again, up to the most.
+            if (readTo - now < inHand / 3.0) reading = true
+            val most = minOf(now + inHand, length.toDouble())
+            val end = if (reading) minOf(readTo + 10, most) else readTo
+            if (end >= most) reading = false
+            own.tick(500, ((end - now) * 1000).toLong().coerceAtLeast(0), at.any { it > readTo && it <= end })
             readTo = maxOf(readTo, end)
             if (own.silent) silent += now.toInt()
         }
@@ -64,9 +70,9 @@ class SubtitlesTest {
 
     @Test
     fun listedAndNeverSentIsFoundOutAtOnceInARecording() {
-        assertEquals("from the start", 0, silences(emptyList(), 120, 60).first())
+        assertTrue(silences(emptyList(), 120, 60).first() <= 2)
         // A channel is only a few seconds ahead of what is on the screen.
-        assertEquals(20, silences(emptyList(), 120, 5).first())
+        assertTrue(silences(emptyList(), 120, 5).first() in 20..25)
     }
 
     @Test
@@ -83,10 +89,12 @@ class SubtitlesTest {
     @Test
     fun advertsFirstAndTheProgrammeAfter() {
         val late = (52..200 step 7).toList()
-        val found = silences(late, 200, 60)
-        assertEquals("from the start", 0, found.first())
-        assertEquals("until its own words are on the screen", 51, found.last())
-        assertEquals((20..51).toSet(), silences(late, 200, 5))
+        val recording = silences(late, 200, 60)
+        assertTrue("nearly from the start: $recording", recording.first() <= 2)
+        assertEquals("until its own words are on the screen", 51, recording.last())
+        val channel = silences(late, 200, 5)
+        assertTrue("$channel", channel.first() in 20..25)
+        assertEquals(51, channel.last())
     }
 
     @Test
@@ -94,7 +102,7 @@ class SubtitlesTest {
         for (inHand in listOf(5, 60)) {
             val found = silences((2..100 step 7) + (400..500 step 7), 500, inHand)
             assertTrue("not over its own words: $found", found.first() >= 103)
-            assertTrue("two minutes of none, and what is in hand: $found", found.first() <= 103 + 120 + 40)
+            assertTrue("within two minutes: $found", found.first() <= 103 + 120)
             assertEquals("until they come again", 399, found.last())
         }
     }

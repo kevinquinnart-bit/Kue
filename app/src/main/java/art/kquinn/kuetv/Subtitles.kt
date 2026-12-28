@@ -420,9 +420,12 @@ internal fun subtitlesAtWork(
     LaunchedEffect(player) {
         var before = SystemClock.elapsedRealtime()
         while (true) {
-            delay(500)
+            // Often while a recording is being read, minutes of it in a moment, to know where in it the words are.
+            delay(if (player.isLoading && !subs.live) 100 else 500)
             val now = SystemClock.elapsedRealtime()
-            if (player.isPlaying) subs.played(now - before, player.totalBufferedDuration)
+            val playing = player.isPlaying
+            if (playing || player.playbackState == Player.STATE_BUFFERING)
+                subs.played(if (playing) now - before else 0, player.totalBufferedDuration)
             before = now
         }
     }
