@@ -211,13 +211,12 @@ object GoMap {
                             addBooleanProperty("d", l.dashed)
                         }
                 }
-        val markFeatures =
-            marks.map { m ->
-                Feature.fromGeometry(Point.fromLngLat(m.pt.lon, m.pt.lat)).apply {
-                    addStringProperty("c", hex(shown(m.colour)))
-                    addNumberProperty("r", if (m.big) 8 else 5)
-                }
+        val markFeatures = marks.map { m ->
+            Feature.fromGeometry(Point.fromLngLat(m.pt.lon, m.pt.lat)).apply {
+                addStringProperty("c", hex(shown(m.colour)))
+                addNumberProperty("r", if (m.big) 8 else 5)
             }
+        }
         val meFeatures = listOfNotNull(me?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })
 
         fun source(id: String, f: List<Feature>) {
