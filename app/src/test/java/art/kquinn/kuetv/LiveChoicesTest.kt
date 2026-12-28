@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.os.Looper
@@ -83,13 +83,6 @@ class LiveChoicesTest {
         assertTrue("the number typed shows", soon { shownNow("2") })
         pass(2_000)
         assertTrue("a moment later, channel 2 plays", soon { shownNow("Channel B") })
-    }
-
-    @Test
-    fun recentlyWatchedIsNewestFirst() {
-        val groups = listOf("a", "b", "c", "d")
-        val recent = listOf("url-c", "url-a")
-        assertEquals(listOf("c", "a"), Recent.pick(groups, recent) { listOf("url-$it") })
     }
 
     @Test

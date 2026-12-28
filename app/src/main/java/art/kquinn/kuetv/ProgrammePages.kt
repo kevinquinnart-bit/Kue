@@ -1,4 +1,4 @@
-// v2026.12.26.3
+// v2026.12.28
 package art.kquinn.kuetv
 
 import androidx.activity.compose.BackHandler
@@ -667,19 +667,25 @@ internal fun Pane.SeriesPane(
     }
     val context = LocalContext.current
     val sort = remember(Listing.changes) { Listing.sort(context) }
-    val shown =
-        remember(library, state.showCategory, if (state.showCategory == FAVOURITES) favs else null, sort) {
-            val inCategory =
-                when (state.showCategory) {
-                    ALL -> library.shows
-                    FAVOURITES -> library.shows.filter { Favourites.key(it) in favs }
-                    else -> library.shows.filter { it.categoryId == state.showCategory }
-                }
-            // The rating and year read once each, not at every comparison.
-            val rated = inCategory.associate { it.id to ratingOf(it.about.rating) }
-            val years = inCategory.associate { it.id to (it.about.year.take(4).toIntOrNull() ?: 0) }
-            Listing.sorted(inCategory, sort, { it.name }, { it.added }, { rated[it.id] ?: 0f }, { years[it.id] ?: 0 })
-        }
+    val category = state.showCategory
+    KeepListed(
+        state.showsListed,
+        listOf(library.number, category, if (category == FAVOURITES) favs else null, sort),
+        { it.id },
+    ) {
+        val inCategory =
+            when (category) {
+                ALL -> library.shows
+                FAVOURITES -> library.favouriteShows(favs)
+                else -> library.shows.filter { it.categoryId == category }
+            }
+        // The rating and year read once each, not at every comparison.
+        val rated = inCategory.associate { it.id to ratingOf(it.about.rating) }
+        val years = inCategory.associate { it.id to (it.about.year.take(4).toIntOrNull() ?: 0) }
+        Listing.sorted(inCategory, sort, { it.name }, { it.added }, { rated[it.id] ?: 0f }, { years[it.id] ?: 0 })
+    }
+    val listed = state.showsListed.value
+    val shown = listed?.items.orEmpty()
     // A series with an episode part way through: how far through that episode, as a bar on its poster.
     val partWay =
         remember(Positions.changes) {
@@ -702,28 +708,25 @@ internal fun Pane.SeriesPane(
         runCatching { resume.requestFocus() }
     }
     Column(fill()) {
-        Heading((if (shown.size == 1) "1 series" else "${shown.size} series") + holdHint())
+        Heading((if (listed == null) "Series" else "${shown.size} series") + holdHint())
         val chips = remember { FocusRequester() }
         val posters = remember { FocusRequester() }
         ListingChips(watchedToo = false, chips) { posters.take() }
         // Until the remote is on a series in this list, the first one is told about, so the box is never empty.
-        if (!LocalPhone.current)
-            remember(shown, state.onShow) {
-                    state.onShow?.takeIf { s -> shown.any { it.id == s.id } } ?: shown.firstOrNull()
-                }
-                .let { sh ->
-                    StripWithTv(chips) {
-                        AboutStrip(
-                            sh?.name,
-                            sh?.about,
-                            sh?.poster.orEmpty(),
-                            sh?.let {
-                                if (it.id.startsWith(Catalogue.PREFIX)) "series" to it.id.removePrefix(Catalogue.PREFIX)
-                                else null
-                            },
-                        )
-                    }
-                }
+        if (!LocalPhone.current) {
+            val sh = state.onShow?.takeIf { listed?.has(it.id) == true } ?: shown.firstOrNull()
+            StripWithTv(chips) {
+                AboutStrip(
+                    sh?.name,
+                    sh?.about,
+                    sh?.poster.orEmpty(),
+                    sh?.let {
+                        if (it.id.startsWith(Catalogue.PREFIX)) "series" to it.id.removePrefix(Catalogue.PREFIX)
+                        else null
+                    },
+                )
+            }
+        }
         val steps = rememberGridSteps(state.showGrid, 5, shown.size, chips)
         RowsToTop {
             LazyVerticalGrid(
@@ -994,12 +997,15 @@ private fun Pane.EpisodePage(
             shown = ratingOf(show.about.rating),
         )
     val facts = page.facts
-    val alike =
-        remember(show.id, shows) {
-            shows
-                .filter { it.categoryId == show.categoryId && it.id != show.id }
-                .sortedByDescending { ratingOf(it.about.rating) }
-                .take(24)
+    val alike by
+        keyedState(show.id, { emptyList<Show>() }) {
+            value =
+                withContext(Dispatchers.Default) {
+                    shows
+                        .filter { it.categoryId == show.categoryId && it.id != show.id }
+                        .sortedByDescending { ratingOf(it.about.rating) }
+                        .take(24)
+                }
         }
     TitlePage(
         name = show.name,

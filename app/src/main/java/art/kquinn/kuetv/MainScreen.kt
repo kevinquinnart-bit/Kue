@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -152,6 +153,10 @@ internal class BrowseState(saved: Map<String, String> = emptyMap()) {
     var openFilm by mutableStateOf<Film?>(null)
     var openFilmCat by mutableStateOf<CatItem?>(null)
     var filmJustClosed by mutableStateOf(false)
+
+    /** Movies' and Series' posters as last listed. */
+    val filmsListed = mutableStateOf<Listed<Film>?>(null)
+    val showsListed = mutableStateOf<Listed<Show>?>(null)
 
     /** The film and the series the remote is on, for the lines above the posters saying what they are about. */
     var onFilm by mutableStateOf<Film?>(null)
@@ -517,6 +522,9 @@ internal fun MainScreen(
     }
     // A category that has just been hidden can't stay the one being shown.
     LaunchedEffect(library) {
+        // Posters listed from the lists before these are let go of, or both would be in memory.
+        if (state.section != Section.FILMS) state.filmsListed.value = null
+        if (state.section != Section.SERIES) state.showsListed.value = null
         // (A topic such as Sport, and all the free channels, aren't the provider's categories either: they stay, or
         // coming back from a channel in Sport, or the lists changing, put Live TV back on All.)
         if (
@@ -574,10 +582,14 @@ internal fun MainScreen(
     }
     val filmCatalogues = remember(catalogues) { catalogues.filter { it.type == "movie" } }
     val showCatalogues = remember(catalogues) { catalogues.filter { it.type == "series" } }
-    // The provider's films by their plain titles, to tell whether it has a copy of a film found in a catalogue.
+    // The provider's films by their plain titles, to tell whether it has a copy of a film found in a catalogue. Worked
+    // out when Movies or Search is first opened, not as KueTV opens: it is one more long job at its busiest moment.
+    var titlesWanted by remember { mutableStateOf(false) }
+    if (state.section == Section.FILMS || state.section == Section.SEARCH) SideEffect { titlesWanted = true }
     val providerByTitle by
-        produceState<Map<String, List<Film>>>(emptyMap(), library) {
-            value = withContext(Dispatchers.Default) { library.films.groupBy { AddOns.titleKey(it.name) } }
+        produceState<Map<String, List<Film>>>(emptyMap(), library, titlesWanted) {
+            if (titlesWanted)
+                value = withContext(Dispatchers.Default) { library.films.groupBy { AddOns.titleKey(it.name) } }
         }
     /**
      * OK on a film from a catalogue: with a copy at the provider too, the user gets the choice; otherwise the add-ons
@@ -628,7 +640,8 @@ internal fun MainScreen(
     // The small TV, before anything has been played since KueTV opened: the channel watched last time.
     LaunchedEffect(library) {
         if (LastLive.item != null) return@LaunchedEffect
-        Recent.pick(library.groups, Recent.all(context)) { g -> g.versions.map { it.channel.url } }
+        library.liveIndex
+            .at(Recent.all(context))
             .firstOrNull()
             ?.takeIf { AddOns.showable(it.lightest.url) }
             ?.let { LastLive.item = Playable(it.name, it.lightest.url) }
@@ -1005,12 +1018,9 @@ internal fun MainScreen(
                             else ->
                                 when (liveCategory) {
                                     ALL -> library.groups
-                                    RECENT ->
-                                        Recent.pick(library.groups, Recent.all(context)) { g ->
-                                            g.versions.map { it.channel.url }
-                                        }
+                                    RECENT -> index.at(Recent.all(context))
                                     // Favourites in the user's own order.
-                                    FAVOURITES -> library.groups.filter(isFav).sortedBy(favRank)
+                                    FAVOURITES -> index.favouritesInOrder(favs, favourites::rank)
                                     Library.FREE_ALL -> index.free
                                     else -> index.byCategory[liveCategory].orEmpty()
                                 }
@@ -1065,8 +1075,7 @@ internal fun MainScreen(
                     BackHandler(enabled = hiding != null) { state.hiding = null }
                     val hideNow: () -> Unit = {
                         val picked = state.hiding.orEmpty()
-                        val ids =
-                            library.groups.filter { it.id in picked }.flatMap { g -> g.versions.map { it.channel.id } }
+                        val ids = picked.mapNotNull { index.byId[it] }.flatMap { g -> g.versions.map { it.channel.id } }
                         HiddenChannels.hide(context, ids)
                         state.hiding = null
                         kueToast(
@@ -1319,13 +1328,7 @@ internal fun MainScreen(
                     Row(fill(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         list(Modifier.weight(1f).fillMaxHeight())
                         // With the remote off the list (in the categories), the details are of the channel playing.
-                        val playingGroup =
-                            remember(LastLive.item, library) {
-                                LastLive.item?.let { l ->
-                                    library.groups.firstOrNull { g -> g.versions.any { it.channel.url == l.url } }
-                                        ?: library.groups.firstOrNull { it.name == l.name }
-                                }
-                            }
+                        val playingGroup = remember(LastLive.item, library) { LastLive.item?.let { index.playing(it) } }
                         LivePreview(
                             state.liveOn ?: playingGroup,
                             library.account,
@@ -1381,31 +1384,34 @@ internal fun MainScreen(
                     val sort = remember(Listing.changes) { Listing.sort(context) }
                     val hideWatched = remember(Listing.changes) { Listing.hideWatched(context) }
                     val watchedNow = Watched.changes
-                    val shown =
-                        remember(
-                            library,
+                    KeepListed(
+                        state.filmsListed,
+                        listOf(
+                            library.number,
                             filmCategory,
                             if (filmCategory == FAVOURITES) favs else null,
                             sort,
-                            hideWatched,
-                            if (hideWatched) watchedNow else 0,
-                        ) {
-                            val inCategory =
-                                when (filmCategory) {
-                                    ALL -> library.films
-                                    FAVOURITES -> library.films.filter { Favourites.key(it, login) in favs }
-                                    else -> library.films.filter { it.categoryId == filmCategory }
-                                }
-                            Listing.sorted(
-                                if (hideWatched) inCategory.filter { !Watched.isWatched(context, it.url) }
-                                else inCategory,
-                                sort,
-                                { it.name },
-                                { it.added },
-                                { it.rating },
-                                { it.year },
-                            )
-                        }
+                            if (hideWatched) watchedNow else null,
+                        ),
+                        { it.id },
+                    ) {
+                        val inCategory =
+                            when (filmCategory) {
+                                ALL -> library.films
+                                FAVOURITES -> library.favouriteFilms(favs)
+                                else -> library.films.filter { it.categoryId == filmCategory }
+                            }
+                        Listing.sorted(
+                            if (hideWatched) inCategory.filter { !Watched.isWatched(context, it.url) } else inCategory,
+                            sort,
+                            { it.name },
+                            { it.added },
+                            { it.rating },
+                            { it.year },
+                        )
+                    }
+                    val listed = state.filmsListed.value
+                    val shown = listed?.items.orEmpty()
                     // Hold OK on a film: a short list of what can be done with it.
                     var menuFilm by remember { mutableStateOf<Film?>(null) }
                     // Cast and director: whose films to list (with true for a director), and the lists once found.
@@ -1482,12 +1488,15 @@ internal fun MainScreen(
                                 )
                         }
                         // Like it: the provider's films in the same category, the most like it first by rating.
-                        val alike =
-                            remember(openFilm.id, library) {
-                                library.films
-                                    .filter { it.categoryId == openFilm.categoryId && it.id != openFilm.id }
-                                    .sortedByDescending { it.rating }
-                                    .take(24)
+                        val alike by
+                            keyedState(openFilm.id to library.number, { emptyList<Film>() }) {
+                                value =
+                                    withContext(Dispatchers.Default) {
+                                        library.films
+                                            .filter { it.categoryId == openFilm.categoryId && it.id != openFilm.id }
+                                            .sortedByDescending { it.rating }
+                                            .take(24)
+                                    }
                             }
                         // A fresh page for each film: produceState doesn't start again from its first value when its
                         // keys change, so it would keep the film before's.
@@ -1519,7 +1528,13 @@ internal fun MainScreen(
                                 withFrameNanos {}
                                 runCatching { resume.requestFocus() }
                             }
-                            Heading((if (shown.size == 1) "1 movie" else "${shown.size} movies") + menuHint())
+                            Heading(
+                                when {
+                                    listed == null -> "Movies"
+                                    shown.size == 1 -> "1 movie"
+                                    else -> "${shown.size} movies"
+                                } + menuHint()
+                            )
                             // ▼ from the chips is to the posters and ▲ from the posters back, not to the small TV off
                             // to the side; ▶ goes to that.
                             val chips = remember { FocusRequester() }
@@ -1527,10 +1542,7 @@ internal fun MainScreen(
                             ListingChips(watchedToo = true, chips) { posters.take() }
                             // Until the remote is on a film in this list, the first one is told about, so the box is
                             // never empty.
-                            val onFilm =
-                                remember(shown, state.onFilm) {
-                                    state.onFilm?.takeIf { f -> shown.any { it.id == f.id } } ?: shown.firstOrNull()
-                                }
+                            val onFilm = state.onFilm?.takeIf { listed?.has(it.id) == true } ?: shown.firstOrNull()
                             val account = library.account
                             if (!phone) {
                                 // What the film the remote is on is about, asked for once it has been stayed on for a
@@ -2031,10 +2043,7 @@ internal fun MainScreen(
                                             YourThingsPage(fold) { e ->
                                                 when (e.kind) {
                                                     History.LIVE -> {
-                                                        val group =
-                                                            library.groups.firstOrNull { g ->
-                                                                g.versions.any { it.channel.url == e.key }
-                                                            }
+                                                        val group = library.liveIndex.at(listOf(e.key)).firstOrNull()
                                                         if (group != null)
                                                             onPlay(
                                                                 listOf(
@@ -2377,18 +2386,11 @@ internal fun MainScreen(
                                             }
                                             fold("Favourites") {
                                                 val favChannels =
-                                                    library.groups
-                                                        .filter { g ->
-                                                            g.versions.any { Favourites.key(it.channel, login) in favs }
-                                                        }
-                                                        .sortedBy { g ->
-                                                            favourites.rank(
-                                                                g.versions.map { Favourites.key(it.channel, login) }
-                                                            )
-                                                        }
-                                                val favFilms =
-                                                    library.films.filter { Favourites.key(it, login) in favs }
-                                                val favShows = library.shows.filter { Favourites.key(it) in favs }
+                                                    remember(library, favs, favourites.order) {
+                                                        library.liveIndex.favouritesInOrder(favs, favourites::rank)
+                                                    }
+                                                val favFilms = remember(library, favs) { library.favouriteFilms(favs) }
+                                                val favShows = remember(library, favs) { library.favouriteShows(favs) }
                                                 if (favChannels.isEmpty() && favFilms.isEmpty() && favShows.isEmpty())
                                                     Note("Nothing starred yet.")
                                                 var given = false
@@ -2746,10 +2748,8 @@ internal fun MainScreen(
                                                 // favourite channels.
                                                 val openOn = remember(Choices.changes) { OpenOn.get(context) }
                                                 val favChannels =
-                                                    remember(library, favs) {
-                                                        library.groups.filter { g ->
-                                                            g.versions.any { Favourites.key(it.channel, true) in favs }
-                                                        }
+                                                    remember(library, favs, favourites.order) {
+                                                        library.liveIndex.favouritesInOrder(favs, favourites::rank)
                                                     }
                                                 val openChoices = listOf("", "last") + favChannels.map { it.id }
                                                 FocusRow(
@@ -2766,9 +2766,7 @@ internal fun MainScreen(
                                                         when (openOn) {
                                                             "" -> "Home"
                                                             "last" -> "Last channel"
-                                                            else ->
-                                                                library.groups.firstOrNull { it.id == openOn }?.name
-                                                                    ?: "Home"
+                                                            else -> library.liveIndex.byId[openOn]?.name ?: "Home"
                                                         },
                                                 )
                                                 val shiftOn = remember(Choices.changes) { Choices.timeShift(context) }
@@ -3533,22 +3531,15 @@ internal fun MainScreen(
         SmallTvLink(
             open = {
                 LastLive.item?.let { small ->
-                    val group =
-                        library.groups.firstOrNull { g -> g.versions.any { it.channel.url == small.url } }
-                            ?: library.groups.firstOrNull { it.name == small.name }
+                    val index = library.liveIndex
+                    val group = index.playing(small)
                     if (group == null) onPlay(listOf(small), 0, true, SMALL_TV_KEY)
                     else {
                         // Full screen with the channels around it, so ▲ ▼ change channel there. A favourite: the
                         // favourites, in their order; else its category.
-                        val favSet = library.liveIndex.favourites(favs)
                         val around =
-                            if (group in favSet)
-                                library.groups
-                                    .filter { it in favSet }
-                                    .sortedBy { g ->
-                                        favourites.rank(g.versions.map { Favourites.key(it.channel, login) })
-                                    }
-                            else library.liveIndex.byCategory[group.listId].orEmpty()
+                            if (group in index.favourites(favs)) index.favouritesInOrder(favs, favourites::rank)
+                            else index.byCategory[group.listId].orEmpty()
                         val list = around.ifEmpty { listOf(group) }
                         val at = list.indexOf(group).coerceAtLeast(0)
                         onPlay(
@@ -3696,13 +3687,7 @@ internal fun MainScreen(
                                             recShown != null)
                                 ) {
                                     val group =
-                                        remember(small?.url, library) {
-                                            small?.let { s ->
-                                                library.groups.firstOrNull { g ->
-                                                    g.versions.any { it.channel.url == s.url }
-                                                }
-                                            }
-                                        }
+                                        remember(small?.url, library) { small?.let { library.liveIndex.playing(it) } }
                                     val narrow = section == Section.FILMS || section == Section.SERIES
                                     Column(
                                         Modifier.width(if (narrow) 220.dp else SIDE_WIDTH).fillMaxHeight(),

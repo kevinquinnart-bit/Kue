@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -41,15 +41,6 @@ object Recent {
     fun clear(context: Context) {
         prefs(context).edit().remove("live").apply()
         changes++
-    }
-
-    /** [groups] that are in [recent], in the order they were watched, newest first. */
-    fun <T> pick(groups: List<T>, recent: List<String>, urls: (T) -> List<String>): List<T> {
-        val rank = recent.withIndex().associate { it.value to it.index }
-        return groups
-            .mapNotNull { g -> urls(g).mapNotNull { rank[it] }.minOrNull()?.let { g to it } }
-            .sortedBy { it.second }
-            .map { it.first }
     }
 }
 

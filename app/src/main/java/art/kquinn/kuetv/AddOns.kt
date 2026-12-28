@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuetv
 
 import com.google.gson.JsonArray
@@ -380,6 +380,8 @@ object AddOns {
     private val bareYear = Regex("\\s((?:19|20)\\d{2})$")
     private val languagePrefix = Regex("^[A-Z]{2,3}\\s*[-|:]\\s*")
     private val marks = Regex("[^\\p{L}\\p{N}]+")
+    private val emptyBrackets = Regex("[(\\[]\\s*[)\\]]")
+    private val spaces = Regex("\\s+")
 
     /** A provider's name for a film ("EN - A Film 4K (2024)") as its plain title and its year, when it gives one. */
     fun title(name: String): Pair<String, Int?> {
@@ -390,8 +392,8 @@ object AddOns {
         text = languagePrefix.replace(text.trim(), "")
         text =
             text
-                .replace(Regex("[(\\[]\\s*[)\\]]"), " ")
-                .replace(Regex("\\s+"), " ")
+                .replace(emptyBrackets, " ")
+                .replace(spaces, " ")
                 .trimStart { !it.isLetterOrDigit() }
                 .trimEnd { !it.isLetterOrDigit() && it !in ")!?." }
         return (if (text.isEmpty()) name.trim() else text) to y

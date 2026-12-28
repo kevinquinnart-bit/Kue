@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -13,6 +13,8 @@ import java.io.InputStream
 import java.net.URI
 import java.text.Normalizer
 import java.text.SimpleDateFormat
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.Locale
 import java.util.TreeSet
 import java.util.concurrent.TimeUnit
@@ -352,11 +354,35 @@ object FreeGuides {
     }
 
     /** "20261117222000 +0000" as milliseconds; null when it isn't that shape. */
-    fun time(text: String): Long? = runCatching {
-        val f = SimpleDateFormat("yyyyMMddHHmmss Z", Locale.UK)
-        f.parse(text.trim().let { if (it.length == 14) "$it +0000" else it })?.time
+    fun time(text: String): Long? {
+        val at = text.trim().let { if (it.length == 14) "$it +0000" else it }
+        return plainTime(at)
+            ?: runCatching { SimpleDateFormat("yyyyMMddHHmmss Z", Locale.UK).parse(at)?.time }.getOrNull()
     }
-        .getOrNull()
+
+    /**
+     * The usual shape of a time, read by hand: a guide has tens of thousands of them, and Android's own reader of dates
+     * is slow to set up for each. Null for any other shape.
+     */
+    private fun plainTime(at: String): Long? {
+        if (at.length != 20 || at[14] != ' ' || (at[15] != '+' && at[15] != '-')) return null
+        for (i in at.indices) if (i != 14 && i != 15 && at[i] !in '0'..'9') return null
+        val number = { from: Int, to: Int -> (from until to).fold(0) { n, i -> n * 10 + (at[i] - '0') } }
+        val local =
+            runCatching {
+                LocalDateTime.of(
+                    number(0, 4),
+                    number(4, 6),
+                    number(6, 8),
+                    number(8, 10),
+                    number(10, 12),
+                    number(12, 14),
+                )
+            }
+                .getOrNull() ?: return null
+        val ahead = number(16, 18) * 3_600 + number(18, 20) * 60
+        return (local.toEpochSecond(ZoneOffset.UTC) - if (at[15] == '+') ahead else -ahead) * 1_000
+    }
 
     /** The regions a channel's name can end with: "BBC One London" is a BBC One. */
     private val regions =
@@ -405,18 +431,22 @@ object FreeGuides {
 
     private val tags = Regex("^(\\[[^]]*]|\\|[^|]*\\||[a-z]{2,3}\\s*[:|]|[a-z]{2,3}\\s+-)\\s*")
     private val quality = Regex("\\b(hd|fhd|uhd|sd|4k|hevc|h265|raw|backup)\\b")
+    private val marks = Regex("\\p{M}+")
+    private val others = Regex("[^a-z0-9+ ]")
+    private val spaces = Regex("\\s+")
 
     /** A channel's name, plain: "UK: BBC One HD" and "BBC ONE (HD)" both as "bbc one"; "RTÉ One" as "rte one". */
     fun plain(name: String): String {
-        val noMarks = Normalizer.normalize(name, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        val noMarks =
+            if (name.all { it.code < 128 }) name else Normalizer.normalize(name, Normalizer.Form.NFD).replace(marks, "")
         return noMarks
             .lowercase()
             .trim()
             .replace(tags, "")
             .replace("&", " and ")
             .replace(quality, " ")
-            .replace(Regex("[^a-z0-9+ ]"), " ")
-            .replace(Regex("\\s+"), " ")
+            .replace(others, " ")
+            .replace(spaces, " ")
             .trim()
     }
 }

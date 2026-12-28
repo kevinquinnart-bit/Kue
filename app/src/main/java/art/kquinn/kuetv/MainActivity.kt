@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -456,6 +456,43 @@ private class ToMake(
     val irishFirst: Boolean,
 )
 
+/** How the person has the lists shown: made again only when some of this is different. */
+private data class ShownAs(
+    val lists: Int,
+    /** Of live TV, films and series, the categories left out, and the order of the rest. */
+    val hidden: List<Set<String>>,
+    val order: List<List<String>>,
+    val names: Map<String, String>,
+    val hiddenChannels: Set<String>,
+) {
+    /** The lists shown so: channels under names of the person's own, without what is hidden, each kind in its order. */
+    fun of(lib: Library): Library =
+        lib.renamed(names)
+            .without(hidden[0], hidden[1], hidden[2])
+            .inOrder(order[0], order[1], order[2])
+            .withoutChannels(hiddenChannels)
+
+    companion object {
+        fun now(context: Context, lib: Library, kids: Boolean): ShownAs {
+            // A kids profile: adult categories hidden too.
+            val adult: (List<Category>) -> Set<String> = { cats ->
+                if (kids) cats.filter { Profiles.isAdult(it.name) }.mapTo(HashSet()) { it.id } else emptySet()
+            }
+            return ShownAs(
+                lib.number,
+                listOf(
+                    Choices.hidden(context, "live") + adult(lib.liveCategories),
+                    Choices.hidden(context, "film") + adult(lib.filmCategories),
+                    Choices.hidden(context, "show") + adult(lib.showCategories),
+                ),
+                listOf("live", "film", "show").map { Choices.order(context, it) },
+                Renames.all(context),
+                HiddenChannels.all(context),
+            )
+        }
+    }
+}
+
 /** The time since [from], for the report: "2.4 seconds". */
 private fun seconds(from: Long): String =
     String.format(Locale.UK, "%.1f", (SystemClock.uptimeMillis() - from) / 1000f) + " seconds"
@@ -508,12 +545,12 @@ internal fun App() {
                         val made = Combined.merge(base, parts.others).withFree(parts.free)
                         // With nothing to add to them these are the lists already in use, put together the old way.
                         (if (made === base) made.again() else made).also {
-                            it.groups
                             it.liveIndex
                             ChannelLists.update(it)
                         }
                     }
-                if (first) Report.note("Provider", "sorting the channels took " + seconds(from))
+                val rows = built?.groups?.size ?: 0
+                if (first) Report.note("Provider", "sorting the channels took " + seconds(from) + ": $rows rows")
             }
     }
     val library = built
@@ -659,38 +696,19 @@ internal fun App() {
     // screen, with the channels' rows and Live TV's lists, as [built] is: made on the screen it would hold the remote
     // up. The last lists stay up while new ones are made.
     var shownLibrary by remember { mutableStateOf<Library?>(null) }
+    var shownAs by remember { mutableStateOf<ShownAs?>(null) }
     LaunchedEffect(library, Choices.changes, kids, Renames.changes, HiddenChannels.changes) {
         val lib = library
         if (lib == null) {
             shownLibrary = null
+            shownAs = null
             return@LaunchedEffect
         }
-        shownLibrary =
-            withContext(Dispatchers.Default) {
-                // A kids profile: adult categories hidden too.
-                val adult: (List<Category>) -> Set<String> = { cats ->
-                    if (kids) cats.filter { Profiles.isAdult(it.name) }.mapTo(HashSet()) { it.id } else emptySet()
-                }
-                // Channels given names of the user's own.
-                lib.renamed(Renames.all(context))
-                    .without(
-                        Choices.hidden(context, "live") + adult(lib.liveCategories),
-                        Choices.hidden(context, "film") + adult(lib.filmCategories),
-                        Choices.hidden(context, "show") + adult(lib.showCategories),
-                    )
-                    // ...and each kind's categories in the user's own order.
-                    .inOrder(
-                        Choices.order(context, "live"),
-                        Choices.order(context, "film"),
-                        Choices.order(context, "show"),
-                    )
-                    // ...and without the channels hidden one by one.
-                    .withoutChannels(HiddenChannels.all(context))
-                    .also {
-                        it.groups
-                        it.liveIndex
-                    }
-            }
+        val asked = withContext(Dispatchers.Default) { ShownAs.now(context, lib, kids) }
+        // Most settings have nothing to do with the lists.
+        if (asked == shownAs) return@LaunchedEffect
+        shownLibrary = withContext(Dispatchers.Default) { asked.of(lib).also { it.getReady() } }
+        shownAs = asked
     }
     // Each time KueTV comes to the front: carry on copying any recordings that are waiting for Google Drive.
     LaunchedEffect(Resumes.count) { Recordings.wake(context) }
@@ -1142,15 +1160,7 @@ internal fun App() {
         loaded?.let {
             Report.note(
                 "Provider",
-                "loaded: " +
-                    it.channels.size +
-                    " channels as " +
-                    it.groups.size +
-                    " rows, " +
-                    it.films.size +
-                    " films, " +
-                    it.shows.size +
-                    " series",
+                "loaded: " + it.channels.size + " channels, " + it.films.size + " films, " + it.shows.size + " series",
             )
         }
     }
@@ -1244,9 +1254,7 @@ internal fun App() {
         val skipped = SeriesLinks.skipped(context)
         for (link in SeriesLinks.all(context)) {
             val group =
-                lib.groups.firstOrNull { g -> g.versions.any { it.channel.id == link.channelId } }
-                    ?: lib.groups.firstOrNull { it.name == link.channelName }
-                    ?: continue
+                lib.groupOf[link.channelId] ?: lib.groups.firstOrNull { it.name == link.channelName } ?: continue
             // A series set on the UK version stays with the UK version's guide.
             val from = group.guideFor(link.channelId)
             val listing = runCatching {
@@ -1324,11 +1332,8 @@ internal fun App() {
         val group =
             when {
                 choice.isEmpty() -> null
-                choice == "last" ->
-                    Recent.all(context).firstOrNull()?.let { key ->
-                        lib.groups.firstOrNull { g -> g.versions.any { it.channel.url == key } }
-                    }
-                else -> lib.groups.firstOrNull { it.id == choice }
+                choice == "last" -> lib.liveIndex.at(Recent.all(context).take(1)).firstOrNull()
+                else -> lib.liveIndex.byId[choice]
             } ?: return@LaunchedEffect
         if (AddOns.showable(group.lightest.url)) LastLive.item = Playable(group.name, group.lightest.url)
         playing = Playing(listOf(livePlayable(group, lib.account, lib.serverAheadSec)), 0, true)
@@ -1477,9 +1482,7 @@ internal fun App() {
                             if (!now.live || whole == null) null
                             else
                                 ({ item ->
-                                    val group =
-                                        whole.groups.firstOrNull { g -> g.versions.any { it.channel.url == item.url } }
-                                            ?: whole.groups.firstOrNull { it.name == item.name }
+                                    val group = whole.liveIndex.playing(item)
                                     if (group != null) {
                                         val login = whole.account != null
                                         val cat = browse.liveCategory
@@ -1500,7 +1503,7 @@ internal fun App() {
                                                 // A topic (Sport, News...): the channel is in it when one of its
                                                 // categories is.
                                                 cat.startsWith(Topics.PREFIX) -> {
-                                                    val topics = Topics.byCategory(whole.liveCategories, whole.channels)
+                                                    val topics = whole.liveIndex.categoryTopic
                                                     group.versions.any { v ->
                                                         topics[v.channel.categoryId] == cat.removePrefix(Topics.PREFIX)
                                                     }

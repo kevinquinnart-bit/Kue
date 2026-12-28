@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.pm.PackageManager
@@ -124,8 +124,10 @@ class ArrowsTest {
         LastLive.item = null
     }
 
-    /** [tv]: with the small TV showing, as it is once something has been watched. */
-    private fun open(part: String, tv: Boolean = false) {
+    /**
+     * [tv]: with the small TV showing, as it is once something has been watched. [ms]: how long it is left to settle.
+     */
+    private fun open(part: String, tv: Boolean = false, ms: Long = 2_000) {
         if (tv) LastLive.item = Playable("Channel 100", "http://127.0.0.1:1/1.ts")
         // Android's picture code, woken here: otherwise the first picture made off the screen stops the test.
         Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(IntBuffer.allocate(1))
@@ -136,7 +138,7 @@ class ArrowsTest {
         favourites.toggleAll(library.shows.take(7).map { Favourites.key(it) })
         rule.mainClock.autoAdvance = false
         rule.setContent { PartForChecks(library, favourites, part) }
-        settle(2_000)
+        settle(ms)
     }
 
     @Test
@@ -309,6 +311,16 @@ class ArrowsTest {
         assertTrue("several rows: $down", down.size > 3)
         // Up may go one further, to the banner over the tiles.
         assertEquals(down.reversed(), up.take(down.size))
+    }
+
+    @Test
+    fun downOnHomeBeforeItsRowsAreThereStillGoesToTheFirst() {
+        open("Home", ms = 100)
+        val tile = on()
+        press(Key.DirectionDown, 0)
+        settle(2_000)
+        val row = on()!!
+        assertTrue("from $tile to $row", row.y > tile!!.y && "Channel 100" in row.name)
     }
 
     @Test

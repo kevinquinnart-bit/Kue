@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -161,6 +161,9 @@ class Library(
     /** How far the provider's own clock is ahead of world time, in seconds. Catch-up is asked for on its clock. */
     val serverAheadSec: Int = 0,
 ) {
+    /** Tells one making of the lists from another, where holding on to the lists themselves would keep them all. */
+    val number: Int = made.incrementAndGet()
+
     init {
         // Protected channels' keys, ready for when one is played.
         for (c in channels) Drm.Lock.of(c.drm)?.let { Drm.note(c.url, it) }
@@ -177,6 +180,30 @@ class Library(
         val lists = liveCategories.associate { it.id to it.name }
         Versions.group(rest) { lists[it.categoryId].orEmpty().removePrefix("Free: ") } +
             fromAddOns.map { ChannelGroup(it.name, listOf(Version(it, "", 0))) }
+    }
+
+    private val filmAt by lazy { IdTable(films.size) { if (account != null) films[it].id else films[it].url } }
+    private val showAt by lazy { IdTable(shows.size) { shows[it].id } }
+
+    /** The favourite films, from the favourites' keys, as the lists have them. */
+    fun favouriteFilms(keys: Set<String>): List<Film> = places(keys, "film:", filmAt).map { films[it] }
+
+    /** The favourite series, the same way. */
+    fun favouriteShows(keys: Set<String>): List<Show> = places(keys, "show:", showAt).map { shows[it] }
+
+    private fun places(keys: Set<String>, kind: String, table: IdTable): List<Int> =
+        keys
+            .mapNotNull { k ->
+                if (k.startsWith(kind)) table.find(k.substring(kind.length)).takeIf { it >= 0 } else null
+            }
+            .sorted()
+
+    /** Works out all the screens will ask of these lists, away from them: on the screen it would hold the remote up. */
+    fun getReady() {
+        liveIndex
+        groupOf
+        filmAt
+        showAt
     }
 
     /**
@@ -281,6 +308,8 @@ class Library(
     }
 
     companion object {
+        private val made = AtomicInteger()
+
         /** How a free channel's number and category begin, to tell them from the provider's. */
         const val FREE = "free:"
 
@@ -297,7 +326,9 @@ class Library(
 
     /** For each channel as the provider lists it, the one row it sits behind. */
     val groupOf: Map<String, ChannelGroup> by lazy {
-        groups.flatMap { g -> g.versions.map { it.channel.id to g } }.toMap()
+        HashMap<String, ChannelGroup>(channels.size * 2).apply {
+            for (g in groups) for (v in g.versions) put(v.channel.id, g)
+        }
     }
 }
 
@@ -319,6 +350,8 @@ class Version(
     /** From another provider shown alongside the one in use: kept behind its versions, as a backup. */
     val other: Boolean
         get() = Combined.isOther(channel.id)
+
+    fun sameAs(v: Version): Boolean = channel == v.channel && label == v.label && rank == v.rank && place == v.place
 }
 
 /**
@@ -377,6 +410,15 @@ class ChannelGroup(val name: String, val versions: List<Version>, known: Version
 
     val logo: String
         get() = versions.firstOrNull { it.channel.logo.isNotBlank() }?.channel?.logo.orEmpty()
+
+    /** Whether nothing about the channel is different in [g], from lists that have come in again. */
+    fun sameAs(g: ChannelGroup): Boolean =
+        this === g ||
+            (id == g.id &&
+                name == g.name &&
+                start == g.start &&
+                versions.size == g.versions.size &&
+                versions.indices.all { versions[it].sameAs(g.versions[it]) })
 }
 
 /**
@@ -1236,9 +1278,11 @@ object Provider {
                 channelId +
                 ".ts"
 
+    private val wallTime = Regex("(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}):(\\d{2})")
+
     /** "2026-11-15 20:00:00" as the "2026-11-15:20-00" a catch-up address uses; null when it isn't that shape. */
     private fun wallStamp(text: String): String? {
-        val m = Regex("(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}):(\\d{2})").find(text) ?: return null
+        val m = wallTime.find(text) ?: return null
         return m.groupValues[1] + ":" + m.groupValues[2] + "-" + m.groupValues[3]
     }
 
@@ -1482,15 +1526,20 @@ class LiveIndex(lib: Library) {
     val free: List<ChannelGroup>
     val byId: Map<String, ChannelGroup>
     private val byKey: Map<String, List<ChannelGroup>>
+    private val byUrl: Map<String, ChannelGroup>
+    private val login = lib.account != null
+    /** How far down the lists each channel is. */
+    private val place = IdentityHashMap<ChannelGroup, Int>(lib.groups.size)
 
     init {
-        val login = lib.account != null
         val cat = HashMap<String, MutableList<ChannelGroup>>()
         val top = HashMap<String, MutableList<ChannelGroup>>()
         val freeList = ArrayList<ChannelGroup>()
         val ids = HashMap<String, ChannelGroup>()
         val keys = HashMap<String, MutableList<ChannelGroup>>()
+        val urls = HashMap<String, ChannelGroup>(lib.channels.size * 2)
         for (g in lib.groups) {
+            place[g] = place.size
             ids.putIfAbsent(g.id, g)
             if (g.versions.any { it.free }) freeList.add(g)
             val cats = HashSet<String>()
@@ -1498,6 +1547,7 @@ class LiveIndex(lib: Library) {
             for (v in g.versions) {
                 cats.add(v.channel.categoryId)
                 categoryTopic[v.channel.categoryId]?.let { topics.add(it) }
+                urls.putIfAbsent(v.channel.url, g)
                 val list = keys.getOrPut(Favourites.key(v.channel, login)) { ArrayList(1) }
                 if (list.lastOrNull() !== g) list.add(g)
             }
@@ -1510,6 +1560,7 @@ class LiveIndex(lib: Library) {
         free = freeList
         byId = ids
         byKey = keys
+        byUrl = urls
     }
 
     /** The channels that are favourites, from the favourites' keys. */
@@ -1517,5 +1568,52 @@ class LiveIndex(lib: Library) {
         val out = Collections.newSetFromMap(IdentityHashMap<ChannelGroup, Boolean>())
         for (k in keys) byKey[k]?.let { out.addAll(it) }
         return out
+    }
+
+    /** The favourite channels in the person's own order ([rank]), the rest after them as the lists have them. */
+    fun favouritesInOrder(keys: Set<String>, rank: (List<String>) -> Int): List<ChannelGroup> =
+        favourites(keys)
+            .sortedBy { place[it] ?: 0 }
+            .sortedBy { g -> rank(g.versions.map { Favourites.key(it.channel, login) }) }
+
+    /** The channels at these addresses, in the order of the addresses. */
+    fun at(urls: List<String>): List<ChannelGroup> = urls.mapNotNull { byUrl[it] }.distinct()
+
+    /** The channel being played, by its address, or failing that by its name. */
+    fun playing(item: Playable): ChannelGroup? = byUrl[item.url] ?: byName[item.name]
+
+    private val byName: Map<String, ChannelGroup> by lazy {
+        HashMap<String, ChannelGroup>(lib.groups.size * 2).apply { for (g in lib.groups) putIfAbsent(g.name, g) }
+    }
+}
+
+/**
+ * Where each of a long list is, by its id: found at once, where looking through the list held the screen up. It keeps
+ * numbers only, as a provider can list a hundred thousand films.
+ */
+internal class IdTable(size: Int, private val idAt: (Int) -> String) {
+    private val table = IntArray(Integer.highestOneBit(maxOf(size, 4)) * 4)
+
+    init {
+        for (i in 0 until size) {
+            val at = slotOf(idAt(i))
+            // The first of two with the same id is the one found.
+            if (table[at] == 0) table[at] = i + 1
+        }
+    }
+
+    /** Its place in the list; -1 when it isn't there. */
+    fun find(id: String): Int = table[slotOf(id)] - 1
+
+    /** Where [id] is in the table, or the empty slot it would go in. */
+    private fun slotOf(id: String): Int {
+        var at = (id.hashCode() * SPREAD ushr 7) and (table.size - 1)
+        while (table[at] != 0 && idAt(table[at] - 1) != id) at = (at + 1) and (table.size - 1)
+        return at
+    }
+
+    private companion object {
+        /** Ids are mostly numbers in a row, whose hashes are too: this throws them well apart. */
+        const val SPREAD = -1640531527
     }
 }

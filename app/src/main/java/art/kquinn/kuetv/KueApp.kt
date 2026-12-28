@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.app.ActivityManager
@@ -36,11 +36,12 @@ class KueApp : ICSOpenVPNApplication() {
             previous?.uncaughtException(thread, error)
         }
         super.onCreate()
+        // Only KueTV's own process (the VPN runs in a second one, which starts this too).
+        val main = Build.VERSION.SDK_INT < 28 || Application.getProcessName() == packageName
+        if (main) Thread { runCatching { readSettings() } }.start()
         // Straight after an update KueTV handed over: open it before anything else.
         runCatching {
             if (Report.file == null) Report.keepIn(File(filesDir, "report.txt"))
-            // Only KueTV's own process (the VPN runs in a second one, which starts this too).
-            val main = Build.VERSION.SDK_INT < 28 || Application.getProcessName() == packageName
             if (main) Reopen.onStart(this)
             if (main) PhoneSetup.app = this
             // Why KueTV last closed, when Android closed it (a crash in the phone or TV's own parts leaves no error of
@@ -59,6 +60,15 @@ class KueApp : ICSOpenVPNApplication() {
             val room = InHand.most(this).toLong().coerceAtMost(64L * 1_048_576)
             ImageLoader.Builder(c).memoryCache { MemoryCache.Builder().maxSizeBytes(room).build() }.build()
         }
+    }
+
+    /**
+     * Every settings file, read in side by side while the first screen is still being put together: it asks for a dozen
+     * and more, and waited for each in turn.
+     */
+    private fun readSettings() {
+        val files = File(applicationInfo.dataDir, "shared_prefs").list().orEmpty()
+        files.filter { it.endsWith(".xml") }.forEach { getSharedPreferences(it.removeSuffix(".xml"), MODE_PRIVATE) }
     }
 
     private var lastMemoryNote = 0L

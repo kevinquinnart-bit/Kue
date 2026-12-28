@@ -1,4 +1,4 @@
-// v2026.12.26.3
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -139,11 +139,7 @@ internal fun Pane.ChannelGuide(
     val index = library.liveIndex
     val categories =
         remember(library, channels, catchUp, grouped) {
-            if (catchUp && grouped) index.topicCats
-            else {
-                val used = channels.flatMapTo(HashSet()) { g -> g.versions.map { it.channel.categoryId } }
-                library.liveCategories.filter { it.id in used }
-            }
+            if (catchUp && grouped) index.topicCats else library.liveCategories.filter { it.id in index.byCategory }
         }
     // The guide's own Search, above its categories as in Live TV.
     val search =
@@ -161,7 +157,8 @@ internal fun Pane.ChannelGuide(
     }
     val shown =
         remember(channels, pick.category, favs, favourites?.order, ChannelOrder.changes) {
-            val isFav: (ChannelGroup) -> Boolean = { g -> g.versions.any { Favourites.key(it.channel, true) in favs } }
+            val favSet = index.favourites(favs)
+            val isFav: (ChannelGroup) -> Boolean = { g -> g in favSet }
             // In the order set in Live TV's Favourites.
             val rank: (ChannelGroup) -> Int = { g ->
                 favourites?.rank(g.versions.map { Favourites.key(it.channel, true) }) ?: 0
@@ -171,7 +168,7 @@ internal fun Pane.ChannelGuide(
                 pick.category == FAVOURITES -> channels.filter(isFav)
                 pick.category.startsWith(Topics.PREFIX) ->
                     index.byTopic[pick.category.removePrefix(Topics.PREFIX)].orEmpty()
-                else -> channels.filter { g -> g.versions.any { it.channel.categoryId == pick.category } }
+                else -> index.byCategory[pick.category].orEmpty()
             }.let { list ->
                 // Favourites first, in that order, in every category; the rest as listed. Then as moved by hand, as in
                 // Live TV.

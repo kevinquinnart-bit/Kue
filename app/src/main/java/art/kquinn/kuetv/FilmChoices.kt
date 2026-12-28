@@ -1,16 +1,21 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Films and episodes watched to the end, kept on this device. One is marked by itself when it ends or is left in its
@@ -107,18 +112,43 @@ object Listing {
             0 -> items.sortedByDescending(rating)
             1 -> items.sortedByDescending(added)
             2 -> items.sortedByDescending(year)
-            3 -> items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { plainName(name(it)) })
-            4 -> items.sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { plainName(name(it)) })
+            3 -> byName(items, name, String.CASE_INSENSITIVE_ORDER)
+            4 -> byName(items, name, String.CASE_INSENSITIVE_ORDER.reversed())
             else -> items
         }
 
+    /** Each plain name is worked out once, not at every comparison: that is slow, and there are tens of thousands. */
+    private fun <T> byName(items: List<T>, name: (T) -> String, order: Comparator<String>): List<T> =
+        items.map { plainName(name(it)) to it }.sortedWith(compareBy(order) { it.first }).map { it.second }
+
+    private val tag = Regex("^(\\[[^]]*]|\\|[^|]*\\||[A-Z]{2,4}\\s*[-:|]\\s)\\s*")
+    private val article = Regex("^(the|a|an)\\s+", RegexOption.IGNORE_CASE)
+
     /** "|UK| The Batman" as "Batman": a provider's tag and a leading "The" or "A" don't count for A to Z. */
-    fun plainName(name: String): String =
-        name
-            .trim()
-            .replace(Regex("^(\\[[^]]*]|\\|[^|]*\\||[A-Z]{2,4}\\s*[-:|]\\s)\\s*"), "")
-            .replace(Regex("^(the|a|an)\\s+", RegexOption.IGNORE_CASE), "")
-            .trim()
+    fun plainName(name: String): String = name.trim().replace(tag, "").replace(article, "").trim()
+}
+
+/** Films or series as listed: [items], put in order, and what they were put in order for. */
+internal class Listed<T>(val of: List<Any?>, val items: List<T>, id: (T) -> String) {
+    private val places = IdTable(items.size) { id(items[it]) }
+
+    fun has(id: String): Boolean = places.find(id) >= 0
+}
+
+/**
+ * Keeps [kept] the list for [of], made away from the screen: with tens of thousands of films, putting them in order on
+ * it held the remote up. The last list stays up meanwhile, and coming back from the player is straight to it.
+ */
+@Composable
+internal fun <T> KeepListed(
+    kept: MutableState<Listed<T>?>,
+    of: List<Any?>,
+    id: (T) -> String,
+    make: () -> List<T>,
+) {
+    LaunchedEffect(of) {
+        if (kept.value?.of != of) kept.value = withContext(Dispatchers.Default) { Listed(of, make(), id) }
+    }
 }
 
 /**

@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -40,6 +40,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -183,23 +185,27 @@ internal fun HomeScreen(
 ) {
     val context = LocalContext.current
     val phone = LocalPhone.current
-    val login = library.account != null
+    // The rows below are made of these, not of [library] itself, so lists that come in again with nothing changed leave
+    // them as they are.
+    val account = library.account
+    val ahead = library.serverAheadSec
+    val login = account != null
     val favs = favourites.keys
     val tiles = Section.entries.filter { it != Section.HOME }
     val channels =
-        remember(library, favs, favourites.order) {
-            library.groups
-                .filter { g -> g.versions.any { Favourites.key(it.channel, login) in favs } }
-                .sortedBy { g -> favourites.rank(g.versions.map { Favourites.key(it.channel, login) }) }
+        steady(library, favs, favourites.order, same = ChannelGroup::sameAs) {
+            library.liveIndex.favouritesInOrder(favs, favourites::rank)
         }
-    val playables = remember(channels) { channels.map { livePlayable(it, library.account, library.serverAheadSec) } }
-    val clock by
-        produceState(homeClock()) {
-            while (true) {
-                delay(10_000)
-                value = homeClock()
-            }
-        }
+    val playables = remember(channels, account, ahead) { channels.map { livePlayable(it, account, ahead) } }
+    val recentNow = Recent.changes
+    val recent = steady(library, recentNow, same = ChannelGroup::sameAs) { library.liveIndex.at(Recent.all(context)) }
+    val favFilms = steady(library, favs, same = { a, b -> a == b }) { library.favouriteFilms(favs) }
+    val favShows = steady(library, favs, same = { a, b -> a == b }) { library.favouriteShows(favs) }
+    val play by rememberUpdatedState(onPlay)
+    val open by rememberUpdatedState(onOpen)
+    val carryOn by rememberUpdatedState(onCarryOn)
+    val openFilm by rememberUpdatedState(onFilm)
+    val openShow by rememberUpdatedState(onShow)
     // TV: everything down to the section tiles stays put; the rows below scroll in their own space, so
     // nothing is pushed off the top. The margins keep clear of the edges a TV can cut off.
     Column(
@@ -215,51 +221,9 @@ internal fun HomeScreen(
             ),
         verticalArrangement = Arrangement.spacedBy(if (phone) 14.dp else 6.dp),
     ) {
-        // The top. Phone: the app's name and the time. TV, as on Freely: what the remote is on (or the channel last
-        // watched) in big letters on the left, and the channel last watched still playing on the right.
-        val last = LastLive.item
         val rowSteps = remember { RowSteps() }
-        val smallTv = remember(Choices.changes) { Choices.smallTv(context) }
-        var hero by remember { mutableStateOf<HomeHero?>(null) }
-        if (phone) {
-            Column(Modifier.fillMaxWidth()) {
-                KueLogo(36.dp)
-                Text(clock, color = Soft, fontSize = 18.sp)
-            }
-        } else {
-            val lastGroup =
-                remember(library, last) {
-                    last?.let { l ->
-                        library.groups.firstOrNull { g -> g.versions.any { it.channel.url == l.url } }
-                            ?: library.groups.firstOrNull { it.name == l.name }
-                    }
-                }
-            val shownHero = hero ?: (lastGroup ?: channels.firstOrNull())?.let { HomeHero.OnChannel(it) }
-            // The banner of what is trending on Netflix, Prime Video, iPlayer and the rest, in place of Amazon's. Until
-            // it has been fetched (or with no internet): the channel last watched.
-            LaunchedEffect(Unit) { Trending.load(context) }
-            val slides = Trending.slides
-            // 222 tall, with room for the lines of words: the clock and the service share one.
-            if (slides.isNotEmpty()) TrendingBanner(slides, clock, Modifier.fillMaxWidth().height(222.dp))
-            else
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            KueLogo(30.dp)
-                            Spacer(Modifier.width(16.dp))
-                            Text(clock, color = Soft, fontSize = 16.sp, maxLines = 1)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        if (shownHero != null) HeroWords(shownHero, library.account)
-                    }
-                    if (last != null && smallTv) MiniTv(last, Modifier.width(SIDE_WIDTH))
-                    else if (shownHero != null) HeroPicture(shownHero, Modifier.width(SIDE_WIDTH))
-                }
-        }
+        val hero = remember { mutableStateOf<HomeHero?>(null) }
+        HomeTop(library, channels, hero)
 
         // TV: a clear gap under the banner before the section tiles.
         if (!phone) Spacer(Modifier.height(8.dp))
@@ -281,7 +245,7 @@ internal fun HomeScreen(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(between)) {
                             row.forEach { s ->
                                 Tile(
-                                    { onOpen(s) },
+                                    { open(s) },
                                     Modifier.weight(1f).aspectRatio(1.1f),
                                     tone = Tones.section(s.label).takeIf { Looks.colourful },
                                     side = side,
@@ -326,7 +290,7 @@ internal fun HomeScreen(
                 tiles.forEach { s ->
                     // The picture beside the name, so the tile is short and the banner above can be tall.
                     Tile(
-                        { onOpen(s) },
+                        { open(s) },
                         size.then(if (s == state.cameFrom) Modifier.focusRequester(homeFocus) else Modifier),
                         tone = Tones.section(s.label).takeIf { Looks.colourful },
                         side = 8.dp,
@@ -414,7 +378,7 @@ internal fun HomeScreen(
                                     val key = "home:" + channel.id
                                     val onNow =
                                         guideFor(
-                                                library.account,
+                                                account,
                                                 channel.versions[channel.start].channel.id,
                                                 channel.guideName,
                                             )
@@ -423,7 +387,7 @@ internal fun HomeScreen(
                                                 g.firstOrNull { it.startMs <= at && it.stopMs > at }
                                             }
                                     HomeCard(
-                                        { onPlay(playables, i, true, key) },
+                                        { play(playables, i, true, key) },
                                         Modifier.width(if (phone) 150.dp else 152.dp)
                                             .then(
                                                 if (key == state.resumeKey) Modifier.focusRequester(resume)
@@ -437,7 +401,7 @@ internal fun HomeScreen(
                                                 channel.versions.map { Favourites.key(it.channel, login) }
                                             )
                                         },
-                                        onFocus = { hero = HomeHero.OnChannel(channel) },
+                                        onFocus = { hero.value = HomeHero.OnChannel(channel) },
                                         bar =
                                             onNow?.let {
                                                 ((System.currentTimeMillis() - it.startMs).toFloat() /
@@ -455,18 +419,9 @@ internal fun HomeScreen(
                 {
                     Column(verticalArrangement = blockSpacing) {
                         // The channels watched lately, newest first, as Live TV's "Recently watched".
-                        val recentNow = Recent.changes
-                        val recent =
-                            remember(library, recentNow) {
-                                Recent.pick(library.groups, Recent.all(context)) { g ->
-                                    g.versions.map { it.channel.url }
-                                }
-                            }
                         if (recent.isNotEmpty()) {
                             val recentPlay =
-                                remember(recent) {
-                                    recent.map { livePlayable(it, library.account, library.serverAheadSec) }
-                                }
+                                remember(recent, account, ahead) { recent.map { livePlayable(it, account, ahead) } }
                             Heading("Recently watched")
                             val recentList = remember {
                                 LazyListState(
@@ -483,7 +438,7 @@ internal fun HomeScreen(
                                     val key = "recent:" + channel.id
                                     val onNow =
                                         guideFor(
-                                                library.account,
+                                                account,
                                                 channel.versions[channel.start].channel.id,
                                                 channel.guideName,
                                             )
@@ -492,7 +447,7 @@ internal fun HomeScreen(
                                                 g.firstOrNull { it.startMs <= at && it.stopMs > at }
                                             }
                                     HomeCard(
-                                        { onPlay(recentPlay, i, true, key) },
+                                        { play(recentPlay, i, true, key) },
                                         Modifier.width(if (phone) 150.dp else 152.dp)
                                             .then(
                                                 if (key == state.resumeKey) Modifier.focusRequester(resume)
@@ -506,7 +461,7 @@ internal fun HomeScreen(
                                                 channel.versions.map { Favourites.key(it.channel, login) }
                                             )
                                         },
-                                        onFocus = { hero = HomeHero.OnChannel(channel) },
+                                        onFocus = { hero.value = HomeHero.OnChannel(channel) },
                                         bar =
                                             onNow?.let {
                                                 ((System.currentTimeMillis() - it.startMs).toFloat() /
@@ -545,7 +500,7 @@ internal fun HomeScreen(
                                             " min left" +
                                             if (w.lengthMs > 0) " · " + (w.positionMs * 100 / w.lengthMs) + "%" else ""
                                     HomeCard(
-                                        { onCarryOn(w) },
+                                        { carryOn(w) },
                                         Modifier.width(if (phone) 150.dp else 152.dp)
                                             .then(
                                                 if (key == state.resumeKey) Modifier.focusRequester(resume)
@@ -554,7 +509,7 @@ internal fun HomeScreen(
                                         16f / 9f,
                                         w.name,
                                         left,
-                                        onFocus = { hero = HomeHero.Plain(w.name, left, "", w.poster) },
+                                        onFocus = { hero.value = HomeHero.Plain(w.name, left, "", w.poster) },
                                         // How far through.
                                         bar =
                                             if (w.lengthMs > 0) (w.positionMs.toFloat() / w.lengthMs).coerceIn(0f, 1f)
@@ -886,8 +841,6 @@ internal fun HomeScreen(
                 // Favourite films and series, each in a row of posters. Hold OK takes one off.
                 {
                     Column(verticalArrangement = blockSpacing) {
-                        val favFilms =
-                            remember(library, favs) { library.films.filter { Favourites.key(it, login) in favs } }
                         PosterRow(
                             "Favourite movies",
                             favFilms,
@@ -896,12 +849,12 @@ internal fun HomeScreen(
                             { it.poster },
                             state,
                             resume,
-                            onFilm,
+                            { openFilm(it) },
                             hero = { f ->
                                 val about = state.filmAbout[f.id]
                                 HomeHero.Plain(f.name, about?.line.orEmpty(), about?.plot.orEmpty(), f.poster)
                             },
-                            onHero = { hero = it },
+                            onHero = { hero.value = it },
                         ) {
                             favourites.toggle(Favourites.key(it, login))
                         }
@@ -909,7 +862,6 @@ internal fun HomeScreen(
                 },
                 {
                     Column(verticalArrangement = blockSpacing) {
-                        val favShows = remember(library, favs) { library.shows.filter { Favourites.key(it) in favs } }
                         PosterRow(
                             "Favourite series",
                             favShows,
@@ -918,9 +870,9 @@ internal fun HomeScreen(
                             { it.poster },
                             state,
                             resume,
-                            onShow,
+                            { openShow(it) },
                             hero = { sh -> HomeHero.Plain(sh.name, sh.about.line, sh.about.plot, sh.poster) },
-                            onHero = { hero = it },
+                            onHero = { hero.value = it },
                         ) {
                             favourites.toggle(Favourites.key(it))
                         }
@@ -928,7 +880,93 @@ internal fun HomeScreen(
                 },
             )
         if (phone) Column(verticalArrangement = blockSpacing) { rows.forEach { it() } }
-        else WholeRows(rows, rowSteps, Modifier.fillMaxWidth().weight(1f), peekBelow = 22.dp)
+        else {
+            // Back from something opened in one of the rows: that row is there for the remote to land on.
+            val first = remember {
+                when (state.resumeKey?.substringBefore(':')) {
+                    "home" -> 1
+                    "recent" -> 2
+                    "carry" -> 3
+                    "homefilm",
+                    "homeshow" -> rows.size
+                    else -> 0
+                }
+            }
+            WholeRows(rows, first, rowSteps, Modifier.fillMaxWidth().weight(1f), peekBelow = 22.dp)
+        }
+    }
+}
+
+/**
+ * The top of Home. Phone: the app's name and the time. TV, as on Freely: what the remote is on ([hero], or the channel
+ * last watched) in big letters on the left, and the channel last watched still playing on the right. It is on its own
+ * so that the remote moving, or the time, leaves the rows below as they are.
+ */
+@Composable
+private fun HomeTop(library: Library, channels: List<ChannelGroup>, hero: State<HomeHero?>) {
+    val context = LocalContext.current
+    val clock by
+        produceState(homeClock()) {
+            while (true) {
+                delay(10_000)
+                value = homeClock()
+            }
+        }
+    if (LocalPhone.current) {
+        Column(Modifier.fillMaxWidth()) {
+            KueLogo(36.dp)
+            Text(clock, color = Soft, fontSize = 18.sp)
+        }
+        return
+    }
+    // The banner of what is trending on Netflix, Prime Video, iPlayer and the rest, in place of Amazon's. Until it has
+    // been fetched (or with no internet): the channel last watched.
+    LaunchedEffect(Unit) { Trending.load(context) }
+    val slides = Trending.slides
+    // 222 tall, with room for the lines of words: the clock and the service share one.
+    if (slides.isNotEmpty()) {
+        TrendingBanner(slides, clock, Modifier.fillMaxWidth().height(222.dp))
+        return
+    }
+    val last = LastLive.item
+    val smallTv = remember(Choices.changes) { Choices.smallTv(context) }
+    val lastGroup = remember(library, last) { last?.let { library.liveIndex.playing(it) } }
+    val shownHero = hero.value ?: (lastGroup ?: channels.firstOrNull())?.let { HomeHero.OnChannel(it) }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                KueLogo(30.dp)
+                Spacer(Modifier.width(16.dp))
+                Text(clock, color = Soft, fontSize = 16.sp, maxLines = 1)
+            }
+            Spacer(Modifier.height(10.dp))
+            if (shownHero != null) HeroWords(shownHero, library.account)
+        }
+        if (last != null && smallTv) MiniTv(last, Modifier.width(SIDE_WIDTH))
+        else if (shownHero != null) HeroPicture(shownHero, Modifier.width(SIDE_WIDTH))
+    }
+}
+
+/**
+ * What [make] finds: the very same list as the last time when it holds the same things, so lists that come in again
+ * give the screen nothing to draw afresh. It looks again when one of [keys] changes.
+ */
+@Composable
+private fun <T> steady(vararg keys: Any?, same: (T, T) -> Boolean, make: () -> List<T>): List<T> {
+    val last = remember { ArrayList<List<T>>(1) }
+    return remember(*keys) {
+        val now = make()
+        val before = last.lastOrNull()
+        val found =
+            if (before != null && before.size == now.size && now.indices.all { same(before[it], now[it]) }) before
+            else now
+        last.clear()
+        last.add(found)
+        found
     }
 }
 
@@ -942,16 +980,23 @@ internal object HomeMove {
     @Volatile var active = false
 }
 
+/** How many rows below the ones in sight are put together, for the remote to go on to. */
+private const val ROWS_AHEAD = 2
+
 /**
  * Rows stacked down the screen, shown whole: a row that would be cut off at the bottom is hidden until the remote moves
  * down to it; then the rows move up so it shows in full. Moving up brings rows back.
  *
  * The first row below the whole ones peeks in at the bottom, faded out downwards, so it is plain there are more rows
  * below. It may run [peekBelow] into the space under the rows.
+ *
+ * Only the [first] rows are put together with the rest of Home, then the others one at a time, as far as [ROWS_AHEAD]
+ * beyond those in sight: all of them at once, most of them out of sight, held the remote up whenever Home opened.
  */
 @Composable
 private fun WholeRows(
     rows: List<@Composable () -> Unit>,
+    first: Int,
     steps: RowSteps,
     modifier: Modifier = Modifier,
     peekBelow: Dp = 0.dp,
@@ -968,15 +1013,30 @@ private fun WholeRows(
     // ▲ ▼ go from row to row in their order. The rows that have moved up sit out of sight behind the section tiles, and
     // by what was nearest the remote went from a row straight to the tiles, past those between.
     val spots = remember(rows.size) { List(rows.size) { FocusRequester() } }
+    var made by remember { mutableIntStateOf(first) }
+    // How many of those made are below the ones in sight, not counting any with nothing in them.
+    var below by remember { mutableIntStateOf(0) }
+    // The row the remote is on its way to, when it got there before the row was made.
+    var awaited by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(made, below, awaited, rows.size) {
+        withFrameNanos {}
+        if (awaited >= 0 && ((awaited until minOf(made, rows.size)).any { spots[it].take() } || made >= rows.size))
+            awaited = -1
+        if (made >= rows.size || (below >= ROWS_AHEAD && awaited < 0)) return@LaunchedEffect
+        withFrameNanos {}
+        made++
+    }
     val go: (Int, FocusDirection) -> Boolean = { from, way ->
         val by = if (way == FocusDirection.Up) -1 else 1
         // Rows with nothing in them for the remote are passed over.
-        generateSequence(from) { it + by }.takeWhile { it in rows.indices }.any { spots[it].take() }
+        val there = generateSequence(from) { it + by }.takeWhile { it in 0 until made }.any { spots[it].take() }
+        if (!there && by > 0 && made < rows.size) awaited = maxOf(from, made)
+        there
     }
     steps.enter = { go(top[0], FocusDirection.Down) }
     Layout(
         content = {
-            rows.forEachIndexed { i, row ->
+            rows.take(made).forEachIndexed { i, row ->
                 Box(
                     Modifier.focusRequester(spots[i])
                         .onFocusChanged { if (it.hasFocus) focusedRow = i }
@@ -988,10 +1048,15 @@ private fun WholeRows(
                                 true
                             } else false
                         }
-                        .onArrow(Key.DirectionUp) { !HomeMove.active && go(i - 1, FocusDirection.Up) }
+                        .onArrow(Key.DirectionUp) {
+                            awaited = -1
+                            !HomeMove.active && go(i - 1, FocusDirection.Up)
+                        }
                         .focusGroup()
+                        // Drawn apart, which the fading needs, only while it is the one peeking in.
                         .graphicsLayer {
-                            compositingStrategy = CompositingStrategy.Offscreen
+                            compositingStrategy =
+                                if (peek.first == i) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                         }
                         .drawWithContent {
                             drawContent()
@@ -1030,6 +1095,7 @@ private fun WholeRows(
         top[0] = t
         // Which row peeks in: the first one below the whole ones, when enough of it would show.
         var nowPeek = -1 to 0f
+        var last = t
         run {
             var y = -(0 until t).sumOf { heights[it] }
             placeables.forEachIndexed { i, p ->
@@ -1039,10 +1105,13 @@ private fun WholeRows(
                     if (shows >= least && p.height > 0) nowPeek = i to shows.toFloat()
                     return@run
                 }
+                if (p.height > 0) last = maxOf(last, i)
                 y += heights[i]
             }
         }
         if (nowPeek != peek) peek = nowPeek
+        val further = (maxOf(last, nowPeek.first) + 1 until placeables.size).count { placeables[it].height > 0 }
+        if (further != below) below = further
         layout(constraints.maxWidth, room) {
             var y = -(0 until t).sumOf { heights[it] }
             placeables.forEachIndexed { i, p ->
