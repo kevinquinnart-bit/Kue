@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.28
 package art.kquinn.kuediary
 
 import android.content.Intent
@@ -193,10 +193,18 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Updates.opened()
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
     }
 
-    /** Leaving KueDiary: the journal is saved, the lock's clock starts, and a downloaded update goes on now. */
+    /** A page outside KueDiary opened from here: whoever is using it is expected back, so an update waits longer. */
+    @Deprecated("Still what opens every page")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        KueUpdate.opens(intent)
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
+    }
+
+    /** Leaving KueDiary: the journal is saved, the lock's clock starts, and a downloaded update goes on in a while. */
     override fun onStop() {
         super.onStop()
         Voice.stop()
@@ -205,6 +213,6 @@ class MainActivity : FragmentActivity() {
         if (isChangingConfigurations) return
         Lock.leaving()
         Book.leaving()
-        Updates.installIfReady(applicationContext)
+        Updates.left(applicationContext)
     }
 }

@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.28
 package art.kquinn.kuediary
 
 import android.app.DatePickerDialog
@@ -887,6 +887,7 @@ object EditPage {
         modifier: Modifier = Modifier,
         onChange: (String) -> Unit,
     ) {
+        KueUpdate.Typing(value)
         BasicTextField(
             value = value,
             onValueChange = onChange,
