@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.speech.RecognizerIntent
@@ -96,6 +96,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** The row that is playing, open or chosen gets a short cyan bar at its left instead of a box round it. */
@@ -1104,6 +1105,10 @@ object Ui {
 
     internal val deleteWork = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /** Whether songs are being deleted now. */
+    val isDeleting: Boolean
+        get() = deleteWork.coroutineContext.job.children.any()
+
     /** One thing found outside the music: its part of the list, its name, the line under it, and where it goes. */
     internal class Found(
         val part: String,
@@ -1248,6 +1253,7 @@ object Ui {
             KueSettings.Place("kue", "Your Kue apps", null, "KueVault"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Version"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Check for updates"),
+            KueSettings.Place("help", "Help and about", "Version and updates", "Update by itself"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Show the welcome screen"),
             KueSettings.Place("help", "Help and about", "Problem report", "Copy problem report"),
         )

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.content.Intent
@@ -86,6 +86,7 @@ object OnlineUi {
     private fun Field(hint: String, value: String, onDone: () -> Unit = {}, onChange: (String) -> Unit) {
         Box(Modifier.field(Ui.look), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) Ui.Words(hint, 15, K.Soft)
+            KueUpdate.Typing(value)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,

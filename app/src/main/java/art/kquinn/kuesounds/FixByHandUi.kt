@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.content.ClipboardManager
@@ -1136,6 +1136,7 @@ object FixByHandUi {
             Modifier.field(Ui.look),
             contentAlignment = Alignment.CenterStart,
         ) {
+            KueUpdate.Typing(value)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,

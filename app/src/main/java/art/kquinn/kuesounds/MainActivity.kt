@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.Manifest
@@ -446,10 +446,20 @@ class MainActivity : ComponentActivity() {
             else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         readNotices()
         if (signedIn) Sync.later(1000)
+        Updates.opened()
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
     }
 
-    /** Leaving KueSounds (Home or another app): a downloaded update goes on now, unless music is playing. */
+    /** A page outside KueSounds opened from here: whoever is using it is expected back, so an update waits longer. */
+    @Deprecated("Still what opens every page")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        KueUpdate.opens(intent)
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
+    }
+
+    /**
+     * Leaving KueSounds (Home or another app): a downloaded update goes on in a while, unless music is playing then.
+     */
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations)
@@ -458,7 +468,7 @@ class MainActivity : ComponentActivity() {
                     if (Playing.isPlaying) ", playing (music, podcast, book, radio or sounds)" + playerNoticeWords()
                     else ", nothing playing"
             )
-        if (!isChangingConfigurations) Updates.installIfReady(applicationContext)
+        if (!isChangingConfigurations) Updates.left(applicationContext)
     }
 
     private fun signIn() {

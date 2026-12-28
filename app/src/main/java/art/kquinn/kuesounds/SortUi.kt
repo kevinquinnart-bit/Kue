@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.content.ClipboardManager
@@ -250,6 +250,7 @@ fun Ui.EditField(value: String, secret: Boolean = false, onChange: (String) -> U
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            KueUpdate.Typing(value)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,

@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.27.4 -->
+<!-- v2026.12.28 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Music keeps playing with the screen off, with its controls on the lock screen. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -27,6 +28,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- Putting a newer KueSounds on. The phone asks first. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- On Android 12 and later it doesn't ask again: updates go on by themselves a while after KueSounds is left. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- "Display over other apps": the one way Android lets KueSounds open itself again once an update is on. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
@@ -159,6 +162,11 @@
 
         <!-- Hears back from the phone's installer when a newer KueSounds is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- A download that KueSounds was left in the middle of, seen through. -->
+        <service
+            android:name=".UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Dropbox sign-in comes back here (KueSounds' Dropbox app key). -->
         <activity
             android:name="com.dropbox.core.android.AuthActivity"

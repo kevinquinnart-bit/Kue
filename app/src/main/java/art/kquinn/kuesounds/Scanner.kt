@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -249,14 +249,23 @@ object Scanner {
 
     private fun artFolder() = File(app.filesDir, "art").apply { mkdirs() }
 
-    fun init(context: Context) {
+    /** Reads in what was noted before, so that more can be: all that is needed when nothing else of KueSounds runs. */
+    fun readNotes(context: Context) {
+        val first = !::app.isInitialized
         app = context.applicationContext
-        synchronized(notes) {
-            if (notes.isEmpty())
-                runCatching {
-                    notesFile().readLines().filter { it.isNotBlank() }.takeLast(200).forEach { notes.addLast(it) }
-                }
-        }
+        if (first)
+            synchronized(notes) {
+                runCatching { notesFile().readLines() }
+                    .getOrDefault(emptyList())
+                    .filter { it.isNotBlank() }
+                    .takeLast(200)
+                    .asReversed()
+                    .forEach { notes.addFirst(it) }
+            }
+    }
+
+    fun init(context: Context) {
+        readNotes(context)
         note("KueSounds opened, version " + BuildConfig.VERSION_NAME)
         SoundMatch.init(context)
         if (current.tracks.isEmpty()) data = Library.load(libraryFile())

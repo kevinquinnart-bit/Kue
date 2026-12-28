@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.content.ClipboardManager
@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import art.kquinn.kuesounds.KueSettings.surface
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -378,7 +377,7 @@ internal fun Ui.writeCover(app: Context, al: Album, jpeg: ByteArray) {
     val write = {
         coverNote = "Saving the cover into " + count(songs.size, "file") + "…"
         coverState = "saving"
-        CoroutineScope(Dispatchers.IO).launch {
+        Fixer.saves.launch(Dispatchers.IO) {
             val said = Fixer.saveByHand(app, songs, emptyMap(), emptySet(), jpeg)
             withContext(Dispatchers.Main) {
                 val ok = said.startsWith("Saved into")
@@ -670,7 +669,7 @@ internal fun Ui.JoinCard(group: List<Album>, onDone: () -> Unit) {
             }
             val write = {
                 busy = "Joining: writing the name into " + count(songs.size, "file") + "…"
-                CoroutineScope(Dispatchers.IO).launch {
+                Fixer.saves.launch(Dispatchers.IO) {
                     val said = Fixer.saveByHand(app, songs, set, emptySet(), null)
                     withContext(Dispatchers.Main) {
                         busy = ""

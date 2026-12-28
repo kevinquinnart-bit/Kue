@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.app.Activity
@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.widget.Toast
@@ -1419,6 +1420,7 @@ internal fun Ui.Settings(back: () -> Unit, go: (Screen) -> Unit) {
                             }
                         }
                         if (updateSays.isNotEmpty()) Words(updateSays, 15, K.Accent)
+                        UpdateSwitch(look)
                         // Android's switch that lets KueSounds open itself again after an update it was asked to
                         // put on.
                         if (!Updates.mayReopen(context))
@@ -1452,4 +1454,23 @@ internal fun Ui.Settings(back: () -> Unit, go: (Screen) -> Unit) {
             }
         }
     }
+}
+
+/** Settings › Version and updates: whether updates go on by themselves. Before Android 12 they can't. */
+@Composable
+internal fun UpdateSwitch(look: KueSettings.Look) {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(KueUpdate.byItself(context)) }
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+        KueSettings.Note("New versions download by themselves. Android asks before one goes on.", look)
+    else
+        KueSettings.Toggle(
+            "Update by itself",
+            "New versions download when KueSounds opens and go on a few minutes after you leave it. A notice says when it's on.",
+            on,
+            look,
+        ) {
+            on = it
+            KueUpdate.byItself(context, it)
+        }
 }

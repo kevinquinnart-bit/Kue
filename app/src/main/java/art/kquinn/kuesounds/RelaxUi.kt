@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -505,6 +505,7 @@ object RelaxUi {
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             if (name.isEmpty()) Ui.Words("Name this mix", 15, K.Soft)
+                            KueUpdate.Typing(name)
                             BasicTextField(
                                 value = name,
                                 onValueChange = { name = it },

@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.content.ClipboardManager
@@ -88,6 +88,7 @@ object ListUi {
     internal fun Field(hint: String, value: String, onChange: (String) -> Unit) {
         Box(Modifier.field(Ui.look), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) Ui.Words(hint, 15, K.Soft)
+            KueUpdate.Typing(value)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
@@ -669,6 +670,7 @@ object ListUi {
                     )
                     Box(Modifier.heightIn(min = if (way == "text") 160.dp else 52.dp).field(Ui.look)) {
                         if (typed.isEmpty()) Ui.Words(if (way == "link") "https://…" else "Artist - Song", 15, K.Soft)
+                        KueUpdate.Typing(typed)
                         BasicTextField(
                             value = typed,
                             onValueChange = { typed = it },

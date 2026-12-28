@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.widget.Toast
@@ -655,7 +655,7 @@ private fun Ui.Status(go: (Screen) -> Unit) {
             Modifier.fillMaxWidth().surface(Ui.look, RoundedCornerShape(12.dp), K.Raised).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val quietNow = Updates.quiet(context)
+            val quietNow = KueUpdate.quiet(context)
             Words(
                 if (updating.isNotEmpty()) updating
                 else if (reopenNote.isNotEmpty()) reopenNote
@@ -663,7 +663,7 @@ private fun Ui.Status(go: (Screen) -> Unit) {
                     "Version " +
                         offer.name +
                         " is ready." +
-                        if (quietNow) " Update now, or it goes on when you leave KueSounds." else "",
+                        if (quietNow) " Update now, or it goes on soon after you leave." else "",
                 15,
                 modifier = Modifier.weight(1f),
             )

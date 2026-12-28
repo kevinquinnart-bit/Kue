@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.28
 package art.kquinn.kuesounds
 
 import android.app.Notification
@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.jaudiotagger.tag.FieldKey
 
@@ -448,6 +449,10 @@ object Fixer {
 
     /** Saves by hand run here, not on a page, so closing the page never stops one halfway. */
     val saves = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Whether one is going on now. */
+    val isSaving: Boolean
+        get() = saves.coroutineContext.job.children.any()
 
     /**
      * The copy of a song downloaded when Fix it by hand opens: read for its details, listened to by Shazam and written
