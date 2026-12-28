@@ -121,9 +121,7 @@ object DockSheets {
             Find(typed) { typed = it }
             val apps =
                 Apps.all.filter {
-                    AppItem(it.key).id !in inDock &&
-                        it.key !in Phone.hidden &&
-                        Alphabet.has(it.label, typed)
+                    AppItem(it.key).id !in inDock && it.key !in Phone.hidden && Alphabet.has(it.label, typed)
                 }
             for (e in apps.take(150)) key(e.key) {
                 Row(

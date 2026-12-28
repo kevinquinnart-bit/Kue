@@ -1,6 +1,7 @@
 // v2026.12.25
 package art.kquinn.kuephone
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -242,7 +243,11 @@ object CallTape {
         }
         if (secs < 1) part.delete() else Tapes.finish(part, t.copy(secs = secs))
         Report.note(
-            "call recorded: " + secs + " seconds, " + WAYS[way] + (if (heard) "" else ", nothing heard") +
+            "call recorded: " +
+                secs +
+                " seconds, " +
+                WAYS[way] +
+                (if (heard) "" else ", nothing heard") +
                 (if (last.isEmpty()) "" else ", $last")
         )
         if (secs >= 1 && !heard) notice(c, "The recording has no sound", "Tap to try another way of listening")
@@ -401,11 +406,9 @@ object CallTape {
         val notices =
             remember(Nav.resumes) {
                 Build.VERSION.SDK_INT < 33 ||
-                    c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
-                        PackageManager.PERMISSION_GRANTED
+                    c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             }
-        val developer =
-            remember(Nav.resumes, changes) { Ear.developer(c) ?: prefs(c).getBoolean("developer", false) }
+        val developer = remember(Nav.resumes, changes) { Ear.developer(c) ?: prefs(c).getBoolean("developer", false) }
         val paired = remember(Ear.now, changes, Nav.resumes) { Ear.paired(c) }
         val stays = remember(Ear.now, changes, Nav.resumes) { Ear.stays(c) }
         val of = if (stays) 4 else 5
@@ -593,7 +596,11 @@ internal object Tapes {
 
     /** All of them, the newest first. */
     fun all(c: Context): List<Tape> =
-        dir(c).listFiles().orEmpty().filter { it.extension in setOf("m4a", "aac") }.mapNotNull { Tape.of(it) }
+        dir(c)
+            .listFiles()
+            .orEmpty()
+            .filter { it.extension in setOf("m4a", "aac") }
+            .mapNotNull { Tape.of(it) }
             .sortedByDescending { it.at }
 
     /** Those of the call in the recent calls made or come in at [date], with [number]. */

@@ -38,8 +38,7 @@ class CardRowsTest {
     fun theMostUsedFoldersFirst() {
         val apps = (21..24).map { AppItem("$it") }
         val items = apps + folders(7)
-        val facts =
-            CardRows.Facts(uses = { if (it is AppItem) it.key.toInt() else it.id.drop(1).toInt() })
+        val facts = CardRows.Facts(uses = { if (it is AppItem) it.key.toInt() else it.id.drop(1).toInt() })
         val all = (7 downTo 1).map { "f$it" } + (24 downTo 21).map { "app:$it" }
         assertEquals(listOf(all), ids(CardRows.arrange(items, CardRows.FOLDERS, false, 1, 0, -1, facts)))
         // After the Most used folder: four, then five under them, whatever was asked for in the other orders.

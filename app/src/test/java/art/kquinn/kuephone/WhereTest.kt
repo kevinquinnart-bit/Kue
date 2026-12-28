@@ -245,7 +245,8 @@ class WhereTest {
         LayoutLock.unlock()
         assertFalse(Phone.layoutLocked)
         assertFalse(LayoutLock.asked)
-        // It is locked for good; and left for the one before it, that is not locked, even as kept by an earlier version.
+        // It is locked for good; and left for the one before it, that is not locked, even as kept by an earlier
+        // version.
         SimpleLayout.use(app)
         assertTrue(Phone.layoutLocked)
         assertFalse(LayoutLock.pulled(Offset(300f, 600f)))

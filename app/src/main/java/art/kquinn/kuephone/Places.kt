@@ -351,8 +351,7 @@ fun Layout.moveTo(id: String, to: Spot, g: GridSize, newItem: Item? = null): Lay
     sp[moving.id] = to
     val hint = HashMap<String, Int>()
     if (occupant != null) {
-        val next =
-            if (old?.page == to.page) old else l.occupancy(g).nearestFree(to.page, to.row, to.col) ?: old
+        val next = if (old?.page == to.page) old else l.occupancy(g).nearestFree(to.page, to.row, to.col) ?: old
         if (next != null) sp[occupant] = next
         else {
             sp.remove(occupant)

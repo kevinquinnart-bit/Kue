@@ -525,7 +525,10 @@ object Sizing {
                                 val d = pressed[0].positionChange()
                                 far += d
                                 // An edge goes with the finger at once; what is carried first has to be meant.
-                                val slop = viewConfiguration.touchSlop.let { if (l || r || t || f) minOf(it, 4.dp.toPx()) else it }
+                                val slop =
+                                    viewConfiguration.touchSlop.let {
+                                        if (l || r || t || f) minOf(it, 4.dp.toPx()) else it
+                                    }
                                 if (moved || far.getDistance() > slop) {
                                     val go = if (moved) d else far
                                     moved = true

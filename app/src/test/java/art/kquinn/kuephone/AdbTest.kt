@@ -55,8 +55,7 @@ class AdbTest {
         return got
     }
 
-    @Test
-    fun pairsWithTheRightCode() = assertEquals(KEY.public, paired("048213", "048213"))
+    @Test fun pairsWithTheRightCode() = assertEquals(KEY.public, paired("048213", "048213"))
 
     @Test
     fun andNotWithAnother() {
@@ -66,17 +65,19 @@ class AdbTest {
     private fun phone(known: Boolean, use: (Int) -> Unit) = FakePhone.shell({ known }, { it }, use)
 
     @Test
-    fun runsWhatItIsAsked() = phone(known = true) { port ->
-        Adb.Shell(port, KEY).use {
-            assertEquals("shell:echo hello\u0000", it.run("echo hello"))
-            assertEquals("shell:id\u0000", it.run("id"))
+    fun runsWhatItIsAsked() =
+        phone(known = true) { port ->
+            Adb.Shell(port, KEY).use {
+                assertEquals("shell:echo hello\u0000", it.run("echo hello"))
+                assertEquals("shell:id\u0000", it.run("id"))
+            }
         }
-    }
 
     @Test
-    fun saysWhenItIsNoLongerPaired() = phone(known = false) { port ->
-        assertThrows(Adb.NotPaired::class.java) { Adb.Shell(port, KEY) }
-    }
+    fun saysWhenItIsNoLongerPaired() =
+        phone(known = false) { port ->
+            assertThrows(Adb.NotPaired::class.java) { Adb.Shell(port, KEY) }
+        }
 
     @Test
     fun knowsItWhenItAnswers() {

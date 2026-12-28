@@ -655,8 +655,10 @@ object Sheets {
         val was = Store.layout
         Nav.sheet = null
         Store.update { it.takeApart(folder.id) }
-        for (k in folder.apps.filter { isButton(it) })
-            PanelsSheet.put(k, if (Nav.onFeed) Layout.FEED_PAGE else Nav.page)
+        for (k in folder.apps.filter { isButton(it) }) PanelsSheet.put(
+            k,
+            if (Nav.onFeed) Layout.FEED_PAGE else Nav.page,
+        )
         Nav.resizing = null
         val more = Where.elsewhere(folder.apps.map { AppItem(it).id }.filter { was.where(it) == null })
         KueCard.offerUndo(
@@ -966,9 +968,12 @@ object Sheets {
             val locked = Phone.layoutLocked
             if (Dashboard.gone) KueSettings.Do(Dashboard.putsBack, look, PhoneIcons.UNDO) { Dashboard.putBack() }
             // With the page it was on, when that can still be put back.
-            Lost.folders.firstOrNull()?.takeIf { Pages.putBackNumber == null }?.let { f ->
-                KueSettings.Do("Put back " + f.name, look, PhoneIcons.UNDO) { Lost.putBack(f) }
-            }
+            Lost.folders
+                .firstOrNull()
+                ?.takeIf { Pages.putBackNumber == null }
+                ?.let { f ->
+                    KueSettings.Do("Put back " + f.name, look, PhoneIcons.UNDO) { Lost.putBack(f) }
+                }
             KueSettings.Toggle("Lock the layout", LayoutLock.note, locked, look, KueSettings.Icons.LOCK) {
                 Phone.chooseLayoutLocked(it)
             }

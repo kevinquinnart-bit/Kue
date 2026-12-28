@@ -19,11 +19,11 @@ data class AppItem(val key: String) : Item() {
 }
 
 /**
- * A folder: its own id, the name the person gave it, and its apps and buttons in order. [colour] is its background
- * (0: the standard dark), [look] how its icon is drawn (0: four apps, 1: nine apps, 2: the first app large), and
- * [cover] makes a tap open the first app while a swipe up opens the folder. A Smart Folder ([smart] the kind of app,
- * such as "News") takes new apps of that kind by itself; apps taken out of it are kept in [out] so they aren't put
- * back. [order] is how what is in it stands: as it was put, or sorted and kept so ([FolderOrder]).
+ * A folder: its own id, the name the person gave it, and its apps and buttons in order. [colour] is its background (0:
+ * the standard dark), [look] how its icon is drawn (0: four apps, 1: nine apps, 2: the first app large), and [cover]
+ * makes a tap open the first app while a swipe up opens the folder. A Smart Folder ([smart] the kind of app, such as
+ * "News") takes new apps of that kind by itself; apps taken out of it are kept in [out] so they aren't put back.
+ * [order] is how what is in it stands: as it was put, or sorted and kept so ([FolderOrder]).
  */
 data class FolderItem(
     override val id: String,

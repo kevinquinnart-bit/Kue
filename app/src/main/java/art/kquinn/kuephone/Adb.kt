@@ -313,15 +313,14 @@ object Adb {
     }
 
     /** Whether Wireless debugging is what answers at [port]. */
-    fun answers(port: Int): Boolean =
-        runCatching {
-            plain(port, 1_500).use { s ->
-                val l = Line(s)
-                l.send(CNXN, VERSION, MOST, "host::\u0000".toByteArray())
-                l.read().what == STLS
-            }
+    fun answers(port: Int): Boolean = runCatching {
+        plain(port, 1_500).use { s ->
+            val l = Line(s)
+            l.send(CNXN, VERSION, MOST, "host::\u0000".toByteArray())
+            l.read().what == STLS
         }
-            .getOrDefault(false)
+    }
+        .getOrDefault(false)
 }
 
 /**
@@ -465,8 +464,7 @@ internal object Der {
                 list(name(0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 1, 1), of(5, ByteArray(0))),
                 of(
                     3,
-                    byteArrayOf(0) +
-                        list(of(2, own.modulus.toByteArray()), of(2, own.publicExponent.toByteArray())),
+                    byteArrayOf(0) + list(of(2, own.modulus.toByteArray()), of(2, own.publicExponent.toByteArray())),
                 ),
             )
         // For as long as a phone lasts, whatever its clock says.

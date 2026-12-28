@@ -57,10 +57,9 @@ object Messages {
         get() = (waiting + texts.filter { t -> waiting.none { it.from == t.from } }).sortedBy { it.time }
 
     /** What Voice has not offered yet, each with only what is new in it. */
-    fun unheard(): List<Waiting> =
-        all.mapNotNull { w ->
-            added(heard[w.key], w.lines).takeIf { it.isNotEmpty() }?.let { w.copy(lines = it) }
-        }
+    fun unheard(): List<Waiting> = all.mapNotNull { w ->
+        added(heard[w.key], w.lines).takeIf { it.isNotEmpty() }?.let { w.copy(lines = it) }
+    }
 
     fun wasHeard(list: List<Waiting>) {
         val now = all.associate { it.key to it.lines }
@@ -72,7 +71,8 @@ object Messages {
 
     fun report(context: Context): String =
         "Messages: " +
-            (if (!Dots.allowed(context)) "no notification access" else if (Dots.connected) "listening" else "not connected") +
+            (if (!Dots.allowed(context)) "no notification access"
+            else if (Dots.connected) "listening" else "not connected") +
             ", " +
             waiting.size +
             " waiting, " +
@@ -96,8 +96,7 @@ object Messages {
             "com.android.mms",
         )
 
-    private fun sms(context: Context): String? =
-        runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
+    private fun sms(context: Context): String? = runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
 
     private fun summary(sbn: StatusBarNotification): Boolean =
         sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0

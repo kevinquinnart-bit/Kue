@@ -1414,7 +1414,9 @@ object Home {
                         }
                     },
                     onHold = {
-                        Report.note("held: " + (if (item is FolderItem) "folder " else "app ") + (Where.words(item.id) ?: ""))
+                        Report.note(
+                            "held: " + (if (item is FolderItem) "folder " else "app ") + (Where.words(item.id) ?: "")
+                        )
                         Nav.sheet =
                             when (item) {
                                 is AppItem -> Sheet.AppMenu(item.key, inFolder, fromDrawer)

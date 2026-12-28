@@ -15,8 +15,8 @@ import org.json.JSONObject
 
 /**
  * Folders that have gone from the home screen: deleted, or on a page that was taken away. For a week the last few are
- * kept, to be put back from the home screen's menu. Ones that went before they were kept here are looked for once in the
- * phone's daily backups, and asked about.
+ * kept, to be put back from the home screen's menu. Ones that went before they were kept here are looked for once in
+ * the phone's daily backups, and asked about.
  */
 object Lost {
     private const val KEEP = 5
@@ -88,7 +88,9 @@ object Lost {
         prefs?.edit()?.putBoolean(LOOKED, true)?.apply()
     }
 
-    /** Once: the folders the last few days' backups have and the home screen hasn't, asked about when nothing is open. */
+    /**
+     * Once: the folders the last few days' backups have and the home screen hasn't, asked about when nothing is open.
+     */
     suspend fun look(context: Context) {
         val p = prefs ?: return
         if (SimpleLayout.on) return
@@ -106,7 +108,8 @@ object Lost {
             if (found.isNotEmpty()) keep(kept + found.map { it.first })
             val asked = folders.firstOrNull()?.let { f -> found.firstOrNull { it.first.id == f.id } }
             p.edit().putBoolean(LOOKED, true).putString(ASK, asked?.second).apply()
-            if (asked != null) Report.note("no folder " + asked.first.name + "; the backup of " + asked.second + " has it")
+            if (asked != null)
+                Report.note("no folder " + asked.first.name + "; the backup of " + asked.second + " has it")
         }
         val day = p.getString(ASK, null) ?: return
         if (Nav.anythingOpen || Setup.showing) return

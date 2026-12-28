@@ -500,9 +500,7 @@ object KueCard {
             else health[k.key]
         val since = if (value == null) null else Health.since(Health.taken[k.key], Date().toInstant())
         Box(
-            if (!tap) Modifier.fillMaxSize()
-            else
-                Modifier.fillMaxSize().cardTap(k.name) { openReading(context, k.key) }
+            if (!tap) Modifier.fillMaxSize() else Modifier.fillMaxSize().cardTap(k.name) { openReading(context, k.key) }
         ) {
             Styles.SignFace(
                 value ?: "-",

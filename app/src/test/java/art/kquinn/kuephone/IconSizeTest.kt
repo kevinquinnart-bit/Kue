@@ -11,7 +11,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Icons made smaller, by hand or to fit more of them, can always be made as big again: on the pages and in the dock. */
+/**
+ * Icons made smaller, by hand or to fit more of them, can always be made as big again: on the pages and in the dock.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class IconSizeTest {

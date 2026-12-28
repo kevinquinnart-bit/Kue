@@ -101,14 +101,15 @@ object Ear {
     }
 
     /** Which version is running; 0 for none. */
-    private fun running(c: Context): Int = runCatching {
-        line(c)?.use {
-            it.out.writeByte(CallEar.HELLO)
-            it.out.flush()
-            it.way.readInt()
+    private fun running(c: Context): Int =
+        runCatching {
+            line(c)?.use {
+                it.out.writeByte(CallEar.HELLO)
+                it.out.flush()
+                it.way.readInt()
+            }
         }
-    }
-        .getOrNull() ?: 0
+            .getOrNull() ?: 0
 
     // Starting it
 
@@ -168,8 +169,9 @@ object Ear {
     /** The same for Developer options. */
     fun developer(c: Context): Boolean? = switch(c, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED)
 
-    private fun wireless(c: Context, on: Boolean) =
-        runCatching { Settings.Global.putInt(c.contentResolver, WIRELESS, if (on) 1 else 0) }
+    private fun wireless(c: Context, on: Boolean) = runCatching {
+        Settings.Global.putInt(c.contentResolver, WIRELESS, if (on) 1 else 0)
+    }
 
     /** The Wi-Fi Android wouldn't have Wireless debugging on without asking about, so it isn't asked at every call. */
     @Volatile private var refused: Network? = null
@@ -264,8 +266,7 @@ object Ear {
         p.edit().putString("limit", was.orEmpty()).apply()
     }
 
-    private fun usb(c: Context): Boolean =
-        switch(c, Settings.Global.ADB_ENABLED) ?: prefs(c).getBoolean("usbOn", false)
+    private fun usb(c: Context): Boolean = switch(c, Settings.Global.ADB_ENABLED) ?: prefs(c).getBoolean("usbOn", false)
 
     /**
      * Whether it goes on when Wireless debugging goes off, as that does by itself away from this Wi-Fi: it does while
@@ -435,23 +436,25 @@ object Ear {
         fun connect(c: Context, wait: Long): Int? = instead?.invoke() ?: look(c, wait)
 
         private fun look(c: Context, wait: Long): Int? {
-            fun known(): Int? =
-                runCatching {
-                    ProcessBuilder("getprop", "service.adb.tls.port").start().inputStream.readBytes().decodeToString()
-                }
-                    .getOrNull()
-                    ?.trim()
-                    ?.toIntOrNull()
-                    ?.takeIf { it > 0 && Adb.answers(it) }
+            fun known(): Int? = runCatching {
+                ProcessBuilder("getprop", "service.adb.tls.port").start().inputStream.readBytes().decodeToString()
+            }
+                .getOrNull()
+                ?.trim()
+                ?.toIntOrNull()
+                ?.takeIf { it > 0 && Adb.answers(it) }
             val end = System.currentTimeMillis() + wait
             Search(c, CONNECT).use { s ->
                 while (System.currentTimeMillis() < end) {
                     known()?.let {
                         return it
                     }
-                    s.ports.toList().firstOrNull { Adb.answers(it) }?.let {
-                        return it
-                    }
+                    s.ports
+                        .toList()
+                        .firstOrNull { Adb.answers(it) }
+                        ?.let {
+                            return it
+                        }
                     Thread.sleep(400)
                 }
             }

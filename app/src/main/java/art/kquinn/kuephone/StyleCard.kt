@@ -304,8 +304,7 @@ object StyleCard {
         val now = if (rows) RowsView.sizeNow else s.size
         val wide = Store.layout.roomOf(id, Store.wide).w
         val across =
-            if (s.across > 0) s.across
-            else if (rows) RowsView.across else AppsBox.usual(wide, iconAt(minOf(now, 100)))
+            if (s.across > 0) s.across else if (rows) RowsView.across else AppsBox.usual(wide, iconAt(minOf(now, 100)))
         Steps("Icon size", now, LEAST_SIZE, if (rows) RowsView.sizeMost else widest(wide, across), by = 5) { n ->
             val was = Store.layout
             Store.update { it.withIcons(id, n, Store.grid) }

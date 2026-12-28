@@ -45,8 +45,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Adding to the home screen, looking at it: the page is seen small above, everything there is to add is under it in its
- * tab, as it really looks, and a tap puts it on the page there and then. What was put on last has its frame
- * when the sheet is put away, to be moved or sized straight off.
+ * tab, as it really looks, and a tap puts it on the page there and then. What was put on last has its frame when the
+ * sheet is put away, to be moved or sized straight off.
  */
 object PanelsSheet {
     /**
@@ -101,7 +101,8 @@ object PanelsSheet {
         // On this page already, and where.
         val here = l.panelWidgets.filterKeys { l.slotOf(it)?.page == page }.entries.associate { it.value to it.key }
         // An app by itself has its place on a page; in a box or on the feed they are in a row.
-        val tabs = Tab.entries.filter { with == null && (it != Tab.APPS || page >= 0) || it !in listOf(Tab.APPS, Tab.WIDGETS) }
+        val tabs =
+            Tab.entries.filter { with == null && (it != Tab.APPS || page >= 0) || it !in listOf(Tab.APPS, Tab.WIDGETS) }
         var tab by remember { mutableStateOf(first.takeIf { it in tabs } ?: Tab.PANELS) }
         DisposableEffect(Unit) { onDispose { Arrange.under(0f) } }
         fun tap(key: String) {
@@ -199,11 +200,13 @@ object PanelsSheet {
     private fun Tile(key: String, on: Boolean, modifier: Modifier, onTap: () -> Unit) {
         val name = Panels.name(key)
         Column(
-            modifier.clip(RoundedCornerShape(16.dp)).clickable(
-                role = Role.Button,
-                onClickLabel = "Add $name",
-                onClick = onTap,
-            ),
+            modifier
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = "Add $name",
+                    onClick = onTap,
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BoxWithConstraints(
@@ -259,8 +262,7 @@ object PanelsSheet {
     /** The apps used most, in [rows], as a row of them looks. */
     @Composable
     private fun SomeApps(rows: Int) {
-        val apps =
-            remember(Apps.all) { (Phone.mostUsed(5 * rows) + Apps.all.map { it.key }).distinct().take(5 * rows) }
+        val apps = remember(Apps.all) { (Phone.mostUsed(5 * rows) + Apps.all.map { it.key }).distinct().take(5 * rows) }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (line in apps.chunked(5)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (k in line) AppIcon(k, 46.dp)
@@ -371,9 +373,7 @@ object PanelsSheet {
                             if (other == null) Picture(k)
                             else
                                 Box(
-                                    Modifier.matchParentSize()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(K.Inset),
+                                    Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).background(K.Inset),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     KueSettings.Icon(other.first, 26.dp, K.Accent)

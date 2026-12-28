@@ -51,7 +51,8 @@ object VoiceWords {
             "^(?:(?:send |write |do |leave )(?:a |an )?(?:text|message|text message|whatsapp|whatsapp message)(?: message)?(?: to| for)?|write to|(?:texts?|messages?|messaged|messaging|massage|whatsapp)(?: to| for)?)(?: |$)(.*)$"
         )
     /** "Send John a message", as it is as often said. */
-    private val SEND = Regex("^(?:send|write|leave) (.+?) (?:a |an )(?:text|message|text message|whatsapp|whatsapp message)$")
+    private val SEND =
+        Regex("^(?:send|write|leave) (.+?) (?:a |an )(?:text|message|text message|whatsapp|whatsapp message)$")
     private val TELL = Regex("^(?:tell|let) (.+?) (?:that|know that|know|to say) (.+)$")
     private val READ =
         Regex(
@@ -112,8 +113,9 @@ object VoiceWords {
         val all = heard.map { parse(it) }
         val first = all.firstOrNull() ?: return Ask.Nothing
         if (first !is Ask.Call || first.clear) return first
-        return all.firstOrNull { it is Ask.Text || it is Ask.Read || it is Ask.Call && it.clear && it.name.isNotEmpty() }
-            ?: first
+        return all.firstOrNull {
+            it is Ask.Text || it is Ask.Read || it is Ask.Call && it.clear && it.name.isNotEmpty()
+        } ?: first
     }
 
     /** Only a no, and nobody's name. */
@@ -124,8 +126,8 @@ object VoiceWords {
         plain(heard).split(' ').any { it in setOf("change", "again", "wrong", "different", "edit", "redo", "repeat") }
 
     /**
-     * Whether someone asked about already is to be rung or sent a message, by how that was [heard], with a name when one
-     * was said as well; null when it was neither, or both.
+     * Whether someone asked about already is to be rung or sent a message, by how that was [heard], with a name when
+     * one was said as well; null when it was neither, or both.
      */
     fun which(heard: String): Ask? {
         val s = heard.trim().replace(LEAN, "")
@@ -141,7 +143,8 @@ object VoiceWords {
         }
     }
 
-    private val LEAN = Regex("^(?:(?:yes|yeah|yep|ok|okay|just|a|an|the|by|oh|um|er)\\b[ ,.]*)+", RegexOption.IGNORE_CASE)
+    private val LEAN =
+        Regex("^(?:(?:yes|yeah|yep|ok|okay|just|a|an|the|by|oh|um|er)\\b[ ,.]*)+", RegexOption.IGNORE_CASE)
     private val BOTH = Regex("^or (?:call|ring|phone|message|text)")
     private val THEM = setOf("him", "her", "them", "it", "to", "one", "")
 

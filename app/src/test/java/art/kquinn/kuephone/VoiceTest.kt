@@ -58,8 +58,14 @@ class VoiceTest {
         for (s in listOf("Stop", "cancel", "Never mind")) assertEquals(Ask.Stop, VoiceWords.parse(s))
         assertEquals(Ask.Nothing, VoiceWords.parse("  "))
         // Said, or heard, a little differently.
-        for (s in listOf("Message John", "message to John", "massage John", "messages John", "Send John a message"))
-            assertEquals(s, Ask.Text("john"), VoiceWords.parse(s))
+        for (s in
+            listOf(
+                "Message John",
+                "message to John",
+                "massage John",
+                "messages John",
+                "Send John a message",
+            )) assertEquals(s, Ask.Text("john"), VoiceWords.parse(s))
         assertEquals(Ask.Text("john", VoiceWords.WHATSAPP), VoiceWords.parse("Send John a WhatsApp"))
         assertEquals(Ask.Text(""), VoiceWords.parse("message"))
         assertEquals(Ask.Call(""), VoiceWords.parse("call"))
@@ -236,17 +242,26 @@ class VoiceTest {
             f.said,
         )
         assertEquals(listOf("text Martin Byrne: I am home now"), f.did)
-        for (s in listOf("call", "Call him", "ring", "phone call", "yes, call", "Call Martin", "a call please")) assertEquals(
+        for (s in
+            listOf("call", "Call him", "ring", "phone call", "yes, call", "Call Martin", "a call please")) assertEquals(
             s,
             listOf("call Martin Byrne"),
             Fake("Martin", s).also { it.talk() }.did,
         )
-        for (s in listOf("message", "Message him", "messages", "text", "send a message", "a text", "Yes, message Martin"))
-            assertEquals(
-                s,
-                listOf("text Martin Byrne: Hello"),
-                Fake("Martin", s, "hello", "yes").also { it.talk() }.did,
-            )
+        for (s in
+            listOf(
+                "message",
+                "Message him",
+                "messages",
+                "text",
+                "send a message",
+                "a text",
+                "Yes, message Martin",
+            )) assertEquals(
+            s,
+            listOf("text Martin Byrne: Hello"),
+            Fake("Martin", s, "hello", "yes").also { it.talk() }.did,
+        )
         assertEquals(
             listOf("text Martin Byrne: Hello by com.whatsapp"),
             Fake("Martin", "WhatsApp", "hello", "yes").also { it.talk() }.did,

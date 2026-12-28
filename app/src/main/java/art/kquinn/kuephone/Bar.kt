@@ -81,9 +81,9 @@ data class BarSet(val box: Boolean, val items: List<BarItem>, val names: Int = 0
 
     /**
      * The lines its buttons are in, [wide] by [tall] dp: one, the buttons closer together the more there are and the
-     * search box down to its sign; or two in a bar tall enough. Signs alone are in whichever has them bigger; with their
-     * names, two once one is too full to have them a finger apart. The search box counts for as many of them as it is
-     * wide, so the two are as full as each other.
+     * search box down to its sign; or two in a bar tall enough. Signs alone are in whichever has them bigger; with
+     * their names, two once one is too full to have them a finger apart. The search box counts for as many of them as
+     * it is wide, so the two are as full as each other.
      */
     fun inLines(wide: Float, tall: Float): List<List<BarItem>> {
         val each = if (names == 1) 84f else if (names == 2) 50f else 40f
@@ -127,7 +127,10 @@ data class BarSet(val box: Boolean, val items: List<BarItem>, val names: Int = 0
         }
         val most = minOf(tall, Bar.most(this).toFloat())
         if (full(most)) return most
-        return (Bar.DP..Bar.most(this)).map { it.toFloat() }.filter { it <= Bar.DP || full(it) }.minBy { abs(it - tall) }
+        return (Bar.DP..Bar.most(this))
+            .map { it.toFloat() }
+            .filter { it <= Bar.DP || full(it) }
+            .minBy { abs(it - tall) }
     }
 
     companion object {
@@ -312,19 +315,21 @@ object Bar {
         val said = s.letters / 100f
         // By their names, each as wide as its own asks for; when those don't fit, only the signs.
         val widths = items.map { Styles.wide(name(it.key)) }
-        fun asked(by: Float) =
-            widths.map { (OWN[1] * large * by).coerceAtMost(tall - 8f) + 18f + it * NAME * said * by }
+        fun asked(by: Float) = widths.map {
+            (OWN[1] * large * by).coerceAtMost(tall - 8f) + 18f + it * NAME * said * by
+        }
         // What is on it grows with it, its names too, as far as those fit.
         val grows =
             grown(tall).let { g ->
                 if (names != 1) g
-                else generateSequence(g) { it - 0.05f }.takeWhile { it > 1f }.firstOrNull { asked(it).sum() <= room } ?: 1f
+                else
+                    generateSequence(g) { it - 0.05f }.takeWhile { it > 1f }.firstOrNull { asked(it).sum() <= room }
+                        ?: 1f
             }
         val asks = asked(grows)
         val beside = names == 1 && asks.sum() <= room
         // Under them, all the size the longest has room for.
-        val under =
-            (room / items.size.coerceAtLeast(1) - 6f) / (widths.maxOrNull() ?: 1f).coerceAtLeast(0.1f)
+        val under = (room / items.size.coerceAtLeast(1) - 6f) / (widths.maxOrNull() ?: 1f).coerceAtLeast(0.1f)
         val word = if (names == 1) NAME * said * grows else minOf(UNDER * said * grows, maxOf(under, 10f))
         val big = if (beside) (OWN[1] * large * grows).coerceAtMost(tall - 8f) else sign
         val each =
@@ -428,7 +433,10 @@ object Bar {
                 Home.Badge(
                     count,
                     Modifier.align(Alignment.Center)
-                        .offset(x = if (names == 1) (14 - wide / 2).dp + size.dp else (size * 0.5f).dp, y = (size * -0.42f).dp)
+                        .offset(
+                            x = if (names == 1) (14 - wide / 2).dp + size.dp else (size * 0.5f).dp,
+                            y = (size * -0.42f).dp,
+                        )
                         .graphicsLayer {
                             scaleX = 0.72f
                             scaleY = 0.72f

@@ -606,10 +606,7 @@ object Drags {
             }
             ?.key
             ?: if (!cardShowing()) null
-            else
-                cardCells.entries
-                    .firstOrNull { (id, b) -> l.folder(id) != null && middle(b).contains(w.at) }
-                    ?.key
+            else cardCells.entries.firstOrNull { (id, b) -> l.folder(id) != null && middle(b).contains(w.at) }?.key
     }
 
     /** What the page shows for where [widget] is now. */
@@ -839,8 +836,8 @@ object Drags {
     }
 
     /**
-     * A finger has come down with none on the screen before it: the touch is nobody's yet, and nothing is being dragged,
-     * whatever became of the last one.
+     * A finger has come down with none on the screen before it: the touch is nobody's yet, and nothing is being
+     * dragged, whatever became of the last one.
      */
     fun fresh() {
         taken = null
@@ -874,8 +871,8 @@ object Drags {
     }
 
     /**
-     * Where in the rows of apps a finger at [at] is, on them or nearest to them, with [group] being moved: the row (null
-     * with one long row), and what comes next there (null: it is at the end).
+     * Where in the rows of apps a finger at [at] is, on them or nearest to them, with [group] being moved: the row
+     * (null with one long row), and what comes next there (null: it is at the end).
      */
     internal fun inRows(at: Offset, group: Collection<String>): Pair<Int?, String?> {
         val shown = RowsView.shownRows

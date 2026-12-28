@@ -94,7 +94,10 @@ class RowsFitTest {
         // On a full page nothing else is pushed off it, however far the finger goes.
         val l0 = page()
         val on = l0.pulled(2000f)
-        assertEquals(l0.widgets.map { it.widgetId to it.page }.toSet(), on.widgets.map { it.widgetId to it.page }.toSet())
+        assertEquals(
+            l0.widgets.map { it.widgetId to it.page }.toSet(),
+            on.widgets.map { it.widgetId to it.page }.toSet(),
+        )
         // With no height to be had they get as big as they can, or stay as they are.
         val l = page()
         val weather = l.panelWidgets.entries.first { it.value == Panels.WEATHER }.key

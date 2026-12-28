@@ -52,7 +52,9 @@ object IconGrid {
     /** How much smaller a long name is written, before its end is left off. */
     private const val LEAST = 0.8f
 
-    /** [names]: each one's own number and its name. A tap on one is told by its number; those [on] have a line round. */
+    /**
+     * [names]: each one's own number and its name. A tap on one is told by its number; those [on] have a line round.
+     */
     @Composable
     fun Choose(
         names: List<Pair<String, String>>,
@@ -137,8 +139,9 @@ object IconGrid {
                     .pointerInput(ids, wide) {
                         fun at(p: Offset): Int {
                             val x = (p.x / wide.toPx()).toInt().coerceIn(0, ACROSS - 1)
-                            return ((p.y / TALL.dp.toPx()).toInt().coerceAtLeast(0) * ACROSS + x)
-                                .coerceAtMost(order.size - 1)
+                            return ((p.y / TALL.dp.toPx()).toInt().coerceAtLeast(0) * ACROSS + x).coerceAtMost(
+                                order.size - 1
+                            )
                         }
                         detectDragGesturesAfterLongPress(
                             onDragStart = { held = order.getOrNull(at(it)) },

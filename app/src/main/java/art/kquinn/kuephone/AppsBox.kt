@@ -91,9 +91,11 @@ object AppsBox {
         Store.update { it.copy(boxRows = it.boxRows + (id to n)) }
         val tall = naturalFor(id) + 16
         Store.update { l ->
-            l.widgets.firstOrNull { it.widgetId == id }?.let { w ->
-                l.withHeight(id, tall + if (w.page >= 0) Phone.gapUnderDp else 0, Store.grid)
-            } ?: l
+            l.widgets
+                .firstOrNull { it.widgetId == id }
+                ?.let { w ->
+                    l.withHeight(id, tall + if (w.page >= 0) Phone.gapUnderDp else 0, Store.grid)
+                } ?: l
         }
     }
 
@@ -235,7 +237,13 @@ object AppsBox {
         ) {
             if (picked.isEmpty()) Words("Tap what you want in it.", 13, K.Soft)
             else {
-                IconGrid.Order(picked, { name(it) }, { Picture(it) }, onOrder = { set(it) }, onOff = { set(picked - it) })
+                IconGrid.Order(
+                    picked,
+                    { name(it) },
+                    { Picture(it) },
+                    onOrder = { set(it) },
+                    onOff = { set(picked - it) },
+                )
                 Words("Hold and drag to change their order. Tap one to take it off.", 13, K.Soft)
             }
             Styles.Chips(Tab.entries.map { it.word }, tab.ordinal) { tab = Tab.entries[it] }

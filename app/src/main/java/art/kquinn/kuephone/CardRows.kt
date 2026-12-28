@@ -71,7 +71,8 @@ object CardRows {
         val (folders, apps) = rest.partition { it is FolderItem }
         val rows =
             when {
-                order != FOLDERS && foldersAbove && folders.isNotEmpty() && (apps.isNotEmpty() || new.isNotEmpty()) -> listOf(folders, apps)
+                order != FOLDERS && foldersAbove && folders.isNotEmpty() && (apps.isNotEmpty() || new.isNotEmpty()) ->
+                    listOf(folders, apps)
                 order == A_TO_Z -> halves(rest, lead)
                 else -> dealt(rest, lead)
             }

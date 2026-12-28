@@ -119,8 +119,8 @@ object Where {
     /**
      * [item] let go on the edge of icon [there], at [spot] on the page showing: they change places. From somewhere else
      * to a page with room, the one there moves to the nearest free place instead; from All apps to a page with none, it
-     * is the new one that goes elsewhere. So nothing leaves the page without being asked to, but for a page swapped
-     * for another, and that is said.
+     * is the new one that goes elsewhere. So nothing leaves the page without being asked to, but for a page swapped for
+     * another, and that is said.
      */
     fun change(item: Item, there: String, spot: Spot, at: Offset) {
         val g = Store.grid ?: return

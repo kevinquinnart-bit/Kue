@@ -78,14 +78,15 @@ class CallTapeTest {
         val toB = PipedOutputStream(b)
         var there = false
         val t = thread {
-            there =
-                toB.use { o ->
-                    runCatching { Seal.answer(DataInputStream(a), DataOutputStream(o), Seal.bytes(theirs)) }
-                        .getOrDefault(false)
-                }
+            there = toB.use { o ->
+                runCatching { Seal.answer(DataInputStream(a), DataOutputStream(o), Seal.bytes(theirs)) }
+                    .getOrDefault(false)
+            }
         }
-        val here =
-            runCatching { Seal.call(DataInputStream(b), DataOutputStream(toA), Seal.bytes(mine)) }.getOrDefault(false)
+        val here = runCatching {
+            Seal.call(DataInputStream(b), DataOutputStream(toA), Seal.bytes(mine))
+        }
+            .getOrDefault(false)
         t.join(5_000)
         return there to here
     }

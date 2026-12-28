@@ -38,7 +38,9 @@ object FolderOrder {
 
     val NAMES = listOf("My own order", "A to Z", "Most used first")
 
-    /** [keys] in order [way], by [label] and by how often each has been opened ([uses]); never opened ones go A to Z. */
+    /**
+     * [keys] in order [way], by [label] and by how often each has been opened ([uses]); never opened ones go A to Z.
+     */
     fun sorted(keys: List<String>, way: Int, label: (String) -> String, uses: (String) -> Int): List<String> {
         val byName = compareBy<String> { Alphabet.plain(label(it)) }
         return when (way) {
@@ -51,10 +53,9 @@ object FolderOrder {
 
 /** Every folder that is kept sorted, in its order now. */
 fun Layout.foldersInOrder(label: (String) -> String, uses: (String) -> Int): Layout {
-    fun of(list: List<Item>) =
-        list.map {
-            if (it !is FolderItem || it.order == FolderOrder.OWN) it
-            else it.copy(apps = FolderOrder.sorted(it.apps, it.order, label, uses))
-        }
+    fun of(list: List<Item>) = list.map {
+        if (it !is FolderItem || it.order == FolderOrder.OWN) it
+        else it.copy(apps = FolderOrder.sorted(it.apps, it.order, label, uses))
+    }
     return copy(home = of(home), dock = of(dock))
 }

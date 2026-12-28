@@ -71,8 +71,7 @@ class MessagesTest {
             addMessage("Hi", 1, john)
             addMessage("Are you in?", 2, john)
         }
-        val text =
-            NotificationCompat.Builder(app, "c").setContentTitle("Mary").setContentText("Dinner at 6").build()
+        val text = NotificationCompat.Builder(app, "c").setContentTitle("Mary").setContentText("Dinner at 6").build()
         Messages.look(app, listOf(posted("com.whatsapp", 1, chat), posted("com.maker.texts", 2, text)))
         assertEquals(listOf("John", "Mary"), Messages.waiting.map { it.from })
         assertEquals(listOf("John" to "Hi", "John" to "Are you in?"), Messages.waiting[0].lines)

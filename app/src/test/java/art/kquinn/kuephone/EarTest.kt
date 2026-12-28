@@ -75,10 +75,12 @@ class EarTest {
         val pm = shadowOf(app.packageManager)
         val page = ComponentName("com.android.settings", "com.android.settings.Settings\$DevelopmentSettingsActivity")
         pm.addActivityIfNotPresent(page)
-        for (n in listOfNotNull("com.android.settings.Other", tile))
-            pm.addServiceIfNotPresent(ComponentName(page.packageName, n))
-        for (does in listOf(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, TileService.ACTION_QS_TILE_PREFERENCES))
-            pm.addIntentFilterForActivity(page, IntentFilter(does).apply { addCategory(Intent.CATEGORY_DEFAULT) })
+        for (n in listOfNotNull("com.android.settings.Other", tile)) pm.addServiceIfNotPresent(
+            ComponentName(page.packageName, n)
+        )
+        for (does in
+            listOf(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, TileService.ACTION_QS_TILE_PREFERENCES)) pm
+            .addIntentFilterForActivity(page, IntentFilter(does).apply { addCategory(Intent.CATEGORY_DEFAULT) })
     }
 
     private fun straight(name: String) {

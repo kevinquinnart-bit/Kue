@@ -643,8 +643,11 @@ object Dialler {
     private fun Details(r: Recent, tapes: List<Tape>) {
         val context = LocalContext.current
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 8.dp)) {
-            for (t in r.dates.flatMap { Tapes.of(tapes, it, r.number) }.distinct())
-                TapePlayer.Row(t, r.name ?: r.number, Modifier.padding(end = 12.dp, bottom = 6.dp))
+            for (t in r.dates.flatMap { Tapes.of(tapes, it, r.number) }.distinct()) TapePlayer.Row(
+                t,
+                r.name ?: r.number,
+                Modifier.padding(end = 12.dp, bottom = 6.dp),
+            )
             if (r.secs > 0)
                 Words(
                     "Talked for " + InCall.clock(r.secs),

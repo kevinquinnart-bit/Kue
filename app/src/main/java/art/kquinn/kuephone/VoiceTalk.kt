@@ -252,8 +252,8 @@ class VoiceTalk(private val phone: Doer) {
     }
 
     /**
-     * Says who [new] messages are from and offers to read them. What is to be done and how that was heard: to read them,
-     * or something else asked for instead; null when it is done with.
+     * Says who [new] messages are from and offers to read them. What is to be done and how that was heard: to read
+     * them, or something else asked for instead; null when it is done with.
      */
     private suspend fun offer(new: List<Messages.Waiting>): Pair<List<String>, VoiceWords.Ask>? {
         val from = new.map { it.group ?: it.from }.distinct()
@@ -265,7 +265,13 @@ class VoiceTalk(private val phone: Doer) {
                 VoiceWords.list(from) +
                 (if (n == 1) ". Shall I read it?" else ". Shall I read them?")
         repeat(2) { turn ->
-            when (val r = ask(if (turn == 0) q else (if (n == 1) "Shall I read it?" else "Shall I read them?") + SAY, Kind.YES_NO)) {
+            when (
+                val r =
+                    ask(
+                        if (turn == 0) q else (if (n == 1) "Shall I read it?" else "Shall I read them?") + SAY,
+                        Kind.YES_NO,
+                    )
+            ) {
                 is Reply.Tapped -> {
                     if (r.yes) return emptyList<String>() to VoiceWords.Ask.Read
                     phone.wasHeard(new)
@@ -337,8 +343,7 @@ class VoiceTalk(private val phone: Doer) {
                     (listOf(ask.name) + heard.mapNotNull { (VoiceWords.parse(it) as? VoiceWords.Ask.Text)?.name })
                         .filter { it.isNotEmpty() }
                         .distinct()
-                val w =
-                    choose(names, "Who would you like to message?") { "Would you like to message $it?" } ?: return
+                val w = choose(names, "Who would you like to message?") { "Would you like to message $it?" } ?: return
                 message(w, ask.body, ask.by)
             }
         }
@@ -608,7 +613,9 @@ class VoiceTalk(private val phone: Doer) {
             val back = "Your message is: " + words + (if (words.last().isLetterOrDigit()) "." else "")
             val q = " Would you like to send this message to $to?"
             repeat(2) { n ->
-                when (val r = ask(if (n == 0) back + q else "Say yes to send it, no to stop, or change.", Kind.YES_NO)) {
+                when (
+                    val r = ask(if (n == 0) back + q else "Say yes to send it, no to stop, or change.", Kind.YES_NO)
+                ) {
                     is Reply.Again -> return null
                     is Reply.Tapped -> return r.yes
                     is Reply.Heard -> {
