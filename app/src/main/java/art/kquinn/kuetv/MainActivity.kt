@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.28.2
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -72,6 +72,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OneScreen.starting(this)
         if (Report.file == null) Report.keepIn(File(filesDir, "report.txt"))
         PhoneSetup.app = applicationContext
         val opening = savedInstanceState == null && !KuePanels.asks(intent)
@@ -168,6 +169,7 @@ class MainActivity : ComponentActivity() {
         // The TV answers the phone (Play on the TV, sleep) while KueTV is open, Home button watcher or not.
         TvRemote.inFront = true
         if (isTv(this)) TvRemote.start(applicationContext)
+        Prepared.say(this)
         // Once on each TV: say that KueTV can open by itself when the TV comes on, and where.
         if (isTv(this) && !Launcher.isHome(this)) {
             val p = getSharedPreferences("tv-start", MODE_PRIVATE)
@@ -218,6 +220,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!OneScreen.isInUse(this)) return
         Screen.visible = false
         SoundFocus.drop(this)
         // A waiting update goes on now, on a phone where Android allows it without asking (as every Kue app).
@@ -249,7 +252,7 @@ class MainActivity : ComponentActivity() {
     // The Home button (through the Home watcher) brings KueTV back: it goes to its own Home, leaving the player.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) HomePresses.count++
+        if (OneScreen.asksHome(intent)) HomePresses.count++
         searchFrom(intent)
         KuePanels.opened(intent)
     }

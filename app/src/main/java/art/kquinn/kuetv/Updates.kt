@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.app.NotificationChannel
@@ -40,6 +40,9 @@ object Updates {
     private const val BASE = "https://github.com/kevinquinnart-bit/Kue/releases/download/kuetv/"
     const val VERSION_URL = BASE + "version.txt"
     const val APP_URL = BASE + "KueTV.apk"
+
+    /** What KueTV runs, for Android to make ready beforehand ([Prepared]). */
+    const val LIST_URL = BASE + "KueTV.dm"
 
     /** A version on the download: its build number (always going up) and the name people see. */
     data class Latest(val code: Int, val name: String)
@@ -112,6 +115,20 @@ object Updates {
     var readyCode = 0
         private set
 
+    private val kept = Regex("KueTV-(\\d+)\\.apk")
+
+    /**
+     * The newest version downloaded and not put on yet, with its build, whether or not KueTV has been closed since. A
+     * download has its build in its name only once it has been checked.
+     */
+    fun downloaded(context: Context): Pair<Int, File>? =
+        folder(context)
+            .listFiles()
+            .orEmpty()
+            .mapNotNull { f -> kept.matchEntire(f.name)?.let { it.groupValues[1].toInt() to f } }
+            .filter { it.first > BuildConfig.VERSION_CODE }
+            .maxByOrNull { it.first }
+
     /** The build already written into the TV's installer, waiting for Install (0 when none). See KueUpdate. */
     var inInstaller by mutableStateOf(0)
         private set
@@ -181,6 +198,7 @@ object Updates {
                 return
             }
         inInstaller = KueUpdate.waiting(context)
+        if (latest.code >= BuildConfig.VERSION_CODE) Prepared.fetchList(context, latest.code)
         if (!isNewer(latest, BuildConfig.VERSION_CODE)) {
             if (!fetching) tidy(context)
             return
@@ -395,7 +413,7 @@ object Updates {
 
     /**
      * Whether updates can now go on without asking (a phone on Android 12 or newer, once KueTV has put one update on
-     * itself). The same test as every other Kue app. A TV's installer always asks.
+     * itself). The same test as every other Kue app. A TV waits until it is off ([Prepared]).
      */
     fun quiet(context: Context): Boolean {
         if (isTv(context) || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !mayInstall(context)) return false
@@ -408,10 +426,10 @@ object Updates {
 
     /**
      * KueTV left on a phone: a waiting update goes on now, out of sight, as in every Kue app. Not while something plays
-     * in the corner picture. On a TV the offer's Install stays, as the TV's installer always asks.
+     * in the corner picture, or KueTV is recording, say. On a TV it goes on while the TV is off ([Prepared]).
      */
     fun installIfReady(context: Context) {
-        if (inInstaller <= 0 || Pip.inPip || !quiet(context)) return
+        if (inInstaller <= 0 || Pip.inPip || !quiet(context) || Prepared.busy(context) != null) return
         val app = context.applicationContext
         Thread(
                 {
@@ -558,8 +576,18 @@ object Updates {
  */
 class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Prepared.WAKE) return
+        if (intent.action == Prepared.DUE) {
+            val until = goAsync()
+            Prepared.due(context) { until.finish() }
+            return
+        }
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+        if (intent.getBooleanExtra(Prepared.QUIETLY, false)) {
+            Prepared.answered(context, status, message, intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, 0))
+            return
+        }
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION") val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
@@ -623,8 +651,7 @@ object Reopen {
         // times, and comes back to the front if covered.
         val main = Handler(Looper.getMainLooper())
         // In front means in use, not only drawn: with another app slowly opening over it (the TV brings back the app
-        // before KueTV as the update goes on), Android still counts KueTV as showing. It comes back the way the Home
-        // button brings it.
+        // before KueTV as the update goes on), Android still counts KueTV as showing.
         for (wait in listOf(2_000L, 4_000L, 7_000L, 11_000L, 16_000L, 22_000L)) main.postDelayed(
             {
                 if (!HomeGuard.inFront && !PhoneLink.raised(context)) {
@@ -636,7 +663,7 @@ object Reopen {
                             (if (Screen.visible) "behind another app" else "not showing") +
                             "); bringing it back",
                     )
-                    if (TvHome.isOn(context)) openAsHome(context) else open(context)
+                    open(context)
                 }
             },
             wait,
@@ -657,7 +684,7 @@ object Reopen {
             PendingIntent.getActivity(
                 context,
                 0,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                OneScreen.intent(context),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         val logo =
@@ -686,26 +713,8 @@ object Reopen {
             .onFailure { Report.note("Updates", "update on, but the notice couldn't show: " + it.message) }
     }
 
-    /** What the Home button does, where KueTV is the TV's home screen. */
-    private fun openAsHome(context: Context) {
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
-            .onFailure {
-                Report.note("Updates", "couldn't open KueTV as Home does: " + it.message)
-                open(context)
-            }
-    }
-
     private fun open(context: Context) {
-        runCatching {
-            context.startActivity(
-                Intent(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-            )
-        }
+        runCatching { context.startActivity(OneScreen.intent(context)) }
             .onFailure { Report.note("Updates", "couldn't open KueTV again: " + it.message) }
     }
 }

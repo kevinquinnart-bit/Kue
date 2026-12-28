@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.28.2
 package art.kquinn.kuetv
 
 import android.content.pm.PackageManager
@@ -36,11 +36,20 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-xhdpi")
 class ArrowsTest {
-    /** A TV: no touch, and Android's TV feature. */
+    /**
+     * A TV: no touch, and Android's TV feature. It is cut off from the internet, as a row that comes from there would
+     * turn up halfway through a walk.
+     */
     @get:Rule(order = 0)
     val tv =
         object : ExternalResource() {
+            private val nowhere =
+                listOf("http", "https").flatMap { listOf("$it.proxyHost" to "127.0.0.1", "$it.proxyPort" to "1") }
+
+            override fun after() = nowhere.forEach { (name, _) -> System.clearProperty(name) }
+
             override fun before() {
+                nowhere.forEach { (name, to) -> System.setProperty(name, to) }
                 InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
                 Shadows.shadowOf(RuntimeEnvironment.getApplication().packageManager)
                     .setSystemFeature(PackageManager.FEATURE_LEANBACK, true)

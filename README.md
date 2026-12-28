@@ -1,4 +1,4 @@
-<!-- v2026.12.27 -->
+<!-- v2026.12.28 -->
 # KueTV
 
 An IPTV app for Android TV and Android phones (one app, it lays itself out for each), written from scratch. No code from any other IPTV player.
@@ -15,7 +15,8 @@ An IPTV app for Android TV and Android phones (one app, it lays itself out for e
 - `Exit.kt`: out of KueTV to the TV's own home screen
 - `Player.kt`: the player
 - `Device.kt`: telling a TV from a phone
-- `Updates.kt`: checking for a newer KueTV each time it opens, and putting it on
+- `Updates.kt`: checking for a newer KueTV each time it opens, and putting it on; `Prepared.kt`: on a TV, while it is off, with KueTV's code made ready to run
+- `OneScreen.kt`: opening KueTV, always the one screen of it
 - `TvApps.kt`: the free UK and Irish TV apps (opens them, or the app store)
 - `PhoneLink.kt`, `Relay.kt`: the TV's Irish players fetching through the phone's connection
 - `app/src/test`: tests against a pretend provider

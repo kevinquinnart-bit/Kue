@@ -1,4 +1,4 @@
-// v2026.12.26.2
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.app.Notification
@@ -37,8 +37,7 @@ object Notices {
                 PendingIntent.getActivity(
                     context,
                     71,
-                    Intent(context, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    OneScreen.intent(context),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
             )

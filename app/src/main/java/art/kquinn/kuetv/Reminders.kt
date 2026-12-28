@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.app.AlarmManager
@@ -165,8 +165,7 @@ object Reminders {
             PendingIntent.getActivity(
                 context,
                 id,
-                Intent(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                OneScreen.intent(context),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         val notice =

@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.accessibilityservice.AccessibilityService
@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -371,6 +372,18 @@ class HomeGuard : AccessibilityService() {
             step(context.applicationContext)
         }
 
+        /**
+         * KueTV put back where it was before it was put on afresh, with the TV off: opened out of sight, for when the
+         * TV comes on. The TV on again already: opened as when it comes on. The watcher is given time to start first,
+         * as Android lets KueTV open itself only with that running or as the TV's home screen.
+         */
+        fun openAgain(context: Context) {
+            if (!opensWithTv(context)) return
+            if (context.getSystemService(PowerManager::class.java).isInteractive)
+                wakeUp(context, "the TV came on while KueTV was being put on")
+            else wakeMain.postDelayed({ if (!inFront) openNow(context, 0) }, 5_000)
+        }
+
         private fun step(context: Context) {
             val since = SystemClock.uptimeMillis() - waking
             if (since > 7_000) return
@@ -396,14 +409,7 @@ class HomeGuard : AccessibilityService() {
          */
         private fun openNow(context: Context, since: Long) {
             running?.showCover()
-            val direct = runCatching {
-                context.startActivity(
-                    Intent(Intent.ACTION_MAIN)
-                        .addCategory(Intent.CATEGORY_HOME)
-                        .setClass(context, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-                )
-            }
+            val direct = runCatching { context.startActivity(OneScreen.intent(context, home = true)) }
             if (since < 500)
                 Report.note(
                     "Home",
@@ -509,16 +515,11 @@ class HomeGuard : AccessibilityService() {
         }
 
         private fun launch(context: Context): PendingIntent {
-            val intent =
-                Intent(Intent.ACTION_MAIN)
-                    .addCategory(Intent.CATEGORY_HOME)
-                    .setClass(context, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
             val noAnimation = ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
             return PendingIntent.getActivity(
                 context,
                 7,
-                intent,
+                OneScreen.intent(context, home = true),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 noAnimation,
             )

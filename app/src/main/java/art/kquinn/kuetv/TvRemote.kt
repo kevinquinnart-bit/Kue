@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -219,14 +219,7 @@ object TvRemote {
     /** Brings KueTV to the front. False when the TV doesn't allow it. */
     internal fun showKueTv(context: Context): Boolean =
         synchronized(PhoneLink.turn) {
-            PhoneLink.raised(context) ||
-                runCatching {
-                    context.startActivity(
-                        Intent(context, MainActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                    )
-                }
-                    .isSuccess
+            PhoneLink.raised(context) || runCatching { context.startActivity(OneScreen.intent(context)) }.isSuccess
         }
 
     /** Whether [url] is a plain web address on a home network (192.168.…, 10.…, 172.16–31.…). */

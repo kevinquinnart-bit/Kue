@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -68,7 +68,12 @@ class PhoneLinkQuestionTest {
         rule.waitForIdle()
     }
 
-    private fun putUp(): String? = shadowOf(rule.activity).nextStartedActivityForResult?.intent?.action
+    /** The question, if it has been put up since the last look. KueTV coming forward is a screen too, but not that. */
+    private fun putUp(): String? = generateSequence {
+        shadowOf(rule.activity).nextStartedActivityForResult?.intent
+    }
+        .mapNotNull { it.action }
+        .firstOrNull { it == "the question" }
 
     @Test
     fun behindAnotherAppTheQuestionWaitsForKueTv() {

@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.28.2
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -1725,7 +1725,11 @@ internal fun MainScreen(
                                 val hits =
                                     remember(typedQuery) {
                                         SettingsIndex.find(typedQuery).filter {
-                                            it.label != SettingsIndex.IRISH || library.hasIrish
+                                            when (it.label) {
+                                                SettingsIndex.IRISH -> library.hasIrish
+                                                Prepared.LABEL -> Prepared.suits(context)
+                                                else -> true
+                                            }
                                         }
                                     }
                                 if (typedQuery.isNotBlank() && hits.isEmpty()) Note("Nothing found.")
@@ -3508,6 +3512,15 @@ internal fun MainScreen(
                                                     look = Look.OTHER,
                                                     value = BuildConfig.VERSION_NAME,
                                                 )
+                                                if (Prepared.suits(context)) {
+                                                    val quietly = remember(Choices.changes) { Prepared.on(context) }
+                                                    FocusRow(
+                                                        Prepared.LABEL,
+                                                        { Prepared.on(context, !quietly) },
+                                                        look = Look.OTHER,
+                                                        switch = quietly,
+                                                    )
+                                                }
                                             }
                                         }
                                     }

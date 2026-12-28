@@ -1,4 +1,4 @@
-# v2026.12.24
+# v2026.12.28
 name: KueTV
 
 # Every push to main: test, build, and put the app on the "kuetv" download.
@@ -99,6 +99,16 @@ jobs:
           cp app/build/outputs/apk/release/app-universal-release.apk dist/KueTV.apk
           # Each kind of chip's own half, which updates download.
           for abi in armeabi-v7a arm64-v8a; do cp app/build/outputs/apk/release/app-$abi-release.apk dist/KueTV-$abi.apk; done
+          # The list of what KueTV runs, for a TV to make ready while it is off (Prepared.kt), with the build it is for. One
+          # list does for every kind of chip, as long as the code in them is the same.
+          cp app/build/outputs/apk/release/baselineProfiles/0/app-universal-release.dm dist/KueTV.dm
+          for abi in armeabi-v7a arm64-v8a; do
+            for a in KueTV KueTV-$abi; do unzip -v dist/$a.apk 'classes*.dex' | awk '/dex$/ {print $7, $8}' > /tmp/$a.code; done
+            cmp /tmp/KueTV.code /tmp/KueTV-$abi.code || { echo "The $abi half has other code than the whole app"; exit 1; }
+          done
+          printf '{"packageName":"art.kquinn.kuetv","versionCode":%s}' "$VERSION_CODE" > /tmp/manifest.json
+          zip -j dist/KueTV.dm /tmp/manifest.json
+          unzip -l dist/KueTV.dm | grep -q 'primary.prof$' || { echo "The list of what KueTV runs is empty"; exit 1; }
           ls -l dist
           # A copy for apps up to 0.1.156, which check the old "kuetv2" download.
           cp dist/KueTV.apk dist/KueTV2.apk
@@ -128,6 +138,7 @@ jobs:
             dist/KueTV.apk
             dist/KueTV-armeabi-v7a.apk
             dist/KueTV-arm64-v8a.apk
+            dist/KueTV.dm
           body_path: dist/NOTES.md
           prerelease: false
           make_latest: true

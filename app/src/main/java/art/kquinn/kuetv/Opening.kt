@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.28
 package art.kquinn.kuetv
 
 import android.animation.ValueAnimator
@@ -91,7 +91,7 @@ internal object Opening {
         when {
             intent == null || intent.action == null -> true
             intent.action != Intent.ACTION_MAIN -> false
-            else -> !intent.hasCategory(Intent.CATEGORY_HOME) || tvJustOn
+            else -> !OneScreen.asksHome(intent) || tvJustOn
         }
 
     /** Puts the opening over [activity]'s screen, if it is wanted. */

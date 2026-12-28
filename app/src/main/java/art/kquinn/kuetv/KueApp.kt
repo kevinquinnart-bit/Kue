@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.28.2
 package art.kquinn.kuetv
 
 import android.app.ActivityManager
@@ -51,6 +51,9 @@ class KueApp : ICSOpenVPNApplication() {
             if (main && isTv(this)) TvRemote.start(this)
             // On the TV: KueTV opens when the TV comes on, heard here so it is heard even while the watcher is off.
             if (main && isTv(this)) HomeGuard.listenForScreen(this)
+            // On the TV: its code made ready, and updates put on, while the TV is off.
+            if (main && isTv(this)) Prepared.listen(this)
+            if (main && isTv(this)) Thread { runCatching { Prepared.onStart(this) } }.start()
             // On the TV: the Irish players go on through the phone, when that is on.
             if (main && isTv(this)) Thread { runCatching { PhoneLink.resume(this) } }.start()
         }

@@ -1213,3 +1213,4 @@ KueTV is this TV's home screen
 Give back the TV's own home screen
 Giving back the TV's home screen…
 The TV's home screen wouldn't open.
+Update while the TV is off
