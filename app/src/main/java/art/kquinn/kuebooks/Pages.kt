@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -109,14 +109,11 @@ internal fun Cover(b: Book, width: Dp, large: Boolean = false) {
             p.asImageBitmap(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(width, width * COVER_TALL).clip(shape),
+            modifier = Modifier.size(width, width * Shelf.COVER_TALL).clip(shape),
         )
     else if (none) DrawnCover(b, width, Modifier.clip(shape))
-    else Box(Modifier.size(width, width * COVER_TALL).clip(shape).background(K.Raised))
+    else Box(Modifier.size(width, width * Shelf.COVER_TALL).clip(shape).background(K.Raised))
 }
-
-/** How tall a cover is for its width. */
-private const val COVER_TALL = 1.45f
 
 /** The cover in [file], at one [part]th of the size it is kept in, or whole when it is small already. */
 private fun picture(file: File, part: Int): Bitmap? {
@@ -149,7 +146,7 @@ private fun DrawnCover(b: Book, width: Dp, modifier: Modifier) {
     val sp = with(LocalDensity.current) { { d: Dp -> d.toSp() } }
     Box(
         modifier
-            .size(width, width * COVER_TALL)
+            .size(width, width * Shelf.COVER_TALL)
             .background(cloth)
             .drawBehind {
                 // The spine's groove, and a line round the name.

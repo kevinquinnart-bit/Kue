@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -9,7 +9,9 @@ import android.graphics.pdf.PdfRenderer
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import com.google.gson.JsonParser
+import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -30,8 +32,9 @@ import okhttp3.Request
 
 /**
  * Finds covers for the books that have none, without opening them: the one inside the book, on this phone or in a
- * Drive, where only the part of the file with the cover in it is fetched; and for an ebook with none inside, Open
- * Library's, by its number or its name. A book with no picture anywhere keeps its drawn cover.
+ * Drive, where only the part of the file with the cover in it is fetched; a cover's picture in the same folder; and for
+ * an ebook or a text with neither, Open Library's, by its number or its name. A book with no picture anywhere keeps its
+ * drawn cover.
  */
 object Covers {
     private const val AT_ONCE = 3
@@ -39,6 +42,12 @@ object Covers {
 
     /** A book with no picture anywhere is looked for again after this long. */
     private const val AGAIN = 30L * 24 * 3600_000
+
+    /** Not a book's name: how many places there were to look in when the others were kept. */
+    private const val PLACES = " places"
+
+    /** A PDF no larger than this is fetched whole for its first page, when its Drive has no picture of it. */
+    private const val SMALL = 20_000_000L
 
     private const val LIBRARY = "https://openlibrary.org/search.json"
     private const val PICTURES = "https://covers.openlibrary.org/b"
@@ -64,13 +73,15 @@ object Covers {
 
     fun init(context: Context) {
         app = context.applicationContext
+        // Books that had none are looked for again when there are more places to look.
+        if (prefs().getInt(PLACES, 0) < 2) prefs().edit().clear().putInt(PLACES, 2).apply()
     }
 
     private fun prefs() = app.getSharedPreferences("covers", Context.MODE_PRIVATE)
 
     /** Books found to have none are looked for afresh. */
     fun lookAgain() {
-        prefs().edit().clear().apply()
+        prefs().edit().clear().putInt(PLACES, 2).apply()
         passed.clear()
     }
 
@@ -144,8 +155,8 @@ object Covers {
             when (b.kind) {
                 "epub" -> ebook(b)
                 "cbz" -> peek(b)?.use { z -> firstPicture(z.zip)?.let(::decoded) }
-                "pdf" -> firstPage(b)
-                else -> byName(b.title, b.author, "")
+                "pdf" -> beside(b, sure = true) ?: firstPage(b)
+                else -> beside(b) ?: byName(b.title, b.author, "")
             }
         if (picture != null) withContext(Dispatchers.IO) { Shelf.keepCover(b.id, picture) }
         else prefs().edit().putLong(b.id, System.currentTimeMillis()).apply()
@@ -170,7 +181,35 @@ object Covers {
                 isbn = book.isbn
                 book.cover { z.bytes(Opf.join(folder, it)) }?.let { z.bytes(Opf.join(folder, it)) }?.let(::decoded)
             }
-        return inside ?: byName(title, author, isbn)
+        return inside ?: beside(b) ?: byName(title, author, isbn)
+    }
+
+    /** The cover that lies in the same folder as the book, in its Drive or in a folder on this phone. */
+    private suspend fun beside(b: Book, sure: Boolean = false): Bitmap? {
+        if (b.account.isNotEmpty()) {
+            val files = Drive.beside(b.account, b.uri)
+            val name = Rules.coverBeside(b.title, b.author, files.map { it.name }, sure) ?: return null
+            return decoded(Drive.bytes(b.account, files.first { it.name == name }.id))
+        }
+        val book = Uri.parse(b.uri)
+        if (!DocumentsContract.isTreeUri(book)) return null
+        val folder =
+            DocumentsContract.getDocumentId(book).substringBeforeLast('/', "").ifEmpty {
+                return null
+            }
+        val files = HashMap<String, String>()
+        app.contentResolver
+            .query(
+                DocumentsContract.buildChildDocumentsUriUsingTree(book, folder),
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                null,
+                null,
+                null,
+            )
+            ?.use { c -> while (c.moveToNext()) files[c.getString(0).orEmpty()] = c.getString(1).orEmpty() }
+        val name = Rules.coverBeside(b.title, b.author, files.keys.toList(), sure) ?: return null
+        val picture = DocumentsContract.buildDocumentUriUsingTree(book, files[name])
+        return app.contentResolver.openInputStream(picture)?.use { it.readBytes() }?.let(::decoded)
     }
 
     /** Puts the titles and authors read so far on the shelf. */
@@ -217,10 +256,26 @@ object Covers {
 
     /** A PDF's first page: drawn here, or as its Drive shows it. */
     private suspend fun firstPage(b: Book): Bitmap? {
-        val file = onPhone(b) ?: return Drive.firstPage(b.account, b.uri)?.let(::decoded)
-        return file.use {
+        onPhone(b)?.let {
+            return drawn(it)
+        }
+        Drive.firstPage(b.account, b.uri)?.let(::decoded)?.let {
+            return it
+        }
+        if (b.size > SMALL) return null
+        val whole = File.createTempFile("first", ".pdf", app.cacheDir)
+        try {
+            Drive.download(b.account, b.uri, whole)
+            return drawn(ParcelFileDescriptor.open(whole, ParcelFileDescriptor.MODE_READ_ONLY))
+        } finally {
+            whole.delete()
+        }
+    }
+
+    /** The first page of the PDF in [file]; null for one that is locked or broken. */
+    private fun drawn(file: ParcelFileDescriptor): Bitmap? = runCatching {
+        file.use {
             PdfRenderer(it).use { pdf ->
-                if (pdf.pageCount == 0) return null
                 pdf.openPage(0).use { p ->
                     val high =
                         (Shelf.COVER_WIDE.toFloat() * p.height / p.width).toInt().coerceIn(1, 2 * Shelf.COVER_WIDE)
@@ -232,6 +287,7 @@ object Covers {
             }
         }
     }
+        .getOrNull()
 
     /** A picture no larger than a cover needs; null when it isn't one, or is only a line or a dot. */
     private fun decoded(bytes: ByteArray): Bitmap? {

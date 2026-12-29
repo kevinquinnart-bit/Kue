@@ -1,9 +1,10 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import com.google.gson.JsonParser
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -157,6 +158,43 @@ object Drive {
             }
 
     private const val PART = 206
+
+    /** The files that lie in the same folder as file [id], itself among them. */
+    suspend fun beside(account: String, id: String): List<FileInfo> {
+        val folder =
+            JsonParser.parseString(get("$API/$id?fields=parents", account))
+                .asJsonObject
+                .getAsJsonArray("parents")
+                ?.firstOrNull()
+                ?.asString ?: return emptyList()
+        folders["$account $folder"]?.let {
+            return it
+        }
+        val url =
+            API.toHttpUrl()
+                .newBuilder()
+                .addQueryParameter("q", "trashed = false and mimeType != '$FOLDER' and '$folder' in parents")
+                .addQueryParameter("pageSize", "1000")
+                .addQueryParameter("spaces", "drive")
+                .addQueryParameter("fields", "files(id,name,mimeType,size,parents)")
+                .build()
+        return parsePage(get(url.toString(), account)).first.also { folders["$account $folder"] = it }
+    }
+
+    /** What was found in each folder, for the other books in it. */
+    private val folders = ConcurrentHashMap<String, List<FileInfo>>()
+
+    /** All of the small file [id]. */
+    suspend fun bytes(account: String, id: String): ByteArray {
+        val pass = pass(account)
+        return http
+            .newCall(Request.Builder().url("$API/$id?alt=media").header("Authorization", "Bearer $pass").build())
+            .execute()
+            .use { r ->
+                if (!r.isSuccessful) throw IOException("Google Drive answered " + r.code)
+                r.body.bytes()
+            }
+    }
 
     /** A picture of the first page of file [id], as [account]'s Drive shows it; null when it has none. */
     suspend fun firstPage(account: String, id: String): ByteArray? {
