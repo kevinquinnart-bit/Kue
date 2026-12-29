@@ -1,9 +1,8 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuebooks
 
 import android.util.Xml
 import java.io.File
-import java.net.URLDecoder
 import java.util.zip.ZipFile
 import org.xmlpull.v1.XmlPullParser
 
@@ -18,6 +17,10 @@ class Epub(
     val chapters: List<File>,
     val toc: List<Pair<String, Int>>,
     val cover: File?,
+    /** Every page is a picture of fixed size. */
+    val drawn: Boolean = false,
+    /** Its pages turn the other way. */
+    val leftward: Boolean = false,
 ) {
     companion object {
         /** Unpacks [file] (once) and reads it. Null when it isn't a book KueBooks can read. */
@@ -61,78 +64,26 @@ class Epub(
 
         fun read(dir: File): Epub? {
             val container = File(dir, "META-INF/container.xml")
-            var opfPath = ""
-            if (container.exists()) {
-                val p = parser(container)
-                while (p.next() != XmlPullParser.END_DOCUMENT) {
-                    if (p.eventType == XmlPullParser.START_TAG && local(p.name) == "rootfile") {
-                        opfPath = p.getAttributeValue(null, "full-path").orEmpty()
-                        break
-                    }
-                }
-            }
-            val opf =
-                if (opfPath.isNotEmpty()) File(dir, opfPath)
-                else dir.walkTopDown().firstOrNull { it.extension.equals("opf", true) } ?: return null
-            if (!opf.exists()) return null
-            val base = opf.parentFile ?: dir
-            data class Item(val href: String, val type: String, val props: String)
-            val items = HashMap<String, Item>()
-            val spine = ArrayList<String>()
-            var title = ""
-            var author = ""
-            var coverId = ""
-            var tocId = ""
-            val p = parser(opf)
-            var text: String? = null
-            while (p.next() != XmlPullParser.END_DOCUMENT) {
-                when (p.eventType) {
-                    XmlPullParser.START_TAG ->
-                        when (local(p.name)) {
-                            "item" ->
-                                items[p.getAttributeValue(null, "id").orEmpty()] =
-                                    Item(
-                                        URLDecoder.decode(
-                                            p.getAttributeValue(null, "href").orEmpty().replace("+", "%2B"),
-                                            "UTF-8",
-                                        ),
-                                        p.getAttributeValue(null, "media-type").orEmpty(),
-                                        p.getAttributeValue(null, "properties").orEmpty(),
-                                    )
-                            "itemref" ->
-                                if (p.getAttributeValue(null, "linear") != "no")
-                                    spine += p.getAttributeValue(null, "idref").orEmpty()
-                            "spine" -> tocId = p.getAttributeValue(null, "toc").orEmpty()
-                            "meta" ->
-                                if (p.getAttributeValue(null, "name") == "cover")
-                                    coverId = p.getAttributeValue(null, "content").orEmpty()
-                            "title",
-                            "creator" -> text = local(p.name)
-                        }
-                    XmlPullParser.TEXT -> {
-                        if (text == "title" && title.isEmpty()) title = p.text.trim()
-                        if (text == "creator" && author.isEmpty()) author = p.text.trim()
-                    }
-                    XmlPullParser.END_TAG -> text = null
-                }
-            }
-            val chapters =
-                spine
-                    .mapNotNull { items[it] }
-                    .filter { it.type.contains("html") }
-                    .map { File(base, it.href) }
-                    .filter { it.exists() }
+            val list =
+                container.takeIf { it.exists() }?.let { Opf.pathIn(it.readBytes()) }?.let { File(dir, it) }
+                    ?: dir.walkTopDown().firstOrNull { it.extension.equals("opf", true) }
+                    ?: return null
+            if (!list.exists()) return null
+            val base = list.parentFile ?: dir
+            val book = Opf.parse(list.readBytes())
+            val chapters = book.chapters.map { File(base, it.href) }.filter { it.exists() }
             if (chapters.isEmpty()) return null
-            val coverItem =
-                items.values.firstOrNull { it.props.contains("cover-image") }
-                    ?: items[coverId]?.takeIf { it.type.startsWith("image/") }
-            val cover = coverItem?.let { File(base, it.href) }?.takeIf { it.exists() }
+            val cover =
+                book
+                    .cover { File(base, it).takeIf { f -> f.exists() }?.readBytes() }
+                    ?.let { File(base, it) }
+                    ?.takeIf { it.exists() }
             val index = chapters.withIndex().associate { (i, f) -> f.canonicalPath to i }
             fun chapterOf(from: File, href: String): Int? =
                 index[File(from.parentFile ?: base, href.substringBefore('#')).canonicalPath]
             // The contents: EPUB 3's list (nav), else EPUB 2's (toc.ncx).
             val toc = ArrayList<Pair<String, Int>>()
-            items.values
+            book.items.values
                 .firstOrNull { it.props.contains("nav") }
                 ?.let { File(base, it.href) }
                 ?.takeIf { it.exists() }
@@ -173,7 +124,7 @@ class Epub(
                     }
                 }
             if (toc.isEmpty())
-                items[tocId]
+                book.contents
                     ?.let { File(base, it.href) }
                     ?.takeIf { it.exists() }
                     ?.let { ncx ->
@@ -199,11 +150,13 @@ class Epub(
                     }
             return Epub(
                 dir,
-                title,
-                author,
+                book.title,
+                book.author,
                 chapters,
                 toc.filter { it.first.isNotEmpty() }.distinctBy { it.second to it.first },
                 cover,
+                book.drawn,
+                book.leftward,
             )
         }
     }

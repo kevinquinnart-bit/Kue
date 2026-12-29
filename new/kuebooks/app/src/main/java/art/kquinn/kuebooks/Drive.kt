@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuebooks
 
 import com.google.gson.JsonParser
@@ -130,6 +130,49 @@ object Drive {
             if (!r.isSuccessful) throw IOException("Google Drive answered " + r.code)
             return r.body.string()
         }
+    }
+
+    /** A pass to [account]'s Drive, for [part]. */
+    suspend fun pass(account: String): String = Google.token(account) ?: throw SignedOut()
+
+    /** [count] bytes of file [id], from [from] on, without the rest of it. Off the main thread. */
+    fun part(account: String, pass: String, id: String, from: Long, count: Int): ByteArray =
+        http
+            .newCall(
+                Request.Builder()
+                    .url("$API/$id?alt=media")
+                    .header("Authorization", "Bearer $pass")
+                    .header("Range", "bytes=$from-" + (from + count - 1))
+                    .build()
+            )
+            .execute()
+            .use { r ->
+                if (r.code == 401) {
+                    Google.forget(account)
+                    throw SignedOut()
+                }
+                // Anything but a part would be the whole book.
+                if (r.code != PART) throw IOException("Google Drive answered " + r.code)
+                r.body.bytes().also { if (it.size != count) throw IOException("a part came short") }
+            }
+
+    private const val PART = 206
+
+    /** A picture of the first page of file [id], as [account]'s Drive shows it; null when it has none. */
+    suspend fun firstPage(account: String, id: String): ByteArray? {
+        val link =
+            JsonParser.parseString(get("$API/$id?fields=thumbnailLink", account))
+                .asJsonObject
+                .get("thumbnailLink")
+                ?.asString ?: return null
+        val pass = Google.token(account) ?: throw SignedOut()
+        val large = link.replace(Regex("=s\\d+$"), "=s" + 2 * Shelf.COVER_WIDE)
+        return http
+            .newCall(Request.Builder().url(large).header("Authorization", "Bearer $pass").build())
+            .execute()
+            .use { r ->
+                if (r.isSuccessful) r.body.bytes() else null
+            }
     }
 
     /** Downloads file [id] of [account] to [target], whole or not at all. Off the main thread. */

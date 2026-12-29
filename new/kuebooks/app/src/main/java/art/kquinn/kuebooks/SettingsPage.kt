@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -35,6 +35,8 @@ object SettingsPage {
     private val places =
         listOf(
             KueSettings.Place("account", "Account", null, "Google accounts"),
+            KueSettings.Place("app", "KueBooks", "Reading", "Swipe to turn the page"),
+            KueSettings.Place("app", "KueBooks", "Covers", "Look up missing covers"),
             KueSettings.Place("app", "KueBooks", "Phone space", "Clear Drive books not read for a month"),
             KueSettings.Place("app", "KueBooks", "Where books come from", "Look again now"),
             KueSettings.Place("look", "Look and feel", null, "Theme"),
@@ -126,6 +128,27 @@ object SettingsPage {
                     look,
                     { toggle("app") },
                 ) {
+                    KueSettings.Section(
+                        "Reading",
+                        sectionOpen("app|Reading"),
+                        look,
+                        { flip("app|Reading") },
+                        note = if (Shelf.turns) "Pages turn" else "Pages scroll",
+                    ) {
+                        KueSettings.Toggle("Swipe to turn the page", "Off, the words scroll.", Shelf.turns, look) {
+                            Shelf.chooseTurns(it)
+                        }
+                    }
+                    KueSettings.Section("Covers", sectionOpen("app|Covers"), look, { flip("app|Covers") }) {
+                        KueSettings.Toggle(
+                            "Look up missing covers",
+                            "An ebook with none inside: its name is sent to Open Library.",
+                            Shelf.lookUp,
+                            look,
+                        ) {
+                            Shelf.chooseLookUp(it)
+                        }
+                    }
                     KueSettings.Section(
                         "Phone space",
                         sectionOpen("app|Phone space"),
@@ -230,13 +253,13 @@ object SettingsPage {
                 KueSettings.Group(
                     KueSettings.Icons.PRIVACY,
                     "Privacy and storage",
-                    "Nothing leaves this phone",
+                    if (Shelf.lookUp) "Only names of ebooks with no cover" else "Nothing leaves this phone",
                     open == "privacy",
                     look,
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. What you read stays on this phone.",
+                        "There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. The title and author of an ebook with no cover inside go to Open Library, to find one: a switch in KueBooks, Covers. What you read stays on this phone.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }
