@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -1980,7 +1980,7 @@ internal fun MainScreen(
                                                     // KueTV as the TV's own home screen: the TV opens it whenever it
                                                     // starts, with nothing of KueTV's needing to run
                                                     // first. Any Android TV or Google TV; not Fire TV.
-                                                    if (!isFire(context)) TvHomeRows(context, "127.0.0.1")
+                                                    if (!isFire(context)) TvHomeRows(context)
                                                 }
                                             }
                                         SettingsPlan.REMINDERS ->
