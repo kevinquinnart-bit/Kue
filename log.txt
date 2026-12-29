@@ -1,0 +1,34 @@
+   13  
+   60  install Performing Streamed Install
+Success
+  124     not on the screen: Recordings | there: ['Loading your channels and movies…']
+  137    OK  Recordings opens | 
+  145    OK  the recording is there | 
+  155    OK  it can be shared | ['A', 'A Place in the Sun', 'Tue 29 Dec 20:26 · 2 min · Channel 4 · Cloud · 31 MB', 'A couple look for a home by the sea.', 'Play', 'Share', 'Delete', 'Mark as watched', 'Close']
+  166    OK  the recorder has made its link | 1799188163356
+  171    OK  a code to scan is up | ['A Place in the Sun', 'Code to scan', "Point a phone's camera at this", 'Tue 29 Dec 20:26 · 2 min · Channel 4\nWorks on the home Wi-Fi only, until Tue 5 Jan', 'Close']
+  172    OK  a camera reads it as the link | http://10.0.2.2:8090/w/jEkoR302jwAgbN3R7PRahQ
+  178    OK  Back closes it | 
+  183     by the remote: ['NAS', 'Delete', 'Watched or all', 'No videos on this device.', 'Recorded · 1 · 31 MB', 'A', 'A Place in the Sun', 'Unplayed', 'Tue 29 Dec 20:26 · 2 min · Channel 4', 'A couple look for a home by the sea.']
+  205    OK  it can be ended | 
+  209    OK  and is | 
+  209    OK  the old link opens nothing | 410
+  209  26)
+29 Dec 22:28:05  Slow: the screen was stuck for 807 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+29 Dec 22:28:05  Sync: on: answering the other device
+29 Dec 22:28:05  Recorder's subtitles: switched off · 15982 MB, 4 × x86_64, large model
+29 Dec 22:28:06  Provider: reading the kept lists took 0.3 seconds: no file
+29 Dec 22:28:06  Free channels: 0 channels in all, from 0 lists and the add-ons
+29 Dec 22:28:06  VPN: notconnected · step NOPROCESS
+29 Dec 22:28:06  Aerial: no inputs listed
+29 Dec 22:28:07  Cloud recorder: has 0 to record
+29 Dec 22:28:09  Opening: played, 60 pictures a second, waited for 0, the screen late 33 times, 18 ms to unpack one
+29 Dec 22:28:44  Provider: loaded: 8427 channels, 21971 films, 6745 series
+29 Dec 22:28:48  Provider: sorting the channels took 4.4 seconds: 2777 rows
+29 Dec 22:28:50  Slow: the screen was stuck for 920 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309
+29 Dec 22:28:50  Cloud recorder: has 0 to record
+29 Dec 22:29:08  Free guides: read: 71 of the lists' channels have a free guide
+29 Dec 22:29:10  Health check: Nothing dead. 2 of 7 to look at
+29 Dec 22:29:22  Share: a recording's link made
+  209    OK  KueTV never stopped by itself | 
+  209  === done: 11 of 11 as they should be
