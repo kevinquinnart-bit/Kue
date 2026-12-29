@@ -1,0 +1,3 @@
+    8  image google/sdk_google_atv_amati_x86/generic_x86_arm:12/STT9.221129.002/9351024:user/dev-keys | api 31
+   10  === W1. the watcher alone
+   44  install Performing Streamed Install Success
