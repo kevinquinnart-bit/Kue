@@ -1,0 +1,221 @@
+## Rinsed - Geoff White - 2024 -> Rinsed - Geoff White
+   openlib    ok Rinsed / Geoff White / 15262676
+   apple      ok Rinsed / Geoff White / -fb6b-325c-def5-1093c4b97d1c/9780241624845.jpg/100x100bb.jpg
+   appleaudio ok Rinsed / Geoff White / -4b79-955e-239b-fdb365341286/9780241688588.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## The_Hobbit -> The Hobbit
+   openlib    ok The Hobbit / J.R.R. Tolkien / 14627509
+   apple      ok The Hobbit / J. R. R. Tolkien / -fb27-71ce-e49e-c842e10406ad/9780007322602.jpg/100x100bb.jpg
+   appleaudio ok The Hobbit / J. R. R. Tolkien / -f196-1396-7c28-6ed845106aab/9780008433840.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Geoff White - The Lazarus Heist -> Geoff White - The Lazarus Heist
+   openlib    miss none of 2
+   apple      ok The Lazarus Heist / Geoff White / -be96-70af-3bbf-e5a7a3fea044/9780241554289.jpg/100x100bb.jpg
+   appleaudio ok The Lazarus Heist / Geoff White / -e130-de3e-a582-2f6514f56919/9780241554296.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Sapiens A Brief History of Humankind - Yuval Noah Harari -> Sapiens A Brief History of Humankind - Yuval Noah Harari
+   openlib    ok Sapiens / Yuval Noah Harari / 8634250
+   apple      ok Sapiens / Yuval Noah Harari / -d3ff-059e-7b10-cdf39175cfc2/9781448190690.jpg/100x100bb.jpg
+   appleaudio ok Sapiens / Yuval Noah Harari / -c59e-e1ef-295c-a9b320739cfd/9781473523784.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Dune -> Dune
+   openlib    ok Dune / Frank Herbert / 11481354
+   apple      ok Dune / Frank Herbert / -7d57-61f6-e8be-2c07b4cdc10b/9780575104419.jpg/100x100bb.jpg
+   appleaudio ok Dune / Frank Herbert / -9b1c-0869-b9f0-3cc93de3f805/9781427201447.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Dune - Frank Herbert -> Dune - Frank Herbert
+   openlib    ok Dune / Frank Herbert / 11481354
+   apple      ok Dune / Frank Herbert / -7d57-61f6-e8be-2c07b4cdc10b/9780575104419.jpg/100x100bb.jpg
+   appleaudio ok Dune / Frank Herbert / -9b1c-0869-b9f0-3cc93de3f805/9781427201447.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Emma - Jane Austen -> Emma - Jane Austen
+   openlib    ok Emma / Jane Austen / 9278312
+   apple      ok Emma / Jane Austen / a-51ee7ca27d52/BKS-WW-ABC-Emma-Jane_Austen.png/100x100bb.jpg
+   appleaudio ok Emma / Jane Austen / -d547-e3af-2be4-71d8cd06474c/9780241441282.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Jane Austen - Pride and Prejudice -> Jane Austen - Pride and Prejudice
+   openlib    ok Pride and Prejudice / Jane Austen / 14348537
+   apple      ok Pride and Prejudice / Jane Austen / 2055-3555-5330ac507253/pride_and_prejudice.jpg/100x100bb.jpg
+   appleaudio ok Pride and Prejudice / Jane Austen / /AB-WW-ABC-Pride_and_Prejudice-Jane_Austen.png/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Angelas Ashes - Frank McCourt -> Angelas Ashes - Frank McCourt
+   openlib    ok Angela's Ashes / Frank McCourt / 8231802
+   apple      miss none of 12
+   appleaudio ok Angela’s Ashes (Abridged) / Frank McCourt & Kati Nicholl / -5242-7648-58f1-cc6b7880c382/9780007218714.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Say Nothing - Patrick Radden Keefe - 2018 -> Say Nothing - Patrick Radden Keefe
+   openlib    ok Say Nothing / Patrick Radden Keefe / 9242450
+   apple      ok Say Nothing / Patrick Radden Keefe / -b4d2-f88d-2fc2-339ec21900df/9780008159276.jpg/100x100bb.jpg
+   appleaudio ok Say Nothing / Patrick Radden Keefe / -737d-e43a-501c-d892d758c35c/9780008159283.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Bad Blood John Carreyrou -> Bad Blood John Carreyrou
+   openlib    ok Bad Blood / John Carreyrou / 12735651
+   apple      ok Bad Blood / John Carreyrou / -0744-ea29-fb0e-5a20203df5ae/9781035028627.jpg/100x100bb.jpg
+   appleaudio ok Bad Blood / John Carreyrou / -9146-880a-8d3b-c29430aff2c1/9781509868100.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Atomic Habits James Clear -> Atomic Habits James Clear
+   openlib    ok Atomic Habits / James Clear / 12539702
+   apple      ok Atomic Habits / James Clear / -ed72-d49a-08cf-072ed1aa21c2/9781473537804.jpg/100x100bb.jpg
+   appleaudio ok Atomic Habits / James Clear / -e3fc-9596-9595-9b30c2d6e9a5/9781473565425.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Lee Child - Killing Floor -> Lee Child - Killing Floor
+   openlib    ok Killing Floor / Lee Child / 11089125
+   apple      ok Killing Floor / Lee Child / -4a49-4546-7a83-d337f6eecb36/9781409084815.jpg/100x100bb.jpg
+   appleaudio ok Killing Floor / Lee Child / -9dc5-8931-20e8-a769ab7b14e3/9781473555044.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Jack Reacher 01 - Killing Floor - Lee Child -> Jack Reacher 01 - Killing Floor - Lee Child
+   openlib    miss none of 0
+   apple      miss none of 12
+   appleaudio miss none of 12
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Harry Potter 1 - Philosophers Stone -> Harry Potter 1 - Philosophers Stone
+   openlib    miss none of 8
+   apple      miss none of 12
+   appleaudio miss none of 12
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Harry Potter and the Goblet of Fire -> Harry Potter and the Goblet of Fire
+   openlib    ok Harry Potter and the Goblet of Fire / J. K. Rowling / 12059372
+   apple      ok Harry Potter and the Goblet of Fire (Enhanced Edition) / J.K. Rowling / -fb91-5c63-d8e6-1ae5a0f11834/9781781105801.jpg/100x100bb.jpg
+   appleaudio ok Harry Potter and the Goblet of Fire / J.K. Rowling / -acc6-176d-24e3-c7ecda33f4e4/9781781102398.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## The Thursday Murder Club - Richard Osman -> The Thursday Murder Club - Richard Osman
+   openlib    ok The Thursday Murder Club / Richard Osman / 10201431
+   apple      ok The Thursday Murder Club / Richard Osman / -6eb7-937e-397f-dce408dce72f/9780241988275.jpg/100x100bb.jpg
+   appleaudio ok The Thursday Murder Club / Richard Osman / -9210-902f-6b16-60bdc9c56085/9780241988299.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Small Things Like These - Claire Keegan -> Small Things Like These - Claire Keegan
+   openlib    ok Small Things Like These / Claire Keegan / 10507091
+   apple      ok Small Things Like These / Claire Keegan / 255-633d-b5ac-7b01-5fe1596cf3f0/1039035934.jpg/100x100bb.jpg
+   appleaudio ok Small Things Like These / Claire Keegan / -0fa3-08bb-9b16-21c29f007abf/9780571368723.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Normal People -> Normal People
+   openlib    ok Normal People / Sally Rooney / 8794265
+   apple      ok NORMAL PEOPLE / Sally Rooney / -6ae2-48b3-5910-dad143fdf7f7/9782823615258.jpg/100x100bb.jpg
+   appleaudio ok Normal People / Sally Rooney / -19d0-d053-25dc-631c187c9918/9788726921885.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## The Da Vinci Code (Robert Langdon 2) - Dan Brown -> The Da Vinci Code - Dan Brown
+   openlib    ok The Da Vinci Code / Dan Brown / 9255229
+   apple      ok The Da Vinci Code / Dan Brown / -ed19-cf6f-8317-0a5ff94d2d35/9781409091158.jpg/100x100bb.jpg
+   appleaudio ok The Da Vinci Code / Dan Brown / -adbe-0d1c-5e9a-53d6cb541ac7/9781529985870.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Stephen King - It -> Stephen King - It
+   openlib    ok It / Stephen King / 8569284
+   apple      ok It / Stephen King / -a5fe-bf7f-fe54-ccb86cce152c/9781848940871.jpg/100x100bb.jpg
+   appleaudio ok It / Stephen King / 10-fbab-0d2f-f671-2cb399c8d2d6/dj.necyique.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Stephen King - 11 22 63 -> Stephen King - 11 22 63
+   openlib    ok 11/22/63 / Stephen King / 10713447
+   apple      ok 11.22.63 / Stephen King / -53b4-8244-4450-c7f412662aa5/9781444727326.jpg/100x100bb.jpg
+   appleaudio ok 11.22.63 / Stephen King / -07a4-847d-da8f-10686d8af1f7/9781444727319.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## 1984 - George Orwell -> 1984 - George Orwell
+   openlib    ok 1984 / George Orwell / 9267242
+   apple      ok 1984 / George Orwell / -4f31-7080-c68e-a451414a88f7/9781915932969.jpg/100x100bb.jpg
+   appleaudio ok 1984 / George Orwell / -df8d-190c-eecb-c05bd907010f/9782291090830.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Animal Farm -> Animal Farm
+   openlib    ok Animal Farm / George Orwell / 11261770
+   apple      ok Animal Farm / George Orwell / -a945-4b31-db13-8b61e1c62b95/9781915932952.png/100x100bb.jpg
+   appleaudio ok Animal Farm / George Orwell / -f2bc-f6a5-45f6-24b488512e86/9780880004466.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Thinking Fast and Slow -> Thinking Fast and Slow
+   openlib    ok Thinking, Fast and Slow / Daniel Kahneman / 13290711
+   apple      ok Thinking, Fast and Slow / Daniel Kahneman / -b743-2c5c-289a-509bf10ad16d/9780141918921.jpg/100x100bb.jpg
+   appleaudio ok Thinking, Fast and Slow / Daniel Kahneman / -8504-b440-6ae2-af13f51f736e/9781846146701.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## The Psychology of Money - Morgan Housel [2020] -> The Psychology of Money - Morgan Housel
+   openlib    miss none of 8
+   apple      ok The Psychology of Money / Morgan Housel / -9c1f-180e-4ff3-ece378550ade/9780857197696.jpg/100x100bb.jpg
+   appleaudio ok The Psychology of Money / Morgan Housel / -a753-7c9f-edb5-63700bde50ff/9781804092323.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Can't Hurt Me - David Goggins -> Can't Hurt Me - David Goggins
+   openlib    miss none of 9
+   apple      ok Can't Hurt Me / David Goggins / -32c8-f113-9e94-7a987d8191ce/9781544512266.jpg/100x100bb.jpg
+   appleaudio ok Can't Hurt Me: Master Your Mind and Defy the Odds (Unabridged) / David Goggins / 6b075-055a-a372-61cb-f276811181c4/rm_image.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Greenlights -> Greenlights
+   openlib    ok Greenlights / Matthew McConaughey / 10512439
+   apple      ok Greenlights / Matthew McConaughey / -7cb9-90df-3c85-4fd294104910/9781472280855.jpg/100x100bb.jpg
+   appleaudio ok Greenlights / Matthew McConaughey / -f78b-9c55-b01d-8bbd235520e0/9781472280862.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Born a Crime - Trevor Noah -> Born a Crime - Trevor Noah
+   openlib    ok Born a Crime / Trevor Noah / 8294078
+   apple      ok Born A Crime / Trevor Noah / -1df6-f545-8a1b-34c4f6d7172b/9781473635319.jpg/100x100bb.jpg
+   appleaudio ok Born A Crime / Trevor Noah / -69ed-31b6-5427-b0b168062bb3/9781473648142.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Educated Tara Westover -> Educated Tara Westover
+   openlib    ok Educated / Tara Westover / 8314077
+   apple      ok Educated / Tara Westover / -dfaa-b186-0574-014b24df24a7/9781473538641.jpg/100x100bb.jpg
+   appleaudio ok Educated / Tara Westover / -cef6-3026-6d59-deaa9bcfc1f4/9781473539075.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## The Secret Barrister -> The Secret Barrister
+   openlib    ok Secret Barrister / The Secret Barrister / 14990912
+   apple      ok The Secret Barrister / The Secret Barrister / -84a2-3ccd-e2de-cfc174f1966c/9781509841158.jpg/100x100bb.jpg
+   appleaudio ok The Secret Barrister / The Secret Barrister / -6229-8602-44f9-82550b50a633/9781509897544.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Kane and Abel - Jeffrey Archer -> Kane and Abel - Jeffrey Archer
+   openlib    ok Kane & Abel / Jeffrey Archer / 11279169
+   apple      ok Kane and Abel / Jeffrey Archer / -c8b9-b762-a6bb-019809f3d657/9780330461931.jpg/100x100bb.jpg
+   appleaudio ok Kane and Abel / Jeffrey Archer / -eea7-2e6f-def1-8736b5163617/9780230746466.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Roy Keane - The Second Half -> Roy Keane - The Second Half
+   openlib    ok The second half / Roy Keane / 10204142
+   apple      ok The Second Half / Roy Keane & Roddy Doyle / -8174-5278-f59f-0a6ec2de43a0/9780297608905.jpg/100x100bb.jpg
+   appleaudio ok The Second Half / Roy Keane & Roddy Doyle / -39fd-4f07-74aa-9134ae8fd058/9781409154990.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## The Girl with the Dragon Tattoo -> The Girl with the Dragon Tattoo
+   openlib    WRONG The girl with the dragon tattoo / Denise Mina / 10567897
+   apple      ok The Girl with the Dragon Tattoo / Stieg Larsson / -bf9c-8328-e2d7-133672f4cba6/9781849163279.jpg/100x100bb.jpg
+   appleaudio ok The Girl with the Dragon Tattoo / Stieg Larsson / -edc0-1045-85e5-1d02b6cc73de/9780857057853.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Kitchen Confidential - Anthony Bourdain -> Kitchen Confidential - Anthony Bourdain
+   openlib    ok Kitchen Confidential / Anthony Bourdain / 843879
+   apple      ok Kitchen Confidential / Anthony Bourdain / 3b0-2710-2af7-9674-332a53294472/1030070005.jpg/100x100bb.jpg
+   appleaudio ok Kitchen Confidential / Anthony Bourdain / -2ecd-da6f-b746-6c5b67614747/9781526629449.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Going Infinite - Michael Lewis -> Going Infinite - Michael Lewis
+   openlib    ok Going Infinite / Michael Lewis / 14559785
+   apple      ok Going Infinite / Michael Lewis / -d045-7a97-903e-70b811623ea3/9781802063523.jpg/100x100bb.jpg
+   appleaudio ok Going Infinite / Michael Lewis / -8017-163d-58ee-811645b93ecf/9781802064490.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Number Go Up - Zeke Faux -> Number Go Up - Zeke Faux
+   openlib    ok Number Go Up / Zeke Faux / 14559306
+   apple      ok Number Go Up / Zeke Faux / -bf11-2a96-3091-213fbe40be2a/9781399611374.jpg/100x100bb.jpg
+   appleaudio ok Number Go Up / Zeke Faux / -99e3-c1c5-237d-295cdfc687db/9781399611381.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Tiny Habits BJ Fogg -> Tiny Habits BJ Fogg
+   openlib    ok Tiny Habits / B. J. Fogg / 9261174
+   apple      ok Tiny Habits / BJ Fogg / -10c8-b17a-4890-dc76e1aab691/9780753553251.jpg/100x100bb.jpg
+   appleaudio ok Tiny Habits / BJ Fogg / -5a4d-227b-8618-3c7e5ed16f75/9780753554890.jpg/100x100bb.jpg
+   google     miss ERR HTTP Error 429: Too Many Requests
+## Beano 1990 -> Beano 1990
+   openlib    ok none of 2
+   apple      ok none of 0
+   appleaudio ok none of 0
+   google     ok ERR HTTP Error 429: Too Many Requests
+## Council Tax 2024 -> Council Tax 2024
+   openlib    ok none of 3
+   apple      ok none of 1
+   appleaudio ok none of 0
+   google     ok ERR HTTP Error 429: Too Many Requests
+## notes -> notes
+   openlib    ok none of 10
+   apple      ok none of 12
+   appleaudio ok none of 12
+   google     ok ERR HTTP Error 429: Too Many Requests
+## readme -> readme
+   openlib    ok none of 10
+   apple      ok README / W. Patrick McCray / 918-901a-1518-02ab676bfc49/9780262384841.d.jpg/100x100bb.jpg
+   appleaudio ok none of 3
+   google     ok ERR HTTP Error 429: Too Many Requests
+## Scan 0012 -> Scan 0012
+   openlib    ok none of 0
+   apple      ok none of 0
+   appleaudio ok none of 0
+   google     ok ERR HTTP Error 429: Too Many Requests
+## My garden plan -> My garden plan
+   openlib    ok none of 10
+   apple      ok none of 12
+   appleaudio ok none of 12
+   google     ok ERR HTTP Error 429: Too Many Requests
+right, wrong, none {'openlib': [32, 1, 11], 'apple': [36, 0, 8], 'appleaudio': [36, 0, 8], 'google': [0, 0, 44]}
