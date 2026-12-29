@@ -44,6 +44,12 @@ object Motion {
     /** How far off the cover is seen from, in its own widths. */
     private const val SEEN_FROM = 2.8f
 
+    /** A page from flat on the right to gone at the left. */
+    const val TURN = 560
+
+    /** A page that turns with no finger on it: it lifts, goes over and is laid down. */
+    val turning = CubicBezierEasing(0.4f, 0f, 0.3f, 1f)
+
     private val lift = CubicBezierEasing(0.45f, 0.05f, 0.3f, 1f)
 
     /** Where each cover on the shelf is now, by its place there. */
@@ -155,7 +161,7 @@ object Motion {
                             drawRect(Color.Black.copy(alpha = SHADE * (turned / OVER).coerceIn(0f, 1f)))
                         }
                 ) {
-                    Cover(book, 66.dp)
+                    Cover(book, 66.dp, large = true)
                 }
         }
     }
