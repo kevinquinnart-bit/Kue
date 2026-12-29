@@ -1,10 +1,13 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -126,17 +129,55 @@ object Rules {
     fun isPicture(name: String): Boolean =
         name.substringAfterLast('.', "").lowercase() in setOf("jpg", "jpeg", "png", "webp")
 
+    /** The words a picture beside a book has in its name when it is the cover, the surest first. */
+    private val coverWords = listOf("cover", "front", "folder", "albumart")
+
+    /**
+     * Which picture in a book's folder is its cover; null when none is sure to be. [names]: every file in the folder.
+     * One named after the book is; and in a folder with only this book in it, one that says it is a cover, or, unless
+     * [sure] is wanted, the only picture there.
+     */
+    fun coverBeside(title: String, author: String, names: List<String>, sure: Boolean = false): String? {
+        val pictures = names.filter { isPicture(it) && !it.lowercase().substringBeforeLast('.').endsWith("back") }
+        fun close(t: String) = bare(t).replace(" ", "")
+        val own = (listOf(title, mainTitle(title)) + namesOf(title, author).map { it.first }).map(::close).toSet()
+        val besides = coverWords + close(author)
+        pictures
+            .firstOrNull { p ->
+                val name = close(titleOf(p))
+                own.any { o ->
+                    val rest = name.removePrefix(o)
+                    o.isNotEmpty() && (rest.isEmpty() || (rest != name && rest in besides))
+                }
+            }
+            ?.let {
+                return it
+            }
+        // Words about a book lie beside it as a text file, so those don't count as other books.
+        val others = names.filter { kindOf(it) != null && kindOf(it) != "txt" }.distinctBy { bare(titleOf(it)) }
+        if (others.size > 1 || names.count { kindOf(it) == "txt" } > 2) return null
+        for (word in coverWords) pictures
+            .firstOrNull { word in it.lowercase() }
+            ?.let {
+                return it
+            }
+        return pictures.singleOrNull()?.takeIf { !sure }
+    }
+
     /** A title without what follows its colon, semicolon or bracket. */
     fun mainTitle(title: String): String = title.split(':', ';', '(', '[').first().trim().ifEmpty { title }
 
     /**
-     * What a book may be called and by whom: as it says, or, with no author known, from a name like "Author - Title".
+     * What a book may be called and by whom: as it says, or, with no author known, from a name like "Author - Title" or
+     * "Title - Author - 2024".
      */
     fun namesOf(title: String, author: String): List<Pair<String, String>> {
-        val parts = title.split(" - ").map { it.trim() }.filter { it.isNotEmpty() }
+        val parts = title.split(" - ").map { it.trim() }.filter { it.isNotEmpty() && !it.matches(YEAR) }
         if (author.isNotBlank() || parts.size != 2) return listOf(title to author)
         return listOf(parts[1] to parts[0], parts[0] to parts[1])
     }
+
+    private val YEAR = Regex("""\(?(?:1[5-9]|20)\d\d\)?""")
 
     /** Only letters and figures, in lower case and without accents, for telling whether two names are the same. */
     private fun bare(text: String): String =
@@ -542,13 +583,44 @@ object Shelf {
             val old = coverFile(id)
             val new = File(old.parentFile, old.nameWithoutExtension + ".jpg")
             val part = File(new.path + ".part")
-            part.outputStream().use {
-                Bitmap.createScaledBitmap(bitmap, w, h, true).compress(Bitmap.CompressFormat.JPEG, 88, it)
-            }
+            val whole = bookShaped(Bitmap.createScaledBitmap(bitmap, w, h, true))
+            part.outputStream().use { whole.compress(Bitmap.CompressFormat.JPEG, 88, it) }
             if (part.renameTo(new) && old != new) old.delete()
             Snapshot.withMutableSnapshot { coversKept[id] = coverOf(id) + 1 }
         }
     }
+
+    /**
+     * A square or wide picture, as an audiobook's cover is, made as tall as a book: whole in the middle, and its own
+     * colour carried on above and below, where it would else lose its sides.
+     */
+    private fun bookShaped(picture: Bitmap): Bitmap {
+        val w = picture.width
+        if (picture.height >= w * SQUARISH) return picture
+        val tall = (w * COVER_TALL).toInt()
+        val top = (tall - picture.height) / 2f
+        return Bitmap.createBitmap(w, tall, Bitmap.Config.ARGB_8888).also { whole ->
+            val c = Canvas(whole)
+            val paint = Paint()
+            paint.color = mostOf(picture, 0)
+            c.drawRect(0f, 0f, w.toFloat(), top + 1, paint)
+            paint.color = mostOf(picture, picture.height - 1)
+            c.drawRect(0f, top + picture.height - 1, w.toFloat(), tall.toFloat(), paint)
+            c.drawBitmap(picture, 0f, top, null)
+        }
+    }
+
+    /** The colour that most of row [y] of [picture] is near, whatever letters or lines cross it. */
+    private fun mostOf(picture: Bitmap, y: Int): Int {
+        val row = IntArray(picture.width)
+        picture.getPixels(row, 0, row.size, 0, y, row.size, 1)
+        fun middle(part: (Int) -> Int) = row.map(part).sorted()[row.size / 2]
+        return Color.rgb(middle(Color::red), middle(Color::green), middle(Color::blue))
+    }
+
+    /** How tall a cover is for its width, on the shelf; a picture less tall than [SQUARISH] would lose its sides. */
+    const val COVER_TALL = 1.45f
+    private const val SQUARISH = 1.2f
 
     fun keepCover(id: String, picture: File) {
         runCatching {
