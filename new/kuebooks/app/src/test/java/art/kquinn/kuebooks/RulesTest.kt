@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import org.junit.Assert.assertEquals
@@ -18,17 +18,42 @@ class RulesTest {
     }
 
     @Test
-    fun driveBooks() {
+    fun whatIsABook() {
         // Ebooks and comics anywhere.
-        assertTrue(Rules.isDriveBook("Dune.epub", emptyList(), "reader@example.com"))
-        assertTrue(Rules.isDriveBook("Tintin.cbz", listOf("Misc"), "reader@example.com"))
-        // PDFs only in a book folder (any depth) or an account kept for books.
-        assertFalse(Rules.isDriveBook("Council Tax 2024.pdf", listOf("Council Tax"), "reader@example.com"))
-        assertTrue(Rules.isDriveBook("Sapiens.pdf", listOf("Non fiction", "Ebooks"), "reader@example.com"))
-        assertTrue(Rules.isDriveBook("anything.pdf", emptyList(), "readerbooks@example.com"))
-        assertTrue(Rules.isDriveBook("Beano 1990.pdf", listOf("Comics"), "reader@example.com"))
-        assertFalse(Rules.isDriveBook("notes.txt", listOf("Websites"), "reader@example.com"))
-        assertFalse(Rules.isDriveBook("photo.jpg", listOf("Books"), "readerbooks@example.com"))
+        assertTrue(Rules.isBook("Dune.epub", emptyList()))
+        assertTrue(Rules.isBook("Tintin.cbz", listOf("Misc")))
+        // PDFs and texts only in a folder named for books, at any depth.
+        assertFalse(Rules.isBook("Council Tax 2024.pdf", listOf("Council Tax")))
+        assertFalse(Rules.isBook("Letter.pdf", emptyList()))
+        assertTrue(Rules.isBook("Sapiens.pdf", listOf("Non fiction", "Ebooks")))
+        assertTrue(Rules.isBook("Beano 1990.pdf", listOf("Comics")))
+        assertFalse(Rules.isBook("notes.txt", listOf("Websites")))
+        assertFalse(Rules.isBook("photo.jpg", listOf("Books")))
+    }
+
+    @Test
+    fun foldersNamedForBooks() {
+        for (n in
+            listOf("Books", "My E-Books", "Audiobooks", "Cookbooks 2024", "Graphic novels", "KidsComics")) assertTrue(
+            n,
+            Rules.bookFolder(n),
+        )
+        for (n in listOf("Facebook", "MacBook", "Bookings", "Bookkeeping", "Notebooks", "Documents", "")) assertFalse(
+            n,
+            Rules.bookFolder(n),
+        )
+    }
+
+    @Test
+    fun papersAmongTheBooks() {
+        fun kept(name: String, folder: String = "Books") = Rules.isBook(name, listOf(folder))
+        assertFalse(kept("2026-07-21 Response to a complaint.pdf"))
+        assertFalse(kept("21.07.2026 Statement.pdf"))
+        assertFalse(kept("20260721_scan.pdf"))
+        assertTrue("a year isn't a date", kept("1984 - George Orwell.pdf"))
+        assertTrue("nor is a date that is the title", kept("11-22-63 - Stephen King.pdf"))
+        assertTrue("a magazine's day", kept("2026-07-21 The Week.pdf", "Magazines"))
+        assertTrue("an ebook all the same", kept("2026-07-21 Dune.epub"))
     }
 
     @Test
@@ -87,6 +112,9 @@ class RulesTest {
         assertEquals("Emma", books.first().title)
         assertEquals(1200L, books.first().size)
         assertEquals("reader@example.com", books.first().account)
+        // An account named for books says nothing of what is in it, unless everything is wanted.
+        assertEquals(listOf("g:B1", "g:B3"), Drive.booksIn(files, "readerbooks@example.com").map { it.id })
+        assertEquals(3, Drive.booksIn(files, "readerbooks@example.com", only = false).size)
     }
 
     @Test

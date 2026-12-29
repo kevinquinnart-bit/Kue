@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -115,6 +115,7 @@ object BookIcons {
     const val CONTENTS = "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"
     const val TEXT = "M3 19l5-13 5 13M4.8 14.5h6.4M15 19l3-8 3 8M16 16.5h4"
     const val ALOUD = "M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"
+    const val HEADPHONES = "M4 15v-3a8 8 0 0 1 16 0v3M4 15h3.5v5H4zM16.5 15H20v5h-3.5z"
     const val BOOKMARK = "M7 3.5h10V21l-5-3.5L7 21z"
     const val PREVIOUS = "M15 5l-7 7 7 7"
     const val NEXT = "M9 5l7 7-7 7"
