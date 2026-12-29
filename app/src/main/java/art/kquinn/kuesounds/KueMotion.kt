@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.view.View
@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -46,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +73,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -152,7 +155,23 @@ object KueMotion {
         }
 
         internal var going = false
+
+        /** Waits until the page has come to rest in its place. */
+        suspend fun arrived() {
+            snapshotFlow { y.value < 1f }.first { it }
+        }
     }
+
+    /**
+     * A page's own way in and out, in place of rising and dropping: [time] in and [back] out. [look] draws the page,
+     * handed how much of the way in it is, 0 to 1, and the page itself, to be given its place.
+     */
+    class Entrance(
+        internal val time: Int,
+        internal val back: Int,
+        internal val easing: Easing,
+        internal val look: @Composable (at: () -> Float, page: @Composable (Modifier) -> Unit) -> Unit,
+    )
 
     private const val FLICK = 1_500f
     private const val STAYED = 120L
@@ -160,7 +179,7 @@ object KueMotion {
     /** The page this is drawn in, for its header to move and close; null in a pop-up. */
     val LocalPage = staticCompositionLocalOf<Page?> { null }
 
-    private class Leaf<T>(page: T, val key: Int, val held: Page) {
+    private class Leaf<T>(page: T, val key: Int, val held: Page, val own: Entrance?) {
         var page by mutableStateOf(page)
     }
 
@@ -175,6 +194,7 @@ object KueMotion {
         colour: Color,
         tabs: List<T> = listOf(home),
         same: (T, T) -> Boolean = { a, b -> a == b },
+        comes: (T) -> Entrance? = { null },
         content: @Composable (T) -> Unit,
     ) {
         val trail = remember { mutableListOf(home) }
@@ -187,7 +207,7 @@ object KueMotion {
                 } else trail += page
                 trail.toList()
             }
-        Stack(stack, colour, Modifier, tabs, same, content = content)
+        Stack(stack, colour, Modifier, tabs, same, comes = comes, content = content)
     }
 
     /**
@@ -196,7 +216,7 @@ object KueMotion {
      * header, or from anywhere once it is at its top, it follows the finger. [colour] is the page's own, as each covers
      * the one under it, or [paint] when it isn't one flat colour. [tabs]: pages side by side at the bottom of the
      * stack, which come in from their own side instead. [same]: when two are one page showing something else, such as
-     * another day, so it changes in place.
+     * another day, so it changes in place. [comes]: a page's own way in, where it has one, asked as it is opened.
      */
     @Composable
     fun <T : Any> Stack(
@@ -206,6 +226,7 @@ object KueMotion {
         tabs: List<T> = emptyList(),
         same: (T, T) -> Boolean = { a, b -> a == b },
         paint: Brush = SolidColor(colour),
+        comes: (T) -> Entrance? = { null },
         content: @Composable (T) -> Unit,
     ) {
         val scope = rememberCoroutineScope()
@@ -213,7 +234,8 @@ object KueMotion {
         val kept = rememberSaveableStateHolder()
         val count = remember { intArrayOf(0, 0) }
         val window = LocalView.current
-        fun leaf(of: T, from: Float) = Leaf(of, count[0]++, Page(Animatable(from), scope, closeAt, window))
+        fun leaf(of: T, from: Float) =
+            Leaf(of, count[0]++, Page(Animatable(from), scope, closeAt, window), if (from > 0f) comes(of) else null)
         val trail = remember { mutableStateListOf<Leaf<T>>().apply { stack.forEach { add(leaf(it, 0f)) } } }
         val leaving = remember { mutableStateListOf<Leaf<T>>() }
         LaunchedEffect(stack) {
@@ -231,7 +253,8 @@ object KueMotion {
                 val fresh = stack.drop(at).mapIndexed { i, p -> leaf(p, if (at + i == stack.lastIndex) tall else 0f) }
                 trail.addAll(fresh)
                 scope.launch {
-                    fresh.last().held.y.animateTo(0f, tween(OPEN, easing = glide))
+                    val own = fresh.last().own
+                    fresh.last().held.y.animateTo(0f, tween(own?.time ?: OPEN, easing = own?.easing ?: glide))
                     trail.removeAll(under)
                     under.forEach { kept.removeState(it.key) }
                 }
@@ -242,7 +265,7 @@ object KueMotion {
                 top.held.going = true
                 leaving.add(top)
                 scope.launch {
-                    top.held.y.animateTo(tall, tween(CLOSE, easing = away))
+                    top.held.y.animateTo(tall, tween(top.own?.back ?: CLOSE, easing = top.own?.easing ?: away))
                     leaving.remove(top)
                     kept.removeState(top.key)
                 }
@@ -260,20 +283,24 @@ object KueMotion {
             for (l in showing) key(l.key) {
                 kept.SaveableStateProvider(l.key) {
                     val on = l === trail.last()
-                    Box(
-                        Modifier.fillMaxSize()
-                            .graphicsLayer { translationY = l.held.y.value }
-                            .then(if (on) Modifier else Modifier.clearAndSetSemantics {})
-                            .background(paint)
-                            // A page under or leaving never takes the touches meant for the one that shows.
-                            .pointerInput(Unit) {}
-                            .pulled(l.held)
-                    ) {
-                        CompositionLocalProvider(LocalPage provides l.held) {
-                            if (tabs.size > 1 && l.page in tabs) Side(l.page, tabs, Modifier.fillMaxSize(), content)
-                            else content(l.page)
+                    val leaf: @Composable (Modifier) -> Unit = { place ->
+                        Box(
+                            place
+                                .fillMaxSize()
+                                .then(if (on) Modifier else Modifier.clearAndSetSemantics {})
+                                .background(paint)
+                                // A page under or leaving never takes the touches meant for the one that shows.
+                                .pointerInput(Unit) {}
+                                .pulled(l.held)
+                        ) {
+                            CompositionLocalProvider(LocalPage provides l.held) {
+                                if (tabs.size > 1 && l.page in tabs) Side(l.page, tabs, Modifier.fillMaxSize(), content)
+                                else content(l.page)
+                            }
                         }
                     }
+                    if (l.own == null) leaf(Modifier.graphicsLayer { translationY = l.held.y.value })
+                    else l.own.look({ 1f - (l.held.y.value / count[1].coerceAtLeast(1)).coerceIn(0f, 1f) }, leaf)
                 }
             }
         }

@@ -63,6 +63,11 @@ jobs:
           ./gradlew :app:assembleRelease --stacktrace
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/KueSounds.apk
+          # The list of what KueSounds runs, with the build it is for: put on with it, the app's code is ready at once.
+          cp app/build/outputs/apk/release/baselineProfiles/0/app-release.dm dist/KueSounds.dm
+          printf '{"packageName":"art.kquinn.kuesounds","versionCode":%s}' "$VERSION_CODE" > /tmp/manifest.json
+          zip -j dist/KueSounds.dm /tmp/manifest.json
+          unzip -l dist/KueSounds.dm | grep -q 'primary.prof$' || { echo "The list of what KueSounds runs is empty"; exit 1; }
           printf 'KueSounds, version %s\n' "$VERSION_NAME" > dist/NOTES.md
           # What the app reads each time it opens, to know whether a newer version is waiting.
           printf 'code=%s\nname=%s\n' "$VERSION_CODE" "$VERSION_NAME" > dist/version.txt
@@ -76,7 +81,9 @@ jobs:
           tag_name: kuesounds
           target_commitish: ${{ github.sha }}
           name: KueSounds (${{ env.VERSION_NAME }})
-          files: dist/KueSounds.apk
+          files: |
+            dist/KueSounds.apk
+            dist/KueSounds.dm
           body_path: dist/NOTES.md
           prerelease: false
           make_latest: false

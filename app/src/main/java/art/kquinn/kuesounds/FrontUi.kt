@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import androidx.compose.animation.core.Animatable
@@ -414,12 +414,12 @@ object Front {
                 arrive.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 380f))
             }
         }
-        val breath =
-            if (still) 0f
-            else {
-                val t = rememberInfiniteTransition(label = "breath")
-                val v by
-                    t.animateFloat(
+        // Looked at only as the glow is drawn, so that nothing else of the sign is made again for each step of it.
+        val glow =
+            if (still) null
+            else
+                rememberInfiniteTransition(label = "breath")
+                    .animateFloat(
                         0f,
                         1f,
                         infiniteRepeatable(
@@ -432,8 +432,6 @@ object Front {
                         ),
                         label = "glow",
                     )
-                v
-            }
         val press = remember { MutableInteractionSource() }
         Column(
             Modifier.fillMaxWidth()
@@ -453,6 +451,7 @@ object Front {
                     .size(circle)
                     .drawBehind {
                         // The breathing glow, then the raised circle lit a little from the top.
+                        val breath = glow?.value ?: 0f
                         drawCircle(
                             K.KueBlue.copy(alpha = 0.10f + breath * 0.14f),
                             radius = size.minDimension / 2 + (2f + breath * 4f) * density,
@@ -598,6 +597,7 @@ object Front {
             val step = each + gap
             val first = edge + each / 2
             val y0 = middle.toPx()
+            val bit = 2.dp.toPx()
             // Strand: how tall, how many ripples from one sign to the next, which way and how fast it rolls (a whole
             // number, so it joins up with itself), how bright and how thick.
             for (st in
@@ -608,13 +608,13 @@ object Front {
                 )) {
                 val path = Path()
                 var x = 0f
-                while (x <= size.width + 3f) {
+                while (x <= size.width + bit) {
                     val along = (x - first) / step * 3.1416f
                     // Quiet at each sign, loudest half way to the next.
                     val swell = 0.25f + 0.75f * abs(sin(along))
                     val y = y0 + st[0].dp.toPx() * swell * sin(along * 2f * st[1] - roll.value * st[2])
                     if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
-                    x += 3f
+                    x += bit
                 }
                 drawPath(
                     path,
@@ -838,15 +838,7 @@ object Front {
      */
     @Composable
     fun CarryOn(go: (Screen) -> Unit) {
-        var tick by remember { mutableLongStateOf(0L) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                delay(1000)
-                tick++
-            }
-        }
         val cards = ArrayList<Card>()
-        @Suppress("UNUSED_VARIABLE") val t = tick
         if (Playing.active) {
             cards +=
                 Card(
@@ -854,11 +846,7 @@ object Front {
                     Playing.title,
                     Playing.artist,
                     Playing.cover,
-                    {
-                        if (Playing.durationMs > 0)
-                            (Playing.positionMs().toFloat() / Playing.durationMs).coerceIn(0f, 1f)
-                        else 0f
-                    },
+                    { 0f },
                     KueSettings.Icons.MUSIC,
                     play = { Playing.toggle() },
                     playGlyph = if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY,
@@ -1106,16 +1094,8 @@ object Front {
                                 ),
                         )
                         if (c.below.isNotEmpty()) Ui.Words(c.below, 13, quiet, slide = true)
-                        val f = c.progress()
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (f > 0f || c.now) Progress(f, colour = on.accent)
-                                if (c.now && Playing.durationMs > 0)
-                                    Row {
-                                        Ui.Words(clock(Playing.positionMs()), 12, quiet, modifier = Modifier.weight(1f))
-                                        Ui.Words(clock(Playing.durationMs), 12, quiet)
-                                    }
-                            }
+                            HowFar(c, on.accent, quiet, Modifier.weight(1f))
                             Spacer(Modifier.width(10.dp))
                             val tap = c.play ?: c.go
                             if (c.now)
@@ -1163,6 +1143,23 @@ object Front {
                                 .background(if (on) K.KueBlue else K.Soft.copy(alpha = 0.4f))
                         )
                     }
+                }
+        }
+    }
+
+    /** How far card [c] has got; for what is playing, with the times under it, a second at a time. */
+    @Composable
+    private fun HowFar(c: Card, colour: Color, quiet: Color, modifier: Modifier) {
+        var at by remember { mutableLongStateOf(Playing.positionMs()) }
+        if (c.now) Every(1000) { at = Playing.positionMs() }
+        val f =
+            if (c.now && Playing.durationMs > 0) (at.toFloat() / Playing.durationMs).coerceIn(0f, 1f) else c.progress()
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (f > 0f || c.now) Progress(f, colour = colour)
+            if (c.now && Playing.durationMs > 0)
+                Row {
+                    Ui.Words(clock(at), 12, quiet, modifier = Modifier.weight(1f))
+                    Ui.Words(clock(Playing.durationMs), 12, quiet)
                 }
         }
     }

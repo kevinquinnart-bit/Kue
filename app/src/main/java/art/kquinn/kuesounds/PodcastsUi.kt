@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.content.ClipData
@@ -46,6 +46,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -73,7 +74,6 @@ import art.kquinn.kuesounds.KueSettings.field
 import art.kquinn.kuesounds.KueSettings.surface
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -1026,13 +1026,8 @@ object PodUi {
     @Composable
     private fun WordsBox(words: List<Podcasts.Line>, title: String, onClose: () -> Unit) {
         var at by remember { mutableLongStateOf(Playing.positionMs()) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                at = Playing.positionMs()
-                delay(400)
-            }
-        }
-        val now = words.indexOfLast { it.startMs <= at }.coerceAtLeast(0)
+        Every(400) { at = Playing.positionMs() }
+        val now by remember(words) { derivedStateOf { words.indexOfLast { it.startMs <= at }.coerceAtLeast(0) } }
         val list = rememberLazyListState()
         LaunchedEffect(now) { if (words.size > 1) list.animateScrollToItem((now - 2).coerceAtLeast(0)) }
         Ui.HoldBox("Transcript", title, onClose) {

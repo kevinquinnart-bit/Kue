@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -33,7 +33,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Unused library code and pictures taken out, and the way through the rest made shorter
+            // (proguard-rules.pro).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("fixed")
         }
         debug {
@@ -45,6 +49,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // The libraries' words in the languages the app isn't written in are left out.
+    androidResources { localeFilters += "en" }
 
     buildFeatures {
         compose = true
@@ -67,6 +74,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     // Whether KueSounds is open, before an update goes on by itself.
     implementation("androidx.lifecycle:lifecycle-process:2.9.4")
+    // Whether a page is on the screen (Every.kt).
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     // Google's own sign-in on the phone, which can read the whole music Drive.
@@ -107,6 +116,12 @@ dependencies {
 
 // A failed check prints its own message in the build log, saying what was wrong.
 tasks.withType<Test>().configureEach {
+    // The stand-in phone for the tests comes from Google's copy of Maven Central, which never turns a busy builder
+    // away.
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+    )
     // The screen pictures run on their own, after the app is out (-Pscreens), so they never hold a build up.
     if (!project.hasProperty("screens")) exclude("**/*ScreensTest*")
     // Saves the pictures (Roborazzi's own record setting, given straight to the tests).

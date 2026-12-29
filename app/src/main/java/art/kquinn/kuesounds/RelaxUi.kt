@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import art.kquinn.kuesounds.KueSettings.field
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -648,12 +647,7 @@ object RelaxUi {
     @Composable
     private fun NowCard(part: String) {
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                delay(1000)
-                now = System.currentTimeMillis()
-            }
-        }
+        Every(1000) { now = System.currentTimeMillis() }
         Row(
             Modifier.fillMaxWidth().then(with(KueSettings) { Modifier.kueHero(look) }).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -703,12 +697,7 @@ object RelaxUi {
     @Composable
     fun Controls() {
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                delay(1000)
-                now = System.currentTimeMillis()
-            }
-        }
+        Every(1000) { now = System.currentTimeMillis() }
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

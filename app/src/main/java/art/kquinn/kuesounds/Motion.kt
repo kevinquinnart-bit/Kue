@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import androidx.compose.animation.animateColorAsState
@@ -650,8 +650,8 @@ object Motion {
         var loaded by remember(model) { mutableStateOf(false) }
         Box(modifier) {
             if (!loaded && model != null) {
-                val sweep =
-                    if (still) 0f
+                val light =
+                    if (still) null
                     else
                         rememberInfiniteTransition(label = "shimmer")
                             .animateFloat(
@@ -660,10 +660,10 @@ object Motion {
                                 infiniteRepeatable(tween(1200, easing = LinearEasing)),
                                 label = "sweep",
                             )
-                            .value
                 Box(
                     Modifier.matchParentSize().drawBehind {
                         val w = size.width
+                        val sweep = light?.value ?: 0f
                         drawRect(
                             Brush.linearGradient(
                                 listOf(K.Panel, K.Raised, K.Panel),
@@ -813,8 +813,8 @@ object Motion {
             if (still) level.snapTo(fraction)
             else level.animateTo(fraction.coerceIn(0f, 1f), tween(1600, easing = CubicBezierEasing(0.3f, 1f, 0.4f, 1f)))
         }
-        val wave =
-            if (still) 0f
+        val roll =
+            if (still) null
             else
                 rememberInfiniteTransition(label = "wave")
                     .animateFloat(
@@ -823,13 +823,13 @@ object Motion {
                         infiniteRepeatable(tween(2200, easing = LinearEasing)),
                         label = "waveT",
                     )
-                    .value
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Canvas(Modifier.matchParentSize().clip(CircleShape)) {
                 drawRect(K.Raised)
                 val top = this.size.height * (1f - level.value)
                 val amp = 4.dp.toPx()
                 val w = this.size.width
+                val wave = roll?.value ?: 0f
                 val path =
                     Path().apply {
                         moveTo(0f, this@Canvas.size.height)

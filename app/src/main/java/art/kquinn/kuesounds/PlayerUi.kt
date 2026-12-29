@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.content.Intent
@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -109,14 +110,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Composable
 internal fun Ui.MiniPlayer(open: () -> Unit) {
     var miniFraction by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            miniFraction =
-                if (Playing.durationMs > 0 && !Playing.isRadio)
-                    (Playing.positionMs().toFloat() / Playing.durationMs).coerceIn(0f, 1f)
-                else 0f
-            delay(1000)
-        }
+    Every(1000) {
+        miniFraction =
+            if (Playing.durationMs > 0 && !Playing.isRadio)
+                (Playing.positionMs().toFloat() / Playing.durationMs).coerceIn(0f, 1f)
+            else 0f
     }
     // Swipe it left or right to stop and close it; swipe up to open the player.
     val scope = rememberCoroutineScope()
@@ -246,22 +244,52 @@ internal fun Ui.MiniPlayer(open: () -> Unit) {
     }
 }
 
+/** How far what is playing has got, and its slider. On its own, as it moves twice a second and the player doesn't. */
 @Composable
-internal fun Ui.NowPlaying(close: () -> Unit, go: (Screen) -> Unit) {
-    var position by remember { mutableLongStateOf(0L) }
+private fun Ui.Position(modifier: Modifier) {
+    var position by remember { mutableLongStateOf(Playing.positionMs()) }
     var dragging by remember { mutableStateOf(false) }
     var dragAt by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            if (!dragging) position = Playing.positionMs()
-            delay(500)
+    Every(500) { if (!dragging) position = Playing.positionMs() }
+    val duration = Playing.durationMs
+    Column(modifier) {
+        KueSlider(
+            value =
+                if (dragging) dragAt else if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
+            onValueChange = {
+                dragging = true
+                dragAt = it
+            },
+            onValueChangeFinished = {
+                Playing.seekTo((dragAt * duration).toLong())
+                position = (dragAt * duration).toLong()
+                dragging = false
+            },
+            colors =
+                SliderDefaults.colors(
+                    thumbColor = K.Accent,
+                    activeTrackColor = K.Accent,
+                    inactiveTrackColor = K.Raised,
+                ),
+        )
+        Row {
+            Words(
+                Library.clock(if (dragging) (dragAt * duration).toLong() else position),
+                12,
+                K.Soft,
+                modifier = Modifier.weight(1f),
+            )
+            Words(Library.clock(duration), 12, K.Soft)
         }
     }
+}
+
+@Composable
+internal fun Ui.NowPlaying(close: () -> Unit, go: (Screen) -> Unit) {
     if (!Playing.active) {
         LaunchedEffect(Unit) { close() }
         return
     }
-    val duration = Playing.durationMs
     // A short line saying what a button just did, for 2 seconds.
     var said by remember { mutableStateOf("") }
     var saidCount by remember { mutableStateOf(0) }
@@ -876,37 +904,7 @@ internal fun Ui.NowPlaying(close: () -> Unit, go: (Screen) -> Unit) {
                     NamedAction(KueSettings.Icons.EQUALISER, null, "Sound", soundOn) { tool = "sound" }
                     if (!Playing.isRadio) NamedAction(SongIcons.UP_NEXT, null, "Queue", false) { tool = "queue" }
                 }
-            Column(Modifier.onGloballyPositioned { sliderTop = it.positionInRoot().y }) {
-                KueSlider(
-                    value =
-                        if (dragging) dragAt
-                        else if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
-                    onValueChange = {
-                        dragging = true
-                        dragAt = it
-                    },
-                    onValueChangeFinished = {
-                        Playing.seekTo((dragAt * duration).toLong())
-                        position = (dragAt * duration).toLong()
-                        dragging = false
-                    },
-                    colors =
-                        SliderDefaults.colors(
-                            thumbColor = K.Accent,
-                            activeTrackColor = K.Accent,
-                            inactiveTrackColor = K.Raised,
-                        ),
-                )
-                Row {
-                    Words(
-                        Library.clock(if (dragging) (dragAt * duration).toLong() else position),
-                        12,
-                        K.Soft,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Words(Library.clock(duration), 12, K.Soft)
-                }
-            }
+            Position(Modifier.onGloballyPositioned { sliderTop = it.positionInRoot().y })
             when (tool) {
                 "sound" -> SoundBox(Sound.kindOf(Playing.currentId)) { tool = "" }
                 "queue" -> UpNext { tool = "" }
@@ -1043,12 +1041,7 @@ private fun Ui.LyricsBox(t: Track, onClose: () -> Unit) {
             loading = false
         }
     var position by remember { mutableLongStateOf(Playing.positionMs()) }
-    LaunchedEffect(t.id) {
-        while (true) {
-            position = Playing.positionMs()
-            delay(200)
-        }
-    }
+    Every(200, t.id) { position = Playing.positionMs() }
     var singAlong by remember { mutableStateOf(SingAlong.on) }
     Over(t.title, onClose, t.artist, gap = 12.dp) { _ ->
         @Suppress("UNUSED_VARIABLE") val seenKaraoke = PlayPrefs.changes
@@ -1078,7 +1071,8 @@ private fun Ui.LyricsBox(t: Track, onClose: () -> Unit) {
             w.instrumental && timed.isEmpty() && w.plain.isBlank() ->
                 Words("This one has no words: it's an instrumental.", 15, K.Soft)
             timed.isNotEmpty() -> {
-                val now = Lyrics.lineNow(timed, position, Lyrics.shift(t.id))
+                // The words are only gone over when the line changes, not at each look at how far the song has got.
+                val now by remember(timed) { derivedStateOf { Lyrics.lineNow(timed, position, Lyrics.shift(t.id)) } }
                 val list = rememberLazyListState()
                 LaunchedEffect(now) {
                     if (now >= 0) runCatching { list.animateScrollToItem((now - 3).coerceAtLeast(0)) }
@@ -1341,12 +1335,7 @@ private fun Ui.CoverLyrics(t: Track, onOff: () -> Unit) {
                 }
         }
     var position by remember { mutableLongStateOf(Playing.positionMs()) }
-    LaunchedEffect(t.id) {
-        while (true) {
-            position = Playing.positionMs()
-            delay(100)
-        }
-    }
+    Every(100, t.id) { position = Playing.positionMs() }
     val w = words
     val timed = w?.timed.orEmpty()
     val shift = remember(t.id, Sync.entries) { Lyrics.shift(t.id) }
@@ -1366,7 +1355,7 @@ private fun Ui.CoverLyrics(t: Track, onOff: () -> Unit) {
                     modifier = Modifier.align(Alignment.Center),
                 )
             } else if (timed.isNotEmpty()) {
-                val now = Lyrics.lineNow(timed, position, shift)
+                val now by remember(timed, shift) { derivedStateOf { Lyrics.lineNow(timed, position, shift) } }
                 val list = rememberLazyListState()
                 // The line being sung stays a third of the way down, with what comes next in view under it.
                 LaunchedEffect(now, fixing) {
@@ -1418,7 +1407,8 @@ private fun Ui.CoverLyrics(t: Track, onOff: () -> Unit) {
             } else {
                 val scroll = rememberScrollState()
                 val length = Playing.durationMs.coerceAtLeast(1L)
-                LaunchedEffect(position / 2000) {
+                val far by remember { derivedStateOf { position / 2000 } }
+                LaunchedEffect(far) {
                     runCatching {
                         scroll.animateScrollTo((scroll.maxValue * (position.toFloat() / length)).toInt())
                     }
