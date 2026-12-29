@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.29
 package art.kquinn.kuego
 
 import android.content.Context
@@ -108,6 +108,10 @@ object Go {
     var offline by mutableStateOf(true)
         private set
 
+    /** Close in, the map leans back and the buildings stand up. */
+    var solid by mutableStateOf(true)
+        private set
+
     /** Map look: 0 dark, 1 light, 2 plain; -1 until one is chosen. */
     private var mapLook by mutableStateOf(-1)
 
@@ -145,6 +149,7 @@ object Go {
         startHere = p.getBoolean("startHere", true)
         mapLook = p.getInt("mapLook", -1)
         offline = p.getBoolean("offline", true)
+        solid = p.getBoolean("solid", true)
         prefer = p.getInt("prefer", 0)
         stepFree = p.getBoolean("stepFree", false)
         tflKey = keys().getString("tfl", "").orEmpty()
@@ -177,6 +182,11 @@ object Go {
     fun chooseStartHere(on: Boolean) {
         startHere = on
         prefs().edit().putBoolean("startHere", on).apply()
+    }
+
+    fun chooseSolid(on: Boolean) {
+        solid = on
+        prefs().edit().putBoolean("solid", on).apply()
     }
 
     fun chooseOffline(on: Boolean) {

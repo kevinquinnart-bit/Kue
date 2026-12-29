@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuego
 
 import android.Manifest
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ object SettingsPage {
             KueSettings.Place("app", "KueGo", "Journeys", "Quickest, fewest changes or least walking"),
             KueSettings.Place("app", "KueGo", "Journeys", "Step-free"),
             KueSettings.Place("app", "KueGo", "Map", "Map look"),
+            KueSettings.Place("app", "KueGo", "Map", "Buildings in 3D"),
             KueSettings.Place("app", "KueGo", "Map", "Keep London's map for no signal"),
             KueSettings.Place("app", "KueGo", "Home and saved places", "Home"),
             KueSettings.Place("app", "KueGo", "Home and saved places", "Clear recent places"),
@@ -190,6 +192,14 @@ object SettingsPage {
                     ) {
                         KueSettings.Choices("Map look", GoMap.styles, Go.mapShown, look) { Go.chooseMapLook(it) }
                         KueSettings.Toggle(
+                            "Buildings in 3D",
+                            "Close in, the map leans back and the buildings stand up. Two fingers up or down the map tilt it by hand.",
+                            Go.solid,
+                            look,
+                        ) {
+                            Go.chooseSolid(it)
+                        }
+                        KueSettings.Toggle(
                             "Keep London's map for no signal",
                             "London's map and the Tube and rail lines saved on the phone, on Wi-Fi only. Buses you look at are kept too.",
                             Go.offline,
@@ -197,8 +207,9 @@ object SettingsPage {
                         ) { on ->
                             Go.chooseOffline(on)
                             if (on) Offline.keepUp(context)
-                            else Offline.remove { Go.told = "London's map taken off this phone." }
+                            else Offline.remove(context) { Go.told = "London's map taken off this phone." }
                         }
+                        LaunchedEffect(Unit) { if (Go.offline) Offline.keepUp(context) }
                         OfflineLine()
                     }
                     KueSettings.Section(

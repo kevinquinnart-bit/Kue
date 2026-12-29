@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuego
 
 import android.content.Intent
@@ -6,8 +6,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -40,7 +42,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
         // No signal later: London's map (on Wi-Fi) and the rail line maps kept on the phone, when the switch is on.
         if (Go.offline) {
-            Offline.keepUp(this)
+            // After the page has come up, as it is the map engine that starts.
+            lifecycleScope.launch {
+                delay(SETTLE)
+                // Not once it has been left: that would hold up the phone for a page nobody sees.
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) Offline.opened(applicationContext)
+            }
             lifecycleScope.launch(Dispatchers.IO) { runCatching { Lines.keepRail(applicationContext) } }
         }
     }
@@ -57,5 +64,10 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         if (isChangingConfigurations) return
         Updates.left(applicationContext)
+    }
+
+    private companion object {
+        /** How long the page has to come up before the map kept on the phone is seen to. */
+        const val SETTLE = 2_000L
     }
 }

@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuego
 
 import android.Manifest
@@ -242,7 +242,8 @@ object Updates {
         val kept = ready?.takeIf { it.exists() && (buildInside(context, it) ?: 0) >= latest.code }
         val file = kept ?: runCatching { downloadChecked(context, progress) }.getOrNull() ?: return false
         val build = buildInside(context, file)?.toInt() ?: latest.code
-        val written = runCatching { KueUpdate.prepare(context, file, build) }.isSuccess
+        val list = KueUpdate.fetchList(context, Net.http, APP_URL, build)
+        val written = runCatching { KueUpdate.prepare(context, file, build, list) }.isSuccess
         if (written) {
             inInstaller = build
             file.delete()

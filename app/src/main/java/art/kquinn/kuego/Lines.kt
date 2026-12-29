@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuego
 
 import android.content.Context
@@ -172,6 +172,16 @@ object Offline {
         private set
 
     private const val NAME = "london"
+    /**
+     * Kept once the whole map is on the phone, so that KueGo needn't start its map engine to learn it. In a file of its
+     * own, out of Android's backup: a new phone has the settings but not the map.
+     */
+    private const val WHOLE = "londonWhole"
+    /** The kept map is being looked for: one answer is waited for at a time, or two maps could be begun. */
+    private var looking = false
+
+    private fun notes(context: Context) = context.getSharedPreferences("go-map", Context.MODE_PRIVATE)
+
     /** Greater London and a little round it. */
     private val bounds = LatLngBounds.Builder().include(LatLng(51.26, -0.56)).include(LatLng(51.72, 0.36)).build()
     private var region: OfflineRegion? = null
@@ -180,6 +190,11 @@ object Offline {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
+    /** As KueGo opens: only a map that is not all here yet is worth starting the map engine for. */
+    fun opened(context: Context) {
+        if (!notes(context).getBoolean(WHOLE, false)) keepUp(context)
     }
 
     /** Starts or carries on the download when the switch is on and the phone is on Wi-Fi. Call on the main thread. */
@@ -194,17 +209,20 @@ object Offline {
         }
         val wifi = onWifi(app)
         region?.let {
-            follow(it, wifi)
+            follow(app, it, wifi)
             return
         }
+        if (looking) return
+        looking = true
         OfflineManager.getInstance(app)
             .listOfflineRegions(
                 object : OfflineManager.ListOfflineRegionsCallback {
                     override fun onList(offlineRegions: Array<OfflineRegion>?) {
+                        looking = false
                         val found = offlineRegions?.firstOrNull { String(it.metadata) == NAME }
                         if (found != null) {
                             region = found
-                            follow(found, wifi)
+                            follow(app, found, wifi)
                             return
                         }
                         if (!wifi) {
@@ -226,7 +244,7 @@ object Offline {
                                 object : OfflineManager.CreateOfflineRegionCallback {
                                     override fun onCreate(offlineRegion: OfflineRegion) {
                                         region = offlineRegion
-                                        follow(offlineRegion, true)
+                                        follow(app, offlineRegion, true)
                                     }
 
                                     override fun onError(error: String) {
@@ -238,6 +256,7 @@ object Offline {
                     }
 
                     override fun onError(error: String) {
+                        looking = false
                         state = "Couldn't start"
                         Report.note("offline map list: $error")
                     }
@@ -245,7 +264,7 @@ object Offline {
             )
     }
 
-    private fun follow(r: OfflineRegion, wifi: Boolean) {
+    private fun follow(app: Context, r: OfflineRegion, wifi: Boolean) {
         r.setObserver(
             object : OfflineRegion.OfflineRegionObserver {
                 override fun onStatusChanged(status: OfflineRegionStatus) {
@@ -256,7 +275,10 @@ object Offline {
                     state =
                         if (status.isComplete) "Saved"
                         else if (status.downloadState == OfflineRegion.STATE_ACTIVE) "Saving" else "Waits for Wi-Fi"
-                    if (status.isComplete) r.setDownloadState(OfflineRegion.STATE_INACTIVE)
+                    if (status.isComplete) {
+                        r.setDownloadState(OfflineRegion.STATE_INACTIVE)
+                        whole(app, true)
+                    }
                 }
 
                 override fun onError(error: OfflineRegionError) {
@@ -273,9 +295,36 @@ object Offline {
         if (!wifi && !done) state = "Waits for Wi-Fi"
     }
 
+    private fun whole(app: Context, now: Boolean) {
+        if (notes(app).getBoolean(WHOLE, false) != now) notes(app).edit().putBoolean(WHOLE, now).apply()
+    }
+
     /** Takes the kept map off the phone. */
-    fun remove(after: () -> Unit) {
-        val r = region ?: return after()
+    fun remove(context: Context, after: () -> Unit) {
+        val app = context.applicationContext
+        whole(app, false)
+        region?.let {
+            delete(it, after)
+            return
+        }
+        MapLibre.getInstance(app)
+        OfflineManager.getInstance(app)
+            .listOfflineRegions(
+                object : OfflineManager.ListOfflineRegionsCallback {
+                    override fun onList(offlineRegions: Array<OfflineRegion>?) {
+                        val found = offlineRegions?.firstOrNull { String(it.metadata) == NAME }
+                        if (found == null) after() else delete(found, after)
+                    }
+
+                    override fun onError(error: String) {
+                        Report.note("offline map list: $error")
+                        after()
+                    }
+                }
+            )
+    }
+
+    private fun delete(r: OfflineRegion, after: () -> Unit) {
         r.setDownloadState(OfflineRegion.STATE_INACTIVE)
         r.delete(
             object : OfflineRegion.OfflineRegionDeleteCallback {

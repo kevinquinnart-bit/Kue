@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.29
 package art.kquinn.kuego
 
 // Checks on real answers saved from TfL, Photon and OpenStreetMap's routing (central London: Trafalgar Square, Oxford
@@ -9,6 +9,7 @@ import java.io.File
 import java.time.LocalDateTime
 import org.junit.Assert
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -184,6 +185,20 @@ class MapStyleTest {
         )
         File(System.getProperty("java.io.tmpdir"), "kue-dark-style.json").writeText(after)
     }
+
+    @Test
+    fun namesAreDrawnOverEverythingElse() {
+        val before = javaClass.classLoader!!.getResource("dark-style.json")!!.readText()
+        fun kinds(style: String) =
+            JsonParser.parseString(style).asJsonObject.getAsJsonArray("layers").map {
+                it.asJsonObject.get("id").asString to it.asJsonObject.get("type").asString
+            }
+        val after = kinds(MapStyle.recolour(before))
+        assertTrue(after.indexOfFirst { it.second == "symbol" } > after.indexOfLast { it.second != "symbol" })
+        // Nothing is lost, and each kind keeps its own order.
+        assertEquals(kinds(before).filter { it.second == "symbol" }, after.filter { it.second == "symbol" })
+        assertEquals(kinds(before).filter { it.second != "symbol" }, after.filter { it.second != "symbol" })
+    }
 }
 
 class PostcodeTest {
@@ -257,5 +272,28 @@ class LinesTest {
         Assert.assertEquals("bus", b.mode)
         Assert.assertTrue(b.stops.size > 20)
         Assert.assertTrue(b.stops.count { it.letter.isNotEmpty() } > 10)
+    }
+}
+
+class GoSolidTest {
+    @Test
+    fun theMapLeansOnlyCloseIn() {
+        assertTrue(GoSolid.close(on = true, zoom = 15.0, now = false))
+        assertFalse(GoSolid.close(on = true, zoom = 12.0, now = false))
+        assertFalse(GoSolid.close(on = false, zoom = 17.0, now = true))
+    }
+
+    @Test
+    fun aLittleWayOutItStaysAsItIs() {
+        assertTrue(GoSolid.close(on = true, zoom = 14.1, now = true))
+        assertFalse(GoSolid.close(on = true, zoom = 14.1, now = false))
+    }
+
+    @Test
+    fun steppingBackAsItLeansNeverLaysItFlatAgain() {
+        for (zoom in listOf(14.3, 14.5, 15.0, 17.0)) {
+            assertTrue(GoSolid.back(zoom) < zoom)
+            assertTrue(GoSolid.close(on = true, zoom = GoSolid.back(zoom), now = true))
+        }
     }
 }

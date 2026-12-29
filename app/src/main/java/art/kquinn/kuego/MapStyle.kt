@@ -1,10 +1,11 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuego
 
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File
@@ -92,7 +93,14 @@ object MapStyle {
             if (id.startsWith("place_") || id.startsWith("highway_name") || id == "water_name")
                 paint.addProperty("text-halo-width", 1.6)
         }
+        root.add("layers", namesLast(root.getAsJsonArray("layers")))
         return root.toString()
+    }
+
+    /** Names after everything that is drawn, in the order they had: a road or a building never covers one. */
+    private fun namesLast(layers: JsonArray): JsonArray {
+        val (names, rest) = layers.partition { it.asJsonObject.get("type")?.asString == "symbol" }
+        return JsonArray().apply { (rest + names).forEach(::add) }
     }
 
     private var asked = false

@@ -1,6 +1,7 @@
-// v2026.12.27.4
+// v2026.12.29
 package art.kquinn.kuego
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.os.Build
 import android.view.MotionEvent
@@ -22,6 +23,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -62,6 +64,10 @@ object GoMap {
         var drawn: Want? = null
         var styleKey = ""
         var hold: ((Pt) -> Unit)? = null
+        /** It is leaning, as it is close in. */
+        var close = false
+        /** The page's lines and marks have just been fitted to the map. */
+        var fitted = false
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -98,7 +104,7 @@ object GoMap {
                 getMapAsync { map ->
                     holder.map = map
                     map.uiSettings.isRotateGesturesEnabled = false
-                    map.uiSettings.isTiltGesturesEnabled = false
+                    map.uiSettings.isTiltGesturesEnabled = Go.solid
                     map.uiSettings.isLogoEnabled = false
                     map.addOnMapLongClickListener { at ->
                         holder.hold?.invoke(Pt(at.latitude, at.longitude))
@@ -110,6 +116,7 @@ object GoMap {
                             13.0,
                         )
                     )
+                    map.addOnCameraIdleListener { lean(map, holder) }
                 }
             }
         }
@@ -143,6 +150,7 @@ object GoMap {
                 // Read here, not inside the map's own callback, so a change (the dark map arriving, a new look chosen)
                 // redraws.
                 val want = Go.mapShown
+                val solid = Go.solid
                 val darkJson = MapStyle.dark
                 val darkFailed = MapStyle.failed
                 view.getMapAsync { map ->
@@ -155,6 +163,7 @@ object GoMap {
                             else -> ""
                         }
                     if (key.isEmpty()) return@getMapAsync
+                    map.uiSettings.isTiltGesturesEnabled = solid
                     if (holder.styleKey != key) {
                         holder.styleKey = key
                         holder.style = null
@@ -165,18 +174,14 @@ object GoMap {
                         map.setStyle(builder) { style ->
                             holder.style = style
                             // Whatever is wanted by the time the map's look has loaded.
-                            holder.latest?.let {
-                                draw(map, style, it)
-                                holder.drawn = it
-                            }
+                            if (Go.solid) GoSolid.add(style)
+                            holder.latest?.let { put(map, style, holder, it) }
                         }
                     } else {
                         val style = holder.style ?: return@getMapAsync
                         val w = holder.latest ?: return@getMapAsync
-                        if (holder.drawn != w) {
-                            draw(map, style, w)
-                            holder.drawn = w
-                        }
+                        if (holder.drawn != w) put(map, style, holder, w)
+                        lean(map, holder)
                     }
                 }
             },
@@ -196,7 +201,40 @@ object GoMap {
             else -> c
         }
 
-    private fun draw(map: MapLibreMap, style: Style, w: Want) {
+    private fun put(map: MapLibreMap, style: Style, holder: Holder, w: Want) {
+        val leaning = holder.close
+        // Fitted from straight above, whether it leans or was on its way there: what is in view depends on it.
+        if (map.cameraPosition.tilt > 0) map.moveCamera(CameraUpdateFactory.tiltTo(0.0))
+        holder.fitted = draw(map, style, w)
+        holder.drawn = w
+        holder.close = false
+        lean(map, holder, atOnce = leaning)
+        GoSolid.show(style, holder.close)
+    }
+
+    /**
+     * As the map comes to rest close in, it leans back so the buildings stand up; as it goes far out again it lies
+     * flat. In between it stays as it was, and so does a map tilted by hand.
+     */
+    private fun lean(map: MapLibreMap, holder: Holder, atOnce: Boolean = false) {
+        // Not until the page's own places are on it: before that it is only on its way there.
+        if (holder.drawn == null) return
+        val at = map.cameraPosition
+        val close = GoSolid.close(Go.solid, at.zoom, holder.close)
+        if (close == holder.close) return
+        holder.close = close
+        holder.style?.let { GoSolid.show(it, close) }
+        // Leaning brings the near corners in, so what was fitted to the map is seen from a little further back.
+        val zoom = if (close && holder.fitted) GoSolid.back(at.zoom) else at.zoom
+        holder.fitted = false
+        val to = CameraPosition.Builder(at).tilt(if (close) GoSolid.LEAN else 0.0).zoom(zoom).build()
+        val move = CameraUpdateFactory.newCameraPosition(to)
+        if (atOnce || !ValueAnimator.areAnimatorsEnabled()) map.moveCamera(move)
+        else map.easeCamera(move, KueMotion.OPEN)
+    }
+
+    /** Puts [w] on the map and in view; true when there was more than one place to fit in. */
+    private fun draw(map: MapLibreMap, style: Style, w: Want): Boolean {
         val lines = w.lines
         val marks = w.marks
         val me = w.me
@@ -274,9 +312,11 @@ object GoMap {
             all.forEach { b.include(LatLng(it.lat, it.lon)) }
             runCatching { map.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 90)) }
             if (map.cameraPosition.zoom > 17) map.moveCamera(CameraUpdateFactory.zoomTo(16.0))
-        } else
-            (centre ?: all.firstOrNull())?.let {
-                map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(it.lat, it.lon), 15.0))
-            }
+            return true
+        }
+        (centre ?: all.firstOrNull())?.let {
+            map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(it.lat, it.lon), 15.0))
+        }
+        return false
     }
 }

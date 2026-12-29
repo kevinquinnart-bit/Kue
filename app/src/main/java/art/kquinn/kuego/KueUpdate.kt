@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuego
 
 import android.app.ActivityManager
@@ -24,6 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import java.io.File
+import java.util.zip.ZipInputStream
+import okhttp3.CacheControl
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * The same in every Kue app, bar its package name.
@@ -33,6 +37,8 @@ import java.io.File
  *   has to say "go" (on the TV that writing took 2 to 6 seconds with nothing happening);
  * - only this device's own half of the app is downloaded (TVs and phones use different chips: the whole app carries the
  *   parts for both);
+ * - it goes on together with a list of what the app runs ([fetchList]), so that Android has the app's code ready to
+ *   run. Without one it is worked out piece by piece as the app is used, which is slow after every update;
  * - an update still coming down when the app is left is seen through ([KueUpdateJob]);
  * - on a phone that allows it, the update goes on by itself a while after the app is left ([left]).
  */
@@ -52,17 +58,45 @@ object KueUpdate {
         chip(context)?.let { whole.removeSuffix(".apk") + "-" + it + ".apk" }
 
     /**
-     * Writes [file] (build [build]) into Android's installer, not yet put on. Gives back true once it is there. A
-     * different build waiting there is taken out first. Call off the main thread.
+     * Fetches the list of what build [build] runs, which is beside the app at [whole] on the download (".../KueTV.dm"
+     * by ".../KueTV.apk"). Null when it can't be had or is no use here: the update goes on without it, as it always
+     * can. Call off the main thread.
      */
-    fun prepare(context: Context, file: File, build: Int): Boolean {
+    fun fetchList(context: Context, http: OkHttpClient, whole: String, build: Int): File? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        if (prefs(context).getString("listRefused", null) == Build.FINGERPRINT) return null
+        return runCatching {
+            val url = whole.removeSuffix(".apk") + ".dm"
+            val request = Request.Builder().url(url).cacheControl(CacheControl.FORCE_NETWORK).build()
+            val list = http.newCall(request).execute().use { if (it.isSuccessful) it.body.bytes() else null }
+            if (list == null || buildOf(list) != build) return null
+            File(context.cacheDir, "update.dm").apply { writeBytes(list) }
+        }
+            .getOrNull()
+    }
+
+    /** The build that a list was made with, written inside it. */
+    internal fun buildOf(list: ByteArray): Int? = runCatching {
+        ZipInputStream(list.inputStream()).use { zip ->
+            generateSequence { zip.nextEntry }.first { it.name == "manifest.json" }
+            "\"versionCode\":(\\d+)".toRegex().find(zip.readBytes().decodeToString())?.groupValues?.get(1)?.toInt()
+        }
+    }
+        .getOrNull()
+
+    /**
+     * Writes [file] (build [build]) into Android's installer, not yet put on, with the [list] of what it runs if there
+     * is one. Gives back true once it is there. A different build waiting there is taken out first. Call off the main
+     * thread.
+     */
+    fun prepare(context: Context, file: File, build: Int, list: File? = null): Boolean {
         if (waiting(context) >= build) return true
         val installer = context.packageManager.packageInstaller
         dropWaiting(context)
         val params =
             PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(context.packageName)
-                setSize(file.length())
+                setSize(file.length() + (list?.length() ?: 0L))
                 // Android 12 and later: no question when this app put the running version on itself.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
                     setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
@@ -70,16 +104,21 @@ object KueUpdate {
         val id = installer.createSession(params)
         try {
             installer.openSession(id).use { session ->
-                session.openWrite("update.apk", 0, file.length()).use { out ->
-                    file.inputStream().use { it.copyTo(out, 256 * 1024) }
-                    session.fsync(out)
+                // Android knows the list for this app's by its name.
+                for ((name, part) in listOf("base.apk" to file, "base.dm" to list)) {
+                    if (part == null) continue
+                    session.openWrite(name, 0, part.length()).use { out ->
+                        part.inputStream().use { it.copyTo(out, 256 * 1024) }
+                        session.fsync(out)
+                    }
                 }
             }
         } catch (e: Exception) {
             runCatching { installer.abandonSession(id) }
             throw e
         }
-        prefs(context).edit().putInt("session", id).putInt("build", build).apply()
+        prefs(context).edit().putInt("session", id).putInt("build", build).putBoolean("listed", list != null).apply()
+        list?.delete()
         return true
     }
 
@@ -109,7 +148,7 @@ object KueUpdate {
         val flags =
             PendingIntent.FLAG_UPDATE_CURRENT or
                 (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-        val said = Intent(context, answer).putExtra(BY_ITSELF, byItself)
+        val said = Intent(context, answer).putExtra(BY_ITSELF, byItself).putExtra(LISTED, p.getBoolean("listed", false))
         val done = PendingIntent.getBroadcast(context, id, said, flags)
         context.packageManager.packageInstaller.openSession(id).use { it.commit(done.intentSender) }
         p.edit().remove("session").remove("build").apply()
@@ -142,6 +181,12 @@ object KueUpdate {
 
     /** Goes with the installer's answer: whether the update went on by itself. */
     private const val BY_ITSELF = "byItself"
+
+    /** Goes with it too: whether the update had a list of what it runs. */
+    private const val LISTED = "listed"
+
+    /** The installer's words for an app that it can't take as it is. */
+    private val REFUSED = setOf(PackageInstaller.STATUS_FAILURE, PackageInstaller.STATUS_FAILURE_INVALID)
 
     private const val A_WHILE_MS = 2 * 60_000L
 
@@ -301,7 +346,11 @@ object KueUpdate {
                 .start()
             return true
         }
-        val asks = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_PENDING_USER_ACTION
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, 0)
+        // Lest it was the list that wouldn't do, the next goes on without one.
+        if (status in REFUSED && intent.getBooleanExtra(LISTED, false))
+            prefs(app).edit().putString("listRefused", Build.FINGERPRINT).apply()
+        val asks = status == PackageInstaller.STATUS_PENDING_USER_ACTION
         if (!asks || !intent.getBooleanExtra(BY_ITSELF, false)) return false
         // Nobody pressed anything, so the question isn't put over what is on screen. The app offers the update instead.
         val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, 0)
