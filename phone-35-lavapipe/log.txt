@@ -1,0 +1,38 @@
+   50  Android 15
+   65  ok   no KueSounds: With KueSounds on this phone, its audiobooks are on this shelf too.
+   68  the KueSounds on the download now Performing Streamed Install
+Success
+   82  with that KueSounds: Update KueSounds and its audiobooks are on this shelf too.
+   98  ok   the audiobooks are on the shelf ['Persuasion', 'The Time Machine', 'Emma']
+  100  ok   cover from KueSounds
+  100  cover from the web: https://covers.openlibrary.org/b/id/9009316-L.jpg
+  100  ok   none has none
+  106  ok   carry on, and how far ['Books', 'Carry on listening', 'Persuasion', 'Jane Austen', '55%', 'Add books', '3 audiobooks', 'All', 'Reading', 'Ebooks', 'Audiobooks', 'PDFs', 'Comics', 'Finished', 'Persuasion', 'Jane Austen', 'Audiobook · 55% · KueSounds', 'Listen', 'The Time Machine', 'H. G. Wells', 'Audiobook · New · KueSounds', 'Listen', 'Emma', 'Jane Austen', 'Audiobook · Finished · KueSounds', 'Listen']
+  106  ok   counted
+  106  ok   one finished
+  111  ok   shown by themselves
+  116  ok   and not among the PDFs
+  119  ok   refused: the shell Error while accessing provider:art.kquinn.kuesounds.books java.lang.SecurityException: Kue apps only 	at android.os.Parc
+  120  ok   refused: root Error while accessing provider:art.kquinn.kuesounds.books java.lang.SecurityException: Kue apps only 	at android.os.Parc
+  121  ok   its covers too Error while accessing provider:art.kquinn.kuesounds.books
+java.lang.SecurityException: Kue apps only
+  131  ok   KueSounds opened art.kquinn.kuesounds
+  137  ok   plays from where it was left (True, 60.741, 'Chapter 2, Persuasion, Jane Austen')
+  157  two steps back: art.kquinn.kuebooks
+  166  ok   pressed again while it plays: it plays on 76 (True, 89.889, 'Chapter 2, Persuasion, Jane Austen')
+  177  ok   another, from its beginning, from cold (True, 0.33, 'The Time Machine, Audiobook, H. G. Wells')
+  189  ok   from the recent apps it does not start by itself (False, 0.0, '') art.kquinn.kuesounds
+  197  ok   one that has gone ['Books. Pull down to go back', 'Books', '3 audiobooks · 1 to read', 'Continue', 'Library', 'Series', 'Browse', 'The Time Machine', 'H. G. Wells · 10 min', 'From On this phone', 'Persuasion', 'Jane Austen · 20 min']
+  204  ok   back on the shelf
+  222  NOT ON SCREEN: Remove | Books / Carry on listening / The Time Machine / H. G. Wells / 0% / Add books / 3 audiobooks / All / Reading / Ebooks / Audiobooks / PDFs / Comics / Finished / The Time Machine / H. G. Wells / Audiobook · 0% · KueSounds / Listen / Persuasion / Jane Austen / Audiobook · 57% · KueSounds / Listen / Emma / Jane Austen / Audiobook · Finished · KueSounds / Listen
+  224  BAD  taken off ['Persuasion', 'The Time Machine', 'Emma']
+  230  BAD  and stays off ['Persuasion', 'The Time Machine', 'Emma']
+  244  ok   switch off: none []
+  247  ok   on again: all of them ['Persuasion', 'The Time Machine', 'Emma']
+  248  KueBooks report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  248  KueSounds notes 29 Dec 19:46:16 KueSounds left, playing (music, podcast, book, radio or sounds), player in the pull-down
+  249  ok   kuebooks did not fall over
+  251  ok   kuesounds did not fall over
+  251  === BAD 2
+  251    - taken off ['Persuasion', 'The Time Machine', 'Emma']
+  251    - and stays off ['Persuasion', 'The Time Machine', 'Emma']
