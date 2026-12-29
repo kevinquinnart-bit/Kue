@@ -1,0 +1,2 @@
+TESTS RUN 493 IN 105 CLASSES; FAILED 1
+FAILED art.kquinn.kuetv.ExitTest backLandsOnItOnceKueTvBecomesTheHomeScreen org.junit.ComparisonFailure: expected:<[Exit]> but was:<[Live TV]>
