@@ -1,0 +1,382 @@
+    8  image google/sdk_google_atv_amati_x86/generic_x86_arm:12/STT9.221129.002/9351024:user/dev-keys | api 31
+   26  install Performing Streamed Install Success
+   45  a key the TV knows: KueTV has it
+   73  would the TV let KueTV in unasked: YES
+   78  made the home screen : Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+   78    OK   made the home screen |  | home: kuetv | in front: kuetv/MainActivity | Google TV's home app: off
+   79      | 14:04:55.958 TV remote: listening on 10.0.2.16:8769
+   79      | 14:04:55.987 App: opened, version 0.1.9000; the TV has been on for 0 min
+   79      | 14:04:57.595 Updates: check failed: Failed to connect to /10.0.2.2:8400
+   79      | 14:05:10.285 pref: true
+   79      | 14:05:11.883 pref: true
+   79      | 14:05:11.917 pref: true
+   79      | 14:05:12.053 pref: true
+   79      | 14:05:14.081 key: KueTV has it
+   79      | 14:05:15.827 TV remote: listening on 10.0.2.16:8769
+   79      | 14:05:15.848 App: opened, version 0.1.9000; the TV has been on for 1 min
+   79      | 14:05:16.875 Updates: check failed: Failed to connect to /10.0.2.2:8400
+   79      | 14:05:41.295 trust: YES 
+   79      | 14:05:42.365 TV home: KueTV's home-screen entry on
+   79      | 14:05:42.547 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+   79      | 14:05:42.629 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+   79      | 14:05:42.732 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+   79      | 14:05:42.759 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+   79      | 14:05:42.767 TV home: the TV's home screen is KueTV now
+   79      | 14:05:42.768 home on: Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+   79      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+   83    OK   Home goes to KueTV |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+   83  === 1. nothing wrong with it: standby, restart
+   97    OK   1 standby and on: KueTV | 0.1 s | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+   97      | 14:05:47.225 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+   97      | 14:05:47.363 App: opened, version 0.1.9000; the TV has been on for 1 min
+   97      | 14:05:47.582 Updates: check failed: Failed to connect to /10.0.2.2:8400
+   97      | 14:05:47.589 Updates: check failed: Failed to connect to /10.0.2.2:8400
+   97      | 14:06:01.053 Updates: check failed: Failed to connect to /10.0.2.2:8400
+   97      | 14:06:01.089 Home: the TV came on; watcher not running yet; may open over apps: true
+   97      | 14:06:01.097 Home: the TV came on; KueTV already in front
+   97      | 14:06:01.097 Home: KueTV in front 0.0 s after the TV came on
+   98      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  127    OK   1 a restart: KueTV | 1.1 s | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  128      | 14:06:27.930 TV remote: listening on ?:8769
+  128      | 14:06:27.970 App: opened, version 0.1.9000; the TV has been on for 0 min
+  128      | 14:06:30.018 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  132      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  132  === 2. Google TV's home app is updated with the TV on and KueTV in front
+  135  update: done
+  155    OK   2 KueTV is still the home screen |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  155      | 14:06:40.261 Home: the TV started up (Android's start-up message); Home button watcher not running yet
+  155      | 14:06:40.262 Home: the TV started up; KueTV in front
+  155      | 14:06:41.002 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  155      | 14:06:46.512 TV home: an app on the TV changed; the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; taking its place back
+  155      | 14:06:46.535 TV home: KueTV's home-screen entry on
+  155      | 14:06:46.620 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  155      | 14:06:46.638 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  155      | 14:06:46.647 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  155      | 14:06:46.666 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  155      | 14:06:46.671 TV home: the TV's home screen is KueTV now
+  155      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  161    OK   2 Home goes to KueTV |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  176    OK   2 standby and on: KueTV | 0.0 s | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  177      | 14:07:03.644 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  177      | 14:07:03.770 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  177      | 14:07:19.614 Home: the TV came on; watcher not running yet; may open over apps: true
+  177      | 14:07:19.614 Home: the TV came on; KueTV already in front
+  177      | 14:07:19.614 Home: KueTV in front 0.0 s after the TV came on
+  177      | 14:07:19.620 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  177      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  205    OK   2 a restart: KueTV | 1.2 s | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  206      | 14:07:46.245 TV remote: listening on ?:8769
+  206      | 14:07:46.294 App: opened, version 0.1.9000; the TV has been on for 0 min
+  206      | 14:07:47.995 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  209      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  209  === 3. Google TV's home app is updated in standby
+  219  install Performing Streamed Install Success
+  233  a key the TV knows: KueTV has it
+  264  made the home screen : Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+  264    OK   3 made the home screen |  | home: kuetv | in front: kuetv/MainActivity | Google TV's home app: off
+  264      | 14:07:56.851 Home: the TV started up (Android's start-up message); Home button watcher not running yet
+  264      | 14:07:56.852 Home: the TV started up; KueTV in front
+  264      | 14:07:57.504 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  264      | 14:08:08.345 TV remote: listening on 10.0.2.16:8769
+  264      | 14:08:08.445 App: opened, version 0.1.9000; the TV has been on for 0 min
+  264      | 14:08:10.370 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  264      | 14:08:19.662 pref: true
+  264      | 14:08:19.677 pref: true
+  264      | 14:08:19.691 pref: true
+  264      | 14:08:19.708 pref: true
+  264      | 14:08:21.726 key: KueTV has it
+  264      | 14:08:23.388 TV remote: listening on 10.0.2.16:8769
+  264      | 14:08:23.425 App: opened, version 0.1.9000; the TV has been on for 0 min
+  264      | 14:08:24.213 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  264      | 14:08:47.884 TV home: KueTV's home-screen entry on
+  264      | 14:08:47.955 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  264      | 14:08:47.965 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  264      | 14:08:47.976 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  264      | 14:08:47.996 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  264      | 14:08:48.000 TV home: the TV's home screen is KueTV now
+  264      | 14:08:48.001 home on: Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+  266  update in standby: done
+  296    OK   3 standby and on: KueTV | 0.0 s | home: kuetv | in front: kuetv/MainActivity | Google TV's home app: off
+  297      | 14:08:57.687 TV home: an app on the TV changed; the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; taking its place back
+  297      | 14:08:57.724 TV home: KueTV's home-screen entry on
+  297      | 14:08:57.853 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  297      | 14:08:57.866 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  297      | 14:08:57.875 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  297      | 14:08:57.886 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  297      | 14:08:57.888 TV home: the TV's home screen is KueTV now
+  297      | 14:09:19.829 Home: the TV came on; watcher not running yet; may open over apps: true
+  297      | 14:09:19.829 Home: the TV came on; KueTV already in front
+  297      | 14:09:19.829 Home: KueTV in front 0.0 s after the TV came on
+  297      | 14:09:19.842 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  297      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  303    OK   3 Home goes to KueTV |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  303      | 14:09:25.566 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  303      | 14:09:25.668 App: opened, version 0.1.9000; the TV has been on for 1 min
+  303      | 14:09:25.944 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  303      | 14:09:25.982 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  303      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  303  === 4. updated, then a restart straight away
+  309  install Performing Streamed Install Success
+  324  a key the TV knows: KueTV has it
+  354  made the home screen : Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+  355  update: done
+  399    OK   4 a restart: KueTV | 14.8 s | home: kuetv | in front: kuetv/MainActivity | Google TV's home app: off
+  415      | 14:10:59.408 TV remote: listening on 10.0.2.16:8769
+  415      | 14:10:59.521 Home: the TV started up (Android's start-up message); Home button watcher not running yet
+  415      | 14:10:59.538 TV home: KueTV started; the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; taking its place back
+  415      | 14:10:59.626 Home: the TV started up; KueTV opening
+  415      | 14:10:59.727 TV home: KueTV's home-screen entry on
+  415      | 14:10:59.790 Home: opening KueTV: asked
+  415      | 14:10:59.920 App: opened, version 0.1.9000; the TV has been on for 0 min
+  415      | 14:11:00.100 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  415      | 14:11:00.339 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  415      | 14:11:00.642 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  415      | 14:11:00.769 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  415      | 14:11:00.875 TV home: the TV's home screen is KueTV now
+  415      | 14:11:01.565 Home: KueTV in front 1.9 s after the TV came on
+  415      | 14:11:01.937 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  415      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  421    OK   4 Home goes to KueTV |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  436    OK   4 standby and on: KueTV | 0.0 s | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  436      | 14:11:23.551 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  436      | 14:11:23.952 App: opened, version 0.1.9000; the TV has been on for 0 min
+  436      | 14:11:24.294 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  436      | 14:11:24.337 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  436      | 14:11:39.137 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  436      | 14:11:39.195 Home: the TV came on; watcher not running yet; may open over apps: true
+  436      | 14:11:39.195 Home: the TV came on; KueTV already in front
+  436      | 14:11:39.195 Home: KueTV in front 0.0 s after the TV came on
+  436      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  436  === 5. Exit, to the TV's own home screen
+  443  install Performing Streamed Install Success
+  457  a key the TV knows: KueTV has it
+  487  made the home screen : Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+  519    OK   5 Exit leads to Google TV |  | home: launcherx | in front: launcherx/ProfileChooserActivity | Google TV's home app: on
+  519      | 14:11:44.966 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  519      | 14:11:52.049 TV remote: listening on 10.0.2.16:8769
+  519      | 14:11:52.072 App: opened, version 0.1.9000; the TV has been on for 1 min
+  519      | 14:11:53.450 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  519      | 14:12:03.317 pref: true
+  519      | 14:12:03.330 pref: true
+  519      | 14:12:03.344 pref: true
+  519      | 14:12:03.357 pref: true
+  519      | 14:12:05.374 key: KueTV has it
+  519      | 14:12:07.020 TV remote: listening on 10.0.2.16:8769
+  519      | 14:12:07.067 App: opened, version 0.1.9000; the TV has been on for 1 min
+  519      | 14:12:07.720 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  519      | 14:12:31.536 TV home: KueTV's home-screen entry on
+  519      | 14:12:31.607 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  519      | 14:12:31.617 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  519      | 14:12:31.629 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  519      | 14:12:31.644 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  519      | 14:12:31.654 TV home: the TV's home screen is KueTV now
+  519      | 14:12:31.655 home on: Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+  519      | 14:12:35.662 App: opened, version 0.1.9000; the TV has been on for 2 min
+  519      | 14:12:35.838 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  519      | 14:12:35.840 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  519      | 14:12:57.553 TV home: pm enable com.google.android.apps.tv.launcherx: done
+  519      | 14:12:57.554 TV home: KueTV's home-screen entry off
+  519      | 14:12:57.691 TV home: settings delete global kuetv_switched_off_homes: done
+  519      | 14:12:57.807 TV home: the TV's home screen is not KueTV now
+  519      | 14:12:58.170 Home: Exit: the TV's own home screen opened
+  520      home screen false, watcher set false, running false, others off false, left true, in front false, entry 2
+  525    OK   5 and its Home button is Google TV's |  | home: launcherx | in front: launcherx/ProfileChooserActivity | Google TV's home app: on
+  545    OK   5 it stays Google TV's |  | home: launcherx | in front: launcherx/ProfileChooserActivity | Google TV's home app: on
+  560    OK   5 standby and on: KueTV | 0.0 s | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  560    OK   5 KueTV is the home screen again |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  561      | 14:13:07.921 state: home screen false, watcher set false, running false, others off false, left true, in front false, entry 2
+  561      | 14:13:34.885 TV home: the TV went to standby after Exit; the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; taking its place back
+  561      | 14:13:34.920 TV home: KueTV's home-screen entry on
+  561      | 14:13:34.989 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  561      | 14:13:35.046 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  561      | 14:13:35.058 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  561      | 14:13:35.124 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  561      | 14:13:35.126 TV home: the TV's home screen is KueTV now
+  561      | 14:13:35.136 App: opened, version 0.1.9000; the TV has been on for 3 min
+  561      | 14:13:35.307 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  561      | 14:13:42.973 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  561      | 14:13:43.268 Home: the TV came on; watcher not running yet; may open over apps: true
+  561      | 14:13:43.268 Home: the TV came on; KueTV already in front
+  561      | 14:13:43.269 Home: KueTV in front 0.0 s after the TV came on
+  561      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  567    OK   5 Home goes to KueTV |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  595    OK   5 a restart: KueTV | 1.1 s | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  596      | 14:14:16.093 TV remote: listening on ?:8769
+  596      | 14:14:16.128 App: opened, version 0.1.9000; the TV has been on for 0 min
+  596      | 14:14:17.847 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  598      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  598  === 6. Exit, KueTV closed by the TV meanwhile
+  630    OK   6 Exit leads to Google TV |  | home: launcherx | in front: launcherx/ProfileChooserActivity | Google TV's home app: on
+  633  KueTV running: 1110
+  636  after the TV cleared what it could, KueTV running: 1110
+  650    OK   6 standby and on: KueTV | 0.0 s | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  650      | 14:14:25.650 Home: the TV started up (Android's start-up message); Home button watcher not running yet
+  650      | 14:14:25.653 Home: the TV started up; KueTV in front
+  650      | 14:14:26.524 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  650      | 14:14:26.751 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  650      | 14:14:47.605 TV home: pm enable com.google.android.apps.tv.launcherx: done
+  650      | 14:14:47.651 TV home: KueTV's home-screen entry off
+  650      | 14:14:47.719 TV home: settings delete global kuetv_switched_off_homes: done
+  650      | 14:14:47.867 TV home: the TV's home screen is not KueTV now
+  650      | 14:14:48.169 Home: Exit: the TV's own home screen opened
+  650      | 14:15:05.750 TV home: the TV went to standby after Exit; the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; taking its place back
+  650      | 14:15:05.794 TV home: KueTV's home-screen entry on
+  650      | 14:15:05.927 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  650      | 14:15:05.937 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  650      | 14:15:05.946 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  650      | 14:15:06.008 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  650      | 14:15:06.018 TV home: the TV's home screen is KueTV now
+  650      | 14:15:06.060 App: opened, version 0.1.9000; the TV has been on for 1 min
+  650      | 14:15:06.206 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  650      | 14:15:13.647 Home: the TV came on; watcher not running yet; may open over apps: true
+  650      | 14:15:13.649 Home: the TV came on; KueTV already in front
+  650      | 14:15:13.649 Home: KueTV in front 0.0 s after the TV came on
+  650      | 14:15:13.753 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  650      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  650  === 6b. Exit, a restart
+  690    OK   6b Exit leads to Google TV |  | home: launcherx | in front: launcherx/ProfileChooserActivity | Google TV's home app: on
+  732    OK   6b a restart: KueTV | 15.0 s | home: kuetv | in front: kuetv/MainActivity | Google TV's home app: off
+  742    OK   6b KueTV is the home screen again |  | home: kuetv | in front: kuetv/MainActivity | Google TV's home app: off
+  742      | 14:16:33.489 TV remote: listening on 10.0.2.16:8769
+  742      | 14:16:33.508 Home: the TV started up (Android's start-up message); Home button watcher not running yet
+  742      | 14:16:33.545 Home: the TV started up; KueTV opening
+  742      | 14:16:33.586 Home: opening KueTV: asked
+  742      | 14:16:33.825 TV home: the TV started up; the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; taking its place back
+  742      | 14:16:33.877 App: opened, version 0.1.9000; the TV has been on for 0 min
+  742      | 14:16:33.940 TV home: KueTV's home-screen entry on
+  742      | 14:16:34.593 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  742      | 14:16:34.714 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  742      | 14:16:34.953 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  742      | 14:16:35.104 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  742      | 14:16:35.495 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  742      | 14:16:35.667 TV home: the TV's home screen is KueTV now
+  742      | 14:16:35.806 Home: KueTV in front 2.2 s after the TV came on
+  742      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  742  === 6c. Exit, KueTV opened from Google TV
+  783    OK   6c Exit leads to Google TV |  | home: launcherx | in front: launcherx/ProfileChooserActivity | Google TV's home app: on
+  795    OK   6c KueTV opened: in front |  | home: kuetv | in front: kuetv/MainActivity | Google TV's home app: off
+  795    OK   6c and the home screen again |  | home: kuetv | in front: kuetv/MainActivity | Google TV's home app: off
+  795      | 14:16:50.857 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  795      | 14:16:51.013 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  795      | 14:16:58.922 App: opened, version 0.1.9000; the TV has been on for 0 min
+  795      | 14:16:59.283 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  795      | 14:16:59.285 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  795      | 14:17:21.182 TV home: pm enable com.google.android.apps.tv.launcherx: done
+  795      | 14:17:21.186 TV home: KueTV's home-screen entry off
+  795      | 14:17:21.354 TV home: settings delete global kuetv_switched_off_homes: done
+  795      | 14:17:21.377 TV home: the TV's home screen is not KueTV now
+  795      | 14:17:21.599 Home: Exit: the TV's own home screen opened
+  795      | 14:17:31.209 App: opened, version 0.1.9000; the TV has been on for 1 min
+  795      | 14:17:31.821 TV home: KueTV opened; the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; taking its place back
+  795      | 14:17:31.888 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  795      | 14:17:32.470 TV home: KueTV's home-screen entry on
+  795      | 14:17:32.722 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  795      | 14:17:32.869 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  795      | 14:17:33.002 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  795      | 14:17:33.119 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  795      | 14:17:33.194 TV home: the TV's home screen is KueTV now
+  795      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  800    OK   6c Home goes to KueTV |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  800  === 7. KueTV itself updated
+  809  install Performing Streamed Install Success
+  823  a key the TV knows: KueTV has it
+  854  made the home screen : Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+  857  update: Performing Streamed Install Success
+  874    OK   7 Home goes to KueTV |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  888    OK   7 standby and on: KueTV | 0.0 s | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  888      | 14:17:43.462 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  888      | 14:17:43.522 App: opened, version 0.1.9000; the TV has been on for 1 min
+  888      | 14:17:43.756 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  888      | 14:17:43.772 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  888      | 14:17:58.384 TV remote: listening on 10.0.2.16:8769
+  888      | 14:17:58.416 App: opened, version 0.1.9000; the TV has been on for 1 min
+  888      | 14:18:00.083 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  888      | 14:18:09.797 pref: true
+  888      | 14:18:09.811 pref: true
+  888      | 14:18:09.826 pref: true
+  888      | 14:18:09.839 pref: true
+  888      | 14:18:11.857 key: KueTV has it
+  888      | 14:18:13.521 TV remote: listening on 10.0.2.16:8769
+  888      | 14:18:13.581 App: opened, version 0.1.9000; the TV has been on for 2 min
+  888      | 14:18:14.160 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  888      | 14:18:38.042 TV home: KueTV's home-screen entry on
+  888      | 14:18:38.168 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  888      | 14:18:38.178 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  888      | 14:18:38.190 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  888      | 14:18:38.207 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  888      | 14:18:38.209 TV home: the TV's home screen is KueTV now
+  888      | 14:18:38.212 home on: Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+  888      | 14:18:45.398 TV remote: listening on 10.0.2.16:8769
+  888      | 14:18:45.442 App: opened, version 0.1.9001; the TV has been on for 2 min
+  888      | 14:18:45.557 Updates: update on (Android said so); handed over not by KueTV
+  888      | 14:18:46.206 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  888      | 14:18:57.139 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  888      | 14:19:11.535 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  888      | 14:19:11.586 Home: the TV came on; watcher not running yet; may open over apps: true
+  888      | 14:19:11.586 Home: the TV came on; KueTV already in front
+  888      | 14:19:11.586 Home: KueTV in front 0.0 s after the TV came on
+  888      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  888  === 8. a TV that would ask first
+  895  install Performing Streamed Install Success
+  944  made the home screen (the TV asked after 1.1 s) : Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+  945    OK   8 made the home screen |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  946  update: done
+  965      | 14:19:16.476 state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+  965      | 14:19:23.763 TV remote: listening on 10.0.2.16:8769
+  965      | 14:19:23.792 App: opened, version 0.1.9000; the TV has been on for 3 min
+  965      | 14:19:25.234 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  965      | 14:19:35.271 pref: true
+  965      | 14:19:35.287 pref: true
+  965      | 14:19:35.302 pref: true
+  965      | 14:19:35.320 pref: true
+  965      | 14:19:38.889 TV remote: listening on 10.0.2.16:8769
+  965      | 14:19:38.985 App: opened, version 0.1.9000; the TV has been on for 3 min
+  965      | 14:19:39.596 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  965      | 14:20:03.425 says: On the TV: tick "Always allow", then OK.
+  965      | 14:20:07.512 TV home: KueTV's home-screen entry on
+  965      | 14:20:07.758 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  965      | 14:20:07.860 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  965      | 14:20:08.007 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  965      | 14:20:08.083 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  965      | 14:20:08.137 App: opened, version 0.1.9000; the TV has been on for 4 min
+  965      | 14:20:08.144 TV home: the TV's home screen is KueTV now
+  965      | 14:20:08.147 home on: Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+  965      | 14:20:08.452 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  965      | 14:20:17.492 TV home: the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; the TV would ask first, so the viewer is asked
+  965  Home: in front launcherx/ProfileChooserActivity
+  980    OK   8 standby and on: KueTV | 0.6 s | home: launcherx | in front: kuetv/MainActivity | Google TV's home app: on
+  985    OK   8 the TV's own question didn't come up unasked |  | home: launcherx | in front: kuetv/MainActivity | Google TV's home app: on
+  985      | 14:20:42.474 Home: the TV came on; watcher not running yet; may open over apps: true
+  985      | 14:20:42.474 Home: the TV came on; KueTV opening
+  985      | 14:20:42.505 Home: opening KueTV: asked
+  985      | 14:20:42.519 App: opened, version 0.1.9000; the TV has been on for 4 min
+  985      | 14:20:42.668 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  985      | 14:20:43.475 Home: KueTV in front 1.0 s after the TV came on
+  985      home screen false, watcher set false, running false, others off true, left false, in front true, entry 1
+  998    OK   8 OK on KueTV's question makes it the home screen | the TV asked after 0.0 s | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+  998      | 14:20:53.850 state: home screen false, watcher set false, running false, others off true, left false, in front true, entry 1
+  998      | 14:20:57.940 TV home: KueTV's home-screen entry on
+  998      | 14:20:58.405 TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+  998      | 14:20:58.520 TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+  998      | 14:20:58.617 TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+  998      | 14:20:58.664 TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+  998      | 14:20:58.672 TV home: the TV's home screen is KueTV now
+  998      | 14:20:58.697 App: opened, version 0.1.9000; the TV has been on for 4 min
+  998      | 14:20:58.854 Updates: check failed: Failed to connect to /10.0.2.2:8400
+  998      home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+ 1003    OK   8 Home goes to KueTV |  | home: kuetv | in front: kuetv/TvHome | Google TV's home app: off
+ 1003  === 9. given back in Settings: for good
+ 1009  install Performing Streamed Install Success
+ 1023  a key the TV knows: KueTV has it
+ 1053  made the home screen : Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+ 1055  Done. The TV's own home screen is back.
+ 1060    OK   9 Google TV is the home screen |  | home: launcherx | in front: kuetv/MainActivity | Google TV's home app: on
+ 1065    OK   9 Home goes to Google TV |  | home: launcherx | in front: launcherx/ProfileChooserActivity | Google TV's home app: on
+ 1100    OK   9 standby and on: not KueTV |  | home: launcherx | in front: launcherx/ProfileChooserActivity | Google TV's home app: on
+ 1174    OK   9 a restart: not KueTV |  | home: launcherx | in front: launcherx/ProfileChooserActivity | Google TV's home app: on
+ 1175      | 14:23:23.473 TV remote: listening on 10.0.2.16:8769
+ 1175      | 14:23:23.527 Home: the TV started up (Android's start-up message); Home button watcher not running yet
+ 1175      | 14:23:23.585 Home: the TV started up; KueTV isn't set to open with the TV
+ 1175      home screen false, watcher set false, running false, others off false, left false, in front false, entry 2
+ 1175  === done: 41 of 41 as they should be
+ 1175  stopped by itself: 0
