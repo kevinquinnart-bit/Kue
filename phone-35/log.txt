@@ -1,0 +1,61 @@
+   49  Android 15
+   49  screen 1080 2400 WebView Current WebView Update Service state
+   76  ok   covers without opening 6 of 6 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg']
+   93  text opens at (0, 0.0)
+   96  BAD  text a swipe left goes on a page (0, 0.0) (0, 0.0)
+   96  BAD  text the page is another one
+   98  ok   text a swipe right goes back (0, 0.0)
+   98  ok   text to the very same page 0
+  103  ok   text held half way, the flat part is as it was 2
+  103  ok   text and the page is lifted
+  109  ok   text let go where it was, it stays (0, 0.0)
+  118  text six quick swipes (0, 0.0) (1, 0.3333)
+  118  ok   text quick swipes go on
+  196  chapters crossed 3 [(0, 0.0), (1, 0.0), (1, 0.25), (1, 0.5), (1, 0.5), (1, 0.75), (1, 1.0), (1, 1.0), (1, 1.0), (2, 0.0), (2, 0.0714), (2, 0.1429), (2, 0.1429), (2, 0.2143), (2, 0.2857), (2, 0.3571), (2, 0.4286), (2, 0.5), (2, 0.5), (2, 0.5714), (2, 0.6429), (2, 0.7143), (2, 0.7143), (2, 0.7857), (2, 0.8571), (2, 0.9286), (2, 1.0), (3, 0.0), (3, 0.0769), (3, 0.1538), (3, 0.2308), (3, 0.3077), (3, 0.3846), (3, 0.4615), (3, 0.5385)]
+  196  BAD  every swipe turned a page 6 did not
+  217  BAD  and back the same way [(3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385)]
+  232  ok   larger words, the same chapter (3, 0.5385) (3, 0.5)
+  247  ok   a bookmark leaves the page as it was
+  260  ok   reading aloud
+  306  read on from (3, 0.5) to (3, 0.5909)
+  311  ok   a swipe from the very edge stays in the book
+  331  ok   arabic turns the other way (0, 0.0) (0, 0.0)
+  353  BAD  manga turns the other way (0, 0.0) (0, 0.0)
+  377  BAD  pdf three swipes, page four (2, 0.0)
+  380  BAD  pdf one back (1, 0.0)
+  391  ok   pdf larger, the same page (2, 0.0) (2, 0.0)
+  395  ok   pdf and back (2, 0.0)
+  402  BAD  pdf at the last page (6, 0.0)
+  406  BAD  pdf past the last page it is finished {'at': 1798551299305, 'done': False, 'frac': 0.0, 'part': 7, 'parts': 8}
+  408  BAD  pdf and shut
+  427  BAD  comic three swipes, page four (2, 0.0)
+  430  BAD  comic one back (1, 0.0)
+  441  ok   comic larger, the same page (2, 0.0) (2, 0.0)
+  445  ok   comic and back (2, 0.0)
+  453  BAD  comic at the last page (6, 0.0)
+  456  BAD  comic past the last page it is finished {'at': 1798551349726, 'done': False, 'frac': 0.0, 'part': 7, 'parts': 8}
+  458  BAD  comic and shut
+  476  ok   switch off: scrolled (3, 0.6363) (3, 0.6656)
+  478  ok   and a swipe across does nothing
+  489  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  490  ok   nothing fell over
+  490  Native Heap    28852    28804        0        0    32888    42596    36196     1989
+         Native Heap:    28804                          32888
+            Graphics:        0                              0
+           TOTAL PSS:    56728            TOTAL RSS:   195420      TOTAL SWAP (KB):        0
+  490  === BAD 15
+  490    - text a swipe left goes on a page (0, 0.0) (0, 0.0)
+  490    - text the page is another one
+  490    - every swipe turned a page 6 did not
+  490    - and back the same way [(3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385), (3, 0.5385)]
+  490    - manga turns the other way (0, 0.0) (0, 0.0)
+  490    - pdf three swipes, page four (2, 0.0)
+  490    - pdf one back (1, 0.0)
+  490    - pdf at the last page (6, 0.0)
+  490    - pdf past the last page it is finished {'at': 1798551299305, 'done': False, 'frac': 0.0, 'part': 7, 'parts': 8}
+  490    - pdf and shut
+  490    - comic three swipes, page four (2, 0.0)
+  490    - comic one back (1, 0.0)
+  490    - comic at the last page (6, 0.0)
+  490    - comic past the last page it is finished {'at': 1798551349726, 'done': False, 'frac': 0.0, 'part': 7, 'parts': 8}
+  490    - comic and shut
