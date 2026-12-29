@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -132,6 +132,12 @@ dependencies {
 
 // A failed check prints its own message in the build log, saying what was wrong.
 tasks.withType<Test>().configureEach {
+    // The stand-in phone for the tests comes from Google's copy of Maven Central, which never turns a busy builder
+    // away.
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+    )
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
