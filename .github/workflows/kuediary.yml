@@ -1,4 +1,4 @@
-# v2026.12.24
+# v2026.12.29
 name: KueDiary
 
 # Every push to this branch: test, build, and put the app on the "kuediary" download.
@@ -89,7 +89,8 @@ jobs:
           # The download (updates itself), and the Google Play version as the bundle the store takes.
           # A compile error is shown as a note on the run, readable without signing in.
           set +e
-          ./gradlew :app:assembleDirectRelease :app:bundlePlayRelease --stacktrace > build.log 2>&1
+          ./gradlew :app:assembleDirectRelease --stacktrace > build.log 2>&1 &&
+            ./gradlew :app:bundlePlayRelease --stacktrace >> build.log 2>&1
           built=$?
           set -e
           tail -40 build.log
@@ -101,6 +102,16 @@ jobs:
           cp app/build/outputs/apk/direct/release/app-direct-universal-release.apk dist/KueDiary.apk
           # Each kind of chip's own half, which updates download.
           for abi in armeabi-v7a arm64-v8a; do cp app/build/outputs/apk/direct/release/app-direct-$abi-release.apk dist/KueDiary-$abi.apk; done
+          # The list of what KueDiary runs, with the build it is for: put on with it, the app's code is ready at once. One list
+          # does for every kind of chip, as long as the code in them is the same.
+          cp app/build/outputs/apk/direct/release/baselineProfiles/0/app-direct-universal-release.dm dist/KueDiary.dm
+          for abi in armeabi-v7a arm64-v8a; do
+            for a in KueDiary KueDiary-$abi; do unzip -v dist/$a.apk 'classes*.dex' | awk '/dex$/ {print $7, $8}' > /tmp/$a.code; done
+            cmp /tmp/KueDiary.code /tmp/KueDiary-$abi.code || { echo "The $abi half has other code than the whole app"; exit 1; }
+          done
+          printf '{"packageName":"art.kquinn.kuediary","versionCode":%s}' "$VERSION_CODE" > /tmp/manifest.json
+          zip -j dist/KueDiary.dm /tmp/manifest.json
+          unzip -l dist/KueDiary.dm | grep -q 'primary.prof$' || { echo "The list of what KueDiary runs is empty"; exit 1; }
           ls -l dist
           cp app/build/outputs/bundle/playRelease/app-play-release.aab dist/KueDiary-play.aab
           printf 'KueDiary, version %s\n' "$VERSION_NAME" > dist/NOTES.md
@@ -120,6 +131,7 @@ jobs:
             dist/KueDiary.apk
             dist/KueDiary-armeabi-v7a.apk
             dist/KueDiary-arm64-v8a.apk
+            dist/KueDiary.dm
             dist/KueDiary-play.aab
           body_path: dist/NOTES.md
           prerelease: false
