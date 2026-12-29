@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuephone
 
 import android.appwidget.AppWidgetProviderInfo
@@ -308,13 +308,16 @@ object Sheets {
     }
 
     /** A sign in place of a picture, for the head of a pop-up about something with none of its own. */
+    @Composable internal fun Emblem(icon: String) = Emblem { KueSettings.Icon(icon, 22.dp, K.Accent) }
+
+    /** The same for a sign with a drawing of its own. */
     @Composable
-    internal fun Emblem(icon: String) {
+    internal fun Emblem(sign: @Composable () -> Unit) {
         Box(
             Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(K.Inset),
             contentAlignment = Alignment.Center,
         ) {
-            KueSettings.Icon(icon, 22.dp, K.Accent)
+            sign()
         }
     }
 

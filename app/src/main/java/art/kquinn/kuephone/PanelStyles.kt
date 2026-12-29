@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.29
 package art.kquinn.kuephone
 
 import android.content.BroadcastReceiver
@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -561,18 +562,23 @@ object Styles {
     @Composable
     internal fun flow(charging: Boolean, level: Int): State<Float>? {
         if (!charging || level >= 100 || Phone.reduceMotion) return null
-        return rememberInfiniteTransition(label = "charging")
-            .animateFloat(
-                0f,
-                1f,
-                infiniteRepeatable(
-                    tween(
-                        KueMotion.LAP,
-                        easing = LinearEasing,
-                    )
-                ),
-                label = "flow",
-            )
+        val run =
+            rememberInfiniteTransition(label = "charging")
+                .animateFloat(
+                    0f,
+                    1f,
+                    infiniteRepeatable(
+                        tween(
+                            KueMotion.LAP,
+                            easing = LinearEasing,
+                        )
+                    ),
+                    label = "flow",
+                )
+        // It runs for hours: thirty steps a second look the same as the screen's every one, at a half to a quarter of
+        // the drawing.
+        val steps = KueMotion.LAP * 30 / 1000
+        return remember(run) { derivedStateOf { (run.value * steps).toInt() / steps.toFloat() } }
     }
 
     /** The level as a ring, round its number when that is in it. */

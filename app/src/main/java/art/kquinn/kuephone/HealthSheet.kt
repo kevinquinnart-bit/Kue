@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuephone
 
 import android.content.Intent
@@ -46,7 +46,10 @@ object HealthSheet {
                 value = Health.week(context, key, if (key == "steps") Steps.today(context) else null)
             }
         val from by produceState<List<String>?>(null, key) { if (key == "steps") value = Health.sources(context) }
-        Sheets.Frame(k.name, { Sheets.Emblem(k.icon) }) {
+        val emblem: @Composable () -> Unit = {
+            if (key == "steps") Sheets.Emblem { WeatherPics.Footprints(24.dp, K.Accent) } else Sheets.Emblem(k.icon)
+        }
+        Sheets.Frame(k.name, emblem) {
             val w = week
             when {
                 w === LOADING -> Words("Reading Health Connect", 13, K.Soft)

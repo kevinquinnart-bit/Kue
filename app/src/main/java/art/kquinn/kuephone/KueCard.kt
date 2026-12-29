@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -19,6 +19,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
@@ -94,6 +95,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import art.kquinn.kuephone.KueSettings.field
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -131,6 +135,9 @@ object KueCard {
 
     /** The height it starts at; it then fits itself to what it shows. */
     const val FULL_DP = 300
+
+    /** How often the weather is asked for. */
+    private const val QUARTER_MS = 15 * 60_000L
 
     /** Set once (MainActivity): the first page gets its boxes, with that page's apps in the rows. */
     var homePending = false
@@ -440,13 +447,8 @@ object KueCard {
         val shown = Health.chosen
         if (shown.isEmpty()) return
         var turn by remember { mutableIntStateOf(0) }
-        LaunchedEffect(Unit) {
-            if (steps == null) steps = savedToday(context)
-            while (true) {
-                delay(300_000L)
-                turn++
-            }
-        }
+        LaunchedEffect(Unit) { if (steps == null) steps = savedToday(context) }
+        Every(300_000L, atOnce = false) { turn++ }
         // The watch has just been read: what it says, there and then.
         DisposableEffect(Unit) {
             val o =
@@ -824,12 +826,7 @@ object KueCard {
     private fun AppPanel(key: String, context: Context) {
         val scope = rememberCoroutineScope()
         var tick by remember { mutableIntStateOf(0) }
-        LaunchedEffect(key) {
-            while (true) {
-                delay(60_000L)
-                tick++
-            }
-        }
+        Every(60_000L, key, atOnce = false) { tick++ }
         val rows by
             produceState<List<AppPanels.Row>?>(null, key, Nav.resumes, AppPanels.changes, tick) {
                 value = withContext(Dispatchers.IO) { AppPanels.read(context, key) }
@@ -1055,15 +1052,21 @@ object KueCard {
             return
         }
         var minute by remember { mutableIntStateOf(0) }
-        LaunchedEffect(key) {
-            if (key == Panels.WEATHER) {
-                restore(context)
-                withContext(Dispatchers.IO) { refresh(context) }
-            }
-            while (true) {
-                delay(60_000L - System.currentTimeMillis() % 60_000L)
-                minute++
-                if (key == Panels.WEATHER && minute % 15 == 0) withContext(Dispatchers.IO) { refresh(context) }
+        // On the minute, while the home screen is what shows. The weather is asked for each quarter of an hour, and on
+        // coming back after as long.
+        val page = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(key, page) {
+            if (key == Panels.WEATHER) restore(context)
+            var asked = -QUARTER_MS
+            page.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    if (key == Panels.WEATHER && SystemClock.elapsedRealtime() - asked >= QUARTER_MS) {
+                        asked = SystemClock.elapsedRealtime()
+                        withContext(Dispatchers.IO) { refresh(context) }
+                    }
+                    delay(60_000L - System.currentTimeMillis() % 60_000L)
+                    minute++
+                }
             }
         }
         val now = remember(minute, Nav.resumes) { Date() }

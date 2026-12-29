@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.29
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -737,12 +737,7 @@ object Feed {
     private fun BatteryCard() {
         val context = LocalContext.current
         var tick by remember { mutableStateOf(0) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                delay(60_000)
-                tick++
-            }
-        }
+        Every(60_000, atOnce = false) { tick++ }
         val state =
             remember(tick, Nav.resumes) {
                 runCatching {

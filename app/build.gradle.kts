@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -56,7 +56,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Unused library code and pictures taken out, and the way through the rest made shorter
+            // (proguard-rules.pro).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("fixed")
         }
         debug {
@@ -69,6 +73,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The libraries' words in the languages the app isn't written in are left out.
+    androidResources { localeFilters += "en" }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -78,7 +85,8 @@ android {
     // smaller. The Play bundle is split by the store itself.
     splits {
         abi {
-            isEnable = true
+            // The store's bundle is cut up by the store itself, and can't be made while this is on.
+            isEnable = gradle.startParameter.taskNames.none { it.contains("bundle") }
             reset()
             include("armeabi-v7a", "arm64-v8a")
             isUniversalApk = true
@@ -106,6 +114,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     // Whether KuePhone is open, before an update goes on by itself.
     implementation("androidx.lifecycle:lifecycle-process:2.9.4")
+    // Whether a page is on the screen (Every.kt).
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("androidx.core:core:1.19.0")
@@ -122,6 +132,12 @@ dependencies {
 
 // A failed check prints its own message in the build log, saying what was wrong.
 tasks.withType<Test>().configureEach {
+    // The stand-in phone for the tests comes from Google's copy of Maven Central, which never turns a busy builder
+    // away.
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2/",
+    )
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
