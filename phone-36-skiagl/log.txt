@@ -1,0 +1,17 @@
+   50  Android 16
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   51  draws with ['skiagl']
+   78  ok   covers without opening 6 of 6 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg']
+  113  text opens at (0, 0.0)
+  179  STOPPED  at(id)
+                                                                                                   ~~~^^^^^^^^^^^^^
+   File "/home/runner/work/Kue/Kue/check/turn.py", line 16, in png
+    im = Image.open(f'/tmp/{n}.png').convert('RGB'); im.resize((im.width * 400 // im.width, im.height * 400 // im.width)).save(f'{OUT}/{n}.jpg', quality=72); return im
+         ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+   File "/home/runner/.local/lib/python3.14/site-packages/PIL/Image.py", line 3730, in open
+    raise UnidentifiedImageError(msg)
+ PIL.UnidentifiedImageError: cannot identify image file '/tmp/text-b.png'
+
+  179  crashes ['adb: device offline']
+  179  adb: device offline
+  179  adb: device offline
