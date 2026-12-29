@@ -104,8 +104,11 @@ object Kindle {
     private fun findNumber(id: String) {
         val link = Shelf.get(id)?.uri?.takeIf(::atAmazon) ?: return
         behind.launch {
-            val number =
-                runCatching { follow(link) }.onFailure { Report.note("Kindle link: " + it.message) }.getOrDefault("")
+            val number = runCatching {
+                follow(link)
+            }
+                .onFailure { Report.note("Kindle link: " + it.message) }
+                .getOrDefault("")
             if (number.isNotEmpty()) withContext(Dispatchers.Main) { Shelf.change(id) { it.copy(uri = number) } }
             else Report.note("Kindle link: no number in it")
         }
@@ -115,9 +118,11 @@ object Kindle {
     private fun follow(link: String): String {
         var at = link
         repeat(HOPS) {
-            number(at).takeIf { it.isNotEmpty() }?.let {
-                return it
-            }
+            number(at)
+                .takeIf { it.isNotEmpty() }
+                ?.let {
+                    return it
+                }
             if (!atAmazon(at)) return ""
             val url = at.toHttpUrlOrNull()?.newBuilder()?.scheme("https")?.build() ?: return ""
             val to =

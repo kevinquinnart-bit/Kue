@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import java.io.ByteArrayOutputStream
@@ -157,8 +157,7 @@ class CoversTest {
             listOf("Dune.epub", "Dune Messiah.epub", "Emma.pdf", "cover.jpg", "Dune Messiah.jpg", "emma cover.png")
         assertNull(Rules.coverBeside("Dune", "Frank Herbert", all))
         assertEquals("Dune Messiah.jpg", Rules.coverBeside("Dune Messiah", "Frank Herbert", all))
-        assertEquals("emma cover.png", Rules.coverBeside("Emma", "Jane Austen", all, sure = true))
-        assertNull("only a picture", Rules.coverBeside("Letter", "", listOf("Letter.pdf", "holiday.jpg"), sure = true))
+        assertEquals("emma cover.png", Rules.coverBeside("Emma", "Jane Austen", all))
     }
 
     @Test

@@ -1,4 +1,4 @@
-// v2026.12.29.5
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -506,11 +506,14 @@ object AddPage {
                 folders = Shelf.folders()
                 scope.launch {
                     said = "Looking in the folder"
-                    val found = withContext(Dispatchers.IO) { Shelf.scanFolder(tree.toString()) }
+                    val (found, left) = withContext(Dispatchers.IO) { Shelf.scanFolder(tree.toString()) }
                     val new = Shelf.add(found)
+                    Shelf.lookInDrive(force = true)
                     said = ""
                     Shelf.told =
-                        if (found.isEmpty()) "No books in that folder."
+                        if (found.isEmpty() && left.isNotEmpty())
+                            "Nothing there was taken for a book. See the files left off."
+                        else if (found.isEmpty()) "No books in that folder."
                         else
                             (if (new == 1) "1 book" else "$new books") +
                                 " added. New ones there are found each time KueBooks opens."
@@ -556,10 +559,7 @@ object AddPage {
         Column(Modifier.fillMaxSize()) {
             Title("Add books", onBack)
             Column(
-                Modifier.fillMaxSize()
-                    .verticalScroll(scroll)
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp),
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (said.isNotEmpty())
@@ -603,7 +603,7 @@ object AddPage {
                 }
 
                 Words(
-                    "From a whole folder: ebooks and comics, and the PDFs and text files that are in one named for books. Pick books takes any.",
+                    "From a whole folder: ebooks and comics, and PDFs and text files that look like books. Pick books takes any.",
                     13,
                     K.Soft,
                 )
@@ -627,10 +627,12 @@ object AddPage {
                     signIn("")
                 }
                 Words(
-                    "Ebooks and comics anywhere in the Drive. PDFs and text files only in folders named for books, such as Books or Magazines. Nothing in the Drive is changed.",
+                    "Ebooks and comics anywhere in the Drive. PDFs and text files when they are in a folder named for books, or in one of their own. Nothing in the Drive is changed.",
                     13,
                     K.Soft,
                 )
+
+                LeftOff()
 
                 if (shared == null) KindleBooks(null, onBack)
 
@@ -642,6 +644,41 @@ object AddPage {
     }
 
     /** A Kindle book put on the shelf by its name: typed in, or as Kindle [shared] it, to look over first. */
+    /** The PDFs and texts that weren't taken for books, each to be put on the shelf by hand. */
+    @Composable
+    private fun LeftOff() {
+        val files = Shelf.leftOff.values.flatten()
+        if (files.isEmpty()) return
+        var open by rememberSaveable { mutableStateOf(false) }
+        val look = K.look
+        KueSettings.Section(
+            if (files.size == 1) "1 file left off" else "${files.size} files left off",
+            open,
+            look,
+            { open = !open },
+        ) {
+            Words("Not taken for books. Any of them can be put on the shelf.", 13, K.Soft)
+            for (b in files) Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Words(b.title, 15)
+                    Words(
+                        Rules.kindWords(b.kind) + " · " + b.account.substringBefore('@').ifEmpty { "on this phone" },
+                        12,
+                        K.Soft,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Button("Put on shelf", main = true) {
+                    Shelf.putOn(b)
+                    Shelf.told = b.title + " is on the shelf."
+                }
+            }
+        }
+    }
+
     @Composable
     private fun KindleBooks(shared: Kindle.Told?, onBack: () -> Unit) {
         val look = K.look
