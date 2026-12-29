@@ -1,0 +1,54 @@
+-rw-r--r-- 1 runner runner 45769154 Dec 29 13:16 KueTV-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner 88942548 Dec 29 13:16 KueTV.apk
+-rw-r--r-- 1 runner runner     7183 Dec 29 13:16 KueTV.dm
+Torrent engine in this build:
+    10096  1981-01-01 01:01   lib/arm64-v8a/libandroidx.graphics.path.so
+  9236352  1981-01-01 01:01   lib/arm64-v8a/libc++_shared.so
+  6889312  1981-01-01 01:01   lib/arm64-v8a/libopenvpn.so
+  4760264  1981-01-01 01:01   lib/arm64-v8a/libosslspeedtest.so
+     3872  1981-01-01 01:01   lib/arm64-v8a/libosslutil.so
+  9080712  1981-01-01 01:01   lib/arm64-v8a/libovpn3.so
+     4032  1981-01-01 01:01   lib/arm64-v8a/libovpnexec.so
+     4440  1981-01-01 01:01   lib/arm64-v8a/libovpnutil.so
+ 18347368  1981-01-01 01:01   lib/arm64-v8a/libsherpa-onnx-jni.so
+ 15883152  1981-01-01 01:01   lib/arm64-v8a/libtorrent4j.so
+ 43088280  1981-01-01 01:01   lib/arm64-v8a/libvlc.so
+    94296  1981-01-01 01:01   lib/arm64-v8a/libvlcjni.so
+     7252  1981-01-01 01:01   lib/armeabi-v7a/libandroidx.graphics.path.so
+   554808  1981-01-01 01:01   lib/armeabi-v7a/libc++_shared.so
+  4563256  1981-01-01 01:01   lib/armeabi-v7a/libopenvpn.so
+  3012028  1981-01-01 01:01   lib/armeabi-v7a/libosslspeedtest.so
+     2780  1981-01-01 01:01   lib/armeabi-v7a/libosslutil.so
+  6021608  1981-01-01 01:01   lib/armeabi-v7a/libovpn3.so
+     2840  1981-01-01 01:01   lib/armeabi-v7a/libovpnexec.so
+     3264  1981-01-01 01:01   lib/armeabi-v7a/libovpnutil.so
+ 12385296  1981-01-01 01:01   lib/armeabi-v7a/libsherpa-onnx-jni.so
+ 13734884  1981-01-01 01:01   lib/armeabi-v7a/libtorrent4j.so
+ 39082400  1981-01-01 01:01   lib/armeabi-v7a/libvlc.so
+    83544  1981-01-01 01:01   lib/armeabi-v7a/libvlcjni.so
+VPN engine in this build: all parts, for both kinds of chip
+Google Drive keys: MISSING from this build
+app/build/outputs/apk/release/baselineProfiles:
+total 8
+drwxr-xr-x 2 runner runner 4096 Dec 29 13:16 0
+drwxr-xr-x 2 runner runner 4096 Dec 29 13:16 1
+
+app/build/outputs/apk/release/baselineProfiles/0:
+total 24
+-rw-r--r-- 1 runner runner 7008 Dec 29 13:16 app-arm64-v8a-release.dm
+-rw-r--r-- 1 runner runner 7008 Dec 29 13:16 app-armeabi-v7a-release.dm
+-rw-r--r-- 1 runner runner 7008 Dec 29 13:16 app-universal-release.dm
+
+app/build/outputs/apk/release/baselineProfiles/1:
+total 24
+-rw-r--r-- 1 runner runner 6958 Dec 29 13:16 app-arm64-v8a-release.dm
+-rw-r--r-- 1 runner runner 6958 Dec 29 13:16 app-armeabi-v7a-release.dm
+-rw-r--r-- 1 runner runner 6958 Dec 29 13:16 app-universal-release.dm
+Archive:  srv/9001/KueTV.dm
+ Length   Method    Size  Cmpr    Date    Time   CRC-32   Name
+--------  ------  ------- ---- ---------- ----- --------  ----
+    6078  Defl:N     6083  -0% 2026-12-29 13:16 0723c35a  primary.prof
+     664  Defl:N      669  -1% 2026-12-29 13:16 a02c1aec  primary.profm
+      53  Stored       53   0% 2026-12-29 13:16 38fd8a4d  manifest.json
+--------          -------  ---                            -------
+    6795             6805  -0%                            3 files
