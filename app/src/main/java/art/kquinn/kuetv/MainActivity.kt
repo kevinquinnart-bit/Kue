@@ -1,4 +1,4 @@
-// v2026.12.28.3
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -47,11 +47,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -88,8 +85,6 @@ class MainActivity : ComponentActivity() {
         )
         searchFrom(intent)
         KuePanels.opened(intent)
-        // A TV left without its own home screen by an earlier try is put right first thing.
-        Thread { runCatching { TvHome.repairIfBroken(applicationContext) } }.start()
         Stalls.start()
         Thread { runCatching { Report.note("Storage", Storage.line(applicationContext)) } }.start()
         runCatching { Report.note("Memory", Memory.line(applicationContext)) }
@@ -164,6 +159,7 @@ class MainActivity : ComponentActivity() {
         // KueTV is on screen: the Home button watcher's black cover can come down, and Home comes here again.
         HomeGuard.shown()
         HomeGuard.left(this, false)
+        if (isTv(this)) TvHome.look(this, "KueTV opened")
         // Just updated: the Home button watcher may need starting again.
         if (isTv(this)) Thread { HomeGuard.wakeIfAsleep(applicationContext) }.start()
         // The TV answers the phone (Play on the TV, sleep) while KueTV is open, Home button watcher or not.
@@ -171,7 +167,7 @@ class MainActivity : ComponentActivity() {
         if (isTv(this)) TvRemote.start(applicationContext)
         Prepared.say(this)
         // Once on each TV: say that KueTV can open by itself when the TV comes on, and where.
-        if (isTv(this) && !Launcher.isHome(this)) {
+        if (isTv(this) && !HomeGuard.opensWithTv(this)) {
             val p = getSharedPreferences("tv-start", MODE_PRIVATE)
             if (!p.getBoolean("told", false)) {
                 p.edit().putBoolean("told", true).apply()
@@ -1392,6 +1388,8 @@ internal fun App() {
     val onMain = remember { BooleanArray(1) }
     onMain[0] = false
     val phoneHere = LocalPhone.current
+    // Whether the question about the TV's home screen is up, over the main screen too.
+    val homeAsked = remember { BooleanArray(1) }
     // The update card's Update, for OK on a TV remote; Not now puts the offer off until KueTV next starts.
     val updateTap = remember { arrayOfNulls<() -> Unit>(1) }
     val putOffUpdate: () -> Unit = {
@@ -1405,32 +1403,10 @@ internal fun App() {
             // With a reminder up, OK watches it and Back puts it away, before anything underneath sees those keys.
             .onPreviewKeyEvent { e ->
                 // With the aerial offered, OK watches it and Back puts the offer away.
-                if (Aerial.offering)
-                    return@onPreviewKeyEvent when (e.key) {
-                        Key.DirectionCenter,
-                        Key.Enter,
-                        Key.NumPadEnter -> {
-                            if (e.type == KeyEventType.KeyUp) watchAerial()
-                            true
-                        }
-                        Key.Back -> {
-                            if (e.type == KeyEventType.KeyUp) Aerial.offering = false
-                            true
-                        }
-                        else -> false
-                    }
-                if (Reminders.showing == null) return@onPreviewKeyEvent false
-                when (e.key) {
-                    Key.DirectionCenter,
-                    Key.Enter,
-                    Key.NumPadEnter -> {
-                        if (e.type == KeyEventType.KeyUp) watchReminded()
-                        true
-                    }
-                    Key.Back -> {
-                        if (e.type == KeyEventType.KeyUp) Reminders.showing = null
-                        true
-                    }
+                when {
+                    Aerial.offering -> answered(e, watchAerial) { Aerial.offering = false }
+                    Reminders.showing != null -> answered(e, watchReminded) { Reminders.showing = null }
+                    homeAsked[0] -> answered(e, { TvHome.yes(context) }) { TvHome.no(context) }
                     else -> false
                 }
             }
@@ -1763,6 +1739,8 @@ internal fun App() {
             if (phoneHere && onMain[0] && reminder == null && !Aerial.offering)
                 UpdateOfferCard(o, updateTap, putOffUpdate, Modifier.align(Alignment.TopCenter))
         }
+        homeAsked[0] = TvHome.asking && onMain[0] && !phoneHere && reminder == null && !Aerial.offering && !Exit.asking
+        if (homeAsked[0]) TvHomePopUp(Modifier.align(Alignment.TopCenter))
         if (Exit.asking) ExitCard(Modifier.align(Alignment.Center))
         // Something already playing, or a reminder up, isn't kept waiting behind the opening.
         if (playing != null || multi != null || reminder != null) LaunchedEffect(Unit) { Opening.end() }

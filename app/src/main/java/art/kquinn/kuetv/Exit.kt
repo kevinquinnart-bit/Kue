@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -46,7 +46,7 @@ internal object Exit {
     /** A door with an arrow going out of it. */
     const val ICON = "M13.5 4H5v16h8.5M10 12h11M17 8l4 4-4 4"
 
-    /** Asking first: KueTV is the TV's only home screen, so the TV's own has to be given back before there is one. */
+    /** Asking first: KueTV is the TV's only home screen, so the TV's own has to be switched on before there is one. */
     var asking by mutableStateOf(false)
 
     /** Whether KueTV is where the TV's Home button leads, so Back on KueTV's Home would lead nowhere. */
@@ -88,7 +88,7 @@ internal fun ExitRow(modifier: Modifier) {
     Box(modifier) { FocusRow(Exit.NAME, { Exit.press(context) }, look = Look.OTHER, drawn = Exit.ICON) }
 }
 
-/** Exit, where KueTV is the TV's home screen: giving the TV's own back, then going to it. */
+/** Exit, where KueTV is the TV's home screen: the TV's own switched on until the TV is next switched off. */
 @Composable
 internal fun ExitCard(modifier: Modifier) {
     val context = LocalContext.current
@@ -121,23 +121,24 @@ internal fun ExitCard(modifier: Modifier) {
             modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
         )
         FocusRow(
-            busy.ifEmpty { "Give back the TV's own home screen" },
+            busy.ifEmpty { "Go to the TV's own home screen" },
             {
                 if (busy.isEmpty()) {
-                    busy = "Giving back the TV's home screen…"
+                    busy = "Opening the TV's home screen…"
                     outcome = ""
                     scope.launch {
-                        val said =
+                        val wrong =
                             withContext(Dispatchers.IO) {
-                                TvHome.set(context, "127.0.0.1", false) { step -> scope.launch { busy = step } }
+                                TvHome.lend(context) { step -> scope.launch { busy = step } }
                             }
                         busy = ""
-                        if (TvHome.isOn(context)) outcome = said else Exit.go(context)
+                        if (wrong != null) outcome = wrong else Exit.go(context)
                     }
                 }
             },
             Modifier.focusRequester(first),
             look = Look.MAIN,
+            below = "KueTV opens again when the TV next comes on",
         )
         FocusRow("Stay in KueTV", { if (busy.isEmpty()) Exit.asking = false }, look = Look.OTHER)
         if (outcome.isNotEmpty()) Note(outcome)

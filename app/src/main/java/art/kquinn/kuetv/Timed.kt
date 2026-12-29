@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.app.AlarmManager
@@ -323,12 +323,16 @@ class TimedReceiver : BroadcastReceiver() {
                 "the TV started up (Android's start-up message); Home button watcher " +
                     (if (HomeGuard.running != null) "running" else "not running yet"),
             )
-            val done = goAsync()
-            Thread {
-                runCatching { TvHome.repairIfBroken(context) }
-                done.finish()
+            if (isTv(context)) {
+                HomeGuard.startedUp(context)
+                // Kept running until KueTV has its place as the TV's home screen, where that is to be put right.
+                val done = goAsync()
+                Thread {
+                    runCatching { TvHome.lookNow(context.applicationContext, "the TV started up", 40_000) }
+                    done.finish()
+                }
+                    .start()
             }
-                .start()
         }
         // The phone goes on lending the TV its connection after a restart or an update.
         if (intent.action != START && !isTv(context)) PhoneLink.resume(context)
