@@ -193,6 +193,7 @@
             android:name=".LinkVpn"
             android:exported="false"
             android:permission="android.permission.BIND_VPN_SERVICE" />
+        <receiver android:name=".CheckReceiver" android:exported="true" />
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <!-- Android's installer answering about an update KueTV handed it. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
