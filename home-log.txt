@@ -1,0 +1,682 @@
+12-29 13:14:20.352   170   170 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-29 13:14:20.354   170   170 I lowmemorykiller: Process polling is supported
+12-29 13:14:33.703   170   170 I lowmemorykiller: lmkd data connection established
+12-29 13:14:34.189   492   533 D ActivityManager: freezer override set to false
+12-29 13:14:39.791   492   534 I ActivityManager: Start proc 717:com.android.bluetooth/1002 for service {com.android.bluetooth/com.android.bluetooth.btservice.AdapterService}
+12-29 13:14:39.808   492   534 I ActivityManager: Start proc 730:com.android.systemui/u0a77 for service {com.android.systemui/com.android.systemui.ImageWallpaper}
+12-29 13:14:39.814   492   534 I ActivityManager: Start proc 731:com.google.android.permissioncontroller/u0a84 for service {com.google.android.permissioncontroller/com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl}
+12-29 13:14:40.148   492   534 I ActivityManager: Start proc 860:WebViewLoader-x86/1037 [android.webkit.WebViewLibraryLoader$RelroFileCreator] for null
+12-29 13:14:40.229   492   519 I ActivityManager: Process WebViewLoader-x86 (pid 860) has died: psvc PER 
+12-29 13:14:40.269   492   534 I ActivityManager: Start proc 904:com.android.networkstack.process/1073 for service {com.google.android.networkstack/com.android.server.NetworkStackService}
+12-29 13:14:40.396   492   492 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.android.tv.settings/.system.FallbackHome (has extras)} from uid 0
+12-29 13:14:40.445   492   534 I ActivityManager: Start proc 935:com.android.se/1068 for added application com.android.se
+12-29 13:14:40.459   492   534 I ActivityManager: Start proc 958:com.android.tv.settings/1000 for top-activity {com.android.tv.settings/com.android.tv.settings.system.FallbackHome}
+12-29 13:14:40.708   492   534 I ActivityManager: Start proc 1027:com.google.android.tv.remote.service/u0a49 for service {com.google.android.tv.remote.service/com.google.android.tv.remote.service.AtvRemoteProviderService}
+12-29 13:14:41.069   492   534 I ActivityManager: Start proc 1079:com.google.android.gms.persistent/u0a60 for service {com.google.android.gms/com.google.android.gms.chimera.PersistentDirectBootAwareApiService}
+12-29 13:14:41.080   492   534 I ActivityManager: Start proc 1083:com.google.android.inputmethod.latin/u0a73 for service {com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME}
+12-29 13:14:41.135   492   534 I ActivityManager: Start proc 1089:com.google.android.ext.services/u0a85 for on-hold
+12-29 13:14:41.162   492   534 I ActivityManager: Start proc 1117:com.google.android.marvin.talkback/u0a74 for broadcast {com.google.android.marvin.talkback/com.google.android.accessibility.talkback.BootReceiver}
+12-29 13:14:41.675   492   534 I ActivityManager: Start proc 1166:com.google.android.providers.media.module/u0a81 for service {com.google.android.providers.media.module/com.android.providers.media.fuse.ExternalStorageServiceImpl}
+12-29 13:14:41.686   492   534 I ActivityManager: Start proc 1171:com.google.android.katniss:interactor/u0a61 for service {com.google.android.katniss/com.google.android.katniss.search.serviceapi.KatnissVoiceInteractionService}
+12-29 13:14:41.723   492   878 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.android.tv.provision/.DefaultActivity (has extras)} from uid 0
+12-29 13:14:41.735   492   534 I ActivityManager: Start proc 1183:com.android.printspooler/u0a43 for service {com.android.printspooler/com.android.printspooler.model.PrintSpoolerService}
+12-29 13:14:41.754   492   534 I ActivityManager: Start proc 1209:com.android.emulator.multidisplay/1000 for added application com.android.emulator.multidisplay
+12-29 13:14:41.787   492   534 I ActivityManager: Start proc 1211:com.android.tv.provision/u0a56 for top-activity {com.android.tv.provision/com.android.tv.provision.DefaultActivity}
+12-29 13:14:41.832   492   534 I ActivityManager: Start proc 1236:android.process.acore/u0a30 for content provider {com.android.providers.contacts/com.android.providers.contacts.ContactsProvider2}
+12-29 13:14:41.850   492   534 I ActivityManager: Start proc 1255:com.google.android.apps.tv.launcherx:coreservices/u0a57 for service {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.coreservices.notificationlistener.TvNotificationListenerService}
+12-29 13:14:41.857   492   534 I ActivityManager: Start proc 1258:com.google.process.gservices/u0a60 for content provider {com.google.android.gsf/com.google.android.gsf.gservices.GservicesProvider}
+12-29 13:14:41.902   492   534 I ActivityManager: Start proc 1284:com.android.keychain/1000 for service {com.android.keychain/com.android.keychain.KeyChainService}
+12-29 13:14:41.940   492   534 I ActivityManager: Start proc 1287:com.google.android.gms/u0a60 for service {com.google.android.gms/com.google.android.gms.chimera.GmsBoundBrokerService}
+12-29 13:14:42.080   492   845 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity (has extras)} from uid 0
+12-29 13:14:42.124   492   534 I ActivityManager: Start proc 1343:com.google.android.apps.tv.launcherx/u0a57 for top-activity {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.home.HomeActivity}
+12-29 13:14:42.572   492   534 I ActivityManager: Start proc 1437:com.google.android.apps.education.cast2class/u0a67 for broadcast {com.google.android.apps.education.cast2class/com.google.android.apps.education.cast2class.devicepolicymanager.LockedBootCompletedReceiver_Receiver}
+12-29 13:14:42.994   492   534 I ActivityManager: Start proc 1478:android.process.media/u0a35 for content provider {com.android.providers.media/com.android.providers.media.LegacyMediaProvider}
+12-29 13:14:44.459   492   534 I ActivityManager: Start proc 1566:com.android.providers.tv/u0a38 for content provider {com.android.providers.tv/com.android.providers.tv.TvProvider}
+12-29 13:14:44.797   492   534 I ActivityManager: Start proc 1586:com.android.localtransport/1000 for service {com.android.localtransport/com.android.localtransport.LocalTransportService}
+12-29 13:14:46.279   492   534 I ActivityManager: Start proc 1645:com.google.process.gapps/u0a60 for content provider {com.google.android.gsf/com.google.android.gsf.settings.GoogleSettingsProvider}
+12-29 13:14:47.228   492   534 I ActivityManager: Start proc 1675:com.android.managedprovisioning/u0a76 for broadcast {com.android.managedprovisioning/com.android.managedprovisioning.ota.PreBootListener}
+12-29 13:14:48.578   492   534 I ActivityManager: Start proc 1728:com.android.externalstorage/u0a31 for broadcast {com.android.externalstorage/com.android.externalstorage.MountReceiver}
+12-29 13:14:52.015   492   534 I ActivityManager: Start proc 1790:com.android.vending/u0a62 for broadcast {com.android.vending/com.google.android.finsky.packagemanager.impl.PackageMonitorReceiverImpl$RegisteredReceiver}
+12-29 13:14:56.067   492   554 I ActivityManager: Killing 1255:com.google.android.apps.tv.launcherx:coreservices/u0a57 (adj 100): change com.google.android.apps.tv.launcherx
+12-29 13:14:56.076   492   554 I ActivityManager: Killing 1343:com.google.android.apps.tv.launcherx/u0a57 (adj 0): change com.google.android.apps.tv.launcherx
+12-29 13:14:56.195   492   525 W ActivityManager: ProcessRecord{d2d3160 0:com.google.android.apps.tv.launcherx/u0a57} is attached to a previous process 1343
+12-29 13:14:56.230   492   534 I ActivityManager: Start proc 1956:com.google.android.apps.tv.launcherx/u0a57 for top-activity {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.home.HomeActivity}
+12-29 13:14:56.732   492   534 I ActivityManager: Start proc 2015:com.google.android.apps.tv.launcherx:coreservices/u0a57 for service {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.coreservices.presencemanager.profilechange.ProfileChangeService}
+12-29 13:14:56.848   492  1415 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:14:57.171   492   534 I ActivityManager: Start proc 2044:com.google.android.gms.unstable/u0a60 for service {com.google.android.gms/com.google.android.gms.droidguard.DroidGuardService}
+12-29 13:14:57.331   492   534 I ActivityManager: Start proc 2064:com.google.android.katniss:search/u0a61 for service {com.google.android.katniss/com.google.android.apps.tvsearch.setting.SearchSettingsService}
+12-29 13:14:58.678   492  2003 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN flg=0x14000000 pkg=com.google.android.apps.tv.launcherx cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity (has extras)} from uid 10057
+12-29 13:14:59.895   492  1408 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:15:02.137   492   534 I ActivityManager: Start proc 2301:com.google.android.tv/u0a53 for broadcast {com.google.android.tv/com.android.tv.receiver.PackageIntentsReceiver}
+12-29 13:15:04.529   492   534 I ActivityManager: Start proc 2374:com.android.vending:background/u0a62 for service {com.android.vending/com.google.android.finsky.ipcservers.background.BackgroundGrpcServerAndroidService}
+12-29 13:15:17.558   492   534 I ActivityManager: Start proc 2517:com.android.tv.common/u0a53 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
+12-29 13:15:17.871   492   554 I ActivityManager: Killing 2301:com.google.android.tv/u0a53 (adj 0): change com.google.android.tv
+12-29 13:15:17.872   492   554 I ActivityManager: Killing 2517:com.android.tv.common/u0a53 (adj 0): change com.google.android.tv
+12-29 13:15:18.162   492   534 I ActivityManager: Start proc 2534:com.google.android.youtube.tv/u0a72 for broadcast {com.google.android.youtube.tv/com.google.android.libraries.youtube.tv.recommendations.RecommendationsScheduler$Receiver}
+12-29 13:15:18.998   492   534 I ActivityManager: Start proc 2601:com.android.providers.calendar/u0a36 for broadcast {com.android.providers.calendar/com.android.providers.calendar.CalendarUpgradeReceiver}
+12-29 13:15:22.168   492   534 I ActivityManager: Start proc 2650:com.google.android.backdrop/u0a58 for broadcast {com.google.android.backdrop/com.google.android.backdrop.Android11UpgradeReceiver}
+12-29 13:15:22.523   492   534 I ActivityManager: Start proc 2666:com.google.android.tv/u0a53 for broadcast {com.google.android.tv/com.android.tv.receiver.PackageIntentsReceiver}
+12-29 13:15:22.555   492   534 I ActivityManager: Start proc 2673:com.android.vending:instant_app_installer/u0a62 for service {com.android.vending/com.google.android.finsky.instantapps.PhenotypeUpdateService}
+12-29 13:15:22.791   492   534 I ActivityManager: Start proc 2693:com.google.android.youtube.tv.recommendations/u0a72 for service {com.google.android.youtube.tv/com.google.android.libraries.youtube.tv.recommendations.RecommendationService}
+12-29 13:15:27.294   492  1427 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LEANBACK_LAUNCHER] flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity} from uid 2000
+12-29 13:15:27.591   492   534 I ActivityManager: Start proc 2850:art.kquinn.kuetv/u0a87 for pre-top-activity {art.kquinn.kuetv/art.kquinn.kuetv.MainActivity}
+12-29 13:15:27.958   492   534 I ActivityManager: Start proc 2873:art.kquinn.kuetv:openvpn/u0a87 for service {art.kquinn.kuetv/de.blinkt.openvpn.core.OpenVPNStatusService}
+12-29 13:15:27.980  2850  2850 I KueReport: 29 Dec 13:15:27  TV remote: listening on 10.0.2.16:8769
+12-29 13:15:27.997  2850  2886 I KueReport: 29 Dec 13:15:27  App: its code is worked out as it runs (verify)
+12-29 13:15:28.170  2850  2850 I KueReport: 29 Dec 13:15:28  App: opened, version 0.1.9000; the TV has been on for 1 min
+12-29 13:15:28.195  2850  2900 I KueReport: 29 Dec 13:15:28  Storage: free on the TV 5.3 GB; KueTV: Lists, guides and settings 0 MB
+12-29 13:15:28.213  2850  2850 I KueReport: 29 Dec 13:15:28  Memory: free 2069 MB of 2973 MB; KueTV using 3 MB, plus 3 MB for video and sound, allowed 576 MB
+12-29 13:15:28.355  2850  2905 I KueReport: 29 Dec 13:15:28  Report page: open on port 8767
+12-29 13:15:28.422  2850  2903 I KueReport: 29 Dec 13:15:28  Aerial: channel list: none for this TV (file of 2026-11-26)
+12-29 13:15:28.910  2850  2850 I KueReport: 29 Dec 13:15:28  Phone page: open at [address]
+12-29 13:15:29.695  2850  2899 I KueReport: 29 Dec 13:15:29  Slow: the screen was stuck for 1521 ms; at the time: PartsKt.FocusRow-zKZcqo4:151 < PartsKt.Field:669 < AccountPagesKt.SetupScreen$lambda$22:104 < AccountPagesKt.$r8$lambda$jFbTPPNtVuqiyV5JMSRpBbeDzZI:1 < VpnPageKt$$ExternalSyntheticLambda27.invoke:89 < AccountPagesKt.SetupScreen:826
+12-29 13:15:29.980  2850  2980 I KueReport: 29 Dec 13:15:29  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:15:30.040  2850  2850 I KueReport: 29 Dec 13:15:30  Free channels: 0 channels in all, from 0 lists and the add-ons
+12-29 13:15:30.305  2850  2850 I KueReport: 29 Dec 13:15:30  VPN: notconnected · step NOPROCESS
+12-29 13:15:30.320  2850  2850 I KueReport: 29 Dec 13:15:30  Sync: on: answering the other device
+12-29 13:15:30.321  2850  2850 I KueReport: 29 Dec 13:15:30  Aerial: no inputs listed
+12-29 13:15:30.706  2850  2903 I KueReport: 29 Dec 13:15:30  Aerial: channel list: none for this TV (file of 2026-11-26)
+12-29 13:15:32.540   492   534 I ActivityManager: Start proc 3087:com.android.vending:quick_launch/u0a62 for service {com.android.vending/com.google.android.finsky.ipcservers.quicklaunch.QuickLaunchGrpcServerAndroidService}
+12-29 13:15:34.882   492   534 I ActivityManager: Start proc 3126:com.android.tv.common/u0a53 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
+12-29 13:15:35.121  2850  2962 I KueReport: 29 Dec 13:15:35  Opening: played, 60 pictures a second, waited for 0, the screen late 32 times, 22 ms to unpack one
+12-29 13:15:35.415   492   534 I ActivityManager: Start proc 3158:com.google.android.play.games/u0a69 for broadcast {com.google.android.play.games/com.google.android.gms.games.pano.recommendation.GamesPanoBroadcastReceiver}
+12-29 13:15:35.566   492   554 I ActivityManager: Killing 2666:com.google.android.tv/u0a53 (adj 250): change com.google.android.tv
+12-29 13:15:35.568   492   554 I ActivityManager: Killing 3126:com.android.tv.common/u0a53 (adj 250): change com.google.android.tv
+12-29 13:15:35.881   492   534 I ActivityManager: Start proc 3205:com.android.dynsystem/1000 for broadcast {com.android.dynsystem/com.android.dynsystem.BootCompletedReceiver}
+12-29 13:15:36.015   492   534 I ActivityManager: Start proc 3227:com.android.dynsystem:dynsystem/1000 for service {com.android.dynsystem/com.android.dynsystem.DynamicSystemInstallationService}
+12-29 13:15:36.148   492   534 I ActivityManager: Start proc 3251:com.android.shell/2000 for broadcast {com.android.shell/com.android.shell.HeapDumpReceiver}
+12-29 13:15:36.288   492  2977 I ActivityManager: Killing 1284:com.android.keychain/1000 (adj 975): empty #17
+12-29 13:15:36.305   492   534 I ActivityManager: Start proc 3267:com.android.statementservice/u0a37 for broadcast {com.android.statementservice/com.android.statementservice.domain.BootCompletedReceiver}
+12-29 13:15:36.423   492   534 I ActivityManager: Start proc 3289:com.google.android.apps.mediashell/u0a52 for broadcast {com.google.android.apps.mediashell/com.google.android.apps.mediashell.AutoStartListener}
+12-29 13:15:37.688   492   534 I ActivityManager: Start proc 3394:com.google.android.apps.tv.dreamx/u0a55 for broadcast {com.google.android.apps.tv.dreamx/com.google.android.apps.tv.dreamx.service.BackdropBootReceiver}
+12-29 13:15:38.261   492  2348 I ActivityManager: Killing 1183:com.android.printspooler/u0a43 (adj 985): empty #17
+12-29 13:15:38.539   492  1269 I ActivityManager: Killing 1728:com.android.externalstorage/u0a31 (adj 985): empty #17
+12-29 13:15:38.539   492  1269 I ActivityManager: Killing 1211:com.android.tv.provision/u0a56 (adj 985): empty #18
+12-29 13:15:38.539   492  1269 I ActivityManager: Killing 1586:com.android.localtransport/1000 (adj 995): empty #19
+12-29 13:15:38.581   492   534 I ActivityManager: Start proc 3437:com.google.android.configupdater/u0a59 for broadcast {com.google.android.configupdater/com.google.android.configupdater.MainReceiver}
+12-29 13:15:38.751   492  1269 I ActivityManager: Killing 2534:com.google.android.youtube.tv/u0a72 (adj 985): empty #17
+12-29 13:15:38.846   492   534 I ActivityManager: Start proc 3483:com.google.android.packageinstaller/u0a40 for broadcast {com.google.android.packageinstaller/com.android.packageinstaller.TemporaryFileManager}
+12-29 13:15:38.875   492   987 I ActivityManager: Killing 2650:com.google.android.backdrop/u0a58 (adj 995): empty #17
+12-29 13:15:38.955   492   534 I ActivityManager: Start proc 3497:com.google.android.tv/u0a53 for broadcast {com.google.android.tv/com.google.android.tv.livechannels.tunerinputcontroller.TunerInputControllerImpl$IntentReceiver}
+12-29 13:15:41.340   492   534 I ActivityManager: Start proc 3545:com.android.tv.common/u0a53 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
+12-29 13:15:41.450   492  2348 I ActivityManager: Killing 2693:com.google.android.youtube.tv.recommendations/u0a72 (adj 995): empty #17
+12-29 13:15:41.461   492   534 I ActivityManager: Start proc 3564:com.google.android.tv.axel/u0a54 for broadcast {com.google.android.tv.axel/com.google.android.tv.axel.remote.EntryBroadcastReceiver}
+12-29 13:15:41.509   492  2004 I ActivityManager: Killing 1117:com.google.android.marvin.talkback/u0a74 (adj 985): empty #17
+12-29 13:15:41.591   492  2004 I ActivityManager: Killing 1236:android.process.acore/u0a30 (adj 995): empty #17
+12-29 13:15:41.829   492   534 I ActivityManager: Start proc 3599:com.google.android.youtube.tv/u0a72 for broadcast {com.google.android.youtube.tv/com.google.android.libraries.youtube.tv.recommendations.RecommendationsScheduler$Receiver}
+12-29 13:15:42.210   492   987 I ActivityManager: Killing 3158:com.google.android.play.games/u0a69 (adj 925): empty #17
+12-29 13:15:45.011  2850  3737 I KueCheck: pref: true
+12-29 13:15:45.427   492   534 I ActivityManager: Start proc 3762:android.process.acore/u0a30 for content provider {com.android.providers.contacts/com.android.providers.contacts.ContactsProvider2}
+12-29 13:15:46.031   492   986 I ActivityManager: Killing 3205:com.android.dynsystem/1000 (adj 985): empty #17
+12-29 13:15:47.641  2850  3831 I KueCheck: pref: true
+12-29 13:15:48.427   170   170 I lowmemorykiller: lmkd data connection established
+12-29 13:15:48.467   170   170 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-29 13:15:48.467   170   170 I lowmemorykiller: Properties reinitilized
+12-29 13:15:48.467  3897  3897 I lowmemorykiller: lmkd updated properties successfully
+12-29 13:15:48.467   170   170 I lowmemorykiller: lmkd data connection dropped
+12-29 13:15:48.467   170   170 I lowmemorykiller: closing lmkd data connection
+12-29 13:15:48.898  2850  3914 I KueCheck: pref: true
+12-29 13:15:49.105  2850  3933 I KueCheck: pref: true
+12-29 13:15:49.194   492   520 I ActivityManager: Process com.google.android.gms (pid 1287) has died: fg  BFGS
+12-29 13:15:49.214   492  1415 I ActivityManager: Killing 1675:com.android.managedprovisioning/u0a76 (adj 985): empty #17
+12-29 13:15:49.228   492   534 I ActivityManager: Start proc 3942:com.google.android.gms/u0a60 for service {com.google.android.gms/com.google.android.gms.chimera.GmsIntentOperationService}
+12-29 13:15:50.099   492   534 I ActivityManager: Start proc 4007:com.google.android.play.games/u0a69 for service {com.google.android.play.games/com.google.android.gms.games.pano.recommendation.GamesRecommendationsService}
+12-29 13:15:50.839   492  3940 I ActivityManager: Killing 3227:com.android.dynsystem:dynsystem/1000 (adj 985): empty #17
+12-29 13:15:51.179  2850  4082 I KueCheck: key: KueTV has it
+12-29 13:15:51.254   492   520 I ActivityManager: Killing 2873:art.kquinn.kuetv:openvpn/u0a87 (adj 100): stop art.kquinn.kuetv due to from pid 4089
+12-29 13:15:51.259   492   520 I ActivityManager: Killing 2850:art.kquinn.kuetv/u0a87 (adj 0): stop art.kquinn.kuetv due to from pid 4089
+12-29 13:15:52.361   492   575 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LEANBACK_LAUNCHER] flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity} from uid 2000
+12-29 13:15:52.470   492   534 I ActivityManager: Start proc 4110:art.kquinn.kuetv/u0a87 for pre-top-activity {art.kquinn.kuetv/art.kquinn.kuetv.MainActivity}
+12-29 13:15:53.182   492   534 I ActivityManager: Start proc 4129:art.kquinn.kuetv:openvpn/u0a87 for service {art.kquinn.kuetv/de.blinkt.openvpn.core.OpenVPNStatusService}
+12-29 13:15:53.243  4110  4110 I KueReport: 29 Dec 13:15:53  App: KueTV's openvpn part last closed at 29 Dec 13:15:51 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 4089 · using 12 MB)
+12-29 13:15:53.243  4110  4110 I KueReport: 29 Dec 13:15:53  App: KueTV last closed at 29 Dec 13:15:51 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 4089 · using 99 MB)
+12-29 13:15:53.248  4110  4110 I KueReport: 29 Dec 13:15:53  TV remote: listening on 10.0.2.16:8769
+12-29 13:15:53.259  4110  4144 I KueReport: 29 Dec 13:15:53  App: its code is worked out as it runs (verify)
+12-29 13:15:53.281  4110  4110 I KueReport: 29 Dec 13:15:53  App: opened, version 0.1.9000; the TV has been on for 1 min
+12-29 13:15:53.448  4110  4110 I KueReport: 29 Dec 13:15:53  Memory: free 1967 MB of 2973 MB; KueTV using 4 MB, plus 3 MB for video and sound, allowed 576 MB
+12-29 13:15:53.471  4110  4156 I KueReport: 29 Dec 13:15:53  Storage: free on the TV 5.3 GB; KueTV: Other short-term files 0 MB, Lists, guides and settings 0 MB
+12-29 13:15:53.565  4110  4161 I KueReport: 29 Dec 13:15:53  Report page: open on port 8767
+12-29 13:15:54.146  4110  4160 I KueReport: 29 Dec 13:15:54  Aerial: channel list: none for this TV (file of 2026-11-26)
+12-29 13:15:54.304  4110  4155 I KueReport: 29 Dec 13:15:54  Slow: the screen was stuck for 859 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+12-29 13:15:54.427  4110  4110 I KueReport: 29 Dec 13:15:54  Sync: on: answering the other device
+12-29 13:15:54.499  4110  4217 I KueReport: 29 Dec 13:15:54  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:15:54.507  4110  4110 I KueReport: 29 Dec 13:15:54  VPN: notconnected · step NOPROCESS
+12-29 13:15:54.516  4110  4110 I KueReport: 29 Dec 13:15:54  Provider: reading the kept lists took 0.1 seconds: no file
+12-29 13:15:54.517  4110  4110 I KueReport: 29 Dec 13:15:54  Aerial: no inputs listed
+12-29 13:15:58.122  4110  4110 I KueReport: 29 Dec 13:15:58  Free channels: 792 channels in all, from 1 lists and the add-ons
+12-29 13:15:58.570   492   533 I ActivityManager: Killing 2673:com.android.vending:instant_app_installer/u0a62 (adj 915): stop com.android.vending due to installPackageLI
+12-29 13:15:58.571   492   533 I ActivityManager: Killing 1790:com.android.vending/u0a62 (adj 905): stop com.android.vending due to installPackageLI
+12-29 13:15:58.574   492   533 I ActivityManager: Killing 2374:com.android.vending:background/u0a62 (adj 945): stop com.android.vending due to installPackageLI
+12-29 13:15:58.580   492   533 I ActivityManager: Killing 3087:com.android.vending:quick_launch/u0a62 (adj 955): stop com.android.vending due to installPackageLI
+12-29 13:15:59.196  4110  4198 I KueReport: 29 Dec 13:15:59  Opening: played, 60 pictures a second, waited for 3, the screen late 32 times, 26 ms to unpack one
+12-29 13:16:00.211   170   170 I lowmemorykiller: lmkd data connection established
+12-29 13:16:00.255   170   170 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-29 13:16:00.255   170   170 I lowmemorykiller: Properties reinitilized
+12-29 13:16:00.255  4270  4270 I lowmemorykiller: lmkd updated properties successfully
+12-29 13:16:00.255   170   170 I lowmemorykiller: lmkd data connection dropped
+12-29 13:16:00.255   170   170 I lowmemorykiller: closing lmkd data connection
+12-29 13:16:11.789   492   534 I ActivityManager: Start proc 4348:com.android.keychain/1000 for service {com.android.keychain/com.android.keychain.KeyChainService}
+12-29 13:16:12.070   492   534 I ActivityManager: Start proc 4362:com.android.vending/u0a62 for broadcast {com.android.vending/com.google.android.finsky.packagemonitor.impl.PackageMonitorReceiverImpl$RegisteredReceiver}
+12-29 13:16:14.187   492   534 I ActivityManager: Start proc 4460:com.android.vending:background/u0a62 for broadcast {com.android.vending/com.google.android.finsky.packagemonitor.backgroundimpl.BackgroundPackageMonitorReceiverImpl$RegisteredReceiver}
+12-29 13:16:16.157   492   534 I ActivityManager: Start proc 4529:com.android.vending:instant_app_installer/u0a62 for broadcast {com.android.vending/com.google.android.finsky.instantapps.PackageReplacedReceiver}
+12-29 13:16:17.802  4110  4613 I KueCheck: says: Asking the TV…
+12-29 13:16:17.802  4110  4613 I KueCheck: says: On the TV: tick "Always allow", then OK.
+12-29 13:16:18.441  4110  4621 I KueReport: 29 Dec 13:16:18  TV start: pm grant: done
+12-29 13:16:18.558  4110  4621 I KueReport: 29 Dec 13:16:18  TV start: appops set: done
+12-29 13:16:18.701  4110  4621 I KueReport: 29 Dec 13:16:18  TV start: settings put: done
+12-29 13:16:18.901  4110  4621 I KueReport: 29 Dec 13:16:18  TV start: settings put: done
+12-29 13:16:19.062  4110  4621 I KueReport: 29 Dec 13:16:19  TV start: appops set: done
+12-29 13:16:19.130  4110  4613 I KueReport: 29 Dec 13:16:19  TV start: on, on the TV at 127.0.0.1
+12-29 13:16:19.131  4110  4613 I KueCheck: watcher: Done. KueTV now opens when the TV comes on and on the Home button.
+12-29 13:16:19.134  4110  4110 I KueReport: 29 Dec 13:16:19  Home: Home button watcher on; the TV's own home screen: com.android.managedprovisioning / PostEncryptionActivity, com.android.tv.provision / DefaultActivity, com.google.android.apps.tv.launcherx / HomeActivity or VanillaModeHomeActivity or KidsDarkHomeActivity or KidsLightHomeActivity, android / SystemUserHomeActivity, com.android.tv.settings / FallbackHome
+12-29 13:16:19.135  4110  4110 I KueReport: 29 Dec 13:16:19  Home: the TV started up; KueTV in front
+12-29 13:16:23.102   492   534 I ActivityManager: Start proc 4715:com.android.vending:quick_launch/u0a62 for service {com.android.vending/com.google.android.finsky.ipcservers.quicklaunch.QuickLaunchGrpcServerAndroidService}
+12-29 13:16:27.156  4110  4788 I KueCheck: state: home screen false, watcher set true, running true, others off false, left false, in front true, entry 0
+12-29 13:16:28.593  4110  4798 I KueCheck: state: home screen false, watcher set true, running true, others off false, left false, in front true, entry 0
+12-29 13:16:29.525  4110  4110 I KueReport: 29 Dec 13:16:29  Provider: loaded: 8427 channels, 21971 films, 6745 series
+12-29 13:16:30.045   492   845 I ActivityManager: Killing 3251:com.android.shell/2000 (adj 975): empty #17
+12-29 13:16:30.078   492   845 I ActivityManager: Killing 3483:com.google.android.packageinstaller/u0a40 (adj 985): empty #17
+12-29 13:16:30.078   492   845 I ActivityManager: Killing 3267:com.android.statementservice/u0a37 (adj 985): empty #18
+12-29 13:16:30.460   492  2003 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LEANBACK_LAUNCHER] flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity} from uid 2000
+12-29 13:16:30.626  4110  4215 I KueReport: 29 Dec 13:16:30  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:16:32.592   492   845 I ActivityManager: Killing 2601:com.android.providers.calendar/u0a36 (adj 975): empty #17
+12-29 13:16:32.880  4110  4110 I KueReport: 29 Dec 13:16:32  Provider: sorting the channels took 3.3 seconds: 3569 rows
+12-29 13:16:34.181  4110  4155 I KueReport: 29 Dec 13:16:34  Slow: the screen was stuck for 660 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309
+12-29 13:16:37.661   492   533 I ActivityManager: Killing 4529:com.android.vending:instant_app_installer/u0a62 (adj 925): stop com.android.vending due to installPackageLI
+12-29 13:16:37.661   492   533 I ActivityManager: Killing 4362:com.android.vending/u0a62 (adj 905): stop com.android.vending due to installPackageLI
+12-29 13:16:37.663   492   533 I ActivityManager: Killing 4460:com.android.vending:background/u0a62 (adj 0): stop com.android.vending due to installPackageLI
+12-29 13:16:37.665   492   533 I ActivityManager: Killing 4715:com.android.vending:quick_launch/u0a62 (adj 915): stop com.android.vending due to installPackageLI
+12-29 13:16:38.684   492  3940 I ActivityTaskManager: START u0 {act=android.settings.SETTINGS flg=0x10000000 cmp=com.android.tv.settings/.MainSettings} from uid 2000
+12-29 13:16:38.731   492  2348 I ActivityTaskManager: START u0 {act=com.google.android.apps.tv.ACTIVE_ACCOUNT_REAUTH pkg=com.google.android.apps.tv.launcherx cmp=com.google.android.apps.tv.launcherx/.profile.core.AccountVerificationActivity} from uid 1000
+12-29 13:16:38.852  4110  4110 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: false)
+12-29 13:16:38.852  4110  4110 I KueReport: 29 Dec 13:16:38  Home: the TV's home app showed another screen: FrameLayout; left alone
+12-29 13:16:38.853  4110  4110 I KueHome : front: com.android.tv.settings / com.android.tv.settings.MainSettings (KueTV in front: false)
+12-29 13:16:38.853  4110  4110 I KueReport: 29 Dec 13:16:38  Home: the TV's home app showed another screen: MainSettings; left alone
+12-29 13:16:39.434   492   534 I ActivityManager: Start proc 4971:com.android.settings.intelligence/u0a51 for service {com.android.settings.intelligence/com.android.settings.intelligence.suggestions.SuggestionService}
+12-29 13:16:40.873  4110  4155 I KueReport: 29 Dec 13:16:40  Slow: the screen was stuck for 966 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.setWindowStopped:1876 < WindowManagerGlobal.setStoppedState:661 < Activity.performStop:8275 < ActivityThread.callActivityOnStop:5148
+12-29 13:16:41.476  4110  4110 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: false)
+12-29 13:16:45.755   492   534 I ActivityManager: Start proc 5019:com.android.vending/u0a62 for broadcast {com.android.vending/com.google.android.finsky.packagemonitor.impl.PackageMonitorReceiverImpl$RegisteredReceiver}
+12-29 13:16:46.401   492   534 I ActivityManager: Start proc 5130:com.android.vending:background/u0a62 for broadcast {com.android.vending/com.google.android.finsky.packagemonitor.backgroundimpl.BackgroundPackageMonitorReceiverImpl$RegisteredReceiver}
+12-29 13:16:46.403   492  1952 I ActivityTaskManager: START u0 {act=android.settings.SETTINGS flg=0x10000000 cmp=com.android.tv.settings/.MainSettings} from uid 2000
+12-29 13:16:50.481   492   523 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity (has extras)} from uid 0
+12-29 13:16:50.890   492  1415 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:16:50.908  4110  4110 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.home.HomeActivity (KueTV in front: false)
+12-29 13:16:50.909  4110  4110 I KueReport: 29 Dec 13:16:50  Home: the TV's home screen came up; KueTV brought back
+12-29 13:16:50.909  4110  4110 I KueHome : opening KueTV
+12-29 13:16:50.912   492  4262 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity (has extras)} from uid 10087
+12-29 13:16:50.912   492  4262 W ActivityTaskManager: Background activity start for art.kquinn.kuetv allowed because SYSTEM_ALERT_WINDOW permission is granted.
+12-29 13:16:51.009  4110  4110 I KueHome : front: art.kquinn.kuetv / android.view.View (KueTV in front: false)
+12-29 13:16:51.614  4110  4110 I KueReport: 29 Dec 13:16:51  Sync: on: answering the other device
+12-29 13:16:51.704  4110  4110 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:16:52.274  4110  4110 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:16:58.960  4110  4220 I KueReport: 29 Dec 13:16:58  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:16:59.471  4110  4217 I KueReport: 29 Dec 13:16:59  Free guides: read: 71 of the lists' channels have a free guide
+12-29 13:17:00.038   492  1408 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000000 cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity} from uid 2000
+12-29 13:17:00.081  4110  4110 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.home.HomeActivity (KueTV in front: false)
+12-29 13:17:00.082  4110  4110 I KueReport: 29 Dec 13:17:00  Home: the TV's home screen came up; KueTV brought back
+12-29 13:17:00.083  4110  4110 I KueHome : opening KueTV
+12-29 13:17:00.087   492   987 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity (has extras)} from uid 10087
+12-29 13:17:00.128  4110  4110 I KueHome : front: art.kquinn.kuetv / android.view.View (KueTV in front: false)
+12-29 13:17:00.207   492  1408 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:17:00.760  4110  4110 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.profile.chooser.ProfileChooserActivity (KueTV in front: false)
+12-29 13:17:01.082  4110  4110 I KueReport: 29 Dec 13:17:01  Home: the TV's home screen came up; KueTV brought back
+12-29 13:17:01.082  4110  4110 I KueHome : opening KueTV
+12-29 13:17:01.083   492   936 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity (has extras)} from uid 10087
+12-29 13:17:01.876  4110  4217 I KueReport: 29 Dec 13:17:01  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:17:02.097  4110  4110 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:17:04.540  4110  4208 I KueReport: 29 Dec 13:17:04  Health check: NOT WORKING: App updates · The download couldn't be reached.
+12-29 13:17:04.540  4110  4208 I KueReport: 29 Dec 13:17:04  Health check: 1 of 8 not working: App updates
+12-29 13:17:08.005   492  1408 I ActivityTaskManager: START u0 {act=android.settings.SETTINGS flg=0x10000000 cmp=com.android.tv.settings/.MainSettings} from uid 2000
+12-29 13:17:08.091  4110  4110 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: false)
+12-29 13:17:08.187  4110  4110 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: false)
+12-29 13:17:08.189  4110  4110 I KueHome : front: com.android.tv.settings / com.android.tv.settings.MainSettings (KueTV in front: false)
+12-29 13:17:08.428  4110  4110 I KueHome : front: com.android.tv.settings / com.android.tv.settings.MainSettings (KueTV in front: false)
+12-29 13:17:13.106  4110  4110 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: false)
+12-29 13:17:21.286  4110  4110 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: false)
+12-29 13:17:21.287  4110  4110 I KueHome : front: com.android.tv.settings / com.android.tv.settings.MainSettings (KueTV in front: false)
+12-29 13:17:21.440  4110  4110 I KueHome : front: com.android.tv.settings / com.android.tv.settings.MainSettings (KueTV in front: false)
+12-29 13:17:21.480  4110  4110 I KueReport: 29 Dec 13:17:21  Home: the TV came on; watcher running; may open over apps: true
+12-29 13:17:21.481  4110  4110 I KueReport: 29 Dec 13:17:21  Home: the TV came on; KueTV opening
+12-29 13:17:21.481   492  1783 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity (has extras)} from uid 10087
+12-29 13:17:21.482   492  1783 W ActivityTaskManager: Background activity start for art.kquinn.kuetv allowed because SYSTEM_ALERT_WINDOW permission is granted.
+12-29 13:17:21.494  4110  4110 I KueReport: 29 Dec 13:17:21  Home: opening KueTV: asked
+12-29 13:17:21.572  4110  4110 I KueHome : front: art.kquinn.kuetv / android.view.View (KueTV in front: false)
+12-29 13:17:21.820  4110  4110 I KueReport: 29 Dec 13:17:21  Sync: on: answering the other device
+12-29 13:17:21.838  4110  4110 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:17:22.253  4110  4110 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:17:22.362  4110  4110 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: true)
+12-29 13:17:22.480  4110  4110 I KueReport: 29 Dec 13:17:22  Home: KueTV in front 1.0 s after the TV came on
+12-29 13:17:28.000  4110  4110 I KueReport: 29 Dec 13:17:28  Home: Home button watcher stopped by the TV
+12-29 13:17:28.001  4110  4110 I KueReport: 29 Dec 13:17:28  Home: Home button watcher closed
+12-29 13:17:28.900  4110  4221 I KueReport: 29 Dec 13:17:28  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:17:36.209  4110  4110 I KueReport: 29 Dec 13:17:36  Sync: on: answering the other device
+12-29 13:17:36.215  4110  4110 I KueReport: 29 Dec 13:17:36  Home: the TV came on; watcher not running yet; may open over apps: true
+12-29 13:17:36.215  4110  4110 I KueReport: 29 Dec 13:17:36  Home: the TV came on; KueTV isn't set to open with the TV
+12-29 13:17:36.227  4110  4221 I KueReport: 29 Dec 13:17:36  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:17:39.075  4110  4110 I KueReport: 29 Dec 13:17:39  Home: Home button watcher on; the TV's own home screen: com.android.managedprovisioning / PostEncryptionActivity, com.android.tv.provision / DefaultActivity, com.google.android.apps.tv.launcherx / HomeActivity or VanillaModeHomeActivity or KidsDarkHomeActivity or KidsLightHomeActivity, android / SystemUserHomeActivity, com.android.tv.settings / FallbackHome
+12-29 13:17:39.081  4110  4110 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:17:44.735  4110  5785 I KueCheck: state: home screen false, watcher set true, running true, others off false, left false, in front true, entry 0
+######## restart
+12-29 13:17:56.423   169   169 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-29 13:17:56.426   169   169 I lowmemorykiller: Process polling is supported
+12-29 13:18:04.780   169   169 I lowmemorykiller: lmkd data connection established
+12-29 13:18:05.076   498   528 D ActivityManager: freezer override set to false
+12-29 13:18:06.168   498   529 I ActivityManager: Start proc 663:com.android.bluetooth/1002 for service {com.android.bluetooth/com.android.bluetooth.btservice.AdapterService}
+12-29 13:18:06.216   498   529 I ActivityManager: Start proc 678:com.android.systemui/u0a77 for service {com.android.systemui/com.android.systemui.ImageWallpaper}
+12-29 13:18:06.316   498   529 I ActivityManager: Start proc 722:WebViewLoader-x86/1037 [android.webkit.WebViewLibraryLoader$RelroFileCreator] for null
+12-29 13:18:06.582   498   529 I ActivityManager: Start proc 790:com.android.networkstack.process/1073 for service {com.google.android.networkstack/com.android.server.NetworkStackService}
+12-29 13:18:06.596   498   513 I ActivityManager: Process WebViewLoader-x86 (pid 722) has died: psvc PER 
+12-29 13:18:06.713   498   498 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.android.tv.settings/.system.FallbackHome (has extras)} from uid 0
+12-29 13:18:06.786   498   529 I ActivityManager: Start proc 807:com.android.se/1068 for added application com.android.se
+12-29 13:18:06.814   498   529 I ActivityManager: Start proc 826:com.android.tv.settings/1000 for top-activity {com.android.tv.settings/com.android.tv.settings.system.FallbackHome}
+12-29 13:18:06.858   498   529 I ActivityManager: Start proc 848:com.google.android.ext.services/u0a85 for service {com.google.android.ext.services/android.ext.services.autofill.InlineSuggestionRenderServiceImpl}
+12-29 13:18:06.977   498   529 I ActivityManager: Start proc 869:com.google.android.tv.remote.service/u0a49 for service {com.google.android.tv.remote.service/com.google.android.tv.remote.service.AtvRemoteProviderService}
+12-29 13:18:10.887   498   529 I ActivityManager: Start proc 981:com.google.android.gms.persistent/u0a60 for service {com.google.android.gms/com.google.android.gms.chimera.PersistentDirectBootAwareApiService}
+12-29 13:18:11.305   498   516 E AdbDebuggingManager: Expected keyStore, but got tag=adbKey
+12-29 13:18:11.305   498   516 E AdbDebuggingManager: Expected keyStore, but got tag=adbKey
+12-29 13:18:11.344   498   529 I ActivityManager: Start proc 1063:com.google.android.inputmethod.latin/u0a73 for service {com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME}
+12-29 13:18:11.389   498   529 I ActivityManager: Start proc 1074:com.google.android.marvin.talkback/u0a74 for broadcast {com.google.android.marvin.talkback/com.google.android.accessibility.talkback.BootReceiver}
+12-29 13:18:11.761   498   529 I ActivityManager: Start proc 1110:com.google.android.katniss:interactor/u0a61 for service {com.google.android.katniss/com.google.android.katniss.search.serviceapi.KatnissVoiceInteractionService}
+12-29 13:18:11.787   498   529 I ActivityManager: Start proc 1113:com.android.emulator.multidisplay/1000 for added application com.android.emulator.multidisplay
+12-29 13:18:11.834   498   513 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity (has extras)} from uid 0
+12-29 13:18:11.847   169   169 I lowmemorykiller: lmkd data connection established
+12-29 13:18:11.898   169   169 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-29 13:18:11.899   169   169 I lowmemorykiller: Properties reinitilized
+12-29 13:18:11.899  1122  1122 I lowmemorykiller: lmkd updated properties successfully
+12-29 13:18:11.899   169   169 I lowmemorykiller: lmkd data connection dropped
+12-29 13:18:11.899   169   169 I lowmemorykiller: closing lmkd data connection
+12-29 13:18:11.942   498   529 I ActivityManager: Start proc 1123:com.google.android.providers.media.module/u0a81 for service {com.google.android.providers.media.module/com.android.providers.media.fuse.ExternalStorageServiceImpl}
+12-29 13:18:11.975   498   529 I ActivityManager: Start proc 1169:com.android.printspooler/u0a43 for service {com.android.printspooler/com.android.printspooler.model.PrintSpoolerService}
+12-29 13:18:12.004   498   529 I ActivityManager: Start proc 1178:com.android.keychain/1000 for service {com.android.keychain/com.android.keychain.KeyChainService}
+12-29 13:18:12.050   498   529 I ActivityManager: Start proc 1184:com.google.android.apps.tv.launcherx/u0a57 for top-activity {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.home.HomeActivity}
+12-29 13:18:12.129   498   529 I ActivityManager: Start proc 1208:art.kquinn.kuetv/u0a87 for service {art.kquinn.kuetv/art.kquinn.kuetv.HomeGuard}
+12-29 13:18:12.204   498   529 I ActivityManager: Start proc 1216:com.google.android.apps.tv.launcherx:coreservices/u0a57 for service {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.coreservices.notificationlistener.TvNotificationListenerService}
+12-29 13:18:12.305   498   529 I ActivityManager: Start proc 1243:com.google.process.gservices/u0a60 for content provider {com.google.android.gsf/com.google.android.gsf.gservices.GservicesProvider}
+12-29 13:18:12.588   498   529 I ActivityManager: Start proc 1294:com.google.android.gms/u0a60 for service {com.google.android.gms/com.google.android.gms.chimera.GmsBoundBrokerService}
+12-29 13:18:12.745   498   529 I ActivityManager: Start proc 1325:com.google.android.apps.education.cast2class/u0a67 for broadcast {com.google.android.apps.education.cast2class/com.google.android.apps.education.cast2class.devicepolicymanager.LockedBootCompletedReceiver_Receiver}
+12-29 13:18:12.772   498   529 I ActivityManager: Start proc 1330:com.google.process.gapps/u0a60 for content provider {com.google.android.gsf/com.google.android.gsf.settings.GoogleSettingsProvider}
+12-29 13:18:12.891   498   529 I ActivityManager: Start proc 1357:art.kquinn.kuetv:openvpn/u0a87 for service {art.kquinn.kuetv/de.blinkt.openvpn.core.OpenVPNStatusService}
+12-29 13:18:12.996   498   942 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.google.android.apps.tv.launcherx/.coreservices.bootmode.DispatchActivity (has extras)} from uid 10057
+12-29 13:18:13.370   498   529 I ActivityManager: Start proc 1439:com.android.providers.tv/u0a38 for content provider {com.android.providers.tv/com.android.providers.tv.TvProvider}
+12-29 13:18:13.394  1208  1208 I KueReport: 29 Dec 13:18:13  TV remote: listening on ?:8769
+12-29 13:18:13.447  1208  1456 I KueReport: 29 Dec 13:18:13  App: its code is worked out as it runs (verify)
+12-29 13:18:13.461  1208  1208 I KueReport: 29 Dec 13:18:13  Home: Home button watcher on; the TV's own home screen: com.android.managedprovisioning / PostEncryptionActivity, com.android.tv.provision / DefaultActivity, com.google.android.apps.tv.launcherx / HomeActivity or VanillaModeHomeActivity or KidsDarkHomeActivity or KidsLightHomeActivity, android / SystemUserHomeActivity, com.android.tv.settings / FallbackHome
+12-29 13:18:13.473  1208  1208 I KueReport: 29 Dec 13:18:13  Home: the TV started up; KueTV opening
+12-29 13:18:13.474   498   952 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity (has extras)} from uid 10087
+12-29 13:18:13.475   498   952 W ActivityTaskManager: Background activity start for art.kquinn.kuetv allowed because SYSTEM_ALERT_WINDOW permission is granted.
+12-29 13:18:13.484  1208  1208 I KueReport: 29 Dec 13:18:13  Home: opening KueTV: asked
+12-29 13:18:14.058  1208  1208 I KueReport: 29 Dec 13:18:14  App: opened, version 0.1.9000; the TV has been on for 0 min
+12-29 13:18:14.167  1208  1208 I KueReport: 29 Dec 13:18:14  Memory: free 2382 MB of 2973 MB; KueTV using 5 MB, plus 12 MB for video and sound, allowed 576 MB
+12-29 13:18:14.224  1208  1488 I KueReport: 29 Dec 13:18:14  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 24 MB, Lists, guides and settings 0 MB
+12-29 13:18:14.626  1208  1208 I KueHome : front: art.kquinn.kuetv / android.view.View (KueTV in front: true)
+12-29 13:18:14.626   498   529 I ActivityManager: Start proc 1517:android.process.acore/u0a30 for content provider {com.android.providers.userdictionary/com.android.providers.userdictionary.UserDictionaryProvider}
+12-29 13:18:14.626  1208  1208 I KueHome : front: art.kquinn.kuetv / android.widget.FrameLayout (KueTV in front: true)
+12-29 13:18:14.627  1208  1208 I KueReport: 29 Dec 13:18:14  Home: KueTV in front 1.1 s after the TV came on
+12-29 13:18:15.055  1208  1492 I KueReport: 29 Dec 13:18:15  Aerial: channel list: none for this TV (file of 2026-11-26)
+12-29 13:18:15.075   498   529 I ActivityManager: Start proc 1556:com.android.localtransport/1000 for service {com.android.localtransport/com.android.localtransport.LocalTransportService}
+12-29 13:18:15.829  1208  1208 I KueReport: 29 Dec 13:18:15  Sync: on: answering the other device
+12-29 13:18:15.885  1208  1208 I KueReport: 29 Dec 13:18:15  Provider: reading the kept lists took 0.0 seconds: found
+12-29 13:18:15.886  1208  1208 I KueReport: 29 Dec 13:18:15  Provider: opened on the lists kept here, fetched 1 minutes ago: 8427 channels, 21971 films, 6745 series
+12-29 13:18:15.912  1208  1591 I KueReport: 29 Dec 13:18:15  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:18:15.914  1208  1610 I KueReport: 29 Dec 13:18:15  Free channels: 10.0.2.2:8300 · free.m3u couldn't be read: Couldn't reach the list's site. Check the internet connection.
+12-29 13:18:16.076  1208  1208 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:18:16.077  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.home.HomeActivity (KueTV in front: true)
+12-29 13:18:16.133  1208  1487 I KueReport: 29 Dec 13:18:16  Slow: the screen was stuck for 1201 ms; at the time: Vpn.listen:21 < MainActivityKt$App$18$1.invokeSuspend:32
+12-29 13:18:16.172  1208  1208 I KueReport: 29 Dec 13:18:16  VPN: notconnected · step NOPROCESS
+12-29 13:18:16.504  1208  1208 I KueReport: 29 Dec 13:18:16  Free channels: 0 channels in all, from 1 lists and the add-ons
+12-29 13:18:16.505  1208  1208 I KueReport: 29 Dec 13:18:16  Aerial: no inputs listed
+12-29 13:18:16.987   498   529 I ActivityManager: Start proc 1655:com.google.android.play.games/u0a69 for broadcast {com.google.android.play.games/com.google.android.gms.games.pano.recommendation.GamesPanoBroadcastReceiver}
+12-29 13:18:17.298   498   529 I ActivityManager: Start proc 1673:android.process.media/u0a35 for content provider {com.android.providers.downloads/com.android.providers.downloads.DownloadProvider}
+12-29 13:18:17.582   498   952 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:18:18.449  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.profile.chooser.ProfileChooserActivity (KueTV in front: false)
+12-29 13:18:18.451  1208  1208 I KueReport: 29 Dec 13:18:18  Home: the TV's home screen came up; KueTV brought back
+12-29 13:18:18.451  1208  1208 I KueHome : opening KueTV
+12-29 13:18:18.487   498   565 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity (has extras)} from uid 10087
+12-29 13:18:18.837  1208  1621 I KueReport: 29 Dec 13:18:18  Internet: back
+12-29 13:18:18.926  1208  1208 I KueHome : front: art.kquinn.kuetv / android.view.View (KueTV in front: false)
+12-29 13:18:19.265   498   529 I ActivityManager: Start proc 1774:com.android.dynsystem/1000 for broadcast {com.android.dynsystem/com.android.dynsystem.BootCompletedReceiver}
+12-29 13:18:19.650  1208  1583 I KueReport: 29 Dec 13:18:19  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:18:19.763   498   529 I ActivityManager: Start proc 1792:com.android.dynsystem:dynsystem/1000 for service {com.android.dynsystem/com.android.dynsystem.DynamicSystemInstallationService}
+12-29 13:18:19.856   498   529 I ActivityManager: Start proc 1793:com.android.managedprovisioning/u0a76 for broadcast {com.android.managedprovisioning/com.android.managedprovisioning.BootReminder}
+12-29 13:18:20.523   498   529 I ActivityManager: Start proc 1889:com.android.providers.calendar/u0a36 for broadcast {com.android.providers.calendar/com.android.providers.calendar.CalendarReceiver}
+12-29 13:18:21.179  1208  1208 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:18:21.278   498   529 I ActivityManager: Start proc 1948:com.android.shell/2000 for broadcast {com.android.shell/com.android.shell.HeapDumpReceiver}
+12-29 13:18:21.847   498   529 I ActivityManager: Start proc 1975:com.android.statementservice/u0a37 for broadcast {com.android.statementservice/com.android.statementservice.domain.BootCompletedReceiver}
+12-29 13:18:22.053  1208  1550 I KueReport: 29 Dec 13:18:22  Opening: played, 60 pictures a second, waited for 0, the screen late 41 times, 23 ms to unpack one
+12-29 13:18:22.176   498   529 I ActivityManager: Start proc 1997:com.android.vending/u0a62 for broadcast {com.android.vending/com.google.android.finsky.boothandler.BootCompletedReceiver}
+12-29 13:18:24.170   498   529 I ActivityManager: Start proc 2091:com.google.android.gms.unstable/u0a60 for service {com.google.android.gms/com.google.android.gms.droidguard.DroidGuardService}
+12-29 13:18:24.334   498   529 I ActivityManager: Start proc 2104:com.google.android.apps.mediashell/u0a52 for broadcast {com.google.android.apps.mediashell/com.google.android.apps.mediashell.AutoStartListener}
+12-29 13:18:25.054   498   529 I ActivityManager: Start proc 2134:com.google.android.apps.tv.dreamx/u0a55 for broadcast {com.google.android.apps.tv.dreamx/com.google.android.apps.tv.dreamx.service.BackdropBootReceiver}
+12-29 13:18:26.780  1208  1208 I KueReport: 29 Dec 13:18:26  Provider: sorting the channels took 10.9 seconds: 2777 rows
+12-29 13:18:27.271   498   529 I ActivityManager: Start proc 2214:com.google.android.configupdater/u0a59 for broadcast {com.google.android.configupdater/com.google.android.configupdater.MainReceiver}
+12-29 13:18:27.949   498   529 I ActivityManager: Start proc 2315:com.google.android.packageinstaller/u0a40 for broadcast {com.google.android.packageinstaller/com.android.packageinstaller.TemporaryFileManager}
+12-29 13:18:28.296   498   529 I ActivityManager: Start proc 2341:com.google.android.permissioncontroller/u0a84 for broadcast {com.google.android.permissioncontroller/com.android.permissioncontroller.permission.service.LocationAccessCheck$SetupPeriodicBackgroundLocationAccessCheck}
+12-29 13:18:28.769   498   529 I ActivityManager: Start proc 2373:com.google.android.tv/u0a53 for broadcast {com.google.android.tv/com.google.android.tv.livechannels.tunerinputcontroller.TunerInputControllerImpl$IntentReceiver}
+12-29 13:18:29.893  1208  1487 I KueReport: 29 Dec 13:18:29  Slow: the screen was stuck for 1317 ms; at the time: ThemeKt.KueLogo--orJrPs:197 < HomePageKt.TrendingBanner$lambda$13$0:395 < HomePageKt.$r8$lambda$0KtcDdj8Q6p-4VTXApN8zlPQV-k:1 < VpnPageKt$$ExternalSyntheticLambda10.invoke:290 < HomePageKt.TrendingBanner:503 < HomePageKt.HomeTop:413
+12-29 13:18:30.216   498   529 I ActivityManager: Start proc 2415:com.android.tv.common/u0a53 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
+12-29 13:18:30.315   498   565 I ActivityManager: Killing 1556:com.android.localtransport/1000 (adj 975): empty #17
+12-29 13:18:30.316   498   565 I ActivityManager: Killing 1178:com.android.keychain/1000 (adj 975): empty #18
+12-29 13:18:30.335   498   529 I ActivityManager: Start proc 2436:com.google.android.tv.axel/u0a54 for broadcast {com.google.android.tv.axel/com.google.android.tv.axel.remote.EntryBroadcastReceiver}
+12-29 13:18:30.531   498   947 I ActivityManager: Killing 1655:com.google.android.play.games/u0a69 (adj 935): empty #17
+12-29 13:18:30.531   498   947 I ActivityManager: Killing 1074:com.google.android.marvin.talkback/u0a74 (adj 985): empty #18
+12-29 13:18:30.841   498   529 I ActivityManager: Start proc 2500:com.google.android.youtube.tv/u0a72 for broadcast {com.google.android.youtube.tv/com.google.android.libraries.youtube.tv.recommendations.RecommendationsScheduler$Receiver}
+12-29 13:18:31.810   498   653 I ActivityManager: Killing 1169:com.android.printspooler/u0a43 (adj 985): empty #17
+12-29 13:18:31.821  1208  1208 I KueReport: 29 Dec 13:18:31  Home: the TV started up (Android's start-up message); Home button watcher running
+12-29 13:18:31.965   498   529 I ActivityManager: Start proc 2591:com.android.externalstorage/u0a31 for broadcast {com.android.externalstorage/com.android.externalstorage.MountReceiver}
+12-29 13:18:32.590  1208  2627 I KueCheck: state: home screen false, watcher set true, running true, others off false, left false, in front true, entry 0
+12-29 13:18:32.683   498   529 I ActivityManager: Start proc 2635:com.google.android.katniss:search/u0a61 for broadcast {com.google.android.katniss/com.google.android.apps.tvsearch.fcm.FcmRegistrationReceiver_Receiver}
+12-29 13:18:32.898   498   514 I ActivityTaskManager: START u0 {act=android.settings.SETTINGS flg=0x10000000 cmp=com.android.tv.settings/.MainSettings} from uid 2000
+12-29 13:18:32.985  1208  1208 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: false)
+12-29 13:18:32.985  1208  1208 I KueReport: 29 Dec 13:18:32  Home: the TV's home app showed another screen: FrameLayout; left alone
+12-29 13:18:33.012   498   837 I ActivityTaskManager: START u0 {act=com.google.android.apps.tv.ACTIVE_ACCOUNT_REAUTH pkg=com.google.android.apps.tv.launcherx cmp=com.google.android.apps.tv.launcherx/.profile.core.AccountVerificationActivity} from uid 1000
+12-29 13:18:33.100  1208  1208 I KueHome : front: com.android.tv.settings / com.android.tv.settings.MainSettings (KueTV in front: false)
+12-29 13:18:33.101  1208  1208 I KueReport: 29 Dec 13:18:33  Home: the TV's home app showed another screen: MainSettings; left alone
+12-29 13:18:33.781   498   529 I ActivityManager: Start proc 2721:com.android.settings.intelligence/u0a51 for service {com.android.settings.intelligence/com.android.settings.intelligence.suggestions.SuggestionService}
+12-29 13:18:33.984   498   529 I ActivityManager: Start proc 2750:com.android.vending:background/u0a62 for service {com.android.vending/com.google.frameworks.client.data.android.server.play.BackgroundProcessEndpointService}
+12-29 13:18:34.942   498  2806 I ActivityManager: Killing 1774:com.android.dynsystem/1000 (adj 975): empty #17
+12-29 13:18:35.075   498   645 I ActivityManager: Killing 1793:com.android.managedprovisioning/u0a76 (adj 975): empty #17
+12-29 13:18:35.781  1208  1208 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: false)
+12-29 13:18:40.387   498  2484 I ActivityManager: Killing 1792:com.android.dynsystem:dynsystem/1000 (adj 975): empty #17
+12-29 13:18:43.222  1208  1611 I KueReport: 29 Dec 13:18:43  Free guides: read: 71 of the lists' channels have a free guide
+12-29 13:18:53.258  1208  3123 I KueCheck: state: home screen false, watcher set true, running true, others off false, left false, in front false, entry 0
+12-29 13:18:53.300   498  1711 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LEANBACK_LAUNCHER] flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity} from uid 2000
+12-29 13:18:53.627  1208  1208 I KueReport: 29 Dec 13:18:53  Sync: on: answering the other device
+12-29 13:18:53.644  1208  1610 I KueReport: 29 Dec 13:18:53  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:18:53.650  1208  1208 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:18:54.517  1208  1208 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:18:54.521  1208  1208 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: true)
+12-29 13:18:58.134   498   653 I ActivityManager: Killing 1948:com.android.shell/2000 (adj 985): empty #17
+12-29 13:18:58.140   498   942 I ActivityManager: Killing 1975:com.android.statementservice/u0a37 (adj 985): empty #17
+12-29 13:19:01.324   498   517 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity (has extras)} from uid 0
+12-29 13:19:01.332   498   519 I ActivityManager: Killing 1325:com.google.android.apps.education.cast2class/u0a67 (adj 985): empty #17
+12-29 13:19:01.358  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.home.HomeActivity (KueTV in front: false)
+12-29 13:19:01.361  1208  1208 I KueReport: 29 Dec 13:19:01  Home: the TV's home screen came up; KueTV brought back
+12-29 13:19:01.361  1208  1208 I KueHome : opening KueTV
+12-29 13:19:01.365   498  1711 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity (has extras)} from uid 10087
+12-29 13:19:01.365   498  1711 W ActivityTaskManager: Background activity start for art.kquinn.kuetv allowed because SYSTEM_ALERT_WINDOW permission is granted.
+12-29 13:19:01.472   498  1711 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:19:01.496  1208  1208 I KueHome : front: art.kquinn.kuetv / android.view.View (KueTV in front: false)
+12-29 13:19:02.202  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.profile.chooser.ProfileChooserActivity (KueTV in front: false)
+12-29 13:19:02.388  1208  1208 I KueReport: 29 Dec 13:19:02  Home: the TV's home screen came up; KueTV brought back
+12-29 13:19:02.388  1208  1208 I KueHome : opening KueTV
+12-29 13:19:02.390   498  1711 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity (has extras)} from uid 10087
+12-29 13:19:02.923   498   519 I ActivityManager: Killing 2134:com.google.android.apps.tv.dreamx/u0a55 (adj 985): empty #17
+12-29 13:19:03.625  1208  1611 I KueReport: 29 Dec 13:19:03  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:19:03.626  1208  1208 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:19:04.206  1208  1208 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:19:08.433   498  1508 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000000 cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity} from uid 10087
+12-29 13:19:08.438  1208  1208 I KueReport: 29 Dec 13:19:08  Home: Exit: the TV's own home screen opened
+12-29 13:19:08.475  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.home.HomeActivity (KueTV in front: false)
+12-29 13:19:08.784   498   565 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:19:09.556  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.profile.chooser.ProfileChooserActivity (KueTV in front: false)
+12-29 13:19:16.886   498   517 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity (has extras)} from uid 0
+12-29 13:19:17.042  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.home.HomeActivity (KueTV in front: false)
+12-29 13:19:17.129   498  2487 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:19:17.598  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.profile.chooser.ProfileChooserActivity (KueTV in front: false)
+12-29 13:19:24.414  1208  1208 I KueReport: 29 Dec 13:19:24  Home: Home button watcher stopped by the TV
+12-29 13:19:24.430  1208  1208 I KueReport: 29 Dec 13:19:24  Home: Home button watcher closed
+12-29 13:19:24.440   498  1508 I ActivityManager: Killing 2315:com.google.android.packageinstaller/u0a40 (adj 975): empty #17
+12-29 13:19:24.454   498  1508 I ActivityManager: Killing 2214:com.google.android.configupdater/u0a59 (adj 975): empty #18
+12-29 13:19:24.805   498  1508 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.google.android.apps.tv.launcherx/.coreservices.bootmode.DispatchActivity (has extras)} from uid 10057
+12-29 13:19:32.911  1208  1208 I KueReport: 29 Dec 13:19:32  Home: the TV came on; watcher not running yet; may open over apps: true
+12-29 13:19:32.930  1208  1208 I KueReport: 29 Dec 13:19:32  Home: the TV came on; KueTV isn't set to open with the TV
+12-29 13:19:35.674  1208  1208 I KueReport: 29 Dec 13:19:35  Home: Home button watcher on; the TV's own home screen: com.android.managedprovisioning / PostEncryptionActivity, com.android.tv.provision / DefaultActivity, com.google.android.apps.tv.launcherx / HomeActivity or VanillaModeHomeActivity or KidsDarkHomeActivity or KidsLightHomeActivity, android / SystemUserHomeActivity, com.android.tv.settings / FallbackHome
+12-29 13:19:35.740  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.profile.chooser.ProfileChooserActivity (KueTV in front: false)
+12-29 13:19:35.740  1208  1208 I KueReport: 29 Dec 13:19:35  Home: the TV's home app showed another screen: ProfileChooserActivity; left alone
+12-29 13:19:58.913  1208  3644 I KueCheck: state: home screen false, watcher set true, running true, others off false, left true, in front false, entry 0
+12-29 13:19:59.122   498   517 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity (has extras)} from uid 0
+12-29 13:19:59.293  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.home.HomeActivity (KueTV in front: false)
+12-29 13:19:59.442   498   942 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:19:59.912  1208  1208 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.profile.chooser.ProfileChooserActivity (KueTV in front: false)
+12-29 13:20:04.786  1208  3691 I KueReport: 29 Dec 13:20:04  TV home: KueTV's home-screen entry on
+12-29 13:20:04.960  1208  3691 I KueReport: 29 Dec 13:20:04  TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+12-29 13:20:05.004  1208  3691 I KueReport: 29 Dec 13:20:05  TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+12-29 13:20:05.109  1208  3691 I KueReport: 29 Dec 13:20:05  TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+12-29 13:20:05.184   498   549 I ActivityManager: Killing 1216:com.google.android.apps.tv.launcherx:coreservices/u0a57 (adj 100): change com.google.android.apps.tv.launcherx
+12-29 13:20:05.208  1208  3691 I KueReport: 29 Dec 13:20:05  TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+12-29 13:20:05.210  1208  3691 I KueReport: 29 Dec 13:20:05  TV home: the TV's home screen is KueTV now
+12-29 13:20:05.220  1208  3685 I KueCheck: home on: Done. KueTV is the TV's home screen: it opens when the TV comes on and on the Home button.
+12-29 13:20:05.244   498   549 I ActivityManager: Killing 1184:com.google.android.apps.tv.launcherx/u0a57 (adj 0): change com.google.android.apps.tv.launcherx
+12-29 13:20:05.258   498   549 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=art.kquinn.kuetv/.TvHome (has extras)} from uid 0
+12-29 13:20:05.308   498   519 W ActivityManager: ProcessRecord{cd0bf91 0:com.google.android.apps.tv.launcherx/u0a57} is attached to a previous process 1184
+12-29 13:20:05.353   498   529 I ActivityManager: Start proc 3729:com.google.android.apps.tv.launcherx/u0a57 for top-activity {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.home.HomeActivity}
+12-29 13:20:05.485   498  2484 I ActivityManager: Killing 3729:com.google.android.apps.tv.launcherx/u0a57 (adj 905): Permission or app op changed
+12-29 13:20:05.499  1208  1208 I KueReport: 29 Dec 13:20:05  App: opened, version 0.1.9000; the TV has been on for 2 min
+12-29 13:20:05.502  1208  1208 I KueReport: 29 Dec 13:20:05  Memory: free 2071 MB of 2973 MB; KueTV using 22 MB, plus 25 MB for video and sound, allowed 576 MB
+12-29 13:20:05.522  1208  3752 I KueReport: 29 Dec 13:20:05  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 24 MB, Lists, guides and settings 0 MB
+12-29 13:20:05.571  1208  3765 I KueReport: 29 Dec 13:20:05  Report page: open on port 8767
+12-29 13:20:05.597  1208  1208 I KueHome : front: com.android.tv.settings / android.widget.FrameLayout (KueTV in front: true)
+12-29 13:20:05.597  1208  1208 I KueReport: 29 Dec 13:20:05  Home: the TV's home app showed another screen: FrameLayout; left alone
+12-29 13:20:05.607  1208  1208 I KueHome : front: com.android.tv.settings / com.android.tv.settings.MainSettings (KueTV in front: true)
+12-29 13:20:05.607  1208  1208 I KueReport: 29 Dec 13:20:05  Home: the TV's home app showed another screen: MainSettings; left alone
+12-29 13:20:05.750  1208  1208 I KueReport: 29 Dec 13:20:05  Sync: on: answering the other device
+12-29 13:20:05.782  1208  1208 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:20:05.814  1208  1208 I KueReport: 29 Dec 13:20:05  Aerial: no inputs listed
+12-29 13:20:06.198  1208  3764 I KueReport: 29 Dec 13:20:06  Aerial: channel list: none for this TV (file of 2026-11-26)
+12-29 13:20:07.317  1208  1208 I KueReport: 29 Dec 13:20:07  Provider: reading the kept lists took 1.6 seconds: found
+12-29 13:20:07.317  1208  1208 I KueReport: 29 Dec 13:20:07  Provider: opened on the lists kept here, fetched 3 minutes ago: 8427 channels, 21971 films, 6745 series
+12-29 13:20:09.416  1208  3782 I KueReport: 29 Dec 13:20:09  Opening: played, 60 pictures a second, waited for 0, the screen late 27 times, 8 ms to unpack one
+12-29 13:20:12.021  1208  1208 I KueReport: 29 Dec 13:20:12  Free channels: 792 channels in all, from 1 lists and the add-ons
+12-29 13:20:12.024  1208  1208 I KueReport: 29 Dec 13:20:12  Home: Home button watcher stopped by the TV
+12-29 13:20:12.029  1208  1208 I KueReport: 29 Dec 13:20:12  Home: Home button watcher closed
+12-29 13:20:12.045  1208  1208 I KueReport: 29 Dec 13:20:12  Provider: sorting the channels took 4.7 seconds: 2777 rows
+12-29 13:20:12.965  1208  1610 I KueReport: 29 Dec 13:20:12  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:20:20.113  1208  1208 I KueReport: 29 Dec 13:20:20  Sync: on: answering the other device
+12-29 13:20:20.122  1208  1611 I KueReport: 29 Dec 13:20:20  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:20:20.142  1208  1208 I KueReport: 29 Dec 13:20:20  Home: the TV came on; watcher not running yet; may open over apps: true
+12-29 13:20:20.143  1208  1208 I KueReport: 29 Dec 13:20:20  Home: the TV came on; KueTV already in front
+12-29 13:20:20.143  1208  1208 I KueReport: 29 Dec 13:20:20  Home: KueTV in front 0.0 s after the TV came on
+12-29 13:20:23.116  1208  1208 I KueReport: 29 Dec 13:20:23  Home: Home button watcher on; the TV's own home screen: com.android.managedprovisioning / PostEncryptionActivity, com.android.tv.provision / DefaultActivity, com.google.android.apps.tv.launcherx / HomeActivity or VanillaModeHomeActivity or KidsDarkHomeActivity or KidsLightHomeActivity, android / SystemUserHomeActivity, com.android.tv.settings / FallbackHome
+12-29 13:20:28.912  1208  3994 I KueCheck: state: home screen true, watcher set true, running true, others off true, left false, in front true, entry 1
+12-29 13:20:30.308  1208  1208 I KueReport: 29 Dec 13:20:30  Home: Home button watcher stopped by the TV
+12-29 13:20:30.308  1208  1208 I KueReport: 29 Dec 13:20:30  Home: Home button watcher closed
+12-29 13:20:32.818   498   529 I ActivityManager: Start proc 4051:com.android.keychain/1000 for service {com.android.keychain/com.android.keychain.KeyChainService}
+12-29 13:20:32.873   498   529 I ActivityManager: Start proc 4056:com.google.android.apps.tv.launcherx:coreservices/u0a57 for service {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.coreservices.notificationlistener.TvNotificationListenerService}
+12-29 13:20:32.891   498   529 I ActivityManager: Start proc 4078:com.google.android.apps.tv.launcherx/u0a57 for content provider {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.live.data.contentprovider.LiveTvContentProvider}
+12-29 13:20:35.865  1208  4183 I KueReport: 29 Dec 13:20:35  TV home: an app on the TV changed; the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; taking its place back
+12-29 13:20:35.911  1208  4188 I KueReport: 29 Dec 13:20:35  TV home: KueTV's home-screen entry on
+12-29 13:20:36.006  1208  4188 I KueReport: 29 Dec 13:20:36  TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+12-29 13:20:36.070  1208  4188 I KueReport: 29 Dec 13:20:36  TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+12-29 13:20:36.126  1208  4188 I KueReport: 29 Dec 13:20:36  TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+12-29 13:20:36.141   498   549 I ActivityManager: Killing 4056:com.google.android.apps.tv.launcherx:coreservices/u0a57 (adj 100): change com.google.android.apps.tv.launcherx
+12-29 13:20:36.149  1208  4188 I KueReport: 29 Dec 13:20:36  TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+12-29 13:20:36.149   498   549 I ActivityManager: Killing 4078:com.google.android.apps.tv.launcherx/u0a57 (adj 100): change com.google.android.apps.tv.launcherx
+12-29 13:20:36.172  1208  4188 I KueReport: 29 Dec 13:20:36  TV home: the TV's home screen is KueTV now
+12-29 13:20:36.510  1208  1611 I KueReport: 29 Dec 13:20:36  Free guides: read: 71 of the lists' channels have a free guide
+12-29 13:20:52.994  1208  1208 I KueReport: 29 Dec 13:20:52  Sync: on: answering the other device
+12-29 13:20:53.016  1208  1208 I KueReport: 29 Dec 13:20:53  Home: the TV came on; watcher not running yet; may open over apps: true
+12-29 13:20:53.016  1208  1208 I KueReport: 29 Dec 13:20:53  Home: the TV came on; KueTV already in front
+12-29 13:20:53.017  1208  1208 I KueReport: 29 Dec 13:20:53  Home: KueTV in front 0.0 s after the TV came on
+12-29 13:20:53.028  1208  1610 I KueReport: 29 Dec 13:20:53  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:20:55.845  1208  1208 I KueReport: 29 Dec 13:20:55  Home: Home button watcher on; the TV's own home screen: com.android.managedprovisioning / PostEncryptionActivity, com.android.tv.provision / DefaultActivity, com.google.android.apps.tv.launcherx / HomeActivity or VanillaModeHomeActivity or KidsDarkHomeActivity or KidsLightHomeActivity, android / SystemUserHomeActivity, com.android.tv.settings / FallbackHome
+12-29 13:20:55.846  1208  1208 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:21:01.921  1208  4340 I KueCheck: state: home screen true, watcher set true, running true, others off true, left false, in front true, entry 1
+12-29 13:21:01.979   498   517 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=art.kquinn.kuetv/.TvHome (has extras)} from uid 0
+12-29 13:21:02.051   498   519 I ActivityManager: Killing 2415:com.android.tv.common/u0a53 (adj 985): empty #17
+12-29 13:21:02.065  1208  1610 I KueReport: 29 Dec 13:21:02  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:21:08.117  1208  1208 I KueReport: 29 Dec 13:21:08  Home: Home button watcher stopped by the TV
+12-29 13:21:08.118  1208  1208 I KueReport: 29 Dec 13:21:08  Home: Home button watcher closed
+12-29 13:21:09.576   498   529 I ActivityManager: Start proc 4403:com.google.android.apps.tv.launcherx:coreservices/u0a57 for service {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.coreservices.notificationlistener.TvNotificationListenerService}
+12-29 13:21:09.727   498   529 I ActivityManager: Start proc 4447:com.google.android.apps.tv.launcherx/u0a57 for content provider {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.live.data.contentprovider.LiveTvContentProvider}
+12-29 13:21:12.642  1208  4521 I KueReport: 29 Dec 13:21:12  TV home: an app on the TV changed; the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; taking its place back
+12-29 13:21:12.667  1208  4526 I KueReport: 29 Dec 13:21:12  TV home: KueTV's home-screen entry on
+12-29 13:21:12.741  1208  4526 I KueReport: 29 Dec 13:21:12  TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+12-29 13:21:12.762  1208  4526 I KueReport: 29 Dec 13:21:12  TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+12-29 13:21:12.776  1208  4526 I KueReport: 29 Dec 13:21:12  TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+12-29 13:21:12.832   498   549 I ActivityManager: Killing 4403:com.google.android.apps.tv.launcherx:coreservices/u0a57 (adj 100): change com.google.android.apps.tv.launcherx
+12-29 13:21:12.834  1208  4526 I KueReport: 29 Dec 13:21:12  TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+12-29 13:21:12.836   498   549 I ActivityManager: Killing 4447:com.google.android.apps.tv.launcherx/u0a57 (adj 100): change com.google.android.apps.tv.launcherx
+12-29 13:21:12.838  1208  4526 I KueReport: 29 Dec 13:21:12  TV home: the TV's home screen is KueTV now
+12-29 13:21:29.806  1208  1208 I KueReport: 29 Dec 13:21:29  Sync: on: answering the other device
+12-29 13:21:29.811  1208  3792 I KueReport: 29 Dec 13:21:29  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:21:29.841  1208  1208 I KueReport: 29 Dec 13:21:29  Home: the TV came on; watcher not running yet; may open over apps: true
+12-29 13:21:29.842  1208  1208 I KueReport: 29 Dec 13:21:29  Home: the TV came on; KueTV already in front
+12-29 13:21:29.842  1208  1208 I KueReport: 29 Dec 13:21:29  Home: KueTV in front 0.0 s after the TV came on
+12-29 13:21:35.004  1208  4716 I KueCheck: state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+12-29 13:21:35.055   498   517 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=art.kquinn.kuetv/.TvHome (has extras)} from uid 0
+12-29 13:21:35.110  1208  1610 I KueReport: 29 Dec 13:21:35  Updates: check failed: Failed to connect to /10.0.2.2:8400
+######## restart
+12-29 13:21:51.220   169   169 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-29 13:21:51.223   169   169 I lowmemorykiller: Process polling is supported
+12-29 13:21:58.798   169   169 I lowmemorykiller: lmkd data connection established
+12-29 13:21:59.073   500   528 D ActivityManager: freezer override set to false
+12-29 13:22:00.032   500   529 I ActivityManager: Start proc 664:com.android.bluetooth/1002 for service {com.android.bluetooth/com.android.bluetooth.btservice.AdapterService}
+12-29 13:22:00.092   500   529 I ActivityManager: Start proc 678:com.android.systemui/u0a77 for service {com.android.systemui/com.android.systemui.ImageWallpaper}
+12-29 13:22:00.182   500   529 I ActivityManager: Start proc 703:WebViewLoader-x86/1037 [android.webkit.WebViewLibraryLoader$RelroFileCreator] for null
+12-29 13:22:00.282   500   529 I ActivityManager: Start proc 753:com.android.networkstack.process/1073 for service {com.google.android.networkstack/com.android.server.NetworkStackService}
+12-29 13:22:00.304   500   500 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.android.tv.settings/.system.FallbackHome (has extras)} from uid 0
+12-29 13:22:00.367   500   529 I ActivityManager: Start proc 763:com.android.networkstack.process/1073 for added application com.android.networkstack.process
+12-29 13:22:00.393   500   529 I ActivityManager: Start proc 800:com.android.se/1068 for added application com.android.se
+12-29 13:22:00.398   500   529 I ActivityManager: Start proc 802:com.android.tv.settings/1000 for top-activity {com.android.tv.settings/com.android.tv.settings.system.FallbackHome}
+12-29 13:22:00.407   500   529 I ActivityManager: Start proc 809:com.google.android.ext.services/u0a85 for service {com.google.android.ext.services/android.ext.services.autofill.InlineSuggestionRenderServiceImpl}
+12-29 13:22:00.438   500   529 I ActivityManager: Start proc 836:com.google.android.tv.remote.service/u0a49 for service {com.google.android.tv.remote.service/com.google.android.tv.remote.service.AtvRemoteProviderService}
+12-29 13:22:04.437   500   651 I ActivityManager: Process WebViewLoader-x86 (pid 703) has died: psvc PER 
+12-29 13:22:04.681   500   529 I ActivityManager: Start proc 1018:com.google.android.gms.persistent/u0a60 for service {com.google.android.gms/com.google.android.gms.chimera.PersistentDirectBootAwareApiService}
+12-29 13:22:04.967   500   517 E AdbDebuggingManager: Expected keyStore, but got tag=adbKey
+12-29 13:22:04.968   500   517 E AdbDebuggingManager: Expected keyStore, but got tag=adbKey
+12-29 13:22:04.994   500   529 I ActivityManager: Start proc 1070:com.google.android.inputmethod.latin/u0a73 for service {com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME}
+12-29 13:22:05.002   500   529 I ActivityManager: Start proc 1079:com.google.android.marvin.talkback/u0a74 for broadcast {com.google.android.marvin.talkback/com.google.android.accessibility.talkback.BootReceiver}
+12-29 13:22:05.334   169   169 I lowmemorykiller: lmkd data connection established
+12-29 13:22:05.366   500   529 I ActivityManager: Start proc 1126:com.google.android.providers.media.module/u0a81 for service {com.google.android.providers.media.module/com.android.providers.media.fuse.ExternalStorageServiceImpl}
+12-29 13:22:05.375   169   169 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-29 13:22:05.375   169   169 I lowmemorykiller: Properties reinitilized
+12-29 13:22:05.375  1122  1122 I lowmemorykiller: lmkd updated properties successfully
+12-29 13:22:05.375   169   169 I lowmemorykiller: lmkd data connection dropped
+12-29 13:22:05.375   169   169 I lowmemorykiller: closing lmkd data connection
+12-29 13:22:05.390   500   529 I ActivityManager: Start proc 1133:com.google.process.gservices/u0a60 for content provider {com.google.android.gsf/com.google.android.gsf.gservices.GservicesProvider}
+12-29 13:22:05.400   500   529 I ActivityManager: Start proc 1135:com.google.android.katniss:interactor/u0a61 for service {com.google.android.katniss/com.google.android.katniss.search.serviceapi.KatnissVoiceInteractionService}
+12-29 13:22:05.406   500   529 I ActivityManager: Start proc 1140:com.android.emulator.multidisplay/1000 for added application com.android.emulator.multidisplay
+12-29 13:22:05.416   500   651 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=art.kquinn.kuetv/.TvHome (has extras)} from uid 0
+12-29 13:22:05.471   500   529 I ActivityManager: Start proc 1167:com.android.printspooler/u0a43 for service {com.android.printspooler/com.android.printspooler.model.PrintSpoolerService}
+12-29 13:22:05.480   500   529 I ActivityManager: Start proc 1180:art.kquinn.kuetv/u0a87 for top-activity {art.kquinn.kuetv/art.kquinn.kuetv.TvHome}
+12-29 13:22:05.491   500   529 I ActivityManager: Start proc 1182:com.android.keychain/1000 for service {com.android.keychain/com.android.keychain.KeyChainService}
+12-29 13:22:05.822   500   529 I ActivityManager: Start proc 1253:art.kquinn.kuetv:openvpn/u0a87 for service {art.kquinn.kuetv/de.blinkt.openvpn.core.OpenVPNStatusService}
+12-29 13:22:05.835  1180  1180 I KueReport: 29 Dec 13:22:05  TV remote: listening on ?:8769
+12-29 13:22:05.842   500   529 I ActivityManager: Start proc 1271:com.google.android.gms/u0a60 for service {com.google.android.gms/com.google.android.gms.chimera.GmsBoundBrokerService}
+12-29 13:22:05.848  1180  1273 I KueReport: 29 Dec 13:22:05  App: its code is worked out as it runs (verify)
+12-29 13:22:05.886  1180  1180 I KueReport: 29 Dec 13:22:05  App: opened, version 0.1.9000; the TV has been on for 0 min
+12-29 13:22:05.887  1180  1180 I KueReport: 29 Dec 13:22:05  Memory: free 2477 MB of 2973 MB; KueTV using 4 MB, plus 3 MB for video and sound, allowed 576 MB
+12-29 13:22:05.905   500   529 I ActivityManager: Start proc 1301:com.android.providers.tv/u0a38 for content provider {com.android.providers.tv/com.android.providers.tv.TvProvider}
+12-29 13:22:06.183   500   529 I ActivityManager: Start proc 1339:com.google.android.apps.education.cast2class/u0a67 for broadcast {com.google.android.apps.education.cast2class/com.google.android.apps.education.cast2class.devicepolicymanager.LockedBootCompletedReceiver_Receiver}
+12-29 13:22:06.540   500   529 I ActivityManager: Start proc 1413:com.google.process.gapps/u0a60 for content provider {com.google.android.gsf/com.google.android.gsf.settings.GoogleSettingsProvider}
+12-29 13:22:06.836   500   529 I ActivityManager: Start proc 1453:android.process.media/u0a35 for content provider {com.android.providers.downloads/com.android.providers.downloads.DownloadProvider}
+12-29 13:22:06.859   500   529 I ActivityManager: Start proc 1454:com.google.android.play.games/u0a69 for broadcast {com.google.android.play.games/com.google.android.gms.games.pano.recommendation.GamesPanoBroadcastReceiver}
+12-29 13:22:06.863   500   529 I ActivityManager: Start proc 1462:android.process.acore/u0a30 for content provider {com.android.providers.userdictionary/com.android.providers.userdictionary.UserDictionaryProvider}
+12-29 13:22:06.924  1180  1295 I KueReport: 29 Dec 13:22:06  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 24 MB, Lists, guides and settings 0 MB
+12-29 13:22:07.174  1180  1298 I KueReport: 29 Dec 13:22:07  Aerial: channel list: none for this TV (file of 2026-11-26)
+12-29 13:22:07.790   500   529 I ActivityManager: Start proc 1569:com.android.dynsystem/1000 for broadcast {com.android.dynsystem/com.android.dynsystem.BootCompletedReceiver}
+12-29 13:22:07.934  1180  1294 I KueReport: 29 Dec 13:22:07  Slow: the screen was stuck for 1997 ms; at the time: AddOnStore.prefs:8 < AddOnStore.all:4 < MainActivityKt.App:37 < ComposableSingletons$MainActivityKt.lambda__1708825341$lambda$0:20 < ComposableSingletons$MainActivityKt.$r8$lambda$7pU4D6GQ-2ZeyNRVfJXlTQ73O4g:1 < PlayerKt$$ExternalSyntheticLambda35.invoke:374
+12-29 13:22:08.129   500   529 I ActivityManager: Start proc 1627:com.android.dynsystem:dynsystem/1000 for service {com.android.dynsystem/com.android.dynsystem.DynamicSystemInstallationService}
+12-29 13:22:08.140   500   529 I ActivityManager: Start proc 1628:com.android.managedprovisioning/u0a76 for broadcast {com.android.managedprovisioning/com.android.managedprovisioning.BootReminder}
+12-29 13:22:08.235  1180  1180 I KueReport: 29 Dec 13:22:08  Sync: on: answering the other device
+12-29 13:22:08.436  1180  1655 I KueReport: 29 Dec 13:22:08  Free channels: 10.0.2.2:8300 · free.m3u couldn't be read: Couldn't reach the list's site. Check the internet connection.
+12-29 13:22:08.465  1180  1590 I KueReport: 29 Dec 13:22:08  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:22:08.574   500   529 I ActivityManager: Start proc 1675:com.android.localtransport/1000 for service {com.android.localtransport/com.android.localtransport.LocalTransportService}
+12-29 13:22:08.598  1180  1180 I KueReport: 29 Dec 13:22:08  Provider: reading the kept lists took 0.3 seconds: found
+12-29 13:22:08.598  1180  1180 I KueReport: 29 Dec 13:22:08  Provider: opened on the lists kept here, fetched 5 minutes ago: 8427 channels, 21971 films, 6745 series
+12-29 13:22:08.598  1180  1180 I KueReport: 29 Dec 13:22:08  Free channels: 0 channels in all, from 1 lists and the add-ons
+12-29 13:22:08.648   500   529 I ActivityManager: Start proc 1678:com.android.providers.calendar/u0a36 for broadcast {com.android.providers.calendar/com.android.providers.calendar.CalendarReceiver}
+12-29 13:22:08.708  1180  1180 I KueReport: 29 Dec 13:22:08  VPN: notconnected · step NOPROCESS
+12-29 13:22:08.817  1180  1180 I KueReport: 29 Dec 13:22:08  Aerial: no inputs listed
+12-29 13:22:09.146   500   529 I ActivityManager: Start proc 1734:com.android.shell/2000 for broadcast {com.android.shell/com.android.shell.HeapDumpReceiver}
+12-29 13:22:09.297   500   529 I ActivityManager: Start proc 1750:com.android.statementservice/u0a37 for broadcast {com.android.statementservice/com.android.statementservice.domain.BootCompletedReceiver}
+12-29 13:22:09.588   500   529 I ActivityManager: Start proc 1782:com.android.vending/u0a62 for broadcast {com.android.vending/com.google.android.finsky.boothandler.BootCompletedReceiver}
+12-29 13:22:10.817   500   529 I ActivityManager: Start proc 1858:com.google.android.gms.unstable/u0a60 for service {com.google.android.gms/com.google.android.gms.droidguard.DroidGuardService}
+12-29 13:22:11.037   500   529 I ActivityManager: Start proc 1886:com.google.android.apps.mediashell/u0a52 for broadcast {com.google.android.apps.mediashell/com.google.android.apps.mediashell.AutoStartListener}
+12-29 13:22:11.100  1180  1666 I KueReport: 29 Dec 13:22:11  Internet: back
+12-29 13:22:12.668  1180  1521 I KueReport: 29 Dec 13:22:12  Opening: played, 60 pictures a second, waited for 0, the screen late 33 times, 21 ms to unpack one
+12-29 13:22:14.371   500   529 I ActivityManager: Start proc 2106:com.google.android.apps.tv.dreamx/u0a55 for broadcast {com.google.android.apps.tv.dreamx/com.google.android.apps.tv.dreamx.service.BackdropBootReceiver}
+12-29 13:22:15.770   500   529 I ActivityManager: Start proc 2168:com.google.android.configupdater/u0a59 for broadcast {com.google.android.configupdater/com.google.android.configupdater.MainReceiver}
+12-29 13:22:16.133  1180  1180 I KueReport: 29 Dec 13:22:16  Provider: sorting the channels took 7.5 seconds: 2777 rows
+12-29 13:22:16.618   500   529 I ActivityManager: Start proc 2221:com.google.android.packageinstaller/u0a40 for broadcast {com.google.android.packageinstaller/com.android.packageinstaller.TemporaryFileManager}
+12-29 13:22:16.922   500   529 I ActivityManager: Start proc 2248:com.google.android.permissioncontroller/u0a84 for broadcast {com.google.android.permissioncontroller/com.android.permissioncontroller.permission.service.LocationAccessCheck$SetupPeriodicBackgroundLocationAccessCheck}
+12-29 13:22:17.216   500   529 I ActivityManager: Start proc 2265:com.google.android.tv/u0a53 for broadcast {com.google.android.tv/com.google.android.tv.livechannels.tunerinputcontroller.TunerInputControllerImpl$IntentReceiver}
+12-29 13:22:18.190   500   865 I ActivityManager: Killing 1079:com.google.android.marvin.talkback/u0a74 (adj 975): empty #17
+12-29 13:22:18.191   500   865 I ActivityManager: Killing 1182:com.android.keychain/1000 (adj 985): empty #18
+12-29 13:22:18.229  1180  1294 I KueReport: 29 Dec 13:22:18  Slow: the screen was stuck for 1342 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309
+12-29 13:22:18.565   500   529 I ActivityManager: Start proc 2346:com.android.tv.common/u0a53 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
+12-29 13:22:18.630   500   651 I ActivityManager: Killing 1454:com.google.android.play.games/u0a69 (adj 925): empty #17
+12-29 13:22:18.630   500   529 I ActivityManager: Start proc 2364:com.google.android.tv.axel/u0a54 for broadcast {com.google.android.tv.axel/com.google.android.tv.axel.remote.EntryBroadcastReceiver}
+12-29 13:22:18.642   500   865 I ActivityManager: Killing 1569:com.android.dynsystem/1000 (adj 985): empty #17
+12-29 13:22:18.944   500   529 I ActivityManager: Start proc 2417:com.google.android.youtube.tv/u0a72 for broadcast {com.google.android.youtube.tv/com.google.android.libraries.youtube.tv.recommendations.RecommendationsScheduler$Receiver}
+12-29 13:22:19.669   500   655 I ActivityManager: Killing 1628:com.android.managedprovisioning/u0a76 (adj 985): empty #17
+12-29 13:22:19.779  1180  1180 I KueReport: 29 Dec 13:22:19  Home: the TV started up (Android's start-up message); Home button watcher not running yet
+12-29 13:22:19.822  1180  1180 I KueReport: 29 Dec 13:22:19  Home: the TV started up; KueTV in front
+12-29 13:22:19.969   500   529 I ActivityManager: Start proc 2502:com.android.externalstorage/u0a31 for broadcast {com.android.externalstorage/com.android.externalstorage.MountReceiver}
+12-29 13:22:20.191   500   564 I ActivityManager: Killing 1627:com.android.dynsystem:dynsystem/1000 (adj 985): empty #17
+12-29 13:22:20.355  1180  2532 I KueCheck: state: home screen true, watcher set false, running false, others off true, left false, in front true, entry 1
+12-29 13:22:20.382   500   529 I ActivityManager: Start proc 2540:com.google.android.katniss:search/u0a61 for broadcast {com.google.android.katniss/com.google.android.apps.tvsearch.fcm.FcmRegistrationReceiver_Receiver}
+12-29 13:22:20.693   500   529 I ActivityManager: Start proc 2595:com.android.vending:background/u0a62 for service {com.android.vending/com.google.frameworks.client.data.android.server.play.BackgroundProcessEndpointService}
+12-29 13:22:20.813  1180  1180 I KueReport: 29 Dec 13:22:20  Home: Home button watcher on; the TV's own home screen: com.android.managedprovisioning / PostEncryptionActivity, com.android.tv.provision / DefaultActivity, com.google.android.apps.tv.launcherx / HomeActivity or VanillaModeHomeActivity or KidsDarkHomeActivity or KidsLightHomeActivity, android / SystemUserHomeActivity, com.android.tv.settings / FallbackHome
+12-29 13:22:20.813  1180  1180 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:22:22.118   500   934 I ActivityManager: Killing 1675:com.android.localtransport/1000 (adj 975): empty #17
+12-29 13:22:24.676   500   564 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LEANBACK_LAUNCHER] flg=0x10000000 cmp=art.kquinn.kuetv/.MainActivity} from uid 2000
+12-29 13:22:24.812  1180  1591 I KueReport: 29 Dec 13:22:24  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:22:32.822   500   518 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=art.kquinn.kuetv/.TvHome (has extras)} from uid 0
+12-29 13:22:33.064  1180  1591 I KueReport: 29 Dec 13:22:33  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:22:45.567  1180  2955 I KueReport: 29 Dec 13:22:45  TV home: pm enable com.google.android.apps.tv.launcherx: done
+12-29 13:22:45.569  1180  2955 I KueReport: 29 Dec 13:22:45  TV home: KueTV's home-screen entry off
+12-29 13:22:45.574   500   549 I ActivityManager: Killing 1734:com.android.shell/2000 (adj 995): empty #17
+12-29 13:22:45.747  1180  2955 I KueReport: 29 Dec 13:22:45  TV home: settings delete global kuetv_switched_off_homes: done
+12-29 13:22:45.767  1180  2955 I KueReport: 29 Dec 13:22:45  TV home: the TV's home screen is not KueTV now
+12-29 13:22:45.842   500   529 I ActivityManager: Start proc 2973:com.google.android.apps.tv.launcherx:coreservices/u0a57 for service {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.coreservices.notificationlistener.TvNotificationListenerService}
+12-29 13:22:45.858   500   529 I ActivityManager: Start proc 2991:com.google.android.apps.tv.launcherx/u0a57 for content provider {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.live.data.contentprovider.LiveTvContentProvider}
+12-29 13:22:46.002   500   515 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000000 cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity} from uid 10087
+12-29 13:22:46.029  1180  1180 I KueReport: 29 Dec 13:22:46  Home: Exit: the TV's own home screen opened
+12-29 13:22:46.694   500   515 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.google.android.apps.tv.launcherx/.coreservices.bootmode.DispatchActivity (has extras)} from uid 10057
+12-29 13:22:46.917  1180  1180 I KueHome : front: com.google.android.apps.tv.launcherx / android.widget.FrameLayout (KueTV in front: false)
+12-29 13:22:46.917  1180  1180 I KueReport: 29 Dec 13:22:46  Home: the TV's home app showed another screen: FrameLayout; left alone
+12-29 13:22:47.349  1180  1180 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.home.HomeActivity (KueTV in front: false)
+12-29 13:22:47.401  1180  1180 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.coreservices.bootmode.DispatchActivity (KueTV in front: false)
+12-29 13:22:48.894   500   926 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:22:49.176  1180  1180 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.profile.chooser.ProfileChooserActivity (KueTV in front: false)
+12-29 13:22:53.410   500  2315 I ActivityManager: Killing 1339:com.google.android.apps.education.cast2class/u0a67 (adj 985): empty #17
+12-29 13:22:56.444   500   518 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.tv.launcherx/.home.HomeActivity (has extras)} from uid 0
+12-29 13:22:56.617  1180  1180 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.home.HomeActivity (KueTV in front: false)
+12-29 13:22:56.720   500   915 I ActivityTaskManager: START u0 {cmp=com.google.android.apps.tv.launcherx/.profile.chooser.ProfileChooserActivity} from uid 10057
+12-29 13:22:57.343  1180  1180 I KueHome : front: com.google.android.apps.tv.launcherx / com.google.android.apps.tv.launcherx.profile.chooser.ProfileChooserActivity (KueTV in front: false)
+12-29 13:23:03.469  1180  3204 I KueCheck: state: home screen false, watcher set true, running true, others off false, left true, in front false, entry 2
+12-29 13:23:04.921  1180  1180 I KueReport: 29 Dec 13:23:04  Home: Home button watcher stopped by the TV
+12-29 13:23:04.930  1180  1180 I KueReport: 29 Dec 13:23:04  Home: Home button watcher closed
+12-29 13:23:05.226  1180  3226 I KueReport: 29 Dec 13:23:05  TV home: the TV went to standby after Exit; the TV's home screen is com.google.android.apps.tv.launcherx, not KueTV; taking its place back
+12-29 13:23:05.229   500   926 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.google.android.apps.tv.launcherx/.coreservices.bootmode.DispatchActivity (has extras)} from uid 10057
+12-29 13:23:05.304  1180  3235 I KueReport: 29 Dec 13:23:05  TV home: KueTV's home-screen entry on
+12-29 13:23:05.434  1180  3235 I KueReport: 29 Dec 13:23:05  TV home: settings put global kuetv_switched_off_homes com.google.android.apps.tv.launcherx: done
+12-29 13:23:05.446  1180  3235 I KueReport: 29 Dec 13:23:05  TV home: appops set art.kquinn.kuetv SYSTEM_ALERT_WINDOW allow: done
+12-29 13:23:05.508  1180  3235 I KueReport: 29 Dec 13:23:05  TV home: cmd package set-home-activity --user 0 art.kquinn.kuetv/art.kquinn.kuetv.TvHome: done
+12-29 13:23:05.562   500   549 I ActivityManager: Killing 2973:com.google.android.apps.tv.launcherx:coreservices/u0a57 (adj 100): change com.google.android.apps.tv.launcherx
+12-29 13:23:05.568  1180  3235 I KueReport: 29 Dec 13:23:05  TV home: pm disable-user --user 0 com.google.android.apps.tv.launcherx: done
+12-29 13:23:05.570  1180  3235 I KueReport: 29 Dec 13:23:05  TV home: the TV's home screen is KueTV now
+12-29 13:23:05.574   500   549 I ActivityManager: Killing 2991:com.google.android.apps.tv.launcherx/u0a57 (adj 100): change com.google.android.apps.tv.launcherx
+12-29 13:23:05.580   500   549 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=art.kquinn.kuetv/.TvHome (has extras)} from uid 0
+12-29 13:23:05.596   500   520 W ActivityManager: ProcessRecord{e68824e 0:com.google.android.apps.tv.launcherx/u0a57} is attached to a previous process 2991
+12-29 13:23:05.597   500   520 W ActivityManager: ProcessRecord{e68824e 0:com.google.android.apps.tv.launcherx/u0a57} is attached to a previous process 2991
+12-29 13:23:05.610   500   520 W ActivityManager: ProcessRecord{e68824e 0:com.google.android.apps.tv.launcherx/u0a57} is attached to a previous process 2991
+12-29 13:23:05.610   500   520 W ActivityManager: ProcessRecord{e68824e 0:com.google.android.apps.tv.launcherx/u0a57} is attached to a previous process 2991
+12-29 13:23:05.642   500   529 I ActivityManager: Start proc 3276:com.google.android.apps.tv.launcherx/u0a57 for top-activity {com.google.android.apps.tv.launcherx/com.google.android.apps.tv.launcherx.profile.chooser.ProfileChooserActivity}
+12-29 13:23:05.644  1180  1180 I KueReport: 29 Dec 13:23:05  App: opened, version 0.1.9000; the TV has been on for 1 min
+12-29 13:23:05.645  1180  1180 I KueReport: 29 Dec 13:23:05  Memory: free 2040 MB of 2973 MB; KueTV using 32 MB, plus 54 MB for video and sound, allowed 576 MB
+12-29 13:23:05.678  1180  3288 I KueReport: 29 Dec 13:23:05  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 24 MB, Lists, guides and settings 0 MB
+12-29 13:23:05.679  1180  3293 I KueReport: 29 Dec 13:23:05  Report page: open on port 8767
+12-29 13:23:05.743   500   918 I ActivityManager: Killing 3276:com.google.android.apps.tv.launcherx/u0a57 (adj 905): Permission or app op changed
+12-29 13:23:05.872  1180  3292 I KueReport: 29 Dec 13:23:05  Aerial: channel list: none for this TV (file of 2026-11-26)
+12-29 13:23:05.878  1180  1656 I KueReport: 29 Dec 13:23:05  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:23:05.884  1180  1180 I KueReport: 29 Dec 13:23:05  Aerial: no inputs listed
+12-29 13:23:06.024  1180  1180 I KueReport: 29 Dec 13:23:06  Free channels: 792 channels in all, from 1 lists and the add-ons
+12-29 13:23:06.061  1180  1180 I KueReport: 29 Dec 13:23:06  Provider: reading the kept lists took 0.2 seconds: found
+12-29 13:23:06.062  1180  1180 I KueReport: 29 Dec 13:23:06  Provider: opened on the lists kept here, fetched 6 minutes ago: 8427 channels, 21971 films, 6745 series
+12-29 13:23:06.555  1180  1180 I KueReport: 29 Dec 13:23:06  Provider: sorting the channels took 0.5 seconds: 3569 rows
+12-29 13:23:17.059  1180  1180 I KueReport: 29 Dec 13:23:17  Sync: on: answering the other device
+12-29 13:23:17.074  1180  1591 I KueReport: 29 Dec 13:23:17  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:23:17.078  1180  1180 I KueReport: 29 Dec 13:23:17  Home: the TV came on; watcher not running yet; may open over apps: true
+12-29 13:23:17.078  1180  1180 I KueReport: 29 Dec 13:23:17  Home: the TV came on; KueTV already in front
+12-29 13:23:17.078  1180  1180 I KueReport: 29 Dec 13:23:17  Home: KueTV in front 0.0 s after the TV came on
+12-29 13:23:20.129  1180  1180 I KueReport: 29 Dec 13:23:20  Home: Home button watcher on; the TV's own home screen: com.android.managedprovisioning / PostEncryptionActivity, com.android.tv.provision / DefaultActivity, com.google.android.apps.tv.launcherx / HomeActivity or VanillaModeHomeActivity or KidsDarkHomeActivity or KidsLightHomeActivity, android / SystemUserHomeActivity, com.android.tv.settings / FallbackHome
+12-29 13:23:20.130  1180  1180 I KueHome : front: art.kquinn.kuetv / art.kquinn.kuetv.MainActivity (KueTV in front: true)
+12-29 13:23:20.903  1180  3340 I KueReport: 29 Dec 13:23:20  Opening: played, 60 pictures a second, waited for 0, the screen late 29 times, 5 ms to unpack one
+12-29 13:23:21.500   500   515 I ActivityManager: Killing 1167:com.android.printspooler/u0a43 (adj 985): empty #17
+12-29 13:23:25.539  1180  3495 I KueCheck: state: home screen true, watcher set true, running true, others off true, left false, in front true, entry 1
+12-29 13:23:25.587   500   518 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=art.kquinn.kuetv/.TvHome (has extras)} from uid 0
+12-29 13:23:25.646  1180  1656 I KueReport: 29 Dec 13:23:25  Updates: check failed: Failed to connect to /10.0.2.2:8400
+12-29 13:23:27.267   500   515 I ActivityManager: Killing 1750:com.android.statementservice/u0a37 (adj 985): empty #17
+######## restart
