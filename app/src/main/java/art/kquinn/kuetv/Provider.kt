@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -71,10 +71,12 @@ data class Film(
     val year: Int = 0,
 )
 
+private val yearAtEnd = Regex("""(?:\(|\s|-)((?:19|20)\d\d)\)?\s*$""")
+
 /** A year at the end of a film's name: "Dune (2021)", "Dune - 2021", "Dune 2021"; 0 when there is none. */
 internal fun yearInName(name: String): Int =
     // Only a year that has been: "Blade Runner 2049" is a name, not a year.
-    Regex("""(?:\(|\s|-)((?:19|20)\d\d)\)?\s*$""").find(name.trim())?.groupValues?.get(1)?.toIntOrNull()?.takeIf {
+    yearAtEnd.find(name.trim())?.groupValues?.get(1)?.toIntOrNull()?.takeIf {
         it <= Calendar.getInstance().get(Calendar.YEAR) + 1
     } ?: 0
 
@@ -132,8 +134,10 @@ data class About(
         fun rating(text: String): String =
             text.trim().toDoubleOrNull()?.takeIf { it > 0 }?.let { String.format(Locale.UK, "%.1f", it) }.orEmpty()
 
+        private val aYear = Regex("(19|20)\\d{2}")
+
         /** The year out of "2024-03-01", "2024" or "01/03/2024". */
-        fun year(text: String): String = Regex("(19|20)\\d{2}").find(text)?.value.orEmpty()
+        fun year(text: String): String = aYear.find(text)?.value.orEmpty()
     }
 }
 

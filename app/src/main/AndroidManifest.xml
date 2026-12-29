@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- The phone goes on lending the TV its connection with KueTV's screens closed. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- After Exit KueTV waits for the TV to come on again, to be its home screen once more. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Programmes set to record start on time, with the screens closed, and are set again after a restart. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
@@ -187,6 +189,17 @@
         <service android:name=".ShareService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".TimedService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".RelayService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <!-- While KueTV is meant to be the TV's home screen and isn't, after Exit say: waits for the TV to come on. -->
+        <service android:name=".WaitService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Puts KueTV back as the TV's home screen when the TV goes to standby or comes on" />
+        </service>
+        <!-- Whether KueTV is still the TV's home screen, looked at every few hours. -->
+        <service
+            android:name=".LookJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- The TV's side of the phone's connection: tells the Irish players to fetch through the phone. No filter:
              Android's "always-on VPN" stays with KueTV's OpenVPN. -->
         <service

@@ -1,4 +1,4 @@
-// v2026.12.28.2
+// v2026.12.29.2
 package art.kquinn.kuetv
 
 import android.app.ActivityManager
@@ -9,6 +9,11 @@ import android.content.Context
 import android.os.Build
 import android.os.Debug
 import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
@@ -51,6 +56,8 @@ class KueApp : ICSOpenVPNApplication() {
             if (main && isTv(this)) TvRemote.start(this)
             // On the TV: KueTV opens when the TV comes on, heard here so it is heard even while the watcher is off.
             if (main && isTv(this)) HomeGuard.listenForScreen(this)
+            // On the TV: KueTV keeps its place as the home screen, where it has it.
+            if (main && isTv(this)) TvHome.start(this)
             // On the TV: its code made ready, and updates put on, while the TV is off.
             if (main && isTv(this)) Prepared.listen(this)
             if (main && isTv(this)) Thread { runCatching { Prepared.onStart(this) } }.start()
@@ -63,6 +70,19 @@ class KueApp : ICSOpenVPNApplication() {
             val room = InHand.most(this).toLong().coerceAtMost(64L * 1_048_576)
             ImageLoader.Builder(c).memoryCache { MemoryCache.Builder().maxSizeBytes(room).build() }.build()
         }
+        if (main) Thread { runCatching { readyAhead() } }.start()
+    }
+
+    /**
+     * What loads the pictures, and the player library's own parts: the first screen has a picture and a small TV on it,
+     * and would stand still while each was made ready.
+     */
+    @OptIn(UnstableApi::class)
+    private fun readyAhead() {
+        SingletonImageLoader.get(this)
+        ExoPlayer.Builder(this)
+        DefaultTrackSelector(this)
+        DefaultMediaSourceFactory(this)
     }
 
     /**

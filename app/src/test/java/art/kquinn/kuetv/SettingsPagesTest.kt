@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.pm.PackageManager
@@ -18,11 +18,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -55,6 +58,9 @@ class SettingsPagesTest {
                     .setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
             }
         }
+
+    /** A cloud recorder that answers, with its subtitles switched off. */
+    private val recorder = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
 
     @get:Rule(order = 1) val rule = createAndroidComposeRule<ComponentActivity>()
 
@@ -132,6 +138,40 @@ class SettingsPagesTest {
     @Test
     @Config(qualifiers = "w393dp-h852dp-xhdpi")
     fun onAPhoneNothingIsCutShort() = everyPageShowsEveryWord(phone = true)
+
+    private fun theRecordersSwitchIsWhole(phone: Boolean) {
+        recorder.createContext("/api/status") { e ->
+            val status =
+                """{"free_gb": 40, "plans": 0, "words": {"on": false, "now": "", "left": 0, "why": "", "large": true,
+                "memory": 11900, "free": 9000, "cores": 2, "kind": "aarch64"}}"""
+            e.sendResponseHeaders(200, status.length.toLong())
+            e.responseBody.use { it.write(status.toByteArray()) }
+        }
+        recorder.start()
+        try {
+            open(phone)
+            CloudRecorder.set(rule.activity, "http://127.0.0.1:" + recorder.address.port, "k".repeat(24))
+            page = "Watching"
+            val says = "Made by the recorder, ready before you watch · English"
+            for (size in Choices.textSizeScales) {
+                scale = size
+                rule.waitUntil(10_000) {
+                    rule.onAllNodesWithText(says, substring = true).fetchSemanticsNodes().isNotEmpty()
+                }
+                settle()
+                assertEquals("at $size", emptyList<String>(), cutShort())
+            }
+        } finally {
+            recorder.stop(0)
+            CloudRecorder.set(rule.activity, "", "")
+        }
+    }
+
+    @Test fun onATvTheRecordersSwitchIsWhole() = theRecordersSwitchIsWhole(phone = false)
+
+    @Test
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    fun onAPhoneTheRecordersSwitchIsWhole() = theRecordersSwitchIsWhole(phone = true)
 
     /** What the remote is on: its words, or its name where it is only a picture. */
     private fun remote(): String =

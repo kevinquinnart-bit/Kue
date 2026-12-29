@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.net.Uri
@@ -616,7 +616,8 @@ internal fun Pane.RecordingsPane(
                         r.channel,
                         r.startMs,
                         r.stopMs,
-                        if (r.locked) "Can't be played: locked channel" else "Cloud · " + sizeText(r.bytes),
+                        if (r.locked) "Can't be played: locked channel"
+                        else "Cloud · " + sizeText(r.bytes) + if (r.subtitles) " · Subtitles" else "",
                         r.about,
                         CloudRecorder.photoUrl(context, r.id),
                         playUrl = if (r.locked) "" else CloudRecorder.videoUrl(context, r.id),

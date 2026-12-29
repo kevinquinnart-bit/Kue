@@ -7,6 +7,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Looper
+import android.view.LayoutInflater
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -27,6 +28,7 @@ import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -452,3 +454,10 @@ object SoundFocus {
         request?.let { r -> runCatching { am.abandonAudioFocusRequest(r) } }
     }
 }
+
+/**
+ * A view for what plays, without the player library's own buttons and bars. KueTV draws its own, and making those takes
+ * as long as all the rest of it.
+ */
+internal fun pictureView(context: Context): PlayerView =
+    LayoutInflater.from(context).inflate(R.layout.player_picture, null) as PlayerView

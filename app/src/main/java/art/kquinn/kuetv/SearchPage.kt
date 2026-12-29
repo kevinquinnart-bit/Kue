@@ -1,4 +1,4 @@
-// v2026.12.26.3
+// v2026.12.29
 package art.kquinn.kuetv
 
 import androidx.compose.foundation.background
@@ -1184,11 +1184,13 @@ internal const val SEARCH_ALL = "All"
 
 internal const val SORT_BEST = "Best match"
 
+private val cam = Regex("(^|[^A-Za-z])(HD)?CAM(RIP|Rip)?([^A-Za-z]|$)")
+
 /**
  * A copy filmed in a cinema, by its name: "CAM Focker In-Law", "Film (2026) HDCAM", "[CAMRip] Film". Capitals only, so
  * "Cam" the film isn't one.
  */
-internal fun isCam(name: String): Boolean = Regex("(^|[^A-Za-z])(HD)?CAM(RIP|Rip)?([^A-Za-z]|$)").containsMatchIn(name)
+internal fun isCam(name: String): Boolean = cam.containsMatchIn(name)
 
 internal val SEARCH_SORTS = listOf(SORT_BEST, "Newest", "Oldest", "A–Z")
 

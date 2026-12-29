@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.app.AlarmManager
@@ -12,7 +12,10 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.PowerManager
 import android.os.SystemClock
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -184,6 +187,27 @@ class KueUpdateTest {
         asks.putExtra("byItself", true)
         assertTrue(heard())
         assertFalse("not tried again with this version", KueUpdate.quiet(app))
+    }
+
+    /** The list of what an app runs is only put on with the build that it was made for. */
+    @Test
+    fun aListSaysWhichBuildItIsFor() {
+        fun list(name: String, inside: String) =
+            ByteArrayOutputStream()
+                .also { out ->
+                    ZipOutputStream(out).use { zip ->
+                        zip.putNextEntry(ZipEntry("primary.prof"))
+                        zip.write(ByteArray(20))
+                        zip.putNextEntry(ZipEntry(name))
+                        zip.write(inside.toByteArray())
+                    }
+                }
+                .toByteArray()
+        val said = "{\"packageName\":\"art.kquinn.app\",\"versionCode\":427}"
+        assertEquals(427, KueUpdate.buildOf(list("manifest.json", said)))
+        assertNull(KueUpdate.buildOf(list("other.json", said)))
+        assertNull(KueUpdate.buildOf(list("manifest.json", "")))
+        assertNull(KueUpdate.buildOf(ByteArray(0)))
     }
 
     private companion object {

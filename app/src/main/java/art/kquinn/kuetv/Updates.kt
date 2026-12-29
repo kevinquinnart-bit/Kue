@@ -1,4 +1,4 @@
-// v2026.12.28.2
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.app.NotificationChannel
@@ -145,7 +145,9 @@ object Updates {
         val file = ready?.takeIf { it.exists() } ?: return
         if (installerStays(context)) return
         val started = SystemClock.uptimeMillis()
-        runCatching { KueUpdate.prepare(context, file, readyCode) }
+        // A TV sees to its list itself, while it is off (Prepared).
+        val list = if (isTv(context)) null else KueUpdate.fetchList(context, Provider.http, APP_URL, readyCode)
+        runCatching { KueUpdate.prepare(context, file, readyCode, list) }
             .onSuccess {
                 inInstaller = readyCode
                 file.delete()

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 # KueTV's cloud recorder. Records what KueTV sends it at the set times, free version of a channel first, and serves
-# the recordings to KueTV with seeking. Python 3 and ffmpeg only.
-import hmac, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
+# the recordings to KueTV with seeking, and the words said in them for their subtitles. Python 3 and ffmpeg only.
+import array, ctypes, hashlib, hmac, json, os, platform, random, re, shutil, subprocess, sys, tempfile, threading, time
+import urllib.parse, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from operator import add, mul
 
-VERSION = 6  # shown in the log and to KueTV; one more with each change to what it does
+VERSION = 7  # shown in the log and to KueTV; one more with each change to what it does
 CONF = os.environ.get("KUETV_CONF", "/etc/kuetv-recorder.conf")
 conf = json.load(open(CONF))
 KEY = conf["key"]
@@ -424,6 +426,12 @@ def ep_of(plan):
     return plan.get("ep") if plan.get("series") else None
 
 
+def started(plan):
+    """What KueTV is told of a recording being made."""
+    return {"title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "until": plan["stop"],
+            "source": 0, "ep": ep_of(plan)}
+
+
 def remember(plan, seconds):
     """An episode recorded nearly whole is never recorded again, even once deleted."""
     length = max((plan["stop"] - plan["start"]) / 1000, 1)
@@ -522,16 +530,18 @@ def photo(rec):
 
 
 def photographer():
-    """One at a time, a photo for each recording that has none; and any left from deleted ones cleared."""
+    """One at a time, a photo for each recording that has none; and what is left of deleted ones cleared."""
     tried = {}
     while True:
         time.sleep(20)
         try:
             with lock:
                 recs = load("recordings.json", [])
+                now = tuple(k + "-" for k in running)
             ids = {r["id"] for r in recs}
             for n in os.listdir(path("rec")):
-                if n.endswith(".jpg") and n[:-4] not in ids:
+                of_one = n.endswith((".jpg", ".words", ".words.new"))
+                if of_one and n.split(".")[0] not in ids and not n.startswith(now):
                     os.remove(path("rec/" + n))
             for rec in recs:
                 if not os.path.exists(path("rec/" + rec["id"] + ".jpg")) and tried.get(rec["id"], 0) < 2:
@@ -540,6 +550,534 @@ def photographer():
                     break
         except Exception as e:
             log("photographer:", e)
+
+
+# The words said in a recording, written down for its subtitles. They are made out here, by a words model kept on this
+# server: no sound leaves it. English only.
+HEARD_RATE = 16000  # so many numbers a second is what the model listens to
+KIT = os.environ.get("KUETV_KIT", "https://github.com/kevinquinnart-bit/Kue/releases/download/kuetv-subtitles/")
+# What is fetched for it, once, and the sum each file must have: the engine for this processor, and one of two models.
+PARTS = {
+    "recorder-engine-x86_64": "088955379c6cfa997e6ca42915a17a78a3109cfd4540f3f08c8f075b668e1ffd",
+    "recorder-engine-aarch64": "0faa855b21987565f0ff27f441f6e4312a23c65ce65080c8cbe8fa5484b60512",
+    "recorder-words-large": "5f0ea69ca6fdfb00a3d3768471a35c9518b4b29916e7d0fd698f37ebfcb4e46f",
+    "recorder-words-small": "3a91010d481c86a95a5ca0a2a4935a53f44475e26ce83d0374732867160a30bf",
+}
+LINE = 42  # letters
+making = {}  # the recording being listened to now: its id and title, and how far it has got in seconds
+trouble = {}  # why no words can be made, and when to try again
+hear_again = {}  # recording id -> when to listen to it next, after something went wrong
+hear_more = {}  # the same for one being made now: when there will be more of it
+hear_tries = {}  # recording id -> how often that has gone wrong
+
+
+def machine():
+    """The memory in MB, how much of it is free, how much of the swap is, and the number of processors."""
+    said = {}
+    try:
+        for line in open("/proc/meminfo"):
+            name, _, rest = line.partition(":")
+            said[name] = int(rest.split()[0]) >> 10
+    except (OSError, ValueError, IndexError):
+        pass
+    return said.get("MemTotal", 0), said.get("MemAvailable", 0), said.get("SwapFree", 0), len(os.sched_getaffinity(0))
+
+
+def model():
+    """The best model there is the memory for, or None. The large one needs 800 MB, most of it only on loan from the
+    disk; the small one needs 400 MB, which can be swapped."""
+    whole, free, swap, _ = machine()
+    if whole >= 1800 and free >= 1000:
+        return "recorder-words-large"
+    return "recorder-words-small" if free + swap >= 700 and free >= 150 else None
+
+
+def strong():
+    """Whether the words can be made while something records, without getting in its way."""
+    whole, _, _, cores = machine()
+    return whole >= 1800 and cores >= 2
+
+
+def kept(part):
+    """The folder of one part of the kit, fetched when it isn't there. None when it can't be had now."""
+    if part not in PARTS:
+        trouble["why"] = "this kind of server can't make them"
+        return None
+    to = path("words/" + part + "-" + PARTS[part][:8])
+    if os.path.isdir(to):
+        return to
+    if time.time() < trouble.get("again", 0):
+        return None
+    import urllib.request
+    os.makedirs(path("words"), exist_ok=True)
+    zipped = to + ".zip"
+    try:
+        with urllib.request.urlopen(KIT + part + ".zip", timeout=60) as a, open(zipped, "wb") as f:
+            size = int(a.headers.get("Content-Length") or 0)
+            if free_gb() * 1e9 - size * 3 < KEEP_FREE_GB * 1e9:
+                raise OSError("no room on the server for what makes them")
+            log("fetching", part, size >> 20, "MB")
+            total = hashlib.sha256()
+            while True:
+                chunk = a.read(1 << 20)
+                if not chunk:
+                    break
+                total.update(chunk)
+                f.write(chunk)
+        if total.hexdigest() != PARTS[part]:
+            raise OSError("what makes them didn't arrive whole")
+        shutil.rmtree(to + ".new", ignore_errors=True)
+        with zipfile.ZipFile(zipped) as z:
+            z.extractall(to + ".new")
+        os.replace(to + ".new", to)
+        trouble.pop("why", None)
+        return to
+    except Exception as e:
+        log("couldn't fetch", part + ":", e)
+        own = isinstance(e, OSError) and not getattr(e, "reason", None)
+        trouble.update(why=str(e) if own else "what makes them couldn't be fetched", again=time.time() + 3600)
+        return None
+    finally:
+        if os.path.exists(zipped):
+            os.remove(zipped)
+
+
+class Ear:
+    """The engine, called straight from its library."""
+
+    TEXT, NUMBER, NUMBERS = ctypes.c_char_p, ctypes.c_int32, ctypes.POINTER(ctypes.c_float)
+
+    class Setup(ctypes.Structure):
+        """Its settings, up to the last of them used here; the rest, left empty, are its own."""
+
+    Setup._fields_ = [("rate", NUMBER), ("bands", NUMBER), ("encoder", TEXT), ("decoder", TEXT), ("joiner", TEXT),
+                      ("other_models", TEXT * 6), ("other_numbers", NUMBER * 3), ("another_model", TEXT),
+                      ("tokens", TEXT), ("threads", NUMBER), ("debug", NUMBER), ("runs_on", TEXT), ("kind", TEXT),
+                      ("rest", ctypes.c_char * 4096)]
+
+    class Heard(ctypes.Structure):
+        """What it made out: [count] pieces of words, each with when it was said, for how long, and how sure it is."""
+
+    Heard._fields_ = [("text", TEXT), ("at", NUMBERS), ("count", NUMBER), ("joined", TEXT),
+                      ("pieces", ctypes.POINTER(TEXT)), ("others", TEXT * 4), ("lasted", NUMBERS), ("sure", NUMBERS)]
+
+    def __init__(self, engine, model, threads):
+        ctypes.CDLL(os.path.join(engine, "libonnxruntime.so"), mode=ctypes.RTLD_GLOBAL)
+        self.lib = lib = ctypes.CDLL(os.path.join(engine, "libsherpa-onnx-c-api.so"))
+        one, count = ctypes.c_void_p, ctypes.c_int32
+        for name, gives, takes in (
+                ("SherpaOnnxCreateOfflineRecognizer", one, [one]),
+                ("SherpaOnnxCreateOfflineStream", one, [one]),
+                ("SherpaOnnxAcceptWaveformOffline", None, [one, count, one, count]),
+                ("SherpaOnnxDecodeOfflineStream", None, [one, one]),
+                ("SherpaOnnxGetOfflineStreamResult", ctypes.POINTER(self.Heard), [one]),
+                ("SherpaOnnxDestroyOfflineRecognizerResult", None, [one]),
+                ("SherpaOnnxDestroyOfflineStream", None, [one])):
+            f = getattr(lib, name)
+            f.restype, f.argtypes = gives, takes
+        # The files of a model, and how it is to use the memory, are looked for where it is started.
+        os.chdir(model)
+        setup = self.Setup(rate=HEARD_RATE, bands=80, encoder=b"encoder.int8.onnx", decoder=b"decoder.int8.onnx",
+                           joiner=b"joiner.int8.onnx", tokens=b"tokens.txt", threads=threads,
+                           runs_on=b"cpu:engine.config", kind=b"nemo_transducer")
+        self.engine = lib.SherpaOnnxCreateOfflineRecognizer(ctypes.byref(setup))
+        if not self.engine:
+            raise OSError("the words engine didn't start")
+
+    def words(self, sound):
+        """[start, end, word] of each word in [sound], in seconds from its beginning, and how sure of them it is."""
+        lib = self.lib
+        stream = lib.SherpaOnnxCreateOfflineStream(self.engine)
+        lib.SherpaOnnxAcceptWaveformOffline(stream, HEARD_RATE, sound.buffer_info()[0], len(sound))
+        lib.SherpaOnnxDecodeOfflineStream(self.engine, stream)
+        told = lib.SherpaOnnxGetOfflineStreamResult(stream)
+        h = told.contents
+        found = []
+        for i in range(h.count):
+            piece, at = h.pieces[i].decode("utf-8", "replace"), h.at[i]
+            ends = at + max(h.lasted[i] if h.lasted else 0, 0.08)
+            if piece.startswith((" ", "\u2581")) or not found:
+                found.append([at, ends, piece.strip(" \u2581")])
+            else:
+                # A full stop is only known of some time after the word before it has been said.
+                found[-1][1:] = [ends if piece.isalnum() else found[-1][1], found[-1][2] + piece]
+        sure = sum(h.sure[i] for i in range(h.count)) / h.count if h.count and h.sure else 0
+        lib.SherpaOnnxDestroyOfflineRecognizerResult(told)
+        lib.SherpaOnnxDestroyOfflineStream(stream)
+        return [w for w in found if w[2]], sure
+
+
+def beginning(f):
+    """The time in the recording [f] that KueTV's player counts from, on the channel's own clock, in seconds."""
+    one, clock = OnePicture(f), TsRejoin()
+    listed = {pid for _, pid, _ in one.streams}
+    for d, n in one.packets() if listed else ():
+        for p in range(0, n, 188):
+            if (d[p + 1] & 0x1F) << 8 | d[p + 2] in listed:
+                clock.keep(d[p:p + 188])
+                if clock.newest:
+                    return next(iter(clock.newest.values())) / 90000
+    raise ValueError("no times in the recording")
+
+
+def as_ffmpeg_has_it(f, start):
+    """The second [start] of the channel's clock in [f], as ffmpeg counts them: the clock starts again from nought about
+    once a day, and ffmpeg counts on, or from below nought."""
+    ask = ["ffprobe", "-v", "error", "-show_entries", "format=start_time", "-of", "default=nk=1:nw=1", f]
+    said = subprocess.run(ask, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
+    day = TsRejoin.WRAP / 90000
+    try:
+        return start + round((float(said.stdout) - start) / day) * day
+    except ValueError:
+        return start
+
+
+def told_as(stream):
+    """What the list of streams says of one, by the number of each note on it."""
+    notes, at = {}, 5
+    while at + 2 <= len(stream):
+        notes[stream[at]] = stream[at + 2:at + 2 + stream[at + 1]]
+        at += 2 + stream[at + 1]
+    return notes
+
+
+def spoken(f):
+    """Which sound of [f] to listen to, as ffmpeg is told it; None when it has none."""
+    sounds, streams = [], OnePicture(f).streams
+    for kind, pid, x in streams:
+        notes = told_as(x)
+        if kind in OnePicture.SOUNDS or kind == 0x06 and notes.keys() & {0x6A, 0x7A, 0x7C}:
+            language = notes.get(0x0A, b"").ljust(4, b"\0")
+            # English before any other, and the programme before one with the picture described.
+            sounds.append((language[3] == 3, language[:3].lower() != b"eng", len(sounds), pid))
+    return "0:i:%d" % min(sounds)[3] if sounds else None if streams else "0:a:0"
+
+
+def quietest(x, a, b):
+    """The middle of the quietest quarter of a second in [x] from [a] to [b]: where to cut without cutting a word."""
+    step = HEARD_RATE // 50
+    loud = [sum(map(mul, y, y)) for y in (x[k:k + step] for k in range(a, b - step + 1, step))]
+    n = min(12, len(loud))
+    now = sum(loud[:n])
+    best, at = now, 0
+    for k in range(1, len(loud) - n + 1):
+        now += loud[k + n - 1] - loud[k - 1]
+        if now < best:
+            best, at = now, k
+    return a + (at + n // 2) * step
+
+
+def written(rid):
+    """What has been written down of a recording: up to which second, the words, and whether that is all of it."""
+    to, words, whole = 0.0, [], False
+    try:
+        with open(path("rec/" + rid + ".words"), encoding="utf-8") as f:
+            for line in f:
+                # One cut off half way is the last: where it was stopped.
+                if not line.endswith("\n"):
+                    break
+                x = json.loads(line)
+                to, whole = x.get("to", to), x.get("whole", False)
+                words += x.get("words", [])
+    except (OSError, ValueError):
+        pass
+    return to, words, whole
+
+
+def listen(rid, whole, threads, engine, model):
+    """Writes down what is said in a recording, from where it was left. [whole]: it is all there, so to its very end.
+
+    Run as a process of its own: the model takes a lot of memory, and only gives it back by ending. The sound is heard
+    twenty seconds at a time, cut where it is quietest, with a second of what is on either side for the words at the
+    edges.
+    """
+    ctypes.CDLL(None).prctl(1, 9)  # ends when the recorder does
+    try:
+        with open("/proc/self/oom_score_adj", "w") as f:
+            f.write("900")  # the first to go when the server runs out of memory
+    except OSError:
+        pass
+    f, notes = path("rec/" + rid + ".ts"), path("rec/" + rid + ".words")
+    longest, lap = 20 * HEARD_RATE, HEARD_RATE
+    done = written(rid)[0]
+    if os.path.exists(notes):
+        with open(notes, encoding="utf-8") as was, open(notes + ".new", "w", encoding="utf-8") as out:
+            out.writelines(line for line in was if line.endswith("\n"))
+        os.replace(notes + ".new", notes)
+    sound = spoken(f)
+    if sound is None and whole:
+        with open(notes, "a", encoding="utf-8") as out:
+            out.write(json.dumps({"to": done, "words": [], "whole": True}) + "\n")
+        return
+    at = max(done - 1, 0)
+    cut = int((done - at) * HEARD_RATE)
+    start = as_ffmpeg_has_it(f, beginning(f)) + at
+    lift = 100_000 if start < 0 else 0  # seconds: no times below nought go from one step to the next
+    ear = Ear(engine, model, threads)
+    # The faintest hiss under it all: the model hears worse in perfect silence.
+    hiss = array.array("f", (random.uniform(-0.001, 0.001) for _ in range(longest + lap)))
+    low = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-copyts"]
+    skip = ["-ss", "%.3f" % (at - 3)] if at > 3 else []
+    take = low + skip + ["-i", f, "-map", sound or "0:a:0", "-ac", "1", "-ar", str(HEARD_RATE), "-c:a", "pcm_s16le",
+                         "-output_ts_offset", str(lift), "-f", "nut", "pipe:1"]
+    # Each word is where it was said: gaps in the sound become silence. Apart from the first step, because that starts
+    # afresh each time the sound changes, from two channels to six at the end of the adverts.
+    whole_of_it = "aresample=async=1:first_pts=%d" % round((start + lift) * HEARD_RATE)
+    fill = low + ["-f", "nut", "-i", "pipe:0", "-af", whole_of_it, "-f", "f32le", "pipe:1"]
+    with tempfile.TemporaryFile() as said, open(notes, "a", encoding="utf-8") as out:
+        first = subprocess.Popen(take, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said)
+        second = subprocess.Popen(fill, stdin=first.stdout, stdout=subprocess.PIPE, stderr=said)
+        first.stdout.close()
+        x, ended, some = array.array("f"), False, False
+        while True:
+            while not ended and len(x) < longest + lap:
+                b = second.stdout.read(1 << 18)
+                x.frombytes(b[:len(b) // 4 * 4])
+                ended = not b
+                some = some or not ended
+            if not some:
+                said.seek(0)
+                raise OSError("no sound came out of it. " + said.read(300).decode("utf-8", "replace").split("\n")[0])
+            rest = ended and len(x) <= longest + lap
+            if rest and not whole:
+                break
+            end = len(x) if rest else quietest(x, longest - 8 * HEARD_RATE, longest)
+            piece, found = x[:end + lap], []
+            if len(piece) > HEARD_RATE // 4 and max(piece) - min(piece) > 0.002:
+                found, sure = ear.words(array.array("f", map(add, piece, hiss)))
+                # Another language, or only noise.
+                if sure < -0.3:
+                    found = []
+            fits = lambda t: cut <= t * HEARD_RATE and (rest or t * HEARD_RATE < end)
+            said_here = [[round(at + a, 2), round(at + b, 2), w] for a, b, w in found if fits(a)]
+            line = {"to": round(at + end / HEARD_RATE, 2), "words": said_here}
+            if rest:
+                line["whole"] = True
+            out.write(json.dumps(line, ensure_ascii=False) + "\n")
+            out.flush()
+            if rest:
+                break
+            gone = max(0, end - lap)
+            del x[:gone]
+            at += gone / HEARD_RATE
+            cut = end - gone
+        second.stdout.close()
+        for p in (first, second):
+            p.wait()
+
+
+def in_two(words):
+    """The words of one subtitle, on one line or on two of much the same length. None when they are too many."""
+    said = [w[2] for w in words]
+    whole = " ".join(said)
+    if len(whole) <= LINE or len(said) == 1:
+        return whole
+    best = None
+    for i in range(1, len(said)):
+        top, foot = " ".join(said[:i]), " ".join(said[i:])
+        if max(len(top), len(foot)) > LINE:
+            continue
+        cost = abs(len(top) - len(foot)) - (24 if top[-1] in ".?!" else 8 if top[-1] in ",;:" else 0)
+        if best is None or cost < best[0]:
+            best = cost, top + "\n" + foot
+    return best[1] if best else None
+
+
+def subtitles_of(words):
+    """The words set as subtitles: [first second, last second, text] of each. A new one at a pause, at the end of a
+    sentence when there is enough before it, and when two lines are full."""
+    found, now = [], []
+
+    def close(n):
+        nonlocal now
+        found.append([now[0][0], now[n - 1][1], in_two(now[:n])])
+        now = now[n:]
+
+    for w in words:
+        if now:
+            pause, ended = w[0] - now[-1][1], now[-1][2][-1:] in ".?!"
+            long = len(" ".join(x[2] for x in now)) > LINE * 0.8
+            if pause > 1.5 or w[1] - now[0][0] > 7 or ended and (pause > 0.35 or long):
+                close(len(now))
+            elif in_two(now + [w]) is None:
+                # Full: ends with a sentence, or else at a comma, so that what belongs together stays together.
+                ends = [i for i in range(len(now), len(now) // 3, -1) if now[i - 1][2][-1:] in ".?!"]
+                ends += [i for i in range(len(now), len(now) // 2, -1) if now[i - 1][2][-1:] in ",;:"]
+                close(ends[0] if ends else len(now))
+        now.append(w)
+    if now:
+        close(len(now))
+    # Each stays up long enough to read, until the next at the most.
+    for x, after in zip(found, found[1:] + [None]):
+        x[1] = max(x[1] + 0.4, x[0] + max(1.2, len(x[2]) / 16))
+        if after:
+            x[1] = min(x[1], after[0] - 0.04)
+    return found
+
+
+words_kept = {}  # recording id -> its notes as they were last read, and the subtitles made of them
+
+
+def subtitles(rid):
+    """The subtitles of a recording so far: up to where they go, whether that is all, and [first, last, text] of each,
+    in thousandths of a second."""
+    try:
+        about = os.stat(path("rec/" + rid + ".words"))
+    except OSError:
+        return None
+    mark = about.st_mtime_ns, about.st_size
+    kept_mark, made = words_kept.get(rid, (None, None))
+    if kept_mark == mark:
+        return made
+    to, words, whole = written(rid)
+    found = subtitles_of(words)
+    # The last one may go on in what is still to be heard.
+    if found and not whole and to - words[-1][1] < 2:
+        to = found.pop()[0]
+    lines = [[int(a * 1000), int(b * 1000), re.sub(r"(?<=\w)(?=[$£€])", " ", t)] for a, b, t in found]
+    made = {"to": int(to * 1000), "whole": whole, "lines": lines}
+    with lock:
+        while len(words_kept) > 3:
+            words_kept.pop(next(iter(words_kept)))
+        words_kept[rid] = mark, made
+    return made
+
+
+def forget_words(rid):
+    """What was written down is of a recording that has changed: it is listened to again."""
+    try:
+        os.remove(path("rec/" + rid + ".words"))
+    except OSError:
+        pass
+
+
+def words_wanted():
+    return load("words.json", {}).get("on", True)
+
+
+def watched(rid):
+    """Whether KueTV is playing it now."""
+    return time.time() - asked.get(rid, 0) < 90
+
+
+def unheard(rec):
+    """Whether the words of a recording are still to be written down: not tried yet, or in vain by an older recorder."""
+    return not rec.get("locked") and ("words" not in rec or rec["words"] == "failed" and rec.get("tried") != VERSION)
+
+
+def next_to_hear():
+    """The recording whose words are wanted most, and whether it is all there: one being watched, then one being made
+    now, then the newest. None when there is nothing to do or this server is busy."""
+    able = strong()
+    if not words_wanted() or not able and not quiet(60):
+        return None
+    now = time.time()
+    with lock:
+        ready = [(r["id"], True, r["title"], r["start"]) for r in load("recordings.json", []) if unheard(r)]
+        # In pieces of a few minutes, as they come.
+        going = [(k + "-" + str(int(v["start"] / 1000)), False, v["title"], v["start"]) for k, v in running.items()
+                 if now - v["start"] / 1000 > 90 and now > hear_more.get(k + "-" + str(int(v["start"] / 1000)), 0)]
+    left = [x for x in ready + (going if able else [])
+            if now > hear_again.get(x[0], 0) and os.path.exists(path("rec/" + x[0] + ".ts"))]
+    return max(left, key=lambda x: (watched(x[0]), not x[1], x[3]), default=None)
+
+
+def heard_to(rid):
+    """Up to which second a recording has been listened to, from the last thing written down."""
+    try:
+        with open(path("rec/" + rid + ".words"), "rb") as f:
+            f.seek(max(0, os.path.getsize(f.name) - (1 << 16)))
+            return json.loads(f.read().split(b"\n")[-2])["to"]
+    except (OSError, ValueError, LookupError):
+        return 0
+
+
+def hear(rid, whole, title):
+    """Has the words of one recording written down by a process of its own, and stops it when something comes first."""
+    part = model()
+    if part is None:
+        trouble["why"] = "not enough memory on the server"
+    engine = part and kept("recorder-engine-" + platform.machine())
+    ears = engine and kept(part)
+    if not ears:
+        hear_again[rid] = time.time() + 600
+        return
+    trouble.pop("why", None)
+    cores = machine()[3]
+    threads = max(1, min(4, cores // 2 if running else cores))
+    cmd = ["nice", "-n", "19", sys.executable, os.path.abspath(__file__), "--listen", rid,
+           "whole" if whole else "so far", str(threads), engine, ears]
+    # In a group of its own: a server that runs out of memory then ends this alone, and not the recorder with it.
+    if os.path.isdir("/run/systemd/system") and os.geteuid() == 0 and shutil.which("systemd-run"):
+        cmd = ["systemd-run", "--scope", "--quiet", "--collect", "-p", "CPUWeight=1", "-p", "IOWeight=1"] + cmd
+    began = moved = time.time()
+    making.update(id=rid, title=title, to=heard_to(rid))
+    stopped = False
+    with tempfile.TemporaryFile() as said:
+        nothing = subprocess.DEVNULL
+        p = subprocess.Popen(cmd, stdin=nothing, stdout=nothing, stderr=said, start_new_session=True)
+        while p.poll() is None:
+            time.sleep(1)
+            to, first = heard_to(rid), next_to_hear()
+            if to > making["to"]:
+                making["to"], moved = to, time.time()
+            another = first and first[0] != rid and watched(first[0]) and not watched(rid)
+            unwanted = not words_wanted() or not os.path.exists(path("rec/" + rid + ".ts"))
+            if another or unwanted or not strong() and not quiet(60) or time.time() - moved > 900:
+                stopped = True
+                try:
+                    os.killpg(p.pid, 9)
+                except OSError:
+                    p.kill()
+                break
+        p.wait()
+        said.seek(0)
+        wrong = said.read().decode("utf-8", "replace").strip().split("\n")[-1] if p.returncode else ""
+    if stopped:
+        return
+    if wrong or p.returncode:
+        hear_tries[rid] = hear_tries.get(rid, 0) + 1
+        hear_again[rid] = time.time() + 600
+        log("couldn't write down the words of", title + ":", wrong or "it was stopped")
+    elif not whole:
+        hear_more[rid] = time.time() + (60 if watched(rid) else 150)
+        return
+    to, words, done = written(rid)
+    if done or hear_tries.get(rid, 0) >= 3:
+        with lock:
+            recs = load("recordings.json", [])
+            for x in recs:
+                if x["id"] == rid:
+                    x.update(words="made" if words else "none" if done else "failed", tried=VERSION)
+            save("recordings.json", recs)
+        took = int(time.time() - began)
+        length = int(to // 60)
+        log("words written down:", len(words), "in", title + ",", length, "minutes of it, in", took, "s with", part)
+
+
+def words_status():
+    """For KueTV: whether words are made, of what now, how many recordings are left, and what is wrong if not."""
+    whole, free, swap, cores = machine()
+    with lock:
+        left = [r for r in load("recordings.json", []) if unheard(r)]
+    now = dict(making)
+    return {"on": words_wanted(), "now": now.get("title", ""), "now_to": int(now.get("to", 0)), "left": len(left),
+            "why": trouble.get("why", ""), "large": (model() or "").endswith("large"), "memory": whole, "free": free,
+            "swap": swap, "cores": cores, "kind": platform.machine()}
+
+
+def writer():
+    """The words of each recording, one after another."""
+    while True:
+        time.sleep(5)
+        try:
+            job = next_to_hear()
+            if job:
+                hear(*job[:3])
+        except Exception as e:
+            log("writer:", e)
+            time.sleep(300)
+        making.clear()
 
 
 def halt(pid, how):
@@ -556,8 +1094,44 @@ def halt(pid, how):
     return True
 
 
+def carry_on(f):
+    """Goes to the end of [f], a recording cut short, and gives what puts the rest onto it without repeating any."""
+    size = f.seek(0, 2) // 188 * 188
+    f.truncate(size)
+    f.seek(max(0, size - (8 << 20)) // 188 * 188)
+    joining = TsRejoin()
+    joining.feed(f.read())
+    try:
+        joining.seconds = (joining.newest[joining.lead] - beginning(f.name) * 90000) % TsRejoin.WRAP / 90000
+    except (ValueError, LookupError):
+        joining.seconds = 0.0
+    return joining
+
+
+def pick_up():
+    """What was being recorded when the recorder was stopped in the middle: the rest of it, or, over by now, what there
+    is of it."""
+    for pid, plan in load("now.json", {}).items():
+        log("picking up", plan["title"], "where it was cut short")
+        with lock:
+            running[pid] = started(plan)
+        threading.Thread(target=record, args=(plan,), daemon=True).start()
+
+
 def record(plan):
     """Records one plan to its stop time, from the first of its addresses that plays; on a break, carries on."""
+    pid = str(plan["id"])
+    with lock:
+        save("now.json", dict(load("now.json", {}), **{pid: plan}))
+    try:
+        record_it(plan)
+    finally:
+        with lock:
+            running.pop(pid, None)
+            save("now.json", {k: v for k, v in load("now.json", {}).items() if k != pid})
+
+
+def record_it(plan):
     pid = str(plan["id"])
     name = pid + "-" + str(int(plan["start"] / 1000)) + ".ts"
     out = path("rec/" + name)
@@ -580,6 +1154,8 @@ def record(plan):
         log("left out", len(shut), "locked of", len(urls), "addresses of", plan.get("channel"))
         why.update({n: "this version is locked" for n, u in enumerate(urls) if u in shut})
     with open(out, "r+b" if os.path.exists(out) else "w+b") as f, tempfile.TemporaryFile() as said:
+        if os.path.getsize(out):
+            joining, runs = carry_on(f), 1
         while time.time() < stop - 5 and pid not in halts:
             if len(shut) >= len(set(urls)):
                 break
@@ -651,6 +1227,7 @@ def record(plan):
                         save("bad.json", dict(bad_now(), **{url: time.time()}))
                 f.seek(before)
                 f.truncate()
+                forget_words(name[:-3])
                 joining = TsRejoin()
                 i += 1
                 continue
@@ -756,6 +1333,7 @@ def fetch(job):
             os.remove(path("rec/" + name[:-3] + ".jpg"))
         except OSError:
             pass
+        forget_words(name[:-3])
         save("recordings.json", recs)
         save("failed.json", [x for x in load("failed.json", []) if x["id"] != plan["id"]])
     remember(plan, joining.seconds)
@@ -823,7 +1401,7 @@ def scheduler():
                             save("done.json", sorted(done)[-2000:])
                             log("already have this episode of", plan["title"], "- not recorded again")
                             continue
-                        running[pid] = {"title": plan["title"], "channel": plan.get("channel", ""), "start": plan["start"], "until": plan["stop"], "source": 0, "ep": ep}
+                        running[pid] = started(plan)
                         done.add(pid)
                         save("done.json", sorted(done)[-2000:])
                         threading.Thread(target=record, args=(plan,), daemon=True).start()
@@ -867,10 +1445,12 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 plans = load("plans.json", {"at": 0, "plans": []})
                 have = load("have.json", {})
+                told = "id", "title", "channel", "start", "stop", "series"
                 return self.reply(200, {"version": VERSION, "free_gb": round(free_gb(), 1), "plans": len(plans["plans"]), "at": plans.get("at", 0),
                                         "recording": [dict(v, id=k) for k, v in running.items()], "failed": load("failed.json", [])[-10:],
                                         "have": [p["id"] for p in plans["plans"] if ep_of(p) in have], "bad": list(bad_now()),
-                                        "set": [{k: p.get(k) for k in ("id", "title", "channel", "start", "stop", "series")} for p in plans["plans"]], "fixing": len(load("fix.json", []))})
+                                        "set": [{k: p.get(k) for k in told} for p in plans["plans"]],
+                                        "fixing": len(load("fix.json", [])), "words": words_status()})
         if r == "/api/recordings":
             with lock:
                 return self.reply(200, sorted(load("recordings.json", []), key=lambda x: -x["start"]))
@@ -878,6 +1458,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.video(r[3:].removesuffix(".ts"), head)
         if r.startswith("/p/"):
             return self.photo(r[3:].removesuffix(".jpg"))
+        if r.startswith("/s/"):
+            return self.subtitles(r[3:])
         self.reply(404, {"error": "no"})
 
     def photo(self, rid):
@@ -892,6 +1474,22 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def subtitles(self, rid):
+        """The subtitles made of a recording, or of one being made: those from [from] on, and up to where they go."""
+        with lock:
+            rec = next((x for x in load("recordings.json", []) if x["id"] == rid), None)
+            known = rec is not None or any(rid.startswith(k + "-") for k in running)
+        if not known:
+            return self.reply(404, {"error": "no"})
+        asked[rid] = time.time()
+        since = int((urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("from") or ["0"])[0])
+        found = dict(subtitles(rid) or {"to": 0, "whole": False, "lines": []})
+        found["lines"] = [x for x in found["lines"] if x[0] >= since]
+        # None will come: it holds none, or they can't be made of it.
+        rec = rec or {}
+        found["never"] = rec.get("words") in ("none", "failed") or bool(rec.get("locked")) or not words_wanted()
+        self.reply(200, found)
 
     def video(self, rid, head):
         with lock:
@@ -945,6 +1543,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         if not self.allowed():
             return self.reply(403, {"error": "key"})
+        if self.route() == "/api/words":
+            on = bool(self.body().get("on", True))
+            with lock:
+                save("words.json", {"on": on})
+            log("words for subtitles:", "on" if on else "off")
+            return self.reply(200, words_status())
         if self.route() != "/api/plans":
             return self.reply(404, {"error": "no"})
         sent = self.body()
@@ -1040,13 +1644,18 @@ def updater():
             log("update check failed:", e)
 
 
-if __name__ == "__main__":
+def main():
     log("KueTV cloud recorder", VERSION, "on port", PORT, "free", round(free_gb(), 1), "GB")
     # Failures kept with no reason are cleared.
     save("failed.json", [x for x in load("failed.json", []) if x.get("why")])
-    threading.Thread(target=scheduler, daemon=True).start()
-    threading.Thread(target=updater, daemon=True).start()
-    threading.Thread(target=fixer, daemon=True).start()
-    threading.Thread(target=photographer, daemon=True).start()
-    threading.Thread(target=slimmer, daemon=True).start()
+    pick_up()
+    for work in (scheduler, updater, fixer, photographer, slimmer, writer):
+        threading.Thread(target=work, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--listen"]:
+        listen(sys.argv[2], sys.argv[3] == "whole", int(sys.argv[4]), sys.argv[5], sys.argv[6])
+    else:
+        main()

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -121,18 +121,19 @@ object StreamingSearch {
         return out
     }
 
+    private val notInWords = Regex("[^a-z0-9 ]")
+    private val spaces = Regex("\\s+")
+    private val country = Regex("^(\\[[^]]*]|\\|[^|]*\\||[A-Z]{2,4}\\s*[-:|]\\s)\\s*")
+    private val yearAtEnd = Regex("\\s*[(\\[]((19|20)\\d\\d)[)\\]]\\s*$")
+    private val withAds = Regex("\\s+(standard |basic )?with ads$", RegexOption.IGNORE_CASE)
+
     /** Words only, "+" as "plus": "Disney+" and "Disney Plus" are the same. */
     internal fun norm(s: String): String =
-        s.lowercase().replace("+", " plus").replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+        s.lowercase().replace("+", " plus").replace(notInWords, " ").replace(spaces, " ").trim()
 
     /** A title as people read it: no country mark in front ("UK: ", "[UK] ", "|UK| ") and no year at the end. */
     internal fun bareTitle(name: String): String =
-        name
-            .trim()
-            .replace(Regex("^(\\[[^]]*]|\\|[^|]*\\||[A-Z]{2,4}\\s*[-:|]\\s)\\s*"), "")
-            .replace(Regex("\\s*[(\\[]((19|20)\\d\\d)[)\\]]\\s*$"), "")
-            .trim()
-            .ifBlank { name.trim() }
+        name.trim().replace(country, "").replace(yearAtEnd, "").trim().ifBlank { name.trim() }
 
     /**
      * The same title from anywhere gives the same key: "The Young Pope (2016)", "UK: The Young Pope" and "Young Pope".
@@ -141,8 +142,7 @@ object StreamingSearch {
         norm(bareTitle(name)).removePrefix("the ").removePrefix("a ").replace(" and ", " ")
 
     /** One name for a service whatever its plan: "Netflix Standard with Ads" is Netflix. */
-    internal fun serviceBase(service: String): String =
-        service.replace(Regex("\\s+(standard |basic )?with ads$", RegexOption.IGNORE_CASE), "").trim()
+    internal fun serviceBase(service: String): String = service.replace(withAds, "").trim()
 
     /**
      * Whether an app on the TV is the service: one name holds the other, as whole words ("Prime Video" in "Amazon Prime

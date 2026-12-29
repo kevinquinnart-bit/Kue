@@ -689,6 +689,8 @@ object CatchUpApps {
     private val marks = Regex("\\p{Mn}+")
     private val tag = Regex("^[a-z]{2,3}\\s*[:|]\\s*")
     private val versionWords = Regex("\\(.*?\\)|\\[.*?\\]|\\b(hd|fhd|uhd|4k|sd|uk|london|ni|raw|backup)\\b")
+    private val betweenWords = Regex("[^a-z0-9]+")
+    private val notInKey = Regex("[^a-z0-9+]")
     private val http by lazy { Provider.http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build() }
 
     internal fun plain(text: String): String =
@@ -703,7 +705,7 @@ object CatchUpApps {
             .lowercase()
             .replace("&", "and")
             .replace("'", "")
-            .replace(Regex("[^a-z0-9]+"), "-")
+            .replace(betweenWords, "-")
             .trim('-')
 
     private fun channelKey(name: String): String =
@@ -713,7 +715,7 @@ object CatchUpApps {
             .replace(tag, "")
             .replace(versionWords, " ")
             .replace("&", "")
-            .replace(Regex("[^a-z0-9+]"), "")
+            .replace(notInKey, "")
 
     /**
      * The app a channel's past programmes are in, by its name in [TvAppList]. Null for +1 channels and channels with no
@@ -1226,6 +1228,7 @@ object RteCatchUp {
     private var loadedAt = 0L
 
     private const val FEEDS = "https://feed.entertainment.tv.theplatform.eu/f/1uC-gC/"
+    private val episodeAtEnd = Regex("\\s+S\\d+\\s*E\\d+$")
     private val http by lazy { Provider.http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build() }
 
     private fun get(url: String): String =
@@ -1338,7 +1341,7 @@ object RteCatchUp {
             // A one-off's title carries " S1 E1", which isn't shown; RTÉ Player opens it by the number ending its id.
             val movieId = if (type == "movie") e.optString("id").substringAfterLast('/').filter { it.isDigit() } else ""
             if (type == "movie" && movieId.isEmpty()) continue
-            val shown = if (type == "movie") title.replace(Regex("\\s+S\\d+\\s*E\\d+$"), "") else title
+            val shown = if (type == "movie") title.replace(episodeAtEnd, "") else title
             val show =
                 Show(
                     guid,
@@ -1354,12 +1357,15 @@ object RteCatchUp {
         return out
     }
 
+    private val accents = Regex("\\p{Mn}+")
+    private val betweenWords = Regex("[^a-z0-9]+")
+
     fun link(show: Show): String {
         val slug =
             Normalizer.normalize(show.title, Normalizer.Form.NFD)
-                .replace(Regex("\\p{Mn}+"), "")
+                .replace(accents, "")
                 .lowercase()
-                .replace(Regex("[^a-z0-9]+"), "-")
+                .replace(betweenWords, "-")
                 .trim('-')
                 .ifBlank { "x" }
         // Tried on the TV: a one-off opens by movie/<any slug>/<its number>, a series by series/<any slug>/<guid>.

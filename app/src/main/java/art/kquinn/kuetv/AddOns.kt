@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuetv
 
 import com.google.gson.JsonArray
@@ -208,6 +208,8 @@ object AddOns {
     var lastCatalogues: List<Catalogue> = emptyList()
         private set
 
+    private val figures = Regex("\\d+")
+
     private fun item(type: String, m: JsonObject): CatItem? {
         val id = m.text("id")
         val name = m.text("name")
@@ -223,7 +225,7 @@ object AddOns {
                 genre = genres,
                 year = m.text("releaseInfo").ifEmpty { m.text("year") },
                 rating = About.rating(m.text("imdbRating")),
-                minutes = Regex("\\d+").find(m.text("runtime"))?.value?.toIntOrNull() ?: 0,
+                minutes = figures.find(m.text("runtime"))?.value?.toIntOrNull() ?: 0,
             )
         return CatItem(id, type, name, m.text("poster"), about)
     }
@@ -569,7 +571,7 @@ object AddOns {
                 when {
                     spare != null -> 0
                     ownSub(row) != null -> 150
-                    has(words(row), "SUBS?", "ESUBS?", "MSUBS?", "SUBTITLES?", "SUBBED") -> 40
+                    hasMark(words(row), "SUBS?", "ESUBS?", "MSUBS?", "SUBTITLES?", "SUBBED") -> 40
                     else -> 0
                 }
             }
@@ -808,8 +810,13 @@ object AddOns {
             "uk",
         )
 
+    private val betweenWords = Regex("[^a-z0-9]+")
+    private val aYear = Regex("(19|20)\\d\\d")
+    /** What comes straight after a title in a release's name. */
+    private val afterTitle = Regex("^((19|20)\\d\\d|\\d{3,4}p|s\\d{1,2}e\\d{1,3}|s\\d{1,2}|2160p|4k|uhd)$")
+
     private fun titleWords(text: String): List<String> =
-        text.lowercase().replace("'", "").replace("’", "").replace("&", " and ").split(Regex("[^a-z0-9]+")).filter {
+        text.lowercase().replace("'", "").replace("’", "").replace("&", " and ").split(betweenWords).filter {
             it.isNotEmpty()
         }
 
@@ -820,13 +827,12 @@ object AddOns {
      * checked.
      */
     internal fun otherTitle(text: String, name: String): Boolean {
-        val asked = titleWords(name).filter { it !in noise && !Regex("(19|20)\\d\\d").matches(it) }
+        val asked = titleWords(name).filter { it !in noise && !aYear.matches(it) }
         if (asked.isEmpty()) return false
-        val mark = Regex("^((19|20)\\d\\d|\\d{3,4}p|s\\d{1,2}e\\d{1,3}|s\\d{1,2}|2160p|4k|uhd)$")
         val verdicts =
             text.lines().mapNotNull { line ->
                 val t = titleWords(line)
-                val at = t.indexOfFirst { mark.matches(it) }
+                val at = t.indexOfFirst { afterTitle.matches(it) }
                 if (at <= 0) return@mapNotNull null
                 val theirs = t.subList(0, at).filter { it !in noise }
                 if (theirs.isEmpty()) return@mapNotNull null
@@ -852,10 +858,6 @@ object AddOns {
                 row.inner("behaviorHints")?.text("filename").orEmpty())
             .uppercase()
 
-    private fun has(text: String, vararg any: String): Boolean = any.any {
-        Regex("(?<![A-Z0-9])" + it + "(?![A-Z0-9])").containsMatchIn(text)
-    }
-
     private val flag = Regex("[\\uD83C][\\uDDE6-\\uDDFF][\\uD83C][\\uDDE6-\\uDDFF]")
     private const val FLAG_GB = "🇬🇧"
     private const val FLAG_US = "🇺🇸"
@@ -869,23 +871,23 @@ object AddOns {
     fun score(text: String): Int {
         var s =
             when {
-                has(text, "1080P", "1080I", "FHD", "FULL ?HD") -> 300
-                has(text, "720P") -> 200
-                has(text, "2160P", "4K", "UHD") -> 100
-                has(text, "480P", "576P", "360P", "SD") -> 0
+                hasMark(text, "1080P", "1080I", "FHD", "FULL ?HD") -> 300
+                hasMark(text, "720P") -> 200
+                hasMark(text, "2160P", "4K", "UHD") -> 100
+                hasMark(text, "480P", "576P", "360P", "SD") -> 0
                 else -> 50
             }
-        if (has(text, "DTS", "DTS-?HD", "DTS-?X", "TRUEHD", "TRUE-HD")) s -= 150
-        if (has(text, "REMUX")) s -= 60
-        if (has(text, "DV", "DOVI", "DOLBY ?VISION")) s -= 30
-        if (has(text, "3D", "HSBS", "SBS")) s -= 400
-        if (has(text, "CAM", "HDCAM", "CAMRIP", "TS", "HDTS", "TELESYNC", "TELECINE", "SCR", "SCREENER")) s -= 500
+        if (hasMark(text, "DTS", "DTS-?HD", "DTS-?X", "TRUEHD", "TRUE-HD")) s -= 150
+        if (hasMark(text, "REMUX")) s -= 60
+        if (hasMark(text, "DV", "DOVI", "DOLBY ?VISION")) s -= 30
+        if (hasMark(text, "3D", "HSBS", "SBS")) s -= 400
+        if (hasMark(text, "CAM", "HDCAM", "CAMRIP", "TS", "HDTS", "TELESYNC", "TELECINE", "SCR", "SCREENER")) s -= 500
         val english =
-            has(text, "ENG", "ENGLISH", "MULTI", "DUAL", "DUAL ?AUDIO") ||
+            hasMark(text, "ENG", "ENGLISH", "MULTI", "DUAL", "DUAL ?AUDIO") ||
                 text.contains(FLAG_GB) ||
                 text.contains(FLAG_US)
         val other =
-            has(
+            hasMark(
                 text,
                 "ITA",
                 "ITALIAN",

@@ -1,4 +1,4 @@
-// v2026.12.28.4
+// v2026.12.29.2
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -740,7 +740,7 @@ internal fun MainScreen(
     // Back from any section goes to Home. A page open inside a section (a channel's guide, a series) closes first.
     // As the TV's home screen, Back on Home has nowhere to go: it lands on Exit, the way to the TV's own.
     val onTv = !LocalPhone.current
-    val isHome = remember { onTv && Exit.homeIsKueTv(context) }
+    val isHome by produceState(false) { value = onTv && withContext(Dispatchers.Default) { Exit.homeIsKueTv(context) } }
     val exitFocus = remember { FocusRequester() }
     BackHandler(enabled = section == Section.HOME && isHome) { runCatching { exitFocus.requestFocus() } }
     // Staying after all: the remote goes back to Exit.
@@ -1980,7 +1980,7 @@ internal fun MainScreen(
                                                     // KueTV as the TV's own home screen: the TV opens it whenever it
                                                     // starts, with nothing of KueTV's needing to run
                                                     // first. Any Android TV or Google TV; not Fire TV.
-                                                    if (!isFire(context)) TvHomeRows(context, "127.0.0.1")
+                                                    if (!isFire(context)) TvHomeRows(context)
                                                 }
                                             }
                                         SettingsPlan.REMINDERS ->
@@ -2670,24 +2670,7 @@ internal fun MainScreen(
                                                     look = Look.OTHER,
                                                     switch = subtitlesOn,
                                                 )
-                                                FocusRow(
-                                                    "Make missing subtitles",
-                                                    {
-                                                        if (!AutoSubs.on(context)) AutoSubs.set(context, true)
-                                                        else if (!AutoSubs.ready(context) && AutoSubs.progress < 0)
-                                                            AutoSubs.download(context.applicationContext)
-                                                        else AutoSubs.set(context, false)
-                                                    },
-                                                    look = Look.OTHER,
-                                                    switch = remember(Choices.changes) { AutoSubs.on(context) },
-                                                    below =
-                                                        if (AutoSubs.progress >= 0)
-                                                            "Downloading " + AutoSubs.progress + "%"
-                                                        else if (AutoSubs.on(context) && !AutoSubs.ready(context))
-                                                            AutoSubs.problem.ifEmpty { "Not downloaded" } +
-                                                                " · OK to try again"
-                                                        else "For live TV, films and recordings · English",
-                                                )
+                                                MadeSubtitlesRows()
                                                 FocusRow(
                                                     "Subtitle language",
                                                     { Choices.subtitleLang(context, Langs.after(subtitleLang).code) },

@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -1230,7 +1230,7 @@ fun PlayerScreen(
         stops.clear()
         hasPlayed[0] = false
         started[0] = false
-        subs.opening("$index:$stream", item.name)
+        subs.opening("$index:$stream", item.name, now?.url ?: item.url)
         val torrent = (now?.url ?: item.url).startsWith("magnet:")
         if (torrent && moved == null) moved = "This one is a torrent. It can take a minute to start."
         if (torrent) usedTorrent[0] = true
@@ -1784,7 +1784,10 @@ fun PlayerScreen(
             val film = !live && item != null && item.poster != null && !EPISODE.containsMatchIn(item.name)
             stylePicked =
                 if (item == null) SoundStyle.NORMAL
-                else SoundProfile.pick(item.name, item.kind, title, now?.description.orEmpty(), film)
+                else
+                    withContext(Dispatchers.Default) {
+                        SoundProfile.pick(item.name, item.kind, title, now?.description.orEmpty(), film)
+                    }
             val use = styleChosen ?: if (styleAuto) stylePicked else SoundStyle.NORMAL
             SoundProfile.current = use
             if (use != said) {
@@ -1889,8 +1892,9 @@ fun PlayerScreen(
             showName += 1
         }
     }
-    // Its own subtitles, or made here from the sound when it sends none and that is switched on in Settings.
-    val makesSubs = subtitlesAtWork(subs, player, index, paused, say)
+    // Its own subtitles; or, when it sends none, the cloud recorder's, or made here if that is on in Settings.
+    val from = streamsAt(index).getOrNull(stream)?.url ?: items.getOrNull(index)?.url.orEmpty()
+    val makesSubs = subtitlesAtWork(subs, player, index, from, paused, say)
     val subsButton =
         Control(
             if (subs.on) "Subtitles on" else "Subtitles off",
@@ -2649,17 +2653,12 @@ fun PlayerScreen(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                pictureView(ctx).apply {
                     this.player = player
-                    // KueTV's own box and buttons, for everything it plays.
-                    useController = false
                     isFocusable = false
                     // Nothing inside the picture may take the remote from KueTV's own keys.
                     descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                     keepScreenOn = true
-                    // A film's bar has a subtitles button, to pick a language or turn them off.
-                    setShowSubtitleButton(true)
-                    // Subtitles: large white letters on a dark band, the same on every channel and film.
                     // Subtitles: as chosen in Settings › Watching (large white letters on a dark band to begin with).
                     subs.put(this)
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
@@ -3905,8 +3904,7 @@ fun MiniTv(item: Playable, modifier: Modifier = Modifier, nameOnPicture: Boolean
             AndroidView(
                 modifier = m,
                 factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        useController = false
+                    pictureView(ctx).apply {
                         isFocusable = false
                     }
                 },
