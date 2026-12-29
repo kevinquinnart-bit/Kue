@@ -1,0 +1,43 @@
+    8  
+   28  install Performing Streamed Install
+Success
+   81    OK  Recordings opens | 
+   87    OK  the recording is there | 
+   96    OK  it can be shared | ['A', 'A Place in the Sun', 'Tue 29 Dec 19:48 · 2 min · Channel 4 · Cloud · 31 MB', 'A couple look for a home by the sea.', 'Play', 'Share', 'Delete', 'Mark as watched', 'Close']
+  106    OK  the recorder has made its link | 1799185827673
+  109    OK  the phone's own share list is up | topResumedActivity=ActivityRecord{6baba40 u0 com.android.intentresolver/.ChooserActivityLauncher t10}
+  109    OK  with the link in it | ['Sharing text', 'A Place in the Sun\nTue 29 Dec 19:48 · 2 min · Channel 4\nWorks on this Wi-Fi only, until Tue 5 Jan\nhttp://10.0.2.2:8090/w/N5AfprQ2cGiTgrUKAJUFwQ', 'Copy', 'No recommended people to share with', 'Quick Share', 'Chrome', 'Drive', 'Copy to clipboard', 'Drive', 'Messages']
+  109    OK  never the key | 
+  109    OK  KueTV itself is not in the list | 
+  130    BAD the list says Shared | ['TV', 'Tuesday 29 December · 21:50', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  153     Chrome versionName=124.0.6367.219
+Failed to write while dumping service package: Broken pipe ['Chrome notifications make things easier', 'You’ll be able to easily manage media controls, Incognito sessions, downloads and more', 'No thanks', 'Continue']
+  153    BAD the link opens in Chrome | ['Chrome notifications make things easier', 'You’ll be able to easily manage media controls, Incognito sessions, downloads and more', 'No thanks', 'Continue']
+  163     recorder: ['2026-12-29 21:49:34 plans: 0\n', '2026-12-29 21:49:50 plans: 0\n', '2026-12-29 21:50:27 shared: A Place in the Sun\n', '2026-12-29 21:50:36 ready to share: A Place in the Sun in 7 s\n']
+  191    OK  it can be ended | 
+  195    OK  and is | 
+  195    OK  the old link opens nothing | 410
+  195  and ([FORCE STOP] stop art.kquinn.kuetv due to from pid 3915 · using 0 MB)
+29 Dec 21:49:31  Home: the TV started up (Android's start-up message); Home button watcher not running yet
+29 Dec 21:49:31  App: opened, version 0.1.9000; the TV has been on for 1 min
+29 Dec 21:49:31  Memory: free 1644 MB of 2977 MB; KueTV using 3 MB, plus 5 MB for video and sound, allowed 576 MB
+29 Dec 21:49:31  Storage: free on the TV 4.7 GB; KueTV: Other short-term files 0 MB, Lists, guides and settings 0 MB
+29 Dec 21:49:32  Sync: on: answering the other device
+29 Dec 21:49:32  Provider: reading the kept lists took 0.3 seconds: no file
+29 Dec 21:49:32  Free channels: 0 channels in all, from 0 lists and the add-ons
+29 Dec 21:49:32  Aerial: no live TV on this device
+29 Dec 21:49:32  Recorder's subtitles: switched off · 15700 MB, 4 × x86_64, large model
+29 Dec 21:49:33  VPN: notconnected · step NOPROCESS
+29 Dec 21:49:34  Cloud recorder: has 0 to record
+29 Dec 21:49:37  Opening: played, 60 pictures a second, waited for 0, the screen late 32 times, 17 ms to unpack one
+29 Dec 21:49:45  Provider: loaded: 8427 channels, 21971 films, 6745 series
+29 Dec 21:49:48  Provider: sorting the channels took 2.7 seconds: 2777 rows
+29 Dec 21:49:50  Cloud recorder: has 0 to record
+29 Dec 21:50:06  Free guides: read: 71 of the lists' channels have a free guide
+29 Dec 21:50:10  Health check: Nothing dead. 2 of 7 to look at
+29 Dec 21:50:27  Share: a recording's link made
+29 Dec 21:51:33  Sync: on: answering the other device
+  195    OK  KueTV never stopped by itself | 
+  195  === done: 12 of 14 as they should be
+  195    not so: the list says Shared
+  195    not so: the link opens in Chrome
