@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuetv
 
 import android.Manifest
@@ -506,6 +506,7 @@ internal class Playing(val items: List<Playable>, val index: Int, val live: Bool
 internal fun App() {
     val context = LocalContext.current
     BackStays()
+    ShareCode()
     var account by remember { mutableStateOf(AccountStore.load(context)) }
     var editing by remember { mutableStateOf(false) }
     // What the provider last sent. The lists the screens use, [library], are these with any free channels added.
