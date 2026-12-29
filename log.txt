@@ -1,0 +1,42 @@
+    7  
+   28  install Performing Streamed Install
+Success
+   80    OK  Recordings opens | 
+   86    OK  the recording is there | 
+   94    OK  it can be shared | ['A', 'A Place in the Sun', 'Tue 29 Dec 20:01 · 2 min · Channel 4 · Cloud · 31 MB', 'A couple look for a home by the sea.', 'Play', 'Share', 'Delete', 'Mark as watched', 'Close']
+  105    OK  the recorder has made its link | 1799186557971
+  107    OK  the phone's own share list is up | topResumedActivity=ActivityRecord{45c98d9 u0 com.android.intentresolver/.ChooserActivityLauncher t10}
+  107    OK  with the link in it | ['Sharing text', 'A Place in the Sun\nTue 29 Dec 20:01 · 2 min · Channel 4\nWorks on the home Wi-Fi only, until Tue 5 Jan\nhttp://10.0.2.2:8090/w/x9TNKDzCtqkYn9msJgmmrg', 'Copy', 'No recommended people to share with', 'Quick Share', 'Chrome', 'Drive', 'Copy to clipboard', 'Drive', 'Messages']
+  107    OK  never the key | 
+  107    OK  KueTV itself is not in the list | 
+  112    OK  the list says Shared | ['Movies', 'Series', 'Recordings', 'TV apps', 'Recordings', "Google Drive isn't set up. Recordings stay here.", 'Device', 'Videos', 'Network', 'NAS', 'Delete', 'Watched or all', 'Recorded · 1 · 31 MB', 'Select all', 'Select none', 'Select A Place in the Sun', 'A', 'A Place in the Sun', 'Unplayed', '
+  142     Chrome versionName=124.0.6367.219
+Failed to write while dumping service package: Broken pipe ['Web View', 'Open the home page', 'Your connection to this site is not secure', '10.0.2.2:8090/w/x9TNKDzCtqkYn9msJgmmrg', 'Switch or close tabs', 'Customize and control Google Chrome']
+  142    BAD the link opens in Chrome | ['Web View', 'Open the home page', 'Your connection to this site is not secure', '10.0.2.2:8090/w/x9TNKDzCtqkYn9msJgmmrg', 'Switch or close tabs', 'Customize and control Google Chrome']
+  153     recorder: ['2026-12-29 22:01:45 plans: 0\n', '2026-12-29 22:01:55 plans: 0\n', '2026-12-29 22:02:37 shared: A Place in the Sun\n', '2026-12-29 22:02:45 ready to share: A Place in the Sun in 6 s\n']
+  174    OK  it can be ended | 
+  178    OK  and is | 
+  178    OK  the old link opens nothing | 410
+  178  tart-up message); Home button watcher not running yet
+29 Dec 22:01:41  App: opened, version 0.1.9000; the TV has been on for 1 min
+29 Dec 22:01:41  Memory: free 1553 MB of 2977 MB; KueTV using 3 MB, plus 5 MB for video and sound, allowed 576 MB
+29 Dec 22:01:41  Storage: free on the TV 4.7 GB; KueTV: Other short-term files 0 MB, Lists, guides and settings 0 MB
+29 Dec 22:01:42  Sync: on: answering the other device
+29 Dec 22:01:42  Provider: reading the kept lists took 0.1 seconds: no file
+29 Dec 22:01:42  Aerial: no live TV on this device
+29 Dec 22:01:42  VPN: notconnected · step NOPROCESS
+29 Dec 22:01:42  Recorder's subtitles: switched off · 15983 MB, 4 × x86_64, large model
+29 Dec 22:01:43  Free channels: 0 channels in all, from 0 lists and the add-ons
+29 Dec 22:01:43  Slow: the screen was stuck for 874 ms; at the time: Report.note:96 < MainActivityKt$App$32$1.invokeSuspend:106
+29 Dec 22:01:44  Cloud recorder: has 0 to record
+29 Dec 22:01:47  Opening: played, 60 pictures a second, waited for 0, the screen late 36 times, 17 ms to unpack one
+29 Dec 22:01:51  Provider: loaded: 8427 channels, 21971 films, 6745 series
+29 Dec 22:01:53  Provider: sorting the channels took 1.7 seconds: 2777 rows
+29 Dec 22:01:55  Cloud recorder: has 0 to record
+29 Dec 22:02:11  Free guides: read: 71 of the lists' channels have a free guide
+29 Dec 22:02:13  Health check: Nothing dead. 2 of 7 to look at
+29 Dec 22:02:37  Share: a recording's link made
+29 Dec 22:03:34  Sync: on: answering the other device
+  178    OK  KueTV never stopped by itself | 
+  178  === done: 13 of 14 as they should be
+  178    not so: the link opens in Chrome
