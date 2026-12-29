@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -38,6 +38,7 @@ object SettingsPage {
             KueSettings.Place("app", "KueBooks", "Reading", "Swipe to turn the page"),
             KueSettings.Place("app", "KueBooks", "Covers", "Look up missing covers"),
             KueSettings.Place("app", "KueBooks", "Phone space", "Clear Drive books not read for a month"),
+            KueSettings.Place("app", "KueBooks", "Where books come from", "Only books on the shelf"),
             KueSettings.Place("app", "KueBooks", "Where books come from", "Look again now"),
             KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
@@ -175,6 +176,15 @@ object SettingsPage {
                             "Your Google accounts and phone folders are looked in each time KueBooks opens, at most every six hours.",
                             look,
                         )
+                        KueSettings.Toggle(
+                            "Only books on the shelf",
+                            "Text files that just describe a book or an audiobook are left out.",
+                            Shelf.onlyBooks,
+                            look,
+                        ) {
+                            Shelf.chooseOnlyBooks(it)
+                            scope.launch { Shelf.lookInDrive(force = true) }
+                        }
                         Button("Look again now", icon = BookIcons.REFRESH) {
                             scope.launch {
                                 Shelf.lookInDrive(force = true)
