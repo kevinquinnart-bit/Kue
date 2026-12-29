@@ -1,0 +1,2 @@
+TESTS RUN 504 IN 106 CLASSES; FAILED 1
+FAILED art.kquinn.kuetv.WakeTest everyPartIsWoken java.lang.AssertionError: expected:<[AddOnChannels, AddOnStore, Aerial, AerialLists, AppOrder, AutoSubs, Backup, ChannelOrder, Choices, CloudRecorder, Combined, Exit, FavouritePeople, Folds, FreeGuides, FreeStore, Health, HiddenChannels, History, HomePresses, KuePanels, LastLive, Listing, LoadStep, 
