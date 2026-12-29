@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.29.3
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -290,7 +290,7 @@ object Covers {
         .getOrNull()
 
     /** A picture no larger than a cover needs; null when it isn't one, or is only a line or a dot. */
-    private fun decoded(bytes: ByteArray): Bitmap? {
+    fun decoded(bytes: ByteArray): Bitmap? {
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
         if (size.outWidth < SMALLEST || size.outHeight < SMALLEST) return null

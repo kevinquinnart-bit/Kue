@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -56,6 +56,10 @@ object Report {
                 Shelf.books.size +
                 " (" +
                 Shelf.books.groupBy { it.kind }.entries.joinToString { it.key + " " + it.value.size } +
+                ") · audiobooks " +
+                Audiobooks.books.size +
+                " (KueSounds " +
+                Audiobooks.source.name.lowercase() +
                 ") · Drive copies on phone " +
                 (Shelf.downloadedBytes() / 1_000_000) +
                 " MB\n\n" +

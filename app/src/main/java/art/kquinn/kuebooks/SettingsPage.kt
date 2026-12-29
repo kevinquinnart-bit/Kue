@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.29.3
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -39,6 +39,7 @@ object SettingsPage {
             KueSettings.Place("app", "KueBooks", "Covers", "Look up missing covers"),
             KueSettings.Place("app", "KueBooks", "Phone space", "Clear Drive books not read for a month"),
             KueSettings.Place("app", "KueBooks", "Where books come from", "Only books on the shelf"),
+            KueSettings.Place("app", "KueBooks", "Where books come from", "Audiobooks from KueSounds"),
             KueSettings.Place("app", "KueBooks", "Where books come from", "Look again now"),
             KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", null, "Text size"),
@@ -178,16 +179,25 @@ object SettingsPage {
                         )
                         KueSettings.Toggle(
                             "Only books on the shelf",
-                            "Text files that just describe a book or an audiobook are left out.",
+                            "Letters and other papers are left out, and text files that just describe a book.",
                             Shelf.onlyBooks,
                             look,
                         ) {
                             Shelf.chooseOnlyBooks(it)
                             scope.launch { Shelf.lookInDrive(force = true) }
                         }
+                        KueSettings.Toggle(
+                            "Audiobooks from KueSounds",
+                            Audiobooks.words(),
+                            Audiobooks.on,
+                            look,
+                        ) {
+                            scope.launch { Audiobooks.choose(it) }
+                        }
                         Button("Look again now", icon = BookIcons.REFRESH) {
                             scope.launch {
                                 Shelf.lookInDrive(force = true)
+                                Audiobooks.look()
                                 Shelf.told = "Up to date."
                             }
                         }
