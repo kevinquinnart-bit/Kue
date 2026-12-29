@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.app.Activity
@@ -1237,11 +1237,16 @@ internal fun Ui.Settings(back: () -> Unit, go: (Screen) -> Unit) {
                         ) {
                             Offline.setKeepAll(ctx, it)
                         }
+                        // With all the music kept, these are too: on, and not to be tapped. Each goes back to its own
+                        // choice when All my music is turned off.
+                        val all = Offline.keepAll
+                        if (all) Words("Included in All my music", 13, K.Soft)
                         KueSettings.Toggle(
                             "Favourites",
                             "Every song you mark as a favourite, as you mark it.",
-                            Offline.keepFavourites,
+                            all || Offline.keepFavourites,
                             look,
+                            locked = all,
                         ) {
                             Offline.setKeepFavourites(ctx, it)
                         }
@@ -1251,8 +1256,9 @@ internal fun Ui.Settings(back: () -> Unit, go: (Screen) -> Unit) {
                             KueSettings.Toggle(
                                 pl.name,
                                 count(pl.ids.size, "song"),
-                                pl.id in Offline.keepLists,
+                                all || pl.id in Offline.keepLists,
                                 look,
+                                locked = all,
                             ) {
                                 Offline.setKeepList(ctx, pl.id, it)
                             }
@@ -1465,7 +1471,7 @@ internal fun UpdateSwitch(look: KueSettings.Look) {
         KueSettings.Note("New versions download by themselves. Android asks before one goes on.", look)
     else
         KueSettings.Toggle(
-            "Update by itself",
+            "Auto update",
             "New versions download when KueSounds opens and go on a few minutes after you leave it. A notice says when it's on.",
             on,
             look,

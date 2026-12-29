@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuesounds
 
 import android.speech.RecognizerIntent
@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -500,7 +501,13 @@ object Ui {
         )
     }
 
-    /** A button: its drawn icon and its words, no fill and no edge; the main one is yellow words. */
+    /** Whether buttons are drawn as boxes: in Settings, where bare words among the lines look like one more line. */
+    internal val LocalBoxed = staticCompositionLocalOf { false }
+
+    /**
+     * A button: its drawn icon and its words, the main one in yellow. In Settings it is a box with its words in the
+     * middle; elsewhere it has no fill and no edge.
+     */
     @Composable
     internal fun Button(
         label: String,
@@ -511,13 +518,15 @@ object Ui {
         onClick: () -> Unit,
     ) {
         val ink = if (main) K.Accent else K.Ink
-        val left = KueSettings.LocalLeft.current
+        val boxed = LocalBoxed.current
+        val left = KueSettings.LocalLeft.current && !boxed
+        val shape = RoundedCornerShape(12.dp)
         val touch = remember { MutableInteractionSource() }
         DisableSelection {
             Row(
                 with(KueMotion) { modifier.dips(touch) }
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .then(if (boxed) Modifier.surface(look, shape, K.Raised) else Modifier.clip(shape))
                     .clickable(touch, LocalIndication.current, onClick = onClick)
                     .padding(horizontal = if (left) 0.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -860,7 +869,7 @@ object Ui {
                     is Screen.GenrePage -> GenrePage(s.name, albums, back, go)
                     is Screen.ComposerPage -> ComposerPage(s.name, back, go)
                     Screen.NowPlaying -> NowPlaying(back, go)
-                    Screen.Settings -> Settings(back, go)
+                    Screen.Settings -> CompositionLocalProvider(LocalBoxed provides true) { Settings(back, go) }
                     Screen.PodcastFind -> PodUi.Find(back, go)
                     Screen.NameSong -> NameUi.Page(back)
                     is Screen.ShowPage -> PodUi.ShowPage(s.feed, back, go)
@@ -1276,7 +1285,7 @@ object Ui {
             KueSettings.Place("kue", "Your Kue apps", null, "KueVault"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Version"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Check for updates"),
-            KueSettings.Place("help", "Help and about", "Version and updates", "Update by itself"),
+            KueSettings.Place("help", "Help and about", "Version and updates", "Auto update"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Show the welcome screen"),
             KueSettings.Place("help", "Help and about", "Problem report", "Copy problem report"),
         )

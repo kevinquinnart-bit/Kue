@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import org.junit.Assert.assertEquals
@@ -25,6 +25,20 @@ class PodcastsTest {
         assertEquals("45 min", Podcasts.minutes(45 * 60_000L))
         assertEquals("1 hr 5 min", Podcasts.minutes(65 * 60_000L))
         assertEquals("2 hr ", Podcasts.minutes(120 * 60_000L))
+    }
+}
+
+class ShowsInOrderTest {
+    @Test
+    fun mostUnplayedComesFirst() {
+        fun show(title: String) = Podcasts.Show(title, title, "", "", "")
+        val shows = listOf("Zebra", "The Apple", "Coast", "Moon", "New").map { show(it) }
+        // How many wait in the queue doesn't count, only how many are unplayed.
+        val counts = mapOf("Zebra" to (0 to 0), "The Apple" to (0 to 0), "Coast" to (1 to 3934), "Moon" to (32 to 486))
+        assertEquals(
+            listOf("Coast", "Moon", "The Apple", "New", "Zebra"),
+            Podcasts.mostUnplayed(shows, counts).map { it.title },
+        )
     }
 }
 

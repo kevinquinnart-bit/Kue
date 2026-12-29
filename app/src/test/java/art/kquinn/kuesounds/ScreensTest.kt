@@ -1,6 +1,7 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuesounds
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
@@ -23,11 +24,14 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -542,6 +546,30 @@ class ScreensTest : Pictures() {
     @Config(qualifiers = "w412dp-h2000dp-xxhdpi")
     @Test
     fun setBackup() = settingsGroup("39-settings-backup", "backup|Backup")
+
+    /** With all the music kept, favourites and playlists are on too, and can't be tapped off. */
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun setKeepAll() {
+        val rules = c.getSharedPreferences("offline", Context.MODE_PRIVATE)
+        Playlists.create("Sunday", listOf("song1", "song2"))
+        rules.edit().putBoolean("all", true).commit()
+        Offline.loadRules()
+        try {
+            settingsGroup("120-settings-keep-all", "backup|Keep on this device")
+            for (name in listOf("Favourites", "Sunday")) compose
+                .onNode(hasText(name) and isToggleable())
+                .assertIsOn()
+                .assertIsNotEnabled()
+        } finally {
+            rules.edit().remove("all").commit()
+            Offline.loadRules()
+        }
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun setHelpOnHisPhone() = settingsGroup("121-settings-help", "help|Version and updates")
 
     @Config(qualifiers = "w412dp-h2000dp-xxhdpi")
     @Test

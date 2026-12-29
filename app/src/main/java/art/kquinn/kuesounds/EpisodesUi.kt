@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.os.Handler
@@ -292,7 +292,7 @@ object EpisodeUi {
         val one = listOf(e)
         Motion.SwipeBothWays(
             right =
-                swipe(if (played) "Unplayed" else "Played", KueSettings.Icons.TICK, K.Accent) {
+                swipe(if (played) "Mark as unplayed" else "Mark as played", KueSettings.Icons.TICK, K.Accent) {
                     mark(one, !played)
                 },
             left =
@@ -420,8 +420,8 @@ object EpisodeUi {
                     job(list)
                     onDone()
                 }
-                if (done < list.size) Act(KueSettings.Icons.TICK, "Played", each) { act { mark(it, true) } }
-                if (done > 0) Act(MoreIcons.HEADPHONES, "Unplayed", each) { act { mark(it, false) } }
+                if (done < list.size) Act(KueSettings.Icons.TICK, "Mark as played", each) { act { mark(it, true) } }
+                if (done > 0) Act(MoreIcons.HEADPHONES, "Mark as unplayed", each) { act { mark(it, false) } }
                 if (place == Place.QUEUE) {
                     Act(KueSettings.Icons.PLAY_NEXT, "Play next", each) { act { queue(it, next = true) } }
                     Act(KueSettings.Icons.CROSS, "Take off", each) { act { takeOff(it) } }

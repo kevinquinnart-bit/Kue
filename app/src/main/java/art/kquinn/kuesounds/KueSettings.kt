@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.app.Activity
@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -60,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -1389,9 +1391,19 @@ object KueSettings {
         }
     }
 
-    /** On or off: a switch in the app's colour, with a line saying what it does. */
+    /**
+     * On or off: a switch in the app's colour, with a line saying what it does. [locked]: another choice settles it, so
+     * it is dimmed and can't be tapped.
+     */
     @Composable
-    fun Toggle(label: String, detail: String, on: Boolean, look: Look, onChange: (Boolean) -> Unit) {
+    fun Toggle(
+        label: String,
+        detail: String,
+        on: Boolean,
+        look: Look,
+        locked: Boolean = false,
+        onChange: (Boolean) -> Unit,
+    ) {
         val x by
             animateFloatAsState(
                 if (on) 1f else 0f,
@@ -1408,7 +1420,8 @@ object KueSettings {
             Modifier.fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Switch, onClickLabel = label) { onChange(!on) }
+                .toggleable(on, enabled = !locked, role = Role.Switch, onValueChange = onChange)
+                .alpha(if (locked) 0.5f else 1f)
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

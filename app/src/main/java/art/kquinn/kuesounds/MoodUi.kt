@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import androidx.activity.compose.BackHandler
@@ -186,7 +186,7 @@ object MoodUi {
                     }
                 }
             }
-            // Where you are: three dots, the one at hand long and light blue, as under Home's cards. Back beside them.
+            // Which question this is, in words. Back beside it.
             Box(
                 Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
@@ -195,16 +195,7 @@ object MoodUi {
                     Box(Modifier.align(if (step == 3) Alignment.Center else Alignment.CenterStart)) {
                         Quiet(if (step == 3) "Start again" else "Back") { if (step == 3) fresh() else stepBack() }
                     }
-                if (step < 3)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        repeat(3) {
-                            Box(
-                                Modifier.size(width = if (it == step) 20.dp else 7.dp, height = 7.dp)
-                                    .clip(CircleShape)
-                                    .background(if (it == step) K.KueBlue else K.Soft.copy(alpha = 0.4f))
-                            )
-                        }
-                    }
+                if (step < 3) Ui.Words("Question " + (step + 1) + " of 3", 13, K.Soft)
             }
         }
     }

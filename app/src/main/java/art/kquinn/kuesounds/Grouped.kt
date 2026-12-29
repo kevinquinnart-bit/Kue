@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import androidx.compose.foundation.clickable
@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,8 +45,8 @@ object Grouped {
         get() = KueSettings.Bad
 
     /**
-     * The top of a sheet. With a [cover] it is one low row, the cover beside the name and who it is by, in the middle;
-     * without one, the name over the line below it. [corner] (a song's heart) sits at the right.
+     * The top of a sheet: the name over the line below it, in the middle of the sheet. A [cover] sits at the left and
+     * [corner] (a song's heart) at the right, with as much room kept either side, so the words stay in the middle.
      */
     @Composable
     fun Header(
@@ -56,20 +57,23 @@ object Grouped {
         corner: (@Composable () -> Unit)? = null,
     ) {
         Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
-            if (cover != null)
-                Row(
-                    Modifier.padding(horizontal = if (corner != null) 48.dp else 0.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            if (cover != null) {
+                Ui.Cover(
+                    cover,
+                    Modifier.align(Alignment.CenterStart).size(HEAD),
+                    corner = 8.dp,
+                    glyphSize = 20.dp,
+                    round = round,
+                )
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = HEAD + 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Ui.Cover(cover, Modifier.size(HEAD), corner = 8.dp, glyphSize = 20.dp, round = round)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f, fill = false)) {
-                        // A long name takes two lines, never cut off, and so does the line below it.
-                        Fit(title, 16, K.Ink, true, 2)
-                        if (below.isNotEmpty()) Fit(below, if (below.length > 34) 12 else 13, K.Soft, false, 2)
-                    }
+                    // A long name takes two lines, never cut off, and so does the line below it.
+                    Fit(title, 16, K.Ink, true, 2)
+                    if (below.isNotEmpty()) Fit(below, if (below.length > 34) 12 else 13, K.Soft, false, 2)
                 }
-            else
+            } else
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = if (corner != null) 48.dp else 0.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -97,6 +101,7 @@ object Grouped {
                     lineHeight = 1.15.em,
                     fontFamily = K.Poppins,
                     fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+                    textAlign = TextAlign.Center,
                 ),
             autoSize =
                 TextAutoSize.StepBased(

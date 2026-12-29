@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuesounds
 
 import android.content.ClipData
@@ -140,11 +140,11 @@ object PodUi {
         }
     }
 
-    /** Every show followed, A to Z: small pictures with how many wait in the queue, or a list. */
+    /** Every show followed, most unplayed first: small pictures with how many wait in the queue, or a list. */
     @Composable
     private fun Shows(followed: List<Podcasts.Show>, go: (Screen) -> Unit) {
-        val shows = remember(followed) { followed.sortedBy { Library.sortName(it.title) } }
         val counts = remember(Podcasts.touches, Podcasts.episodes, Sync.entries) { Podcasts.counts() }
+        val shows = remember(followed, counts) { Podcasts.mostUnplayed(followed, counts) }
         val bringIn = bringIn()
         val asList = remember(Podcasts.touches) { Podcasts.showsAsList() }
         val across: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
@@ -763,7 +763,7 @@ object PodUi {
                     }
                     EpisodeSign(
                         KueSettings.Icons.TICK,
-                        if (played) "Played" else "Mark played",
+                        if (played) "Played" else "Mark as played",
                         played,
                         Modifier.weight(1f),
                     ) {
@@ -977,7 +977,7 @@ object PodUi {
                         }
                         Grouped.Group("Episode Management", KueSettings.Icons.PODCAST) {
                             Ui.SheetLine(
-                                if (played) "Mark as not played" else "Mark as played",
+                                if (played) "Mark as unplayed" else "Mark as played",
                                 n++,
                                 since,
                                 icon = KueSettings.Icons.TICK,

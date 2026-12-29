@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.graphics.Color
@@ -161,7 +161,7 @@ class PodcastScreensTest : Pictures() {
         Podcasts.sortIn()
         Podcasts.showsAsList(false)
         tapped("P1-shows", home, want = "tab:PODCASTS", settleMs = 500)
-        // Every show is there, A to Z.
+        // Every show is there.
         for (n in names) assertTrue(n, seen(n))
     }
 
@@ -195,7 +195,7 @@ class PodcastScreensTest : Pictures() {
         tick(list[1].title)
         assertTrue(seen("2 ticked"))
         keep("P5-ticked")
-        tap("Played")
+        tap("Mark as played")
         assertTrue(Podcasts.isPlayed(list[0].id) && Podcasts.isPlayed(list[1].id))
         assertTrue(seen("2 episodes marked as played"))
         keep("P6-undo")
@@ -251,7 +251,7 @@ class PodcastScreensTest : Pictures() {
         tap("Select all")
         assertTrue(seen("10 ticked"))
         keep("P9-show-ticked")
-        tap("Played")
+        tap("Mark as played")
         assertTrue(seen("Played · 12"))
         tap("Played · 12")
         keep("P10-show-played")

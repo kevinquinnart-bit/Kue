@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.app.NotificationChannel
@@ -539,6 +539,12 @@ object Podcasts {
             s.feed to (left.count { it.id in queued } to left.size)
         }
     }
+
+    /** [shows] with the most unplayed episodes first, going by [counts]; those with as many are A to Z. */
+    fun mostUnplayed(shows: List<Show>, counts: Map<String, Pair<Int, Int>>): List<Show> =
+        shows.sortedWith(
+            compareByDescending<Show> { counts[it.feed]?.second ?: 0 }.thenBy { Library.sortName(it.title) }
+        )
 
     fun order(): String = Sync.get(ORDER) ?: OLDEST
 
