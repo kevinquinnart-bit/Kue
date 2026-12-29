@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -70,10 +71,12 @@ class TvHomeCardsTest {
         Exit.asking = false
     }
 
+    /** Lets time pass. Changes are passed on by hand, as an earlier test can end with the app's own way of it stuck. */
     private fun settle(ms: Long) {
         val looper = Shadows.shadowOf(Looper.getMainLooper())
         repeat((ms / 50).toInt()) {
             looper.idle()
+            Snapshot.sendApplyNotifications()
             rule.mainClock.advanceTimeBy(50)
         }
         looper.idle()

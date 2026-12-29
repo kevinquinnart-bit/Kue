@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -105,10 +106,12 @@ class ShareTest {
         Recordings.here(app).forEach { it.delete() }
     }
 
+    /** Lets time pass. Changes are passed on by hand, as an earlier test can end with the app's own way of it stuck. */
     private fun settle(ms: Long) {
         val looper = Shadows.shadowOf(Looper.getMainLooper())
         repeat((ms / 50).toInt()) {
             looper.idle()
+            Snapshot.sendApplyNotifications()
             rule.mainClock.advanceTimeBy(50)
             Thread.sleep(6)
         }
