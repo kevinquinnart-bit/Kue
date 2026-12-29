@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.29.3
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -347,7 +347,7 @@ fun TurningPage(turner: Turner, paper: Color, leftward: Boolean, behind: Color =
         drawRect(behind)
         drawIntoCanvas {
             val held = Curl.Hold(t.gone.value, turner.grip, turner.risen)
-            curl.draw(it.nativeCanvas, t.over, t.under, held, paper, behind, leftward, size.width)
+            curl.draw(it.nativeCanvas, t.over, t.under, held, paper, behind, leftward, size.width, size.height)
         }
     }
 }
@@ -408,6 +408,7 @@ internal object Curl {
         behind: Color,
         leftward: Boolean,
         wide: Float,
+        tall: Float,
     ) {
         c.save()
         // A book that turns the other way is drawn as one that turns this way, seen in a mirror.
@@ -419,7 +420,8 @@ internal object Curl {
             fill.color = lerp(paper, Color.Black, 0.06f).toArgb()
             c.drawRect(at, fill)
         }
-        if (hold.gone < 1f) Bent(c, at, below ?: at, hold, paper, behind).draw(over, leftward)
+        if (hold.gone < 1f)
+            Bent(c, RectF(0f, 0f, wide, tall), at, below ?: at, hold, paper, behind).draw(over, leftward)
         c.restore()
     }
 
@@ -456,9 +458,11 @@ internal object Curl {
         }
     }
 
-    /** One picture of the page at [at] on its way over, with the one at [below] under it. */
+    /** One picture of the page at [at] on its way over, with the one at [below] under it, in [room]. */
     private class Bent(
         private val c: Paper,
+        /** The pages' part of the screen. */
+        private val room: RectF,
         private val at: RectF,
         private val below: RectF,
         hold: Hold,
@@ -504,13 +508,13 @@ internal object Curl {
 
         fun draw(s: Sheet, leftward: Boolean) {
             if (r < 0.5f) {
-                clear(RectF(-beyond, -beyond, beyond, beyond))
+                clear(leaning = false)
                 show(c, s, at, leftward)
                 return
             }
             underIt()
             // Flat, up to where it leaves the book.
-            if (at != below) upright { clear(RectF(x - beyond, y - beyond, x, y + beyond)) }
+            clear(leaning = true)
             band(-beyond, 0f, -beyond, 0f, 0f, 0f, Ink(s, at, leftward))
 
             // The light comes from above and to the left: it catches the paper as it starts to rise, leaves it over
@@ -534,11 +538,21 @@ internal object Curl {
             page.shader = null
         }
 
-        /** A page of another size under it doesn't stick out from behind it before it is turned. */
-        private fun clear(room: RectF) {
+        /**
+         * A page of another size under it doesn't stick out from behind it before it is turned: what is there is
+         * covered, up to the bend or, not [leaning], all of it.
+         */
+        private fun clear(leaning: Boolean) {
             if (at == below) return
             fill.color = behind.toArgb()
-            c.drawRect(room, fill)
+            if (!leaning) {
+                c.drawRect(room, fill)
+                return
+            }
+            c.save()
+            c.clipRect(room)
+            upright { c.drawRect(x - beyond, y - beyond, x, y + beyond, fill) }
+            c.restore()
         }
 
         /** Draws with the bend upright at [x]. */
@@ -635,7 +649,7 @@ internal object Curl {
             c.clipRect(below)
             upright {
                 shadow.shader = fading(from, to, if (dark) 0.75f else 0.36f, if (dark) 0.36f else 0.14f)
-                c.drawRect(from, y - beyond, to, y + beyond, shadow)
+                c.drawRect(x, y - beyond, to, y + beyond, shadow)
             }
             c.restore()
         }
