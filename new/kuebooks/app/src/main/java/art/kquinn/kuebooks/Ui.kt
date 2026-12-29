@@ -344,6 +344,11 @@ object Ui {
         CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * KueSettings.textScale)) {
             Box(Modifier.fillMaxSize().background(K.Page)) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    val told =
+                        @Composable {
+                            KueMotion.Told(Shelf.told, K.look)
+                            KueMotion.Told(Updates.doing, K.look)
+                        }
                     Box(Modifier.weight(1f)) {
                         val home = { screen = Screen.Shelf }
                         KueMotion.Pages(
@@ -364,9 +369,10 @@ object Ui {
                                 Screen.Settings -> SettingsPage.Show(onBack = home, onAdd = { screen = Screen.Add })
                             }
                         }
+                        // Over an open book, whose pages would be cut elsewhere if they were given less room.
+                        if (screen is Screen.Read) Column(Modifier.align(Alignment.BottomCenter)) { told() }
                     }
-                    KueMotion.Told(Shelf.told, K.look)
-                    KueMotion.Told(Updates.doing, K.look)
+                    if (screen !is Screen.Read) told()
                 }
             }
         }
