@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,17 +44,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import art.kquinn.kuebooks.KueMotion.glides
 import art.kquinn.kuebooks.KueSettings.field
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,36 +77,126 @@ import kotlinx.coroutines.withContext
 /** The covers shown last, so that one coming back into view is there at once. */
 private val covers = LruCache<String, Bitmap>(48)
 
-/** A book's cover: the one kept from inside it, else a drawn book with its kind. */
+/** Books known to have no picture, whose cover is drawn from the first. */
+private val drawn = HashSet<String>()
+
+/** A book's cover: its picture, else one drawn with its name. [large] for one that fills the screen. */
 @Composable
-internal fun Cover(b: Book, width: Dp) {
-    val key = b.id + " " + Shelf.covers
+internal fun Cover(b: Book, width: Dp, large: Boolean = false) {
+    val key = b.id + " " + Shelf.coverOf(b.id)
+    var none by remember(key) { mutableStateOf(key in drawn) }
     val pic by
         produceState(covers.get(key), key) {
-            if (covers.get(key) == null)
-                withContext(Dispatchers.IO) {
-                        Shelf.coverFile(b.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+            if (covers.get(key) == null || large) {
+                val read =
+                    withContext(Dispatchers.IO) {
+                        Shelf.coverFile(b.id).takeIf { it.exists() }?.let { picture(it, if (large) 1 else 2) }
                     }
-                    ?.let { covers.put(key, it) }
-            value = covers.get(key)
+                if (read != null && !large) covers.put(key, read)
+                if (read == null) {
+                    drawn += key
+                    none = true
+                    Covers.want(b.id)
+                }
+                value = read
+            } else value = covers.get(key)
         }
-    val shape = RoundedCornerShape(6.dp)
+    // Drawn several times its size when it fills the screen, corners and all.
+    val shape = RoundedCornerShape(if (large) 2.dp else 6.dp)
     val p = pic
     if (p != null)
         Image(
             p.asImageBitmap(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(width, width * 1.45f).clip(shape),
+            modifier = Modifier.size(width, width * COVER_TALL).clip(shape),
         )
-    else
-        Box(Modifier.size(width, width * 1.45f).clip(shape).background(K.Raised), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                KueSettings.Icon(BookIcons.BOOK, width * 0.42f, K.Soft, 1.8f)
-                if (width >= 50.dp) Words(Rules.kindWords(b.kind), 12, K.Soft, centre = true)
-            }
-        }
+    else if (none) DrawnCover(b, width, Modifier.clip(shape))
+    else Box(Modifier.size(width, width * COVER_TALL).clip(shape).background(K.Raised))
 }
+
+/** How tall a cover is for its width. */
+private const val COVER_TALL = 1.45f
+
+/** The cover in [file], at one [part]th of the size it is kept in, or whole when it is small already. */
+private fun picture(file: File, part: Int): Bitmap? {
+    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, size)
+    return BitmapFactory.decodeFile(
+        file.path,
+        BitmapFactory.Options().apply { inSampleSize = if (size.outWidth >= Shelf.COVER_WIDE) part else 1 },
+    )
+}
+
+/** Cloth for the covers that are drawn, dark enough for pale letters. */
+private val cloths =
+    listOf(0xFF7A2E2E, 0xFF1F4E5F, 0xFF3B5D3A, 0xFF5B3A6B, 0xFF8A5A22, 0xFF2F3F73, 0xFF6B4238, 0xFF245C54).map {
+        Color(it)
+    }
+
+/** A plain cloth cover with the book's name and author on it, everything in proportion to its [width]. */
+@Composable
+private fun DrawnCover(b: Book, width: Dp, modifier: Modifier) {
+    val cloth = cloths[b.id.hashCode().mod(cloths.size)]
+    val letters = Color(0xFFF4E9D2)
+    val room = width * 0.72f
+    // The longest word fits on a line, and the whole name in the middle of the cover.
+    val longest = b.title.split(' ', '-').maxOf { it.length }.coerceAtLeast(1)
+    var size = minOf(width * 0.13f, room / (longest * LETTER_WIDE))
+    while (
+        size > width * 0.055f && b.title.length * LETTER_WIDE * (size / room) * (size * 1.25f / width) > 0.62f
+    ) size *= 0.92f
+    val sp = with(LocalDensity.current) { { d: Dp -> d.toSp() } }
+    Box(
+        modifier
+            .size(width, width * COVER_TALL)
+            .background(cloth)
+            .drawBehind {
+                // The spine's groove, and a line round the name.
+                drawRect(Color.Black.copy(alpha = 0.22f), size = Size(this.size.width * 0.045f, this.size.height))
+                drawRect(
+                    Color.White.copy(alpha = 0.12f),
+                    Offset(this.size.width * 0.045f, 0f),
+                    Size(this.size.width * 0.012f, this.size.height),
+                )
+                val by = this.size.width * 0.09f
+                drawRect(
+                    letters.copy(alpha = 0.55f),
+                    Offset(by * 1.3f, by),
+                    Size(this.size.width - by * 2.3f, this.size.height - by * 2),
+                    style = Stroke(this.size.width * 0.009f),
+                )
+            }
+            .padding(start = width * 0.16f, end = width * 0.12f, top = width * 0.2f, bottom = width * 0.14f)
+            .clearAndSetSemantics {}
+    ) {
+        Text(
+            b.title,
+            Modifier.fillMaxWidth(),
+            color = letters,
+            fontSize = sp(size),
+            lineHeight = sp(size * 1.25f),
+            fontFamily = FontFamily.Serif,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            overflow = TextOverflow.Clip,
+        )
+        Text(
+            b.author.ifBlank { Rules.kindWords(b.kind) },
+            Modifier.fillMaxWidth().align(Alignment.BottomCenter),
+            color = letters.copy(alpha = 0.85f),
+            fontSize = sp(width * 0.07f),
+            lineHeight = sp(width * 0.085f),
+            fontFamily = FontFamily.Serif,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** How wide a letter is, on average, for its height. */
+private const val LETTER_WIDE = 0.56f
 
 /** The front page: carry on reading, then every book. */
 object ShelfPage {
@@ -105,6 +211,10 @@ object ShelfPage {
         LaunchedEffect(Unit) {
             withContext(Dispatchers.IO) { Shelf.tidyUp() }
             Shelf.lookInDrive()
+        }
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(Shelf.books.size, Shelf.lookUp) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { Covers.fill() }
         }
         val places = Shelf.places
         Column(Modifier.fillMaxSize()) {
