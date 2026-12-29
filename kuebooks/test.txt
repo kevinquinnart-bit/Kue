@@ -1,0 +1,3 @@
+::notice title=Tests::CoversTest 13 passed, KueUpdateTest 4 passed, RulesTest 9 passed, StyleTest 9 passed
+TESTS PASS
+tests run 35 failed 0
