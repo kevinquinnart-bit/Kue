@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuetv
 
 import android.app.Application
@@ -58,7 +58,10 @@ class ShareTest {
 
     @Volatile private var shared = 0L
     @Volatile private var answer = 200
-    @Volatile private var version = 8
+    @Volatile private var version = 9
+
+    /** What the recorder gives as the whole of a link, as it writes it. */
+    @Volatile private var whole = "null"
 
     @Before
     fun start() {
@@ -77,7 +80,7 @@ class ShareTest {
                                "stop": 1766405600000, "bytes": 5, "locked": true}]"""
                     what == "POST /api/recordings/7-1/share" && answer == 200 -> {
                         shared = until
-                        200 to """{"path": "/w/abcdefghijklmnopqrstuv", "until": $until}"""
+                        200 to """{"path": "/w/abcdefghijklmnopqrstuv", "until": $until, "link": $whole}"""
                     }
                     what == "DELETE /api/recordings/7-1/share" -> {
                         shared = 0
@@ -193,6 +196,23 @@ class ShareTest {
         tap("Locked one")
         assertTrue(shown("Delete"))
         assertFalse("nothing to share in one that can't be played", shown("Share"))
+    }
+
+    @Test
+    fun theSecureLinkIsTheOneSentWhenThereIsOne() {
+        val old = "http://127.0.0.1:" + recorder.address.port + "/w/abcdefghijklmnopqrstuv"
+        assertEquals(old, CloudRecorder.share(app, "7-1").link)
+        whole = "\"http://example.com/w/abcdefghijklmnopqrstuv\""
+        assertEquals("only a secure one takes its place", old, CloudRecorder.share(app, "7-1").link)
+        whole = "\"https://203.0.113.207/w/abcdefghijklmnopqrstuv\""
+        assertEquals("https://203.0.113.207/w/abcdefghijklmnopqrstuv", CloudRecorder.share(app, "7-1").link)
+        open(phone = true)
+        tap("A Place in the Sun")
+        tap("Share")
+        val text = sent()!!.getStringExtra(Intent.EXTRA_TEXT)!!
+        assertTrue(text, text.endsWith("https://203.0.113.207/w/abcdefghijklmnopqrstuv"))
+        assertFalse(text, "Wi-Fi" in text)
+        assertEquals("a recorder before v9", CloudRecorder.whyNotSecure(app))
     }
 
     @Test

@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuetv
 
 import android.content.ClipData
@@ -104,9 +104,9 @@ object Share {
     fun recording(context: Context, id: String, title: String, line: String) {
         thread(isDaemon = true, name = "share") {
             val got = runCatching { CloudRecorder.share(context, id) }.getOrNull()
-            Report.note("Share", if (got?.link != null) "a recording's link made" else "no link: " + got?.why)
             val link = got?.link
             if (link == null) {
+                Report.note("Share", "no link: " + got?.why)
                 say(context, got?.why ?: "The recorder didn't answer. Try again.")
                 return@thread
             }
@@ -116,6 +116,12 @@ object Share {
                 send(context, title, listOf(line, works).filter { it.isNotBlank() }.joinToString("\n"), link)
                 CloudRecorder.shareChanged()
             }
+            val secure = link.startsWith("https://")
+            Report.note(
+                "Share",
+                "a recording's link made, " +
+                    if (secure) "secure" else "not secure: " + CloudRecorder.whyNotSecure(context),
+            )
         }
     }
 

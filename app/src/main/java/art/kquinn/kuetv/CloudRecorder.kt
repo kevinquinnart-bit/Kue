@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.29.3
 package art.kquinn.kuetv
 
 // The server side is cloud-recorder/recorder.py in this repository.
@@ -394,7 +394,9 @@ object CloudRecorder {
             call(request(context, "/api/recordings/$id/share").post(ByteArray(0).toRequestBody()).build())
         if (code == 200) {
             val o = JsonParser.parseString(text).asJsonObject
-            return Shared(address(context) + o.get("path").asString, o.get("until").asLong)
+            val whole = o.get("link")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+            val link = whole.takeIf { it.startsWith("https://") } ?: (address(context) + o.get("path").asString)
+            return Shared(link, o.get("until").asLong)
         }
         val old = code == 404 && runCatching { status(context).version < 8 }.getOrDefault(false)
         val why =
@@ -407,6 +409,17 @@ object CloudRecorder {
             }
         return Shared(null, 0, why)
     }
+
+    /**
+     * Why the recorder's links don't open the secure way, for the report; from recorder v9. Off the screen's thread.
+     */
+    fun whyNotSecure(context: Context): String = runCatching {
+        val (_, text) = call(request(context, "/api/status").build())
+        val o = JsonParser.parseString(text).asJsonObject.getAsJsonObject("secure") ?: return "a recorder before v9"
+        val why = o.get("why").asString
+        why.ifEmpty { if (o.get("asked").asBoolean) "no certificate yet" else "nothing has come in by port 443" }
+    }
+        .getOrDefault("it didn't say")
 
     /** Ends a recording's link. Off the screen's thread. */
     fun unshare(context: Context, id: String): Boolean =

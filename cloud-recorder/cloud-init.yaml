@@ -2,6 +2,9 @@
 # KueTV cloud recorder: paste into "Initialization script" (cloud-init) when creating the Oracle server, with KEY_HERE
 # replaced by a long random key. Installs ffmpeg and the recorder, opens port 8090, and starts it on every boot,
 # fetching the newest recorder from GitHub each time.
+# In the server's network at Oracle let in ports 8090 and 443 (TCP, from 0.0.0.0/0). 443 is for links to recordings that
+# open without a browser's warning: the recorder then fetches a certificate for the server's address from Let's Encrypt,
+# and letting it in agrees to their terms (https://letsencrypt.org/repository/). Without it links open with the warning.
 package_update: true
 packages: [ffmpeg, python3, curl, netfilter-persistent, iptables-persistent]
 write_files:
