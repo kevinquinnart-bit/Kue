@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -1653,14 +1653,12 @@ internal fun PreviewPicture(on: ChannelGroup?, modifier: Modifier) {
     }
 }
 
-/**
- * Settings rows: make KueTV the TV's home screen, or give the TV's own back. [tv] is "127.0.0.1" on the TV itself; null
- * on the phone, which finds the TV with KueTV on the same Wi-Fi first.
- */
+/** Settings rows, on the TV: make KueTV its home screen, or give the TV's own back. */
 @Composable
-internal fun TvHomeRows(context: Context, tv: String?) {
+internal fun TvHomeRows(context: Context) {
     val scope = rememberCoroutineScope()
-    var on by remember { mutableStateOf(tv != null && (TvHome.isOn(context) || TvHome.switchedOff(context))) }
+    var on by remember { mutableStateOf(TvHome.isOn(context)) }
+    var meant by remember { mutableStateOf(TvHome.wanted(context)) }
     var busy by remember { mutableStateOf("") }
     var outcome by remember { mutableStateOf("") }
     fun go(want: Boolean) {
@@ -1668,16 +1666,10 @@ internal fun TvHomeRows(context: Context, tv: String?) {
         busy = if (want) "Making KueTV the home screen…" else "Giving back the TV's home screen…"
         outcome = ""
         scope.launch {
-            outcome =
-                withContext(Dispatchers.IO) {
-                    val address = tv ?: PhoneSetup.localAddress()?.let { TvRemote.findTv(context, it) }
-                    if (address == null)
-                        "No TV found. Open KueTV on the TV, phone and TV on the same Wi-Fi, then try again."
-                    else TvHome.set(context, address, want) { step -> scope.launch { busy = step } }
-                }
+            outcome = withContext(Dispatchers.IO) { TvHome.set(context, want) { step -> scope.launch { busy = step } } }
             busy = ""
-            if (tv != null) on = TvHome.isOn(context) || TvHome.switchedOff(context)
-            else if (outcome.startsWith("Done")) on = want
+            on = TvHome.isOn(context)
+            meant = TvHome.wanted(context)
         }
     }
     FocusRow(
@@ -1686,5 +1678,15 @@ internal fun TvHomeRows(context: Context, tv: String?) {
         look = Look.OTHER,
         below = if (on) "Turn off before removing KueTV" else "Needs USB debugging on",
     )
+    // The TV has its own home screen again, and KueTV hasn't been able to take its place back.
+    if (meant && !on && busy.isEmpty())
+        FocusRow(
+            "Keep the TV's own home screen",
+            {
+                TvHome.leaveIt(context)
+                meant = false
+            },
+            look = Look.OTHER,
+        )
     if (outcome.isNotEmpty()) Note(outcome)
 }
