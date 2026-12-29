@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.ActivityNotFoundException
@@ -159,12 +159,12 @@ object PosterLookup {
     private val posters = ConcurrentHashMap<String, String>()
     private val episodes = ConcurrentHashMap<String, Map<Pair<Int, Int>, String>>()
 
+    private val inBrackets = Regex("\\s*[\\[(][^\\])]*[\\])]")
+    private val yearAtEnd = Regex("\\s+(19|20)\\d\\d$")
+
     /** A name with the provider's tags, any year in brackets and a leading "The" left off, for searching. */
     internal fun searchName(name: String): String =
-        Listing.plainName(name)
-            .replace(Regex("\\s*[\\[(][^\\])]*[\\])]"), "")
-            .replace(Regex("\\s+(19|20)\\d\\d$"), "")
-            .trim()
+        Listing.plainName(name).replace(inBrackets, "").replace(yearAtEnd, "").trim()
 
     /**
      * The poster for a film ("movie") or "series" called [name]; empty when none is found. Call off the screen's

@@ -1,7 +1,16 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuetv
 
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+/** The marks streams are looked through for, each made ready once: a hundred of them, for every stream there is. */
+private val marks = ConcurrentHashMap<String, Regex>()
+
+/** Whether [text], in capitals, has one of [any] in it by itself: with no letter or figure against either end. */
+internal fun hasMark(text: String, vararg any: String): Boolean = any.any { mark ->
+    marks.getOrPut(mark) { Regex("(?<![A-Z0-9])$mark(?![A-Z0-9])") }.containsMatchIn(text)
+}
 
 /**
  * What an add-on says about one of its streams, read into plain badges. Read from the stream's name, title, description
@@ -48,10 +57,6 @@ data class StreamInfo(
                 .joinToString(" · ")
 
     companion object {
-        private fun has(text: String, vararg any: String): Boolean = any.any {
-            Regex("(?<![A-Z0-9])" + it + "(?![A-Z0-9])").containsMatchIn(text)
-        }
-
         private val flag = Regex("[\\x{1F1E6}-\\x{1F1FF}]{2}")
         private val sizeMark = Regex("(\\d+(?:[.,]\\d+)?)\\s?(GB|GIB|MB|MIB)(?![A-Z])")
         private val seedMark = Regex("👤\\s*(\\d+)")
@@ -61,58 +66,58 @@ data class StreamInfo(
             val t = (said + " " + file).uppercase()
             val resolution =
                 when {
-                    has(t, "2160P", "4K", "UHD") -> "4K"
-                    has(t, "1440P") -> "1440p"
-                    has(t, "1080P", "1080I", "FHD") -> "1080p"
-                    has(t, "720P") -> "720p"
-                    has(t, "576P", "480P", "SD") -> "SD"
+                    hasMark(t, "2160P", "4K", "UHD") -> "4K"
+                    hasMark(t, "1440P") -> "1440p"
+                    hasMark(t, "1080P", "1080I", "FHD") -> "1080p"
+                    hasMark(t, "720P") -> "720p"
+                    hasMark(t, "576P", "480P", "SD") -> "SD"
                     else -> ""
                 }
             val source =
                 when {
-                    has(t, "REMUX") -> "Remux"
-                    has(t, "BLU-?RAY", "BDRIP", "BRRIP", "BD") -> "BluRay"
-                    has(t, "WEB-?DL") -> "WEB-DL"
-                    has(t, "WEB-?RIP") -> "WEBRip"
-                    has(t, "WEB") -> "WEB"
-                    has(t, "HDTV") -> "HDTV"
-                    has(t, "DVD-?RIP", "DVD") -> "DVD"
-                    has(t, "CAM", "HDCAM", "TS", "TELESYNC", "HDTS", "TC") -> "Cinema copy"
+                    hasMark(t, "REMUX") -> "Remux"
+                    hasMark(t, "BLU-?RAY", "BDRIP", "BRRIP", "BD") -> "BluRay"
+                    hasMark(t, "WEB-?DL") -> "WEB-DL"
+                    hasMark(t, "WEB-?RIP") -> "WEBRip"
+                    hasMark(t, "WEB") -> "WEB"
+                    hasMark(t, "HDTV") -> "HDTV"
+                    hasMark(t, "DVD-?RIP", "DVD") -> "DVD"
+                    hasMark(t, "CAM", "HDCAM", "TS", "TELESYNC", "HDTS", "TC") -> "Cinema copy"
                     else -> ""
                 }
             val visual = buildList {
-                if (has(t, "DV", "DOVI", "DOLBY ?VISION")) add("Dolby Vision")
+                if (hasMark(t, "DV", "DOVI", "DOLBY ?VISION")) add("Dolby Vision")
                 when {
-                    has(t, "HDR10\\+", "HDR10PLUS") -> add("HDR10+")
-                    has(t, "HDR10") -> add("HDR10")
-                    has(t, "HDR") -> add("HDR")
+                    hasMark(t, "HDR10\\+", "HDR10PLUS") -> add("HDR10+")
+                    hasMark(t, "HDR10") -> add("HDR10")
+                    hasMark(t, "HDR") -> add("HDR")
                 }
-                if (has(t, "IMAX")) add("IMAX")
+                if (hasMark(t, "IMAX")) add("IMAX")
             }
             val codec =
                 when {
-                    has(t, "AV1") -> "AV1"
-                    has(t, "HEVC", "H\\.?265", "X265") -> "HEVC"
-                    has(t, "AVC", "H\\.?264", "X264") -> "H.264"
+                    hasMark(t, "AV1") -> "AV1"
+                    hasMark(t, "HEVC", "H\\.?265", "X265") -> "HEVC"
+                    hasMark(t, "AVC", "H\\.?264", "X264") -> "H.264"
                     else -> ""
                 }
             val audio = buildList {
-                if (has(t, "ATMOS")) add("Atmos")
+                if (hasMark(t, "ATMOS")) add("Atmos")
                 when {
-                    has(t, "TRUEHD", "TRUE-HD") -> add("TrueHD")
-                    has(t, "DTS-?X", "DTS:X") -> add("DTS:X")
-                    has(t, "DTS-?HD ?MA", "DTS-?HD") -> add("DTS-HD")
-                    has(t, "DTS") -> add("DTS")
-                    has(t, "DD\\+", "DDP", "EAC3", "E-AC-3", "DD\\+5\\.1") -> add("DD+")
-                    has(t, "DD", "AC3", "DOLBY DIGITAL") -> add("Dolby Digital")
-                    has(t, "AAC") -> add("AAC")
+                    hasMark(t, "TRUEHD", "TRUE-HD") -> add("TrueHD")
+                    hasMark(t, "DTS-?X", "DTS:X") -> add("DTS:X")
+                    hasMark(t, "DTS-?HD ?MA", "DTS-?HD") -> add("DTS-HD")
+                    hasMark(t, "DTS") -> add("DTS")
+                    hasMark(t, "DD\\+", "DDP", "EAC3", "E-AC-3", "DD\\+5\\.1") -> add("DD+")
+                    hasMark(t, "DD", "AC3", "DOLBY DIGITAL") -> add("Dolby Digital")
+                    hasMark(t, "AAC") -> add("AAC")
                 }
             }
             val channels =
                 when {
-                    has(t, "7\\.1") -> "7.1"
-                    has(t, "5\\.1") -> "5.1"
-                    has(t, "2\\.0") -> "2.0"
+                    hasMark(t, "7\\.1") -> "7.1"
+                    hasMark(t, "5\\.1") -> "5.1"
+                    hasMark(t, "2\\.0") -> "2.0"
                     else -> ""
                 }
             val size =
@@ -132,7 +137,7 @@ data class StreamInfo(
                 }
             val languages =
                 (flag.findAll(said).map { it.value }.distinct().take(4).toList() +
-                    if (has(t, "MULTI", "DUAL ?AUDIO")) listOf("Multi") else emptyList())
+                    if (hasMark(t, "MULTI", "DUAL ?AUDIO")) listOf("Multi") else emptyList())
             return StreamInfo(
                 resolution,
                 source,

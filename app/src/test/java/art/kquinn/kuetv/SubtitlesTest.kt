@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -7,20 +7,27 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.ViewGroup
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
+import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.extractor.text.SubtitleParser
+import androidx.media3.ui.R as PlayerR
+import androidx.media3.ui.SubtitleView
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -133,6 +140,76 @@ class SubtitlesTest {
         none.moved()
         none.tick(500, 0, false)
         assertTrue("none a moment ago, none now", none.silent)
+    }
+
+    private fun lists(kind: String): Tracks {
+        val track = Format.Builder().setSampleMimeType(kind).setLanguage("en").build()
+        return Tracks(
+            listOf(Tracks.Group(TrackGroup(track), false, intArrayOf(C.FORMAT_HANDLED), booleanArrayOf(true)))
+        )
+    }
+
+    /** The next time, a channel that sent none has them made from the start, until it sends its own again. */
+    @Test
+    fun aChannelThatSendsNoneIsKnownTheNextTime() {
+        fun opened(name: String, address: String) =
+            PlayerSubtitles(context, true).apply {
+                opening("0:$address", name, address)
+                list(lists(MimeTypes.APPLICATION_DVBSUBS))
+            }
+        val first = opened("Town TV", "http://example.com/live/a/b/17.ts")
+        assertFalse(first.none)
+        repeat(60) { first.played(500, 5_000) }
+        assertTrue("half a minute with none", first.none)
+        val again = opened("Town TV", "http://two.example.com/live/a/b/17.ts?token=2")
+        assertTrue("known, whatever the server", again.none)
+        assertFalse("another version of it", opened("Town TV", "http://example.com/live/a/b/18.ts").none)
+        again.listener.onCues(CueGroup(listOf(Cue.Builder().setText("Mind the step.").build()), 0))
+        assertFalse("sending its own", again.none)
+        assertFalse(opened("Town TV", "http://example.com/live/a/b/17.ts").none)
+    }
+
+    @Test
+    fun onlyTheLatestSilentChannelsAreKept() {
+        repeat(320) {
+            SilentChannels.set(context, SilentChannels.nameOf("Channel $it", "http://example.com/$it"), true)
+        }
+        assertFalse(SilentChannels.has(context, SilentChannels.nameOf("Channel 19", "http://example.com/19")))
+        assertTrue(SilentChannels.has(context, SilentChannels.nameOf("Channel 20", "http://example.com/20")))
+        assertTrue(SilentChannels.has(context, SilentChannels.nameOf("Channel 319", "http://example.com/319")))
+    }
+
+    /** The one there was until the quicker one is here, and never one that KueTV closed on twice. */
+    @Test
+    fun whichWordsModelIsUsed() {
+        fun put(folder: String, encoder: String) =
+            listOf(encoder, "decoder.onnx", "joiner.onnx", "tokens.txt").forEach {
+                File(context.filesDir, folder).apply { mkdirs() }.resolve(it).writeText("x")
+            }
+        assertFalse(AutoSubs.ready(context))
+        put("subtitle-model", "encoder.onnx")
+        assertTrue(AutoSubs.ready(context))
+        File(context.filesDir, "subtitle-model").deleteRecursively()
+        put("subtitle-model-en-quick", "encoder.ort")
+        assertTrue(AutoSubs.ready(context))
+        File(context.filesDir, "subtitle-model.begun").writeText("1")
+        assertTrue(AutoSubs.ready(context))
+        File(context.filesDir, "subtitle-model.begun").writeText("11")
+        assertFalse(AutoSubs.ready(context))
+    }
+
+    /** What plays has its picture and its subtitles, and none of the player library's buttons. */
+    @Test
+    fun thePictureHasNoButtonsOfItsOwn() {
+        val view = pictureView(context)
+        assertNotNull(view.videoSurfaceView)
+        assertNotNull(view.subtitleView)
+        assertFalse(view.useController)
+        assertNull(view.findViewById(PlayerR.id.exo_controller))
+        PlayerSubtitles(context, true).put(view)
+        val frame = view.subtitleView!!.parent as ViewGroup
+        val shown = (0 until frame.childCount).map(frame::getChildAt)
+        assertEquals("its own, and those made here over them", 2, shown.count { it is SubtitleView })
     }
 
     /** The player lists captions for every .m3u8, whether there are any or not. */

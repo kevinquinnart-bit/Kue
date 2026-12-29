@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuetv
 
 import com.google.gson.JsonParser
@@ -109,7 +109,7 @@ object FilmFacts {
                         ?.mapNotNull {
                             runCatching { it.asJsonObject.get("id").asString }
                                 .getOrNull()
-                                ?.takeIf { id -> Regex("Q\\d+").matches(id) }
+                                ?.takeIf { id -> Credits.itemNumber.matches(id) }
                         }
                         .orEmpty()
                 if (ids.isEmpty()) return Found(emptyList())
@@ -119,14 +119,12 @@ object FilmFacts {
         return facts
     }
 
+    private val quality = Regex("\\b(4K|UHD|FHD|HD|SD|HDR|HEVC|HDCAM|CAM|CAMRip)\\b")
+    private val spaces = Regex("\\s+")
+
     /** A provider's name for a film made plain for looking up: "EN - Focker In-Law (2026) 4K" is "Focker In-Law". */
     internal fun cleanTitle(name: String): String =
-        StreamingSearch.bareTitle(
-            name
-                .replace(Regex("\\b(4K|UHD|FHD|HD|SD|HDR|HEVC|HDCAM|CAM|CAMRip)\\b"), " ")
-                .replace(Regex("\\s+"), " ")
-                .trim()
-        )
+        StreamingSearch.bareTitle(name.replace(quality, " ").replace(spaces, " ").trim())
 
     private fun query(which: String): String =
         """
@@ -260,7 +258,7 @@ object FilmFacts {
                                     .map { it.value }
                             else values
                         inOrder
-                            .filter { Regex("Q\\d+").matches(it.id) }
+                            .filter { Credits.itemNumber.matches(it.id) }
                             .groupBy { it.id }
                             .values
                             .take(most)

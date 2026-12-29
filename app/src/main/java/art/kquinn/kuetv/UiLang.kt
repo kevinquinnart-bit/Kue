@@ -126,6 +126,10 @@ object UiLang {
         return done
     }
 
+    private val slot = Regex("\\{\\}")
+    private val anySlot = Regex("\\{#?\\}")
+    private val numbered = Regex("\\{(\\d)\\}")
+
     /**
      * The lines with a {} or {#} in them, as patterns: each stands for whatever the app puts there (a name; a number).
      * Longest first, so the most particular one is tried before a shorter one that also fits.
@@ -140,12 +144,9 @@ object UiLang {
             .map { (en, theirs) ->
                 // {} is anything (a name); {#} only a number, a time or a version ("3", "21:00", "0.1.135").
                 val pattern =
-                    Regex("\\{#?\\}").split(en).let { literal ->
+                    anySlot.split(en).let { literal ->
                         val slots =
-                            Regex("\\{#?\\}")
-                                .findAll(en)
-                                .map { if (it.value == "{#}") "(\\d[\\d.,:]*)" else "(.+?)" }
-                                .toList()
+                            anySlot.findAll(en).map { if (it.value == "{#}") "(\\d[\\d.,:]*)" else "(.+?)" }.toList()
                         literal.indices.joinToString("") { i -> Regex.escape(literal[i]) + (slots.getOrNull(i) ?: "") }
                     }
                 Regex("^$pattern$", RegexOption.IGNORE_CASE) to theirs
@@ -153,12 +154,12 @@ object UiLang {
 
     /** [theirs] with what the app put in: "{}" in turn, or "{1}", "{2}" where a language puts them in another order. */
     fun fill(theirs: String, values: List<String>): String {
-        if (Regex("\\{\\d\\}").containsMatchIn(theirs))
-            return Regex("\\{(\\d)\\}").replace(theirs) { m ->
+        if (numbered.containsMatchIn(theirs))
+            return numbered.replace(theirs) { m ->
                 values.getOrNull(m.groupValues[1].toInt() - 1).orEmpty()
             }
         var i = 0
-        return Regex("\\{\\}").replace(theirs) { values.getOrNull(i++).orEmpty() }
+        return slot.replace(theirs) { values.getOrNull(i++).orEmpty() }
     }
 
     private val lead = Regex("^[^\\p{L}]+")

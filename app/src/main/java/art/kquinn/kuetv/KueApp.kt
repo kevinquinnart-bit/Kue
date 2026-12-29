@@ -1,4 +1,4 @@
-// v2026.12.28.2
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.app.ActivityManager
@@ -9,6 +9,11 @@ import android.content.Context
 import android.os.Build
 import android.os.Debug
 import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
@@ -63,6 +68,19 @@ class KueApp : ICSOpenVPNApplication() {
             val room = InHand.most(this).toLong().coerceAtMost(64L * 1_048_576)
             ImageLoader.Builder(c).memoryCache { MemoryCache.Builder().maxSizeBytes(room).build() }.build()
         }
+        if (main) Thread { runCatching { readyAhead() } }.start()
+    }
+
+    /**
+     * What loads the pictures, and the player library's own parts: the first screen has a picture and a small TV on it,
+     * and would stand still while each was made ready.
+     */
+    @OptIn(UnstableApi::class)
+    private fun readyAhead() {
+        SingletonImageLoader.get(this)
+        ExoPlayer.Builder(this)
+        DefaultTrackSelector(this)
+        DefaultMediaSourceFactory(this)
     }
 
     /**

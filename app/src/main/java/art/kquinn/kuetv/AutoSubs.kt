@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -25,6 +25,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipInputStream
 import okhttp3.Request
@@ -34,18 +35,42 @@ import okhttp3.Request
  * alike. English only. Nothing is sent anywhere: the words are worked out here, by a small model downloaded once.
  */
 object AutoSubs {
-    private const val MODEL =
-        "https://github.com/kevinquinnart-bit/Kue/releases/download/kuetv-subtitles/subtitle-model-en.zip"
-    private val files = listOf("encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt")
+    private const val FROM = "https://github.com/kevinquinnart-bit/Kue/releases/download/kuetv-subtitles/"
+
+    /** A words model: the file it is fetched as, and the folder it is kept in. */
+    private class Model(val name: String, val encoder: String) {
+        val files = listOf(encoder, "decoder.onnx", "joiner.onnx", "tokens.txt")
+    }
+
+    private val plain = Model("subtitle-model-en", "encoder.onnx")
+    /**
+     * The same one, with all that doesn't depend on the device worked out beforehand: ready in a seventh of the time.
+     */
+    private val quick = Model("subtitle-model-en-quick", "encoder.ort")
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences("player", Context.MODE_PRIVATE)
 
-    private fun folder(context: Context) = File(context.applicationContext.filesDir, "subtitle-model")
+    private fun folder(context: Context, model: Model) =
+        File(context.applicationContext.filesDir, if (model === plain) "subtitle-model" else model.name)
+
+    private fun has(context: Context, model: Model): Boolean =
+        model.files.all { File(folder(context, model), it).length() > 0 }
+
+    /**
+     * How often getting the quick one ready was begun and never ended. An engine that can't use a model closes the
+     * whole app, so after the second time this device keeps to the plain one.
+     */
+    private fun begun(context: Context) = File(context.applicationContext.filesDir, "subtitle-model.begun")
+
+    private fun best(context: Context): Model = if (begun(context).length() < 2) quick else plain
+
+    /** The one to use now: until the best for this device is here, the one there was before. */
+    private fun model(context: Context): Model? = listOf(best(context), plain).firstOrNull { has(context, it) }
 
     fun on(context: Context): Boolean = prefs(context).getBoolean("autoSubs", false)
 
-    fun ready(context: Context): Boolean = files.all { File(folder(context), it).length() > 0 }
+    fun ready(context: Context): Boolean = model(context) != null
 
     /** How the download stands, for its row: a percentage, or -1 when none is going. */
     var progress by mutableIntStateOf(-1)
@@ -60,9 +85,19 @@ object AutoSubs {
         if (on && !ready(context)) download(context.applicationContext)
     }
 
-    /** A download cut short (KueTV closed, the TV switched off) starts again when KueTV opens. */
+    /** Room for a better model beside the one there is, and some to spare. */
+    private const val ROOM = 300L * 1_048_576
+    /** Opening KueTV is work enough for a TV: nothing more is fetched and unpacked straight after it. */
+    private const val SETTLED_MS = 60_000L
+
+    /**
+     * A download cut short (KueTV closed, the TV switched off) starts again when KueTV opens; and a better model than
+     * the one here is fetched, where there is room for both.
+     */
     fun carryOn(context: Context) {
-        if (on(context) && !ready(context)) download(context.applicationContext)
+        if (!on(context) || has(context, best(context))) return
+        if (!ready(context)) download(context.applicationContext)
+        else if (context.filesDir.usableSpace > ROOM) improve(context.applicationContext)
     }
 
     /** For Sync: the switch, the same on the phone and the TV. Each fetches the words model for itself. */
@@ -76,52 +111,71 @@ object AutoSubs {
         if (progress >= 0) return
         progress = 0
         problem = ""
-        Thread(
-                {
-                    val to = folder(context)
-                    val part = File(to.parentFile, "subtitle-model.part")
-                    try {
-                        part.deleteRecursively()
-                        part.mkdirs()
-                        val http = Provider.http.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
-                        http.newCall(Request.Builder().url(MODEL).build()).execute().use { r ->
-                            if (!r.isSuccessful) throw IOException("the download answered " + r.code)
-                            val all = r.body.contentLength()
-                            var got = 0L
-                            val counted =
-                                object : FilterInputStream(r.body.byteStream()) {
-                                    override fun read(b: ByteArray, off: Int, len: Int): Int =
-                                        super.read(b, off, len).also { n ->
-                                            if (n > 0) {
-                                                got += n
-                                                if (all > 0) progress = (got * 100 / all).toInt().coerceIn(0, 100)
-                                            }
-                                        }
-                                }
-                            ZipInputStream(counted.buffered()).use { zip ->
-                                while (true) {
-                                    val entry = zip.nextEntry ?: break
-                                    // Only the four files expected, by name.
-                                    if (entry.name in files)
-                                        File(part, entry.name).outputStream().use { zip.copyTo(it) }
+        byItself {
+            runCatching { fetch(context, best(context)) { progress = it } }
+                .onSuccess { Report.note("Made subtitles", "ready") }
+                .onFailure {
+                    problem = "Download failed"
+                    Report.note("Made subtitles", "download failed: " + it.message)
+                }
+            progress = -1
+            Choices.touch()
+        }
+    }
+
+    private val improving = AtomicBoolean(false)
+
+    /** Fetches a better model than the one in use, once KueTV has settled. It isn't waited for, so nothing is shown. */
+    private fun improve(context: Context) {
+        if (improving.getAndSet(true)) return
+        byItself {
+            Thread.sleep(SETTLED_MS)
+            val got = runCatching { fetch(context, best(context)) {} }
+            Report.note("Made subtitles", "a quicker model: " + (got.exceptionOrNull()?.message ?: "here"))
+            improving.set(false)
+        }
+    }
+
+    private fun byItself(what: () -> Unit) = Thread(what, "subtitle model").start()
+
+    /**
+     * Fetches [model] and puts it in its folder, all of it or nothing. [told] is given how much of it has come, in %.
+     */
+    private fun fetch(context: Context, model: Model, told: (Int) -> Unit) {
+        val to = folder(context, model)
+        val part = File(to.parentFile, "subtitle-model.part")
+        try {
+            part.deleteRecursively()
+            part.mkdirs()
+            val http = Provider.http.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
+            http.newCall(Request.Builder().url(FROM + model.name + ".zip").build()).execute().use { r ->
+                if (!r.isSuccessful) throw IOException("the download answered " + r.code)
+                val all = r.body.contentLength()
+                var got = 0L
+                val counted =
+                    object : FilterInputStream(r.body.byteStream()) {
+                        override fun read(b: ByteArray, off: Int, len: Int): Int =
+                            super.read(b, off, len).also { n ->
+                                if (n > 0) {
+                                    got += n
+                                    if (all > 0) told((got * 100 / all).toInt().coerceIn(0, 100))
                                 }
                             }
-                        }
-                        if (!files.all { File(part, it).length() > 0 }) throw IOException("the download was incomplete")
-                        to.deleteRecursively()
-                        if (!part.renameTo(to)) throw IOException("no room to keep it")
-                        Report.note("Made subtitles", "ready")
-                    } catch (e: Exception) {
-                        part.deleteRecursively()
-                        problem = "Download failed"
-                        Report.note("Made subtitles", "download failed: " + e.message)
                     }
-                    progress = -1
-                    Choices.touch()
-                },
-                "subtitle model",
-            )
-            .start()
+                ZipInputStream(counted.buffered()).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        // Only the four files expected, by name.
+                        if (entry.name in model.files) File(part, entry.name).outputStream().use { zip.copyTo(it) }
+                    }
+                }
+            }
+            if (!model.files.all { File(part, it).length() > 0 }) throw IOException("the download was incomplete")
+            to.deleteRecursively()
+            if (!part.renameTo(to)) throw IOException("no room to keep it")
+        } finally {
+            part.deleteRecursively()
+        }
     }
 
     // Listening
@@ -231,36 +285,9 @@ object AutoSubs {
         var whole = false
         val from = System.currentTimeMillis()
         try {
-            val f = folder(context)
-            // Up to 48 seconds on the TV, with nothing on screen to say so.
+            // A while on a TV, with nothing on screen to say so.
             if (engine == null) words = "Subtitles starting…"
-            engine =
-                engine
-                    ?: OnlineRecognizer(
-                        null,
-                        OnlineRecognizerConfig(
-                            modelConfig =
-                                OnlineModelConfig(
-                                    transducer =
-                                        OnlineTransducerModelConfig(
-                                            File(f, "encoder.onnx").path,
-                                            File(f, "decoder.onnx").path,
-                                            File(f, "joiner.onnx").path,
-                                        ),
-                                    tokens = File(f, "tokens.txt").path,
-                                    numThreads = 1,
-                                    // Said here, or the model is loaded twice: once only to find out.
-                                    modelType = "zipformer2",
-                                ),
-                            endpointConfig =
-                                EndpointConfig(
-                                    EndpointRule(false, 2.0f, 0f),
-                                    EndpointRule(true, 0.7f, 0f),
-                                    EndpointRule(false, 0f, 14f),
-                                ),
-                            enableEndpoint = true,
-                        ),
-                    )
+            engine = engine ?: made(context)
             var stream = engine.createStream("")
             var rate = 0
             // What arrived while the model was loading has been and gone.
@@ -368,10 +395,44 @@ object AutoSubs {
         }
     }
 
-    /**
-     * The engine between one channel and the next: loading it takes a TV up to a minute. Each worker waits for the
-     * last.
-     */
+    private fun made(context: Context): OnlineRecognizer {
+        val model = model(context) ?: throw IOException("no words model here")
+        val f = folder(context, model)
+        val begun = begun(context)
+        if (model === quick) begun.appendText("1")
+        val engine =
+            OnlineRecognizer(
+                null,
+                OnlineRecognizerConfig(
+                    modelConfig =
+                        OnlineModelConfig(
+                            transducer =
+                                OnlineTransducerModelConfig(
+                                    File(f, model.encoder).path,
+                                    File(f, "decoder.onnx").path,
+                                    File(f, "joiner.onnx").path,
+                                ),
+                            tokens = File(f, "tokens.txt").path,
+                            numThreads = 1,
+                            // Said here, or the model is loaded twice: once only to find out.
+                            modelType = "zipformer2",
+                        ),
+                    endpointConfig =
+                        EndpointConfig(
+                            EndpointRule(false, 2.0f, 0f),
+                            EndpointRule(true, 0.7f, 0f),
+                            EndpointRule(false, 0f, 14f),
+                        ),
+                    enableEndpoint = true,
+                ),
+            )
+        if (model === quick) begun.delete()
+        if (model === best(context))
+            listOf(quick, plain).filter { it !== model }.forEach { folder(context, it).deleteRecursively() }
+        return engine
+    }
+
+    /** The engine between one channel and the next, as making it takes a while. Each worker waits for the last. */
     @Volatile private var kept: OnlineRecognizer? = null
     const val KEEP_MS = 3 * 60_000L
 }

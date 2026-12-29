@@ -204,14 +204,18 @@ object SoundProfile {
         }
     }
 
+    private val accents = Regex("\\p{M}+")
+    private val between = Regex("[^a-z0-9]+")
+
     /** Lower case, no accents, only letters and numbers, one space between, with a space at each end. */
     private fun words(text: String): String {
-        val plain = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
-        return " " + plain.replace(Regex("[^a-z0-9]+"), " ").trim() + " "
+        val plain = Normalizer.normalize(text, Normalizer.Form.NFD).replace(accents, "").lowercase()
+        return " " + plain.replace(between, " ").trim() + " "
     }
 
+    /** The words above are written as [words] gives them, so each only needs its spaces: none after a start of one. */
     private fun has(text: String, list: Collection<String>): Boolean = list.any { w ->
-        if (w.endsWith("*")) text.contains(" " + words(w.dropLast(1)).trim()) else text.contains(words(w))
+        text.contains(if (w.endsWith("*")) " " + w.dropLast(1) else " $w ")
     }
 }
 

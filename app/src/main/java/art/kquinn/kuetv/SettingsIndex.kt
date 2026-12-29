@@ -1,4 +1,4 @@
-// v2026.12.28.2
+// v2026.12.29
 package art.kquinn.kuetv
 
 /**
@@ -63,6 +63,8 @@ internal object SettingsIndex {
             Entry("Movies and series", "Add-ons", "Add an add-on or channel list by its link"),
             Entry("Watching", null, "Watching"),
             Entry("Watching", "Subtitles", "Subtitles"),
+            Entry("Watching", "Subtitles", "Make missing subtitles"),
+            Entry("Watching", "Subtitles", "Subtitles for cloud recordings"),
             Entry("Watching", "Subtitles", "Subtitle language"),
             Entry("Watching", "Subtitles", "Subtitle size"),
             Entry("Watching", "Subtitles", "Subtitle colour"),

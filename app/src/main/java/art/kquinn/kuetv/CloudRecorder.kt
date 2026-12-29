@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.29
 package art.kquinn.kuetv
 
 // The server side is cloud-recorder/recorder.py in this repository.
@@ -43,6 +43,8 @@ object CloudRecorder {
         val series: Boolean = false,
         /** Made from a locked version of the channel: nothing in it can be played. From recorder v6. */
         val locked: Boolean = false,
+        /** The recorder has made subtitles for it. From recorder v7. */
+        val subtitles: Boolean = false,
     )
 
     /** [provider]: recorded from the provider, on its one connection; false from a free version of the channel. */
@@ -64,6 +66,8 @@ object CloudRecorder {
         val failed: List<String>,
         val have: Set<Int> = emptySet(),
         val bad: Set<String> = emptySet(),
+        /** Null before recorder v7. */
+        val words: WordsStatus? = null,
     )
 
     /**
@@ -115,6 +119,7 @@ object CloudRecorder {
         }
         runCatching {
             val s = status(context)
+            tell(s.words)
             recordingNow = s.recording
             offline = s.bad
             onProvider = s.recording.firstOrNull { it.provider }
@@ -124,6 +129,22 @@ object CloudRecorder {
                 onProvider = null
                 recordingNow = emptyList()
             }
+    }
+
+    @Volatile private var told = ""
+
+    /** For the report: the server, and how it stands with subtitles, each time that changes. */
+    private fun tell(words: WordsStatus?) {
+        val now = words?.let { w ->
+            (if (!w.on) "switched off"
+            else w.why.ifEmpty { if (w.now.isEmpty()) "none being made" else "making some" }) +
+                " · " +
+                w.server.substringBefore(", ") +
+                w.server.substringAfter(" free")
+        }
+        if (now == null || now == told) return
+        told = now
+        Report.note("Recorder's subtitles", now)
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("cloud", Context.MODE_PRIVATE)
@@ -174,6 +195,14 @@ object CloudRecorder {
 
     /** Where a recording plays from. */
     fun videoUrl(context: Context, id: String): String = address(context) + "/v/" + id + ".ts?key=" + key(context)
+
+    /** Which recording of its [url] plays; null for anything else. */
+    fun idOf(context: Context, url: String): String? =
+        url.takeIf { isSet(context) && it.startsWith(address(context) + "/v/") }
+            ?.removePrefix(address(context) + "/v/")
+            ?.substringBefore('?')
+            ?.removeSuffix(".ts")
+            ?.takeIf { it.isNotEmpty() }
 
     private fun request(context: Context, path: String) =
         Request.Builder().url(address(context) + path).header("X-Key", key(context))
@@ -244,6 +273,7 @@ object CloudRecorder {
                     o.get("about")?.asString.orEmpty(),
                     o.get("series")?.asBoolean ?: false,
                     o.get("locked")?.asBoolean ?: false,
+                    o.get("words")?.asString == "made",
                 )
             }
                 .getOrNull()
@@ -295,7 +325,27 @@ object CloudRecorder {
             failed,
             o.getAsJsonArray("have")?.mapNotNull { runCatching { it.asInt }.getOrNull() }.orEmpty().toSet(),
             o.getAsJsonArray("bad")?.mapNotNull { runCatching { it.asString }.getOrNull() }.orEmpty().toSet(),
+            WordsStatus.read(o),
         )
+    }
+
+    /**
+     * The subtitles made of a recording, from [fromMs] of it on (recorder v7). One of before that has none to give. Off
+     * the screen's thread.
+     */
+    internal fun words(context: Context, id: String, fromMs: Long): RecorderWords.Part {
+        val (code, text) = call(request(context, "/s/$id?from=$fromMs").build())
+        if (code == 404) return RecorderWords.Part(0, whole = false, never = true, emptyList())
+        if (code != 200) throw IOException("the recorder answered $code")
+        return RecorderWords.read(text)
+    }
+
+    /** Whether the recorder makes subtitles, for every recording. Off the screen's thread. */
+    internal fun makeWords(context: Context, on: Boolean) {
+        val body = JsonObject().apply { addProperty("on", on) }.toString()
+        runCatching {
+            call(request(context, "/api/words").put(body.toRequestBody("application/json".toMediaType())).build())
+        }
     }
 
     /** A picture taken from the recording itself (recorder v5). */

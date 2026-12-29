@@ -1,4 +1,4 @@
-// v2026.12.24.2
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -824,10 +824,13 @@ object InHand {
     /** The most to hold, in bytes, on a device with [ram] of memory that lets KueTV use [allowed] of it. */
     fun most(ram: Long, allowed: Long): Int = minOf(ram / 48, allowed / 4).coerceIn(24 * MB, 128 * MB).toInt()
 
+    @Volatile private var here = 0
+
     fun most(context: Context): Int {
+        if (here > 0) return here
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
-        return most(info.totalMem, Runtime.getRuntime().maxMemory())
+        return most(info.totalMem, Runtime.getRuntime().maxMemory()).also { here = it }
     }
 
     /** Opens what is played so that a place in it is found. */

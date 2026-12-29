@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -132,6 +132,10 @@ object Credits {
         val item: String = "",
     )
 
+    private val spaces = Regex("\\s+")
+    /** How Wikidata numbers its items. */
+    internal val itemNumber = Regex("Q\\d+")
+
     /**
      * A film's or series' kinds as plain words, so a person's films can be picked by kind. Wikidata says
      * "comedy-drama", "romantic comedy", "science fiction film"…; each goes to the plain kinds in it ("comedy-drama" is
@@ -140,7 +144,7 @@ object Credits {
     fun genreBuckets(labels: List<String>): List<String> {
         val out = LinkedHashSet<String>()
         for (raw in labels) {
-            val g = raw.lowercase().replace('-', ' ').replace(Regex("\\s+"), " ").trim()
+            val g = raw.lowercase().replace('-', ' ').replace(spaces, " ").trim()
             if (g.isEmpty()) continue
             val hits = kindPatterns.filter { (_, words) -> words.any { it.containsMatchIn(g) } }.map { it.first }
             if (hits.isNotEmpty()) out += hits
@@ -396,9 +400,7 @@ object Credits {
             .getAsJsonObject("query")
             ?.getAsJsonArray("search")
             ?.mapNotNull {
-                runCatching { it.asJsonObject.get("title").asString }
-                    .getOrNull()
-                    ?.takeIf { t -> Regex("Q\\d+").matches(t) }
+                runCatching { it.asJsonObject.get("title").asString }.getOrNull()?.takeIf { t -> itemNumber.matches(t) }
             }
             .orEmpty()
 
@@ -464,12 +466,15 @@ object Credits {
             .distinctBy { it.id }
     }
 
+    private val accents = Regex("\\p{M}+")
+    private val betweenWords = Regex("[^a-z0-9]+")
+
     /** A name's words, lower case, without accents or marks: "Penélope Cruz" is "penelope", "cruz". */
     internal fun nameWords(name: String): List<String> =
         Normalizer.normalize(name, Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "")
+            .replace(accents, "")
             .lowercase()
-            .replace(Regex("[^a-z0-9]+"), " ")
+            .replace(betweenWords, " ")
             .trim()
             .split(' ')
             .filter { it.isNotBlank() }
@@ -485,7 +490,7 @@ object Credits {
      * the answer for someone with many films takes too long to come. Blocks; call off the main thread.
      */
     fun filmsOf(id: String): Pair<List<Film>, List<Film>> {
-        if (!Regex("Q\\d+").matches(id)) return emptyList<Film>() to emptyList()
+        if (!itemNumber.matches(id)) return emptyList<Film>() to emptyList()
         // Kept once found, so a person looked for ahead (the best guess in Search) opens at once.
         filmsKept[id]?.let {
             return it
@@ -510,7 +515,7 @@ object Credits {
      * person's films. Blocks; call off the main thread.
      */
     fun withGenres(id: String, lists: Pair<List<Film>, List<Film>>): Pair<List<Film>, List<Film>> {
-        val items = (lists.first + lists.second).map { it.item }.filter { Regex("Q\\d+").matches(it) }.distinct()
+        val items = (lists.first + lists.second).map { it.item }.filter { itemNumber.matches(it) }.distinct()
         if (items.isEmpty() || (lists.first + lists.second).all { it.genres.isNotEmpty() }) return lists
         val query =
             """
@@ -564,6 +569,11 @@ object Credits {
         return acted.distinctBy { it.imdb }.take(80) to directed.distinctBy { it.imdb }.take(80)
     }
 
+    private val yearOrTag = Regex("\\(\\d{4}\\)|\\[[^\\]]*]")
+    private val country = Regex("^[a-z]{2,3}\\s*[-:|]\\s*")
+    private val quality = Regex("\\b(4k|uhd|fhd|hd|sd)\\b")
+    private val notInWords = Regex("[^a-z0-9]")
+
     /**
      * A title made plain for comparing with the provider's: "EN - The Terminal (2004) 4K" and "The Terminal" are the
      * same.
@@ -571,11 +581,11 @@ object Credits {
     fun plain(name: String): String =
         name
             .lowercase()
-            .replace(Regex("\\(\\d{4}\\)|\\[[^\\]]*]"), " ")
-            .replace(Regex("^[a-z]{2,3}\\s*[-:|]\\s*"), "")
-            .replace(Regex("\\b(4k|uhd|fhd|hd|sd)\\b"), " ")
+            .replace(yearOrTag, " ")
+            .replace(country, "")
+            .replace(quality, " ")
             .replace("&", "and")
-            .replace(Regex("[^a-z0-9]"), "")
+            .replace(notInWords, "")
 }
 
 /** People kept as favourites: listed at the top of Search, a tap opens their sheet. */

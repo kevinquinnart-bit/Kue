@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -164,6 +164,31 @@ internal class ToldParsers(private val read: (String) -> Unit) : SubtitleParser.
 }
 
 /**
+ * The channels that sent no subtitles of their own when they were last watched. The next time, theirs are made from the
+ * start, and not after a wait to see whether any come.
+ */
+internal object SilentChannels {
+    private const val MOST = 300
+
+    private fun prefs(context: Context) = context.getSharedPreferences("player", Context.MODE_PRIVATE)
+
+    private fun all(context: Context) = prefs(context).getString("silentChannels", "").orEmpty().split('\n')
+
+    /** Its name and the last part of its address: another version of the same channel may well have some. */
+    fun nameOf(name: String, address: String): String =
+        name.replace('\n', ' ') + " " + address.substringBefore('?').substringAfterLast('/')
+
+    fun has(context: Context, channel: String): Boolean = channel.isNotEmpty() && channel in all(context)
+
+    fun set(context: Context, channel: String, silent: Boolean) {
+        val was = all(context)
+        if (channel.isEmpty() || silent == channel in was) return
+        val now = if (silent) (was + channel).takeLast(MOST) else was - channel
+        prefs(context).edit().putString("silentChannels", now.filter { it.isNotEmpty() }.joinToString("\n")).apply()
+    }
+}
+
+/**
  * The subtitles of what is playing: the stream's own, or, when it sends none, words made here from its sound. Those
  * have a view of their own over the picture, in the same place and look.
  */
@@ -186,6 +211,8 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
 
     /** Being made here now. */
     var making by mutableStateOf(false)
+    /** Those the cloud recorder made are showing. */
+    var written by mutableStateOf(false)
 
     private var listed by mutableStateOf(Listed.NOT_KNOWN)
     /** Listed, and none are coming. */
@@ -193,6 +220,8 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
 
     private var stream = ""
     private var name = ""
+    /** Which channel it is, to know it by the next time; empty for anything else. */
+    private var channel = ""
     private var own = OwnWords()
     /** The stream and track [own] is about. */
     private var about = ""
@@ -250,10 +279,11 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
     }
 
     /** [name] is opening, from [stream]; or opening again, with what was found out about it still good. */
-    fun opening(stream: String, name: String) {
+    fun opening(stream: String, name: String, address: String = "") {
         if (stream != this.stream) SoundPath.asItCame = false
         this.stream = stream
         this.name = name
+        channel = if (live) SilentChannels.nameOf(name, address) else ""
         listed = Listed.NOT_KNOWN
         watched = null
         reads.clear()
@@ -277,8 +307,10 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
         if (track == null || about == stream + " " + nameOf(track)) return
         about = stream + " " + nameOf(track)
         readsAhead = track.sampleMimeType == MimeTypes.APPLICATION_MEDIA3_CUES
-        // The player lists one with no language for every .m3u8 that doesn't say whether it has any.
-        own = OwnWords(silent = kindOf(track) == MimeTypes.APPLICATION_CEA608 && track.language == null)
+        // The player lists one with no language for every .m3u8 that doesn't say whether it has any. A channel that
+        // sent none the last time isn't waited for either.
+        val unsure = kindOf(track) == MimeTypes.APPLICATION_CEA608 && track.language == null
+        own = OwnWords(silent = unsure || SilentChannels.has(context, channel))
         silent = watched != null && own.silent
         Report.note("Subtitles", "$name lists " + kindOf(track).substringAfter('/') + ", " + (track.language ?: "?"))
     }
@@ -288,7 +320,10 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
         val read = reads[watched ?: return] ?: 0
         own.tick(ms, if (readsAhead) aheadMs else 0, read != readsSeen)
         readsSeen = read
-        if (own.silent && !silent) Report.note("Subtitles", "$name has sent none for a while")
+        if (own.silent && !silent) {
+            Report.note("Subtitles", "$name has sent none for a while")
+            SilentChannels.set(context, channel, true)
+        }
         silent = own.silent
     }
 
@@ -306,6 +341,7 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
                 if (!words || !silent) return
                 show("")
                 silent = false
+                SilentChannels.set(context, channel, false)
                 Report.note("Subtitles", "$name is sending its own")
             }
 
@@ -321,7 +357,7 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
      * whose sound is being sent on as it came, where it can't be heard here.
      */
     fun press(player: Player, say: (String) -> Unit, reopen: () -> Unit) {
-        if (on && none && english && !AutoSubs.on(context)) {
+        if (on && none && english && !written && !AutoSubs.on(context)) {
             AutoSubs.set(context, true)
             say(if (AutoSubs.ready(context)) "Making subtitles" else "Getting subtitles ready. About a minute.")
             if (SoundPath.sentOn) reopen()
@@ -330,10 +366,14 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
             player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !on).build()
     }
 
-    /** What to say of a film or recording that has none and isn't having them made; null once said for this stream. */
-    fun missing(): String? =
+    /**
+     * What to say of a film or recording that has none and isn't having them made; null once said for this stream.
+     * [coming]: the recorder is still at them.
+     */
+    fun missing(coming: Boolean): String? =
         when {
-            !told.add(stream) -> null
+            !told.add(stream + coming) -> null
+            coming -> "Subtitles: your recorder is still making them"
             !english -> "No " + lang.name + " subtitles found for this one."
             AutoSubs.progress >= 0 -> "Subtitles: getting ready, " + AutoSubs.progress + "%"
             AutoSubs.on(context) -> {
@@ -347,6 +387,7 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
     fun status(makes: Boolean): String =
         when {
             !on -> "Subtitles off"
+            written -> "Made by your recorder"
             making -> "Subtitles made here"
             listed == Listed.WANTED && !silent -> "Subtitles showing"
             AutoSubs.progress >= 0 -> "Getting ready " + AutoSubs.progress + "%"
@@ -371,14 +412,16 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
 }
 
 /**
- * Keeps [subs] going while [player] plays number [index] of its list: finds out whether the stream's own words come,
- * and has them made here when they don't. Returns whether this device makes them.
+ * Keeps [subs] going while [player] plays number [index] of its list, from [address]: finds out whether the stream's
+ * own words come, and when they don't shows those the cloud recorder made, or has them made here. Returns whether this
+ * device makes them.
  */
 @Composable
 internal fun subtitlesAtWork(
     subs: PlayerSubtitles,
     player: Player,
     index: Int,
+    address: String,
     paused: Boolean,
     say: (String) -> Unit,
 ): Boolean {
@@ -396,10 +439,17 @@ internal fun subtitlesAtWork(
             left = true
         }
     }
-    val making = makes && subs.on && subs.none && !left && !AutoSubs.tooSlow && !SoundPath.asItCame
+    val wanted = subs.on && subs.none
+    val written = if (subs.live) null else recorderWords(subs, address)
+    FollowWords(written, player)
+    val shown = wanted && written?.showing == true
+    // The recorder is asked first: getting ready to make them here is a lot of work for a TV.
+    val here = !shown && written?.answered != false
+    val making = makes && wanted && here && !left && !AutoSubs.tooSlow && !SoundPath.asItCame
     SideEffect {
         AutoSubs.held = paused
         subs.making = making
+        subs.written = shown
     }
     LaunchedEffect(index) { AutoSubs.fresh() }
     LaunchedEffect(making) { AutoSubs.listen(context, making) }
@@ -429,17 +479,21 @@ internal fun subtitlesAtWork(
             before = now
         }
     }
-    MadeWords(subs, making)
-    val missing = !subs.live && subs.on && subs.none && !makes
-    LaunchedEffect(missing) { if (missing) subs.missing()?.let(say) }
+    MadeWords(subs, making, written.takeIf { shown })
+    val missing = !subs.live && wanted && here && !makes
+    val coming = written?.coming == true
+    LaunchedEffect(missing, coming) { if (missing) subs.missing(coming)?.let(say) }
     return makes
 }
 
-/** Puts the words on the screen as they are made. By itself, so that nothing else is worked out again for each. */
+/**
+ * Puts the words on the screen: those made here as they are made, the recorder's as they are said. By itself, so that
+ * nothing else is worked out again for each.
+ */
 @Composable
-private fun MadeWords(subs: PlayerSubtitles, making: Boolean) {
-    val words = AutoSubs.words
-    LaunchedEffect(words, making) { subs.show(if (making) words else "") }
+private fun MadeWords(subs: PlayerSubtitles, making: Boolean, written: RecorderWords?) {
+    val words = if (making) AutoSubs.words else written?.now.orEmpty()
+    LaunchedEffect(words) { subs.show(words) }
 }
 
 /** For what stands over the foot of the picture: while it is there, the subtitles are above it. */

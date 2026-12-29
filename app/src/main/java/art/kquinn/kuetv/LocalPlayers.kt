@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -189,18 +189,22 @@ object LocalPlayers {
                 .getOrDefault(emptyList())
         }
 
+    private val newLine = Regex("</p>\\s*<p>|<br\\s*/?>")
+    private val htmlMark = Regex("<[^>]+>")
+    private val spaces = Regex("\\s+")
+
     /** TVmaze's "<p>Words &amp; more</p>" as plain words. */
     internal fun plainWords(html: String): String =
         html
-            .replace(Regex("</p>\\s*<p>|<br\\s*/?>"), " ")
-            .replace(Regex("<[^>]+>"), "")
+            .replace(newLine, " ")
+            .replace(htmlMark, "")
             .replace("&nbsp;", " ")
             .replace("&quot;", "\"")
             .replace("&#39;", "'")
             .replace("&lt;", "<")
             .replace("&gt;", ">")
             .replace("&amp;", "&")
-            .replace(Regex("\\s+"), " ")
+            .replace(spaces, " ")
             .trim()
 
     /**
