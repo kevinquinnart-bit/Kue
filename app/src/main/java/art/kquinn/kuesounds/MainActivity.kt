@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.Manifest
@@ -212,7 +212,8 @@ class MainActivity : ComponentActivity() {
         Backup.init(this)
         SpotifyLink.init(this)
         SpotifyLists.init(this)
-        takeShared(intent)
+        // Put back after Android closed it to save memory: a book isn't started again.
+        if (savedInstanceState == null || intent?.action != BookShelfProvider.LISTEN) takeShared(intent)
         // Asked once on first open, the same in every Kue app, so the "KueSounds … is on" update notice can show.
         // Shares "asked" with the other asks.
         run {
@@ -412,6 +413,12 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.action == KueWidgets.OPEN_RELAX) {
             Ui.openRelax = intent.getStringExtra("part").orEmpty()
+            return
+        }
+        // Listen pressed in KueBooks. Come back to from the list of recent apps, it isn't pressed again.
+        if (intent?.action == BookShelfProvider.LISTEN) {
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0)
+                Ui.listenTo = intent.getStringExtra(BookShelfProvider.BOOK)
             return
         }
         // A book opened with KueSounds from Files, the browser's downloads or an email.

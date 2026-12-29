@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.speech.RecognizerIntent
@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -96,8 +97,10 @@ import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The row that is playing, open or chosen gets a short cyan bar at its left instead of a box round it. */
 internal fun Modifier.nowMark(on: Boolean): Modifier =
@@ -394,6 +397,9 @@ object Ui {
 
     /** A book opened with KueSounds from another app, to open. */
     var openBook by mutableStateOf<String?>(null)
+
+    /** An audiobook chosen in KueBooks, to play from where it was left. */
+    var listenTo by mutableStateOf<String?>(null)
 
     /** A song's video found by Watch it on YouTube, to open in KueSounds' own YouTube player. */
     var watch by mutableStateOf<Screen.YouTubePlayer?>(null)
@@ -746,6 +752,9 @@ object Ui {
 
     // The library
 
+    /** How long a book chosen in KueBooks waits for the player before its own page is shown instead. */
+    private const val PLAYER_WAIT = 15_000L
+
     /** The pages to open on instead of Home; set only by the screen pictures made in each build (ScreensTest). */
     internal var startStack: List<Screen>? = null
 
@@ -804,6 +813,20 @@ object Ui {
             openBook = null
             val b = Books.get(bookAsked) ?: return@LaunchedEffect
             go(if (b.audio) Screen.BookPage(b.id) else Screen.Reader(b.id))
+        }
+        // Listen pressed in KueBooks: the book plays, with its player full size.
+        val listenAsked = listenTo
+        LaunchedEffect(listenAsked) {
+            if (listenAsked == null) return@LaunchedEffect
+            val b = Books.get(listenAsked)
+            if (b == null) go(Screen.Books)
+            else {
+                Playing.listen(ctxVoice, b)
+                val plays =
+                    withTimeoutOrNull(PLAYER_WAIT) { snapshotFlow { Playing.bookId == b.id }.first { it } } ?: false
+                if (!plays) go(Screen.BookPage(b.id)) else if (stack.last() != Screen.NowPlaying) go(Screen.NowPlaying)
+            }
+            listenTo = null
         }
         val wanted = watch
         LaunchedEffect(wanted) {

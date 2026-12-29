@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.content.ComponentName
@@ -743,6 +743,12 @@ object Playing {
         c.play()
         Books.keepListening(b.id, startPart, startMs)
     }
+
+    /** Plays [b] from where it was left as soon as the player is there. One that is open already is carried on with. */
+    fun listen(context: Context, b: Books.Book) =
+        whenReady(context) {
+            if (bookId != b.id) playBook(b) else if (!isPlaying) toggle()
+        }
 
     /**
      * Lines a book up after what is playing: its chapters from the one it was left in to the end. Nothing playing: it

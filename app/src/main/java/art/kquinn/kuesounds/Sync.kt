@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -51,7 +51,7 @@ object Sync {
     private var soon: Job? = null
     private val gson = Gson()
 
-    private fun localFile() = File(app.filesDir, "changes.json")
+    private fun localFile(context: Context = app) = File(context.filesDir, "changes.json")
 
     private fun prefs() = app.getSharedPreferences("sync", Context.MODE_PRIVATE)
 
@@ -68,6 +68,12 @@ object Sync {
                     override fun onAvailable(network: Network) = later(2000)
                 }
             )
+    }
+
+    /** What is remembered, only to be read: nothing is kept in step until [init]. On the main thread, as that is. */
+    fun look(context: Context) {
+        if (::app.isInitialized || entries.isNotEmpty()) return
+        entries = read(runCatching { localFile(context).readText() }.getOrDefault(""))
     }
 
     /** The file as it was read may hold blanks, whatever the type says. */
