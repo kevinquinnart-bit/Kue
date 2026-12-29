@@ -1,0 +1,16 @@
+name: Kue covers trial
+on:
+  push:
+    branches: [ claude/kuetv-trial-31 ]
+permissions:
+  contents: write
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: mkdir -p r && python3 check/look.py > r/covers.txt 2>&1 || true
+      - run: |
+          cd r && git init -q && git checkout -q -b p && git add -A
+          git -c user.name=Kue -c user.email=kue@kue.invalid commit -qm "trial" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuetv-trial-34
