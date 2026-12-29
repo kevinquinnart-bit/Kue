@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -46,7 +47,7 @@ internal object Exit {
     /** A door with an arrow going out of it. */
     const val ICON = "M13.5 4H5v16h8.5M10 12h11M17 8l4 4-4 4"
 
-    /** Asking first: KueTV is the TV's only home screen, so the TV's own has to be given back before there is one. */
+    /** Asking first: KueTV is the TV's only home screen, so the TV's own has to be switched on before there is one. */
     var asking by mutableStateOf(false)
 
     /** Whether KueTV is where the TV's Home button leads, so Back on KueTV's Home would lead nowhere. */
@@ -80,6 +81,18 @@ internal object Exit {
         generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
 }
 
+/**
+ * Where KueTV is the TV's home screen, Back never closes it: the TV would only open it again, from the start. Put in
+ * before anything else that answers Back, so it has what they all leave, as while KueTV is still opening.
+ */
+@Composable
+internal fun BackStays() {
+    val context = LocalContext.current
+    val isHome by
+        produceState(false, TvHome.changes) { value = withContext(Dispatchers.Default) { TvHome.isOn(context) } }
+    BackHandler(enabled = isHome) {}
+}
+
 /** Exit as a row, on the TV's pages that have no bar along the top: still loading, or the provider not answering. */
 @Composable
 internal fun ExitRow(modifier: Modifier) {
@@ -88,7 +101,7 @@ internal fun ExitRow(modifier: Modifier) {
     Box(modifier) { FocusRow(Exit.NAME, { Exit.press(context) }, look = Look.OTHER, drawn = Exit.ICON) }
 }
 
-/** Exit, where KueTV is the TV's home screen: giving the TV's own back, then going to it. */
+/** Exit, where KueTV is the TV's home screen: the TV's own switched on until the TV is next switched off. */
 @Composable
 internal fun ExitCard(modifier: Modifier) {
     val context = LocalContext.current
@@ -121,23 +134,24 @@ internal fun ExitCard(modifier: Modifier) {
             modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
         )
         FocusRow(
-            busy.ifEmpty { "Give back the TV's own home screen" },
+            busy.ifEmpty { "Go to the TV's own home screen" },
             {
                 if (busy.isEmpty()) {
-                    busy = "Giving back the TV's home screen…"
+                    busy = "Opening the TV's home screen…"
                     outcome = ""
                     scope.launch {
-                        val said =
+                        val wrong =
                             withContext(Dispatchers.IO) {
-                                TvHome.set(context, "127.0.0.1", false) { step -> scope.launch { busy = step } }
+                                TvHome.lend(context) { step -> scope.launch { busy = step } }
                             }
                         busy = ""
-                        if (TvHome.isOn(context)) outcome = said else Exit.go(context)
+                        if (wrong != null) outcome = wrong else Exit.go(context)
                     }
                 }
             },
             Modifier.focusRequester(first),
             look = Look.MAIN,
+            below = "KueTV opens again when the TV next comes on",
         )
         FocusRow("Stay in KueTV", { if (busy.isEmpty()) Exit.asking = false }, look = Look.OTHER)
         if (outcome.isNotEmpty()) Note(outcome)
