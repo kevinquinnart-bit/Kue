@@ -1,4 +1,4 @@
-// v2026.12.29.3
+// v2026.12.29.4
 package art.kquinn.kuebooks
 
 import com.google.gson.JsonParser
@@ -46,10 +46,11 @@ object Drive {
     }
 
     /**
-     * The books in [all] (files and folders of one Drive), by [Rules.isDriveBook]: the names of the folders above each
-     * file are worked out from the folder list.
+     * The books in [all] (files and folders of one Drive), by [Rules.isBook]: the names of the folders above each file
+     * are worked out from the folder list. Without [only], everything that can be read in a folder named for books or,
+     * when the account is named for them, anywhere.
      */
-    fun booksIn(all: List<FileInfo>, account: String): List<Book> {
+    fun booksIn(all: List<FileInfo>, account: String, only: Boolean = true): List<Book> {
         val folders = all.filter { it.mime == FOLDER }.associateBy { it.id }
         fun above(f: FileInfo): List<String> {
             val names = ArrayList<String>()
@@ -62,7 +63,13 @@ object Drive {
             }
             return names
         }
-        return all.filter { it.mime != FOLDER && Rules.isDriveBook(it.name, above(it), account) }
+        val named = Rules.bookFolder(account.substringBefore('@'))
+        fun counts(f: FileInfo): Boolean {
+            val folders = above(f)
+            return Rules.isBook(f.name, folders) ||
+                (!only && Rules.kindOf(f.name) != null && (named || folders.any { Rules.bookFolder(it) }))
+        }
+        return all.filter { it.mime != FOLDER && counts(it) }
             .map { f ->
                 Book(
                     "g:" + f.id,
@@ -86,7 +93,7 @@ object Drive {
     suspend fun findBooks(account: String, only: Boolean = true): List<Book> =
         withContext(Dispatchers.IO) {
             val all = list(account, QUERY)
-            val found = booksIn(all, account)
+            val found = booksIn(all, account, only)
             if (!only) return@withContext found
             val texts = found.filter { it.kind == "txt" }.map { it.uri }.toSet()
             // What lies with a text is asked for only when its length doesn't tell.

@@ -1,4 +1,4 @@
-// v2026.12.29.3
+// v2026.12.29.4
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -21,6 +21,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.File
 import java.text.Normalizer
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -71,23 +72,56 @@ object Rules {
             "pdf" -> "PDF"
             "cbz" -> "Comic"
             "txt" -> "Text"
+            Audiobooks.KIND -> "Audiobook"
             else -> "Book"
         }
 
-    /** A folder name that says books are kept in it. */
-    fun bookFolder(name: String): Boolean =
-        name.lowercase().let { n -> listOf("book", "comic", "magazine", "novel", "manga").any { it in n } }
+    /** A folder name that says books are kept in it: one of its words is, or ends in, a word for them. */
+    fun bookFolder(name: String): Boolean = saidIn(name, listOf("book", "novel") + BY_DATE)
+
+    private val BY_DATE = listOf("comic", "magazine", "manga")
+
+    private fun saidIn(name: String, words: List<String>): Boolean =
+        name
+            .lowercase()
+            .split(Regex("[^\\p{L}]+"))
+            .map { it.removeSuffix("s") }
+            .any { w ->
+                w !in NOT_BOOKS && words.any { w.endsWith(it) }
+            }
+
+    private val NOT_BOOKS =
+        setOf(
+            "facebook",
+            "macbook",
+            "chromebook",
+            "notebook",
+            "netbook",
+            "logbook",
+            "passbook",
+            "chequebook",
+            "checkbook",
+        )
 
     /**
-     * Whether a file found in a Google Drive counts as a book. Ebooks and comics always do. PDFs and text files do in a
-     * folder named for books (at any depth), or anywhere in an account kept for books (its address says "book"): the
-     * rest are papers, and belong in KueVault's Documents.
+     * Whether a file found by looking through [folders], the names of all it is in, is a book. Ebooks and comics always
+     * are. PDFs and text files are in a folder named for books, unless their name says they are papers. The rest are
+     * letters, bills and the like, and belong in KueVault's Documents.
      */
-    fun isDriveBook(name: String, folders: List<String>, account: String): Boolean {
-        val kind = kindOf(name) ?: return false
-        if (kind == "epub" || kind == "cbz") return true
-        return bookFolder(account.substringBefore('@')) || folders.any { bookFolder(it) }
-    }
+    fun isBook(name: String, folders: List<String>): Boolean =
+        when (kindOf(name)) {
+            null -> false
+            "epub",
+            "cbz" -> true
+            else -> folders.any { bookFolder(it) } && !isPaper(name, folders)
+        }
+
+    /** A name that begins with a whole date, as letters and statements are filed; a magazine's may too. */
+    private fun isPaper(name: String, folders: List<String>): Boolean =
+        DATED.containsMatchIn(name) && folders.none { saidIn(it, BY_DATE) }
+
+    private val DATED =
+        Regex("""^\s*(\d{4}[-_.]\d{1,2}[-_.]\d{1,2}|\d{1,2}[-_.]\d{1,2}[-_.]\d{4}|(19|20)\d\d[01]\d[0-3]\d)(?!\d)""")
 
     /**
      * Whether a text file found in a folder only tells of a book: one of a few pages, or one not much longer that lies
@@ -259,7 +293,7 @@ object Shelf {
     var lookUp by mutableStateOf(true)
         private set
 
-    /** Whole-app switch, on to start: text files that only tell of a book are left off the shelf. */
+    /** Whole-app switch, on to start: papers, and text files that only tell of a book, are left off the shelf. */
     var onlyBooks by mutableStateOf(true)
         private set
 
@@ -267,7 +301,7 @@ object Shelf {
     private lateinit var app: Context
 
     /** Goes up when what counts as a book changes, for everything to be looked in again. */
-    private const val RULES = 1
+    private const val RULES = 2
 
     fun ready() = ::app.isInitialized
 
@@ -281,6 +315,7 @@ object Shelf {
         onlyBooks = p.getBoolean("onlyBooks", true)
         if (p.getInt("rules", 0) < RULES) p.edit().remove("looked").putInt("rules", RULES).apply()
         Covers.init(app)
+        Audiobooks.init(app)
         runCatching {
             val list: List<Book>? = gson.fromJson(p.getString("books", null), object : TypeToken<List<Book>>() {}.type)
             books.addAll(list.orEmpty().filter { it.id.isNotEmpty() })
@@ -361,6 +396,10 @@ object Shelf {
         if (gone.isEmpty()) return
         books.removeAll(gone.toSet())
         saveBooks()
+        for (b in gone) {
+            if (b.account.isNotEmpty()) fileOnPhone(b)?.delete()
+            coverFile(b.id).delete()
+        }
     }
 
     /**
@@ -372,6 +411,7 @@ object Shelf {
         saveBooks()
         prefs().edit().putStringSet("hidden", hidden() + id).apply()
         fileOnPhone(b)?.delete()
+        coverFile(id).delete()
         places = places - id
         prefs().edit().putString("places", gson.toJson(places)).apply()
     }
@@ -429,9 +469,9 @@ object Shelf {
     fun scanFolder(tree: String): List<Book> {
         val root = Uri.parse(tree)
         val out = ArrayList<Book>()
-        // Answers whether there is something to listen to in the folder.
-        fun walk(docId: String, depth: Int): Boolean {
-            if (depth > 12) return false
+        // Answers whether there is something to listen to in the folder. [above]: its name and those it is in.
+        fun walk(docId: String, above: List<String>): Boolean {
+            if (above.size > 12) return false
             val files = ArrayList<Triple<String, String, Long>>()
             val inside = ArrayList<Pair<String, String>>()
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(root, docId)
@@ -459,10 +499,10 @@ object Shelf {
             val names = files.map { it.second }
             val here = names.any { Rules.isSound(it) }
             var sound = here
-            for ((id, name) in inside) if (walk(id, depth + 1) && Rules.isPartFolder(name)) sound = true
+            for ((id, name) in inside) if (walk(id, above + name) && Rules.isPartFolder(name)) sound = true
             for ((id, name, size) in files) {
                 val kind = Rules.kindOf(name) ?: continue
-                if (onlyBooks && Rules.isAbout(name, size, names, sound)) continue
+                if (onlyBooks && (!Rules.isBook(name, above) || Rules.isAbout(name, size, names, sound))) continue
                 val uri = DocumentsContract.buildDocumentUriUsingTree(root, id).toString()
                 out +=
                     Book(
@@ -476,7 +516,7 @@ object Shelf {
             }
             return here
         }
-        runCatching { walk(DocumentsContract.getTreeDocumentId(root), 0) }
+        runCatching { walk(DocumentsContract.getTreeDocumentId(root), folderName(tree).split('/')) }
             .onFailure { Report.note("folder couldn't be read: " + it.message) }
         return out
     }
@@ -615,10 +655,14 @@ object Shelf {
 
     fun coverFile(id: String): File {
         val folder = File(app.filesDir, "covers").apply { mkdirs() }
-        val name = id.replace(':', '_')
+        // KueSounds may call a book by where it is kept, which is no name for a file here.
+        val name =
+            id.replace(':', '_').takeIf { it.matches(FILE_NAME) } ?: UUID.nameUUIDFromBytes(id.toByteArray()).toString()
         // One kept small, as a PNG, does until there is a larger one.
         return File(folder, "$name.png").takeIf { it.exists() } ?: File(folder, "$name.jpg")
     }
+
+    private val FILE_NAME = Regex("[\\w-]{1,120}")
 
     /** Changes with each cover a book is given. */
     fun coverOf(id: String): Int = coversKept[id] ?: 0
