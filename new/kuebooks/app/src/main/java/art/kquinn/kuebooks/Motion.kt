@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import androidx.compose.animation.core.CubicBezierEasing
@@ -56,10 +56,13 @@ object Motion {
     private const val SEEN_FROM = 2.8f
 
     /** A page from flat on the right to gone at the left. */
-    const val TURN = 560
+    const val TURN = 920
 
     /** A page that turns with no finger on it: it lifts, goes over and is laid down. */
-    val turning = CubicBezierEasing(0.4f, 0f, 0.3f, 1f)
+    val turning = CubicBezierEasing(0.42f, 0f, 0.4f, 1f)
+
+    /** A page let go of on its way: it keeps the pace it has, and is laid down gently. */
+    val letGo = CubicBezierEasing(0.3f, 0.3f, 0.42f, 1f)
 
     /** Where each cover on the shelf is now, by its place there. */
     private val spots = HashMap<String, Rect>()
