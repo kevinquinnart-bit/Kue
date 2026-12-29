@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuetv
 
 import android.net.Uri
@@ -149,6 +149,7 @@ internal fun Pane.RecordingsPane(
         produceState<Result<Pair<List<CloudRecorder.Recording>, CloudRecorder.Status>>?>(
             null,
             CloudRecorder.changes,
+            CloudRecorder.shareChanges,
             Resumes.count,
             changes,
             cloudAsk,
@@ -617,7 +618,11 @@ internal fun Pane.RecordingsPane(
                         r.startMs,
                         r.stopMs,
                         if (r.locked) "Can't be played: locked channel"
-                        else "Cloud · " + sizeText(r.bytes) + if (r.subtitles) " · Subtitles" else "",
+                        else
+                            "Cloud · " +
+                                sizeText(r.bytes) +
+                                (if (r.subtitles) " · Subtitles" else "") +
+                                if (r.sharedUntil > 0) " · Shared" else "",
                         r.about,
                         CloudRecorder.photoUrl(context, r.id),
                         playUrl = if (r.locked) "" else CloudRecorder.videoUrl(context, r.id),
@@ -653,6 +658,10 @@ internal fun Pane.RecordingsPane(
                             rec to
                                 listOfNotNull(
                                     if (r.locked) null else "Play" to play,
+                                    if (r.locked) null
+                                    else "Share" to { Share.recording(context, r.id, r.title, rec.line) },
+                                    if (r.sharedUntil > 0) "Stop sharing" to { Share.stop(context, r.id, r.title) }
+                                    else null,
                                     "Delete" to { remove(listOf(r)) },
                                     if (r.locked) null
                                     else
@@ -725,6 +734,8 @@ internal fun Pane.RecordingsPane(
                                                 rec.key,
                                             )
                                         },
+                                    if (going || !phone) null
+                                    else "Share the video" to { Share.file(context, file, rec.title) },
                                     if (going || moving) null
                                     else
                                         "Delete" to
