@@ -1,0 +1,25 @@
+# run_watcher.py: with the Home button watcher on, by itself and together with being the home screen, on a TV that switches the watcher off and on as it wakes (a TCL)
+import sys; sys.path.insert(0,'check')
+from run_home import *
+W=P+'/'+P+'.HomeGuard'
+def blind(): sh('settings put secure enabled_accessibility_services \\"\\"')
+def back(wait=3):
+    def f(): time.sleep(wait); sh(f'settings put secure enabled_accessibility_services {W}; settings put secure accessibility_enabled 1')
+    return f
+def own(): sh(f'am start {HOME} -n {X}/.home.HomeActivity'); time.sleep(7)
+def watch(): do('watcher'); say('watcher:',said('watcher',60)); time.sleep(4)
+say('=== W1. the watcher alone'); fresh(); watch(); tidy(); check('the watcher is on','running true' in state())
+start(); time.sleep(5); kue(); sh('am start -a android.settings.SETTINGS'); time.sleep(4); press('HOME',1,4); check('W1 Home that the watcher didn\'t hear: KueTV within 4 s',is_kue()); time.sleep(5); check('W1 and 5 s later',is_kue()); kue()
+own(); check('Google TV\'s home screen coming up by itself: KueTV back',is_kue()); shot('w1-own',640); kue()
+sh('am start -a android.settings.SETTINGS'); time.sleep(4); check('another app is let be','kuetv' not in front(),front()); g=standby(); check('standby and on: KueTV',is_kue(),f'{g} s'); kue()
+g=standby(before=blind,after=back()); check('standby and on, the watcher off for a while: KueTV',is_kue(),f'{g} s'); tidy()
+g=restart(60); check('a restart: KueTV',is_kue(),f'{g} s'); shot('w1-restart',640); tidy(); sh('am start -a android.settings.SETTINGS'); time.sleep(20); check('and another app opened after it is let be',front().startswith('settings'),front()); tidy()
+say('=== W2. Exit with the watcher alone'); start(); time.sleep(8); press('HOME',1,4); press('DPAD_DOWN',1,.5); press('BACK',1,2.5); press('DPAD_CENTER',1,8); check('W2 Exit leads to Google TV',google()); press('HOME',1,6); check('W2 and its Home button is Google TV\'s',google()); g=standby(before=blind,after=back()); check('standby and on: KueTV',is_kue(),f'{g} s'); tidy(); press('HOME',1,5); check('Home goes to KueTV',is_kue())
+say('=== W3. the watcher and the home screen both, as on a TCL'); make_home(); check('made the home screen',home()=='kuetv'); g=standby(before=blind,after=back()); check('standby and on: KueTV',is_kue(),f'{g} s'); tidy()
+def both(): blind(); say('update in standby:',update_gtv())
+g=standby(20,before=both,after=back()); check('Google TV\'s home app updated in standby; on: KueTV',is_kue(),f'{g} s'); check('KueTV is still the home screen',home()=='kuetv'); shot('w3-on',640); tidy(); press('HOME',1,5); check('Home goes to KueTV',is_kue())
+def gone(): blind(); say('update in standby:',update_gtv())
+g=standby(20,before=gone); check('the same, and the watcher never comes back: KueTV',is_kue(),f'{g} s'); check('KueTV is still the home screen',home()=='kuetv'); tidy(); press('HOME',1,5); check('Home goes to KueTV',is_kue()); shot('w3-home',640)
+g=restart(60); check('a restart without the watcher: KueTV',is_kue(),f'{g} s'); tidy(); back(0)(); time.sleep(4)
+say('=== W4. Exit with both'); start(); time.sleep(8); to_exit(); check('W4 Exit leads to Google TV',google()); press('HOME',1,6); check('W4 and its Home button is Google TV\'s',google()); tidy(); g=standby(12,before=blind,after=back()); check('standby and on: KueTV',is_kue(),f'{g} s'); check('KueTV is the home screen again',home()=='kuetv'); tidy(); press('HOME',1,5); check('Home goes to KueTV',is_kue())
+the_end()

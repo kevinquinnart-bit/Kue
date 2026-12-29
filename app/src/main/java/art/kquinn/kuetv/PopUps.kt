@@ -1,4 +1,4 @@
-// v2026.12.26.3
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -43,6 +43,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -75,6 +76,23 @@ private fun Modifier.popUpTakesRemote(onClose: () -> Unit): Modifier {
         runCatching { focus.requestFocus() }
     }
     return this.focusRequester(focus).focusable()
+}
+
+/**
+ * For a question at the top on a TV: OK is [yes] and Back is [no], heard before anything underneath. Any other button
+ * goes where it would.
+ */
+internal fun answered(e: KeyEvent, yes: () -> Unit, no: () -> Unit): Boolean {
+    val answer =
+        when (e.key) {
+            Key.DirectionCenter,
+            Key.Enter,
+            Key.NumPadEnter -> yes
+            Key.Back -> no
+            else -> return false
+        }
+    if (e.type == KeyEventType.KeyUp) answer()
+    return true
 }
 
 /** KueTV listening: what has been heard so far, and a mic that grows with the sound. The pop-ups' own look. */
@@ -166,6 +184,39 @@ internal fun AerialPopUp(onWatch: () -> Unit, onClose: () -> Unit, modifier: Mod
         } else
             Text(
                 "OK to watch  ·  Back to put this away",
+                color = Soft,
+                fontSize = 16.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+    }
+}
+
+/**
+ * The TV's own home screen has come back in place of KueTV: whether KueTV should be it again. Then what the TV asks of
+ * the viewer, or what went wrong. On a TV only, at the top.
+ */
+@Composable
+internal fun TvHomePopUp(modifier: Modifier) {
+    val context = LocalContext.current
+    Column(
+        modifier
+            .padding(top = 24.dp, start = 12.dp, end = 12.dp)
+            .widthIn(max = 720.dp)
+            .popUpTakesRemote { TvHome.no(context) }
+            .background(Looks.panel.copy(alpha = 0.95f), RoundedCornerShape(16.dp))
+            .border(2.dp, Accent, RoundedCornerShape(16.dp))
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        Text("The TV's own home screen is back", color = AccentInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(
+            TvHome.wrong.ifEmpty { TvHome.doing.ifEmpty { "Make KueTV the home screen again?" } },
+            color = Ink,
+            fontSize = Sizes.ROW,
+            fontWeight = FontWeight.Bold,
+        )
+        if (TvHome.doing.isEmpty())
+            Text(
+                if (TvHome.wrong.isEmpty()) "OK to do it  ·  Back to leave it" else "Back to put this away",
                 color = Soft,
                 fontSize = 16.sp,
                 modifier = Modifier.padding(top = 8.dp),
