@@ -1,0 +1,4 @@
+# What of KueHealth is made ready to run as the app goes on, before it is first opened: all of its own code. Compose and the
+# other libraries bring lists of their own.
+HSPLart/kquinn/kuehealth/**;->**(**)**
+Lart/kquinn/kuehealth/**;
