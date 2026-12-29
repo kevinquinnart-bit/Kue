@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.29
 package art.kquinn.kuetv
 
 /**
@@ -70,6 +70,7 @@ internal object Wake {
                 Sync,
                 TimedStore,
                 Trending,
+                TvHome,
                 TvRemote,
                 UiLang,
                 Updates,
