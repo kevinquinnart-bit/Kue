@@ -1,0 +1,51 @@
+   50  Android 12
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   74  ok   covers without opening 6 of 6 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg']
+   90  text opens at (0, 0.0)
+   93  ok   text a swipe left goes on a page (0, 0.0) (1, 0.0)
+   93  ok   text the page is another one
+   96  ok   text a swipe right goes back (0, 0.0)
+   96  ok   text to the very same page 0
+  100  ok   text held half way, the flat part is as it was 2
+  100  ok   text and the page is lifted
+  106  ok   text let go where it was, it stays (0, 0.0)
+  112  text six quick swipes (0, 0.0) (1, 0.8333)
+  112  ok   text quick swipes go on
+  186  chapters crossed 3 [(0, 0.0), (1, 0.0), (1, 0.25), (1, 0.5), (1, 0.75), (1, 1.0), (2, 0.0), (2, 0.0714), (2, 0.1429), (2, 0.2143), (2, 0.2857), (2, 0.3571), (2, 0.4286), (2, 0.5), (2, 0.5714), (2, 0.6429), (2, 0.7143), (2, 0.7857), (2, 0.8571), (2, 0.9286), (2, 1.0), (3, 0.0), (3, 0.0769), (3, 0.1538), (3, 0.2308), (3, 0.3077), (3, 0.3846), (3, 0.4615), (3, 0.5385), (3, 0.6154), (3, 0.6923), (3, 0.7692), (3, 0.8462), (3, 0.9231), (3, 1.0)]
+  186  ok   every swipe turned a page 0 did not
+  207  ok   and back the same way [(3, 1.0), (3, 0.9231), (3, 0.8462), (3, 0.7692), (3, 0.6923), (3, 0.6154), (3, 0.5385), (3, 0.4615), (3, 0.3846), (3, 0.3077), (3, 0.2308)]
+  221  NOT ON SCREEN: A+ | Alice's Adventures in Wonderland / CHAPTER II. The Pool of Tears · 4 of 15 / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they see
+  233  NOT ON SCREEN: A+ | Alice's Adventures in Wonderland / CHAPTER II. The Pool of Tears · 4 of 15 / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they see
+  245  NOT ON SCREEN: A+ | Alice's Adventures in Wonderland / CHAPTER II. The Pool of Tears · 4 of 15 / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they see
+  259  NOT ON SCREEN: Paper | Alice's Adventures in Wonderland / CHAPTER II. The Pool of Tears · 4 of 15 / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they see
+  263  ok   larger words, the same chapter (3, 0.2308) (3, 0.2308)
+  277  ok   a bookmark leaves the page as it was
+  290  BAD  reading aloud
+  336  read on from (3, 0.2308) to (3, 0.2308)
+  341  ok   a swipe from the very edge stays in the book
+  360  ok   arabic turns the other way (0, 0.0) (1, 0.0)
+  383  ok   manga turns the other way (0, 0.0) (1, 0.0)
+  406  ok   pdf three swipes, page four (3, 0.0)
+  408  ok   pdf one back (2, 0.0)
+  419  ok   pdf larger, the same page (3, 0.0) (3, 0.0)
+  423  ok   pdf and back (3, 0.0)
+  430  ok   pdf at the last page (7, 0.0)
+  433  ok   pdf past the last page it is finished {'at': 1798552319928, 'done': True, 'frac': 0.0, 'part': 7, 'parts': 8}
+  435  ok   pdf and shut
+  454  ok   comic three swipes, page four (3, 0.0)
+  456  ok   comic one back (2, 0.0)
+  466  ok   comic larger, the same page (3, 0.0) (3, 0.0)
+  471  ok   comic and back (3, 0.0)
+  478  ok   comic at the last page (7, 0.0)
+  481  ok   comic past the last page it is finished {'at': 1798552367385, 'done': True, 'frac': 0.0, 'part': 7, 'parts': 8}
+  483  ok   comic and shut
+  500  ok   switch off: scrolled (3, 0.3077) (3, 0.3589)
+  502  ok   and a swipe across does nothing
+  513  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  513  ok   nothing fell over
+  513  Native Heap    37091    37016        0        0    39936    41328    34766     1875
+         Native Heap:    37016                          39936
+            Graphics:        0                              0
+           TOTAL PSS:    60486            TOTAL RSS:   172984      TOTAL SWAP (KB):        0
+  513  === BAD 1
+  513    - reading aloud
