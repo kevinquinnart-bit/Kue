@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.29.3
 package art.kquinn.kuetv
 
 import android.app.Application
@@ -27,6 +27,7 @@ import com.google.zxing.qrcode.QRCodeReader
 import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.nio.IntBuffer
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
@@ -63,6 +64,9 @@ class ShareTest {
     /** What the recorder gives as the whole of a link, as it writes it. */
     @Volatile private var whole = "null"
 
+    /** How the recorder stands with its secure links; a recorder before v9 says nothing of them. */
+    @Volatile private var secure = ""
+
     @Before
     fun start() {
         recorder.createContext("/") { x ->
@@ -71,7 +75,7 @@ class ShareTest {
             val until = System.currentTimeMillis() + 7 * 86_400_000L
             val (code, said) =
                 when {
-                    what == "GET /api/status" -> 200 to """{"version": $version, "free_gb": 40, "plans": 0}"""
+                    what == "GET /api/status" -> 200 to """{"version": $version, "free_gb": 40, "plans": 0$secure}"""
                     what == "GET /api/recordings" ->
                         200 to
                             """[{"id": "7-1", "title": "A Place in the Sun", "channel": "Channel 4", "start": 1766502000000,
@@ -105,6 +109,8 @@ class ShareTest {
     fun stop() {
         recorder.stop(0)
         Share.code = null
+        CloudRecorder.securePort = 443
+        CloudRecorder.knockedAt = 0
         app.getSharedPreferences("cloud", Context.MODE_PRIVATE).edit().clear().commit()
         Recordings.here(app).forEach { it.delete() }
     }
@@ -213,6 +219,26 @@ class ShareTest {
         assertTrue(text, text.endsWith("https://203.0.113.207/w/abcdefghijklmnopqrstuv"))
         assertFalse(text, "Wi-Fi" in text)
         assertEquals("a recorder before v9", CloudRecorder.whyNotSecure(app))
+    }
+
+    @Test
+    fun theRecordersSecurePortIsTriedOnceWhenNothingHasComeInByIt() {
+        ServerSocket(0).use { door ->
+            CloudRecorder.securePort = door.localPort
+            door.soTimeout = 700
+            fun cameIn(): Int? = runCatching { door.accept().use { it.getInputStream().read() } }.getOrNull()
+            CloudRecorder.status(app)
+            assertNull("not one of a recorder before v9", cameIn())
+            secure = """, "secure": {"until": 1766509200000, "asked": true, "why": ""}"""
+            CloudRecorder.status(app)
+            assertNull("nor one that has been", cameIn())
+            secure = """, "secure": {"until": 0, "asked": false, "why": ""}"""
+            CloudRecorder.status(app)
+            assertEquals("the way a secure connection begins", 0x16, cameIn())
+            CloudRecorder.status(app)
+            assertNull("not again and again", cameIn())
+            assertEquals("nothing has come in by port 443", CloudRecorder.whyNotSecure(app))
+        }
     }
 
     @Test

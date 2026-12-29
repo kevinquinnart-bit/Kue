@@ -1,4 +1,4 @@
-// v2026.12.29.3
+// v2026.12.29.4
 package art.kquinn.kuetv
 
 // The server side is cloud-recorder/recorder.py in this repository.
@@ -12,8 +12,11 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URI
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -294,7 +297,35 @@ object CloudRecorder {
     fun status(context: Context): Status {
         val (code, text) = call(request(context, "/api/status").build())
         if (code != 200) throw IOException("the recorder answered $code")
+        knock(context, text)
         return readStatus(text)
+    }
+
+    /** Where the recorder answers with its secure links. */
+    internal var securePort = 443
+    @Volatile internal var knockedAt = 0L
+
+    /**
+     * Comes in by the recorder's secure port when nothing has yet, by what it says of itself in [status]. That shows
+     * the recorder that the port is open to the outside, which is what it waits for to fetch a certificate for its
+     * links.
+     */
+    private fun knock(context: Context, status: String) {
+        val secure = runCatching { JsonParser.parseString(status).asJsonObject.getAsJsonObject("secure") }.getOrNull()
+        val host = runCatching { URI(address(context)).host }.getOrNull()
+        val now = System.currentTimeMillis()
+        if (secure == null || host == null || now - knockedAt < TimeUnit.MINUTES.toMillis(10)) return
+        if (runCatching { secure.get("asked").asBoolean }.getOrDefault(true)) return
+        knockedAt = now
+        thread(isDaemon = true, name = "knock") {
+            runCatching {
+                Socket().use {
+                    it.connect(InetSocketAddress(host, securePort), 5_000)
+                    // How a secure connection begins; no more is needed.
+                    it.getOutputStream().write(0x16)
+                }
+            }
+        }
     }
 
     internal fun readStatus(text: String): Status {
